@@ -26,8 +26,8 @@ export interface ISlaMonitoringResult {
 
 const isAlertState = (
   state: SlaState,
-): state is Extract<SlaState, "Warning" | "AtRisk" | "Breached"> =>
-  state === "Warning" || state === "AtRisk" || state === "Breached";
+): state is Extract<SlaState, "AtRisk" | "Breached"> =>
+  state === "AtRisk" || state === "Breached";
 
 export default class SlaMonitoringService {
   public evaluate(
@@ -47,12 +47,20 @@ export default class SlaMonitoringService {
     return {
       targets,
       alerts: targets.reduce<ISlaAlert[]>((alerts, target) => {
-        if (isAlertState(target.state)) {
+        const persistedClock = ticket.sla!.clocks[target.target];
+        const isPaused = Boolean(ticket.sla!.pauseReason || persistedClock?.clock.pausedAt);
+        if (isAlertState(target.state) && !isPaused) {
           alerts.push({
-            key: [ticket.id, target.target, target.state, ticket.sla!.policy.version].join(":"),
+            key: [
+              ticket.id,
+              target.target,
+              target.state,
+              ticket.sla!.policy.revisionLabel || ticket.sla!.policy.version,
+            ].join(":"),
             ticketId: ticket.id,
             target: target.target,
             state: target.state,
+            policyRevisionLabel: ticket.sla!.policy.revisionLabel,
             policyVersion: ticket.sla!.policy.version,
             occurredAt: asOf,
           });
@@ -72,7 +80,9 @@ export default class SlaMonitoringService {
       const elapsedMinutes = this.getElapsedMinutes(ticketSla, target, asOf, calendar);
       return {
         target: target.target,
-        state: "Paused",
+        state: asOf < target.clock.startedAt
+          ? "NotStarted"
+          : this.getState((elapsedMinutes / target.targetMinutes) * 100, target, ticketSla),
         elapsedMinutes,
         elapsedPercent: (elapsedMinutes / target.targetMinutes) * 100,
       };
@@ -80,6 +90,9 @@ export default class SlaMonitoringService {
 
     const elapsedMinutes = this.getElapsedMinutes(ticketSla, target, asOf, calendar);
     const elapsedPercent = (elapsedMinutes / target.targetMinutes) * 100;
+    if (asOf < target.clock.startedAt) {
+      return { target: target.target, state: "NotStarted", elapsedMinutes, elapsedPercent };
+    }
     const state = this.getState(elapsedPercent, target, ticketSla);
     return { target: target.target, state, elapsedMinutes, elapsedPercent };
   }
@@ -119,12 +132,7 @@ export default class SlaMonitoringService {
   ): SlaState {
     if (elapsedPercent >= 100) return "Breached";
     if (elapsedPercent >= this.getRiskPercent(ticketSla)) return "AtRisk";
-    if (elapsedPercent >= this.getWarningPercent(ticketSla)) return "Warning";
     return "OnTrack";
-  }
-
-  private getWarningPercent(ticketSla: NonNullable<ITicket["sla"]>): number {
-    return ticketSla.policy.warningPercent;
   }
 
   private getRiskPercent(ticketSla: NonNullable<ITicket["sla"]>): number {

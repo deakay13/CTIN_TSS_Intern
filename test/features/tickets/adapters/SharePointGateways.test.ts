@@ -119,31 +119,31 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           Id: 201,
           TicketId: { Id: 101 },
           SLADefinitionId: { Id: 301 },
+          PolicyRevisionLabel: "3.0",
           SlaStatus: "On Track",
           ResponseDueAt: "2026-08-08T10:00:00.000Z",
         }])
         .mockResolvedValueOnce([{
           Id: 301,
-          Status: "Published",
           SlaCode: "SLA-P2",
-          SlaCodeVersion: "SLA-P2-1",
-          VersionSLA: 1,
+          OData__UIVersionString: "4.0",
         }]);
 
       const snapshots = await slaRead.getMany([101]);
 
       expect(snapshots.get(101)).toEqual(expect.objectContaining({
         policyCode: "SLA-P2",
-        slaCodeVersion: "SLA-P2-1",
-        policyVersion: 1,
+        policyRevisionLabel: "3.0",
+        policyVersion: 3,
         state: "OnTrack",
       }));
       const ticketSlaQuery = getAllItems.mock.calls[0][1] as { select?: readonly string[] };
+      expect(ticketSlaQuery.select).toContain("PolicyRevisionLabel");
       expect(ticketSlaQuery.select).not.toContain("SLADefinitionId/Status");
       expect(ticketSlaQuery.select).not.toContain("SLADefinitionId/SlaCode");
       expect(getAllItems.mock.calls[1][0]).toBe("TSS_SLADefinitions");
       expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
-        select: ["Id", "Status", "SlaCode", "SlaCodeVersion", "VersionSLA"],
+        select: ["Id", "SlaCode", "OData__UIVersionString"],
       }));
     });
   });

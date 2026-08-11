@@ -28,7 +28,7 @@
     "assetId": 1002,
     "slaPolicyId": 502,
     "assigneeEmail": "l2.central@example.test",
-    "slaState": "Warning",
+    "slaState": "AtRisk",
     "slaElapsedPercent": 61
   },
   {

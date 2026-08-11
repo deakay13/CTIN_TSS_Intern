@@ -84,8 +84,12 @@ export interface ISlaRecalculationAudit {
   occurredAt: Date;
   beforePolicyId: number;
   beforePolicyCode: string;
+  beforePolicyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for existing audit consumers. */
   beforePolicyVersion: number;
   afterPolicyId: number;
   afterPolicyCode: string;
+  afterPolicyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for existing audit consumers. */
   afterPolicyVersion: number;
 }

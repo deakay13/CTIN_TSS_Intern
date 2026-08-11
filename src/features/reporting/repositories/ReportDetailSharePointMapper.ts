@@ -11,7 +11,7 @@ import type {
 import type { ReportSlaStatus, ReportTicketStatus } from "../domain/models/ReportFacts";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 
-const SLA_STATUSES: readonly ReportSlaStatus[] = ["On Track", "At Risk", "Breached", "Met"];
+const SLA_STATUSES: readonly ReportSlaStatus[] = ["Not Started", "On Track", "At Risk", "Breached", "Met"];
 const TIMELINE_EVENT_TYPES: readonly ReportSlaTimelineEventType[] = ["WARN", "BREACH", "PAUSE", "RESUME"];
 const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
@@ -82,6 +82,7 @@ export class ReportDetailSharePointMapper {
       ticketSlaId: this.positiveId(row.Id),
       ticketId: this.lookupId(row, "TicketId"),
       slaDefinitionId: this.lookupId(row, "SLADefinitionId"),
+      policyRevisionLabel: this.optionalText(row.PolicyRevisionLabel),
       startedAt: this.requiredInstant(row.Created),
     };
   }
@@ -89,7 +90,8 @@ export class ReportDetailSharePointMapper {
   public mapSlaDefinitionVersion(row: Record<string, unknown>): IReportSlaDefinitionVersion {
     return {
       slaDefinitionId: this.positiveId(row.Id),
-      slaCodeVersion: this.requiredText(row.SlaCodeVersion),
+      slaCode: this.requiredText(row.SlaCode),
+      currentRevisionLabel: this.requiredText(row.OData__UIVersionString),
       severityKey: this.optionalText(this.record(row.SeverityId).SeverityCode) ?? "UNKNOWN",
     };
   }

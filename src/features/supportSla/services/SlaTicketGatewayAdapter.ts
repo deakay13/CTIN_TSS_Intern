@@ -19,6 +19,8 @@ export interface ISlaGatewayTicket {
 
 export interface ISlaGatewaySnapshot {
   readonly policyCode?: string;
+  readonly policyRevisionLabel?: string;
+  /** @deprecated Legacy composite key retained for old persisted tickets. */
   readonly slaCodeVersion?: string;
   readonly policyVersion?: number;
   readonly state: string;
@@ -144,6 +146,8 @@ export default class SlaTicketGatewayAdapter {
     const due = snapshot.projection?.clocks;
     return {
       policyCode: snapshot.policyCode || snapshot.projection?.policy.code,
+      policyRevisionLabel: snapshot.policyRevisionLabel ||
+        snapshot.projection?.policy.revisionLabel,
       slaCodeVersion: snapshot.slaCodeVersion,
       policyVersion: snapshot.policyVersion || snapshot.projection?.policy.version,
       state: snapshot.state,

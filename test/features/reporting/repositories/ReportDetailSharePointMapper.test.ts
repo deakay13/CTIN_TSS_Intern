@@ -40,10 +40,11 @@ describe("ReportDetailSharePointMapper", () => {
       Id: 1001,
       TicketId: { Id: 1 },
       SLADefinitionId: { Id: 201 },
+      PolicyRevisionLabel: "2.0",
       Created: "2026-07-01T00:00:00.000Z",
-    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, startedAt: "2026-07-01T00:00:00.000Z" });
-    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCodeVersion: "SLA-01:v2", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
-      .toEqual({ slaDefinitionId: 201, slaCodeVersion: "SLA-01:v2", severityKey: "Critical" });
+    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, policyRevisionLabel: "2.0", startedAt: "2026-07-01T00:00:00.000Z" });
+    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "3.0", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
+      .toEqual({ slaDefinitionId: 201, slaCode: "SLA-01", currentRevisionLabel: "3.0", severityKey: "Critical" });
     expect(mapper.mapSlaTimelineEvent({
       Id: 5,
       TicketId: { Id: 1 },

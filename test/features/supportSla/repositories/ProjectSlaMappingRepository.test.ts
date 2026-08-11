@@ -34,6 +34,8 @@ describe("ProjectSlaMappingRepository", () => {
       ProjectId: { Id: 8 },
       SeverityId: { Id: 3, Level: "High" },
       SlaDefinitionId: { Id: 21 },
+      EffectiveFrom: "2026-07-30T00:00:00Z",
+      EffectiveTo: "9999-12-31T23:59:59Z",
     }]);
 
     const result = await repository.getAll();
@@ -53,6 +55,8 @@ describe("ProjectSlaMappingRepository", () => {
       ProjectId: { Id: 8 },
       SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
       SlaDefinitionId: { Id: 22 },
+      EffectiveFrom: "2026-07-30T00:00:00Z",
+      EffectiveTo: "9999-12-31T23:59:59Z",
     }]);
 
     await expect(repository.getAll()).resolves.toEqual([
@@ -63,19 +67,24 @@ describe("ProjectSlaMappingRepository", () => {
   it("resolves severity before adding a mapping", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
-    jest.spyOn(repository, "getItems").mockResolvedValue({
-      items: [{ Id: 3, Level: "High" }],
-    });
+    jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [{ Id: 3, Level: "High" }] })
+      .mockResolvedValueOnce({ items: [] });
     const addItem = jest.spyOn(repository, "addItem")
       .mockResolvedValue({ Id: 6 });
 
     const result = await repository.save(mapping);
 
-    expect(addItem).toHaveBeenCalledWith("TSS_ProjectSLAMappings", {
-      ProjectIdId: 8,
-      SeverityIdId: 3,
-      SlaDefinitionIdId: 21,
-    });
+    expect(addItem).toHaveBeenCalledWith(
+      "TSS_ProjectSLAMappings",
+      expect.objectContaining({
+        ProjectIdId: 8,
+        SeverityIdId: 3,
+        SlaDefinitionIdId: 21,
+        EffectiveFrom: "2026-07-30",
+        EffectiveTo: "9999-12-31T23:59:59Z",
+      }),
+    );
     expect(result.id).toBe(6);
   });
 });

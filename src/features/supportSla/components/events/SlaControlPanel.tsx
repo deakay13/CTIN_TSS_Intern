@@ -135,7 +135,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const decisionCopy = decision === "approve"
     ? {
       title: "Phê duyệt pause?",
-      message: "Timer SLA sẽ chuyển sang trạng thái Paused.",
+      message: "Timer SLA sẽ dừng sau khi được phê duyệt; Pause không tạo SlaStatus mới.",
       label: "Phê duyệt",
     }
     : decision === "reject"
@@ -177,7 +177,8 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             <span className={styles.slaInfoLabel}>Bản chụp chính sách</span>
             <span className={styles.slaInfoValue}>
               {vm.ticketSlaReadModel.policyCode || "Chưa cấu hình"}
-              {" · "}{vm.ticketSlaReadModel.policyVersion || "—"}
+              {" · "}{vm.ticketSlaReadModel.policyRevisionLabel ||
+                vm.ticketSlaReadModel.policyVersion || "—"}
             </span>
           </div>
         </div>
@@ -370,7 +371,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             { label: "Ticket", value: vm.ticketSlaReadModel.ticketCode },
             {
               label: "Policy hiện tại",
-              value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyVersion || "—"}`,
+              value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyRevisionLabel || vm.ticketSlaReadModel.policyVersion || "—"}`,
             },
             {
               label: "Trạng thái",

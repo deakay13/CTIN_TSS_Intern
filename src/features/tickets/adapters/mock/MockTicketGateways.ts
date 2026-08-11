@@ -129,7 +129,12 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
   public readonly states = new Map<number, string>();
 
   public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
-    return { policyCode: "TEST-SLA", slaCodeVersion: "1", policyVersion: 1, state: "OnTrack" };
+    return {
+      policyCode: "TEST-SLA",
+      policyRevisionLabel: "1.0",
+      policyVersion: 1,
+      state: "OnTrack",
+    };
   }
 
   public async start(ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
@@ -144,7 +149,9 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
 
   public async pause(ticketId: number, reason: string): Promise<void> {
     this.calls.push(`pause:${ticketId}:${reason}`);
-    this.states.set(ticketId, "Paused");
+    // Pause is workflow metadata; the SLA status remains the calculated
+    // underlying state until the clock resumes.
+    this.states.set(ticketId, this.states.get(ticketId) || "OnTrack");
   }
 
   public async resume(ticketId: number): Promise<void> {

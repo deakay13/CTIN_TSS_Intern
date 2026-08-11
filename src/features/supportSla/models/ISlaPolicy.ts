@@ -19,6 +19,9 @@ export interface ISlaPolicy {
   updateMinutes?: number;
   warningPercent: number;
   riskPercent: number;
+  /** Canonical SharePoint revision when the policy comes from an item version. */
+  revisionLabel?: string;
+  /** @deprecated Compatibility projection derived from revisionLabel. */
   version: number;
   isActive: boolean;
   /** Resolution metadata from the Project + Severity mapping. */

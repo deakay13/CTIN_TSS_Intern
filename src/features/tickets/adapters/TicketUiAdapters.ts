@@ -47,8 +47,11 @@ export interface ITicketWorkflowCapabilitiesGateway {
 
 export interface ITicketSlaConfigurationPreview {
   readonly policyCode: string;
-  readonly slaCodeVersion: string;
-  readonly policyVersion: number;
+  readonly policyRevisionLabel: string;
+  /** @deprecated Legacy preview field. */
+  readonly slaCodeVersion?: string;
+  /** @deprecated Compatibility projection derived from policyRevisionLabel. */
+  readonly policyVersion?: number;
   readonly responseMinutes: number;
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
@@ -573,8 +576,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       items = items.filter(
         (item) =>
           item.slaState === "AtRisk" ||
-          item.slaState === "Breached" ||
-          item.slaState === "Warning",
+          item.slaState === "Breached",
       );
     } else if ((queueKind as string) === "pending_approval") {
       items = items.filter((item) => (item.status as string) === "PendingApproval");

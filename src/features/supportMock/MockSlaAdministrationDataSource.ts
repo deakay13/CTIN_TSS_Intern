@@ -3,10 +3,9 @@ import {
   InMemorySlaNotificationRepository,
   SlaPolicyAdministrationService,
   SlaTicketIntegrationService,
-  buildSlaCodeVersion,
   createSlaFeaturePersistence,
   normalizeSlaCode,
-  SlaCodeVersionConflictError,
+  SlaCodeAlreadyExistsError,
   type IBusinessCalendar,
   type ISlaAdministrationDataSource,
   type ISlaAdministrationSnapshot,
@@ -20,6 +19,10 @@ import {
   type ISlaWarningPolicyDefinition,
   type ITicketSlaAggregate,
 } from "@features/supportSla";
+import type {
+  IAuditFieldChange,
+  IAuditVersionViewModel,
+} from "@core/audit/models/IAuditVersion";
 
 const SEED_POLICY: ISlaPolicyAdministrationRecord = {
   id: 1,
@@ -29,10 +32,12 @@ const SEED_POLICY: ISlaPolicyAdministrationRecord = {
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "1.0",
   version: 1,
+  etag: '"1"',
   status: "Published",
 };
 
@@ -76,8 +81,10 @@ const RECALC_POLICY: ISlaPolicyAdministrationRecord = {
   name: "Critical 24x7 v2",
   responseMinutes: 20,
   resolutionMinutes: 360,
-  effectiveFrom: "2026-07-01",
+  effectiveFrom: "2026-07-01T00:00:00.000Z",
+  revisionLabel: "2.0",
   version: 2,
+  etag: '"2"',
 };
 
 const RECALC_MAPPING: ISlaProjectSlaMapping = {
@@ -114,6 +121,10 @@ implements ISlaAdministrationDataSource {
     this.persistence.ticketSlaEvents,
   );
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly policyHistories = new Map<
+    number,
+    IAuditVersionViewModel[]
+  >([[SEED_POLICY.id, [toAuditVersion(SEED_POLICY)]]]);
   private ticketPromise: Promise<ITicketSlaAggregate>;
 
   public constructor(
@@ -147,25 +158,29 @@ implements ISlaAdministrationDataSource {
     return this.policies.map((policy) => ({ ...policy }));
   }
 
+  public async loadPolicyHistory(
+    policyId: number,
+  ): Promise<readonly IAuditVersionViewModel[]> {
+    return (this.policyHistories.get(policyId) || []).map((version) => ({
+      ...version,
+      fields: { ...version.fields },
+      changes: version.changes.map((change) => ({ ...change })),
+    }));
+  }
+
   public async publishPolicy(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord> {
     const normalizedPolicy = {
       ...policy,
       code: normalizeSlaCode(policy.code),
+      revisionLabel: "1.0",
+      version: 1,
     };
-    const versionKey = buildSlaCodeVersion(
-      normalizedPolicy.code,
-      normalizedPolicy.version,
-    );
-    if (this.hasVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
+    if (this.policies.some((item) =>
+      normalizeSlaCode(item.code) === normalizedPolicy.code)) {
+      throw new SlaCodeAlreadyExistsError(normalizedPolicy.code);
     }
-    const predecessor = this.policies
-      .filter((item) =>
-        normalizeSlaCode(item.code) === normalizedPolicy.code &&
-        item.status === "Published")
-      .sort((left, right) => right.version - left.version)[0];
     let id = this.nextPolicyId++;
     if (this.legacyCatalog) {
       const published = await this.legacyCatalog.publish({
@@ -183,14 +198,16 @@ implements ISlaAdministrationDataSource {
         version: normalizedPolicy.version,
         code: normalizedPolicy.code,
         isActive: true,
-      }, predecessor?.id);
+      });
       id = published.id;
     }
-    if (this.hasVersionKey(versionKey)) {
-      throw new SlaCodeVersionConflictError(versionKey);
-    }
-    const saved = { ...normalizedPolicy, id };
+    const saved = {
+      ...normalizedPolicy,
+      id,
+      etag: `"${normalizedPolicy.revisionLabel}"`,
+    };
     this.policies.push(saved);
+    this.policyHistories.set(id, [toAuditVersion(saved)]);
     return { ...saved };
   }
 
@@ -207,29 +224,36 @@ implements ISlaAdministrationDataSource {
         const normalizedCode = normalizeSlaCode(code);
         return this.policies
           .filter((item) => normalizeSlaCode(item.code) === normalizedCode)
-          .sort((left, right) => right.version - left.version)
+          .sort((left, right) =>
+            right.effectiveFrom.localeCompare(left.effectiveFrom))
           .map((item) => ({ ...item }));
-      },
-      getLatestVersionByCode: async (code) => {
-        const normalizedCode = normalizeSlaCode(code);
-        const latest = this.policies
-          .filter((item) => normalizeSlaCode(item.code) === normalizedCode)
-          .sort((left, right) => right.version - left.version)[0];
-        return latest ? { ...latest } : undefined;
       },
       existsByCode: async (code) => {
         const normalizedCode = normalizeSlaCode(code);
         return this.policies.some((item) =>
           normalizeSlaCode(item.code) === normalizedCode);
       },
-      existsByVersionKey: async (key) => this.hasVersionKey(key),
       publish: (policy) => this.publishPolicy(policy),
       updateDraft: async (policy) => {
         const index = this.policies.findIndex((item) => item.id === policy.id);
         if (index < 0 || this.policies[index].status === "Archived") {
           throw new Error("Archived SLA không thể cập nhật.");
         }
-        this.policies[index] = { ...policy };
+        if (policy.etag && policy.etag !== this.policies[index].etag) {
+          throw new Error(
+            "SLA đã được người khác cập nhật. Hãy tải lại dữ liệu trước khi lưu.",
+          );
+        }
+        const revisionLabel = nextRevisionLabel(
+          this.policies[index].revisionLabel,
+        );
+        this.policies[index] = {
+          ...policy,
+          revisionLabel,
+          version: Number.parseInt(revisionLabel, 10),
+          etag: `"${revisionLabel}"`,
+        };
+        this.appendPolicyHistory(this.policies[index]);
         return { ...this.policies[index] };
       },
       archive: (id) => this.archivePolicy(id),
@@ -241,6 +265,10 @@ implements ISlaAdministrationDataSource {
     if (!policy) throw new Error(`SLA policy #${id} was not found.`);
     if (this.legacyCatalog) await this.legacyCatalog.retire(id);
     policy.status = "Archived";
+    policy.revisionLabel = nextRevisionLabel(policy.revisionLabel);
+    policy.version = Number.parseInt(policy.revisionLabel, 10);
+    policy.etag = `"${policy.revisionLabel}"`;
+    this.appendPolicyHistory(policy);
   }
 
   public async saveWarning(
@@ -341,8 +369,62 @@ implements ISlaAdministrationDataSource {
       mapping.slaDefinitionId === policy.id)?.projectId || 1;
   }
 
-  private hasVersionKey(versionKey: string): boolean {
-    return this.policies.some((item) =>
-      buildSlaCodeVersion(item.code, item.version) === versionKey);
+  private appendPolicyHistory(
+    policy: ISlaPolicyAdministrationRecord,
+  ): void {
+    const versions = this.policyHistories.get(policy.id) || [];
+    const previous = versions[0];
+    this.policyHistories.set(policy.id, [
+      toAuditVersion(policy, previous),
+      ...versions,
+    ]);
   }
 }
+
+const nextRevisionLabel = (current: string): string => {
+  const major = Number.parseInt(current.split(".")[0], 10);
+  return `${Number.isInteger(major) && major > 0 ? major + 1 : 1}.0`;
+};
+
+const toAuditVersion = (
+  policy: ISlaPolicyAdministrationRecord,
+  previous?: IAuditVersionViewModel,
+): IAuditVersionViewModel => {
+  const fields: Record<string, string | null> = {
+    SlaCode: policy.code,
+    SeverityId: policy.severity,
+    CalendarId: policy.businessCalendarId
+      ? String(policy.businessCalendarId)
+      : null,
+    ResponseMinutes: String(policy.responseMinutes),
+    OnsiteMinutes: policy.onsiteMinutes === undefined
+      ? null
+      : String(policy.onsiteMinutes),
+    WorkaroundMinutes: policy.workaroundMinutes === undefined
+      ? null
+      : String(policy.workaroundMinutes),
+    ResolutionMinutes: policy.resolutionMinutes === undefined
+      ? null
+      : String(policy.resolutionMinutes),
+    EffectiveFrom: policy.effectiveFrom,
+    EffectiveTo: policy.effectiveTo || null,
+    Status: policy.status,
+  };
+  const changes: IAuditFieldChange[] = Object.keys(fields)
+    .filter((fieldName) =>
+      (previous?.fields[fieldName] || null) !== fields[fieldName])
+    .map((fieldName) => ({
+      fieldName,
+      fieldLabel: fieldName,
+      oldValue: previous?.fields[fieldName] || null,
+      newValue: fields[fieldName],
+    }));
+  return {
+    versionLabel: policy.revisionLabel,
+    created: new Date(),
+    createdByName: "Mock SLA Admin",
+    createdByEmail: "sla-admin@example.test",
+    fields,
+    changes,
+  };
+};

@@ -1,6 +1,9 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import * as React from "react";
 
+import { AuditService } from "@core/audit/services/AuditService";
+import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
+
 import {
   getMockBusinessCalendars,
   MockSlaCalendarProvider,
@@ -10,6 +13,7 @@ import {
   ProjectSlaMappingRepository,
   SharePointSlaAdministrationDataSource,
   SlaPolicyAdministrationRepository,
+  SlaVersionHistoryReader,
   SlaWarningPolicyRepository,
   SharePointSlaNotificationRepository,
   SlaTicketIntegrationService,
@@ -100,6 +104,9 @@ export const useHybridSlaRuntime = (
     [],
   );
   const slaAdministrationDataSource = React.useMemo(() => {
+    const policyHistory = new SlaVersionHistoryReader(
+      new AuditService(new SharePointAuditRepository(context)),
+    );
     return new SharePointSlaAdministrationDataSource({
       policies: policyRepository,
       warnings: new SlaWarningPolicyRepository(context),
@@ -107,6 +114,7 @@ export const useHybridSlaRuntime = (
       mappings: mappingRepository,
       ticketWorkspace: ticketSlaWorkspace,
       notifications: new SharePointSlaNotificationRepository(context),
+      policyHistory,
       severities: new SeverityRepository(context),
     });
   }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
