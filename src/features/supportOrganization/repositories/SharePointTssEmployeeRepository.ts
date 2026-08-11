@@ -14,13 +14,17 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
 
   public async getAll(): Promise<ITssEmployee[]> {
     try {
-      const items = await this.getAllItems<any>(this.listTitle);
-      console.log('[SharePointTssEmployeeRepository] Loaded TSS_Employees count:', items.length);
-      return items.map((item) => this.mapToTssEmployee(item));
+      return await this.getAllForSynchronization();
     } catch (error) {
       console.warn(`[SharePointTssEmployeeRepository] Failed to fetch items from ${this.listTitle}:`, error);
       return [];
     }
+  }
+
+  public async getAllForSynchronization(): Promise<ITssEmployee[]> {
+    const items = await this.getAllItems<any>(this.listTitle);
+    console.log('[SharePointTssEmployeeRepository] Loaded strict TSS_Employees count:', items.length);
+    return items.map((item) => this.mapToTssEmployee(item));
   }
 
   public async getByEmployeeId(employeeId: string): Promise<ITssEmployee | null> {
@@ -95,7 +99,16 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
     const numericId = parseInt(id, 10);
     const itemData: Record<string, unknown> = {};
 
-    if (updates.displayName !== undefined) itemData.FullName = updates.displayName;
+    if (updates.displayName !== undefined) {
+      itemData.Title = updates.displayName;
+      itemData.FullName = updates.displayName;
+    }
+    if (updates.email !== undefined || updates.upn !== undefined) {
+      itemData.Email = updates.email || updates.upn || '';
+    }
+    if (updates.departmentId !== undefined || updates.departmentName !== undefined) {
+      itemData.DepartmentCode = updates.departmentId || updates.departmentName || '';
+    }
     if (updates.status !== undefined) itemData.IsTssActive = updates.status === 'Active';
     if (updates.isTssAllocated !== undefined) itemData.IsTssActive = updates.isTssAllocated;
     if (updates.jobTitle !== undefined) itemData.JobTitle = updates.jobTitle;

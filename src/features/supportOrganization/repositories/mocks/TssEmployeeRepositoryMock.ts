@@ -55,6 +55,10 @@ export class TssEmployeeRepositoryMock implements ITssEmployeeRepository {
     return this._employees.map(e => ({ ...e }));
   }
 
+  public async getAllForSynchronization(): Promise<ITssEmployee[]> {
+    return this.getAll();
+  }
+
   public async getByEmployeeId(employeeId: string): Promise<ITssEmployee | null> {
     const found = this._employees.find(
       e => e.employeeId.toLowerCase() === employeeId.toLowerCase()

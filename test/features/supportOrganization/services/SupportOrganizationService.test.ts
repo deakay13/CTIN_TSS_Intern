@@ -112,6 +112,206 @@ describe('SupportOrganizationService', () => {
     });
   });
 
+  describe('synchronizeTssEmployees', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('creates a new active source employee with the Employee role', async () => {
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        {
+          employeeId: 'NV004',
+          upn: 'user.test@ctin.vn',
+          displayName: 'Chuyên viên Kiểm thử',
+          email: 'user.test@ctin.vn',
+          jobTitle: 'Software Tester',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+      ]);
+
+      const result = await service.synchronizeTssEmployees();
+      const employees = await tssEmpRepo.getAllForSynchronization();
+
+      expect(result.createdCount).toBe(1);
+      expect(employees).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          employeeId: 'NV004',
+          tssRole: TSS_ROLES.EMPLOYEE,
+          status: 'Active',
+        }),
+      ]));
+    });
+
+    it('preserves a manually Inactive employee when HRM says Active', async () => {
+      const existing = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+      await tssEmpRepo.update(existing.id, {
+        status: 'Inactive',
+        isTssAllocated: false,
+        tssRole: TSS_ROLES.COORDINATOR,
+      });
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        {
+          employeeId: 'NV001',
+          upn: 'admin@ctin.vn',
+          displayName: 'Admin được đổi tên',
+          email: 'admin@ctin.vn',
+          jobTitle: 'System Administrator',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+      ]);
+
+      await service.synchronizeTssEmployees();
+      const updated = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+
+      expect(updated.status).toBe('Inactive');
+      expect(updated.tssRole).toBe(TSS_ROLES.COORDINATOR);
+      expect(updated.displayName).toBe('Admin được đổi tên');
+    });
+
+    it('warns and leaves an active primary leader unchanged when deactivation is required', async () => {
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        {
+          employeeId: 'NV002',
+          upn: 'lead.hn@ctin.vn',
+          displayName: 'Trưởng nhóm Hà Nội',
+          email: 'lead.hn@ctin.vn',
+          jobTitle: 'Team Leader',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'OnLeave',
+          region: 'Bắc',
+        },
+      ]);
+
+      const result = await service.synchronizeTssEmployees();
+      const employee = (await tssEmpRepo.getAllForSynchronization())
+        .find((item) => item.employeeId === 'NV002')!;
+
+      expect(employee.status).toBe('Active');
+      expect(result.warnings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'deactivation-blocked', employeeId: 'NV002' }),
+      ]));
+    });
+
+    it('deactivates a non-primary employee when HRM reports OnLeave', async () => {
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        {
+          employeeId: 'NV001',
+          upn: 'admin@ctin.vn',
+          displayName: 'Admin CTIN',
+          email: 'admin@ctin.vn',
+          jobTitle: 'System Administrator',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+        {
+          employeeId: 'NV002',
+          upn: 'lead.hn@ctin.vn',
+          displayName: 'Trưởng nhóm Hà Nội',
+          email: 'lead.hn@ctin.vn',
+          jobTitle: 'Team Leader',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+        {
+          employeeId: 'NV003',
+          upn: 'agent.hn@ctin.vn',
+          displayName: 'Kỹ thuật viên Hà Nội',
+          email: 'agent.hn@ctin.vn',
+          jobTitle: 'Support Engineer',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'OnLeave',
+          region: 'Bắc',
+        },
+      ]);
+
+      const result = await service.synchronizeTssEmployees();
+      const employee = (await tssEmpRepo.getAllForSynchronization())
+        .find((item) => item.employeeId === 'NV003')!;
+
+      expect(employee.status).toBe('Inactive');
+      expect(result.deactivatedCount).toBe(1);
+    });
+
+    it('does not write when the strict TSS snapshot fails', async () => {
+      jest.spyOn(tssEmpRepo, 'getAllForSynchronization')
+        .mockRejectedValue(new Error('TSS read failed'));
+      const add = jest.spyOn(tssEmpRepo, 'add');
+      const update = jest.spyOn(tssEmpRepo, 'update');
+
+      await expect(service.synchronizeTssEmployees()).rejects.toThrow('TSS read failed');
+      expect(add).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('rejects before reading snapshots when employee synchronization is unauthorized', async () => {
+      const deniedHrm = { getAllTssScopeEmployees: jest.fn() } as any;
+      const deniedTss = { getAllForSynchronization: jest.fn() } as any;
+      const deniedService = new SupportOrganizationService(
+        deniedTss,
+        {} as any,
+        deniedHrm,
+        { require: () => { throw new AdmAuthorizationError('adm.employee.sync'); } },
+      );
+
+      await expect(deniedService.synchronizeTssEmployees())
+        .rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect(deniedHrm.getAllTssScopeEmployees).not.toHaveBeenCalled();
+      expect(deniedTss.getAllForSynchronization).not.toHaveBeenCalled();
+    });
+
+    it('records one persistence failure and continues with a later independent operation', async () => {
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        {
+          employeeId: 'NV004',
+          upn: 'user.test@ctin.vn',
+          displayName: 'Bản ghi lỗi',
+          email: 'user.test@ctin.vn',
+          jobTitle: 'Kỹ sư',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+        {
+          employeeId: 'NV005',
+          upn: 'tester.tk201@ctin.vn',
+          displayName: 'Bản ghi thành công',
+          email: 'tester.tk201@ctin.vn',
+          jobTitle: 'Kỹ sư',
+          departmentId: 'TK',
+          departmentName: 'Trung tâm TK',
+          employmentStatus: 'Active',
+          region: 'Bắc',
+        },
+      ]);
+      jest.spyOn(tssEmpRepo, 'add')
+        .mockRejectedValueOnce(new Error('Write NV004 failed'))
+        .mockImplementationOnce((employee) => TssEmployeeRepositoryMock.prototype.add.call(tssEmpRepo, employee));
+
+      const result = await service.synchronizeTssEmployees();
+
+      expect(result.failures).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'persistence-failed', employeeId: 'NV004' }),
+      ]));
+      expect((await tssEmpRepo.getAllForSynchronization())
+        .some((employee) => employee.employeeId === 'NV005')).toBe(true);
+    });
+  });
+
   describe('updateEmployeeStatus', () => {
     it('should update status of employee when not a PrimaryLeader of active team', async () => {
       // NV003 is a Member, not PrimaryLeader

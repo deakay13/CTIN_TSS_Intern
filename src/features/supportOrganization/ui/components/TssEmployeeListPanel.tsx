@@ -10,20 +10,19 @@ import {
   SpinnerSize,
   Icon,
   Stack,
+  MessageBar,
+  MessageBarType,
 } from '@fluentui/react';
 import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { ITssEmployee } from '../../domain/models';
-import { HrmSyncPanel } from './HrmSyncPanel';
 import { useIsMobile } from '@core/hooks';
 import { useToast } from '@core/ui/Toast';
 import { DataTable, Column } from '@core/ui';
+import { ConfirmDialog } from '@core/ui/fields';
 import { TssEmployeeCardList } from './TssEmployeeCardList';
-import type { PermissionSet, PermissionAssignment } from '../../../supportAccess/domain/models';
 
 export interface ITssEmployeeListPanelProps {
   viewModel: TssEmployeeViewModel;
-  onSuggestRbac?: (email: string, roleCode: string) => void;
-  onOpenSyncPanel?: () => void;
 }
 
 const STATUS_OPTIONS: IDropdownOption[] = [
@@ -119,12 +118,11 @@ const SPIN_ANIMATION_STYLE = `
 
 export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   viewModel,
-  onSuggestRbac,
-  onOpenSyncPanel,
 }) => {
   const isMobile = useIsMobile();
   const toast = useToast();
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
+  const [isSyncConfirmationOpen, setIsSyncConfirmationOpen] = React.useState(false);
 
   React.useEffect(() => {
     void viewModel.loadEmployees().then(() => forceUpdate());
@@ -147,11 +145,21 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     }
   };
 
-  const handleOpenSync = () => {
-    viewModel.openSyncPanel();
-    if (onOpenSyncPanel) {
-      onOpenSyncPanel();
+  const handleOpenSyncConfirmation = (): void => {
+    if (!viewModel.isSynchronizing) {
+      setIsSyncConfirmationOpen(true);
     }
+  };
+
+  const handleConfirmSynchronization = async (): Promise<void> => {
+    await viewModel.synchronizeTssEmployees();
+    setIsSyncConfirmationOpen(false);
+    forceUpdate();
+  };
+
+  const handleRetrySynchronization = (): void => {
+    viewModel.clearSynchronizationFeedback();
+    setIsSyncConfirmationOpen(true);
     forceUpdate();
   };
 
@@ -388,9 +396,14 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           </span>
         </div>
         <PrimaryButton
-          text="Đồng bộ"
-          iconProps={{ iconName: 'Sync' }}
-          onClick={handleOpenSync}
+          text={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
+          ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm TK"
+          disabled={viewModel.isSynchronizing}
+          iconProps={{
+            iconName: 'Sync',
+            className: viewModel.isSynchronizing ? 'tss-spin-icon' : undefined,
+          }}
+          onClick={handleOpenSyncConfirmation}
           styles={{
             root: {
               borderRadius: '6px',
@@ -401,6 +414,55 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           }}
         />
       </div>
+
+      {viewModel.synchronizationError && (
+        <MessageBar
+          messageBarType={MessageBarType.error}
+          onDismiss={() => {
+            viewModel.clearSynchronizationFeedback();
+            forceUpdate();
+          }}
+        >
+          {viewModel.synchronizationError}
+          <DefaultButton
+            text="Thử lại"
+            ariaLabel="Thử lại đồng bộ nhân sự"
+            onClick={handleRetrySynchronization}
+            styles={{ root: { marginLeft: '12px' } }}
+          />
+        </MessageBar>
+      )}
+
+      {viewModel.synchronizationResult && (
+        <MessageBar
+          messageBarType={
+            viewModel.synchronizationResult.failures.length > 0
+              ? MessageBarType.warning
+              : MessageBarType.success
+          }
+          onDismiss={() => {
+            viewModel.clearSynchronizationFeedback();
+            forceUpdate();
+          }}
+        >
+          Đã tạo {viewModel.synchronizationResult.createdCount}, cập nhật {viewModel.synchronizationResult.updatedCount},
+          chuyển ngừng hoạt động {viewModel.synchronizationResult.deactivatedCount}, bỏ qua {viewModel.synchronizationResult.skippedCount}.
+          {viewModel.synchronizationResult.warnings.map((issue) => (
+            <div key={issue.kind + ':' + (issue.employeeId || '') + ':' + issue.message}>{issue.message}</div>
+          ))}
+          {viewModel.synchronizationResult.failures.map((issue) => (
+            <div key={issue.kind + ':' + (issue.employeeId || '') + ':' + issue.message}>{issue.message}</div>
+          ))}
+          {viewModel.synchronizationResult.failures.length > 0 && (
+            <DefaultButton
+              text="Thử lại"
+              ariaLabel="Thử lại đồng bộ nhân sự"
+              onClick={handleRetrySynchronization}
+              styles={{ root: { marginLeft: '12px' } }}
+            />
+          )}
+        </MessageBar>
+      )}
 
       <Stack
         horizontal
@@ -472,18 +534,17 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         </div>
       )}
 
-      {/* HRM Sync Panel Modal */}
-      {viewModel.isSyncPanelOpen && (
-        <HrmSyncPanel
-          isOpen={viewModel.isSyncPanelOpen}
-          onClose={() => {
-            viewModel.closeSyncPanel();
-            void viewModel.loadEmployees().then(() => forceUpdate());
-          }}
-          viewModel={viewModel}
-          onSuggestRbac={onSuggestRbac}
-        />
-      )}
+      <ConfirmDialog
+        open={isSyncConfirmationOpen}
+        title="Xác nhận đồng bộ nhân sự TSS"
+        subText="Hệ thống sẽ đối soát toàn bộ nhân sự thuộc Trung tâm/đơn vị TK từ TestSite. Nhân sự nghỉ, tạm vắng hoặc rời phạm vi TK có thể được chuyển ngừng hoạt động."
+        confirmLabel={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
+        cancelLabel="Hủy bỏ"
+        confirmDisabled={viewModel.isSynchronizing}
+        cancelDisabled={viewModel.isSynchronizing}
+        onConfirm={handleConfirmSynchronization}
+        onCancel={() => setIsSyncConfirmationOpen(false)}
+      />
     </div>
   );
 };

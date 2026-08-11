@@ -2,17 +2,33 @@ import { ITssEmployeeRepository } from '../repositories/ITssEmployeeRepository';
 import { ISupportTeamRepository } from '../repositories/ISupportTeamRepository';
 import { IHrmReadRepository } from '../repositories/IHrmReadRepository';
 import { ISupportTeam, ITeamMember, ITssEmployee, IHrmEmployeeSnapshot } from '../domain/models';
-import { TssRole } from '../constants';
+import { TSS_ROLES, TssRole } from '../constants';
 import { SinglePrimaryLeaderPolicy } from '../domain/policies/SinglePrimaryLeaderPolicy';
 import { ActiveMemberPolicy } from '../domain/policies/ActiveMemberPolicy';
 import { DeactivationSafetyPolicy } from '../domain/policies/DeactivationSafetyPolicy';
 import { EmployeeRoleResolver } from '../domain/policies/EmployeeRoleResolver';
+import { TssEmployeeSynchronizationPolicy } from '../domain/policies/TssEmployeeSynchronizationPolicy';
+import { normalizeEmployeeIdentity } from '../domain/EmployeeIdentity';
+import type {
+  ITssEmployeeSyncIssue,
+  ITssEmployeeSynchronizationResult,
+  TssEmployeeSyncOperation,
+} from '../domain/models/TssEmployeeSynchronization';
 import { PERMISSION_ACTION_CODES } from '../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../supportAccess/services/AdmAccessService';
 
 export type AssignableTeamValidationResult =
   | { isValid: true; teamCode: string }
   | { isValid: false; message: string };
+
+interface IMutableSynchronizationResult {
+  createdCount: number;
+  updatedCount: number;
+  deactivatedCount: number;
+  skippedCount: number;
+  warnings: ITssEmployeeSyncIssue[];
+  failures: ITssEmployeeSyncIssue[];
+}
 
 export class SupportOrganizationService {
   private tssEmpRepo!: ITssEmployeeRepository;
@@ -106,6 +122,166 @@ export class SupportOrganizationService {
       status: 'Active',
       region: hrmEmp.region || 'Bắc',
     });
+  }
+
+  public async synchronizeTssEmployees(): Promise<ITssEmployeeSynchronizationResult> {
+    this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_EMPLOYEE_SYNC);
+
+    const [sourceEmployees, existingEmployees] = await Promise.all([
+      this.hrmRepo.getAllTssScopeEmployees(),
+      this.tssEmpRepo.getAllForSynchronization(),
+    ]);
+    const plan = TssEmployeeSynchronizationPolicy.buildPlan(sourceEmployees, existingEmployees);
+    const result: IMutableSynchronizationResult = {
+      createdCount: 0,
+      updatedCount: 0,
+      deactivatedCount: 0,
+      skippedCount: 0,
+      warnings: [],
+      failures: [],
+    };
+
+    plan.issues.forEach((issue) => {
+      if (issue.kind === 'source-snapshot-unreliable') {
+        result.warnings.push(issue);
+      } else {
+        result.failures.push(issue);
+        result.skippedCount += 1;
+      }
+    });
+
+    let safetyData: Promise<[ISupportTeam[], ITeamMember[]]> | undefined;
+    const getSafetyData = (): Promise<[ISupportTeam[], ITeamMember[]]> => {
+      if (!safetyData) {
+        safetyData = Promise.all([this.teamRepo.getAllTeams(), this.teamRepo.getAllMembers()]);
+      }
+      return safetyData;
+    };
+
+    for (const operation of plan.operations) {
+      try {
+        await this.applySynchronizationOperation(operation, result, getSafetyData);
+      } catch (error) {
+        result.failures.push({
+          kind: 'persistence-failed',
+          employeeId: this.getOperationEmployeeId(operation),
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    return result;
+  }
+
+  private async applySynchronizationOperation(
+    operation: TssEmployeeSyncOperation,
+    result: IMutableSynchronizationResult,
+    getSafetyData: () => Promise<[ISupportTeam[], ITeamMember[]]>,
+  ): Promise<void> {
+    if (operation.kind === 'create') {
+      await this.tssEmpRepo.add({
+        employeeId: operation.source.employeeId,
+        upn: operation.source.upn,
+        displayName: operation.source.displayName,
+        email: operation.source.email,
+        jobTitle: operation.source.jobTitle,
+        departmentId: operation.source.departmentId,
+        departmentName: operation.source.departmentName,
+        isTssAllocated: true,
+        tssRole: TSS_ROLES.EMPLOYEE,
+        status: 'Active',
+        region: operation.source.region || 'Bắc',
+      });
+      result.createdCount += 1;
+      return;
+    }
+
+    if (operation.kind === 'deactivate') {
+      await this.deactivateForSynchronization(operation.target, {}, result, getSafetyData);
+      return;
+    }
+
+    const updates = this.getSourceOwnedUpdates(operation.target, operation.source);
+    const hasSourceUpdate = Object.keys(updates).length > 0;
+
+    if (operation.deactivate && operation.target.status !== 'Inactive') {
+      const wasDeactivated = await this.deactivateForSynchronization(
+        operation.target,
+        updates,
+        result,
+        getSafetyData,
+      );
+      if (wasDeactivated && hasSourceUpdate) result.updatedCount += 1;
+      return;
+    }
+
+    if (hasSourceUpdate) {
+      await this.tssEmpRepo.update(operation.target.id, updates);
+      result.updatedCount += 1;
+    }
+  }
+
+  private async deactivateForSynchronization(
+    employee: ITssEmployee,
+    sourceUpdates: Partial<ITssEmployee>,
+    result: IMutableSynchronizationResult,
+    getSafetyData: () => Promise<[ISupportTeam[], ITeamMember[]]>,
+  ): Promise<boolean> {
+    if (employee.status === 'Inactive') {
+      if (Object.keys(sourceUpdates).length > 0) {
+        await this.tssEmpRepo.update(employee.id, sourceUpdates);
+        result.updatedCount += 1;
+      }
+      return false;
+    }
+
+    const [teams, members] = await getSafetyData();
+    const safetyCheck = DeactivationSafetyPolicy.canDeactivateEmployee(employee, teams, members);
+    if (!safetyCheck.isValid) {
+      if (Object.keys(sourceUpdates).length > 0) {
+        await this.tssEmpRepo.update(employee.id, sourceUpdates);
+        result.updatedCount += 1;
+      }
+      result.warnings.push({
+        kind: 'deactivation-blocked',
+        employeeId: employee.employeeId,
+        message: safetyCheck.errorMessage || 'Không thể vô hiệu hóa nhân sự do ràng buộc đội hỗ trợ.',
+      });
+      return false;
+    }
+
+    await this.tssEmpRepo.update(employee.id, {
+      ...sourceUpdates,
+      status: 'Inactive',
+      isTssAllocated: false,
+    });
+    result.deactivatedCount += 1;
+    return true;
+  }
+
+  private getSourceOwnedUpdates(
+    target: ITssEmployee,
+    source: IHrmEmployeeSnapshot,
+  ): Partial<ITssEmployee> {
+    const updates: Partial<ITssEmployee> = {};
+    if (target.displayName !== source.displayName) updates.displayName = source.displayName;
+    if (normalizeEmployeeIdentity(target.email) !== normalizeEmployeeIdentity(source.email)) {
+      updates.email = source.email;
+      updates.upn = source.upn;
+    }
+    if (target.jobTitle !== source.jobTitle) updates.jobTitle = source.jobTitle;
+    if (target.departmentId !== source.departmentId) {
+      updates.departmentId = source.departmentId;
+      updates.departmentName = source.departmentName;
+    }
+    if ((target.region || 'Bắc') !== (source.region || 'Bắc')) {
+      updates.region = source.region || 'Bắc';
+    }
+    return updates;
+  }
+
+  private getOperationEmployeeId(operation: TssEmployeeSyncOperation): string {
+    return operation.kind === 'create' ? operation.source.employeeId : operation.target.employeeId;
   }
 
   public async updateEmployeeStatus(employeeId: string, status: 'Active' | 'Inactive'): Promise<ITssEmployee> {

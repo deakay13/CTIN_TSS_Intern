@@ -65,6 +65,10 @@ export class HrmReadRepositoryMock implements IHrmReadRepository {
     },
   ];
 
+  public async getAllTssScopeEmployees(): Promise<IHrmEmployeeSnapshot[]> {
+    return this._employees.map((employee) => ({ ...employee }));
+  }
+
   public async searchHrmEmployees(
     query: string,
     departmentId?: string

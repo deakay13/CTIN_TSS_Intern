@@ -1,20 +1,192 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import DepartmentRepository, { IHrmEmployeeDetail } from "@core/repositories/DepartmentRepository";
-import { ENV_TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE } from "@config/EnvConfig";
+import {
+  ENV_DEPAMENTS_TITLES_LIST_TITLE,
+  ENV_EMPLOYEES_LIST_TITLE,
+  ENV_HRM_TARGET_SITE_URL,
+  ENV_TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE,
+} from "@config/EnvConfig";
+import ListRepository from "@core/repositories/ListRepository";
+import type { IDepartmentSPItem } from "@core/repositories";
 import { IHrmEmployeeSnapshot } from "../domain/models";
 import { IHrmReadRepository } from "./IHrmReadRepository";
 import HrmCenterDirectoryService from "../services/HrmCenterDirectoryService";
 
+interface IEmployeeSourceItem {
+  Id: number;
+  Title?: string | null;
+  Code?: string | null;
+  AccountEmail?: string | null;
+  Account?: {
+    EMail?: string | null;
+    Email?: string | null;
+    Title?: string | null;
+  } | null;
+  JobTitle?: unknown;
+  WorkLocation?: string | null;
+  EmploymentStatus?: string | null;
+}
+
+const DEPARTMENT_SELECT = [
+  "Id",
+  "Title",
+  "Code",
+  "ParentDepartment/Id",
+  "Members/EMail",
+  "Members/Title",
+  "Manager/EMail",
+  "Manager/Title",
+  "DeputyManager/EMail",
+  "DeputyManager/Title",
+  "Collaborators/EMail",
+  "Collaborators/Title",
+];
+
+const EMPLOYEE_SELECT = [
+  "Id",
+  "Title",
+  "Code",
+  "AccountEmail",
+  "Account/EMail",
+  "Account/Title",
+  "JobTitle/Id",
+  "JobTitle/JobTitle",
+  "JobTitle/Title",
+  "WorkLocation",
+  "EmploymentStatus",
+];
+
+const normalize = (value?: string | null): string => (value || "").trim().toLowerCase();
+
+const getEmail = (item: IEmployeeSourceItem): string =>
+  normalize(item.Account?.EMail || item.Account?.Email || item.AccountEmail);
+
+const getDisplayName = (item: IEmployeeSourceItem, fallback: string): string =>
+  item.Title?.trim() || item.Account?.Title?.trim() || fallback;
+
+const getJobTitle = (value: unknown): string => {
+  if (typeof value === "string") return value.trim();
+  if (!value || typeof value !== "object") return "";
+
+  const record = value as {
+    JobTitle?: unknown;
+    Title?: unknown;
+    results?: unknown;
+  };
+  if (Array.isArray(record.results)) {
+    return record.results
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") {
+          const result = item as { JobTitle?: unknown; Title?: unknown };
+          return typeof result.JobTitle === "string"
+            ? result.JobTitle
+            : typeof result.Title === "string"
+              ? result.Title
+              : "";
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join(", ")
+      .trim();
+  }
+
+  if (typeof record.JobTitle === "string") return record.JobTitle.trim();
+  if (typeof record.Title === "string") return record.Title.trim();
+  return "";
+};
+
+const mapEmploymentStatus = (
+  value?: string | null,
+): IHrmEmployeeSnapshot["employmentStatus"] => {
+  switch ((value || "").trim()) {
+    case "Thử việc":
+    case "Probation":
+      return "Probation";
+    case "Nghỉ việc":
+    case "Resigned":
+      return "Resigned";
+    case "Nghỉ hưu":
+    case "Retired":
+      return "Retired";
+    case "Nghỉ phép":
+    case "Tạm hoãn hợp đồng":
+    case "OnLeave":
+      return "OnLeave";
+    case "Chính thức":
+    case "Đang làm việc":
+    case "Active":
+    default:
+      return "Active";
+  }
+};
+
 export class SharePointHrmReadRepository implements IHrmReadRepository {
   private deptRepo: DepartmentRepository;
+  private hrmListRepository: ListRepository;
   private directoryService: HrmCenterDirectoryService;
+  private readonly departmentsListTitle: string;
+  private readonly employeesListTitle: string;
 
   constructor(
     context: WebPartContext,
     private centerDeptCode: string = ENV_TSS_HRM_SUPPORT_CENTER_DEPARTMENT_CODE || "TK"
   ) {
     this.deptRepo = new DepartmentRepository(context);
+    this.hrmListRepository = new ListRepository(context, ENV_HRM_TARGET_SITE_URL);
     this.directoryService = new HrmCenterDirectoryService();
+    this.departmentsListTitle = ENV_DEPAMENTS_TITLES_LIST_TITLE || "LST_Departments";
+    this.employeesListTitle = ENV_EMPLOYEES_LIST_TITLE || "LST_Employees";
+  }
+
+  public async getAllTssScopeEmployees(): Promise<IHrmEmployeeSnapshot[]> {
+    const synchronizedAt = new Date();
+    const [departments, employeeItems] = await Promise.all([
+      this.hrmListRepository.getAllItems<IDepartmentSPItem>(this.departmentsListTitle, {
+        select: DEPARTMENT_SELECT,
+        expand: ["ParentDepartment", "Members", "Manager", "DeputyManager", "Collaborators"],
+      }),
+      this.hrmListRepository.getAllItems<IEmployeeSourceItem>(this.employeesListTitle, {
+        select: EMPLOYEE_SELECT,
+        expand: ["Account", "JobTitle"],
+      }),
+    ]);
+
+    const detailsByEmail = new Map<string, IEmployeeSourceItem>();
+    employeeItems.forEach((item) => {
+      const email = getEmail(item);
+      if (email && !detailsByEmail.has(email)) {
+        detailsByEmail.set(email, item);
+      }
+    });
+
+    const centerEmployees = this.directoryService.getCenterEmployees(
+      departments,
+      this.centerDeptCode,
+      synchronizedAt,
+    );
+
+    return centerEmployees.map((centerEmployee) => {
+      const detail = detailsByEmail.get(normalize(centerEmployee.email));
+      const email = normalize(detail ? getEmail(detail) : centerEmployee.email);
+      const workLocation = detail?.WorkLocation?.trim() || "";
+
+      return {
+        employeeId: detail?.Code?.trim() || "",
+        upn: email,
+        displayName: detail
+          ? getDisplayName(detail, centerEmployee.displayName)
+          : centerEmployee.displayName,
+        email,
+        jobTitle: detail ? getJobTitle(detail.JobTitle) : "",
+        departmentId: centerEmployee.departments[0]?.code || this.centerDeptCode,
+        departmentName: centerEmployee.departments[0]?.name || this.centerDeptCode,
+        employmentStatus: mapEmploymentStatus(detail?.EmploymentStatus),
+        workLocation,
+        region: this.mapRegion(workLocation),
+      };
+    });
   }
 
   public async searchHrmEmployees(query: string, departmentId?: string): Promise<IHrmEmployeeSnapshot[]> {
@@ -133,5 +305,16 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
   public async getHrmEmployeeById(employeeId: string): Promise<IHrmEmployeeSnapshot | null> {
     const all = await this.searchHrmEmployees('');
     return all.find((e) => e.employeeId.toLowerCase() === employeeId.toLowerCase()) || null;
+  }
+
+  private mapRegion(workLocation: string): string {
+    const location = workLocation.toUpperCase();
+    if (location.includes("ĐÀ NẴNG") || location.includes("ĐÀ NẮNG") || location.includes("TRUNG") || location.includes("ĐN")) {
+      return "Trung";
+    }
+    if (location.includes("HỒ CHÍ MINH") || location.includes("HCM") || location.includes("NAM")) {
+      return "Nam";
+    }
+    return "Bắc";
   }
 }

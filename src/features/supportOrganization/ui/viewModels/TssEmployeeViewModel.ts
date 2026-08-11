@@ -1,5 +1,6 @@
 import { SupportOrganizationService } from '../../services/SupportOrganizationService';
 import { ITssEmployee, IHrmEmployeeSnapshot } from '../../domain/models';
+import type { ITssEmployeeSynchronizationResult } from '../../domain/models/TssEmployeeSynchronization';
 import type { PermissionAssignment } from '../../../supportAccess/domain/models';
 import { TssRole } from '../../constants';
 import { extractSharePointErrorMessage } from '../../../../core/helper';
@@ -16,6 +17,9 @@ export class TssEmployeeViewModel {
   public isAllocating: boolean = false;
   public allocatingEmployeeId: string | null = null;
   public isLoading: boolean = false;
+  public isSynchronizing: boolean = false;
+  public synchronizationResult: ITssEmployeeSynchronizationResult | undefined = undefined;
+  public synchronizationError: string | undefined = undefined;
   public togglingEmployeeId: string | null = null;
   public errorMessage: string | undefined = undefined;
 
@@ -213,6 +217,27 @@ export class TssEmployeeViewModel {
     }
 
     return { successCount, failCount };
+  }
+
+  public async synchronizeTssEmployees(): Promise<void> {
+    if (this.isSynchronizing) return;
+
+    this.isSynchronizing = true;
+    this.synchronizationResult = undefined;
+    this.synchronizationError = undefined;
+    try {
+      this.synchronizationResult = await this.service.synchronizeTssEmployees();
+      await this.loadEmployees();
+    } catch (error) {
+      this.synchronizationError = extractSharePointErrorMessage(error);
+    } finally {
+      this.isSynchronizing = false;
+    }
+  }
+
+  public clearSynchronizationFeedback(): void {
+    this.synchronizationResult = undefined;
+    this.synchronizationError = undefined;
   }
 
   public async toggleEmployeeStatus(employeeId: string): Promise<void> {

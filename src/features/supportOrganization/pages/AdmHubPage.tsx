@@ -333,12 +333,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     );
   }
 
-  const handleSuggestRbac = React.useCallback((email: string, roleCode: string) => {
-    setSelectedTab("rbac");
-    assignmentVM.openCreateDialog(email, roleCode);
-    setRefreshTrigger((prev) => prev + 1);
-  }, [assignmentVM]);
-
   return (
     <PageLayout
       title="Quản trị hệ thống"
@@ -396,8 +390,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel 
-               viewModel={employeeVM} 
-               onSuggestRbac={handleSuggestRbac} 
+               viewModel={employeeVM}
             />
           )}
 
