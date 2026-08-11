@@ -51,15 +51,7 @@ export class ReportSourceFilterQueryBuilder {
       `${REPORT_TICKET_FIELDS.created} lt '${toExclusiveUtc}'`,
     ]).join(" and ");
 
-    // eslint-disable-next-line no-console
-    console.log("[TSS_REP_TRACE_3_ODATA_QUERY]", JSON.stringify({
-      context: "ticketCreatedInPeriod",
-      filterCustomerIds: filter.customerIds,
-      filterProjectIds: filter.projectIds,
-      fromInclusiveUtc,
-      toExclusiveUtc,
-      generatedODataFilter: odataFilter,
-    }, null, 2));
+
 
     return odataFilter;
   }

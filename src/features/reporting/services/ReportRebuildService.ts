@@ -56,7 +56,7 @@ export class ReportRebuildService {
     private readonly metricPolicy: ReportMetricPolicy,
     private readonly serializer: ReportSummarySerializer,
     private readonly now: () => Date = () => new Date(),
-    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot">,
+    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot" | "getPrimaryDashboardAction">,
     dataScopePolicy?: ReportDataScopeQueryPolicy,
   ) {
     this.cacheInterpreter = new ReportCacheRecordInterpreter(serializer);
@@ -83,7 +83,8 @@ export class ReportRebuildService {
     request: IReportRebuildRequest,
     authorizedScope?: IReportAuthorizedRebuildScope,
   ): Promise<ReportDashboardLoadResult> {
-    await this.runtimeAccess?.assertAllowed("report.kpi.view");
+    const action = this.runtimeAccess?.getPrimaryDashboardAction() || "report.kpi.view";
+    await this.runtimeAccess?.assertAllowed(action);
     this.progress(request, "validate-query");
     const query = this.queryService.normalize(request.query);
     const buildStartedAt = this.requireNow();
@@ -104,16 +105,16 @@ export class ReportRebuildService {
     );
     const dataScope = authorizedScope?.dataScope || (this.runtimeAccess
       ? await this.dataScopePolicy.resolve({
-        action: "report.kpi.view",
+        action,
         query,
-        scope: this.runtimeAccess.snapshot.decisions["report.kpi.view"].scope,
+        scope: this.runtimeAccess.snapshot.decisions[action].scope,
       }, optionSnapshot, request.signal)
       : { all: true, customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] });
     const cacheKey = await this.queryService.createCacheKey(
       query,
       undefined,
       1,
-      authorizedScope?.scopeFingerprint || this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
+      authorizedScope?.scopeFingerprint || this.runtimeAccess?.snapshot.decisions[action].scope.fingerprint,
     );
     const periodKey = this.createPeriodKey(query.dateRange.toExclusive);
 

@@ -87,12 +87,7 @@ export class AdmAccessService {
   ): Promise<IAdmAccessSnapshot> {
     const normalizedEmail = userEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      console.warn('[ADM_ACCESS_RESOLVED]', JSON.stringify({
-        timestamp: new Date().toISOString(),
-        userEmail: '',
-        decision: 'denied',
-        reason: 'missing-user-email',
-      }));
+
       return createDeniedAdmAccessSnapshot();
     }
 
@@ -112,30 +107,7 @@ export class AdmAccessService {
     const evaluations = await this.authorizationService.evaluateActions(context, ADM_PERMISSION_ACTION_CODES);
     const snapshot = new AdmAccessSnapshot(context, evaluations);
 
-    console.info('[ADM_ACCESS_RESOLVED]', JSON.stringify({
-      timestamp: new Date().toISOString(),
-      userEmail: normalizedEmail,
-      principals: {
-        user: normalizedEmail,
-        supportTeams: context.supportTeamKeys,
-        m365Groups: {
-          status: 'unavailable',
-          reason: 'not-implemented-in-this-release',
-        },
-      },
-      siteAdminBootstrap: isSiteAdminFallback,
-      permissions: (ADM_PERMISSION_ACTION_CODES as readonly string[]).map((actionCode) => ({
-        actionCode,
-        decision: evaluations[actionCode].decision,
-        sources: evaluations[actionCode].sources.map((source) => ({
-          assignmentId: source.assignmentId,
-          principalType: source.principalType,
-          principalKey: source.principalKey,
-          permissionSetCode: source.permissionSetCode,
-        })),
-      })),
-      grantedActions: (ADM_PERMISSION_ACTION_CODES as readonly string[]).filter((actionCode) => snapshot.can(actionCode)),
-    }));
+
 
     return snapshot;
   }

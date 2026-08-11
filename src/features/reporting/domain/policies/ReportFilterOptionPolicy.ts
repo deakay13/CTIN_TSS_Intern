@@ -94,26 +94,7 @@ export class ReportFilterOptionPolicy {
       slaStatuses: this.freezeStrings(selected.slaStatusKeys),
     });
 
-    // eslint-disable-next-line no-console
-    console.log("[TSS_REP_TRACE_2_RESOLVED_FILTER]", JSON.stringify({
-      inputRegionKeys: selected.regionKeys,
-      selectedRegionCustomerIds,
-      selectedCustomerCodes: selected.customerCodes,
-      finalResolvedCustomerIds: resolvedResult.customerIds,
-      finalResolvedProjectIds: resolvedResult.projectIds,
-      finalResolvedTeamIds: resolvedResult.teamIds,
-      finalResolvedAssigneeIds: resolvedResult.assigneeIds,
-      regionMappingDebug: selected.regionKeys.map(key => ({
-        regionKey: key,
-        foundInSnapshot: regionsByKey.has(key),
-        mappedCustomerIds: regionsByKey.get(key)?.customerIds || []
-      })),
-      projectMappingDebug: selected.projectCodes.map(key => ({
-        projectCode: key,
-        foundInSnapshot: projectsByKey.has(key),
-        mappedCustomerId: projectsByKey.get(key)?.customerId
-      }))
-    }, null, 2));
+
 
     return resolvedResult;
   }

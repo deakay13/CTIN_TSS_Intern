@@ -51,6 +51,7 @@ export interface IReportDashboardViewProps {
   readonly vm: IReportDashboardVM;
   readonly phase2?: React.ReactNode;
   readonly phase3?: React.ReactNode;
+  readonly canViewKpi?: boolean;
   onMetricSelect?(metric: ReportMetricKey): void;
 }
 
@@ -138,6 +139,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
   vm,
   phase2,
   phase3,
+  canViewKpi = true,
   onMetricSelect,
 }) => {
   const isBuilding = vm.state === "calculating";
@@ -187,7 +189,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         </section>
       )}
 
-      {isBuilding && (
+      {isBuilding && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
 
@@ -212,11 +214,11 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         <ReportEmptyState />
       )}
 
-      {vm.state === "loading" && !vm.metrics && (
+      {vm.state === "loading" && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
 
-      {vm.metrics && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
+      {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
 
       {phase2 !== undefined && vm.state !== "empty" && (
         <div className={styles.reportRegions}>
@@ -243,9 +245,16 @@ interface IPhase3Selection {
 
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
   const capabilities = props.capabilities || createUnavailableReportRuntimeAccess(props.access.principalEmail);
+  const canViewKpi = capabilities.can("report.kpi.view");
+  const canLoadData = canViewKpi ||
+    capabilities.can("report.sla_risk.view") ||
+    capabilities.can("report.workload.view") ||
+    capabilities.can("report.customer_project.view") ||
+    capabilities.can("report.sla_timeline.view");
+
   const vm = useReportDashboardVM({
     ...props,
-    canLoadKpi: capabilities.can("report.kpi.view"),
+    canLoadData,
   });
   const navigate = useNavigate();
   const phase2Ref = React.useRef<IReportPhase2PanelHandle>(null);
@@ -302,6 +311,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
     return (
       <ReportDashboardView
         vm={vm}
+        canViewKpi={canViewKpi}
         phase2={<ReportPhase2Skeleton />}
       />
     );
@@ -344,9 +354,10 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   );
   return <ReportDashboardView
     vm={vm}
+    canViewKpi={canViewKpi}
     phase2={phase2}
     phase3={phase3}
-    onMetricSelect={capabilities.can("report.kpi.view") && capabilities.can("report.drill_down")
+    onMetricSelect={canViewKpi && capabilities.can("report.drill_down")
       ? openMetric
       : undefined}
   />;

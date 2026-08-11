@@ -67,12 +67,7 @@ export class MdmAccessService {
   ): Promise<IMdmAccessSnapshot> {
     const normalizedEmail = userEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      console.warn('[MDM_ACCESS_RESOLVED]', JSON.stringify({
-        timestamp: new Date().toISOString(),
-        userEmail: '',
-        decision: 'denied',
-        reason: 'missing-user-email',
-      }));
+
       return createDeniedMdmAccessSnapshot();
     }
 
@@ -92,30 +87,7 @@ export class MdmAccessService {
     const evaluations = await this.authorizationService.evaluateActions(context, MDM_PERMISSION_ACTION_CODE_LIST);
     const snapshot = new MdmAccessSnapshot(context, evaluations);
 
-    console.info('[MDM_ACCESS_RESOLVED]', JSON.stringify({
-      timestamp: new Date().toISOString(),
-      userEmail: normalizedEmail,
-      principals: {
-        user: normalizedEmail,
-        supportTeams: context.supportTeamKeys,
-        m365Groups: {
-          status: 'unavailable',
-          reason: 'not-implemented-in-this-release',
-        },
-      },
-      siteAdminBootstrap: isSiteAdminFallback,
-      permissions: MDM_PERMISSION_ACTION_CODE_LIST.map((actionCode) => ({
-        actionCode,
-        decision: evaluations[actionCode]?.decision || 'denied',
-        sources: evaluations[actionCode]?.sources?.map((source) => ({
-          assignmentId: source.assignmentId,
-          principalType: source.principalType,
-          principalKey: source.principalKey,
-          permissionSetCode: source.permissionSetCode,
-        })) || [],
-      })),
-      grantedActions: MDM_PERMISSION_ACTION_CODE_LIST.filter((actionCode) => snapshot.can(actionCode)),
-    }));
+
 
     return snapshot;
   }

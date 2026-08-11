@@ -19,20 +19,21 @@ export class ReportDashboardService {
     private readonly repository: IReportRepository,
     private readonly queryService: ReportQueryService,
     private readonly hashProvider?: IReportHashProvider,
-    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot">,
+    private readonly runtimeAccess?: Pick<IReportRuntimeAccess, "assertAllowed" | "snapshot" | "getPrimaryDashboardAction">,
   ) {}
 
   public async load(
     query: IReportQuery,
     signal?: AbortSignal,
   ): Promise<ReportDashboardLoadResult> {
-    await this.runtimeAccess?.assertAllowed("report.kpi.view");
+    const action = this.runtimeAccess?.getPrimaryDashboardAction() || "report.kpi.view";
+    await this.runtimeAccess?.assertAllowed(action);
     const normalizedQuery = this.queryService.normalize(query);
     const cacheKey = await this.queryService.createCacheKey(
       normalizedQuery,
       this.hashProvider,
       1,
-      this.runtimeAccess?.snapshot.decisions["report.kpi.view"].scope.fingerprint,
+      this.runtimeAccess?.snapshot.decisions[action].scope.fingerprint,
     );
 
     let record: IReportSummaryRecord | undefined;

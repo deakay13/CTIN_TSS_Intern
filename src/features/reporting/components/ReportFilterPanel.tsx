@@ -244,8 +244,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
     filter.slaStatusKeys.length;
 
   const updateFilter = (field: keyof IReportFilter, keys: readonly string[]): void => {
-    // eslint-disable-next-line no-console
-    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Filter Field Updated:", JSON.stringify({ field, keys }, null, 2));
+
     vm.updateDraftFilter({ ...filter, [field]: keys });
   };
 
@@ -254,13 +253,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm }) => 
     setActivePresetKey(null);
     const isExclusiveEnd = field === "toExclusive";
     const instantConverted = calendarDateToQueryInstant(date, isExclusiveEnd);
-    // eslint-disable-next-line no-console
-    console.log("[TSS_REPORT_FILTER_PANEL_DEBUG] Date Range Updated:", JSON.stringify({
-      field,
-      pickedDate: date.toISOString(),
-      formattedCalendar: formatCalendarDate(date),
-      instantConverted,
-    }, null, 2));
+
     vm.updateDraftDateRange({
       ...dateRange,
       [field]: instantConverted,

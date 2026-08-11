@@ -83,16 +83,13 @@ export class ReportSavedViewSerializer {
   }
 
   public restore(filterJson: string, currentOptions: IReportFilterOptionSnapshot): IReportQuery {
-    console.log("[TSS_SAVED_VIEW_RESTORE_START]", JSON.stringify({
-      filterJson,
-      currentOptionsKeys: Object.keys(currentOptions || {}),
-    }, null, 2));
+
 
     const envelope = this.parse(filterJson);
-    console.log("[TSS_SAVED_VIEW_PARSED_ENVELOPE]", JSON.stringify(envelope, null, 2));
+
 
     const sanitized = this.policy.sanitizeFilter(envelope.filter, currentOptions);
-    console.log("[TSS_SAVED_VIEW_SANITIZED_FILTER]", JSON.stringify(sanitized, null, 2));
+
 
     let normalized: IReportQuery;
     try {
@@ -110,7 +107,7 @@ export class ReportSavedViewSerializer {
     }
 
     this.optionService.resolve(normalized.filter, currentOptions);
-    console.log("[TSS_SAVED_VIEW_RESTORE_SUCCESS]", JSON.stringify(normalized, null, 2));
+
     return normalized;
   }
 
