@@ -26,7 +26,7 @@ export default class RuntimeFormService {
       throw new Error("Cần quyền 'UseRuntimeForms' để sử dụng biểu mẫu động.");
     }
     if (!isFrmRuntimeContextAllowed(this.authorization, "UseRuntimeForms", context)) {
-      throw new Error("Không có Data Scope phù hợp để sử dụng biểu mẫu động cho context này.");
+      throw new Error("Bạn không có phạm vi dữ liệu phù hợp để sử dụng biểu mẫu động trong ngữ cảnh này.");
     }
     const template = resolveRuntimeTemplate(await this.templates.list(signal), context);
     const fields = sortFieldDefinitions(

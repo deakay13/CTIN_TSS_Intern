@@ -54,7 +54,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 1: IDENTIFICATION */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>1. Nhận Diện Biểu Mẫu</h3>
+        <h3 className={styles.sectionTitle}>1. Nhận diện biểu mẫu</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>
@@ -89,12 +89,12 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 2: BUSINESS & SCOPE */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>2. Nghiệp Vụ & Phạm Vi Áp Dụng</h3>
+        <h3 className={styles.sectionTitle}>2. Nghiệp vụ và phạm vi áp dụng</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>
           <Dropdown
-            label="Thao tác (Giai đoạn)"
+            label="Giai đoạn xử lý"
             required
             options={actionOptions as IDropdownOption[]}
             selectedKey={action}
@@ -159,7 +159,7 @@ export const FormTemplateDraftFields: React.FC<IFormTemplateDraftFieldsProps> = 
     {/* SECTION 3: EFFECTIVE PERIOD */}
     <div className={styles.sectionCard}>
       <div className={styles.sectionHeader}>
-        <h3 className={styles.sectionTitle}>3. Thời Gian Hiệu Lực</h3>
+        <h3 className={styles.sectionTitle}>3. Thời gian hiệu lực</h3>
       </div>
       <div className={styles.fieldGrid}>
         <div className={styles.fieldItem}>

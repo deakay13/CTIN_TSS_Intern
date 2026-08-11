@@ -56,7 +56,7 @@ export default class MockFormTemplateRepository
       (item) => normalizeTemplateCode(item.templateCode) === normalizedCode,
     );
     if (existingIndex >= 0 && templates[existingIndex].status !== "Draft") {
-      throw new Error("Chỉ biểu mẫu Draft mới được phép chỉnh sửa.");
+      throw new Error("Chỉ biểu mẫu ở trạng thái Bản nháp mới được phép chỉnh sửa.");
     }
     const saved: IFormTemplateVersion = {
       ...template,

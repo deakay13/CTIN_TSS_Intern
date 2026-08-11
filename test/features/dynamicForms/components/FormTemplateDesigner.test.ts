@@ -1,7 +1,12 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
-import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import {
+  DefaultButton,
+  PrimaryButton,
+  ResponsiveMode,
+  setResponsiveMode,
+} from "@fluentui/react";
 import type {
   IFormFieldDefinition,
   IFormTemplateVersion,
@@ -62,6 +67,17 @@ describe("FormTemplateDesigner", () => {
     expect(output).not.toContain("Xóa trường");
     expect(output).toContain("Lưu bản nháp");
     expect(output).toContain("Phát hành biểu mẫu");
+    const renderedButtons = [
+      ...renderer.root.findAllByType(DefaultButton),
+      ...renderer.root.findAllByType(PrimaryButton),
+    ];
+    ["Hủy", "Xem trước", "Lưu bản nháp", "Phát hành biểu mẫu"]
+      .forEach((label) => {
+        expect(renderedButtons.some((node) =>
+          node.props.text === label
+          && node.props.className.includes("headerActionButton")))
+          .toBe(true);
+      });
     expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");

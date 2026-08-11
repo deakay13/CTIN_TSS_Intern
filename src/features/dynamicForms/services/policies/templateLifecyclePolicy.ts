@@ -98,7 +98,7 @@ export const getArchiveTemplateFindings = (
     code: "MANDATORY_DEFAULT_FALLBACK_ARCHIVE_BLOCKED",
     severity: "blocking",
     fieldCode: "Status",
-    message: `Không thể lưu trữ Default template cuối cùng của Action ${template.action}.`,
+    message: "Không thể lưu trữ biểu mẫu Mặc định đang hiệu lực cuối cùng của giai đoạn xử lý này.",
   }];
 };
 

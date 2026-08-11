@@ -120,7 +120,7 @@ export default class SharePointFormTemplateRepository
     const payload = serializeFormTemplate(template);
     if (existing?.Id) {
       const current = mapFormTemplateItem(existing);
-      if (current.status !== "Draft") throw new Error("Chỉ biểu mẫu Draft mới được phép chỉnh sửa.");
+      if (current.status !== "Draft") throw new Error("Chỉ biểu mẫu ở trạng thái Bản nháp mới được phép chỉnh sửa.");
       if (hasSameTemplatePayload(current, payload)) return this.mapCurrentItem(existing);
       await this.updateItemWithEtag(
         this.templateListTitle,
@@ -173,7 +173,7 @@ export default class SharePointFormTemplateRepository
   ): Promise<readonly IFormFieldDefinition[]> {
     const template = await this.requireTemplateItem(templateCode);
     const current = mapFormTemplateItem(template);
-    if (current.status !== "Draft") throw new Error("Chỉ biểu mẫu Draft mới được phép sửa trường.");
+    if (current.status !== "Draft") throw new Error("Chỉ biểu mẫu ở trạng thái Bản nháp mới được phép sửa trường.");
     const result = await this.fields.saveByTemplateId(template.Id as number, fields);
     if (!result.changed) return result.fields;
     await this.updateItemWithEtag(

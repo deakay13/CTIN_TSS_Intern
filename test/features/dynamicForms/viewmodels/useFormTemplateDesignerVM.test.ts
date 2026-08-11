@@ -150,12 +150,75 @@ describe("useFormTemplateDesignerVM publish flow", () => {
     expect(hook.getResult().publishOpen).toBe(true);
 
     await act(async () => {
-      await hook.getResult().publish();
+      await expect(hook.getResult().publish()).resolves.toBe(false);
     });
     expect(hook.getResult().publishOpen).toBe(true);
     expect(hook.getResult().template?.status).toBe("Draft");
     expect(hook.getResult().mutationError)
       .toBe("Không thể phát hành biểu mẫu. Bản nháp vẫn được giữ nguyên.");
+    hook.unmount();
+  });
+
+  it("returns success after publish and updates the authoritative template", async () => {
+    const published = { ...DRAFT, status: "Published" as const, version: 2 };
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => FIELDS),
+      saveFields: jest.fn(async () => FIELDS),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      canPublish: jest.fn(() => true),
+      canArchive: jest.fn(() => false),
+      updateExistingDraft: jest.fn(async () => DRAFT),
+      publish: jest.fn(async () => published),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await expect(hook.getResult().publish()).resolves.toBe(true);
+    });
+
+    expect(hook.getResult().template).toEqual(published);
+    expect(hook.getResult().publishOpen).toBe(false);
+    hook.unmount();
+  });
+
+  it("updates the current screen immediately after reopening as Draft", async () => {
+    const published = { ...DRAFT, status: "Published" as const };
+    const reopened = { ...DRAFT, status: "Draft" as const };
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => FIELDS),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => published),
+      getDraftFindings: jest.fn(() => []),
+      canPublish: jest.fn(() => false),
+      canArchive: jest.fn(() => true),
+      reopenAsDraft: jest.fn(async () => reopened),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().reopenAsDraft();
+    });
+
+    expect(hook.getResult().template?.status).toBe("Draft");
+    expect(hook.getResult().isDirty).toBe(false);
     hook.unmount();
   });
 });

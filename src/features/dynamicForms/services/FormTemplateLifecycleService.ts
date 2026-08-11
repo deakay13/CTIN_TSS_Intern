@@ -188,7 +188,7 @@ export default class FormTemplateLifecycleService {
           code: "MANDATORY_DEFAULT_FALLBACK_MISSING",
           severity: "blocking",
           fieldCode: "Scope",
-          message: `Giai đoạn ${draft.action} phải có một biểu mẫu Mặc định đang hiệu lực trước khi phát hành.`,
+          message: "Giai đoạn xử lý này phải có một biểu mẫu Mặc định đang hiệu lực trước khi phát hành.",
         });
       }
     }
@@ -279,7 +279,7 @@ export default class FormTemplateLifecycleService {
     this.requireScopeAccess("ManageTemplates", template.scope);
     if (template.status === "Archived") return template;
     if (template.status !== "Published") {
-      throw new Error("Chỉ có thể Archive template đang Published.");
+      throw new Error("Chỉ có thể lưu trữ biểu mẫu đã phát hành.");
     }
     const findings = await this.getArchiveFindingsAsync(template);
     if (hasBlockingFindings(findings)) {
@@ -299,7 +299,7 @@ export default class FormTemplateLifecycleService {
     scope: IFormTemplateVersion["scope"],
   ): void {
     if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
-      throw new Error(`Cần Data Scope phù hợp với phạm vi '${scope.type}' để thực hiện thao tác này.`);
+      throw new Error("Bạn không có phạm vi dữ liệu phù hợp để thực hiện thao tác này.");
     }
   }
 

@@ -16,7 +16,10 @@ import TemplatePreviewService from "../services/TemplatePreviewService";
 import { presentFrmError } from "../viewmodels/frmErrorPresenter";
 import { useTemplatePreviewVM } from "../viewmodels/useTemplatePreviewVM";
 import { resolveRuntimeTemplateWithDiagnostics, type IRuntimeTemplateResolutionDiagnostics } from "../services/policies/runtimeTemplateResolver";
-import { getFormTemplateVersionLabel } from "../components/frmUiLabels";
+import {
+  getFormScopeLabel,
+  getFormTemplateVersionLabel,
+} from "../components/frmUiLabels";
 
 export interface ITemplatePreviewRoutePageProps {
   fieldService: FieldDefinitionService;
@@ -160,9 +163,9 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
           <section className={styles.previewTicketWorkspace} aria-labelledby="frm-preview-ticket-title">
             <div className={styles.previewWorkspaceHeader}>
               <div>
-                <span className={styles.contextEyebrow}>PREVIEW WORKSPACE</span>
-                <h2 id="frm-preview-ticket-title">Ticket mẫu & chẩn đoán resolver</h2>
-                <p>Chọn Ticket thật để kiểm tra context và biểu mẫu Published được chọn.</p>
+                <span className={styles.contextEyebrow}>XEM TRƯỚC</span>
+                <h2 id="frm-preview-ticket-title">Phiếu yêu cầu mẫu và kết quả xác định biểu mẫu</h2>
+                <p>Chọn phiếu yêu cầu để kiểm tra ngữ cảnh và biểu mẫu đã phát hành được chọn.</p>
               </div>
             </div>
             <TicketSamplePicker query={ticketSamples} selectedId={sample?.id} onChange={setSample} />
@@ -171,18 +174,18 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
               <div className={styles.previewContextHeader}>
                 <div>
                   <h2 className={styles.previewContextTitle}>Chẩn đoán chọn biểu mẫu</h2>
-                  <p className={styles.previewContextMeta}>Thông tin giải thích cách chọn template cho context hiện tại.</p>
+                  <p className={styles.previewContextMeta}>Thông tin giải thích cách chọn biểu mẫu cho ngữ cảnh hiện tại.</p>
                 </div>
               </div>
-              {diagnosticsError && <p role="alert">Không thể đọc diagnostics: {diagnosticsError}</p>}
-              {!diagnostics && !diagnosticsError && <p className={styles.previewContextMeta}>Chọn Ticket thật để xem kết quả resolver.</p>}
+              {diagnosticsError && <p role="alert">Không thể đọc kết quả chẩn đoán: {diagnosticsError}</p>}
+              {!diagnostics && !diagnosticsError && <p className={styles.previewContextMeta}>Chọn phiếu yêu cầu thực tế để xem kết quả xác định biểu mẫu.</p>}
               {diagnostics && (
                 <dl className={styles.previewContextGrid}>
-                  <div className={styles.previewContextItem}><dt>Template được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? `v${diagnostics.selectedVersion}` : ""}</dd></div>
-                  <div className={styles.previewContextItem}><dt>Scope match</dt><dd>{diagnostics.selectedScopeType || "Không có"}{diagnostics.selectedScopeValueKey ? ` · ${diagnostics.selectedScopeValueKey}` : ""}</dd></div>
-                  <div className={styles.previewContextItem}><dt>Priority</dt><dd>{diagnostics.priority === undefined ? "—" : diagnostics.priority}</dd></div>
-                  <div className={styles.previewContextItem}><dt>Default fallback</dt><dd>{diagnostics.usedDefaultFallback ? "Có" : "Không"}</dd></div>
-                  <div className={styles.previewContextItem}><dt>Conflict</dt><dd>{diagnostics.conflictTemplateKeys.length ? diagnostics.conflictTemplateKeys.join(", ") : "Không"}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Biểu mẫu được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? `v${diagnostics.selectedVersion}` : ""}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Phạm vi</dt><dd>{diagnostics.selectedScopeType ? getFormScopeLabel(diagnostics.selectedScopeType) : "Không có"}{diagnostics.selectedScopeValueKey ? ` · ${diagnostics.selectedScopeValueKey}` : ""}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Độ ưu tiên</dt><dd>{diagnostics.priority === undefined ? "—" : diagnostics.priority}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Dùng biểu mẫu Mặc định</dt><dd>{diagnostics.usedDefaultFallback ? "Có" : "Không"}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Xung đột</dt><dd>{diagnostics.conflictTemplateKeys.length ? diagnostics.conflictTemplateKeys.join(", ") : "Không"}</dd></div>
                 </dl>
               )}
             </div>
@@ -213,9 +216,9 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
             </ul>
           </aside>
         )}
-        <div className={`${styles.card} ${styles.previewContextCard} ${styles.responsePreviewCard}`} aria-label="Xem trước Response">
-          <h2 className={styles.sectionHeading}>Xem trước Response</h2>
-          <p>Dữ liệu dưới đây chỉ là payload dự kiến; Preview không ghi Form Response vào SharePoint.</p>
+        <div className={`${styles.card} ${styles.previewContextCard} ${styles.responsePreviewCard}`} aria-label="Xem trước dữ liệu phản hồi">
+          <h2 className={styles.sectionHeading}>Xem trước dữ liệu</h2>
+          <p>Dữ liệu dưới đây chỉ là nội dung dự kiến; thao tác xem trước không ghi phản hồi biểu mẫu thật.</p>
           <pre className={styles.preview}>{JSON.stringify({
             TicketId: sample?.id,
             TemplateCodeVersion: `${form.template.templateCode} v${form.template.version}`,

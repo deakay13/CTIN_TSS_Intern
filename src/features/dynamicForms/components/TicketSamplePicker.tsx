@@ -26,7 +26,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   query,
   selectedId,
   onChange,
-  label = "Ticket thật dùng để xem trước",
+  label = "Phiếu yêu cầu thực tế dùng để xem trước",
 }) => {
   const [samples, setSamples] = React.useState<readonly IFrmTicketSample[]>([]);
   const [search, setSearch] = React.useState("");
@@ -65,12 +65,12 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   }));
 
   return (
-    <div className={styles.ticketPicker} role="group" aria-label="Chọn Ticket thật">
+    <div className={styles.ticketPicker} role="group" aria-label="Chọn phiếu yêu cầu thực tế">
       <div className={styles.ticketPickerHeader}>
         <div>
           <h2 className={styles.ticketPickerTitle}>
             <Icon iconName="Search" />
-            Chọn Ticket mẫu thật
+            Chọn phiếu yêu cầu thực tế
           </h2>
           <p className={styles.ticketPickerHint}>
             Dữ liệu được đọc trực tiếp từ SharePoint và chỉ dùng cho xem trước.
@@ -83,12 +83,12 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
       <div className={styles.ticketPickerControls}>
         <div className={styles.ticketPickerSearch}>
           <TextField
-            label="Tìm Ticket"
+            label="Tìm phiếu yêu cầu"
             value={search}
             onChange={(_event, value) => {
               setSearch(value || "");
             }}
-            placeholder="TicketCode, tiêu đề..."
+            placeholder="Mã phiếu yêu cầu, tiêu đề..."
           />
         </div>
         <div className={styles.ticketPickerSelect}>
@@ -108,7 +108,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
       </div>
       {isLoading && (
         <div className={styles.ticketPickerStatus} role="status">
-          <Spinner size={SpinnerSize.small} label="Đang tải Ticket thật..." />
+          <Spinner size={SpinnerSize.small} label="Đang tải phiếu yêu cầu..." />
         </div>
       )}
       {error && (
@@ -117,14 +117,14 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
             messageBarType={MessageBarType.error}
             actions={<DefaultButton text="Thử lại" onClick={() => setReloadToken((value) => value + 1)} />}
           >
-            Không thể tải Ticket thật từ SharePoint: {error}
+            Không thể tải phiếu yêu cầu thực tế từ SharePoint: {error}
           </MessageBar>
         </div>
       )}
       {!error && !isLoading && options.length === 0 && (
         <div className={styles.ticketPickerStatus}>
           <MessageBar messageBarType={MessageBarType.warning}>
-            Không có Ticket thật phù hợp với điều kiện tìm kiếm.
+            Không có phiếu yêu cầu phù hợp với điều kiện tìm kiếm.
           </MessageBar>
         </div>
       )}

@@ -63,7 +63,7 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(duplicateDraft)).rejects.toThrow("Draft");
+    await expect(repo.saveDraft(duplicateDraft)).rejects.toThrow("Bản nháp");
   });
 
   it("keeps Published and Archived items read-only", async () => {
@@ -77,7 +77,7 @@ describe("MockFormTemplateRepository", () => {
       status: "Draft",
     };
 
-    await expect(repo.saveDraft(publishedOverwrite)).rejects.toThrow("Draft");
+    await expect(repo.saveDraft(publishedOverwrite)).rejects.toThrow("Bản nháp");
   });
 
   it("performs a narrow status update for the requested template version", async () => {

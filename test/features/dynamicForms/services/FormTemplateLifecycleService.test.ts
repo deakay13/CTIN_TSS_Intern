@@ -225,7 +225,7 @@ describe("FormTemplateLifecycleService", () => {
     const before = await fieldService.getFields("RESOLVE-DEFAULT", 1);
 
     await expect(lifecycleService.archive("RESOLVE-DEFAULT", 1))
-      .rejects.toThrow("Default template cuối cùng");
+      .rejects.toThrow("biểu mẫu Mặc định đang hiệu lực cuối cùng");
 
     expect(await lifecycleService.get("RESOLVE-DEFAULT", 1)).toMatchObject({
       templateCode: "RESOLVE-DEFAULT",

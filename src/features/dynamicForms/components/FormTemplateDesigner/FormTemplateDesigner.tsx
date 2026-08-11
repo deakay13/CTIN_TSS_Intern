@@ -157,10 +157,11 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             </div>
           </div>
           <div className={mainStyles.actions}>
-            <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
-            <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
+            <DefaultButton className={styles.headerActionButton} text="Hủy" onClick={onCancel} disabled={isSaving} />
+            <DefaultButton className={styles.headerActionButton} text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && (
               <DefaultButton
+                className={styles.headerActionButton}
                 text="Lưu bản nháp"
                 onClick={onSave}
                 disabled={isSaving || !isDirty}
@@ -168,6 +169,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             )}
             {template.status === "Draft" && canPublish && (
               <PrimaryButton
+                className={styles.headerActionButton}
                 text="Phát hành biểu mẫu"
                 onClick={onPublish}
                 disabled={isSaving}

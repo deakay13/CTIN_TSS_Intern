@@ -32,6 +32,8 @@ describe("useFormTemplateCatalogVM", () => {
       {},
     );
 
+    expect(hook.getResult().pageSize).toBe(10);
+
     let saved: IFormTemplateVersion | undefined;
     await act(async () => {
       saved = await hook.getResult().createFamily(DRAFT);

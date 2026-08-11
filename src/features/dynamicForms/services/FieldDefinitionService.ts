@@ -24,7 +24,7 @@ export default class FieldDefinitionService {
     }
     const template = await this.templates.get(templateCode, version, signal);
     if (template && !isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)) {
-      throw new Error("Không có Data Scope để xem template này.");
+      throw new Error("Bạn không có phạm vi dữ liệu để xem biểu mẫu này.");
     }
     return sortFieldDefinitions(
       await this.templates.getFields(templateCode, version, signal),
@@ -41,7 +41,7 @@ export default class FieldDefinitionService {
     const template = (await this.templates.listByTemplateCode(templateCode, signal))[0];
     if (!template) return [];
     if (!isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)) {
-      throw new Error("Không có Data Scope để xem template này.");
+      throw new Error("Bạn không có phạm vi dữ liệu để xem biểu mẫu này.");
     }
     return sortFieldDefinitions(
       await this.templates.getFields(templateCode, template.version, signal),
@@ -59,7 +59,7 @@ export default class FieldDefinitionService {
     const template = await this.templates.get(templateCode, version);
     if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
     if (!isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope)) {
-      throw new Error("Không có Data Scope để cấu hình template này.");
+      throw new Error("Bạn không có phạm vi dữ liệu để cấu hình biểu mẫu này.");
     }
     assertDraftEditable(template);
     const sorted = sortFieldDefinitions(fields);

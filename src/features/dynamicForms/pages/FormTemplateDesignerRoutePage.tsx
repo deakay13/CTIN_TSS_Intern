@@ -50,6 +50,14 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
     }
   };
 
+  const publishAndReturnToCatalog = async (): Promise<void> => {
+    if (await vm.publish()) navigate("/admin/form-templates");
+  };
+
+  const archiveAndReturnToCatalog = async (): Promise<void> => {
+    if (await vm.archive()) navigate("/admin/form-templates");
+  };
+
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải biểu mẫu..." />;
   if (vm.loadError && !vm.template) {
@@ -93,14 +101,10 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         onPreview={handlePreview}
         onPublish={vm.requestPublish}
         onReopenAsDraft={() => {
-          void vm.reopenAsDraft().then((draft) => {
-            if (draft) {
-              navigate(`/admin/form-templates/${encodeURIComponent(draft.templateCode)}`);
-            }
-          });
+          void vm.reopenAsDraft();
         }}
         onArchive={() => {
-          void vm.archive();
+          void archiveAndReturnToCatalog();
         }}
       />
       <PublishConfirmationDialog
@@ -109,7 +113,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         isPublishing={vm.isSaving}
         onCancel={() => vm.setPublishOpen(false)}
         onPublish={() => {
-          void vm.publish();
+          void publishAndReturnToCatalog();
         }}
       />
       <UnsavedPreviewConfirmationDialog

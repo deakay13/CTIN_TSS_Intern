@@ -12,9 +12,9 @@ export interface IFormTemplateCatalogPaginationProps {
 }
 
 const PAGE_SIZE_OPTIONS: IDropdownOption[] = [
-  { key: 5, text: "5" },
   { key: 10, text: "10" },
   { key: 20, text: "20" },
+  { key: 50, text: "50" },
 ];
 
 export const FormTemplateCatalogPagination: React.FC<IFormTemplateCatalogPaginationProps> = ({

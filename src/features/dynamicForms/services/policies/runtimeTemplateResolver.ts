@@ -137,22 +137,22 @@ export const resolveRuntimeTemplate = (
   if (result.diagnostics.warning === "NO_TEMPLATE") {
     throw new TemplateResolutionError(
       "NO_TEMPLATE",
-      `Không có biểu mẫu đã phát hành phù hợp với thao tác '${context.action}'. ` +
-      `Hãy phát hành ít nhất một biểu mẫu Action=${context.action}, Scope=Default còn hiệu lực.`,
+      "Không có biểu mẫu đã phát hành phù hợp với giai đoạn xử lý hiện tại. " +
+      "Hãy phát hành ít nhất một biểu mẫu Mặc định còn hiệu lực.",
     );
   }
   if (result.diagnostics.warning === "AMBIGUOUS_TEMPLATE") {
     throw new TemplateResolutionError(
       "AMBIGUOUS_TEMPLATE",
-      `Có nhiều biểu mẫu cùng phạm vi và độ ưu tiên cho thao tác '${context.action}'. ` +
+      "Có nhiều biểu mẫu cùng phạm vi và độ ưu tiên cho giai đoạn xử lý hiện tại. " +
       "Hãy lưu trữ hoặc điều chỉnh độ ưu tiên của biểu mẫu bị xung đột.",
     );
   }
   if (!result.template) {
     throw new TemplateResolutionError(
       "NO_TEMPLATE",
-      `Không có biểu mẫu đã phát hành phù hợp với thao tác '${context.action}'. ` +
-      `Hãy phát hành ít nhất một biểu mẫu Action=${context.action}, Scope=Default còn hiệu lực.`,
+      "Không có biểu mẫu đã phát hành phù hợp với giai đoạn xử lý hiện tại. " +
+      "Hãy phát hành ít nhất một biểu mẫu Mặc định còn hiệu lực.",
     );
   }
   return result.template;
