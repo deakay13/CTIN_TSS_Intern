@@ -2,34 +2,33 @@ import {
   InMemorySlaNotificationRepository,
   SlaControlWorkflowService,
   SlaNotificationAutomationService,
-  SlaPolicyAdministrationService,
   SlaReportingReadModelService,
   SlaTicketIntegrationService,
   TicketSlaLifecycleService,
   createSlaFeaturePersistence,
-  type ISlaPolicyDraftInput,
+  type ISlaPolicyAdministrationRecord,
   type ISlaProjectSlaMapping,
   type ISlaWarningPolicyDefinition,
 } from "@features/supportSla";
 
-const draft: ISlaPolicyDraftInput = {
+const policy: ISlaPolicyAdministrationRecord = {
+  id: 11,
   code: "SLA-CRIT",
   name: "Critical 24x7",
   severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 120,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "1.0",
+  version: 1,
+  status: "Published",
 };
 
 describe("SLA Phase 07 standalone integration", () => {
-  it("runs publish, mapping, Ticket snapshot, pause/resume, notification and REP read model", async () => {
-    const policy = {
-      ...new SlaPolicyAdministrationService().publish(draft, []),
-      id: 11,
-    };
+  it("runs mapping, Ticket snapshot, pause/resume, notification and REP read model", async () => {
     const mapping: ISlaProjectSlaMapping = {
       id: 21,
       projectId: 7,
@@ -118,10 +117,12 @@ describe("SLA Phase 07 standalone integration", () => {
     expect(report.riskQueue[0]).toEqual(expect.objectContaining({
       ticketCode: "TSS-99",
       policyCode: "SLA-CRIT",
+      policyRevisionLabel: "1.0",
       policyVersion: 1,
     }));
 
     const stored = await persistence.ticketSlas.getByTicketId(99);
+    expect(stored?.projection?.policy.revisionLabel).toBe("1.0");
     expect(stored?.projection?.policy.version).toBe(1);
     expect(stored?.pauseHistory).toHaveLength(1);
   });

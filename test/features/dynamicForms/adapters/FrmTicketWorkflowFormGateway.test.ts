@@ -31,4 +31,35 @@ describe("FrmTicket workflow form gateway", () => {
     expect(validateStoredResponse).toHaveBeenNthCalledWith(1, 71, 700, "Close");
     expect(validateStoredResponse).toHaveBeenNthCalledWith(2, 71, 700, "Approve");
   });
+
+  it("loads the exact stored snapshot without resolving the current template", async () => {
+    const runtimeService = { resolve: jest.fn() } as unknown as RuntimeFormService;
+    const listByTicket = jest.fn().mockResolvedValue([
+      {
+        id: "700",
+        ticketId: 71,
+        templateCode: "CLOSE-DEFAULT",
+        version: 1,
+        templateSnapshot: {
+          revisionLabel: "24.0",
+          fields: [{ fieldCode: "Evidence", label: "Bằng chứng", type: "MultipleLines", required: true }],
+        },
+        answers: { Evidence: "Snapshot cũ" },
+        responseSummary: "Bằng chứng: Snapshot cũ",
+        submittedAt: "2026-08-10T00:00:00.000Z",
+      },
+    ]);
+    const responseService = { listByTicket } as unknown as FormResponseService;
+    const gateway = new FrmTicketWorkflowFormGateway(runtimeService, responseService);
+
+    await expect(gateway.getResponse(71, 700)).resolves.toMatchObject({
+      responseId: 700,
+      templateCode: "CLOSE-DEFAULT",
+      version: 1,
+      fields: [expect.objectContaining({ fieldCode: "Evidence" })],
+      answers: { Evidence: "Snapshot cũ" },
+    });
+    expect(listByTicket).toHaveBeenCalledWith(71);
+    expect(runtimeService.resolve).not.toHaveBeenCalled();
+  });
 });

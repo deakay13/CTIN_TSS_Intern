@@ -18,19 +18,21 @@ const DRAFT: IFormTemplateDraftInput = {
 describe("useFormTemplateCatalogVM", () => {
   it("owns Draft mutation feedback and presents business terms to the UI", async () => {
     const list = jest.fn(async () => []);
-    const getCreateFamilyFindings = jest.fn(() => []);
+    const getCreateFamilyFindingsAsync = jest.fn(async () => []);
     const createNewFamily = jest.fn(async () => {
       throw new Error("TemplateCode là bắt buộc. Phạm vi Project yêu cầu ScopeValueKey.");
     });
     const service = {
       createNewFamily,
-      getCreateFamilyFindings,
+      getCreateFamilyFindingsAsync,
       list,
     } as unknown as FormTemplateLifecycleService;
     const hook = await renderHook(
       () => useFormTemplateCatalogVM({ service }),
       {},
     );
+
+    expect(hook.getResult().pageSize).toBe(10);
 
     let saved: IFormTemplateVersion | undefined;
     await act(async () => {
@@ -39,7 +41,7 @@ describe("useFormTemplateCatalogVM", () => {
 
     expect(saved).toBeUndefined();
     expect(hook.getResult().mutationError)
-      .toBe("Mã mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
+      .toBe("Mã biểu mẫu là bắt buộc. Phạm vi Dự án yêu cầu giá trị phạm vi.");
     expect(hook.getResult().isSaving).toBe(false);
 
     act(() => {

@@ -72,19 +72,20 @@ export default class SupportProjectRepository extends ListRepository {
           "ServiceEndDate",
           "CustomerId/Id",
           "CustomerId/CustomerName",
-          "CustomerIdId",
+          "CustomerId/CustomerCode",
           "SlaDefinitionId/Id",
           "SlaDefinitionId/Title",
-          "SlaDefinitionIdId",
+          "SlaDefinitionId/SlaCode",
           "SupportTeamId/Id",
           "SupportTeamId/TeamName",
-          "SupportTeamIdId",
+          "SupportTeamId/TeamCode",
           "Status",
         ],
         expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
     } catch (err) {
+      console.warn("[SupportProjectRepository] Failed to fetch projects with full select. Retrying without orderBy.", err);
       try {
         items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
           select: [

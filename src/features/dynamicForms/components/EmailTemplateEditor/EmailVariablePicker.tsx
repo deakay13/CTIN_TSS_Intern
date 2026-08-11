@@ -13,35 +13,35 @@ interface IEmailVariableGroup {
 const VARIABLE_GROUPS: readonly IEmailVariableGroup[] = [
   {
     key: "ticket",
-    label: "Thông tin Ticket",
+    label: "Thông tin phiếu yêu cầu",
     description: "Các trường định danh và trạng thái hiện tại của yêu cầu.",
     variables: ["TicketNumber", "Summary", "Status", "SeverityCode"],
   },
   {
     key: "people",
     label: "Người liên quan",
-    description: "Địa chỉ email lấy từ requester và assignee thật của Ticket.",
+    description: "Địa chỉ email lấy từ người yêu cầu và nhân sự được giao xử lý thực tế.",
     variables: ["RequesterEmail", "AssigneeEmail"],
   },
   {
     key: "outcome",
     label: "Kết quả xử lý",
-    description: "Thông tin được ghi nhận trong quá trình resolve, close hoặc escalate.",
+    description: "Thông tin được ghi nhận trong quá trình xử lý, đóng hoặc chuyển cấp.",
     variables: ["ResolutionSummary", "ClosureEvidence", "EscalationLevel", "EscalationReason"],
   },
 ];
 
 const VARIABLE_HINTS: Readonly<Record<string, string>> = {
-  TicketNumber: "Mã Ticket hiển thị cho người dùng",
+  TicketNumber: "Mã phiếu yêu cầu hiển thị cho người dùng",
   Summary: "Tiêu đề hoặc nội dung tóm tắt yêu cầu",
-  Status: "Trạng thái hiện tại của Ticket",
+  Status: "Trạng thái hiện tại của phiếu yêu cầu",
   SeverityCode: "Mã mức độ nghiêm trọng",
   RequesterEmail: "Email người yêu cầu",
   AssigneeEmail: "Email nhân sự được giao xử lý",
   ResolutionSummary: "Tóm tắt kết quả xử lý",
-  ClosureEvidence: "Bằng chứng hoàn tất hoặc đóng Ticket",
-  EscalationLevel: "Cấp độ escalation",
-  EscalationReason: "Lý do escalation",
+  ClosureEvidence: "Bằng chứng hoàn tất hoặc đóng phiếu yêu cầu",
+  EscalationLevel: "Cấp độ chuyển cấp",
+  EscalationReason: "Lý do chuyển cấp",
 };
 
 export type EmailVariableInsertionTarget = "subject" | "body";

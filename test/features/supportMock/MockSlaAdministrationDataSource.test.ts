@@ -1,34 +1,38 @@
 import {
   SlaNotificationAutomationService,
   type ISlaNotificationOutboxRecord,
-  type ISlaPolicyAdministrationRecord,
 } from "@features/supportSla";
 import { MockSlaAdministrationDataSource } from "@features/supportMock";
 
 describe("MockSlaAdministrationDataSource contract", () => {
-  it("keeps SLA seed and mutations behind the datasource boundary", async () => {
+  it("updates one stable item and exposes its SharePoint-style history", async () => {
     const source = new MockSlaAdministrationDataSource(
       undefined,
       () => new Date("2026-07-30T00:00:00.000Z"),
     );
     const initial = await source.load();
-    const candidate: ISlaPolicyAdministrationRecord = {
-      ...initial.policies[0],
-      id: 0,
-      name: "Critical 24x7 v2",
-      version: 2,
-      effectiveFrom: "2026-08-01",
-    };
-
-    const saved = await source.publishPolicy(candidate);
+    const seed = initial.policies[0];
+    const saved = await source.publishPolicyCommand({
+      intent: "CreateNewVersion",
+      sourcePolicyId: seed.id,
+      draft: {
+        ...seed,
+        name: "Critical 24x7 v2",
+        responseMinutes: 20,
+        effectiveFrom: "2026-08-01T00:00:00.000Z",
+      },
+    });
     const reloaded = await source.load();
+    const history = await source.loadPolicyHistory(seed.id);
 
-    expect(saved.id).toBeGreaterThan(0);
-    expect(reloaded.policies).toHaveLength(2);
-    expect(reloaded.policies[1]).toEqual(expect.objectContaining({
-      name: "Critical 24x7 v2",
+    expect(saved.id).toBe(seed.id);
+    expect(reloaded.policies).toHaveLength(1);
+    expect(reloaded.policies[0]).toEqual(expect.objectContaining({
+      responseMinutes: 20,
+      revisionLabel: "2.0",
       version: 2,
     }));
+    expect(history.map((item) => item.versionLabel)).toEqual(["2.0", "1.0"]);
     expect(reloaded.ticketSla.snapshot.projection?.policy.version).toBe(1);
   });
 
@@ -84,7 +88,7 @@ describe("MockSlaAdministrationDataSource contract", () => {
         code: " sla-new ",
         name: "Duplicate SLA",
       },
-    })).rejects.toThrow("Hãy dùng chức năng Tạo version mới");
+    })).rejects.toThrow("cập nhật item SLA hiện tại");
   });
 
   it("allows only one concurrent request for the same next version", async () => {
@@ -97,7 +101,7 @@ describe("MockSlaAdministrationDataSource contract", () => {
         ...seed,
         code: "CODE-SENT-BY-CLIENT-IS-IGNORED",
         name: "Critical next",
-        effectiveFrom: "2026-08-01",
+        effectiveFrom: "2026-08-01T00:00:00.000Z",
       },
     };
 
@@ -108,9 +112,13 @@ describe("MockSlaAdministrationDataSource contract", () => {
 
     expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
     expect(results.filter((item) => item.status === "rejected")).toHaveLength(1);
-    expect((await source.load()).policies).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: "SLA-CRIT", version: 2 }),
-    ]));
+    expect((await source.load()).policies).toEqual([
+      expect.objectContaining({
+        code: "SLA-CRIT",
+        revisionLabel: "2.0",
+        version: 2,
+      }),
+    ]);
   });
 
   it("keeps transition rules outside the adapter", async () => {

@@ -42,7 +42,8 @@ export const SlaMappingFlow: React.FC<{
 
   const published = policies.filter((policy) =>
     policy.status === "Published" &&
-    (!policy.effectiveTo || policy.effectiveTo >= TODAY()));
+    policy.effectiveFrom.slice(0, 10) <= TODAY() &&
+    (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
   const selected = published.find((policy) =>
     policy.id === mapping.slaDefinitionId);
   const eligiblePolicies = published.filter((policy) =>
@@ -65,7 +66,7 @@ export const SlaMappingFlow: React.FC<{
   };
 
   const rangeError = mapping.effectiveTo &&
-    mapping.effectiveTo < mapping.effectiveFrom
+    mapping.effectiveTo <= mapping.effectiveFrom
     ? "Ngày kết thúc phải sau ngày bắt đầu."
     : undefined;
   const hasScope = mapping.projectId > 0 && !!mapping.severity;

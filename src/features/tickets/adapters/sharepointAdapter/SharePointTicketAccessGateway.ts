@@ -17,6 +17,7 @@ import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketCont
 import type { ITicketAccessGateway } from "../../contracts/ITicketDependencyGateways";
 import {
   TICKET_PERMISSION_ACTION_CODE_LIST,
+  hasAllTicketRegionScope,
   type ITicketAuthorizationResource,
   type ITicketRuntimeAccess,
   type TicketPermissionActionCode,
@@ -213,6 +214,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   }
 
   private isAllowed(resource: IDataScopeResourceSnapshot, scope: EffectiveDataScopeExpression, actorEmail: string): boolean {
+    if (hasAllTicketRegionScope(scope) && (resource.regionKey || resource.customerKey)) return true;
     return this.authorizationPolicy.isResourceAllowed(resource, scope, actorEmail);
   }
 

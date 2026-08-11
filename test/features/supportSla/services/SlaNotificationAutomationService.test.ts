@@ -15,9 +15,10 @@ const policy: ISlaPolicyAdministrationRecord = {
   calendarType: "AlwaysOn",
   responseMinutes: 100,
   resolutionMinutes: 500,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "2.0",
   version: 2,
   status: "Published",
 };
@@ -94,7 +95,8 @@ describe("SlaNotificationAutomationService", () => {
 
     expect(result.candidates).toHaveLength(1);
     expect(result.candidates[0]).toEqual(expect.objectContaining({
-      idempotencyKey: "99:2:10:response:Warn:Email",
+      idempotencyKey: "99:2.0:10:response:Warn:Email",
+      policyRevisionLabel: "2.0",
       action: "Warn",
       recipients: ["agent@example.test", "lead@example.test"],
       status: "Pending",

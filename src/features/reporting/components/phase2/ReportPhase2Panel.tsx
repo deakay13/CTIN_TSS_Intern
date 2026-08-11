@@ -146,7 +146,7 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
     {canSlaRisk && (
       <section className={styles.region} data-report-region="sla-risk" aria-labelledby="report-sla-risk-title">
         <ReportSectionHeader title="Nguy cơ vi phạm SLA" titleId="report-sla-risk-title" />
-        <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} />
+        <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} onExportSlaRisk={() => { void vm.exportSlaRisk(); }} />
       </section>
     )}
   </>;

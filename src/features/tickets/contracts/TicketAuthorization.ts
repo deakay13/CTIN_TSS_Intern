@@ -44,6 +44,13 @@ export const TICKET_PERMISSION_ACTION_CODE_LIST: readonly TicketPermissionAction
   TICKET_PERMISSION_ACTION_CODES.cancel,
 ]);
 
+/** `Region: All` grants every Ticket region without becoming an unrestricted All grant. */
+export const hasAllTicketRegionScope = (
+  scope: Pick<EffectiveDataScopeExpression, "keyedScopes">,
+): boolean => Boolean(
+  scope.keyedScopes.Region?.some((key) => key.trim().toLowerCase() === "all"),
+);
+
 export interface ITicketAuthorizationDecision {
   readonly action: TicketPermissionActionCode;
   readonly allowed: boolean;

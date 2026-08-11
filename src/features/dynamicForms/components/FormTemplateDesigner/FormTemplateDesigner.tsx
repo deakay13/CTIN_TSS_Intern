@@ -12,6 +12,7 @@ import mainStyles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormScopeLabel,
+  getFormTemplateVersionLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
@@ -42,7 +43,8 @@ export interface IFormTemplateDesignerProps {
   fields: readonly IFormFieldDefinition[];
   findings?: readonly IFrmFinding[];
   isSaving?: boolean;
-  canCreateNextDraft?: boolean;
+  isDirty?: boolean;
+  canReopenAsDraft?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
@@ -52,7 +54,7 @@ export interface IFormTemplateDesignerProps {
   onEmailTemplates(): void;
   onPreview(): void;
   onPublish(): void;
-  onCreateNextDraft(): void;
+  onReopenAsDraft(): void;
   onArchive?(): void;
 }
 
@@ -61,7 +63,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   fields,
   findings = [],
   isSaving,
-  canCreateNextDraft = true,
+  isDirty = false,
+  canReopenAsDraft = true,
   canPublish = true,
   canArchive = false,
   onFieldsChange,
@@ -71,7 +74,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onEmailTemplates,
   onPreview,
   onPublish,
-  onCreateNextDraft,
+  onReopenAsDraft,
   onArchive,
 }) => {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
@@ -142,7 +145,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       <section aria-labelledby="frm-designer-title">
         <div className={mainStyles.header}>
           <div>
-            <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
+            <h1 id="frm-designer-title">{template.templateCode} {getFormTemplateVersionLabel(template)}</h1>
             <div className={styles.templateContext}>
               <span>
                 {getFormScopeLabel(template.scope.type)}
@@ -154,28 +157,30 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             </div>
           </div>
           <div className={mainStyles.actions}>
-            <DefaultButton text="Hủy" onClick={onCancel} disabled={isSaving} />
-            <DefaultButton text="Xem trước" onClick={onPreview} disabled={isSaving} />
+            <DefaultButton className={styles.headerActionButton} text="Hủy" onClick={onCancel} disabled={isSaving} />
+            <DefaultButton className={styles.headerActionButton} text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && (
               <DefaultButton
+                className={styles.headerActionButton}
                 text="Lưu bản nháp"
                 onClick={onSave}
-                disabled={isSaving}
+                disabled={isSaving || !isDirty}
               />
             )}
             {template.status === "Draft" && canPublish && (
               <PrimaryButton
-                text="Phát hành mẫu"
+                className={styles.headerActionButton}
+                text="Phát hành biểu mẫu"
                 onClick={onPublish}
                 disabled={isSaving}
               />
             )}
             {(template.status === "Published" ||
               template.status === "Archived") &&
-              canCreateNextDraft && (
+              canReopenAsDraft && (
               <PrimaryButton
-                text="Tạo phiên bản nháp mới"
-                onClick={onCreateNextDraft}
+                text="Chỉnh sửa bản nháp"
+                onClick={onReopenAsDraft}
                 disabled={isSaving}
               />
             )}
@@ -193,7 +198,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           <div className={styles.effectivePeriodCard}>
             <div className={styles.effectivePeriodHeader}>
               <h2>Thời hạn hiệu lực</h2>
-              <p>Để trống nếu mẫu không có giới hạn thời gian áp dụng.</p>
+              <p>Để trống nếu biểu mẫu không có giới hạn thời gian áp dụng.</p>
             </div>
             <div className={styles.effectivePeriodGrid}>
               <TextField
@@ -230,7 +235,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 onSelect={setSelectedIndex}
               />
             ) : (
-              <p role="status">Mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
+              <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
             )}
             {template.status === "Draft" && (
               <DefaultButton

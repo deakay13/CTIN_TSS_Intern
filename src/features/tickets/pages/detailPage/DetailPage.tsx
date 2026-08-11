@@ -70,7 +70,13 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         originalSerialNumber={rmaOriginalSerialNumber}
         ticketId={vm.ticket.id}
       />}
-      <TicketTimeline events={vm.events} />
+      <TicketTimeline
+        events={vm.events}
+        formResponse={vm.formResponse}
+        formResponseError={vm.formResponseError}
+        formResponseId={vm.ticket.closureFormResponseId}
+        onRetryFormResponse={() => void vm.reload()}
+      />
     </div>
   );
 };

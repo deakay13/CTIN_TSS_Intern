@@ -59,6 +59,21 @@ export const isSameTemplateResolutionSlot = (
   && left.priority === right.priority
   && effectivePeriodsOverlap(left, right);
 
+/**
+ * Draft and Published templates both reserve a resolution slot. Allowing a
+ * second Draft into the same slot only postpones an inevitable Publish error.
+ * Archived templates no longer participate in runtime resolution and may be
+ * replaced safely.
+ */
+export const findTemplateResolutionConflict = (
+  template: IFormTemplateVersion,
+  allTemplates: readonly IFormTemplateVersion[],
+): IFormTemplateVersion | undefined => allTemplates.find((candidate) =>
+  candidate.status !== "Archived"
+  && candidate.templateCode.trim().toUpperCase()
+    !== template.templateCode.trim().toUpperCase()
+  && isSameTemplateResolutionSlot(candidate, template));
+
 export const getArchiveTemplateFindings = (
   template: IFormTemplateVersion,
   allTemplates: readonly IFormTemplateVersion[],
@@ -83,7 +98,7 @@ export const getArchiveTemplateFindings = (
     code: "MANDATORY_DEFAULT_FALLBACK_ARCHIVE_BLOCKED",
     severity: "blocking",
     fieldCode: "Status",
-    message: `Không thể lưu trữ Default template cuối cùng của Action ${template.action}.`,
+    message: "Không thể lưu trữ biểu mẫu Mặc định đang hiệu lực cuối cùng của giai đoạn xử lý này.",
   }];
 };
 
@@ -97,7 +112,7 @@ export const validateTemplateDraft = (
       code: "TEMPLATE_CODE_REQUIRED",
       severity: "blocking",
       fieldCode: "TemplateCode",
-      message: "Mã mẫu là bắt buộc.",
+      message: "Mã biểu mẫu là bắt buộc.",
     });
   }
   else if (!CODE_PATTERN.test(code.toUpperCase())) {
@@ -105,7 +120,7 @@ export const validateTemplateDraft = (
       code: "INVALID_TEMPLATE_CODE",
       severity: "blocking",
       fieldCode: "TemplateCode",
-      message: "Mã mẫu chỉ được chứa chữ cái, chữ số, dấu gạch ngang và dấu gạch dưới.",
+      message: "Mã biểu mẫu chỉ được chứa chữ cái, chữ số, dấu gạch ngang và dấu gạch dưới.",
     });
   }
   if (!template.name.trim()) {
@@ -113,14 +128,15 @@ export const validateTemplateDraft = (
       code: "TEMPLATE_NAME_REQUIRED",
       severity: "blocking",
       fieldCode: "Title",
-      message: "Tên mẫu là bắt buộc.",
+      message: "Tên biểu mẫu là bắt buộc.",
     });
   }
-  if (!Number.isInteger(template.version) || template.version < 1) {
+  const minimumVersion = template.status === "Draft" ? 0 : 1;
+  if (!Number.isInteger(template.version) || template.version < minimumVersion) {
     findings.push({
       code: "INVALID_TEMPLATE_VERSION",
       severity: "blocking",
-      fieldCode: "VersionForm",
+      fieldCode: "Revision",
       message: "Phiên bản phải là số nguyên dương.",
     });
   }
@@ -161,7 +177,7 @@ export const validateTemplateDraft = (
       fieldCode: "Title",
       message: error instanceof Error
         ? error.message
-        : "Tên mẫu chứa nội dung không an toàn.",
+        : "Tên biểu mẫu chứa nội dung không an toàn.",
     });
   }
   return findings;
@@ -176,6 +192,6 @@ export const getBlockingFindingMessage = (
 
 export const assertDraftEditable = (template: IFormTemplateVersion): void => {
   if (template.status !== "Draft") {
-    throw new Error("Chỉ có thể chỉnh sửa mẫu ở trạng thái Bản nháp.");
+    throw new Error("Chỉ có thể chỉnh sửa biểu mẫu ở trạng thái Bản nháp.");
   }
 };

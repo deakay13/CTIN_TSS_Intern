@@ -6,6 +6,8 @@ import type { IFrmFinding } from "@features/dynamicForms/models/frmFinding";
 import type { IFormTemplateVersion } from "@features/dynamicForms/models/formTemplate";
 import { FormTemplateDesignerRoutePage } from "@features/dynamicForms/pages/FormTemplateDesignerRoutePage";
 import { UnsavedPreviewConfirmationDialog } from "@features/dynamicForms/components/UnsavedPreviewConfirmationDialog/UnsavedPreviewConfirmationDialog";
+import { PublishConfirmationDialog } from "@features/dynamicForms/components/PublishConfirmationDialog/PublishConfirmationDialog";
+import { FormTemplateDesigner } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner";
 import type FieldDefinitionService from "@features/dynamicForms/services/FieldDefinitionService";
 import type FormTemplateLifecycleService from "@features/dynamicForms/services/FormTemplateLifecycleService";
 import { useFormTemplateDesignerVM } from "@features/dynamicForms/viewmodels/useFormTemplateDesignerVM";
@@ -45,11 +47,11 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 }];
 
 const createViewModel = (isDirty: boolean) => ({
-  archive: jest.fn(async () => undefined),
+  archive: jest.fn(async () => true),
   canArchive: false,
-  canCreateNextDraft: true,
+  canReopenAsDraft: true,
   canPublish: true,
-  createNextDraft: jest.fn(async () => undefined),
+  reopenAsDraft: jest.fn(async () => undefined),
   dismissMutationError: jest.fn(),
   fields: FIELDS,
   isDirty,
@@ -57,7 +59,7 @@ const createViewModel = (isDirty: boolean) => ({
   isSaving: false,
   loadError: undefined as string | undefined,
   mutationError: undefined as string | undefined,
-  publish: jest.fn(async () => undefined),
+  publish: jest.fn(async () => true),
   publishOpen: false,
   requestPublish: jest.fn(async () => undefined),
   reload: jest.fn(async () => undefined),
@@ -113,7 +115,7 @@ describe("FormTemplateDesignerRoutePage unsaved Preview protection", () => {
 
     expect(viewModel.saveFields).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(
-      "/admin/form-templates/CLOSE-DEFAULT/1/preview",
+      "/admin/form-templates/CLOSE-DEFAULT/preview",
     );
     renderer.unmount();
   });
@@ -141,6 +143,90 @@ describe("FormTemplateDesignerRoutePage unsaved Preview protection", () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(renderer.root.findByType(UnsavedPreviewConfirmationDialog).props.hidden)
       .toBe(false);
+    renderer.unmount();
+  });
+
+  it("returns to the catalog only after publishing succeeds", async () => {
+    const viewModel = createViewModel(false);
+    viewModel.publishOpen = true;
+    const navigate = jest.fn();
+    mockedUseNavigate.mockReturnValue(navigate);
+    const renderer = renderPage(viewModel);
+
+    await act(async () => {
+      renderer.root.findByType(PublishConfirmationDialog).props.onPublish();
+      await Promise.resolve();
+    });
+
+    expect(viewModel.publish).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/admin/form-templates");
+    renderer.unmount();
+  });
+
+  it("stays in the designer when publishing fails", async () => {
+    const viewModel = createViewModel(false);
+    viewModel.publishOpen = true;
+    viewModel.publish.mockResolvedValueOnce(false);
+    const navigate = jest.fn();
+    mockedUseNavigate.mockReturnValue(navigate);
+    const renderer = renderPage(viewModel);
+
+    await act(async () => {
+      renderer.root.findByType(PublishConfirmationDialog).props.onPublish();
+      await Promise.resolve();
+    });
+
+    expect(navigate).not.toHaveBeenCalled();
+    renderer.unmount();
+  });
+
+  it("returns to the catalog after archiving succeeds", async () => {
+    const viewModel = createViewModel(false);
+    viewModel.template = { ...TEMPLATE, status: "Published" };
+    viewModel.canArchive = true;
+    const navigate = jest.fn();
+    mockedUseNavigate.mockReturnValue(navigate);
+    const renderer = renderPage(viewModel);
+
+    await act(async () => {
+      renderer.root.findByType(FormTemplateDesigner).props.onArchive();
+      await Promise.resolve();
+    });
+
+    expect(viewModel.archive).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/admin/form-templates");
+    renderer.unmount();
+  });
+
+  it("stays in the designer when archiving fails", async () => {
+    const viewModel = createViewModel(false);
+    viewModel.template = { ...TEMPLATE, status: "Published" };
+    viewModel.canArchive = true;
+    viewModel.archive.mockResolvedValueOnce(false);
+    const navigate = jest.fn();
+    mockedUseNavigate.mockReturnValue(navigate);
+    const renderer = renderPage(viewModel);
+
+    await act(async () => {
+      renderer.root.findByType(FormTemplateDesigner).props.onArchive();
+      await Promise.resolve();
+    });
+
+    expect(viewModel.archive).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    renderer.unmount();
+  });
+
+  it("returns to the catalog when the user cancels editing", () => {
+    const navigate = jest.fn();
+    mockedUseNavigate.mockReturnValue(navigate);
+    const renderer = renderPage(createViewModel(false));
+
+    act(() => {
+      renderer.root.findByType(FormTemplateDesigner).props.onCancel();
+    });
+
+    expect(navigate).toHaveBeenCalledWith("/admin/form-templates");
     renderer.unmount();
   });
 });

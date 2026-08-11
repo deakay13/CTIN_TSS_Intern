@@ -82,6 +82,16 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
         : undefined,
     };
   }
+
+  public async getResponse(
+    ticketId: number,
+    responseId: number,
+  ): Promise<ITicketStoredFormResponse | undefined> {
+    if (!Number.isInteger(responseId) || responseId <= 0) return undefined;
+    const response = (await this.responseService.listByTicket(ticketId))
+      .find((candidate) => Number(candidate.id) === responseId);
+    return response ? mapResponse(response) : undefined;
+  }
 }
 
 /** @deprecated Use FrmTicketWorkflowFormGateway for new code. */
@@ -116,6 +126,9 @@ function mapResponse(response: {
   templateCode: string;
   version: number;
   responseSummary: string;
+  templateSnapshot?: { fields: readonly IFormFieldDefinition[] };
+  answers?: FormAnswers;
+  submittedAt?: string;
 }): ITicketStoredFormResponse {
   const responseId = Number(response.id);
   if (!Number.isInteger(responseId) || responseId <= 0) {
@@ -128,5 +141,8 @@ function mapResponse(response: {
     version: response.version,
     templateCodeVersion: getTemplateCodeVersionKey(response.templateCode, response.version),
     responseSummary: response.responseSummary,
+    fields: response.templateSnapshot?.fields.map(mapField),
+    answers: response.answers as unknown as import("@features/tickets/contracts/ITicketDependencyGateways").TicketDynamicFormAnswers | undefined,
+    submittedAt: response.submittedAt,
   };
 }

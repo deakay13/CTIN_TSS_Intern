@@ -17,15 +17,18 @@ export class ReportDataScopeOptionPolicy {
     // filter values while still allowing the scoped default query.
     if (scope.own || scope.assigned || scope.participating) return this.emptySnapshot();
     const regions = keyed(scope.regions);
+    const hasAllRegions = regions.has("all");
     const customers = keyed(scope.customers);
     const projects = keyed(scope.projects);
     const teams = keyed(scope.teams);
     const restrictedRegions = scope.regions.length > 0
-      ? snapshot.regions.filter((option) => includes(regions, option.key))
+      ? hasAllRegions
+        ? snapshot.regions
+        : snapshot.regions.filter((option) => includes(regions, option.key))
       : [];
     const allowedCustomerIds = new Set<number>([
       ...snapshot.customers.filter((option) =>
-        includes(customers, option.key) || includes(regions, option.regionKey),
+        hasAllRegions || includes(customers, option.key) || includes(regions, option.regionKey),
       ).map((option) => option.id),
     ]);
     const restrictedCustomers = snapshot.customers.filter((option) => allowedCustomerIds.has(option.id));

@@ -23,7 +23,7 @@ describe("SLA BA flow UI acceptance", () => {
   const flowStyles = read("src/features/supportSla/components/flow/SlaFlowShell.module.scss");
 
   it("keeps the five BA catalog sections and opens dedicated forms", () => {
-    ["SLA Definitions", "Project Mapping", "Business Calendar", "Warning Policy", "SLA Events"]
+    ["Chính sách SLA", "Liên kết dự án", "Lịch làm việc", "Chính sách cảnh báo", "Sự kiện SLA"]
       .forEach((label) => expect(navigation).toContain(label));
     [
       "SlaDefinitionsSection",
@@ -51,6 +51,27 @@ describe("SLA BA flow UI acceptance", () => {
   it("keeps catalog sections focused on their data tables", () => {
     [definitions, mappings, calendars, warnings].forEach((section) =>
       expect(section).toContain("DataTable"));
+  });
+
+  it("paginates the project mapping and warning policy lists", () => {
+    [mappings, warnings].forEach((section) => {
+      expect(section).toContain('from "@core/ui/pagination"');
+      expect(section).toContain("usePagination(");
+      expect(section).toContain("<PaginationControls");
+      expect(section).toContain("pageSizeOptions={[10, 20, 50]}");
+    });
+    expect(mappings).toContain("? policy.code");
+    expect(mappings).not.toContain("`${policy.code} · ${policy.version}`");
+    expect(mappings).toMatch(/usePagination\(filteredMappings,\s*10,\s*\[\s*searchText,\s*selectedSeverity,\s*\]\)/);
+    expect(warnings).toMatch(/usePagination\(filteredWarnings,\s*10,\s*\[\s*searchText,\s*selectedStatus,\s*\]\)/);
+    expect(mappings).toContain("items={mappingPagination.paginatedItems}");
+    expect(warnings).toContain("items={warningPagination.paginatedItems}");
+    expect(mappings).toContain("totalItems={filteredMappings.length}");
+    expect(warnings).toContain("totalItems={filteredWarnings.length}");
+    expect(mappings).toContain("onPageChange={mappingPagination.setCurrentPage}");
+    expect(warnings).toContain("onPageChange={warningPagination.setCurrentPage}");
+    expect(mappings).toContain("onPageSizeChange={mappingPagination.setPageSize}");
+    expect(warnings).toContain("onPageSizeChange={warningPagination.setPageSize}");
   });
 
   it("uses one dropdown selector for the three SLA Events subpages", () => {
@@ -96,6 +117,21 @@ describe("SLA BA flow UI acceptance", () => {
   it("implements the BA flow identifiers and review steps", () => {
     expect(definitionFlow).toContain("Publish");
     expect(definitionFlow).toContain("normalizedCode");
+  });
+
+  it("shows DateTime effectiveness and SharePoint revision history", () => {
+    expect(definitionFlow).toContain('type="datetime-local"');
+    expect(definitionFlow).toContain("Bắt đầu hiệu lực (giờ địa phương:");
+    expect(definitionFlow).toContain("Kết thúc hiệu lực (giờ địa phương:");
+    expect(definitions).toContain('title: "Ngày bắt đầu"');
+    expect(definitions).toContain('title: "Ngày kết thúc"');
+    expect(definitions).not.toContain('title: "Hiệu lực SLA"');
+    expect(definitions).not.toContain("DISPLAY_TIME_ZONE");
+    expect(definitions).toContain("formatSlaInstant(policy.effectiveFrom)");
+    expect(definitions).toContain("formatSlaInstant(policy.effectiveTo)");
+    expect(definitions).toContain("VersionLabel");
+    expect(definitions).toContain("Xem lịch sử phiên bản");
+    expect(definitions).toContain("AuditHistoryPanel");
   });
 
   it("does not perform hard-coded catalog writes from the page", () => {

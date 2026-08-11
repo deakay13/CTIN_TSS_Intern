@@ -17,6 +17,7 @@ import ReportSummarySerializer from "../services/ReportSummarySerializer";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 
 const SLA_STATUSES: readonly ReportSlaStatus[] = [
+  "Not Started",
   "On Track",
   "At Risk",
   "Breached",

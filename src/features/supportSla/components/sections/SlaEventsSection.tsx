@@ -19,8 +19,7 @@ import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
 
 const FILTER_STATES: TicketSlaLifecycleState[] = [
-  "OnTrack", "Warning", "AtRisk", "Breached",
-  "Met", "Paused",
+  "NotStarted", "OnTrack", "AtRisk", "Breached", "Met",
 ];
 
 type SlaEventPage = "controls" | "history";
@@ -239,16 +238,10 @@ export const SlaEventsSection: React.FC<{
                       <td>
                         <span
                           className={styles.statusPill}
-                          data-status={aggregate.snapshot.activePause?.status === "PendingApproval"
-                            ? "PendingApproval"
-                            : readModel.state}
-                          aria-label={aggregate.snapshot.activePause?.status === "PendingApproval"
-                            ? "Yêu cầu tạm dừng đang chờ phê duyệt"
-                            : slaStateLabel(readModel.state)}
+                          data-status={readModel.state}
+                          aria-label={slaStateLabel(readModel.state)}
                         >
-                          {aggregate.snapshot.activePause?.status === "PendingApproval"
-                            ? "Chờ phê duyệt"
-                            : slaStateLabel(readModel.state)}
+                          {slaStateLabel(readModel.state)}
                         </span>
                       </td>
                       <td className={styles.ticketTableAction}>

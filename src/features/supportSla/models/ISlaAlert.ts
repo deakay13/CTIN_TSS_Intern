@@ -6,7 +6,9 @@ export interface ISlaAlert {
   key: string;
   ticketId: number;
   target: TicketSlaTarget;
-  state: Extract<SlaState, "Warning" | "AtRisk" | "Breached">;
+  state: Extract<SlaState, "AtRisk" | "Breached">;
+  policyRevisionLabel?: string;
+  /** @deprecated Compatibility projection for current alert consumers. */
   policyVersion: number;
   occurredAt: Date;
 }

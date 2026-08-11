@@ -63,7 +63,7 @@ describe("FormTemplateCatalog", () => {
       "Trạng thái",
     ]);
     expect(renderer.root.findByType("caption").children.join(""))
-      .toContain("Danh sách mẫu biểu mẫu");
+      .toContain("Danh sách biểu mẫu");
     expect(renderer.root.findAllByProps({ className: "templateMobileCard" }))
       .toHaveLength(2);
 
@@ -72,7 +72,7 @@ describe("FormTemplateCatalog", () => {
     templateButtons[0].props.onClick();
     expect(onOpen).toHaveBeenCalledWith(TEMPLATES[0]);
     expect(templateButtons[0].props["aria-label"])
-      .toBe("Mở mẫu CLOSE-DEFAULT phiên bản 3");
+      .toBe("Mở biểu mẫu CLOSE-DEFAULT, v3");
     expect(renderer.root.findAllByProps({ className: "status statusPublished" }))
       .toHaveLength(2);
     renderer.unmount();
@@ -95,10 +95,39 @@ describe("FormTemplateCatalog", () => {
     expect(onSearch).toHaveBeenCalledWith("ESC");
 
     const addButtons = renderer.root.findAll((node) =>
-      node.props.text === "Thêm mẫu biểu mẫu" &&
+      node.props.text === "Thêm biểu mẫu" &&
       typeof node.props.onClick === "function");
     addButtons[0].props.onClick();
     expect(onAdd).toHaveBeenCalledTimes(1);
+    renderer.unmount();
+  });
+
+  it("keeps preview read-only and does not invoke the edit/reopen callback", () => {
+    const onPreview = jest.fn();
+    const onEdit = jest.fn();
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "",
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onEdit,
+      onPreview,
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const actionMenu = renderer.root.findAll((node) =>
+      Array.isArray(node.props.menuProps?.items))[0];
+    const previewItem = actionMenu.props.menuProps.items.find(
+      (menuItem: { key: string }) => menuItem.key === "preview",
+    );
+    previewItem.onClick();
+
+    expect(onPreview).toHaveBeenCalledWith(TEMPLATES[0]);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(actionMenu.props.menuProps.items.some(
+      (menuItem: { key: string }) => menuItem.key === "publish",
+    )).toBe(false);
     renderer.unmount();
   });
 
@@ -112,7 +141,7 @@ describe("FormTemplateCatalog", () => {
       onEmailTemplates: jest.fn(),
     }));
 
-    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có mẫu biểu mẫu");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có biểu mẫu");
     renderer.unmount();
   });
 });

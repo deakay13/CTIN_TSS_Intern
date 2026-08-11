@@ -41,6 +41,7 @@ const TICKET_SELECT = [
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/SeverityCode`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/EMail`,
+  REPORT_DETAIL_TICKET_FIELDS.ticketType,
 ];
 
 const SLA_RISK_TICKET_SELECT = [
@@ -76,12 +77,14 @@ const TIMELINE_TICKET_SLA_SELECT = [
   REPORT_DETAIL_SLA_FIELDS.id,
   `${REPORT_DETAIL_SLA_FIELDS.ticket}/Id`,
   `${REPORT_DETAIL_SLA_FIELDS.definition}/Id`,
+  REPORT_DETAIL_SLA_FIELDS.policyRevisionLabel,
   "Created",
 ];
 
 const SLA_DEFINITION_SELECT = [
   REPORT_DETAIL_SLA_DEFINITION_FIELDS.id,
-  REPORT_DETAIL_SLA_DEFINITION_FIELDS.codeVersion,
+  REPORT_DETAIL_SLA_DEFINITION_FIELDS.code,
+  REPORT_DETAIL_SLA_DEFINITION_FIELDS.revisionLabel,
   `${REPORT_DETAIL_SLA_DEFINITION_FIELDS.severity}/SeverityCode`,
 ];
 
@@ -362,7 +365,7 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       if (!Number.isInteger(id) || id <= 0) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
     });
     normalized.sort((left, right) => left - right);
-    const MAX_IDS_PER_QUERY = 40;
+    const MAX_IDS_PER_QUERY = 20;
     for (let index = 0; index < normalized.length; index += MAX_IDS_PER_QUERY) {
       result.push(normalized.slice(index, index + MAX_IDS_PER_QUERY));
     }

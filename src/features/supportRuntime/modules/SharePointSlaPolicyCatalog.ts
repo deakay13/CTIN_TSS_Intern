@@ -10,9 +10,10 @@ import type {
   ISlaPolicyAdministrationRepository,
   ISlaProjectMappingAdministrationRepository,
 } from "@features/supportSla/integration/SharePointSlaAdministrationDataSource";
+import { isSlaEffectiveAt } from "@features/supportSla/services/SlaEffectivePeriodPolicy";
 
-const DEFAULT_WARNING_PERCENT = 70;
-const DEFAULT_RISK_PERCENT = 90;
+const DEFAULT_WARNING_PERCENT = 50;
+const DEFAULT_RISK_PERCENT = 80;
 
 /** Read-only Ticket-facing projection of published SLA definitions. */
 export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
@@ -37,14 +38,13 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
     supportProjectId: number,
     severity: TicketSeverity,
   ): Promise<ISlaPolicy | undefined> {
-    const asOf = new Date().toISOString().slice(0, 10);
+    const asOf = new Date();
     const matches = (await this.getAll()).filter((policy) =>
       policy.isActive &&
       policy.supportProjectId === supportProjectId &&
       policy.severity === severity,
     ).filter((policy) =>
-      (!policy.effectiveFrom || policy.effectiveFrom <= asOf) &&
-      (!policy.effectiveTo || policy.effectiveTo >= asOf),
+      isSlaEffectiveAt(policy.effectiveFrom || new Date(0).toISOString(), policy.effectiveTo, asOf),
     ).sort((left, right) =>
       (left.priority || Number.MAX_SAFE_INTEGER) - (right.priority || Number.MAX_SAFE_INTEGER) ||
       (right.effectiveFrom || "").localeCompare(left.effectiveFrom || "") ||
@@ -93,6 +93,7 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
         updateMinutes: definition.updateMinutes,
         warningPercent: DEFAULT_WARNING_PERCENT,
         riskPercent: DEFAULT_RISK_PERCENT,
+        revisionLabel: definition.revisionLabel,
         version: definition.version,
         isActive: true,
         priority: mapping.priority,

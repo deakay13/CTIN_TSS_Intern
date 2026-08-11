@@ -123,7 +123,7 @@ export const TICKET_STATUSES = [
 ] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
-export const SLA_STATES = ["OnTrack", "Warning", "AtRisk", "Breached", "Paused"] as const;
+export const SLA_STATES = ["NotStarted", "OnTrack", "AtRisk", "Breached", "Met"] as const;
 export type SlaState = (typeof SLA_STATES)[number];
 
 export const TICKET_EVENT_TYPES = [

@@ -13,15 +13,15 @@ export const ExpectedResponseViewer: React.FC<IExpectedResponseViewerProps> = ({
   return (
     <div className={styles.expectedResponseCard}>
       <div className={styles.cardHeader}>
-        <h3 className={styles.cardTitle}>3. Dữ liệu Response dự kiến (Tự động tạo)</h3>
+        <h3 className={styles.cardTitle}>3. Dữ liệu phản hồi dự kiến (tự động tạo)</h3>
         <p className={styles.cardSubtitle}>
-          Dữ liệu JSON payload và tóm tắt phản hồi sẽ được lưu vào hệ thống khi người dùng gửi form.
+          Dữ liệu JSON và tóm tắt phản hồi sẽ được lưu vào hệ thống khi người dùng gửi biểu mẫu.
         </p>
       </div>
 
       <div className={styles.responseSections}>
         <div className={styles.responsePart}>
-          <span className={styles.partLabel}>ResponseSummary (Tóm tắt phục vụ báo cáo):</span>
+          <span className={styles.partLabel}>Tóm tắt phục vụ báo cáo (ResponseSummary):</span>
           <div className={styles.summaryBox}>
             {responseSummary ? (
               responseSummary
@@ -32,7 +32,7 @@ export const ExpectedResponseViewer: React.FC<IExpectedResponseViewerProps> = ({
         </div>
 
         <div className={styles.responsePart}>
-          <span className={styles.partLabel}>ResponseJson (Payload định dạng JSON):</span>
+          <span className={styles.partLabel}>Nội dung phản hồi định dạng JSON (ResponseJson):</span>
           <pre className={styles.jsonPre}>
             <code>{responseJson}</code>
           </pre>

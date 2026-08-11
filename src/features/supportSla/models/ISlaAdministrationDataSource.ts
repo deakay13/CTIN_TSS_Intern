@@ -11,6 +11,7 @@ import type {
   ISlaRecipientContext,
 } from "./ISlaNotification";
 import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
+import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
 
 export interface ISlaAdministrationSnapshot {
   policies: readonly ISlaPolicyAdministrationRecord[];
@@ -38,6 +39,9 @@ export interface ISlaAdministrationDataSource {
   /** Reads the configured TSS_Severity lookup (Level is the display value). */
   loadSeverities?(): Promise<readonly string[]>;
   loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
+  loadPolicyHistory(
+    policyId: number,
+  ): Promise<readonly IAuditVersionViewModel[]>;
   publishPolicy(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord>;

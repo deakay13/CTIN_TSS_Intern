@@ -18,8 +18,6 @@ interface ILookupValue {
   Title?: string;
   TicketCode?: string;
   SlaCode?: string;
-  SlaCodeVersion?: string;
-  VersionSLA?: number;
   ProjectId?: ILookupValue;
   ProjectCode?: string;
   ProjectName?: string;
@@ -44,25 +42,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
 
   public async getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined> {
     const result = await this.getItems<ITicketSlaItem>(this.listTitle(), {
-      select: [
-        "Id",
-        "Title",
-        "TicketId/Id",
-        "TicketId/TicketCode",
-        "SLADefinitionId/Id",
-        "SLADefinitionId/SlaCode",
-        "SLADefinitionId/SlaCodeVersion",
-        "SLADefinitionId/VersionSLA",
-        TICKET_SLA_FIELDS.responseDueAt,
-        TICKET_SLA_FIELDS.onsiteDueAt,
-        TICKET_SLA_FIELDS.workaroundDueAt,
-        TICKET_SLA_FIELDS.resolutionDueAt,
-        TICKET_SLA_FIELDS.status,
-        TICKET_SLA_FIELDS.responseMinutesActual,
-        TICKET_SLA_FIELDS.resolutionMinutesActual,
-        "Created",
-        "Modified",
-      ],
+      select: this.selectFields(),
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketId/Id eq ${ticketId}`,
       top: 2,
@@ -109,6 +89,9 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       [TICKET_SLA_FIELDS.workaroundDueAt]: clocks?.workaround?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.resolutionDueAt]: clocks?.resolution?.dueAt.toISOString(),
       [TICKET_SLA_FIELDS.status]: this.toSharePointStatus(snapshot.state),
+      [TICKET_SLA_FIELDS.policyRevisionLabel]:
+        snapshot.projection?.policy.revisionLabel ||
+        snapshot.policyRevisionLabel,
       [TICKET_SLA_FIELDS.responseMinutesActual]: snapshot.actuals.responseMinutesActual,
       [TICKET_SLA_FIELDS.resolutionMinutesActual]: snapshot.actuals.resolutionMinutesActual,
     };
@@ -135,6 +118,9 @@ export default class TicketSlaRepository extends ListRepository implements ITick
     const state = this.fromSharePointStatus(item[TICKET_SLA_FIELDS.status]);
     const ticket = this.lookup(item[TICKET_SLA_FIELDS.ticketLookup]);
     const policy = this.lookup(item.SLADefinitionId);
+    const policyRevisionLabel = this.text(
+      item[TICKET_SLA_FIELDS.policyRevisionLabel],
+    );
     // The live TicketId lookup exposes TicketCode only (per the BA/schema).
     // Project, severity and milestone actuals belong to TSS_Tickets and are
     // hydrated by the SLA workspace's single Ticket projection; do not add
@@ -148,8 +134,10 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       ticketCode: String(ticket.TicketCode || item.Title || ticketId),
       policyId: policy.Id,
       policyCode: policy.SlaCode,
-      policyVersion: policy.VersionSLA,
-      slaCodeVersion: policy.SlaCodeVersion,
+      policyRevisionLabel,
+      policyVersion: policyRevisionLabel
+        ? this.compatibilityVersion(policyRevisionLabel)
+        : undefined,
       projectId: 0,
       severity: "Medium",
       state,
@@ -178,8 +166,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       `${lookupField}/TicketCode`,
       "SLADefinitionId/Id",
       "SLADefinitionId/SlaCode",
-      "SLADefinitionId/SlaCodeVersion",
-      "SLADefinitionId/VersionSLA",
+      TICKET_SLA_FIELDS.policyRevisionLabel,
       TICKET_SLA_FIELDS.responseDueAt,
       TICKET_SLA_FIELDS.onsiteDueAt,
       TICKET_SLA_FIELDS.workaroundDueAt,
@@ -194,6 +181,17 @@ export default class TicketSlaRepository extends ListRepository implements ITick
 
   private number(value: ITicketSlaItem[string]): number | undefined {
     return typeof value === "number" ? value : undefined;
+  }
+
+  private text(value: ITicketSlaItem[string]): string | undefined {
+    return typeof value === "string" && value.trim()
+      ? value.trim()
+      : undefined;
+  }
+
+  private compatibilityVersion(revisionLabel: string): number | undefined {
+    const major = Number.parseInt(revisionLabel.split(".")[0], 10);
+    return Number.isInteger(major) && major > 0 ? major : undefined;
   }
 
   private lookupId(value: ITicketSlaItem[string]): number | undefined {
@@ -224,13 +222,17 @@ export default class TicketSlaRepository extends ListRepository implements ITick
   /** SharePoint uses the BA display choices; domain code uses stable identifiers. */
   private fromSharePointStatus(value: ITicketSlaItem[string]): TicketSlaLifecycleState {
     switch (value) {
+      case "Not Started": return "NotStarted";
       case "On Track": return "OnTrack";
       case "At Risk": return "AtRisk";
-      case "Warning": return "Warning";
+      case "Warning":
+        console.warn("[SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+        return "AtRisk";
       case "Breached": return "Breached";
       case "Met": return "Met";
-      case "Paused": return "Paused";
-      case "Not Started": return "NotStarted";
+      case "Paused":
+        console.warn("[SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack; pause is read from workflow audit.");
+        return "OnTrack";
       case "Not Configured": return "NotConfigured";
       default: throw new Error("Ticket SLA has an invalid SlaStatus.");
     }
@@ -238,23 +240,15 @@ export default class TicketSlaRepository extends ListRepository implements ITick
 
   private toSharePointStatus(
     state: TicketSlaLifecycleState,
-  ): "On Track" | "At Risk" | "Breached" | "Met" | undefined {
+  ): "Not Started" | "On Track" | "At Risk" | "Breached" | "Met" {
     switch (state) {
+      case "NotStarted": return "Not Started";
       case "OnTrack": return "On Track";
-      // The live list has no separate Warning choice. Warning is the first
-      // risk threshold and must still be visible in the durable projection;
-      // the precise domain state remains in the event audit JSON.
-      case "Warning": return "At Risk";
       case "AtRisk": return "At Risk";
       case "Breached": return "Breached";
       case "Met": return "Met";
-      // The live choice column has no separate Warning/Pause/NotStarted value.
-      // Persist a valid baseline while the exact domain state remains in the
-      // snapshot/event audit.
-      case "NotStarted":
-      case "Paused":
-      case "NotConfigured": return "On Track";
-      default: return "On Track";
+      case "NotConfigured":
+        throw new Error("Ticket SLA cannot be persisted before its SLA configuration is complete.");
     }
   }
 

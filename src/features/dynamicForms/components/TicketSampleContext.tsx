@@ -10,12 +10,12 @@ export interface ITicketSampleContextProps {
 
 export const TicketSampleContext: React.FC<ITicketSampleContextProps> = ({
   sample,
-  heading = "Context Ticket ",
+  heading = "Thông tin phiếu yêu cầu",
 }) => (
   <section className={styles.ticketContextCard} aria-labelledby="frm-ticket-context-title">
     <div className={styles.ticketContextHeader}>
       <div>
-        <span className={styles.ticketContextEyebrow}>DỮ LIỆU TICKET </span>
+        <span className={styles.ticketContextEyebrow}>DỮ LIỆU PHIẾU YÊU CẦU</span>
         <h2 id="frm-ticket-context-title" className={styles.ticketContextTitle}>
           <Icon iconName="Ticket" />
           {heading}
@@ -32,23 +32,23 @@ export const TicketSampleContext: React.FC<ITicketSampleContextProps> = ({
     </div>
     <dl className={styles.ticketContextGrid}>
       <div className={styles.ticketContextItem}>
-        <dt>Customer</dt>
+        <dt>Khách hàng</dt>
         <dd>{sample.customerLabel || sample.customerKey || "Chưa có"}</dd>
       </div>
       <div className={styles.ticketContextItem}>
-        <dt>Project</dt>
+        <dt>Dự án</dt>
         <dd>{sample.projectLabel || sample.projectKey || "Chưa có"}</dd>
       </div>
       <div className={styles.ticketContextItem}>
-        <dt>TicketType</dt>
+        <dt>Loại yêu cầu</dt>
         <dd>{sample.ticketTypeKey || "Chưa có"}</dd>
       </div>
       <div className={styles.ticketContextItem}>
-        <dt>Severity</dt>
+        <dt>Mức độ nghiêm trọng</dt>
         <dd>{sample.severityCode || sample.severityLabel || "Chưa có"}</dd>
       </div>
       <div className={styles.ticketContextItem}>
-        <dt>Status</dt>
+        <dt>Trạng thái</dt>
         <dd>{sample.statusKey}</dd>
       </div>
     </dl>

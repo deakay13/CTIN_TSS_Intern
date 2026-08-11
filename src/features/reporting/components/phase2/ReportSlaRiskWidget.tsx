@@ -8,6 +8,8 @@ import {
   Stack,
 } from "@fluentui/react";
 import * as React from "react";
+import ReactApexChart from "react-apexcharts";
+import type { ApexOptions } from "apexcharts";
 
 import type { IReportSlaRiskRow } from "../../domain/models/ReportDetailModels";
 import ReportSlaRiskPresentationPolicy from "../../domain/policies/ReportSlaRiskPresentationPolicy";
@@ -24,6 +26,7 @@ export interface IReportSlaRiskWidgetProps {
   readonly layoutMode: ReportPhase2LayoutMode;
   onOpenTicket(ticketId: number): void;
   onRetry(): void;
+  onExportSlaRisk?(): void;
 }
 
 const safeErrorMessage = (message?: string): string => message === "Không thể tải nguy cơ vi phạm SLA."
@@ -86,6 +89,7 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
     <dl className={styles.fieldGrid}>
       <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityCode)}</dd></div>
       <div><dt>Dự án</dt><dd>{row.projectCode}</dd></div>
+      <div><dt>Loại phiếu</dt><dd>{row.ticketType || "Chưa phân loại"}</dd></div>
       <div><dt>Thời gian còn lại</dt><dd>{formatRemaining(row.remainingMinutes)}</dd></div>
       <div><dt>Hạn xử lý</dt><dd>{formatSlaDeadline(row.resolutionDueAt)}</dd></div>
       <div><dt>Người xử lý</dt><dd>{formatAssignee(row)}</dd></div>
@@ -94,7 +98,7 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
   </li>
 );
 
-export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry }) => {
+export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry, onExportSlaRisk }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
   const focusTargetRef = React.useRef<HTMLElement | null>(null);
@@ -110,6 +114,20 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     focusIntentRef.current = true;
     onRetry();
   };
+
+  const ticketTypeGroups = React.useMemo(() => {
+    const groups = new Map<string, number>();
+    if (state.kind === "ready") {
+      for (const row of state.rows) {
+        const ticketType = row.ticketType?.trim() || "Chưa phân loại";
+        groups.set(ticketType, (groups.get(ticketType) || 0) + 1);
+      }
+    }
+    return {
+      labels: Array.from(groups.keys()),
+      series: Array.from(groups.values()),
+    };
+  }, [state]);
 
   if (state.kind !== "ready") {
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải nguy cơ vi phạm SLA" label="Đang tải nguy cơ vi phạm SLA" />;
@@ -134,6 +152,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     },
     { id: "severity", title: "Mức độ", width: "120px", render: (row) => renderSeverity(row.severityCode, true) },
     { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode },
+    { id: "ticketType", title: "Loại phiếu", width: "120px", render: (row) => row.ticketType || "Chưa phân loại" },
     { id: "remaining", title: "Thời gian còn lại", width: "140px", render: (row) => formatRemaining(row.remainingMinutes) },
     { id: "deadline", title: "Hạn xử lý", width: "150px", render: (row) => formatSlaDeadline(row.resolutionDueAt) },
     { id: "assignee", title: "Người xử lý", width: "160px", render: (row) => formatAssignee(row) },
@@ -142,6 +161,15 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
       render: (row) => <PrimaryButton aria-label={`Mở phiếu ${row.ticketCode}`} className={styles.actionButton} data-ticket-action={row.ticketId} iconProps={{ iconName: "OpenInNewWindow" }} onClick={() => onOpenTicket(row.ticketId)} text="Mở phiếu" />,
     },
   ];
+
+  const chartOptions: ApexOptions = {
+    chart: { type: "donut", background: "transparent" },
+    labels: ticketTypeGroups.labels,
+    plotOptions: { pie: { donut: { size: "65%" } } },
+    dataLabels: { enabled: false },
+    legend: { position: "right", floating: false },
+    tooltip: { y: { formatter: (val) => `${val} phiếu` } },
+  };
 
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
@@ -163,6 +191,32 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
           <span className={styles.slaRiskSummaryLabel}>Chưa phân công</span>
         </div>
       </div>
+
+      {state.rows.length > 0 && (
+        <div
+          aria-label={`Phân bổ phiếu nguy cơ SLA theo loại phiếu: ${ticketTypeGroups.labels.map((label, index) => `${label}: ${ticketTypeGroups.series[index]} phiếu`).join("; ")}`}
+          role="img"
+          style={{ marginTop: 24, marginBottom: 24, padding: "16px", background: "var(--color-bg-container)", borderRadius: "8px", border: "1px solid var(--color-border)" }}
+        >
+          <h4 style={{ margin: "0 0 16px 0", fontSize: "14px", fontWeight: 600 }}>Phân bổ phiếu nguy cơ SLA theo loại phiếu</h4>
+          {/* @ts-expect-error ReactApexChart type issue */}
+          <ReactApexChart options={chartOptions} series={ticketTypeGroups.series} type="donut" height={250} />
+        </div>
+      )}
+
+      <Stack horizontal horizontalAlign="space-between" verticalAlign="center" styles={{ root: { marginBottom: 12 } }}>
+        <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách phiếu</h3>
+        {onExportSlaRisk && (
+          <PrimaryButton
+            className={styles.primaryExportButton}
+            disabled={state.kind !== "ready" || state.rows.length === 0}
+            onRenderIcon={() => <Icon iconName="Download" />}
+            onClick={onExportSlaRisk}
+            text="Xuất Excel"
+          />
+        )}
+      </Stack>
+
       {layoutMode === "mobile" ? (
         <>
           <ul aria-label="Danh sách phiếu có nguy cơ vi phạm SLA" className={styles.cardList} data-focus-target="sla-risk-mobile" ref={focusTargetRef as React.RefObject<HTMLUListElement>} tabIndex={-1}>

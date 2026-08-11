@@ -20,4 +20,13 @@ describe("FRM route definitions", () => {
     expect(keys).not.toContain("frmTemplateDesigner");
     expect(keys).not.toContain("frmTemplatePreview");
   });
+
+  it("uses consistent FRM noun phrases while keeping Mẫu email", () => {
+    expect(FRM_ROUTE_DEFINITIONS.map((route) => route.label)).toEqual([
+      "Biểu mẫu",
+      "Trường biểu mẫu",
+      "Mẫu email",
+      "Bản xem trước",
+    ]);
+  });
 });

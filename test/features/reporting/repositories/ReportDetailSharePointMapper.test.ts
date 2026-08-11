@@ -9,6 +9,7 @@ const sourceRow = () => ({
   ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
   SeverityId: { Id: 51, SeverityCode: "Critical" },
   PrimaryAssignee: { Id: 41, EMail: "engineer@ctin.vn" },
+  TicketType: "Incident",
   TicketId: { Id: 1 },
   SlaStatus: "At Risk",
   ResolutionDueAt: "2026-08-01T01:30:00.000Z",
@@ -17,12 +18,15 @@ const sourceRow = () => ({
 describe("ReportDetailSharePointMapper", () => {
   it("maps each SharePoint source projection to its typed repository record", () => {
     const mapper = new ReportDetailSharePointMapper();
+    const drilldown = mapper.mapDrilldown(sourceRow());
 
-    expect(mapper.mapDrilldown(sourceRow())).toEqual(expect.objectContaining({
+    expect(drilldown).toEqual(expect.objectContaining({
       ticketId: 1,
       ticketCode: "TKT-1",
       status: "In Progress",
+      ticketType: "Incident",
     }));
+    expect(drilldown).not.toHaveProperty("rootCause");
     expect(mapper.mapDrilldown({ ...sourceRow(), Status: "PendingApproval" }))
       .toEqual(expect.objectContaining({ status: "Pending Approval" }));
     expect(mapper.mapSlaRiskTicket({
@@ -36,10 +40,11 @@ describe("ReportDetailSharePointMapper", () => {
       Id: 1001,
       TicketId: { Id: 1 },
       SLADefinitionId: { Id: 201 },
+      PolicyRevisionLabel: "2.0",
       Created: "2026-07-01T00:00:00.000Z",
-    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, startedAt: "2026-07-01T00:00:00.000Z" });
-    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCodeVersion: "SLA-01:v2", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
-      .toEqual({ slaDefinitionId: 201, slaCodeVersion: "SLA-01:v2", severityKey: "Critical" });
+    })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, policyRevisionLabel: "2.0", startedAt: "2026-07-01T00:00:00.000Z" });
+    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "3.0", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
+      .toEqual({ slaDefinitionId: 201, slaCode: "SLA-01", currentRevisionLabel: "3.0", severityKey: "Critical" });
     expect(mapper.mapSlaTimelineEvent({
       Id: 5,
       TicketId: { Id: 1 },

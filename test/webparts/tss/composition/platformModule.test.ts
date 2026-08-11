@@ -103,6 +103,7 @@ describe("usePlatformPageModule", () => {
     expect(createReportServices).not.toHaveBeenCalled();
     expect(PLATFORM_ROUTE_MODULE.routes.filter((route) => route.path === "/")).toHaveLength(1);
     expect(PLATFORM_ROUTE_MODULE.routes.find((route) => route.key === "dashboard")?.path).toBe("/");
+    expect(PLATFORM_ROUTE_MODULE.routes.find((route) => route.key === "onCall")?.showInNavigation).toBe(false);
     expect((module.pages.dashboard as React.ReactElement).type).toBe(ReportDashboardRoute);
     expect((module.pages.dashboard as React.ReactElement).props).toEqual({
       context,

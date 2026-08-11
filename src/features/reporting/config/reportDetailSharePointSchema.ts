@@ -35,6 +35,7 @@ export const REPORT_DETAIL_SLA_FIELDS = {
   id: "Id",
   ticket: "TicketId",
   definition: "SLADefinitionId",
+  policyRevisionLabel: "PolicyRevisionLabel",
   status: "SlaStatus",
   responseMinutesActual: "ResponseMinutesActual",
   resolutionMinutesActual: "ResolutionMinutesActual",
@@ -44,7 +45,8 @@ export const REPORT_DETAIL_SLA_FIELDS = {
 
 export const REPORT_DETAIL_SLA_DEFINITION_FIELDS = {
   id: "Id",
-  codeVersion: "SlaCodeVersion",
+  code: "SlaCode",
+  revisionLabel: "OData__UIVersionString",
   severity: "SeverityId",
 } as const;
 

@@ -76,11 +76,11 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
 
   private mapSnapshot(ticketId: number, item: any, definition: any): NonNullable<ITicketReadModel["slaSnapshot"]> {
     const definitionId = this.definitionId(item);
-    if (definition.Status !== "Published") throw new Error(`SLA Definition #${definitionId} is not Published.`);
+    const policyRevisionLabel = this.revisionLabel(item, definition, ticketId);
     return {
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
-      slaCodeVersion: this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion"),
-      policyVersion: this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA"),
+      policyRevisionLabel,
+      policyVersion: this.compatibilityVersion(policyRevisionLabel),
       state: this.state(item.SlaStatus),
       responseDueAt: this.date(item.ResponseDueAt),
       onsiteDueAt: this.date(item.OnsiteDueAt),
@@ -92,6 +92,7 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
   private selectFields(): readonly string[] {
     return [
       "Id", "TicketId/Id", "SLADefinitionId/Id",
+      "PolicyRevisionLabel",
       "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus",
       "ResponseMinutesActual", "ResolutionMinutesActual",
     ];
@@ -105,7 +106,7 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       const batch = ids.slice(offset, offset + 50);
       if (!batch.length) continue;
       const definitions = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
-        select: ["Id", "Status", "SlaCode", "SlaCodeVersion", "VersionSLA"],
+        select: ["Id", "SlaCode", "OData__UIVersionString"],
         filter: `(${batch.map((id) => `Id eq ${id}`).join(" or ")})`,
         top: 50,
       });
@@ -126,11 +127,17 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
   }
 
   private state(value: unknown): string {
+    if (value === "Not Started") return "NotStarted";
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
-    if (value === "Warning") return "Warning";
-    if (value === "Paused") return "Paused";
-    if (value === "Not Started") return "NotStarted";
+    if (value === "Warning") {
+      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+      return "AtRisk";
+    }
+    if (value === "Paused") {
+      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
+      return "OnTrack";
+    }
     if (value === "Not Configured") return "NotConfigured";
     if (value === "Breached") return "Breached";
     if (value === "Met") return "Met";
@@ -149,9 +156,23 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     return value.trim();
   }
 
-  private requiredNumber(value: unknown, field: string): number {
-    const number = typeof value === "number" ? value : Number(value);
-    if (!Number.isFinite(number)) throw new Error(`SLA data is missing ${field}.`);
-    return number;
+  private revisionLabel(item: any, definition: any, ticketId: number): string {
+    if (typeof item.PolicyRevisionLabel === "string" &&
+      item.PolicyRevisionLabel.trim()) {
+      return item.PolicyRevisionLabel.trim();
+    }
+    console.warn(
+      `[TKT_SLA_LEGACY_REVISION] Ticket #${ticketId} has no ` +
+      "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
+    );
+    return this.requiredText(
+      definition.OData__UIVersionString,
+      "SLADefinition.VersionLabel",
+    );
+  }
+
+  private compatibilityVersion(revisionLabel: string): number | undefined {
+    const major = Number.parseInt(revisionLabel.split(".")[0], 10);
+    return Number.isInteger(major) && major > 0 ? major : undefined;
   }
 }

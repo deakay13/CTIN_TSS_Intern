@@ -39,8 +39,7 @@ export interface IUseTicketFormVMOptions {
   ticketTypeOptions?: readonly ITicketTypeOption[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
-    slaCodeVersion: string;
-    policyVersion: number;
+    policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
   }>;
@@ -79,8 +78,7 @@ export const useTicketFormVM = ({
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
     policyCode: string;
-    slaCodeVersion: string;
-    policyVersion: number;
+    policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
   } | undefined>();
@@ -202,7 +200,7 @@ export const useTicketFormVM = ({
       projectName: proj?.label,
       deviceName: dev?.label,
       serialNumber: values.serial,
-      slaName: slaResolution?.slaCodeVersion || slaResolution?.policyCode,
+      slaName: slaResolution?.policyCode,
       firstResponseTarget: formatMinutes(slaResolution?.responseMinutes),
       resolutionTarget: formatMinutes(slaResolution?.resolutionMinutes),
       recommendedTeam: undefined,

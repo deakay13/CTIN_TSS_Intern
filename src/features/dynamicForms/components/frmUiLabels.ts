@@ -3,6 +3,7 @@ import type { FormFieldType } from "../models/formField";
 import type {
   FormScopeType,
   FormTemplateAction,
+  IFormTemplateVersion,
   TemplateStatus,
 } from "../models/formTemplate";
 
@@ -59,6 +60,17 @@ export const getFormScopeLabel = (value: FormScopeType): string =>
 
 export const getTemplateStatusLabel = (value: TemplateStatus): string =>
   STATUS_LABELS[value];
+
+export const getFormTemplateVersionLabel = (
+  template: Pick<IFormTemplateVersion, "status" | "version">,
+): string => {
+  if (template.status === "Draft") {
+    return template.version > 0
+      ? `Bản nháp từ v${template.version}`
+      : "Chưa phát hành";
+  }
+  return `v${template.version}`;
+};
 
 export const getFormFieldTypeLabel = (value: FormFieldType): string =>
   FIELD_TYPE_LABELS[value];

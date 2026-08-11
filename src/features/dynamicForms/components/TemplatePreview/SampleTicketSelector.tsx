@@ -12,6 +12,7 @@ import type {
   ISampleTicketOption,
 } from "../../contracts/IFrmScopeCatalogPort";
 import { useScopeCatalogOptions } from "../FormTemplateCatalog/useScopeCatalogOptions";
+import { getFormActionLabel } from "../frmUiLabels";
 import styles from "./TemplatePreview.module.scss";
 
 export type PreviewMode = "ticket" | "custom";
@@ -28,22 +29,22 @@ export interface ISampleTicketSelectorProps {
 }
 
 const ACTION_OPTIONS: IDropdownOption[] = [
-  { key: "Create", text: "Tiếp nhận (Create)" },
-  { key: "Update", text: "Cập nhật (Update)" },
-  { key: "Resolve", text: "Xử lý xong (Resolve)" },
-  { key: "Close", text: "Đóng (Close)" },
-  { key: "Escalate", text: "Chuyển cấp (Escalate)" },
-  { key: "Approve", text: "Phê duyệt (Approve)" },
+  { key: "Create", text: "Tiếp nhận" },
+  { key: "Update", text: "Cập nhật" },
+  { key: "Resolve", text: "Xử lý" },
+  { key: "Close", text: "Đóng yêu cầu" },
+  { key: "Escalate", text: "Chuyển cấp" },
+  { key: "Approve", text: "Phê duyệt" },
 ];
 
 const MODE_OPTIONS: IChoiceGroupOption[] = [
   {
     key: "ticket",
-    text: "Chọn Ticket mẫu có sẵn (Chế độ chính)",
+    text: "Chọn phiếu yêu cầu mẫu có sẵn",
   },
   {
     key: "custom",
-    text: "Tự cấu hình ngữ cảnh (Chế độ nâng cao / QA)",
+    text: "Tự cấu hình ngữ cảnh kiểm thử",
   },
 ];
 
@@ -67,7 +68,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
     setTicketLoadError(undefined);
 
     if (!scopeCatalogPort?.listSampleTickets) {
-      setTicketLoadError("Chưa kết nối được catalog Ticket từ SharePoint.");
+      setTicketLoadError("Chưa kết nối được danh mục phiếu yêu cầu từ SharePoint.");
       return () => {
         active = false;
       };
@@ -80,7 +81,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
       })
       .catch(() => {
         if (active) {
-          setTicketLoadError("Không thể tải Ticket mẫu từ SharePoint.");
+          setTicketLoadError("Không thể tải phiếu yêu cầu mẫu từ SharePoint.");
         }
       })
       .then(() => {
@@ -131,9 +132,9 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
   return (
     <div className={styles.ticketSelectorCard}>
       <div className={styles.cardHeader}>
-        <h3 className={styles.cardTitle}>1. Chọn Ticket mẫu hoặc Ngữ cảnh kiểm thử</h3>
+        <h3 className={styles.cardTitle}>1. Chọn phiếu yêu cầu mẫu hoặc ngữ cảnh kiểm thử</h3>
         <p className={styles.cardSubtitle}>
-          Hệ thống lấy thông tin Ticket để kiểm tra khả năng Runtime Resolver và nạp giá trị ban đầu.
+          Hệ thống lấy thông tin phiếu yêu cầu để xác định biểu mẫu phù hợp và nạp giá trị ban đầu.
         </p>
       </div>
 
@@ -149,8 +150,8 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
       {mode === "ticket" ? (
         <div className={styles.ticketModeContainer}>
           <Dropdown
-            label="Ticket mẫu *"
-            placeholder="Chọn một Ticket mẫu..."
+            label="Phiếu yêu cầu mẫu *"
+            placeholder="Chọn một phiếu yêu cầu mẫu..."
             options={ticketOptions}
             selectedKey={selectedTicketCode}
             disabled={disabled || isLoadingTickets}
@@ -164,25 +165,25 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <div className={styles.readonlyContextBox}>
-            <span className={styles.contextBoxTitle}>Ngữ cảnh tự động trích xuất từ Ticket:</span>
+            <span className={styles.contextBoxTitle}>Ngữ cảnh tự động lấy từ phiếu yêu cầu:</span>
             <div className={styles.contextBadgesGrid}>
               <span className={styles.contextBadge}>
-                <strong>Thao tác (Action):</strong> {context.action}
+                <strong>Giai đoạn xử lý:</strong> {getFormActionLabel(context.action)}
               </span>
               <span className={styles.contextBadge}>
-                <strong>Dự án (Project):</strong> {context.projectKey || "Mặc định"}
+                <strong>Dự án:</strong> {context.projectKey || "Mặc định"}
               </span>
               <span className={styles.contextBadge}>
-                <strong>Khách hàng (Customer):</strong> {context.customerKey || "Mặc định"}
+                <strong>Khách hàng:</strong> {context.customerKey || "Mặc định"}
               </span>
               <span className={styles.contextBadge}>
-                <strong>Loại Ticket (TicketType):</strong> {context.ticketTypeKey || "Mặc định"}
+                <strong>Loại yêu cầu:</strong> {context.ticketTypeKey || "Mặc định"}
               </span>
               <span className={styles.contextBadge}>
-                <strong>Độ nghiêm trọng (Severity):</strong> {context.severityCode || "Mặc định"}
+                <strong>Mức độ nghiêm trọng:</strong> {context.severityCode || "Mặc định"}
               </span>
               <span className={styles.contextBadge}>
-                <strong>Trạng thái (Status):</strong> {context.statusKey || "Mặc định"}
+                <strong>Trạng thái:</strong> {context.statusKey || "Mặc định"}
               </span>
             </div>
           </div>
@@ -190,7 +191,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
       ) : (
         <div className={styles.selectorGrid}>
           <Dropdown
-            label="Thao tác (Action)"
+            label="Giai đoạn xử lý"
             options={ACTION_OPTIONS}
             selectedKey={context.action}
             disabled={disabled}
@@ -205,7 +206,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <Dropdown
-            label="Dự án (Project)"
+            label="Dự án"
             options={projectOptions}
             selectedKey={context.projectKey || ""}
             disabled={disabled}
@@ -218,7 +219,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <Dropdown
-            label="Khách hàng (Customer)"
+            label="Khách hàng"
             options={customerOptions}
             selectedKey={context.customerKey || ""}
             disabled={disabled}
@@ -231,7 +232,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <Dropdown
-            label="Loại Ticket (TicketType)"
+            label="Loại yêu cầu"
             options={ticketTypeOptions}
             selectedKey={context.ticketTypeKey || ""}
             disabled={disabled}
@@ -244,7 +245,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <Dropdown
-            label="Độ nghiêm trọng (Severity)"
+            label="Mức độ nghiêm trọng"
             options={severityOptions}
             selectedKey={context.severityCode || ""}
             disabled={disabled}
@@ -257,7 +258,7 @@ export const SampleTicketSelector: React.FC<ISampleTicketSelectorProps> = ({
           />
 
           <Dropdown
-            label="Trạng thái (Status)"
+            label="Trạng thái"
             options={statusOptions}
             selectedKey={context.statusKey || ""}
             disabled={disabled}

@@ -15,9 +15,10 @@ const policy: ISlaPolicyAdministrationRecord = {
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "1.0",
   version: 1,
   status: "Published",
 };
