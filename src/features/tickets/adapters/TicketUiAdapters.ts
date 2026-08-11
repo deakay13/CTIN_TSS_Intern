@@ -17,6 +17,7 @@ import type {
   ITicketTypeOption,
   ITicketAttachmentGateway,
   ITicketWorkflowFormGateway,
+  ITicketStoredFormResponse,
   ITicketAccessGateway,
   ITicketRoutingGateway,
   ITicketTechnologyOption,
@@ -639,6 +640,17 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
         newValue: parseActivityJson(record.newValueJson),
       },
     }));
+  }
+
+  public async loadFormResponse(
+    ticketId: number,
+    responseId: number,
+  ): Promise<ITicketStoredFormResponse | undefined> {
+    const readModel = await this.loadReadModel(ticketId);
+    if (!readModel || readModel.closureFormResponseId !== responseId) return undefined;
+    const gateway = this.runtime.closureFormGateway;
+    if (!gateway?.getResponse) return undefined;
+    return gateway.getResponse(ticketId, responseId);
   }
 
   private mapActivityType(activityType: string): TicketEventType {

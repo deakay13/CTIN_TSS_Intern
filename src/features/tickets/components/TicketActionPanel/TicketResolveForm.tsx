@@ -50,7 +50,6 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
   React.useEffect(() => {
     let active = true;
     setResolvedForm(undefined);
-    setAnswers({});
     setFormFindings([]);
     setStoredResponse(undefined);
     setFormError(undefined);
@@ -73,9 +72,11 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
     }).then((form) => {
       if (!active) return;
       setResolvedForm(form);
-      setAnswers(form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
+      setAnswers((current) => form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
         ...result,
-        [field.fieldCode]: field.defaultValue,
+        [field.fieldCode]: Object.prototype.hasOwnProperty.call(current, field.fieldCode)
+          ? current[field.fieldCode]
+          : field.defaultValue,
       }), {}));
     }).catch((reason) => {
       if (active) setFormError(reason instanceof Error ? reason.message : "Không thể tải biểu mẫu Resolve.");
@@ -109,7 +110,15 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
           answers,
         });
         setFormFindings(result.findings);
-        if (!result.response) return;
+        if (!result.response) {
+          if (result.findings.some(isStaleBusinessReleaseFinding)) {
+            setFormError("Biểu mẫu đã có bản phát hành mới hoặc không còn được phát hành. Câu trả lời vẫn được giữ; hãy tải lại biểu mẫu trước khi gửi lại.");
+          }
+          return;
+        }
+        if (result.response.templateCode !== resolvedForm.templateCode || result.response.version !== resolvedForm.version) {
+          throw new Error("FRM trả về response không khớp bản phát hành đã resolve.");
+        }
         response = result.response;
         setStoredResponse(response);
       }
@@ -211,3 +220,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
     </div>
   );
 };
+
+function isStaleBusinessReleaseFinding(finding: ITicketDynamicFormFinding): boolean {
+  return finding.code === "TEMPLATE_NOT_PUBLISHED" || finding.code === "STALE_BUSINESS_RELEASE";
+}

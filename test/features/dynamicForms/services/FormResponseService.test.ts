@@ -90,4 +90,24 @@ describe("FormResponseService", () => {
     expect(result.findings[0].code).toBe("TEMPLATE_NOT_PUBLISHED");
     expect(await responseService.listByTicket(17)).toHaveLength(0);
   });
+
+  it("does not invent a SharePoint revision label from the business release", async () => {
+    const { responseService, formTemplateRepository } = createFrmTestRuntime(manager);
+    const template = await formTemplateRepository.get("RESOLVE-DEFAULT", 1);
+    expect(template).toBeDefined();
+    jest.spyOn(formTemplateRepository, "get").mockResolvedValue({
+      ...template!,
+      revisionLabel: undefined,
+    });
+
+    const result = await responseService.validateAndStore({
+      ticketId: 19,
+      templateCode: "RESOLVE-DEFAULT",
+      version: 1,
+      answers: { ResolutionDetails: "Không được lưu với revision giả." },
+    });
+
+    expect(result.findings[0].code).toBe("TEMPLATE_REVISION_UNAVAILABLE");
+    expect(await responseService.listByTicket(19)).toHaveLength(0);
+  });
 });

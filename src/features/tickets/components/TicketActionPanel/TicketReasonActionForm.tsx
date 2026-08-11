@@ -56,7 +56,6 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
   React.useEffect(() => {
     let active = true;
     setResolvedForm(undefined);
-    setAnswers({});
     setFormFindings([]);
     setStoredResponse(undefined);
     setFormError(undefined);
@@ -81,9 +80,11 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
     }).then((form) => {
       if (!active) return;
       setResolvedForm(form);
-      setAnswers(form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
+      setAnswers((current) => form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
         ...result,
-        [field.fieldCode]: field.defaultValue,
+        [field.fieldCode]: Object.prototype.hasOwnProperty.call(current, field.fieldCode)
+          ? current[field.fieldCode]
+          : field.defaultValue,
       }), {}));
     }).catch((error) => {
       if (active) setFormError(error instanceof Error ? error.message : `Không thể tải biểu mẫu ${dynamicFormAction}.`);
@@ -108,7 +109,15 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
             answers,
           });
           setFormFindings(result.findings);
-          if (!result.response) return;
+          if (!result.response) {
+            if (result.findings.some(isStaleBusinessReleaseFinding)) {
+              setFormError("Biểu mẫu đã có bản phát hành mới hoặc không còn được phát hành. Câu trả lời vẫn được giữ; hãy tải lại biểu mẫu trước khi gửi lại.");
+            }
+            return;
+          }
+          if (result.response.templateCode !== resolvedForm.templateCode || result.response.version !== resolvedForm.version) {
+            throw new Error("FRM trả về response không khớp bản phát hành đã resolve.");
+          }
           response = result.response;
           setStoredResponse(response);
         }
@@ -192,3 +201,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
     </div>
   );
 };
+
+function isStaleBusinessReleaseFinding(finding: ITicketDynamicFormFinding): boolean {
+  return finding.code === "TEMPLATE_NOT_PUBLISHED" || finding.code === "STALE_BUSINESS_RELEASE";
+}

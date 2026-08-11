@@ -40,6 +40,14 @@ export default class FormResponseService {
         }],
       };
     }
+    if (!template.revisionLabel?.trim()) {
+      return {
+        findings: [{
+          code: "TEMPLATE_REVISION_UNAVAILABLE",
+          message: "Không thể xác định revision kỹ thuật SharePoint của biểu mẫu đã phát hành.",
+        }],
+      };
+    }
     const fields = sortFieldDefinitions(
       await this.templates.getFields(
         submission.templateCode,
@@ -60,7 +68,7 @@ export default class FormResponseService {
       templateSnapshot: {
         templateCode: template.templateCode,
         version: template.version,
-        revisionLabel: template.revisionLabel || `${template.version}.0`,
+        revisionLabel: template.revisionLabel,
         action: template.action,
         fields,
       },

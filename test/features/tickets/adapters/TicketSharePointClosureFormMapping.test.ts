@@ -45,6 +45,7 @@ describe("TKT–FRM SharePoint closure response mapping", () => {
         schemaVersion: 2,
         template: {
           templateCode: "FRM-RESOLVE",
+          version: 2,
           revisionLabel: "2.0",
           action: "Resolve",
           fields: [],

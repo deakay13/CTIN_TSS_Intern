@@ -205,6 +205,7 @@ export const useSharePointTssRuntime = (
             canResolve: Boolean(capabilities.canResolve) && frmReady,
             canClose: Boolean(capabilities.canClose) && frmReady,
             canApprove: Boolean(capabilities.canApprove) && frmReady,
+            canEscalate: Boolean(capabilities.canEscalate) && frmReady,
           };
         },
         getMany: async (actor: ITicketActor, tickets: readonly ITicketReadModel[]) => {
@@ -215,6 +216,7 @@ export const useSharePointTssRuntime = (
             canResolve: Boolean(item.canResolve) && frmReady,
             canClose: Boolean(item.canClose) && frmReady,
             canApprove: Boolean(item.canApprove) && frmReady,
+            canEscalate: Boolean(item.canEscalate) && frmReady,
           }));
         },
       };

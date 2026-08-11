@@ -34,4 +34,16 @@ describe("FRM production dependency isolation", () => {
     }
     expect(visited.size).toBeGreaterThan(2);
   });
+
+  it("wires the real FRM gateway and fail-closes every FRM-backed TKT action", () => {
+    const source = fs.readFileSync(
+      path.join(ROOT, "src/features/supportRuntime/useSharePointTssRuntime.ts"),
+      "utf8",
+    );
+    expect(source).toContain("new FrmTicketClosureFormGateway(");
+    expect(source).not.toContain("MockTicketClosureFormGateway");
+    ["canResolve", "canClose", "canApprove", "canEscalate"].forEach((capability) => {
+      expect(source).toMatch(new RegExp(`${capability}: Boolean\\([^\\n]+${capability}\\) && frmReady`));
+    });
+  });
 });
