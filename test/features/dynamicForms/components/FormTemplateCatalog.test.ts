@@ -125,6 +125,9 @@ describe("FormTemplateCatalog", () => {
 
     expect(onPreview).toHaveBeenCalledWith(TEMPLATES[0]);
     expect(onEdit).not.toHaveBeenCalled();
+    expect(actionMenu.props.menuProps.items.some(
+      (menuItem: { key: string }) => menuItem.key === "publish",
+    )).toBe(false);
     renderer.unmount();
   });
 

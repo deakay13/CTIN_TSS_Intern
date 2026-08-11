@@ -174,25 +174,36 @@ describe("FormTemplateLifecycleService", () => {
       .toBe("Draft");
   });
 
-  it("blocks a different family occupying the same resolution slot", async () => {
-    const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
-    const competing = await lifecycleService.createNewFamily({
+  it("blocks a different family occupying the same resolution slot before saving its Draft", async () => {
+    const { formTemplateRepository, lifecycleService } = createFrmTestRuntime(manager);
+    const saveDraft = jest.spyOn(formTemplateRepository, "saveDraft");
+    const input = {
       templateCode: "RESOLVE-COMPETING",
       name: "Biểu mẫu xử lý trùng độ ưu tiên",
       action: "Resolve",
       scope: { type: "Default" },
       priority: 100,
-    });
-    await fieldService.saveFields(competing.templateCode, competing.version, [{
-      fieldCode: "ClosureEvidence",
-      label: "Bằng chứng đóng",
-      type: "MultipleLines",
-      required: true,
-      displayOrder: 1,
-    }]);
+    } as const;
 
-    await expect(lifecycleService.publish(competing.templateCode, competing.version))
-      .rejects.toThrow();
+    await expect(lifecycleService.getCreateFamilyFindingsAsync(input))
+      .resolves.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT" }),
+      ]));
+    await expect(lifecycleService.createNewFamily(input))
+      .rejects.toThrow("trùng quy tắc áp dụng");
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("also reserves a resolution slot for an existing Draft", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager);
+
+    await expect(lifecycleService.createNewFamily({
+      templateCode: "CLOSE-COMPETING",
+      name: "Biểu mẫu đóng bị trùng",
+      action: "Close",
+      scope: { type: "Default" },
+      priority: 100,
+    })).rejects.toThrow("CLOSE-DEFAULT");
   });
 
   it("creates the next Draft version with the previous field set", async () => {
@@ -264,6 +275,6 @@ describe("FormTemplateLifecycleService", () => {
     }]);
 
     await expect(lifecycleService.publish(draft.templateCode, draft.version))
-      .rejects.toThrow("Default fallback");
+      .rejects.toThrow("biểu mẫu Mặc định đang hiệu lực");
   });
 });

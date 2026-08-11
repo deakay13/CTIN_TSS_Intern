@@ -28,7 +28,6 @@ export interface IFormTemplateCatalogResultsProps {
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
 }
@@ -106,10 +105,9 @@ const TemplateActionMenu: React.FC<{
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
-}> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive, onHistory }) => (
+}> = ({ template, onOpen, onEdit, onPreview, onArchive, onHistory }) => (
   <IconButton
     iconProps={{ iconName: "More" }}
     ariaLabel={`Thao tác khác cho biểu mẫu ${template.templateCode}`}
@@ -139,13 +137,6 @@ const TemplateActionMenu: React.FC<{
           text: "Xem thử biểu mẫu",
           iconProps: { iconName: "ViewAll" },
           onClick: () => onPreview && onPreview(template),
-        },
-        {
-          key: "publish",
-          text: "Phát hành",
-          iconProps: { iconName: "PublishContent" },
-          disabled: template.status !== "Draft",
-          onClick: () => onPublish && onPublish(template),
         },
         {
           key: "archive",
@@ -181,7 +172,6 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
   onOpen,
   onEdit,
   onPreview,
-  onPublish,
   onArchive,
   onHistory,
 }) => (
@@ -228,7 +218,6 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                   onOpen={onOpen}
                   onEdit={onEdit}
                   onPreview={onPreview}
-                  onPublish={onPublish}
                   onArchive={onArchive}
                   onHistory={onHistory}
                 />
@@ -259,7 +248,6 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 onOpen={onOpen}
                 onEdit={onEdit}
                 onPreview={onPreview}
-                onPublish={onPublish}
                 onArchive={onArchive}
                 onHistory={onHistory}
               />

@@ -13,10 +13,10 @@ import type {
 import { validateFieldDefinitions } from "./policies/fieldConfigurationPolicy";
 import {
   assertDraftEditable,
+  findTemplateResolutionConflict,
   getArchiveTemplateFindings,
   getBlockingFindingMessage,
   isMandatoryDefaultAction,
-  isSameTemplateResolutionSlot,
   isTemplateEffectiveAt,
   validateTemplateDraft,
 } from "./policies/templateLifecyclePolicy";
@@ -107,10 +107,21 @@ export default class FormTemplateLifecycleService {
     );
   }
 
-  public getCreateFamilyFindings(
+  public async getCreateFamilyFindingsAsync(
     input: IFormTemplateDraftInput,
-  ): readonly IFrmFinding[] {
-    return validateTemplateDraft(createInitialFormTemplateDraft(input));
+  ): Promise<readonly IFrmFinding[]> {
+    const draft = createInitialFormTemplateDraft(input);
+    const findings = [...validateTemplateDraft(draft)];
+    if (hasBlockingFindings(findings)) return findings;
+
+    const allTemplates = await this.templates.list();
+    const conflictFinding = this.getResolutionConflictFinding(
+      draft,
+      allTemplates,
+      "tạo bản nháp",
+    );
+    if (conflictFinding) findings.push(conflictFinding);
+    return findings;
   }
 
   public getDraftFindings(
@@ -135,7 +146,7 @@ export default class FormTemplateLifecycleService {
       findings.push({
         code: "FORM_FIELDS_REQUIRED",
         severity: "blocking",
-        message: "Template phải có ít nhất một Field trước khi Publish.",
+        message: "Biểu mẫu phải có ít nhất một trường được cấu hình trước khi phát hành.",
       });
     }
     if (!isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope)) {
@@ -143,7 +154,7 @@ export default class FormTemplateLifecycleService {
         code: "FRM_SCOPE_ACCESS_DENIED",
         severity: "blocking",
         fieldCode: "Scope",
-        message: "Bạn không có Data Scope phù hợp để phát hành template này.",
+        message: "Bạn không có phạm vi dữ liệu phù hợp để phát hành biểu mẫu này.",
       });
     }
     return findings;
@@ -155,19 +166,12 @@ export default class FormTemplateLifecycleService {
   ): Promise<readonly IFrmFinding[]> {
     const findings = [...this.getPublishFindings(draft, fields)];
     const allTemplates = await this.templates.list();
-    const conflict = allTemplates.find((candidate) =>
-      candidate.status === "Published" &&
-      candidate.templateCode !== draft.templateCode &&
-      isSameTemplateResolutionSlot(candidate, draft),
+    const conflictFinding = this.getResolutionConflictFinding(
+      draft,
+      allTemplates,
+      "phát hành",
     );
-    if (conflict) {
-      findings.push({
-        code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT",
-        severity: "blocking",
-        fieldCode: "Priority",
-        message: `Template conflict với ${conflict.templateCode} v${conflict.version}: cùng Action, Scope, Priority và Effective period.`,
-      });
-    }
+    if (conflictFinding) findings.push(conflictFinding);
     if (isMandatoryDefaultAction(draft.action)) {
       const at = new Date();
       const hasDefaultFallback = [
@@ -184,7 +188,7 @@ export default class FormTemplateLifecycleService {
           code: "MANDATORY_DEFAULT_FALLBACK_MISSING",
           severity: "blocking",
           fieldCode: "Scope",
-          message: `Action ${draft.action} phải có Default fallback Published trước khi Publish.`,
+          message: `Giai đoạn ${draft.action} phải có một biểu mẫu Mặc định đang hiệu lực trước khi phát hành.`,
         });
       }
     }
@@ -198,14 +202,18 @@ export default class FormTemplateLifecycleService {
     const draft = createInitialFormTemplateDraft(input);
     this.requireScopeAccess("ManageTemplates", draft.scope);
     this.assertValidDraft(draft);
-    if (getFormTemplateFamily(
-      await this.templates.listByTemplateCode(draft.templateCode),
-      draft.templateCode,
-    ).length) {
+    const allTemplates = await this.templates.list();
+    if (getFormTemplateFamily(allTemplates, draft.templateCode).length) {
       throw new Error(
         `Mã biểu mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ biểu mẫu hiện có.`,
       );
     }
+    const conflictFinding = this.getResolutionConflictFinding(
+      draft,
+      allTemplates,
+      "tạo bản nháp",
+    );
+    if (conflictFinding) throw new Error(conflictFinding.message);
     await this.assertActiveScope(draft);
     return this.templates.saveDraft(draft);
   }
@@ -309,6 +317,24 @@ export default class FormTemplateLifecycleService {
     if (hasBlockingFindings(findings)) {
       throw new Error(getBlockingFindingMessage(findings));
     }
+  }
+
+  private getResolutionConflictFinding(
+    draft: IFormTemplateVersion,
+    allTemplates: readonly IFormTemplateVersion[],
+    operation: "tạo bản nháp" | "phát hành",
+  ): IFrmFinding | undefined {
+    const conflict = findTemplateResolutionConflict(draft, allTemplates);
+    if (!conflict) return undefined;
+    const conflictVersion = conflict.version > 0
+      ? `v${conflict.version}`
+      : "bản nháp chưa phát hành";
+    return {
+      code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT",
+      severity: "blocking",
+      fieldCode: "Priority",
+      message: `Không thể ${operation} vì biểu mẫu trùng quy tắc áp dụng với ${conflict.templateCode} (${conflictVersion}): cùng Giai đoạn xử lý, Phạm vi, Độ ưu tiên và Thời gian hiệu lực.`,
+    };
   }
 
   private async assertActiveScope(

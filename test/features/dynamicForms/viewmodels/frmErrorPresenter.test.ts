@@ -14,5 +14,14 @@ describe("frmErrorPresenter", () => {
       "Không thể tải dữ liệu. Vui lòng thử lại.",
     )).toBe("Không thể tải dữ liệu. Vui lòng thử lại.");
   });
+
+  it("translates FRM contract field names and workflow terms", () => {
+    expect(presentFrmError(
+      new Error("FieldCode và DisplayOrder không hợp lệ. Action, Scope, Priority và Effective period bị conflict khi Publish Template."),
+      "Không thể lưu.",
+    )).toBe(
+      "Mã trường và Thứ tự hiển thị không hợp lệ. Giai đoạn xử lý, Phạm vi, Độ ưu tiên và Thời gian hiệu lực bị conflict khi phát hành Biểu mẫu.",
+    );
+  });
 });
 

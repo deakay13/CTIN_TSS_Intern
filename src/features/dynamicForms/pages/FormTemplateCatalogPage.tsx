@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { ConfirmDialog } from "@core/ui/fields";
 import { FormTemplateCatalog } from "../components/FormTemplateCatalog/FormTemplateCatalog";
@@ -72,6 +73,15 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
 
   return (
     <>
+      {vm.mutationError && !panelOpen && (
+        <MessageBar
+          messageBarType={MessageBarType.error}
+          onDismiss={vm.dismissMutationError}
+          dismissButtonAriaLabel="Đóng thông báo lỗi"
+        >
+          {vm.mutationError}
+        </MessageBar>
+      )}
       <FormTemplateCatalog
         templates={vm.templates}
         search={vm.search}
@@ -86,7 +96,6 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
           navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}`)}
         onEdit={(template) => void handleEdit(template)}
         onPreview={handlePreview}
-        onPublish={(template) => void vm.publishTemplate(template)}
         onArchive={(template) => void vm.archiveTemplate(template)}
         onHistory={handleHistory}
         onAdd={() => {

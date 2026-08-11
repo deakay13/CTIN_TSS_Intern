@@ -59,6 +59,21 @@ export const isSameTemplateResolutionSlot = (
   && left.priority === right.priority
   && effectivePeriodsOverlap(left, right);
 
+/**
+ * Draft and Published templates both reserve a resolution slot. Allowing a
+ * second Draft into the same slot only postpones an inevitable Publish error.
+ * Archived templates no longer participate in runtime resolution and may be
+ * replaced safely.
+ */
+export const findTemplateResolutionConflict = (
+  template: IFormTemplateVersion,
+  allTemplates: readonly IFormTemplateVersion[],
+): IFormTemplateVersion | undefined => allTemplates.find((candidate) =>
+  candidate.status !== "Archived"
+  && candidate.templateCode.trim().toUpperCase()
+    !== template.templateCode.trim().toUpperCase()
+  && isSameTemplateResolutionSlot(candidate, template));
+
 export const getArchiveTemplateFindings = (
   template: IFormTemplateVersion,
   allTemplates: readonly IFormTemplateVersion[],

@@ -38,19 +38,20 @@ export const validateFieldDefinitions = (
 
   fields.forEach((field) => {
     const code = field.fieldCode.trim();
+    const fieldName = field.label.trim() || code || "Trường chưa đặt tên";
     const normalizedCode = code.toLowerCase();
     if (!FIELD_CODE_PATTERN.test(code)) {
-      findings.push(`${field.fieldCode || "Trường"} có FieldCode không hợp lệ.`);
+      findings.push(`Mã trường của '${fieldName}' không hợp lệ.`);
     } else if (codes[normalizedCode]) {
-      findings.push(`FieldCode '${code}' bị trùng.`);
+      findings.push(`Mã trường '${code}' bị trùng.`);
     }
     codes[normalizedCode] = true;
 
-    if (!field.label.trim()) findings.push(`${code || "Trường"} phải có nhãn hiển thị.`);
+    if (!field.label.trim()) findings.push(`Trường '${code || "chưa đặt mã"}' phải có nhãn hiển thị.`);
     if (!Number.isInteger(field.displayOrder) || field.displayOrder < 1) {
-      findings.push(`${code || "Trường"} phải có DisplayOrder là số nguyên dương.`);
+      findings.push(`Thứ tự hiển thị của '${fieldName}' phải là số nguyên dương.`);
     } else if (orders[String(field.displayOrder)]) {
-      findings.push(`DisplayOrder '${field.displayOrder}' bị trùng.`);
+      findings.push(`Thứ tự hiển thị '${field.displayOrder}' bị trùng.`);
     }
     orders[String(field.displayOrder)] = true;
 
@@ -58,7 +59,7 @@ export const validateFieldDefinitions = (
       (field.type === "Choice" || field.type === "MultiChoice") &&
       (!field.choices || field.choices.length === 0)
     ) {
-      findings.push(`${code || "Trường"} phải có ít nhất một lựa chọn.`);
+      findings.push(`Trường '${fieldName}' phải có ít nhất một lựa chọn.`);
     }
     if (
       field.type === "Choice" &&
@@ -66,7 +67,7 @@ export const validateFieldDefinitions = (
       field.defaultValue !== null &&
       typeof field.defaultValue !== "string"
     ) {
-      findings.push(`${code || "Trường"} Choice phải có giá trị mặc định đơn.`);
+      findings.push(`Trường lựa chọn đơn '${fieldName}' phải có một giá trị mặc định.`);
     }
     if (
       field.type === "MultiChoice" &&
@@ -74,7 +75,7 @@ export const validateFieldDefinitions = (
       field.defaultValue !== null &&
       !Array.isArray(field.defaultValue)
     ) {
-      findings.push(`${code || "Trường"} MultiChoice phải có giá trị mặc định dạng danh sách.`);
+      findings.push(`Trường nhiều lựa chọn '${fieldName}' phải có giá trị mặc định dạng danh sách.`);
     }
     if (
       field.type === "Choice" &&
@@ -82,7 +83,7 @@ export const validateFieldDefinitions = (
       field.defaultValue.trim()
     ) {
       if (!field.choices || field.choices.indexOf(field.defaultValue.trim()) < 0) {
-        findings.push(`${code || "Trường"} có giá trị mặc định không nằm trong danh sách lựa chọn.`);
+        findings.push(`Giá trị mặc định của '${fieldName}' không nằm trong danh sách lựa chọn.`);
       }
     }
     if (field.type === "MultiChoice" && Array.isArray(field.defaultValue)) {
@@ -90,32 +91,32 @@ export const validateFieldDefinitions = (
         (val) => !field.choices || field.choices.indexOf(val) < 0
       );
       if (invalidDefaults.length > 0) {
-        findings.push(`${code || "Trường"} chứa giá trị mặc định không thuộc danh sách lựa chọn.`);
+        findings.push(`Giá trị mặc định của '${fieldName}' không thuộc danh sách lựa chọn.`);
       }
     }
     if (field.validation?.pattern && !hasValidPattern(field.validation.pattern)) {
-      findings.push(`${code || "Trường"} có biểu thức kiểm tra không hợp lệ.`);
+      findings.push(`Biểu thức kiểm tra của '${fieldName}' không hợp lệ.`);
     }
     if (
       field.validation?.minLength !== undefined &&
       field.validation?.maxLength !== undefined &&
       field.validation.minLength > field.validation.maxLength
     ) {
-      findings.push(`${code || "Trường"} có độ dài tối thiểu lớn hơn độ dài tối đa.`);
+      findings.push(`Độ dài tối thiểu của '${fieldName}' lớn hơn độ dài tối đa.`);
     }
     if (
       field.validation?.min !== undefined &&
       field.validation?.max !== undefined &&
       field.validation.min > field.validation.max
     ) {
-      findings.push(`${code || "Trường"} có giá trị tối thiểu lớn hơn giá trị tối đa.`);
+      findings.push(`Giá trị tối thiểu của '${fieldName}' lớn hơn giá trị tối đa.`);
     }
 
     try {
       assertSafePlainText(field.label);
       if (field.helpText) assertSafePlainText(field.helpText);
     } catch (error) {
-      findings.push(error instanceof Error ? error.message : `${code || "Trường"} chứa nội dung không an toàn.`);
+      findings.push(error instanceof Error ? error.message : `Trường '${fieldName}' chứa nội dung không an toàn.`);
     }
   });
 

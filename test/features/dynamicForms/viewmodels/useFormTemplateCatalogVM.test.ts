@@ -18,13 +18,13 @@ const DRAFT: IFormTemplateDraftInput = {
 describe("useFormTemplateCatalogVM", () => {
   it("owns Draft mutation feedback and presents business terms to the UI", async () => {
     const list = jest.fn(async () => []);
-    const getCreateFamilyFindings = jest.fn(() => []);
+    const getCreateFamilyFindingsAsync = jest.fn(async () => []);
     const createNewFamily = jest.fn(async () => {
       throw new Error("TemplateCode là bắt buộc. Phạm vi Project yêu cầu ScopeValueKey.");
     });
     const service = {
       createNewFamily,
-      getCreateFamilyFindings,
+      getCreateFamilyFindingsAsync,
       list,
     } as unknown as FormTemplateLifecycleService;
     const hook = await renderHook(

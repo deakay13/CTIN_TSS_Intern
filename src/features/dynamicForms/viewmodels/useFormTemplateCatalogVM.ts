@@ -113,12 +113,12 @@ export const useFormTemplateCatalogVM = ({
   const createFamily = React.useCallback(async (
     input: IFormTemplateDraftInput,
   ): Promise<IFormTemplateVersion | undefined> => {
-    const findings = service.getCreateFamilyFindings(input);
-    setDraftFindings(findings);
-    if (hasBlockingFindings(findings)) return undefined;
     setIsSaving(true);
     dismissMutationError();
     try {
+      const findings = await service.getCreateFamilyFindingsAsync(input);
+      setDraftFindings(findings);
+      if (hasBlockingFindings(findings)) return undefined;
       const saved = await service.createNewFamily(input);
       setDraftFindings([]);
       await reload();
@@ -129,26 +129,6 @@ export const useFormTemplateCatalogVM = ({
         "Không thể tạo bản nháp. Kiểm tra thông tin và thử lại.",
       ));
       return undefined;
-    } finally {
-      setIsSaving(false);
-    }
-  }, [dismissMutationError, reload, service, showMutationError]);
-
-  const publishTemplate = React.useCallback(async (
-    template: IFormTemplateVersion,
-  ): Promise<boolean> => {
-    setIsSaving(true);
-    dismissMutationError();
-    try {
-      await service.publish(template.templateCode, template.version);
-      await reload();
-      return true;
-    } catch (reason) {
-      showMutationError(presentFrmError(
-        reason,
-        "Không thể phát hành biểu mẫu. Kiểm tra cấu hình và thử lại.",
-      ));
-      return false;
     } finally {
       setIsSaving(false);
     }
@@ -211,7 +191,6 @@ export const useFormTemplateCatalogVM = ({
     mutationError,
     pageIndex: validPageIndex,
     pageSize,
-    publishTemplate,
     reload,
     search,
     setPageIndex,

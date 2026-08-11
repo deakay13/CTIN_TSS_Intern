@@ -31,7 +31,6 @@ export interface IFormTemplateCatalogProps {
   onOpen(template: IFormTemplateVersion): void;
   onEdit?(template: IFormTemplateVersion): void;
   onPreview?(template: IFormTemplateVersion): void;
-  onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
   onAdd(): void;
@@ -51,7 +50,6 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onOpen,
   onEdit,
   onPreview,
-  onPublish,
   onArchive,
   onHistory,
   onAdd,
@@ -164,7 +162,6 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 onOpen={onOpen}
                 onEdit={onEdit}
                 onPreview={onPreview}
-                onPublish={onPublish}
                 onArchive={onArchive}
                 onHistory={onHistory}
               />
