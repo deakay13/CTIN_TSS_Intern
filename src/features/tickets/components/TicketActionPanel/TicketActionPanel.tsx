@@ -350,7 +350,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const primaryAssigneeDisplay = ticket.assigneeEmail || "Chưa gán";
 
   return (
-    <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide">
+    <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide" allowFullscreen={true}>
       {/* Thông tin tóm tắt Ticket */}
       <div className={styles.ticketMeta}>
         <h3>{ticket.ticketNumber || `#${ticket.id}`}</h3>

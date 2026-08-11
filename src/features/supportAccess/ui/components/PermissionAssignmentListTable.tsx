@@ -101,27 +101,30 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
 
   const columns: Column<PermissionAssignment>[] = [
     {
-      id: "principalKey",
+      id: "principalName",
       title: "Họ và tên nhân viên",
-      width: "25%",
+      width: "20%",
       render: (item: PermissionAssignment) => {
         const resolvedName = resolvePrincipalName ? resolvePrincipalName(item.principalKey, item.principalType) : undefined;
         return (
           <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
             <Icon iconName="ContactList" style={{ color: "#0078d4" }} />
-            <Stack>
-              <Text style={{ fontWeight: 600, fontSize: "13px" }}>
-                {resolvedName || item.principalKey}
-              </Text>
-              {resolvedName && (
-                <Text style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace" }}>
-                  {item.principalKey}
-                </Text>
-              )}
-            </Stack>
+            <Text style={{ fontWeight: 600, fontSize: "13px" }}>
+              {resolvedName || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>(Chưa phân giải)</span>}
+            </Text>
           </Stack>
         );
       },
+    },
+    {
+      id: "principalKey",
+      title: "Tài khoản / Mã định danh",
+      width: "20%",
+      render: (item: PermissionAssignment) => (
+        <Text style={{ fontSize: "13px", color: "#334155", fontFamily: "monospace" }}>
+          {item.principalKey}
+        </Text>
+      ),
     },
     {
       id: "principalType",

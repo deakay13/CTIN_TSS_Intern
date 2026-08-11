@@ -818,7 +818,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                           fontWeight: 600,
                         }}
                       >
-                        {team.status === 'Active' ? 'Active' : 'Inactive'}
+                        {team.status === 'Active' ? 'Hoạt động' : 'Ngừng hoạt động'}
                       </span>
                     </Stack>
 
