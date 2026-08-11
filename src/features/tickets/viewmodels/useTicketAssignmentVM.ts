@@ -104,7 +104,7 @@ export const useTicketAssignmentVM = ({
       nextErrors.assignedTeamId = "Nhóm xử lý không còn hoạt động hoặc không khả dụng.";
     }
     if (!values.primaryAssigneeId) {
-      nextErrors.primaryAssigneeId = "Vui lòng chọn người xử lý chính (Primary Assignee).";
+      nextErrors.primaryAssigneeId = "Vui lòng chọn người xử lý chính.";
     } else if (!filteredTeamMembers.some((member) => String(member.userId) === String(values.primaryAssigneeId))) {
       nextErrors.primaryAssigneeId = "Người xử lý chính phải là thành viên đang hoạt động của nhóm đã chọn.";
     }

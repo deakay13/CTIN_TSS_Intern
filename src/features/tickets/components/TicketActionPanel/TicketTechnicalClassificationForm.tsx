@@ -109,7 +109,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
         <DropdownField
           disabled={disabled}
           error={errors.severityId}
-          label="Mức độ nghiêm trọng (Severity)"
+          label="Mức độ nghiêm trọng"
           onChange={(val) => {
             const numId = val ? Number(val) : undefined;
             onChange("severityId", numId);
@@ -131,7 +131,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
         <DropdownField
           disabled={disabled}
           error={errors.technologyKey}
-          label="Công nghệ (Technology)"
+          label="Công nghệ"
           onChange={(val) => onChange("technologyKey", val || "")}
           options={technologyOptions}
           placeholder="Chọn công nghệ..."
@@ -142,7 +142,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
         <DropdownField
           disabled={disabled}
           error={errors.ticketType}
-          label="Loại phiếu yêu cầu (Ticket Type)"
+          label="Loại phiếu yêu cầu"
           onChange={(val) => onChange("ticketType", val || "")}
           options={typeOptions}
           placeholder="Chọn loại phiếu yêu cầu..."
@@ -153,7 +153,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
         <PriorityComboBoxField
           disabled={disabled}
           error={errors.priority}
-          label="Mức ưu tiên (Priority)"
+          label="Mức ưu tiên"
           onChange={(val) => onChange("priority", val || "")}
           options={effectivePriorityOptions}
           placeholder="Chọn mức ưu tiên..."

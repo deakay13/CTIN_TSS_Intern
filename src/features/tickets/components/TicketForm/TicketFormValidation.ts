@@ -19,13 +19,13 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
     errors.requesterEmail = "Email người yêu cầu không đúng định dạng.";
   }
   if (values.source === "Email" && !values.requesterEmail.trim()) {
-    errors.requesterEmail = "Email channel requires requester email.";
+    errors.requesterEmail = "Kênh Email yêu cầu phải có email người yêu cầu.";
   }
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
-  if (values.customerId === undefined) errors.customerId = "Vui lòng chọn Customer.";
-  if (values.supportProjectId === undefined) errors.supportProjectId = "Vui lòng chọn Project.";
-  if (values.severityId === undefined) errors.severityId = "Vui lòng chọn Severity từ danh sách cấu hình.";
-  if (!values.priority) errors.priority = "Vui lòng chọn Priority.";
+  if (values.customerId === undefined) errors.customerId = "Vui lòng chọn khách hàng.";
+  if (values.supportProjectId === undefined) errors.supportProjectId = "Vui lòng chọn dự án.";
+  if (values.severityId === undefined) errors.severityId = "Vui lòng chọn mức độ nghiêm trọng từ danh sách cấu hình.";
+  if (!values.priority) errors.priority = "Vui lòng chọn mức ưu tiên.";
   if (!values.ticketType) errors.ticketType = "Vui lòng chọn loại phiếu.";
   return errors;
 };

@@ -1,4 +1,5 @@
 import {
+  initializeTicketDynamicFormAnswers,
   supplementalFormFields,
   syncTicketResolutionAnswers,
   validateTicketResolutionFields,
@@ -6,6 +7,19 @@ import {
 import type { ITicketDynamicFormField } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 describe("ticketResolutionFormSync", () => {
+  it("keeps existing answers, applies defaults, and omits fields without values", () => {
+    const fields: ITicketDynamicFormField[] = [
+      { fieldCode: "Existing", label: "Existing", type: "SingleLine", required: false, defaultValue: "default" },
+      { fieldCode: "Defaulted", label: "Defaulted", type: "YesNo", required: false, defaultValue: false },
+      { fieldCode: "Unanswered", label: "Unanswered", type: "MultipleLines", required: false },
+    ];
+
+    expect(initializeTicketDynamicFormAnswers(fields, { Existing: "current" })).toEqual({
+      Existing: "current",
+      Defaulted: false,
+    });
+  });
+
   const fields: readonly ITicketDynamicFormField[] = [
     { fieldCode: "RootCause", label: "Nguyên nhân", type: "MultipleLines", required: true },
     { fieldCode: "Workaround", label: "Tạm thời", type: "MultipleLines", required: true },

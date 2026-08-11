@@ -22,7 +22,7 @@ export const TicketTriageSuccessView: React.FC<ITicketTriageSuccessViewProps> = 
         <Icon iconName="CheckMark" />
       </div>
 
-      <h4 className={styles.successTitle}>Phân loại Ticket thành công</h4>
+      <h4 className={styles.successTitle}>Phân loại phiếu thành công</h4>
       <p className={styles.successSubtitle}>
         Ticket <strong>{ticketNumber}</strong> đã được xác nhận phân loại thành công. Trạng thái hiện tại: <strong>Đã phân loại</strong>.
       </p>

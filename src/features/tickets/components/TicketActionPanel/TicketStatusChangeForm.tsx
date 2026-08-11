@@ -6,6 +6,7 @@ import type { ITicket } from "../../models/ITicket";
 import { TKT_WAITING_REASONS } from "../../contracts/ITicketContracts";
 import styles from "./TicketActionPanel.module.scss";
 import { getWaitingReasonLabel } from "../ticketStatusPresentation";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 export interface ITicketStatusChangeFormProps {
   ticket: ITicket;
@@ -43,7 +44,7 @@ export const TicketStatusChangeForm: React.FC<ITicketStatusChangeFormProps> = ({
       }
       onSuccess("Đã chuyển phiếu sang trạng thái Đang chờ.");
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Không thể cập nhật trạng thái.");
+      onError(toTicketUserMessage(err, "Không thể cập nhật trạng thái phiếu yêu cầu."));
     } finally {
       submissionRef.current = false;
       setIsSubmitting(false);

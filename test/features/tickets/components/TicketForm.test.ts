@@ -82,10 +82,10 @@ describe("TicketForm", () => {
     expect(messages.some((message) => message.startsWith("Vui l"))).toBe(true);
     expect(messages).toContain("Vui lòng nhập tiêu đề yêu cầu.");
     expect(messages).toHaveLength(8);
-    expect(messages.some((message) => message.includes("Customer"))).toBe(true);
-    expect(messages.some((message) => message.includes("Project"))).toBe(true);
-    expect(messages.some((message) => message.includes("Severity"))).toBe(true);
-    expect(messages.some((message) => message.includes("Priority"))).toBe(true);
+    expect(messages.some((message) => message.includes("khách hàng"))).toBe(true);
+    expect(messages.some((message) => message.includes("dự án"))).toBe(true);
+    expect(messages.some((message) => message.includes("mức độ nghiêm trọng"))).toBe(true);
+    expect(messages.some((message) => message.includes("mức ưu tiên"))).toBe(true);
     expect(messages.some((message) => message.includes("loại phiếu"))).toBe(true);
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -141,7 +141,7 @@ describe("TicketForm", () => {
     });
 
     const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
-      .find((field) => field.props.label === "Mức độ nghiêm trọng (Severity)");
+      .find((field) => field.props.label === "Mức độ nghiêm trọng");
     expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
     expect(severityField!.props.options).toEqual([
       { value: "2", label: "Medium" },

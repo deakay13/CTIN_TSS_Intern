@@ -114,7 +114,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton
             disabled={isExecuting}
             iconName="Tag"
-            label="Phân loại Ticket"
+            label="Phân loại phiếu"
             onClick={() => setActiveAction("triage")}
             variant="full"
           />
@@ -163,22 +163,22 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton disabled={isExecuting} iconName="Error" label="Từ chối phê duyệt" onClick={() => setActiveAction("reject")} variant="ghost" />
         )}
         {onReopen && can("canReopen") && (
-          <ActionButton disabled={isExecuting} iconName="Revise" label="Mở lại Ticket" onClick={() => setActiveAction("reopen")} variant="full" />
+          <ActionButton disabled={isExecuting} iconName="Revise" label="Mở lại phiếu" onClick={() => setActiveAction("reopen")} variant="full" />
         )}
         {onCancel && can("canCancel") && (
-          <ActionButton disabled={isExecuting} iconName="Cancel" label="Hủy Ticket" onClick={() => setActiveAction("cancel")} variant="ghost" />
+          <ActionButton disabled={isExecuting} iconName="Cancel" label="Hủy phiếu" onClick={() => setActiveAction("cancel")} variant="ghost" />
         )}
         {onEscalate && can("canEscalate") && (
           <ActionButton disabled={isExecuting} iconName="ChevronUp" label="Chuyển cấp" onClick={() => setActiveAction("escalate")} variant="full" />
         )}
         {onWorklog && can("canWorklog") && (
-          <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi worklog" onClick={() => setActiveAction("worklog")} variant="full" />
+          <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi nhật ký xử lý" onClick={() => setActiveAction("worklog")} variant="full" />
         )}
         {onUpdateResolutionContent && can("canUpdateResolutionContent") && (
           <ActionButton disabled={isExecuting} iconName="EditNote" label="Cập nhật nội dung xử lý" onClick={() => setActiveAction("resolutionContent")} variant="full" />
         )}
         {onMilestone && can("canMilestone") && (
-          <ActionButton disabled={isExecuting} iconName="Completed" label="Ghi nhận milestone SLA" onClick={() => setActiveAction("milestone")} variant="full" />
+          <ActionButton disabled={isExecuting} iconName="Completed" label="Ghi nhận mốc SLA" onClick={() => setActiveAction("milestone")} variant="full" />
         )}
       </div>
 

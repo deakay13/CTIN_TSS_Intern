@@ -22,7 +22,7 @@ export const PriorityComboBoxField: React.FC<IPriorityComboBoxFieldProps> = ({
   label,
   required,
   value = "",
-  placeholder = "Chọn hoặc nhập Priority...",
+  placeholder = "Chọn hoặc nhập mức ưu tiên...",
   options,
   error,
   disabled,

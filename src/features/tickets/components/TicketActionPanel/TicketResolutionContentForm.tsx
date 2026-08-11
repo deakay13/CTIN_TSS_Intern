@@ -3,6 +3,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import type { ITicket } from "../../models/ITicket";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketResolutionContentFields } from "./TicketResolutionContentFields";
 import styles from "./TicketActionPanel.module.scss";
 
@@ -34,7 +35,7 @@ export const TicketResolutionContentForm: React.FC<ITicketResolutionContentFormP
       setIsConfirmOpen(false);
       onSuccess("Đã cập nhật nội dung xử lý.");
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Không thể cập nhật nội dung xử lý.");
+      onError(toTicketUserMessage(error, "Không thể cập nhật nội dung xử lý."));
     } finally {
       setIsSubmitting(false);
     }

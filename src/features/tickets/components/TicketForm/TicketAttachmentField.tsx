@@ -97,9 +97,9 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
         />
         <Icon iconName="CloudUpload" className={styles.dropZoneIcon} />
         <span className={styles.dropZoneText}>
-          Kéo thả file vào đây hoặc <strong>Chọn file từ máy tính</strong>
+          Kéo thả tệp vào đây hoặc <strong>Chọn tệp từ máy tính</strong>
         </span>
-        <span className={styles.dropZoneSubtext}>Hỗ trợ các file tài liệu, hình ảnh, log hệ thống (tối đa 25MB)</span>
+        <span className={styles.dropZoneSubtext}>Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 25 MB)</span>
       </div>
 
       <div className={styles.linkAddRow} style={{ display: "none" }}>
@@ -123,7 +123,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
           disabled={disabled || !linkInput.trim()}
           onClick={handleAddLink}
         >
-          Thêm link
+          Thêm liên kết
         </button>
       </div>
 
@@ -140,7 +140,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
                 <button
                   type="button"
                   className={styles.removeFileBtn}
-                  title="Xóa file này"
+                  title="Xóa tệp này"
                   onClick={() => handleRemove(item.id)}
                 >
                   Xóa
