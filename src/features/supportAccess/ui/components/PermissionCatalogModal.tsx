@@ -14,17 +14,16 @@ import {
   Dropdown,
   IDropdownOption,
   SearchBox,
-  Checkbox,
   TooltipHost,
 } from "@fluentui/react";
 import { Modal, ModalButton } from "@core/ui/Modal";
-import { SidePanel } from "@core/ui/SidePanel";
 import { ConfirmDialog } from "@core/ui/fields";
 import { useToast } from "@core/ui/Toast";
 import { useIsMobile } from "@core/hooks";
 import { PermissionSet, PermissionAction } from "../../domain/models";
 import { inferCategoryFromActionCode } from "../../domain/policies";
 import { IPermissionSetRepository, IPermissionActionRepository } from "../../repositories/interfaces";
+import { PermissionActionPickerPanel } from "./PermissionActionPickerPanel";
 
 export interface IPermissionCatalogModalProps {
   isOpen: boolean;
@@ -42,6 +41,11 @@ const CATEGORY_OPTIONS: IDropdownOption[] = [
   { key: "FRM", text: "FRM — Biểu mẫu" },
   { key: "REP", text: "REP — Báo cáo Thống kê" },
 ];
+
+const ACTION_PICKER_CATEGORIES = CATEGORY_OPTIONS.map((option) => ({
+  key: String(option.key),
+  label: option.text,
+}));
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   TKT: { bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe" },
@@ -459,21 +463,6 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
     }
   };
 
-  const toggleActionCodeInSet = (codeToToggle: string) => {
-    setSelectedActionCodes((prev) =>
-      prev.includes(codeToToggle) ? prev.filter((c) => c !== codeToToggle) : [...prev, codeToToggle]
-    );
-  };
-
-  const toggleAllCategoryActions = (catKey: string, catActionCodes: string[]) => {
-    const allSelected = catActionCodes.every((c) => selectedActionCodes.includes(c));
-    if (allSelected) {
-      setSelectedActionCodes((prev) => prev.filter((c) => !catActionCodes.includes(c)));
-    } else {
-      setSelectedActionCodes((prev) => Array.from(new Set([...prev, ...catActionCodes])));
-    }
-  };
-
   // Filter actions
   const filteredActions = actions.filter((act) => {
     const matchesSearch =
@@ -637,51 +626,17 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     </div>
 
                     {/* Panel chọn Action Codes */}
-                    <SidePanel
+                    <PermissionActionPickerPanel
+                      actionsByCategory={actionsByCategory}
+                      categories={ACTION_PICKER_CATEGORIES}
                       isOpen={isActionCodePanelOpen}
-                      onClose={() => setActionCodePanelOpen(false)}
-                      width="medium"
-                      title="Gán Mã Hành động"
-                      allowFullscreen={true}
-                    >
-                      <div className="custom-scrollbar" style={{ marginTop: "16px", paddingRight: "4px" }}>
-                        {CATEGORY_OPTIONS.map((catOpt) => {
-                          const catKey = catOpt.key as string;
-                          const catActions = actionsByCategory[catKey] || [];
-                          if (catActions.length === 0) return null;
-
-                          const catActionCodes = catActions.map((a) => a.actionCode);
-                          const isAllCatSelected = catActionCodes.every((c) => selectedActionCodes.includes(c));
-
-                          return (
-                            <div key={catKey} style={{ marginBottom: "16px" }}>
-                              <Stack horizontal verticalAlign="center" horizontalAlign="space-between" style={{ backgroundColor: "#f1f5f9", padding: "8px", borderRadius: "6px", marginBottom: "8px" }}>
-                                <Text style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>{catOpt.text}</Text>
-                                <Checkbox
-                                  label="Chọn tất cả"
-                                  checked={isAllCatSelected}
-                                  onChange={() => toggleAllCategoryActions(catKey, catActionCodes)}
-                                />
-                              </Stack>
-                              <Stack horizontal wrap tokens={{ childrenGap: 12 }} style={{ paddingLeft: "8px" }}>
-                                {catActions.map((act) => (
-                                  <Checkbox
-                                    key={act.actionCode}
-                                    label={`${act.actionCode} (${act.title})`}
-                                    checked={selectedActionCodes.includes(act.actionCode)}
-                                    onChange={() => toggleActionCodeInSet(act.actionCode)}
-                                    styles={{ label: { fontSize: "13px" } }}
-                                  />
-                                ))}
-                              </Stack>
-                            </div>
-                          );
-                        })}
-                        {actions.length === 0 && (
-                          <Text style={{ fontSize: "13px", color: "#94a3b8" }}>Chưa có Mã Hành động nào trong hệ thống.</Text>
-                        )}
-                      </div>
-                    </SidePanel>
+                      onApply={(actionCodes) => {
+                        setSelectedActionCodes(actionCodes);
+                        setActionCodePanelOpen(false);
+                      }}
+                      onDismiss={() => setActionCodePanelOpen(false)}
+                      value={selectedActionCodes}
+                    />
 
                     <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ marginTop: "10px" }}>
                       <DefaultButton

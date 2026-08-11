@@ -10,11 +10,12 @@ import { useAdmAccess } from "@features/supportAccess/ui";
 
 export interface LayoutProps {
   route: IRouteMeta;
+  routes: readonly IRouteMeta[];
   children: React.ReactNode;
   hiddenSidebarItems?: string[];
 }
 
-export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarItems }) => {
+export const Layout: React.FC<LayoutProps> = ({ route, routes, children, hiddenSidebarItems }) => {
   const { isLoading: isAdmAccessLoading, access: admAccess } = useAdmAccess();
   const isMobile = useIsMobile();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
@@ -118,7 +119,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, children, hiddenSidebarIt
             onMenuClick={toggleSidebar}
             hidden={headerHidden}
           />
-          <Breadcrumbs />
+          <Breadcrumbs routes={routes} />
           <div className={styles.mainContent} ref={mainContentRef}>
             {children}
           </div>

@@ -158,6 +158,7 @@ const AdmRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
 const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
   const routeElements = useTssPageModules(context, currentUser);
+  const routeCatalog = routeElements.map(({ route }) => route);
   const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
   const admAccessService = React.useMemo(() => {
     const actionRepo = isSharePointLive
@@ -269,7 +270,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                             key={route.key}
                             path={buildRoutePath(route)}
                             element={
-                              <Layout route={route}>
+                              <Layout route={route} routes={routeCatalog}>
                               {route.key === "admHub" ? <AdmRouteGuard>{element}</AdmRouteGuard> : 
                                route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
                             </Layout>
