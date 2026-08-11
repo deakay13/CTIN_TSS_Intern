@@ -6,6 +6,7 @@ import mainStyles from "../DynamicForms.module.scss";
 import {
   getFormActionLabel,
   getFormScopeLabel,
+  getFormTemplateVersionLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 
@@ -165,7 +166,7 @@ const TemplateCodeButton: React.FC<{
   <button
     type="button"
     className={mainStyles.templateRowButton}
-    aria-label={`Mở biểu mẫu ${template.templateCode} phiên bản ${template.version}`}
+    aria-label={`Mở biểu mẫu ${template.templateCode}, ${getFormTemplateVersionLabel(template)}`}
     onClick={() => onOpen(template)}
   >
     {template.templateCode}
@@ -213,7 +214,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 {getFormScopeLabel(template.scope.type)}
                 {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
               </td>
-              <td>{template.revisionLabel || `${template.version}.0`}</td>
+              <td>{getFormTemplateVersionLabel(template)}</td>
               <td>{template.priority}</td>
               <td>{formatEffectivePeriod(template.effectiveFrom, template.effectiveTo)}</td>
               <td>
@@ -247,7 +248,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
           <div className={styles.mobileCardHeader}>
             <div className={styles.mobileCodeBadgeGroup}>
               <TemplateCodeButton template={template} onOpen={onOpen} />
-              <span className={styles.versionBadge}>{template.revisionLabel || `${template.version}.0`}</span>
+              <span className={styles.versionBadge}>{getFormTemplateVersionLabel(template)}</span>
             </div>
             <div className={styles.mobileCardHeaderActions}>
               <span className={getStatusClassName(template.status)}>

@@ -31,7 +31,8 @@ export default class FormResponseService {
       submission.templateCode,
       submission.version,
     );
-    if (!template || template.status !== "Published") {
+    if (!template || template.status !== "Published"
+      || template.version !== submission.version) {
       return {
         findings: [{
           code: "TEMPLATE_NOT_PUBLISHED",
@@ -58,6 +59,7 @@ export default class FormResponseService {
       version: template.version,
       templateSnapshot: {
         templateCode: template.templateCode,
+        version: template.version,
         revisionLabel: template.revisionLabel || `${template.version}.0`,
         action: template.action,
         fields,

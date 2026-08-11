@@ -19,6 +19,7 @@ const parseEnvelope = (value: string): { answers: FormAnswers; template: IFormRe
       typeof parsed.template !== "object" || Array.isArray(parsed.template)) throw new Error();
     const template = parsed.template as Record<string, unknown>;
     if (typeof template.templateCode !== "string" || typeof template.revisionLabel !== "string" ||
+      typeof template.version !== "number" || !Number.isInteger(template.version) || template.version < 1 ||
       typeof template.action !== "string" || !Array.isArray(template.fields)) throw new Error();
     return { answers: parsed.answers as FormAnswers, template: template as unknown as IFormResponseTemplateSnapshot };
   } catch {
@@ -38,7 +39,10 @@ export const mapFormResponseItem = (item: SharePointItem): IFormResponse => {
   }
   const envelope = parseEnvelope(readRequiredString(item, FORM_RESPONSE_FIELDS.responseJson));
   if (envelope.template.templateCode.trim().toUpperCase() !== identity.templateCode) {
-    throw new Error("Snapshot biểu mẫu không khớp TemplateCodeVersion.");
+    throw new Error("TemplateCode trong snapshot không khớp TemplateCodeVersion.");
+  }
+  if (envelope.template.version !== identity.version) {
+    throw new Error("Phiên bản phát hành trong snapshot không khớp TemplateCodeVersion.");
   }
   return {
     id: String(itemId),

@@ -26,7 +26,7 @@ const FORM_TEMPLATES: IFormTemplateVersion[] = [
     action: "Close",
     scope: { type: "Default" },
     priority: 100,
-    version: 2,
+    version: 0,
     revisionLabel: "2.0",
     status: "Draft",
   },

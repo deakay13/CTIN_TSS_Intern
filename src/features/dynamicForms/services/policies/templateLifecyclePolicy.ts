@@ -116,7 +116,8 @@ export const validateTemplateDraft = (
       message: "Tên biểu mẫu là bắt buộc.",
     });
   }
-  if (!Number.isInteger(template.version) || template.version < 1) {
+  const minimumVersion = template.status === "Draft" ? 0 : 1;
+  if (!Number.isInteger(template.version) || template.version < minimumVersion) {
     findings.push({
       code: "INVALID_TEMPLATE_VERSION",
       severity: "blocking",

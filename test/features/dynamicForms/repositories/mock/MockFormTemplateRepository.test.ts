@@ -37,13 +37,13 @@ describe("MockFormTemplateRepository", () => {
       action: "Create",
       scope: { type: "Default" },
       priority: 100,
-      version: 1,
+      version: 0,
       status: "Draft",
     };
 
     const saved = await repo.saveDraft(draftInput);
     expect(saved.templateCode).toBe("TMP03");
-    expect(saved.version).toBe(1);
+    expect(saved.version).toBe(0);
 
     const updated = await repo.saveDraft({
       ...saved,

@@ -24,15 +24,15 @@ describe("FormTemplateLifecycleService", () => {
       .resolves.toMatchObject({
         id: 2,
         templateCode: "RESOLVE-DEFAULT",
-        version: 2,
+        version: 1,
         status: "Draft",
       });
   });
 
   it("evaluates canPublish correctly across permissions, capabilities, and field findings", async () => {
     const { fieldService, lifecycleService } = createFrmTestRuntime(manager);
-    const draft = await lifecycleService.get("CLOSE-DEFAULT", 2);
-    const fields = await fieldService.getFields("CLOSE-DEFAULT", 2);
+    const draft = await lifecycleService.get("CLOSE-DEFAULT", 0);
+    const fields = await fieldService.getFields("CLOSE-DEFAULT", 0);
 
     // Valid manager + draft + fields => true
     expect(lifecycleService.canPublish(draft, fields)).toBe(true);
@@ -55,7 +55,7 @@ describe("FormTemplateLifecycleService", () => {
   it("allows archive only for a published version with template-management permission", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
     const published = await lifecycleService.get("RESOLVE-DEFAULT", 1);
-    const draft = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const draft = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     expect(lifecycleService.canArchive(published)).toBe(true);
     expect(lifecycleService.canArchive(draft)).toBe(false);
@@ -64,7 +64,7 @@ describe("FormTemplateLifecycleService", () => {
     expect(leadLifecycle.canArchive(published)).toBe(false);
   });
 
-  it("creates and retrieves a valid version 1 Draft", async () => {
+  it("creates and retrieves a valid unreleased Draft", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
 
     const saved = await lifecycleService.createNewFamily({
@@ -77,10 +77,10 @@ describe("FormTemplateLifecycleService", () => {
 
     expect(saved).toMatchObject({
       templateCode: "APPROVE-DEFAULT",
-      version: 1,
+      version: 0,
       status: "Draft",
     });
-    expect(await lifecycleService.get("APPROVE-DEFAULT", 1)).toEqual(saved);
+    expect(await lifecycleService.get("APPROVE-DEFAULT", 0)).toEqual(saved);
   });
 
   it("rejects creating a second family with the same normalized TemplateCode", async () => {
@@ -97,7 +97,7 @@ describe("FormTemplateLifecycleService", () => {
 
   it("updates an existing Draft without changing its identity", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const current = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     const saved = await lifecycleService.updateExistingDraft({
       ...current!,
@@ -107,7 +107,7 @@ describe("FormTemplateLifecycleService", () => {
     expect(saved).toMatchObject({
       templateCode: "CLOSE-DEFAULT",
       name: "Bản nháp đã cập nhật",
-      version: 3,
+      version: 0,
       status: "Draft",
     });
   });
@@ -124,7 +124,7 @@ describe("FormTemplateLifecycleService", () => {
 
   it("rejects a Draft when EffectiveTo is not strictly after EffectiveFrom", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
-    const current = await lifecycleService.get("CLOSE-DEFAULT", 2);
+    const current = await lifecycleService.get("CLOSE-DEFAULT", 0);
 
     await expect(lifecycleService.updateExistingDraft({
       ...current!,
@@ -142,7 +142,7 @@ describe("FormTemplateLifecycleService", () => {
     await expect(lifecycleService.reopenAsDraft(" close-default "))
       .resolves.toMatchObject({
         templateCode: "CLOSE-DEFAULT",
-        version: 2,
+        version: 0,
         status: "Draft",
       });
   });
@@ -150,10 +150,10 @@ describe("FormTemplateLifecycleService", () => {
   it("publishes a Draft as the last write and confirms the authoritative item", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
 
-    const published = await lifecycleService.publish("CLOSE-DEFAULT", 2);
+    const published = await lifecycleService.publish("CLOSE-DEFAULT", 0);
 
     expect(published.status).toBe("Published");
-    expect(published.version).toBe(3);
+    expect(published.version).toBe(1);
   });
 
   it("restores the prior Published version when publishing the next version fails", async () => {
@@ -161,16 +161,16 @@ describe("FormTemplateLifecycleService", () => {
     const originalSetStatus = formTemplateRepository.setStatus.bind(formTemplateRepository);
     jest.spyOn(formTemplateRepository, "setStatus").mockImplementation(
       async (templateCode, version, status) => {
-        if (templateCode === "CLOSE-DEFAULT" && version === 2 && status === "Published") {
+        if (templateCode === "CLOSE-DEFAULT" && version === 0 && status === "Published") {
           throw new Error("target write failed");
         }
         return originalSetStatus(templateCode, version, status);
       },
     );
 
-    await expect(lifecycleService.publish("CLOSE-DEFAULT", 2))
+    await expect(lifecycleService.publish("CLOSE-DEFAULT", 0))
       .rejects.toThrow("target write failed");
-    expect((await lifecycleService.get("CLOSE-DEFAULT", 2))?.status)
+    expect((await lifecycleService.get("CLOSE-DEFAULT", 0))?.status)
       .toBe("Draft");
   });
 
@@ -203,7 +203,7 @@ describe("FormTemplateLifecycleService", () => {
 
     expect(draft).toEqual(expect.objectContaining({
       templateCode: "RESOLVE-DEFAULT",
-      version: 2,
+      version: 1,
       status: "Draft",
     }));
     expect(fields.length).toBeGreaterThan(0);

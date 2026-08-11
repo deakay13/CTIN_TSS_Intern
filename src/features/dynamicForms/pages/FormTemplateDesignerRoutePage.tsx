@@ -8,6 +8,7 @@ import { UnsavedPreviewConfirmationDialog } from "../components/UnsavedPreviewCo
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import { useFormTemplateDesignerVM } from "../viewmodels/useFormTemplateDesignerVM";
+import { getFormTemplateVersionLabel } from "../components/frmUiLabels";
 
 export interface IFormTemplateDesignerRoutePageProps {
   fieldService: FieldDefinitionService;
@@ -104,7 +105,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
       />
       <PublishConfirmationDialog
         hidden={!vm.publishOpen}
-        templateLabel={`${vm.template.templateCode} ${vm.template.revisionLabel || `${vm.template.version}.0`}`}
+        templateLabel={`${vm.template.templateCode} ${getFormTemplateVersionLabel(vm.template)}`}
         isPublishing={vm.isSaving}
         onCancel={() => vm.setPublishOpen(false)}
         onPublish={() => {

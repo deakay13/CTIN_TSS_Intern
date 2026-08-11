@@ -20,7 +20,7 @@ describe("FRM SharePoint mapping", () => {
     "parses major revision %s",
     (label, expected) => expect(parseMajorRevisionLabel(label as string)).toBe(expected),
   );
-  it("maps the SharePoint major revision and optional effective period", () => {
+  it("keeps the SharePoint revision separate from the business release", () => {
     const template = mapFormTemplateItem({
       Id: 6,
       Title: "Đóng yêu cầu",
@@ -37,7 +37,7 @@ describe("FRM SharePoint mapping", () => {
 
     expect(template).toMatchObject({
       templateCode: "CLOSE-DEFAULT",
-      version: 6,
+      version: 0,
       revisionLabel: "6.0",
       effectiveFrom: undefined,
       effectiveTo: "2026-08-01T00:00:00.000Z",
@@ -142,6 +142,7 @@ describe("FRM SharePoint mapping", () => {
       version: 1,
       templateSnapshot: {
         templateCode: "CLOSE-DEFAULT",
+        version: 1,
         revisionLabel: "1.0",
         action: "Close",
         fields: [],
@@ -170,7 +171,7 @@ describe("FRM SharePoint mapping", () => {
       Created: "2026-07-30T00:00:00Z",
       TicketIdId: 9,
       TemplateCodeVersion: "DEMO-RESOLVE-SEV_1",
-      ResponseJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&quot;schemaVersion&quot;&#58;2&#44;&quot;template&quot;&#58;&#123;&quot;templateCode&quot;&#58;&quot;DEMO-RESOLVE-SEV&quot;&#44;&quot;revisionLabel&quot;&#58;&quot;1.0&quot;&#44;&quot;action&quot;&#58;&quot;Resolve&quot;&#44;&quot;fields&quot;&#58;&#91;&#93;&#125;&#44;&quot;answers&quot;&#58;&#123;&quot;RootCauseCode&quot;&#58;&#91;&quot;HARDWARE_FAILURE&quot;&#44;&quot;CONFIGURATION_ERROR&quot;&#93;&#125;&#125;</div>',
+      ResponseJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&quot;schemaVersion&quot;&#58;2&#44;&quot;template&quot;&#58;&#123;&quot;templateCode&quot;&#58;&quot;DEMO-RESOLVE-SEV&quot;&#44;&quot;version&quot;&#58;1&#44;&quot;revisionLabel&quot;&#58;&quot;1.0&quot;&#44;&quot;action&quot;&#58;&quot;Resolve&quot;&#44;&quot;fields&quot;&#58;&#91;&#93;&#125;&#44;&quot;answers&quot;&#58;&#123;&quot;RootCauseCode&quot;&#58;&#91;&quot;HARDWARE_FAILURE&quot;&#44;&quot;CONFIGURATION_ERROR&quot;&#93;&#125;&#125;</div>',
       ResponseSummary: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">Mã nguyên nhân&#58; HARDWARE_FAILURE</div>',
     });
 
@@ -195,6 +196,25 @@ describe("FRM SharePoint mapping", () => {
       DisplayOrder: 1,
       OptionsJson: "{broken",
     })).toThrow("JSON hợp lệ");
+  });
+
+  it("rejects a response whose snapshot has a different business release", () => {
+    expect(() => serializeFormResponse({
+      id: "local",
+      ticketId: 9,
+      templateCode: "CLOSE-DEFAULT",
+      version: 1,
+      templateSnapshot: {
+        templateCode: "CLOSE-DEFAULT",
+        version: 2,
+        revisionLabel: "6.0",
+        action: "Close",
+        fields: [],
+      },
+      answers: {},
+      responseSummary: "",
+      submittedAt: "2026-07-30T00:00:00Z",
+    })).toThrow("không khớp response");
   });
 
   it("rejects legacy response payloads without schemaVersion 2", () => {

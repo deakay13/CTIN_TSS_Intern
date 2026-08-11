@@ -12,6 +12,7 @@ import mainStyles from "../DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormScopeLabel,
+  getFormTemplateVersionLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
 import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
@@ -144,7 +145,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       <section aria-labelledby="frm-designer-title">
         <div className={mainStyles.header}>
           <div>
-            <h1 id="frm-designer-title">{template.templateCode} {template.revisionLabel || `${template.version}.0`}</h1>
+            <h1 id="frm-designer-title">{template.templateCode} {getFormTemplateVersionLabel(template)}</h1>
             <div className={styles.templateContext}>
               <span>
                 {getFormScopeLabel(template.scope.type)}

@@ -36,7 +36,9 @@ export interface IFormTemplateVersion {
   action: FormTemplateAction;
   scope: IFormTemplateScope;
   priority: number;
+  /** Business release number. Zero means this template has never been published. */
   version: number;
+  /** SharePoint technical revision label, kept separately for audit evidence. */
   revisionLabel?: string;
   status: TemplateStatus;
   effectiveFrom?: string;

@@ -59,13 +59,16 @@ implements IFormTemplateRepository {
     if (index >= 0 && this.templates[index].status !== "Draft") {
       throw new Error("Bản nháp mới được phép chỉnh sửa.");
     }
-    const version = index >= 0 ? this.templates[index].version + 1 : 1;
+    const version = index >= 0 ? this.templates[index].version : 0;
+    const technicalRevision = index >= 0
+      ? this.getTechnicalRevision(this.templates[index].revisionLabel) + 1
+      : 1;
     const saved = clone({
       ...template,
       templateCode: normalizedCode,
       id: index >= 0 ? this.templates[index].id : this.templates.length + 1,
       version,
-      revisionLabel: `${version}.0`,
+      revisionLabel: `${technicalRevision}.0`,
     });
     if (index >= 0) this.templates[index] = saved;
     else this.templates.push(saved);
@@ -78,9 +81,10 @@ implements IFormTemplateRepository {
     status: IFormTemplateVersion["status"],
   ): Promise<IFormTemplateVersion> {
     const target = this.require(templateCode);
+    if (target.status === status) return clone(target);
     target.status = status;
-    target.version += 1;
-    target.revisionLabel = `${target.version}.0`;
+    if (status === "Published") target.version += 1;
+    target.revisionLabel = `${this.getTechnicalRevision(target.revisionLabel) + 1}.0`;
     return clone(target);
   }
 
@@ -115,5 +119,10 @@ implements IFormTemplateRepository {
       throw new Error(`Template '${templateCode}' was not found.`);
     }
     return found;
+  }
+
+  private getTechnicalRevision(revisionLabel?: string): number {
+    const value = Number((revisionLabel || "0.0").split(".")[0]);
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
 }

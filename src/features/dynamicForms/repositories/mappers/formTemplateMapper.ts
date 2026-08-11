@@ -54,9 +54,18 @@ export const parseMajorRevisionLabel = (value: string): number => {
   return version;
 };
 
-export const mapFormTemplateItem = (item: SharePointItem): IFormTemplateVersion => {
+export const mapFormTemplateItem = (
+  item: SharePointItem,
+  publishedVersion: number = 0,
+): IFormTemplateVersion => {
+  if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 0) {
+    throw new Error("Phiên bản phát hành của biểu mẫu không hợp lệ.");
+  }
   const templateCode = normalizeTemplateCode(requiredString(item, FORM_TEMPLATE_FIELDS.templateCode));
   const revisionLabel = requiredString(item, FORM_TEMPLATE_FIELDS.revisionLabel);
+  // SharePoint's label is a technical audit revision. The repository derives
+  // the business release by counting Published snapshots in version history.
+  parseMajorRevisionLabel(revisionLabel);
   const scopeType = enumValue<FormScopeType>(
     requiredString(item, FORM_TEMPLATE_FIELDS.scopeType),
     FORM_SCOPE_TYPES,
@@ -77,7 +86,7 @@ export const mapFormTemplateItem = (item: SharePointItem): IFormTemplateVersion 
       valueKey: scopeType === "Default" ? undefined : typeof scopeValue === "string" ? scopeValue : undefined,
     },
     priority: requiredNumber(item, FORM_TEMPLATE_FIELDS.priority),
-    version: parseMajorRevisionLabel(revisionLabel),
+    version: publishedVersion,
     revisionLabel,
     status: enumValue<TemplateStatus>(
       requiredString(item, FORM_TEMPLATE_FIELDS.status),

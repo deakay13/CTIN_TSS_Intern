@@ -15,7 +15,7 @@ describe("templateVersionPolicy", () => {
     });
   });
 
-  it("creates a normalized version 1 Draft for a new family", () => {
+  it("creates a normalized unreleased Draft for a new family", () => {
     expect(createInitialFormTemplateDraft({
       templateCode: " tmp01 ",
       name: " Mẫu TMP01 ",
@@ -26,7 +26,7 @@ describe("templateVersionPolicy", () => {
       templateCode: "TMP01",
       name: "Mẫu TMP01",
       scope: { type: "Default", valueKey: undefined },
-      version: 1,
+      version: 0,
       status: "Draft",
     }));
   });

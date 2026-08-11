@@ -41,8 +41,27 @@ const item = (
 });
 
 const result = (items: readonly Record<string, unknown>[]) => ({ items });
-const createRepository = (context: WebPartContext = {} as WebPartContext): SharePointFormTemplateRepository =>
-  new SharePointFormTemplateRepository(context);
+const createRepository = (
+  context?: WebPartContext,
+  publishedVersion: number = 0,
+): SharePointFormTemplateRepository => {
+  const repository = new SharePointFormTemplateRepository(context || {} as WebPartContext);
+  if (!context) {
+    jest.spyOn(repository, "listVersions").mockImplementation(async (itemId) => [{
+      versionId: 1024,
+      revisionLabel: "2.0",
+      created: "2026-08-10T02:00:00.000Z",
+      isCurrentVersion: true,
+      template: {
+        ...DRAFT,
+        id: itemId,
+        version: publishedVersion,
+        revisionLabel: "2.0",
+      },
+    }]);
+  }
+  return repository;
+};
 
 describe("SharePointFormTemplateRepository", () => {
   it("calls items(id)/versions with a bounded projection and maps history", async () => {
@@ -74,13 +93,59 @@ describe("SharePointFormTemplateRepository", () => {
         revisionLabel: "6.0",
         createdBy: "Nguyễn Văn A",
         isCurrentVersion: true,
-        template: expect.objectContaining({ id: 20, version: 6, status: "Published" }),
+        template: expect.objectContaining({ id: 20, version: 1, status: "Published" }),
       }),
     ]);
     expect(get.mock.calls[0][0]).toContain("/items(20)/versions?");
     expect(get.mock.calls[0][0]).not.toContain("/items/20/versions");
     expect(get.mock.calls[0][0]).toContain("$select=VersionLabel,VersionId,Created,IsCurrentVersion");
     expect(get.mock.calls[0][0]).not.toContain("VersionForm");
+  });
+
+  it("counts only Published transitions as business releases", async () => {
+    const rows = [
+      ["6.0", "Published", true],
+      ["5.0", "Draft", false],
+      ["4.0", "Published", false],
+      ["3.0", "Published", false],
+      ["2.0", "Draft", false],
+      ["1.0", "Draft", false],
+    ].map(([label, status, isCurrent], index) => ({
+      VersionLabel: label,
+      VersionId: (6 - index) * 512,
+      Created: `2026-08-${String(10 - index).padStart(2, "0")}T02:00:00Z`,
+      IsCurrentVersion: isCurrent,
+      Title: "Mẫu TMP01",
+      TemplateCode: "TMP01",
+      Action: "Close",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: status,
+      EffectiveFrom: null,
+      EffectiveTo: null,
+    }));
+    const get = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ value: rows }),
+    });
+    const repository = createRepository({ spHttpClient: { get } } as unknown as WebPartContext);
+
+    const history = await repository.listVersions(20);
+
+    expect(history.map((entry) => ({
+      revision: entry.revisionLabel,
+      release: entry.template.version,
+      status: entry.template.status,
+    }))).toEqual([
+      { revision: "6.0", release: 2, status: "Published" },
+      { revision: "5.0", release: 1, status: "Draft" },
+      { revision: "4.0", release: 1, status: "Published" },
+      { revision: "3.0", release: 1, status: "Published" },
+      { revision: "2.0", release: 0, status: "Draft" },
+      { revision: "1.0", release: 0, status: "Draft" },
+    ]);
   });
 
   it("reports permission errors and honors an already-aborted signal", async () => {
@@ -110,7 +175,7 @@ describe("SharePointFormTemplateRepository", () => {
 
     await expect(repository.get(" tmp01 ", 2)).resolves.toMatchObject({
       templateCode: "TMP01",
-      version: 2,
+      version: 0,
     });
     expect(getItems.mock.calls[0][1]).toMatchObject({
       filter: "TemplateCode eq 'TMP01'",
@@ -151,6 +216,13 @@ describe("SharePointFormTemplateRepository", () => {
 
   it("creates a new template at revision 1 without an extra parent update", async () => {
     const repository = createRepository();
+    (repository.listVersions as jest.Mock).mockResolvedValue([{
+      versionId: 512,
+      revisionLabel: "1.0",
+      created: "2026-08-10T02:00:00.000Z",
+      isCurrentVersion: true,
+      template: { ...DRAFT, id: 44, version: 0, revisionLabel: "1.0" },
+    }]);
     jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce(result([]) as never)
       .mockResolvedValueOnce(result([item(1, "Draft", 44)]) as never);
@@ -162,9 +234,9 @@ describe("SharePointFormTemplateRepository", () => {
     await expect(repository.saveDraft({
       ...DRAFT,
       id: undefined,
-      version: 1,
+      version: 0,
       revisionLabel: undefined,
-    })).resolves.toMatchObject({ version: 1, status: "Draft" });
+    })).resolves.toMatchObject({ version: 0, status: "Draft" });
     expect(add).toHaveBeenCalledTimes(1);
     expect(update).not.toHaveBeenCalled();
   });
@@ -177,7 +249,7 @@ describe("SharePointFormTemplateRepository", () => {
       .mockResolvedValue(undefined as never);
 
     await expect(repository.saveDraft(DRAFT)).resolves.toMatchObject({
-      version: 2,
+      version: 0,
       status: "Draft",
     });
     expect(update).not.toHaveBeenCalled();
@@ -191,7 +263,7 @@ describe("SharePointFormTemplateRepository", () => {
       .mockResolvedValue(undefined as never);
 
     await expect(repository.setStatus("TMP01", 2, "Draft")).resolves.toMatchObject({
-      version: 2,
+      version: 0,
       status: "Draft",
     });
     expect(update).not.toHaveBeenCalled();
@@ -297,7 +369,7 @@ describe("SharePointFormTemplateRepository", () => {
   });
 
   it("performs one conditional status update without lifecycle orchestration", async () => {
-    const repository = createRepository();
+    const repository = createRepository(undefined, 1);
     const target = item(2, "Draft", 20);
     jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce(result([target]) as never)
@@ -306,7 +378,7 @@ describe("SharePointFormTemplateRepository", () => {
       .mockResolvedValue(undefined as never);
 
     await expect(repository.setStatus("TMP01", 2, "Published")).resolves.toMatchObject({
-      version: 2,
+      version: 1,
       status: "Published",
     });
     expect(update).toHaveBeenCalledTimes(1);

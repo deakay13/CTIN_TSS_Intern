@@ -77,4 +77,17 @@ describe("FormResponseService", () => {
       "Resolve",
     )).toMatchObject({ valid: true });
   });
+
+  it("rejects a stale business release submitted by TKT", async () => {
+    const { responseService } = createFrmTestRuntime(manager);
+    const result = await responseService.validateAndStore({
+      ticketId: 17,
+      templateCode: "RESOLVE-DEFAULT",
+      version: 2,
+      answers: { ResolutionDetails: "Stale release" },
+    });
+
+    expect(result.findings[0].code).toBe("TEMPLATE_NOT_PUBLISHED");
+    expect(await responseService.listByTicket(17)).toHaveLength(0);
+  });
 });

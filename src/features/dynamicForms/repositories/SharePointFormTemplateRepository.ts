@@ -5,13 +5,14 @@ import type { IFormTemplateRepository } from "../contracts/IFormTemplateReposito
 import type { IFormFieldDefinition } from "../models/formField";
 import type { IFormTemplateRevision, IFormTemplateVersion } from "../models/formTemplate";
 import { normalizeTemplateCode } from "../services/policies/templateVersionPolicy";
+import { derivePublicationVersions } from "../services/policies/templatePublicationPolicy";
 import {
   FORM_TEMPLATE_FIELDS,
   FORM_TEMPLATE_SELECT,
   FRM_LISTS,
   requireFrmListTitle,
 } from "./frmSharePointSchema";
-import { mapFormTemplateItem } from "./mappers/formTemplateMapper";
+import { mapFormTemplateItem, parseMajorRevisionLabel } from "./mappers/formTemplateMapper";
 import { formTemplateFamilyFilter } from "./queries/frmQueries";
 import { serializeFormTemplate } from "./serializers/formTemplateSerializer";
 import FormFieldSharePointStore from "./FormFieldSharePointStore";
@@ -50,6 +51,7 @@ export default class SharePointFormTemplateRepository
   extends FrmSharePointRepository
   implements IFormTemplateRepository {
   private readonly templateEtags: Record<string, string> = {};
+  private readonly publicationVersionCache: Record<string, number> = {};
   private readonly fields: FormFieldSharePointStore;
 
   public constructor(context: WebPartContext) {
@@ -63,12 +65,12 @@ export default class SharePointFormTemplateRepository
       top: 500,
     }, signal);
     items.forEach((item) => this.rememberEtag(item));
-    return items.map(mapFormTemplateItem);
+    return this.mapCurrentItems(items, signal);
   }
 
   public async listByTemplateCode(templateCode: string, signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
     const item = await this.findTemplateItem(templateCode, signal);
-    return item ? [mapFormTemplateItem(item)] : [];
+    return item ? [await this.mapCurrentItem(item, signal)] : [];
   }
 
   public async listVersions(itemId: number, signal?: AbortSignal): Promise<readonly IFormTemplateRevision[]> {
@@ -90,14 +92,27 @@ export default class SharePointFormTemplateRepository
     }
     const payload: unknown = await response.json();
     const rows = this.extractVersionCollection(payload);
-    return rows
-      .map((row) => this.mapRevision(itemId, row))
-      .sort((left, right) => right.template.version - left.template.version);
+    const chronological = [...rows].sort((left, right) =>
+      this.readRevisionNumber(left) - this.readRevisionNumber(right));
+    const baseTemplates = chronological.map((row) => this.mapRevisionTemplate(itemId, row));
+    const publishedVersions = derivePublicationVersions(
+      baseTemplates.map((template) => template.status),
+    );
+    const revisions = chronological.map((row, index) =>
+      this.mapRevision(itemId, row, publishedVersions[index]));
+    const current = revisions.find((revision) => revision.isCurrentVersion);
+    if (current) {
+      this.publicationVersionCache[this.getPublicationCacheKey(
+        itemId,
+        current.revisionLabel,
+      )] = current.template.version;
+    }
+    return revisions.reverse();
   }
 
   public async get(templateCode: string, _version: number, signal?: AbortSignal): Promise<IFormTemplateVersion | undefined> {
     const item = await this.findTemplateItem(templateCode, signal);
-    return item ? mapFormTemplateItem(item) : undefined;
+    return item ? this.mapCurrentItem(item, signal) : undefined;
   }
 
   public async saveDraft(template: IFormTemplateVersion): Promise<IFormTemplateVersion> {
@@ -106,7 +121,7 @@ export default class SharePointFormTemplateRepository
     if (existing?.Id) {
       const current = mapFormTemplateItem(existing);
       if (current.status !== "Draft") throw new Error("Chỉ biểu mẫu Draft mới được phép chỉnh sửa.");
-      if (hasSameTemplatePayload(current, payload)) return current;
+      if (hasSameTemplatePayload(current, payload)) return this.mapCurrentItem(existing);
       await this.updateItemWithEtag(
         this.templateListTitle,
         existing.Id,
@@ -132,7 +147,7 @@ export default class SharePointFormTemplateRepository
   ): Promise<IFormTemplateVersion> {
     const target = await this.requireTemplateItem(templateCode);
     const current = mapFormTemplateItem(target);
-    if (current.status === status) return current;
+    if (current.status === status) return this.mapCurrentItem(target);
     await this.updateItemWithEtag(
       this.templateListTitle,
       target.Id as number,
@@ -190,10 +205,14 @@ export default class SharePointFormTemplateRepository
   }
 
   private async requireTemplate(templateCode: string): Promise<IFormTemplateVersion> {
-    return mapFormTemplateItem(await this.requireTemplateItem(templateCode));
+    return this.mapCurrentItem(await this.requireTemplateItem(templateCode));
   }
 
-  private mapRevision(itemId: number, row: SharePointVersionItem): IFormTemplateRevision {
+  private mapRevision(
+    itemId: number,
+    row: SharePointVersionItem,
+    publishedVersion: number,
+  ): IFormTemplateRevision {
     const versionId = row.VersionId;
     const revisionLabel = row.VersionLabel;
     const created = row.Created;
@@ -209,12 +228,65 @@ export default class SharePointFormTemplateRepository
       created: createdDate.toISOString(),
       createdBy: this.readCreatedBy(row.CreatedBy),
       isCurrentVersion: row.IsCurrentVersion,
-      template: mapFormTemplateItem({
-        ...row,
-        [FORM_TEMPLATE_FIELDS.id]: itemId,
-        [FORM_TEMPLATE_FIELDS.revisionLabel]: revisionLabel,
-      }),
+      template: this.mapRevisionTemplate(itemId, row, publishedVersion),
     };
+  }
+
+  private mapRevisionTemplate(
+    itemId: number,
+    row: SharePointVersionItem,
+    publishedVersion: number = 0,
+  ): IFormTemplateVersion {
+    return mapFormTemplateItem({
+      ...row,
+      [FORM_TEMPLATE_FIELDS.id]: itemId,
+      [FORM_TEMPLATE_FIELDS.revisionLabel]: row.VersionLabel,
+    }, publishedVersion);
+  }
+
+  private readRevisionNumber(row: SharePointVersionItem): number {
+    if (typeof row.VersionLabel !== "string") {
+      throw new Error("Dữ liệu lịch sử biểu mẫu từ SharePoint không hợp lệ.");
+    }
+    return parseMajorRevisionLabel(row.VersionLabel);
+  }
+
+  private async mapCurrentItems(
+    items: readonly SharePointItem[],
+    signal?: AbortSignal,
+  ): Promise<readonly IFormTemplateVersion[]> {
+    const result: IFormTemplateVersion[] = [];
+    const concurrency = 4;
+    for (let index = 0; index < items.length; index += concurrency) {
+      const batch = items.slice(index, index + concurrency);
+      result.push(...await Promise.all(batch.map((item) => this.mapCurrentItem(item, signal))));
+    }
+    return result;
+  }
+
+  private async mapCurrentItem(
+    item: SharePointItem,
+    signal?: AbortSignal,
+  ): Promise<IFormTemplateVersion> {
+    const base = mapFormTemplateItem(item);
+    if (!item.Id || !base.revisionLabel) {
+      throw new Error("Dữ liệu biểu mẫu thiếu định danh hoặc SharePoint revision.");
+    }
+    const cacheKey = this.getPublicationCacheKey(item.Id, base.revisionLabel);
+    const cached = this.publicationVersionCache[cacheKey];
+    if (cached !== undefined) return { ...base, version: cached };
+    const revisions = await this.listVersions(item.Id, signal);
+    const current = revisions.find((revision) =>
+      revision.isCurrentVersion && revision.revisionLabel === base.revisionLabel);
+    if (!current) {
+      throw new Error("Lịch sử SharePoint thiếu revision hiện tại của biểu mẫu.");
+    }
+    this.publicationVersionCache[cacheKey] = current.template.version;
+    return { ...base, version: current.template.version };
+  }
+
+  private getPublicationCacheKey(itemId: number, revisionLabel: string): string {
+    return `${itemId}:${revisionLabel}`;
   }
 
   private readCreatedBy(value: unknown): string | undefined {

@@ -255,7 +255,8 @@ export default class FormTemplateLifecycleService {
     }
     const published = await this.templates.setStatus(templateCode, version, "Published");
     const authoritative = await this.templates.get(templateCode, published.version);
-    if (!authoritative || authoritative.status !== "Published") {
+    if (!authoritative || authoritative.status !== "Published"
+      || authoritative.version !== draft.version + 1) {
       throw new Error("SharePoint chưa xác nhận phiên bản đã phát hành. Biểu mẫu cần được đối soát trước khi sử dụng.");
     }
     return authoritative;

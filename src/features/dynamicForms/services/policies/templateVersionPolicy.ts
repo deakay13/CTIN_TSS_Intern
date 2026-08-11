@@ -52,7 +52,8 @@ export const createInitialFormTemplateDraft = (
   input: IFormTemplateDraftInput,
 ): IFormTemplateVersion => normalizeFormTemplateDraft({
   ...input,
-  version: 1,
+  // A SharePoint Draft has a technical revision, but no business release yet.
+  version: 0,
   status: "Draft",
 });
 

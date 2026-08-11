@@ -16,6 +16,7 @@ import TemplatePreviewService from "../services/TemplatePreviewService";
 import { presentFrmError } from "../viewmodels/frmErrorPresenter";
 import { useTemplatePreviewVM } from "../viewmodels/useTemplatePreviewVM";
 import { resolveRuntimeTemplateWithDiagnostics, type IRuntimeTemplateResolutionDiagnostics } from "../services/policies/runtimeTemplateResolver";
+import { getFormTemplateVersionLabel } from "../components/frmUiLabels";
 
 export interface ITemplatePreviewRoutePageProps {
   fieldService: FieldDefinitionService;
@@ -147,7 +148,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
       <section aria-labelledby="frm-preview-title">
         <div className={styles.header}>
           <div>
-            <h1 id="frm-preview-title">Xem trước {form.template.templateCode} {form.template.revisionLabel || `${form.template.version}.0`}</h1>
+            <h1 id="frm-preview-title">Xem trước {form.template.templateCode} {getFormTemplateVersionLabel(form.template)}</h1>
             <p>Dữ liệu yêu cầu mẫu chỉ dùng để xem trước và sẽ không được lưu.</p>
           </div>
           <div className={styles.actions}>
