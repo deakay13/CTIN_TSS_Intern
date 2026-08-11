@@ -8,11 +8,13 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import { TICKET_SLA_EVENT_FIELDS } from "../config/supportSlaSharePointSchema";
 import {
+  TICKET_SLA_LIFECYCLE_STATES,
   TICKET_SLA_EVENT_TYPES,
 } from "../models/ITicketSlaLifecycle";
 import type {
   ITicketSlaEvent,
   ITicketSlaEventRepository,
+  TicketSlaLifecycleState,
   TicketSlaEventType,
 } from "../models/ITicketSlaLifecycle";
 
@@ -154,7 +156,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       actor: audit.actor || (typeof author === "object" && author.Title ? author.Title : "System"),
       target: audit.target,
       detail: audit.detail,
-      state: audit.state || "OnTrack",
+      state: this.mapState(audit.state),
       previousValueJson,
       newValueJson,
     };
@@ -256,6 +258,15 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     } catch (_error) {
       return {};
     }
+  }
+
+  private mapState(value: unknown): TicketSlaLifecycleState {
+    if (value === "Warning") return "AtRisk";
+    if (value === "Paused") return "OnTrack";
+    if ((TICKET_SLA_LIFECYCLE_STATES as readonly string[]).indexOf(String(value)) >= 0) {
+      return value as TicketSlaLifecycleState;
+    }
+    return "OnTrack";
   }
 
   private listTitle(): string {

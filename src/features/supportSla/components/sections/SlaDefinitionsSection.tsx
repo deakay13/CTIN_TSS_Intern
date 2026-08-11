@@ -1,5 +1,12 @@
 import * as React from "react";
 
+import {
+  Layer,
+  MessageBar,
+  MessageBarButton,
+  MessageBarType,
+} from "@fluentui/react";
+import { AuditHistoryPanel } from "@core/ui/AuditHistoryPanel";
 import { ActionButton } from "@core/ui/buttons";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
@@ -7,6 +14,7 @@ import DataTable, {
 } from "@core/ui/table/DataTable";
 
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
+import { formatSlaInstant } from "../../services/SlaEffectivePeriodPolicy";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
@@ -36,7 +44,12 @@ export const SlaDefinitionsSection: React.FC<{
       const effective = policy.effectiveFrom || "";
       const matchesMonth = selectedMonth === "all" || effective.slice(5, 7) === selectedMonth;
       const matchesYear = selectedYear === "all" || effective.slice(0, 4) === selectedYear;
-      const haystack = [policy.code, policy.severity, policy.status].join(" ").toLowerCase();
+      const haystack = [
+        policy.code,
+        policy.severity,
+        policy.status,
+        policy.revisionLabel,
+      ].join(" ").toLowerCase();
       return matchesMonth && matchesYear && (!query || haystack.indexOf(query) >= 0);
     });
   }, [searchText, selectedMonth, selectedYear, vm.policies]);
@@ -72,20 +85,33 @@ export const SlaDefinitionsSection: React.FC<{
         : "—",
     },
     {
-      id: "effective",
-      title: "Hiệu lực",
-      width: "150px",
+      id: "effectiveFrom",
+      title: "Ngày bắt đầu",
+      width: "170px",
       sortAccessor: (policy) => policy.effectiveFrom,
       render: (policy) => (
-        <span>{policy.effectiveFrom}</span>
+        <span>
+          {formatSlaInstant(policy.effectiveFrom)}
+        </span>
+      ),
+    },
+    {
+      id: "effectiveTo",
+      title: "Ngày kết thúc",
+      width: "170px",
+      sortAccessor: (policy) => policy.effectiveTo || "",
+      render: (policy) => (
+        <span>
+          {formatSlaInstant(policy.effectiveTo)}
+        </span>
       ),
     },
     {
       id: "version",
-      title: "Phiên bản",
-      width: "90px",
-      sortAccessor: (policy) => policy.version,
-      render: (policy) => policy.version,
+      title: "VersionLabel",
+      width: "110px",
+      sortAccessor: (policy) => policy.revisionLabel,
+      render: (policy) => policy.revisionLabel,
     },
     {
       id: "status",
@@ -107,31 +133,37 @@ export const SlaDefinitionsSection: React.FC<{
       right: 0,
       width: "64px",
       align: "center",
-      render: (policy) => !vm.canManageCatalog ? (
-        <span title="Bạn chỉ có quyền xem">Chỉ xem</span>
-      ) : policy.status === "Archived" ? (
-        <span title="Phiên bản đã lưu trữ không thể chỉnh sửa">Đã lưu trữ</span>
-      ) : (
+      render: (policy) => (
         <SlaOverflowActions
           ariaLabel={`Thao tác với ${policy.code}`}
-          actions={[{
-            key: "update",
-            text: "Cập nhật",
-            iconName: "BranchFork2",
-            onClick: () => {
-              setSeed(policy);
-              setFormOpen(true);
+          actions={[
+            {
+              key: "history",
+              text: "Xem lịch sử phiên bản",
+              iconName: "History",
+              onClick: () => { void vm.openPolicyHistory(policy); },
             },
-          }]}
+            ...(vm.canManageCatalog && policy.status !== "Archived"
+              ? [{
+                key: "update",
+                text: "Cập nhật",
+                iconName: "Edit",
+                onClick: () => {
+                  setSeed(policy);
+                  setFormOpen(true);
+                },
+              }]
+              : []),
+          ]}
         />
       ),
     },
-  ], [vm.canManageCatalog]);
+  ], [vm.canManageCatalog, vm.openPolicyHistory]);
 
   return (
     <>
       <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng s\u1ed1 version", value: vm.policies.length },
+        { label: "Tổng số SLA", value: vm.policies.length },
         {
           label: "Published",
           value: vm.policies.filter((item) => item.status === "Published").length,
@@ -206,6 +238,38 @@ export const SlaDefinitionsSection: React.FC<{
         open={formOpen}
         seed={seed}
       />
+
+      <AuditHistoryPanel
+        onDismiss={vm.closePolicyHistory}
+        state={vm.policyHistory}
+      />
+
+      {vm.policyHistory.isOpen && vm.policyHistory.errorMessage && (
+        <Layer>
+          <div style={{
+            position: "fixed",
+            top: 72,
+            right: 16,
+            left: 16,
+            maxWidth: 440,
+            marginLeft: "auto",
+            zIndex: 1_000_001,
+          }}>
+            <MessageBar
+              actions={(
+                <MessageBarButton onClick={() => {
+                  void vm.retryPolicyHistory();
+                }}>
+                  Thử lại
+                </MessageBarButton>
+              )}
+              messageBarType={MessageBarType.error}
+            >
+              {vm.policyHistory.errorMessage}
+            </MessageBar>
+          </div>
+        </Layer>
+      )}
 
     </>
   );

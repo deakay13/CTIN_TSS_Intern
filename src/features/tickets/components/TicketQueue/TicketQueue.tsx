@@ -68,12 +68,12 @@ const getSlaLabel = (slaState: string | undefined | null, configurationError?: s
       return "Đã hết hạn";
     case "AtRisk":
       return "Sắp quá hạn";
-    case "Warning":
-      return "Cảnh báo SLA";
-    case "Paused":
-      return "Tạm dừng SLA";
+    case "NotStarted":
+      return "Chưa bắt đầu";
     case "OnTrack":
       return "An toàn";
+    case "Met":
+      return "Đạt SLA";
     default:
       return slaState;
   }

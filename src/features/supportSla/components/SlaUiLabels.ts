@@ -32,11 +32,9 @@ export const slaStateLabel = (
 ): string => ({
   NotStarted: "Chưa bắt đầu",
   OnTrack: "Đang thực hiện",
-  Warning: "Cảnh báo",
   AtRisk: "Gần hết hạn",
   Breached: "Hết hạn",
   Met: "Đã hoàn thành",
-  Paused: "Tạm dừng",
   NotConfigured: "Chưa cấu hình",
 })[state];
 

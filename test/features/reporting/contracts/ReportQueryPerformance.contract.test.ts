@@ -90,9 +90,7 @@ type DetailReader = IReportDetailReadService & QueryRepository;
 const createDetailRepository = (): DetailReader => {
   const data = new SharePointReportDetailRepository({} as never);
   const source = { loadSourceData: async () => detailSource };
-  const detail = new ReportDetailReadService(data, source, {
-    loadByTicketIds: async () => [],
-  });
+  const detail = new ReportDetailReadService(data, source);
   const workload = new ReportWorkloadReadService(data, source);
   const repository = Object.assign(detail, { loadWorkload: workload.loadWorkload.bind(workload) }) as unknown as DetailReader;
   (repository as any).getItems = data.getItems.bind(data);
@@ -138,13 +136,14 @@ const sourceRows = (
         Id: 1,
         TicketId: { Id: 1 },
         SLADefinitionId: { Id: 101 },
+        PolicyRevisionLabel: "2.0",
         Created: "2026-07-01T00:00:00.000Z",
         SlaStatus: "At Risk",
         ResponseMinutesActual: 15,
         ResolutionMinutesActual: 45,
       }] };
     case "TSS_SLADefinitions":
-      return { items: [{ Id: 101, SlaCodeVersion: "SLA-01:v2", SeverityId: { Id: 1, SeverityCode: "Major" } }] };
+      return { items: [{ Id: 101, SlaCode: "SLA-01", OData__UIVersionString: "2.0", SeverityId: { Id: 1, SeverityCode: "Major" } }] };
     case "TSS_TicketSLAEvents":
       return { items: [{
         Id: 1,

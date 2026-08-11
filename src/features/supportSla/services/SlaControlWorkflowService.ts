@@ -77,7 +77,6 @@ export default class SlaControlWorkflowService {
     };
     const snapshot: ITicketSlaSnapshot = {
       ...aggregate.snapshot,
-      state: "Paused",
       projection: this.projector.pause(projection, this.pauseReason(pause.ticketStatus), input.occurredAt),
       activePause: approved,
       updatedAt: input.occurredAt,
@@ -203,7 +202,11 @@ export default class SlaControlWorkflowService {
     );
     const after = evaluated.snapshot.projection;
     if (!after) throw new Error("Không tìm thấy policy Đã phát hành phù hợp để tính lại SLA.");
-    if (before.policy.id === after.policy.id && before.policy.version === after.policy.version) {
+    const beforeRevision = before.policy.revisionLabel ||
+      String(before.policy.version);
+    const afterRevision = after.policy.revisionLabel ||
+      String(after.policy.version);
+    if (before.policy.id === after.policy.id && beforeRevision === afterRevision) {
       throw new Error("Tính lại SLA yêu cầu policy hoặc phiên bản khác với phiên bản đang áp dụng.");
     }
     const audit: ISlaRecalculationAudit = {
@@ -212,9 +215,11 @@ export default class SlaControlWorkflowService {
       occurredAt: input.occurredAt,
       beforePolicyId: before.policy.id,
       beforePolicyCode: before.policy.code,
+      beforePolicyRevisionLabel: before.policy.revisionLabel,
       beforePolicyVersion: before.policy.version,
       afterPolicyId: after.policy.id,
       afterPolicyCode: after.policy.code,
+      afterPolicyRevisionLabel: after.policy.revisionLabel,
       afterPolicyVersion: after.policy.version,
     };
     const snapshot: ITicketSlaSnapshot = {
@@ -232,8 +237,18 @@ export default class SlaControlWorkflowService {
         input.occurredAt,
         JSON.stringify({
           reason: audit.reason,
-          before: { id: audit.beforePolicyId, code: audit.beforePolicyCode, version: audit.beforePolicyVersion },
-          after: { id: audit.afterPolicyId, code: audit.afterPolicyCode, version: audit.afterPolicyVersion },
+          before: {
+            id: audit.beforePolicyId,
+            code: audit.beforePolicyCode,
+            revisionLabel: audit.beforePolicyRevisionLabel,
+            version: audit.beforePolicyVersion,
+          },
+          after: {
+            id: audit.afterPolicyId,
+            code: audit.afterPolicyCode,
+            revisionLabel: audit.afterPolicyRevisionLabel,
+            version: audit.afterPolicyVersion,
+          },
         }),
       ),
     );
@@ -289,8 +304,15 @@ export default class SlaControlWorkflowService {
     detail?: string,
     correlationKey?: string,
   ): ITicketSlaEvent {
+    const revision = snapshot.projection?.policy.revisionLabel ||
+      snapshot.projection?.policy.version ||
+      0;
     return {
-      eventKey: [snapshot.ticketId, type, correlationKey || snapshot.activePause?.requestKey || snapshot.projection?.policy.version || 0].join(":"),
+      eventKey: [
+        snapshot.ticketId,
+        type,
+        correlationKey || snapshot.activePause?.requestKey || revision,
+      ].join(":"),
       ticketSlaId: snapshot.id,
       ticketId: snapshot.ticketId,
       ticketCode: snapshot.ticketCode,
@@ -338,6 +360,7 @@ export default class SlaControlWorkflowService {
     return JSON.stringify({
       state: snapshot.state,
       policyId: snapshot.projection?.policy.id,
+      policyRevisionLabel: snapshot.projection?.policy.revisionLabel,
       policyVersion: snapshot.projection?.policy.version,
       pauseReason: snapshot.projection?.pauseReason || null,
       activePause: snapshot.activePause || null,

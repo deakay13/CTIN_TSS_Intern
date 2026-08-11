@@ -105,8 +105,7 @@ const idsFromFilter = (options: IListQueryOptions): number[] =>
 const createRepository = (reportSource: IReportSourceData = source, sourceOverride?: { loadSourceData: jest.Mock }) => {
   const data = new SharePointReportDetailRepository({} as never);
   const sourceRepository = sourceOverride ?? { loadSourceData: jest.fn().mockResolvedValue(reportSource) };
-  const rootCauseRepository = { loadByTicketIds: jest.fn().mockResolvedValue([]) };
-  const detail = new ReportDetailReadService(data, sourceRepository, rootCauseRepository);
+  const detail = new ReportDetailReadService(data, sourceRepository);
   const workload = new ReportWorkloadReadService(data, sourceRepository);
   const aggregate = Object.assign(detail, { loadWorkload: workload.loadWorkload.bind(workload) }) as typeof detail & Pick<ReportWorkloadReadService, "loadWorkload"> & Pick<SharePointReportDetailRepository,
     "getItems" | "getItemsByUrl" | "getAllItems" | "addItem" | "updateItem" | "deleteItem" | "uploadAttachment" | "deleteAttachment" | "ensureUser">;
@@ -376,12 +375,12 @@ describe("SharePointReportDetailRepository", () => {
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
         if (listTitle === "TSS_TicketSLA") return { items: [
-          { Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 }, Created: "2026-07-01T00:00:00.000Z" },
-          { Id: 1002, TicketId: { Id: 2 }, SLADefinitionId: { Id: 202 }, Created: "2026-07-01T00:00:00.000Z" },
+          { Id: 1001, TicketId: { Id: 1 }, SLADefinitionId: { Id: 201 }, PolicyRevisionLabel: "2.0", Created: "2026-07-01T00:00:00.000Z" },
+          { Id: 1002, TicketId: { Id: 2 }, SLADefinitionId: { Id: 202 }, PolicyRevisionLabel: "3.0", Created: "2026-07-01T00:00:00.000Z" },
         ] };
         if (listTitle === "TSS_SLADefinitions") return { items: [
-          { Id: 201, SlaCodeVersion: "SLA-01:v1", SeverityId: { Id: 51, SeverityCode: "Critical" } },
-          { Id: 202, SlaCodeVersion: "SLA-02:v3", SeverityId: { Id: 52, SeverityCode: "Major" } },
+          { Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "4.0", SeverityId: { Id: 51, SeverityCode: "Critical" } },
+          { Id: 202, SlaCode: "SLA-02", OData__UIVersionString: "5.0", SeverityId: { Id: 52, SeverityCode: "Major" } },
         ] };
         if (listTitle === "TSS_TicketSLAEvents") return { items: [
           { Id: 1, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, EventType: "WARN", OccurredAt: "2026-07-02T00:00:00.000Z" },
@@ -398,15 +397,15 @@ describe("SharePointReportDetailRepository", () => {
     const rows = await repository.loadSlaTimeline({ query, resolvedFilter });
 
     expect(rows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ day: "2026-07-02", severityKey: "Critical", slaDefinitionKey: "SLA-01:v1", warning: expect.objectContaining({ eventCount: 1 }) }),
-      expect.objectContaining({ day: "2026-07-04", severityKey: "Major", slaDefinitionKey: "SLA-02:v3", pause: expect.objectContaining({ eventCount: 1 }) }),
+      expect.objectContaining({ day: "2026-07-03", severityKey: "Critical", slaDefinitionKey: "SLA-01@2.0", breach: expect.objectContaining({ eventCount: 1 }) }),
+      expect.objectContaining({ day: "2026-07-04", severityKey: "Major", slaDefinitionKey: "SLA-02@3.0", pause: expect.objectContaining({ eventCount: 1 }) }),
     ]));
     const callsByList = new Map(getItems.mock.calls.map((call) => [call[0], call[1] as IListQueryOptions]));
     expect(callsByList.get("TSS_TicketSLA")).toMatchObject({
-      select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "Created"],
+      select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "PolicyRevisionLabel", "Created"],
       expand: ["TicketId", "SLADefinitionId"],
     });
-    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCodeVersion", "SeverityId/SeverityCode"]);
+    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCode", "OData__UIVersionString", "SeverityId/SeverityCode"]);
     expect(callsByList.get("TSS_TicketSLAEvents")?.filter).toContain("EventType eq 'WARN'");
     expect(callsByList.get("TSS_NotificationLogs")?.filter).toContain("SourceModule eq 'SLA'");
     getItems.mock.calls.forEach((call) => {

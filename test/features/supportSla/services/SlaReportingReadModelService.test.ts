@@ -17,9 +17,10 @@ const policy = (
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 60,
-  effectiveFrom: "2026-01-01",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
   priority: 10,
   isDefault: false,
+  revisionLabel: "1.0",
   version: 1,
   status: "Published",
 });
@@ -78,13 +79,14 @@ describe("SlaReportingReadModelService Phase 07 REP boundary", () => {
       ticketId: 101,
       projectId: 1,
       policyCode: "SLA-1",
+      policyRevisionLabel: "1.0",
       policyVersion: 1,
     }));
     expect(result.recentEvents.every((event) => event.projectId === 1)).toBe(true);
   });
 
   it("treats an empty project scope as no access", () => {
-    const current = aggregate(101, 1, "Warning");
+    const current = aggregate(101, 1, "OnTrack");
     const result = new SlaReportingReadModelService().build(
       [current.snapshot],
       current.events,
@@ -98,7 +100,7 @@ describe("SlaReportingReadModelService Phase 07 REP boundary", () => {
   });
 
   it("sorts the SLA risk queue by remaining time then severity", () => {
-    const first = aggregate(101, 1, "Warning");
+    const first = aggregate(101, 1, "AtRisk");
     const second = aggregate(102, 1, "Breached");
     second.snapshot.projection!.clocks.response!.dueAt =
       new Date("2026-07-29T23:30:00.000Z");

@@ -1,69 +1,67 @@
 import { act } from "react-test-renderer";
 
-import type { ISupportAccess } from "@features/supportAccess";
 import {
+  SLA_PERMISSION_ACTION_CODES,
   type ISlaAdministrationDataSource,
+  type ISlaRuntimeAccess,
   useSlaAdministrationVM,
 } from "@features/supportSla";
 import { MockSlaAdministrationDataSource } from "@features/supportMock";
 import { renderHook } from "../../../helpers/renderHook";
 
-const access = (role: ISupportAccess["roles"][number]): ISupportAccess => ({
-  email: `${role.toLowerCase()}@example.test`,
-  displayName: role,
-  isActive: true,
-  roles: [role],
-  permittedRegions: ["North"],
-  permittedSupportProjectIds: [1],
-  skillIds: [],
+const access = (...granted: string[]): ISlaRuntimeAccess => ({
+  context: {
+    userEmail: "sla-user@example.test",
+    m365GroupIds: [],
+    supportTeamKeys: [],
+  },
+  evaluations: {},
+  can: (actionCode) => granted.indexOf(actionCode) >= 0,
 });
 
-describe("useSlaAdministrationVM Phase 05 RBAC", () => {
-  it("maps existing access roles to the SLA command roles", async () => {
+const adminAccess = (): ISlaRuntimeAccess => access(
+  SLA_PERMISSION_ACTION_CODES.view,
+  SLA_PERMISSION_ACTION_CODES.catalogManage,
+  SLA_PERMISSION_ACTION_CODES.pauseApprove,
+  SLA_PERMISSION_ACTION_CODES.recalculate,
+  SLA_PERMISSION_ACTION_CODES.notificationManage,
+);
+
+describe("useSlaAdministrationVM RBAC and version history", () => {
+  it("maps effective SLA permissions to command roles", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(
-      (props: { actor: ISupportAccess; dataSource: ISlaAdministrationDataSource }) =>
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
         useSlaAdministrationVM(props.actor, props.dataSource),
-      { actor: access("OperationsManager"), dataSource },
+      { actor: adminAccess(), dataSource },
     );
     expect(hook.getResult().commandActor.role).toBe("SlaAdmin");
     expect(hook.getResult().canManageCatalog).toBe(true);
 
-    await hook.rerender({ actor: access("RegionalLead"), dataSource });
+    await hook.rerender({
+      actor: access(SLA_PERMISSION_ACTION_CODES.pauseApprove),
+      dataSource,
+    });
     expect(hook.getResult().commandActor.role).toBe("TeamLead");
 
-    await hook.rerender({ actor: access("L1"), dataSource });
+    await hook.rerender({
+      actor: access(SLA_PERMISSION_ACTION_CODES.view),
+      dataSource,
+    });
     expect(hook.getResult().commandActor.role).toBe("SupportEngineer");
     expect(hook.getResult().canManageCatalog).toBe(false);
     hook.unmount();
   });
 
-  it("keeps service authorization active when an engineer invokes an approval command", async () => {
+  it("keeps catalog mutations protected for a read-only actor", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(
-      (props: { actor: ISupportAccess; dataSource: ISlaAdministrationDataSource }) =>
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
         useSlaAdministrationVM(props.actor, props.dataSource),
-      { actor: access("L1"), dataSource },
-    );
-    await act(async () => {
-      await hook.getResult().requestPause("Waiting for customer evidence");
-    });
-    expect(hook.getResult().ticketSla.snapshot.activePause?.status).toBe("PendingApproval");
-
-    await act(async () => {
-      await hook.getResult().approvePause();
-    });
-    expect(hook.getResult().ticketSla.snapshot.activePause?.status).toBe("PendingApproval");
-    expect(hook.getResult().error).toContain("not authorized");
-    hook.unmount();
-  });
-
-  it("keeps catalog mutations protected for a non-admin actor", async () => {
-    const dataSource = new MockSlaAdministrationDataSource();
-    const hook = await renderHook(
-      (props: { actor: ISupportAccess; dataSource: ISlaAdministrationDataSource }) =>
-        useSlaAdministrationVM(props.actor, props.dataSource),
-      { actor: access("L1"), dataSource },
+      {
+        actor: access(SLA_PERMISSION_ACTION_CODES.view),
+        dataSource,
+      },
     );
 
     await act(async () => {
@@ -71,16 +69,40 @@ describe("useSlaAdministrationVM Phase 05 RBAC", () => {
     });
 
     expect(hook.getResult().policies[0].status).toBe("Published");
-    expect(hook.getResult().error).toContain("not authorized to manage");
+    expect(hook.getResult().error).toContain("không có quyền quản lý");
+    hook.unmount();
+  });
+
+  it("lazy-loads SharePoint-style policy history into panel state", async () => {
+    const dataSource = new MockSlaAdministrationDataSource();
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      { actor: access(SLA_PERMISSION_ACTION_CODES.view), dataSource },
+    );
+
+    await act(async () => {
+      await hook.getResult().openPolicyHistory(hook.getResult().policies[0]);
+    });
+
+    expect(hook.getResult().policyHistory).toEqual(expect.objectContaining({
+      isOpen: true,
+      isLoading: false,
+      errorMessage: null,
+    }));
+    expect(hook.getResult().policyHistory.versions[0].versionLabel).toBe("1.0");
+
+    act(() => hook.getResult().closePolicyHistory());
+    expect(hook.getResult().policyHistory.isOpen).toBe(false);
     hook.unmount();
   });
 
   it("evaluates an idempotent notification outbox and exposes delivery state", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(
-      (props: { actor: ISupportAccess; dataSource: ISlaAdministrationDataSource }) =>
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
         useSlaAdministrationVM(props.actor, props.dataSource),
-      { actor: access("OperationsManager"), dataSource },
+      { actor: adminAccess(), dataSource },
     );
 
     await act(async () => {

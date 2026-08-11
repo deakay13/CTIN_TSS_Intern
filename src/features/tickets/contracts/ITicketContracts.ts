@@ -34,7 +34,10 @@ export interface ITicketProjectSnapshot { readonly id: number; readonly code?: s
 export interface ITicketDeviceSnapshot { readonly id?: number; readonly code?: string; readonly serialNumber?: string; readonly name?: string; }
 export interface ITicketSlaSnapshot {
   readonly policyCode?: string;
+  readonly policyRevisionLabel?: string;
+  /** @deprecated Legacy snapshot field; new writes use policyRevisionLabel. */
   readonly slaCodeVersion?: string;
+  /** @deprecated Compatibility projection derived from policyRevisionLabel. */
   readonly policyVersion?: number;
   readonly state?: string;
   readonly responseDueAt?: Date;

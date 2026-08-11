@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { IAuditHistoryState } from "@core/ui/AuditHistoryPanel";
 import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
@@ -94,6 +95,17 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaNotificationEvaluationIssue[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
+  const [policyHistory, setPolicyHistory] =
+    React.useState<IAuditHistoryState>(() => ({
+      isOpen: false,
+      isLoading: false,
+      versions: [],
+      errorMessage: null,
+      entityTitle: "",
+    }));
+  const policyHistoryRequestRef = React.useRef(0);
+  const policyHistorySelectionRef =
+    React.useRef<ISlaPolicyAdministrationRecord>();
 
   React.useEffect(() => {
     let disposed = false;
@@ -176,6 +188,54 @@ export const useSlaAdministrationVM = (
       return false;
     }
   }, [dataSource]);
+
+  const openPolicyHistory = React.useCallback(async (
+    policy: ISlaPolicyAdministrationRecord,
+  ): Promise<void> => {
+    const requestId = ++policyHistoryRequestRef.current;
+    policyHistorySelectionRef.current = policy;
+    setPolicyHistory({
+      isOpen: true,
+      isLoading: true,
+      versions: [],
+      errorMessage: null,
+      entityTitle: `${policy.code} · phiên bản ${policy.revisionLabel}`,
+    });
+    try {
+      const versions = await dataSource.loadPolicyHistory(policy.id);
+      if (requestId !== policyHistoryRequestRef.current) return;
+      setPolicyHistory((current) => ({
+        ...current,
+        isLoading: false,
+        versions: [...versions],
+      }));
+    } catch (caught) {
+      if (requestId !== policyHistoryRequestRef.current) return;
+      setPolicyHistory((current) => ({
+        ...current,
+        isLoading: false,
+        errorMessage: thisError(
+          caught,
+          "Không thể tải lịch sử phiên bản SLA.",
+        ),
+      }));
+    }
+  }, [dataSource]);
+
+  const retryPolicyHistory = React.useCallback(async (): Promise<void> => {
+    const policy = policyHistorySelectionRef.current;
+    if (policy) await openPolicyHistory(policy);
+  }, [openPolicyHistory]);
+
+  const closePolicyHistory = React.useCallback((): void => {
+    policyHistoryRequestRef.current += 1;
+    policyHistorySelectionRef.current = undefined;
+    setPolicyHistory((current) => ({
+      ...current,
+      isOpen: false,
+      isLoading: false,
+    }));
+  }, []);
 
   const archive = React.useCallback(async (id: number): Promise<boolean> => {
     try {
@@ -514,8 +574,12 @@ export const useSlaAdministrationVM = (
     canManageNotifications,
     isLoading,
     error,
+    policyHistory,
     publish,
     refreshDefinitions,
+    openPolicyHistory,
+    retryPolicyHistory,
+    closePolicyHistory,
     archive,
     saveWarning,
     saveCalendar,

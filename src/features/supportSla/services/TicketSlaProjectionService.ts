@@ -35,6 +35,7 @@ export default class TicketSlaProjectionService {
       policy: {
         id: policy.id,
         code: policy.code,
+        revisionLabel: policy.revisionLabel,
         version: policy.version,
         warningPercent: policy.warningPercent,
         riskPercent: policy.riskPercent,

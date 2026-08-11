@@ -25,7 +25,7 @@ export const SlaMappingsSection: React.FC<{
   const today = new Date().toISOString().slice(0, 10);
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
-    (!mapping.effectiveTo || mapping.effectiveTo >= today));
+    (!mapping.effectiveTo || mapping.effectiveTo > today));
   const projectLabel = React.useCallback((projectId: number): string => {
     const project = vm.projects.find((item) => item.id === projectId);
     return project ? `${project.code} · ${project.name}` : `Project #${projectId}`;
@@ -67,8 +67,8 @@ export const SlaMappingsSection: React.FC<{
         const policy = vm.policies.find((item) =>
           item.id === mapping.slaDefinitionId);
         return policy
-          ? `${policy.code} · ${policy.version}`
-          : mapping.slaDefinitionId;
+          ? policy.code
+          : "Không tìm thấy SLA";
       },
     },
     {

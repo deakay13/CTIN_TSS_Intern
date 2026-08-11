@@ -9,6 +9,9 @@ export type SlaPauseReason = (typeof SLA_PAUSE_REASONS)[number];
 export interface ISlaPolicyPin {
   id: number;
   code: string;
+  /** Canonical SharePoint revision pinned when SLA starts. */
+  revisionLabel?: string;
+  /** @deprecated Compatibility projection derived from revisionLabel. */
   version: number;
   warningPercent: number;
   riskPercent: number;

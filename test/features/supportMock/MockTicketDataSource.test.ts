@@ -32,7 +32,7 @@ const seed: IMockTicketSeed = {
       summary: "North incident",
       requesterEmail: "north.requester@example.test",
       supportProjectId: 101,
-      slaState: "Warning",
+      slaState: "AtRisk",
       slaElapsedPercent: 60,
     },
     {

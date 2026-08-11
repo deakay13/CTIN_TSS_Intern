@@ -11,6 +11,7 @@ const policy: ISlaPolicy = {
   responseMinutes: 30,
   warningPercent: 50,
   riskPercent: 80,
+  revisionLabel: "1.0",
   version: 1,
   isActive: true,
 };
@@ -46,6 +47,8 @@ describe("SlaMonitoringService", () => {
       ticketId: ticket.id,
       target: "response",
       state: "AtRisk",
+      key: "11:response:AtRisk:1.0",
+      policyRevisionLabel: "1.0",
       policyVersion: 1,
     }));
   });
@@ -63,7 +66,7 @@ describe("SlaMonitoringService", () => {
       new Date("2026-07-22T01:00:00.000Z"),
     );
 
-    expect(result.targets).toContainEqual(expect.objectContaining({ target: "response", state: "Paused" }));
+    expect(result.targets).toContainEqual(expect.objectContaining({ target: "response", state: "OnTrack" }));
     expect(result.alerts).toEqual([]);
   });
 

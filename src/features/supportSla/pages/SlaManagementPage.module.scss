@@ -609,8 +609,7 @@
   color: #137333;
 }
 
-.statusPill[data-status="AtRisk"],
-.statusPill[data-status="Warning"] {
+.statusPill[data-status="AtRisk"] {
   background: #fff4ce;
   color: #8a5a00;
 }
@@ -618,16 +617,6 @@
 .statusPill[data-status="Breached"] {
   background: #fde7e9;
   color: #b42318;
-}
-
-.statusPill[data-status="Paused"] {
-  background: #e8f1ff;
-  color: #175cd3;
-}
-
-.statusPill[data-status="PendingApproval"] {
-  background: #fff1d6;
-  color: #9a6700;
 }
 
 .statusPill[data-status="NotStarted"],

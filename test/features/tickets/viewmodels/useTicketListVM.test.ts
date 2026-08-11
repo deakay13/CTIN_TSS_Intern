@@ -90,7 +90,7 @@ describe("useTicketListVM", () => {
   it("sorts the active queue by SLA risk before lower-risk tickets", async () => {
     const dataSource = createDataSource([
       createTicket({ id: 1, slaState: "OnTrack", slaElapsedPercent: 90 }),
-      createTicket({ id: 2, slaState: "Warning", slaElapsedPercent: 55 }),
+      createTicket({ id: 2, slaState: "AtRisk", slaElapsedPercent: 55 }),
       createTicket({ id: 3, slaState: "AtRisk", slaElapsedPercent: 81 }),
       createTicket({ id: 4, slaState: "Breached", slaElapsedPercent: 100 }),
     ]);

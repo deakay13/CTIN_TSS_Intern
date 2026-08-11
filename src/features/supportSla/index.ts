@@ -1,11 +1,9 @@
 export { default as SlaPolicyService } from "./services/SlaPolicyService";
 export { default as SlaPolicyAdministrationService } from "./services/SlaPolicyAdministrationService";
 export {
-  buildSlaCodeVersion,
   normalizeSlaCode,
   SlaCodeAlreadyExistsError,
-  SlaCodeVersionConflictError,
-} from "./services/SlaCodeVersionPolicy";
+} from "./services/SlaCodePolicy";
 export { default as SlaResolverService } from "./services/SlaResolverService";
 export { default as TicketSlaLifecycleService } from "./services/TicketSlaLifecycleService";
 export { default as SlaControlWorkflowService } from "./services/SlaControlWorkflowService";
@@ -13,6 +11,7 @@ export { default as SlaNotificationAutomationService } from "./services/SlaNotif
 export { default as createSlaProjectionCalendar } from "./services/SlaProjectionCalendarFactory";
 export { default as SlaPolicyRepository } from "./repositories/SlaPolicyRepository";
 export { default as SlaPolicyAdministrationRepository } from "./repositories/SlaPolicyAdministrationRepository";
+export { default as SlaVersionHistoryReader } from "./integration/SlaVersionHistoryReader";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
 export { default as BusinessCalendarRepository } from "./repositories/BusinessCalendarRepository";
 export { default as ProjectSlaMappingRepository } from "./repositories/ProjectSlaMappingRepository";
@@ -49,7 +48,15 @@ export {
 export { SLA_PERMISSION_ACTION_CODES, SLA_PERMISSION_ACTION_CODE_LIST, type SlaPermissionActionCode } from "./constants";
 export { SlaRuntimeAccessResolver } from "./integration/SlaRuntimeAccessResolver";
 export type { ISlaRuntimeAccess } from "./models/ISlaRuntimeAccess";
-export { SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS, SLA_SHAREPOINT_SCHEMA_STATUS, SLA_VERIFIED_SHAREPOINT_FIELDS } from "./config/supportSlaSharePointSchema";
+export {
+  SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS,
+  SLA_PHASE_ZERO_SCHEMA_DELTA,
+  SLA_PHASE_ZERO_VERSIONING_REQUIREMENT,
+  SLA_SHAREPOINT_SCHEMA_STATUS,
+  SLA_VERIFIED_SHAREPOINT_FIELDS,
+  type ISlaSchemaColumnChange,
+  type SlaSchemaChangeAction,
+} from "./config/supportSlaSharePointSchema";
 export { SlaPoliciesPage } from "./pages/SlaPoliciesPage";
 export { SlaManagementPage } from "./pages/SlaManagementPage";
 export { useSlaAdministrationVM } from "./viewmodels/useSlaAdministrationVM";

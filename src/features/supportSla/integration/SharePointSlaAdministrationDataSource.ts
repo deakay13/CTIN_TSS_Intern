@@ -17,6 +17,7 @@ import type {
   ISlaRecipientContext,
 } from "../models/ISlaNotification";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
+import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
 
 export interface ISlaPolicyAdministrationRepository {
@@ -25,11 +26,7 @@ export interface ISlaPolicyAdministrationRepository {
   getVersionsByCode(
     code: string,
   ): Promise<readonly ISlaPolicyAdministrationRecord[]>;
-  getLatestVersionByCode(
-    code: string,
-  ): Promise<ISlaPolicyAdministrationRecord | undefined>;
   existsByCode(code: string): Promise<boolean>;
-  existsByVersionKey(versionKey: string): Promise<boolean>;
   publish(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord>;
@@ -73,6 +70,11 @@ export interface ISharePointSlaAdministrationRepositories {
   mappings: ISlaProjectMappingAdministrationRepository;
   ticketWorkspace: ISlaTicketAdministrationWorkspace;
   notifications: ISlaNotificationRepository;
+  policyHistory: {
+    getPolicyHistory(
+      policyId: number,
+    ): Promise<readonly IAuditVersionViewModel[]>;
+  };
   severities?: { list(): Promise<readonly { level: string }[]> };
 }
 
@@ -104,12 +106,12 @@ implements ISlaAdministrationDataSource {
       ticketSlas,
       notificationLogs,
     ] = await Promise.all([
-      this.repositories.policies.getAll(),
-      this.repositories.warnings.getAll(),
-      this.repositories.calendars.getAll(),
-      this.repositories.mappings.getAll(),
-      ticketSlasPromise,
-      this.repositories.notifications.getAll(),
+      this.loadPart("policies", this.repositories.policies.getAll()),
+      this.loadPart("warnings", this.repositories.warnings.getAll()),
+      this.loadPart("calendars", this.repositories.calendars.getAll()),
+      this.loadPart("mappings", this.repositories.mappings.getAll()),
+      this.loadPart("ticketWorkspace", ticketSlasPromise),
+      this.loadPart("notifications", this.repositories.notifications.getAll()),
     ]);
     const snapshot = {
       policies,
@@ -136,8 +138,57 @@ implements ISlaAdministrationDataSource {
     return snapshot;
   }
 
+  private async loadPart<T>(source: string, request: Promise<T>): Promise<T> {
+    try {
+      return await request;
+    } catch (caught) {
+      const error = caught instanceof Error
+        ? caught
+        : new Error(String(caught));
+      const statusMatch = error.message.match(/\b([45]\d{2})\b/);
+      const responseStart = error.message.indexOf("{");
+      let sharePointResponse: unknown;
+      if (responseStart >= 0) {
+        try {
+          sharePointResponse = JSON.parse(error.message.slice(responseStart));
+        } catch {
+          sharePointResponse = error.message.slice(responseStart);
+        }
+      }
+      const missingFieldMatch = error.message.match(
+        /field or property '([^']+)' does not exist/i,
+      );
+      console.error("[SLA_ADMIN_LOAD_FAILED]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        operation: "SLA_ADMIN_LOAD",
+        source,
+        schemaIssue: missingFieldMatch
+          ? {
+            list: source === "ticketWorkspace" ? "TSS_TicketSLA" : undefined,
+            field: missingFieldMatch[1],
+            action: "Verify the SharePoint internal field name and list before retrying.",
+          }
+          : undefined,
+        httpStatus: statusMatch ? Number(statusMatch[1]) : undefined,
+        error: {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        },
+        sharePointResponse,
+      }, null, 2));
+      throw caught;
+    }
+  }
+
   public loadPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]> {
     return this.repositories.policies.getAll();
+  }
+
+  public loadPolicyHistory(
+    policyId: number,
+  ): Promise<readonly IAuditVersionViewModel[]> {
+    return this.repositories.policyHistory.getPolicyHistory(policyId);
   }
 
   public async loadSeverities(): Promise<readonly string[]> {

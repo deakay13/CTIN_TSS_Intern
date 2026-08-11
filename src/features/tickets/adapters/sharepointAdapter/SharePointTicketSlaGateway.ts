@@ -22,11 +22,11 @@ interface ILookup { Id?: number; }
 interface IWorkingCalendar { readonly timeZone: string; readonly holidays: ReadonlySet<string>; readonly specialWorkdays: ReadonlySet<string>; }
 interface ILocalParts { readonly year: number; readonly month: number; readonly day: number; readonly hour: number; readonly minute: number; readonly minuteOfDay: number; readonly weekday: number; }
 interface ISlaMappingRow { Id: number; ProjectId?: ILookup; ProjectIdId?: unknown; SeverityId?: ILookup; SeverityIdId?: unknown; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; EffectiveFrom?: unknown; EffectiveTo?: unknown; Priority?: unknown; }
-interface ISlaDefinitionRow { Id: number; SeverityId?: ILookup; SeverityIdId?: unknown; SlaCode?: unknown; SlaCodeVersion?: unknown; VersionSLA?: unknown; Status?: unknown; ResponseMinutes?: unknown; OnsiteMinutes?: unknown; WorkaroundMinutes?: unknown; ResolutionMinutes?: unknown; CalendarId?: ILookup; CalendarIdId?: unknown; }
+interface ISlaDefinitionRow { Id: number; SeverityId?: ILookup; SeverityIdId?: unknown; SlaCode?: unknown; OData__UIVersionString?: unknown; Status?: unknown; ResponseMinutes?: unknown; OnsiteMinutes?: unknown; WorkaroundMinutes?: unknown; ResolutionMinutes?: unknown; CalendarId?: ILookup; CalendarIdId?: unknown; }
 interface IProjectSlaRow { Id: number; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; }
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface ISlaCreatedRow { Id?: unknown; }
-interface ITicketSlaRow { Id: number; TicketId?: ILookup; TicketIdId?: unknown; SLADefinitionId?: ILookup; SLADefinitionIdId?: unknown; ResponseDueAt?: unknown; OnsiteDueAt?: unknown; WorkaroundDueAt?: unknown; ResolutionDueAt?: unknown; SlaStatus?: unknown; ResponseMinutesActual?: unknown; ResolutionMinutesActual?: unknown; }
+interface ITicketSlaRow { Id: number; TicketId?: ILookup; TicketIdId?: unknown; SLADefinitionId?: ILookup; SLADefinitionIdId?: unknown; PolicyRevisionLabel?: unknown; ResponseDueAt?: unknown; OnsiteDueAt?: unknown; WorkaroundDueAt?: unknown; ResolutionDueAt?: unknown; SlaStatus?: unknown; ResponseMinutesActual?: unknown; ResolutionMinutesActual?: unknown; }
 interface ISlaEventRow { Id?: number; EventType?: string; IdempotencyKey?: string; PreviousValueJson?: string; NewValueJson?: string; OccurredAt?: string; }
 interface ISlaEventIdentityRow { Id?: number; }
 interface ICalendarRow { Id: number; Title?: string; TimeZoneId?: unknown; }
@@ -35,8 +35,8 @@ interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
 export interface ITicketSlaConfigurationPreview {
   readonly policyCode: string;
-  readonly slaCodeVersion: string;
-  readonly policyVersion: number;
+  readonly policyRevisionLabel: string;
+  readonly policyVersion?: number;
   readonly responseMinutes: number;
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
@@ -70,6 +70,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const created = await this.addItem<ISlaCreatedRow>(slaList, {
       TicketIdId: ticket.id,
       SLADefinitionIdId: resolved.definition.Id,
+      PolicyRevisionLabel: snapshot.policyRevisionLabel,
       ResponseDueAt: snapshot.responseDueAt?.toISOString(),
       OnsiteDueAt: snapshot.onsiteDueAt?.toISOString(),
       WorkaroundDueAt: snapshot.workaroundDueAt?.toISOString(),
@@ -79,8 +80,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const slaId = this.requiredNumber(created.Id, "TSS_TicketSLA.Id");
     await this.addEvent(ticket.id, slaId, "START", `${ticket.id}:START`, undefined, {
       policyCode: this.requiredText(resolved.definition.SlaCode, "SLADefinition.SlaCode"),
-      slaCodeVersion: this.requiredText(resolved.definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion"),
-      policyVersion: this.requiredNumber(resolved.definition.VersionSLA, "SLADefinition.VersionSLA"),
+      policyRevisionLabel: snapshot.policyRevisionLabel,
       responseDueAt: snapshot.responseDueAt,
       onsiteDueAt: snapshot.onsiteDueAt,
       workaroundDueAt: snapshot.workaroundDueAt,
@@ -102,8 +102,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const definition = prepared.resolved.definition;
     return {
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
-      slaCodeVersion: this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion"),
-      policyVersion: this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA"),
+      policyRevisionLabel: this.definitionRevisionLabel(definition),
+      policyVersion: this.compatibilityVersion(
+        this.definitionRevisionLabel(definition),
+      ),
       responseMinutes: this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes"),
       onsiteMinutes: this.optionalNumber(definition.OnsiteMinutes),
       workaroundMinutes: this.optionalNumber(definition.WorkaroundMinutes),
@@ -150,7 +152,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         return;
       }
       const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
-        select: ["Id", "SeverityId/Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "CalendarId/Id"],
+        select: this.definitionSelectFields(),
         expand: ["SeverityId", "CalendarId"],
       });
       if (!definition || definition.Status !== "Published") {
@@ -163,8 +165,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       }
       try {
         this.requiredText(definition.SlaCode, "SLADefinition.SlaCode");
-        this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion");
-        this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA");
+        this.definitionRevisionLabel(definition);
         this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes");
       } catch (error) {
         issues.push({ severityId: mappingSeverityId, code: "NotPublished", message: error instanceof Error ? error.message : String(error) });
@@ -246,9 +247,23 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if ((milestone === "Resolved" || milestone === "Closed") && existing.row.ResolutionMinutesActual == null) {
       patch.ResolutionMinutesActual = this.businessMinutesBetween(createdAt, occurredAt, calendar);
     }
-    if (milestone === "Resolved" || milestone === "Closed") patch.SlaStatus = "Met";
+    let terminalState: "Met" | "Breached" | undefined;
+    if (milestone === "Resolved" || milestone === "Closed") {
+      const resolutionDueAt = this.optionalDate(existing.row.ResolutionDueAt);
+      terminalState = !resolutionDueAt || occurredAt <= resolutionDueAt ? "Met" : "Breached";
+      patch.SlaStatus = terminalState === "Met" ? "Met" : "Breached";
+    }
     if (Object.keys(patch).length) await this.updateItem(this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE"), existing.row.Id, patch);
-    await this.addEvent(ticketId, existing.row.Id, "MET", `${ticketId}:${milestone}:MET`, existing.row.SlaStatus, { milestone }, occurredAt);
+    const eventState = terminalState || "MET";
+    await this.addEvent(
+      ticketId,
+      existing.row.Id,
+      terminalState === "Breached" ? "BREACH" : "MET",
+      `${ticketId}:${milestone}:${eventState}`,
+      existing.row.SlaStatus,
+      terminalState ? { milestone, state: terminalState } : { milestone },
+      occurredAt,
+    );
   }
 
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
@@ -310,8 +325,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       resolved,
       snapshot: {
         policyCode: this.requiredText(resolved.definition.SlaCode, "SLADefinition.SlaCode"),
-        slaCodeVersion: this.requiredText(resolved.definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion"),
-        policyVersion: this.requiredNumber(resolved.definition.VersionSLA, "SLADefinition.VersionSLA"),
+        policyRevisionLabel: this.definitionRevisionLabel(resolved.definition),
+        policyVersion: this.compatibilityVersion(
+          this.definitionRevisionLabel(resolved.definition),
+        ),
         state: "OnTrack",
         responseDueAt: this.addBusinessMinutes(input.createdAt, this.requiredNumber(resolved.definition.ResponseMinutes, "SLADefinition.ResponseMinutes"), calendar),
         onsiteDueAt: this.optionalBusinessMinutes(input.createdAt, resolved.definition.OnsiteMinutes, calendar),
@@ -341,7 +358,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       const definitionId = this.lookupId(mapping.SlaDefinitionId, mapping.SlaDefinitionIdId);
       if (!definitionId) return { mapping };
       const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
-        select: ["Id", "SeverityId/Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "CalendarId/Id"],
+        select: this.definitionSelectFields(),
         expand: ["SeverityId", "CalendarId"],
       });
       return { mapping, definition };
@@ -379,15 +396,14 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!definitionId) return undefined;
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
     return this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
-      select: ["Id", "SeverityId/Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "Status", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "CalendarId/Id"],
+      select: this.definitionSelectFields(),
       expand: ["SeverityId", "CalendarId"],
     });
   }
 
   private validateDefinitionMetadata(definition: ISlaDefinitionRow): void {
     this.requiredText(definition.SlaCode, "SLADefinition.SlaCode");
-    this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion");
-    this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA");
+    this.definitionRevisionLabel(definition);
     this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes");
     if (!this.lookupId(definition.CalendarId, definition.CalendarIdId)) throw new Error("Published SLA Definition has no CalendarId.");
   }
@@ -416,7 +432,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   private async getTicketSla(ticketId: number): Promise<{ row: ITicketSlaRow; definition: ISlaDefinitionRow } | undefined> {
     const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
     const items = await this.getAllItems<ITicketSlaRow>(slaList, {
-      select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
+      select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "PolicyRevisionLabel", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketIdId eq ${ticketId}`,
       top: 2,
@@ -427,7 +443,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const definitionId = this.lookupId(row.SLADefinitionId, row.SLADefinitionIdId);
     if (!definitionId) throw new Error(`Ticket #${ticketId} SLA row has no SLADefinitionId.`);
     const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
-    const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, { select: ["Id", "SlaCode", "SlaCodeVersion", "VersionSLA", "CalendarId/Id"], expand: ["CalendarId"] });
+    const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, { select: ["Id", "SlaCode", "OData__UIVersionString", "CalendarId/Id"], expand: ["CalendarId"] });
     if (!definition) throw new Error(`SLA Definition #${definitionId} was not found for Ticket #${ticketId}.`);
     return { row, definition };
   }
@@ -441,7 +457,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     });
   }
 
-  private async addEvent(ticketId: number, ticketSlaId: number, type: "START" | "PAUSE" | "RESUME" | "MET", idempotencyKey: string, previousValue: unknown, newValue: unknown, occurredAt: Date): Promise<void> {
+  private async addEvent(ticketId: number, ticketSlaId: number, type: "START" | "PAUSE" | "RESUME" | "BREACH" | "MET", idempotencyKey: string, previousValue: unknown, newValue: unknown, occurredAt: Date): Promise<void> {
     const listTitle = this.requiredList(ENV_TSS_TICKET_SLA_EVENTS_LIST_TITLE, "TSS_TICKET_SLA_EVENTS_LIST_TITLE");
     const existing = await this.getAllItems<ISlaEventIdentityRow>(listTitle, { select: ["Id"], filter: `IdempotencyKey eq '${idempotencyKey.replace(/'/g, "''")}'`, top: 2 });
     if (existing.length > 1) throw new Error(`Duplicate SLA event idempotency key '${idempotencyKey}'.`);
@@ -489,10 +505,11 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   private snapshotFromRow(row: ITicketSlaRow, definition: ISlaDefinitionRow): ITicketSlaSnapshot {
+    const policyRevisionLabel = this.ticketRevisionLabel(row, definition);
     return {
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
-      slaCodeVersion: this.requiredText(definition.SlaCodeVersion, "SLADefinition.SlaCodeVersion"),
-      policyVersion: this.requiredNumber(definition.VersionSLA, "SLADefinition.VersionSLA"),
+      policyRevisionLabel,
+      policyVersion: this.compatibilityVersion(policyRevisionLabel),
       state: this.mapSlaState(row.SlaStatus),
       responseDueAt: this.optionalDate(row.ResponseDueAt),
       onsiteDueAt: this.optionalDate(row.OnsiteDueAt),
@@ -501,17 +518,65 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     };
   }
 
+  private definitionSelectFields(): string[] {
+    return [
+      "Id",
+      "SeverityId/Id",
+      "SlaCode",
+      "OData__UIVersionString",
+      "Status",
+      "ResponseMinutes",
+      "OnsiteMinutes",
+      "WorkaroundMinutes",
+      "ResolutionMinutes",
+      "CalendarId/Id",
+    ];
+  }
+
+  private definitionRevisionLabel(definition: ISlaDefinitionRow): string {
+    return this.requiredText(
+      definition.OData__UIVersionString,
+      "SLADefinition.VersionLabel",
+    );
+  }
+
+  private ticketRevisionLabel(
+    row: ITicketSlaRow,
+    definition: ISlaDefinitionRow,
+  ): string {
+    if (typeof row.PolicyRevisionLabel === "string" &&
+      row.PolicyRevisionLabel.trim()) {
+      return row.PolicyRevisionLabel.trim();
+    }
+    console.warn(
+      `[TKT_SLA_LEGACY_REVISION] Ticket SLA #${row.Id} has no ` +
+      "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
+    );
+    return this.definitionRevisionLabel(definition);
+  }
+
+  private compatibilityVersion(revisionLabel: string): number | undefined {
+    const major = Number.parseInt(revisionLabel.split(".")[0], 10);
+    return Number.isInteger(major) && major > 0 ? major : undefined;
+  }
+
   private requiredList(value: string | undefined, name: string): string {
     if (!value) throw new Error(`${name} is not configured.`);
     return value;
   }
 
   private mapSlaState(value: unknown): string {
+    if (value === "Not Started") return "NotStarted";
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
-    if (value === "Warning") return "Warning";
-    if (value === "Paused") return "Paused";
-    if (value === "Not Started") return "NotStarted";
+    if (value === "Warning") {
+      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+      return "AtRisk";
+    }
+    if (value === "Paused") {
+      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
+      return "OnTrack";
+    }
     if (value === "Not Configured") return "NotConfigured";
     if (value === "Breached") return "Breached";
     if (value === "Met") return "Met";
