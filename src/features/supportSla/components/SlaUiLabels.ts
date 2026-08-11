@@ -60,6 +60,7 @@ export const slaNotificationStatusLabel = (status: string): string => ({
 
 export const slaNotificationChannelLabel = (channel: string): string => ({
   Email: "Thư điện tử",
+  Teams: "Microsoft Teams",
   InApp: "Thông báo trong hệ thống",
 })[channel] || channel;
 

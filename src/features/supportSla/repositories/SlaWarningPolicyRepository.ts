@@ -5,24 +5,37 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 
 import type { ISlaWarningPolicyRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import type {
+  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
   SlaWarningAction,
   SlaWarningMilestone,
+  SlaWarningNotificationChannel,
+  SlaWarningThresholdType,
 } from "../models/ISlaPolicyAdministration";
 
 interface ILookupValue {
-  Id: number;
+  Id?: number;
+  Title?: string;
+  PermissionSetCode?: string;
 }
 
-type IWarningItem = Record<
-  string,
-  string | number | boolean | ILookupValue | undefined
->;
+type IWarningItem = Record<string, unknown>;
 
-/** SharePoint adapter for the fields currently owned by TSS_SLAWarnings. */
+interface IWarningFieldInfo {
+  InternalName?: string;
+  TypeAsString?: string;
+}
+
+interface IWarningFieldModes {
+  recipientPermissionSetsMultiple: boolean;
+  notificationChannelsMultiple: boolean;
+}
+
+/** SharePoint adapter for TSS_SLAWarnings. */
 export default class SlaWarningPolicyRepository
 extends ListRepository
 implements ISlaWarningPolicyRepository {
@@ -36,10 +49,18 @@ implements ISlaWarningPolicyRepository {
         "Id",
         "SlaDefinitionId/Id",
         "MilestoneType",
+        "ThresholdType",
         "ThresholdPercent",
+        "ThresholdMinutes",
         "ActionType",
+        "RecipientPermissionSets/Id",
+        "RecipientPermissionSets/Title",
+        "RecipientPermissionSets/PermissionSetCode",
+        "NotificationChannels",
+        "IsActive",
+        "WarningKey",
       ],
-      expand: ["SlaDefinitionId"],
+      expand: ["SlaDefinitionId", "RecipientPermissionSets"],
       orderBy: [{ field: "Id" }],
       top: 200,
     });
@@ -47,8 +68,6 @@ implements ISlaWarningPolicyRepository {
       try {
         warnings.push(this.map(item));
       } catch (caught) {
-        // Keep valid warning rules visible when a legacy row has an invalid
-        // lookup/choice after a SharePoint schema change.
         console.warn("Ignoring invalid SLA warning policy item.", {
           id: item.Id,
           error: caught,
@@ -62,133 +81,214 @@ implements ISlaWarningPolicyRepository {
     warning: ISlaWarningPolicyDefinition,
   ): Promise<ISlaWarningPolicyDefinition> {
     this.validate(warning);
-    if (warning.thresholdMinutes !== undefined) {
-      throw new Error(
-        "The live TSS_SLAWarnings schema only stores ThresholdPercent; add ThresholdMinutes before saving a duration rule.",
-      );
+    const fieldModes = await this.getFieldModes();
+    if (!fieldModes.recipientPermissionSetsMultiple && warning.recipientPermissionSets.length > 1) {
+      throw new Error("Cột RecipientPermissionSets trên SharePoint chỉ cho phép một giá trị. Hãy bật Allow multiple values hoặc chỉ chọn một nhóm quyền ADM.");
     }
-    const action = this.toSharePointAction(warning.action);
+    if (!fieldModes.notificationChannelsMultiple && warning.notificationChannels.length > 1) {
+      throw new Error("Cột NotificationChannels trên SharePoint chỉ cho phép một giá trị. Hãy bật Allow multiple selections hoặc chỉ chọn một kênh gửi.");
+    }
+    const warningKey = this.key(warning);
     const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
       select: ["Id"],
-      filter: `SlaDefinitionIdId eq ${warning.slaDefinitionId} and MilestoneType eq '${this.escape(warning.milestone)}' and ActionType eq '${this.escape(action)}'`,
+      filter: `WarningKey eq '${this.escape(warningKey)}'`,
       top: 2,
     });
     if (duplicate.items.some((item) => item.Id !== warning.id)) {
-      throw new Error("Đã tồn tại quy tắc cảnh báo cùng SLA, mốc thời gian và hành động.");
+      throw new Error("Đã tồn tại chính sách cảnh báo có cùng SLA, mốc, ngưỡng và hành động.");
     }
+
     const values = {
-      Title: this.key(warning),
+      Title: this.title(warning),
       SlaDefinitionIdId: warning.slaDefinitionId,
       MilestoneType: warning.milestone,
-      ThresholdPercent: warning.thresholdPercent,
-      ActionType: action,
+      ThresholdType: warning.thresholdType,
+      ThresholdPercent: warning.thresholdType === "Percent"
+        ? warning.thresholdPercent
+        : null,
+      ThresholdMinutes: warning.thresholdType === "Minutes"
+        ? warning.thresholdMinutes
+        : null,
+      ActionType: warning.action,
+      RecipientPermissionSetsId: fieldModes.recipientPermissionSetsMultiple
+        ? { results: warning.recipientPermissionSets.map((item) => item.id) }
+        : warning.recipientPermissionSets[0].id,
+      NotificationChannels: fieldModes.notificationChannelsMultiple
+        ? { results: warning.notificationChannels.slice() }
+        : warning.notificationChannels[0],
+      IsActive: warning.isActive,
+      WarningKey: warningKey,
     };
+
     if (warning.id > 0) {
       await this.updateItem(this.listTitle(), warning.id, values);
-      return {
-        ...warning,
-        recipients: warning.recipients.slice(),
-      };
+      return this.clone(warning, warning.id, warningKey);
     }
-    const created = await this.addItem<{ Id?: number }>(
-      this.listTitle(),
-      values,
-    );
+    const created = await this.addItem<{ Id?: number }>(this.listTitle(), values);
     if (!created.Id) {
-      throw new Error("SharePoint did not return the warning policy ID.");
+      throw new Error("SharePoint không trả về ID của chính sách cảnh báo.");
     }
-    return {
-      ...warning,
-      id: created.Id,
-      recipients: warning.recipients.slice(),
-    };
+    return this.clone(warning, created.Id, warningKey);
   }
 
   private map(item: IWarningItem): ISlaWarningPolicyDefinition {
-    const lookup = item.SlaDefinitionId;
-    const slaDefId = (lookup && typeof lookup === "object" && typeof lookup.Id === "number" && lookup.Id > 0) ? lookup.Id : 0;
-    return {
+    const slaLookup = item.SlaDefinitionId as ILookupValue | undefined;
+    const slaDefinitionId = this.optionalNumber(slaLookup?.Id) || 0;
+    if (slaDefinitionId <= 0) {
+      throw new Error("SlaDefinitionId is required.");
+    }
+    const thresholdType = this.thresholdType(item.ThresholdType);
+    const thresholdPercent = this.optionalNumber(item.ThresholdPercent);
+    const thresholdMinutes = this.optionalNumber(item.ThresholdMinutes);
+    const warning: ISlaWarningPolicyDefinition = {
       id: this.optionalNumber(item.Id) || 0,
-      slaDefinitionId: slaDefId,
+      slaDefinitionId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdPercent: this.optionalNumber(item.ThresholdPercent) || 30,
-      action: this.fromSharePointAction(item.ActionType),
-      recipients: [],
-      isActive: true,
+      thresholdType,
+      thresholdPercent: thresholdType === "Percent" ? thresholdPercent : undefined,
+      thresholdMinutes: thresholdType === "Minutes" ? thresholdMinutes : undefined,
+      action: this.action(item.ActionType),
+      recipientPermissionSets: this.lookupValues(item.RecipientPermissionSets),
+      notificationChannels: this.channels(item.NotificationChannels),
+      isActive: item.IsActive !== false,
+      warningKey: typeof item.WarningKey === "string" ? item.WarningKey : "",
     };
+    return warning;
   }
 
   private validate(warning: ISlaWarningPolicyDefinition): void {
-    if (warning.slaDefinitionId <= 0) {
-      throw new Error("Chính sách cảnh báo phải chọn SLA.");
+    if (warning.slaDefinitionId <= 0) throw new Error("Chính sách cảnh báo phải chọn SLA.");
+    if (warning.thresholdType === "Percent") {
+      if (warning.thresholdPercent === undefined || warning.thresholdPercent <= 0 || warning.thresholdPercent > 100) {
+        throw new Error("Ngưỡng phần trăm phải lớn hơn 0 và không vượt quá 100.");
+      }
+    } else if (warning.thresholdMinutes === undefined || warning.thresholdMinutes <= 0) {
+      throw new Error("Ngưỡng phút phải là số lớn hơn 0.");
     }
-    if (warning.thresholdPercent === undefined && warning.thresholdMinutes === undefined) {
-      throw new Error("Chính sách cảnh báo phải có ngưỡng.");
+    if (!warning.recipientPermissionSets.length) {
+      throw new Error("Chính sách cảnh báo phải chọn ít nhất một nhóm quyền ADM nhận thông báo.");
     }
-    if (warning.thresholdPercent !== undefined && warning.thresholdMinutes !== undefined) {
-      throw new Error("Chính sách cảnh báo phải chọn đúng một loại ngưỡng.");
-    }
-    if (
-      warning.thresholdPercent !== undefined &&
-      (warning.thresholdPercent <= 0 || warning.thresholdPercent > 100)
-    ) {
-      throw new Error("Ngưỡng phần trăm cảnh báo phải nằm trong khoảng từ 0 đến 100.");
+    if (!warning.notificationChannels.length) {
+      throw new Error("Chính sách cảnh báo phải chọn ít nhất một kênh thông báo.");
     }
   }
 
-  private milestone(value: IWarningItem[string]): SlaWarningMilestone {
-    if (typeof value === "string") {
-      const normalized = value.trim();
-      if (normalized === "Response" || normalized === "FirstResponse") return "Response";
-      if (normalized === "Onsite") return "Onsite";
-      if (normalized === "Workaround") return "Workaround";
-      if (normalized === "Resolution" || normalized === "Resolved") return "Resolution";
-    }
+  private lookupValues(value: unknown): ISlaRecipientPermissionSetReference[] {
+    const raw = Array.isArray(value)
+      ? value
+      : value && typeof value === "object" && Array.isArray((value as { results?: unknown[] }).results)
+        ? (value as { results: unknown[] }).results
+        : [];
+    return raw.reduce<ISlaRecipientPermissionSetReference[]>((items, candidate) => {
+      const lookup = candidate as ILookupValue;
+      if (typeof lookup?.Id === "number" && lookup.Id > 0) {
+        items.push({
+          id: lookup.Id,
+          code: lookup.PermissionSetCode?.trim() || lookup.Title?.trim() || String(lookup.Id),
+          title: lookup.Title?.trim() || lookup.PermissionSetCode?.trim() || String(lookup.Id),
+        });
+      }
+      return items;
+    }, []);
+  }
+
+  private channels(value: unknown): SlaWarningNotificationChannel[] {
+    const raw = Array.isArray(value)
+      ? value
+      : value && typeof value === "object" && Array.isArray((value as { results?: unknown[] }).results)
+        ? (value as { results: unknown[] }).results
+        : typeof value === "string" ? value.split(";") : [];
+    return raw.filter((item): item is SlaWarningNotificationChannel => item === "Email" || item === "Teams");
+  }
+
+  private thresholdType(value: unknown): SlaWarningThresholdType {
+    return value === "Minutes" ? "Minutes" : "Percent";
+  }
+
+  private milestone(value: unknown): SlaWarningMilestone {
+    if (value === "Response" || value === "FirstResponse") return "Response";
+    if (value === "Onsite") return "Onsite";
+    if (value === "Workaround") return "Workaround";
     return "Resolution";
   }
 
-  private fromSharePointAction(value: IWarningItem[string]): SlaWarningAction {
-    if (typeof value === "string") {
-      const normalized = value.trim();
-      if (normalized === "L2" || normalized === "EscalateL2") return "EscalateL2";
-      if (normalized === "L3" || normalized === "EscalateL3") return "EscalateL3";
-      if (normalized === "L1" || normalized === "EscalateL1") return "EscalateL1";
-      if (normalized === "Leadership") return "Leadership";
-      if (normalized === "Warn" || normalized === "Warning" || normalized === "Email") return "Warn";
-    }
+  private action(value: unknown): SlaWarningAction {
+    if (value === "L1" || value === "EscalateL1") return "EscalateL1";
+    if (value === "L2" || value === "EscalateL2") return "EscalateL2";
+    if (value === "L3" || value === "EscalateL3") return "EscalateL3";
+    if (value === "Leadership") return "Leadership";
     return "Warn";
   }
 
-  private toSharePointAction(action: SlaWarningAction): string {
-    if (action === "EscalateL2") return "L2";
-    if (action === "EscalateL3") return "L3";
-    return action;
+  private key(warning: ISlaWarningPolicyDefinition): string {
+    const threshold = warning.thresholdType === "Percent"
+      ? warning.thresholdPercent
+      : warning.thresholdMinutes;
+    return [warning.slaDefinitionId, warning.milestone, warning.thresholdType, threshold, warning.action].join(":");
   }
 
-  private key(warning: ISlaWarningPolicyDefinition): string {
-    return [
-      warning.slaDefinitionId,
-      warning.milestone,
-      warning.action,
-    ].join(":");
+  private title(warning: ISlaWarningPolicyDefinition): string {
+    const threshold = warning.thresholdType === "Percent"
+      ? `${warning.thresholdPercent}%`
+      : `${warning.thresholdMinutes} phút`;
+    return `${warning.milestone} - ${threshold} - ${warning.action}`;
+  }
+
+  private clone(warning: ISlaWarningPolicyDefinition, id: number, warningKey: string): ISlaWarningPolicyDefinition {
+    return {
+      ...warning,
+      id,
+      warningKey,
+      recipientPermissionSets: warning.recipientPermissionSets.map((item) => ({ ...item })),
+      notificationChannels: warning.notificationChannels.slice(),
+    };
+  }
+
+  /**
+   * SharePoint uses different JSON shapes for single and multi-value fields.
+   * Read the live metadata because display names do not reveal this setting.
+   */
+  private async getFieldModes(): Promise<IWarningFieldModes> {
+    const client = this.context?.spHttpClient;
+    if (!client) {
+      // Unit-test/legacy fallback matches the intended list design.
+      return {
+        recipientPermissionSetsMultiple: true,
+        notificationChannelsMultiple: true,
+      };
+    }
+    const listTitle = this.listTitle().replace(/'/g, "''");
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')/fields` +
+      "?$select=InternalName,TypeAsString" +
+      "&$filter=InternalName eq 'RecipientPermissionSets' or InternalName eq 'NotificationChannels'";
+    const response = await fetchWithRetryAndTimeout(client, endpoint, "GET");
+    if (!response.ok) {
+      throw new Error(`Không thể đọc cấu hình cột của ${this.listTitle()} để tạo chính sách cảnh báo.`);
+    }
+    const payload = await response.json();
+    const fields: IWarningFieldInfo[] = Array.isArray(payload?.value)
+      ? payload.value
+      : Array.isArray(payload?.d?.results)
+        ? payload.d.results
+        : [];
+    const isMultiple = (internalName: string): boolean => {
+      const field = fields.find((item) => item.InternalName === internalName);
+      if (!field) throw new Error(`Không tìm thấy internal field '${internalName}' trong ${this.listTitle()}.`);
+      return field.TypeAsString === "LookupMulti" ||
+        field.TypeAsString === "MultiChoice";
+    };
+    return {
+      recipientPermissionSetsMultiple: isMultiple("RecipientPermissionSets"),
+      notificationChannelsMultiple: isMultiple("NotificationChannels"),
+    };
+  }
+
+  private optionalNumber(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
   }
 
   private escape(value: string): string {
     return value.replace(/'/g, "''");
-  }
-
-  private requiredNumber(value: unknown, field: string): number {
-    const parsed = this.optionalNumber(value);
-    if (parsed === undefined) {
-      throw new Error(`Warning policy field '${field}' is required.`);
-    }
-    return parsed;
-  }
-
-  private optionalNumber(value: unknown): number | undefined {
-    return typeof value === "number" && Number.isFinite(value)
-      ? value
-      : undefined;
   }
 
   private listTitle(): string {

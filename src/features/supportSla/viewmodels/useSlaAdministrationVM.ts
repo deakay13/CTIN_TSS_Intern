@@ -12,6 +12,7 @@ import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
+  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
@@ -77,6 +78,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaPolicyAdministrationRecord[]>([]);
   const [warnings, setWarnings] =
     React.useState<readonly ISlaWarningPolicyDefinition[]>([]);
+  const [recipientPermissionSets, setRecipientPermissionSets] =
+    React.useState<readonly ISlaRecipientPermissionSetReference[]>([]);
   const [calendars, setCalendars] =
     React.useState<readonly IBusinessCalendar[]>([]);
   const [mappings, setMappings] =
@@ -124,6 +127,7 @@ export const useSlaAdministrationVM = (
         if (disposed) return;
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
+        setRecipientPermissionSets(snapshot.recipientPermissionSets);
         setCalendars(snapshot.calendars);
         setMappings(snapshot.mappings);
         setProjects(projectOptions);
@@ -461,9 +465,17 @@ export const useSlaAdministrationVM = (
       }
       const startedAt = ticketSla.snapshot.projection?.startedAt;
       if (!startedAt) throw new Error("Ticket chưa được cấu hình SLA.");
-      const asOf = new Date(startedAt.getTime() + 16 * 60 * 1000);
+      const asOf = new Date();
       const readModel = lifecycleRef.current!.toReadModel(ticketSla, asOf, projectionCalendar);
-      const recipients = await dataSource.getNotificationRecipients();
+      const permissionSetIds = Array.from(new Set(warnings.reduce<number[]>((ids, warning) => (
+        warning.isActive && warning.slaDefinitionId === ticketSla.snapshot.projection?.policy.id
+          ? ids.concat(warning.recipientPermissionSets.map((item) => item.id))
+          : ids
+      ), [])));
+      const recipients = await dataSource.getNotificationRecipients(
+        ticketSla.snapshot.ticketId,
+        permissionSetIds,
+      );
       const evaluation = notificationRef.current!.evaluate({
         aggregate: ticketSla,
         readModel,
@@ -555,6 +567,7 @@ export const useSlaAdministrationVM = (
   return {
     policies,
     warnings,
+    recipientPermissionSets,
     calendars,
     mappings,
     projects,

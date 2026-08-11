@@ -56,13 +56,29 @@ export type SlaWarningAction = (typeof SLA_WARNING_ACTIONS)[number];
 export const SLA_WARNING_MILESTONES = ["Response", "Onsite", "Workaround", "Resolution"] as const;
 export type SlaWarningMilestone = (typeof SLA_WARNING_MILESTONES)[number];
 
+export const SLA_WARNING_THRESHOLD_TYPES = ["Percent", "Minutes"] as const;
+export type SlaWarningThresholdType = (typeof SLA_WARNING_THRESHOLD_TYPES)[number];
+
+export const SLA_WARNING_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
+export type SlaWarningNotificationChannel = (typeof SLA_WARNING_NOTIFICATION_CHANNELS)[number];
+
+/** ADM permission set selected by a warning policy. */
+export interface ISlaRecipientPermissionSetReference {
+  id: number;
+  code: string;
+  title: string;
+}
+
 export interface ISlaWarningPolicyDefinition {
   id: number;
   slaDefinitionId: number;
   milestone: SlaWarningMilestone;
+  thresholdType: SlaWarningThresholdType;
   thresholdPercent?: number;
   thresholdMinutes?: number;
   action: SlaWarningAction;
-  recipients: readonly string[];
+  recipientPermissionSets: readonly ISlaRecipientPermissionSetReference[];
+  notificationChannels: readonly SlaWarningNotificationChannel[];
   isActive: boolean;
+  warningKey: string;
 }

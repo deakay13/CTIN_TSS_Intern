@@ -52,7 +52,13 @@ export const SlaWarningsSection: React.FC<{
     return vm.warnings.filter((warning) => {
       const policy = vm.policies.find((item) => item.id === warning.slaDefinitionId);
       const matchesStatus = selectedStatus === "all" || (selectedStatus === "active" ? warning.isActive : !warning.isActive);
-      const haystack = [policy?.code, warning.milestone, warning.action, warning.recipients.join(" ")].join(" ").toLowerCase();
+      const haystack = [
+        policy?.code,
+        warning.milestone,
+        warning.action,
+        warning.recipientPermissionSets.map((item) => `${item.code} ${item.title}`).join(" "),
+        warning.notificationChannels.join(" "),
+      ].join(" ").toLowerCase();
       return matchesStatus && (!query || haystack.indexOf(query) >= 0);
     });
   }, [searchText, selectedStatus, vm.policies, vm.warnings]);
@@ -117,12 +123,21 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "recipients",
-      title: "Người nhận",
+      title: "Nhóm quyền nhận",
       width: "220px",
       wrapText: true,
-      render: (warning) => warning.recipients.length
-        ? warning.recipients.join(", ")
-        : "Theo quy trình",
+      render: (warning) => warning.recipientPermissionSets.length
+        ? warning.recipientPermissionSets.map((item) => item.title || item.code).join(", ")
+        : "Chưa cấu hình",
+    },
+    {
+      id: "channels",
+      title: "Kênh gửi",
+      width: "140px",
+      wrapText: true,
+      render: (warning) => warning.notificationChannels
+        .map((channel) => slaNotificationChannelLabel(channel))
+        .join(", ") || "Chưa cấu hình",
     },
     {
       id: "status",
@@ -401,6 +416,7 @@ export const SlaWarningsSection: React.FC<{
         }}
         open={formOpen}
         policies={vm.policies}
+        permissionSets={vm.recipientPermissionSets}
         seed={seed}
       />
 
