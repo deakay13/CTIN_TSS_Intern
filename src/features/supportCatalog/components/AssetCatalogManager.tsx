@@ -777,7 +777,6 @@ const parseExcelDate = (val: any): Date => {
         matchesSearch(pCode, term) ||
         matchesSearch(pName, term);
 
-      const matchProject = !selectedProject || String(asset.supportProjectId) === selectedProject || pCode === selectedProject;
       const matchType = !selectedType || asset.assetType === selectedType;
       const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
@@ -793,8 +792,7 @@ const parseExcelDate = (val: any): Date => {
 
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
-
-      return matchSearch && matchProject && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
   }, [vm.records, debouncedSearchTerm, selectedProject, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
 
@@ -1319,17 +1317,6 @@ const parseExcelDate = (val: any): Date => {
               placeholder="Mã/Tên thiết bị, S/N, P/N, Vị trí, Hãng, Mã/Tên dự án"
             />
           </div>
-          {projects.length > 0 && (
-            <div style={{ flex: isMobile ? "1 1 100%" : "0 0 140px", minWidth: isMobile ? "100%" : "140px" }}>
-              <DropdownField2
-                label="Dự án"
-                searchable
-                value={selectedProject}
-                options={projectOptions}
-                onChange={setSelectedProject}
-              />
-            </div>
-          )}
           {uniqueTypes.length > 0 && (
             <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
               <DropdownField2
@@ -1866,7 +1853,7 @@ const parseExcelDate = (val: any): Date => {
           <form id="asset-rma-modal-form" onSubmit={(e) => { void handleRmaSubmit(e); }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ background: "#f3f2f1", padding: "12px", borderRadius: "4px" }}>
-                <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>THÔNG TIN THIẾT BỊ CŨ (OldDeviceId)</div>
+                <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>THÔNG TIN THIẾT BỊ CŨ</div>
                 <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>{rmaTargetAsset.assetCode} - {rmaTargetAsset.assetName || "Thiết bị"}</div>
                 <div style={{ fontSize: "13px", color: "#a80000", marginTop: "4px" }}>
                   Serial Number cũ: <strong>{rmaTargetAsset.serialNumber || "(Chưa có)"}</strong>
@@ -1875,7 +1862,7 @@ const parseExcelDate = (val: any): Date => {
 
               <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "12px" }}>
                 <CustomTextField
-                  label="Serial Number mới (NewSerial)"
+                  label="Serial Number mới"
                   required
                   value={newSerial}
                   placeholder="Nhập S/N thiết bị thay thế mới..."
@@ -1888,7 +1875,7 @@ const parseExcelDate = (val: any): Date => {
                   onChange={setReplacementAt}
                 />
                 <CustomTextField
-                  label="Mã hồ sơ RMA (RmaCaseNo)"
+                  label="Mã hồ sơ RMA"
                   required
                   value={rmaCaseNo}
                   placeholder="VD: RMA-2026-089"
@@ -1896,7 +1883,7 @@ const parseExcelDate = (val: any): Date => {
                 />
                 <div style={{ position: "relative" }}>
                   <DropdownField2
-                    label="Mã Ticket liên quan (TicketId)"
+                    label="Mã Ticket liên quan"
                     required
                     searchable
                     value={ticketId}
@@ -1908,7 +1895,7 @@ const parseExcelDate = (val: any): Date => {
               </div>
 
               <Textarea
-                label="Ghi chú chi tiết (Note)"
+                label="Ghi chú chi tiết"
                 value={note}
                 placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..."
                 onChange={setNote}

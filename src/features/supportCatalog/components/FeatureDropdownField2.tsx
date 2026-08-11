@@ -251,7 +251,12 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
                       textAlign: 'center'
                     } : undefined}
                   >
-                    {option.label}
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%" }}>
+                      <span>{option.label}</span>
+                      {option.subtitle && (
+                        <span style={{ fontSize: "11px", color: "#605e5c", marginTop: "2px", lineHeight: 1.2 }}>{option.subtitle}</span>
+                      )}
+                    </div>
                   </button>
                 );
               })}

@@ -96,9 +96,26 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
           return (
             <article key={item.id} className={styles.card} data-intake-id={item.id}>
               <div className={styles.cardHeader}>
-                <div className={styles.sourceBadge}>
-                  <Icon iconName={iconName} className={styles.sourceIcon} />
-                  <span>{item.source}</span>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div className={styles.sourceBadge}>
+                    <Icon iconName={iconName} className={styles.sourceIcon} />
+                    <span>{item.source}</span>
+                  </div>
+                  {item.status === "New" && (
+                    <span style={{ padding: "2px 8px", background: "#fdf6e3", color: "#8a6d3b", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #faebcc" }}>Mới</span>
+                  )}
+                  {item.status === "InReview" && (
+                    <span style={{ padding: "2px 8px", background: "#e1f0fe", color: "#005a9e", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c7e0f4" }}>Chờ xử lý</span>
+                  )}
+                  {item.status === "Confirmed" && (
+                    <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be" }}>Đã tạo Ticket</span>
+                  )}
+                  {(item.status === "Rejected" || item.status === "Duplicate") && (
+                    <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6" }}>{item.status === "Duplicate" ? "Trùng lặp" : "Từ chối"}</span>
+                  )}
+                  {item.status !== "Rejected" && item.status !== "Duplicate" && item.status !== "Confirmed" && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (
+                    <span style={{ padding: "2px 8px", background: "#fff4ce", color: "#d29200", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6" }} title="Cần bổ sung Khách hàng, Dự án, Thiết bị hoặc Số Serial">Thiếu thông tin</span>
+                  )}
                 </div>
               </div>
 
@@ -120,7 +137,7 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                     <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
                   </div>
 
-                  {(item.suggestedCustomerId || item.suggestedProjectId || item.confirmedTicketId || item.sourceMessageId) && (
+                  {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || item.confirmedTicketId || item.sourceMessageId) && (
                     <div className={styles.metaChipsRow}>
                       {item.confirmedTicketId && (
                         <span className={styles.chip} title="Mã Ticket chuyển đổi">
@@ -135,6 +152,16 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
                       {item.suggestedProjectId && (
                         <span className={styles.chip} title="Dự án gợi ý">
                           <Icon iconName="ProjectCollection" /> Dự án #{item.suggestedProjectId}
+                        </span>
+                      )}
+                      {item.suggestedDeviceId && (
+                        <span className={styles.chip} title="Thiết bị gợi ý">
+                          <Icon iconName="Devices3" /> TB #{item.suggestedDeviceId}
+                        </span>
+                      )}
+                      {item.suggestedSerial && (
+                        <span className={styles.chip} title="Số Serial gợi ý">
+                          <Icon iconName="NumberField" /> SN #{item.suggestedSerial}
                         </span>
                       )}
                       {item.sourceMessageId && (

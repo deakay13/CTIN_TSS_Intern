@@ -93,13 +93,17 @@ export interface IChangeTicketStatusCommand {
 export interface IResolveTicketCommand {
   ticketId: number;
   actor: ILegacyTicketActor;
-  resolutionSummary: string;
+  rootCause?: string;
+  workaround?: string;
+  resolution: string;
 }
 
 export interface ICloseTicketCommand {
   ticketId: number;
   actor: ILegacyTicketActor;
-  closureEvidence: string;
+  rootCause: string;
+  workaround: string;
+  resolution: string;
 }
 
 /** @deprecated Inject a RBAC v2 delegate or migrate to TicketCommandService. */
@@ -184,29 +188,33 @@ export default class TicketWorkflowService {
 
   public async resolve(command: IResolveTicketCommand): Promise<ITicket> {
     if (this.delegate) return this.delegate.resolve(command);
-    if (!command.resolutionSummary.trim()) {
-      throw new Error("Resolution requires a resolution summary.");
+    if (!command.resolution.trim()) {
+      throw new Error("Resolution requires final resolution content.");
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "ResolveTicket");
     this.ensureTransition(ticket.status, "Resolved");
 
     return this.mutate(ticket, command.actor, "Resolved", {
       status: "Resolved",
-      resolutionSummary: command.resolutionSummary,
+      rootCause: command.rootCause?.trim(),
+      workaround: command.workaround?.trim(),
+      resolution: command.resolution.trim(),
     });
   }
 
   public async close(command: ICloseTicketCommand): Promise<ITicket> {
     if (this.delegate) return this.delegate.close(command);
-    if (!command.closureEvidence.trim()) {
-      throw new Error("Closure requires closure evidence.");
+    if (!command.rootCause.trim() || !command.workaround.trim() || !command.resolution.trim()) {
+      throw new Error("Closure requires root cause, workaround and resolution.");
     }
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, "CloseTicket");
     this.ensureTransition(ticket.status, "Closed");
 
     return this.mutate(ticket, command.actor, "Closed", {
       status: "Closed",
-      closureEvidence: command.closureEvidence,
+      rootCause: command.rootCause.trim(),
+      workaround: command.workaround.trim(),
+      resolution: command.resolution.trim(),
     });
   }
 

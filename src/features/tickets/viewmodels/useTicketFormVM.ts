@@ -7,6 +7,7 @@ import type { IAttachmentItem } from "../components/TicketForm/TicketAttachmentF
 import type { ITicketSystemResolutionValues } from "../components/TicketForm/TicketSystemResolutionCard";
 import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfirmDialog";
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
+import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 
 export interface ITicketFormValues {
   summary: string;
@@ -43,6 +44,7 @@ export interface IUseTicketFormVMOptions {
     responseMinutes: number;
     resolutionMinutes?: number;
   }>;
+  resolveRoutingRecommendation?(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
 }
@@ -56,6 +58,7 @@ export const useTicketFormVM = ({
   priorityOptions = [],
   ticketTypeOptions = [],
   resolveSlaConfiguration,
+  resolveRoutingRecommendation,
   onSubmit,
   onCancel,
 }: IUseTicketFormVMOptions) => {
@@ -84,6 +87,11 @@ export const useTicketFormVM = ({
   } | undefined>();
   const [isResolvingSla, setIsResolvingSla] = React.useState(false);
   const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
+  const [routingRecommendation, setRoutingRecommendation] = React.useState<ITicketRoutingRecommendation | undefined>();
+  const [isResolvingRouting, setIsResolvingRouting] = React.useState(false);
+  const [routingError, setRoutingError] = React.useState<string | undefined>();
+  const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
+  const routingRequestRef = React.useRef(0);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
@@ -109,6 +117,48 @@ export const useTicketFormVM = ({
       });
     return () => { disposed = true; };
   }, [resolveSlaConfiguration, selectedProjectId, values.severityId]);
+
+  React.useEffect(() => {
+    const requestId = routingRequestRef.current + 1;
+    routingRequestRef.current = requestId;
+    setRoutingRecommendation(undefined);
+    setRoutingError(undefined);
+    setIsResolvingRouting(false);
+
+    const customer = supportCustomers.find((item) => item.id === values.customerId);
+    const project = supportProjects.find((item) => item.id === selectedProjectId);
+    const severity = severityOptions.find((item) => item.id === values.severityId);
+    if (!customer?.code || !project?.code || !severity?.code || !slaResolution?.policyCode || !resolveRoutingRecommendation) return;
+
+    setIsResolvingRouting(true);
+    void resolveRoutingRecommendation({
+      customerKey: customer.code,
+      projectKey: project.code,
+      severity: severity.code,
+      slaKey: slaResolution.policyCode,
+    })
+      .then((recommendation) => {
+        if (routingRequestRef.current === requestId) setRoutingRecommendation(recommendation);
+      })
+      .catch((error: unknown) => {
+        if (routingRequestRef.current === requestId) {
+          setRoutingError(toTicketUserMessage(error, "Không thể lấy gợi ý nhóm hỗ trợ từ ADM."));
+        }
+      })
+      .finally(() => {
+        if (routingRequestRef.current === requestId) setIsResolvingRouting(false);
+      });
+  }, [
+    resolveRoutingRecommendation,
+    routingReloadToken,
+    selectedProjectId,
+    severityOptions,
+    slaResolution,
+    supportCustomers,
+    supportProjects,
+    values.customerId,
+    values.severityId,
+  ]);
 
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
@@ -203,13 +253,18 @@ export const useTicketFormVM = ({
       slaName: slaResolution?.policyCode,
       firstResponseTarget: formatMinutes(slaResolution?.responseMinutes),
       resolutionTarget: formatMinutes(slaResolution?.resolutionMinutes),
-      recommendedTeam: undefined,
+      recommendedTeam: routingRecommendation?.suggestedTeam
+        ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
+        : undefined,
+      routingRecommendation,
       isProjectActive: proj?.isActive !== false,
       hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
       isResolvingSla,
       slaResolutionError,
+      isResolvingRouting,
+      routingError,
     };
-  }, [values, supportCustomers, supportProjects, supportDevices, slaResolution, isResolvingSla, slaResolutionError]);
+  }, [values, supportCustomers, supportProjects, supportDevices, slaResolution, isResolvingSla, slaResolutionError, routingRecommendation, isResolvingRouting, routingError]);
 
   // Confirm Summary
   const confirmSummary = React.useMemo<ITicketConfirmSummary>(() => {
@@ -279,6 +334,7 @@ export const useTicketFormVM = ({
     updateField,
     initiateSubmit,
     confirmAndSubmit,
+    retryRouting: () => setRoutingReloadToken((value) => value + 1),
     cancelConfirm: () => {
       if (!submitLockRef.current) setIsConfirmDialogOpen(false);
     },

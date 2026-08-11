@@ -23,7 +23,7 @@ const TEMPLATE: IEmailTemplate = {
   scope: { type: "Project", valueKey: "PRJ-001" },
   priority: 10,
   subject: "Đóng {{TicketNumber}}",
-  body: "{{ClosureEvidence}}",
+  body: "{{Resolution}}",
 };
 
 describe("EmailTemplateEditor", () => {

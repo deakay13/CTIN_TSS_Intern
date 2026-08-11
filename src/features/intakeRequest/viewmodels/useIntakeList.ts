@@ -28,6 +28,19 @@ export function useIntakeList(service: IntakeService) {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(6);
 
+  React.useEffect(() => {
+    const handleResize = () => {
+      const width = window.innerWidth;
+      if (width >= 1700) setPageSize(12); // 4 columns x 3 rows
+      else if (width > 1440) setPageSize(9); // 3 columns x 3 rows
+      else if (width > 768) setPageSize(8); // 2 columns x 4 rows
+      else setPageSize(5); // 1 column x 5 rows
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const totalPages = React.useMemo(() => {
     return Math.max(1, Math.ceil(requests.length / pageSize));
   }, [requests.length, pageSize]);

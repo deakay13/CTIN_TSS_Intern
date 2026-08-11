@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketResolutionContent, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketRuntimeAccess } from "../../contracts/TicketAuthorization";
 import type { ITicketTriageSelection } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
@@ -57,17 +57,23 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
           }
         : undefined,
       onResolve: actionPanelProps.onResolve
-        ? async (ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number) => {
+        ? async (ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => {
             try {
-              await actionPanelProps.onResolve!(ticketId, summary, rootCauseCode || "", expectedVersion, closureFormResponseId);
+              await actionPanelProps.onResolve!(ticketId, content, expectedVersion, closureFormResponseId);
             } finally {
               await vm.reload();
             }
           }
         : undefined,
       onCloseTicket: actionPanelProps.onCloseTicket
-        ? async (ticketId: number | string, evidence: string, expectedVersion?: string, formResponseId?: number) => {
-            await actionPanelProps.onCloseTicket!(ticketId, evidence, expectedVersion, formResponseId);
+        ? async (ticketId: number | string, note: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number) => {
+            await actionPanelProps.onCloseTicket!(ticketId, note, content, expectedVersion, formResponseId);
+            void vm.reload();
+          }
+        : undefined,
+      onUpdateResolutionContent: actionPanelProps.onUpdateResolutionContent
+        ? async (ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string) => {
+            await actionPanelProps.onUpdateResolutionContent!(ticketId, content, expectedVersion);
             void vm.reload();
           }
         : undefined,

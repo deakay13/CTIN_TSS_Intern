@@ -1,5 +1,8 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
+import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
 import styles from "./TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
@@ -11,18 +14,23 @@ export interface ITicketSystemResolutionValues {
   firstResponseTarget?: string;
   resolutionTarget?: string;
   recommendedTeam?: string;
+  routingRecommendation?: ITicketRoutingRecommendation;
   isProjectActive?: boolean;
   hasEnoughData: boolean;
   isResolvingSla?: boolean;
   slaResolutionError?: string;
+  isResolvingRouting?: boolean;
+  routingError?: string;
 }
 
 export interface ITicketSystemResolutionCardProps {
   resolution: ITicketSystemResolutionValues;
+  onRetryRouting?(): void;
 }
 
 export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardProps> = ({
   resolution,
+  onRetryRouting,
 }) => {
   if (!resolution.hasEnoughData) {
     return (
@@ -30,70 +38,83 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         <Icon iconName="Info" className={styles.placeholderIcon} />
         <div>
           <strong>Thông tin dịch vụ và điều phối đề xuất</strong>
-          <p>
-            SLA và nhóm xử lý đề xuất sẽ được tự động xác định sau khi chọn Khách hàng, Dự án, Mức độ nghiêm trọng và Loại phiếu.
-          </p>
+          <p>Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu.</p>
         </div>
       </section>
     );
   }
 
   if (resolution.isResolvingSla) {
-    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra mapping SLA Published từ SharePoint...</section>;
+    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra SLA Published từ SharePoint...</section>;
   }
 
   if (resolution.slaResolutionError) {
     return <section className={styles.resolutionCardPlaceholder} role="alert">Lỗi cấu hình SLA: {resolution.slaResolutionError}</section>;
   }
 
+  const recommendation = resolution.routingRecommendation;
+  const suggested = recommendation?.suggestedTeam;
+
   return (
     <section className={styles.resolutionCard} aria-label="Thông tin dịch vụ và điều phối đề xuất">
       <div className={styles.resolutionCardHeader}>
         <Icon iconName="CheckList" className={styles.headerIcon} />
-        <h3>Kết quả Hệ thống Xác định & Điều phối</h3>
+        <h3>Kết quả hệ thống xác định và điều phối</h3>
       </div>
       <div className={styles.resolutionGrid}>
+        <ResolutionItem label="Khách hàng" value={resolution.customerName} />
+        <ResolutionItem label="Dự án" value={resolution.projectName} />
+        <ResolutionItem label="Thiết bị / SN" value={`${resolution.deviceName || "—"}${resolution.serialNumber ? ` (${resolution.serialNumber})` : ""}`} />
+        <ResolutionItem label="SLA áp dụng" value={resolution.slaName || "Chưa xác định"} highlight />
+        <ResolutionItem label="Phản hồi đầu tiên" value={resolution.firstResponseTarget || "Chưa cấu hình"} />
+        <ResolutionItem label="Hoàn tất xử lý" value={resolution.resolutionTarget || "Chưa cấu hình"} />
         <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Khách hàng</span>
-          <strong className={styles.itemValue}>{resolution.customerName || "—"}</strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Dự án</span>
-          <strong className={styles.itemValue}>{resolution.projectName || "—"}</strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Thiết bị / SN</span>
-          <strong className={styles.itemValue}>
-            {resolution.deviceName || "—"}{resolution.serialNumber ? ` (${resolution.serialNumber})` : ""}
-          </strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>SLA áp dụng</span>
-          <strong className={`${styles.itemValue} ${styles.highlightValue}`}>
-            {resolution.slaName || "Chưa xác định"}
-          </strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Phản hồi đầu tiên</span>
-          <strong className={styles.itemValue}>{resolution.firstResponseTarget || "Chưa cấu hình"}</strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Hoàn tất xử lý</span>
-          <strong className={styles.itemValue}>{resolution.resolutionTarget || "Chưa cấu hình"}</strong>
-        </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Nhóm xử lý đề xuất</span>
-          <strong className={`${styles.itemValue} ${styles.teamValue}`}>
-            {resolution.recommendedTeam || "Chưa xác định"}
-          </strong>
+          <span className={styles.itemLabel}>Nhóm hỗ trợ đề xuất</span>
+          {resolution.isResolvingRouting ? (
+            <strong className={styles.itemValue}>Đang tính gợi ý ADM...</strong>
+          ) : (
+            <strong className={`${styles.itemValue} ${styles.teamValue}`}>
+              {resolution.recommendedTeam || "Chưa có gợi ý"}
+            </strong>
+          )}
+          {suggested && (
+            <div style={{ marginTop: 6, fontSize: 12, color: "#616161" }}>
+              Điểm {suggested.totalScore} · Ưu tiên {suggested.highestPriority}
+              {suggested.matchReasons.length > 0 && (
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                  {suggested.matchReasons.map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>Trạng thái dịch vụ</span>
           <strong className={resolution.isProjectActive !== false ? styles.statusActive : styles.statusInactive}>
-            {resolution.isProjectActive !== false ? "Đang hoạt động (Active)" : "Đã ngưng hoạt động (Inactive)"}
+            {resolution.isProjectActive !== false ? "Đang hoạt động (Active)" : "Đã ngừng hoạt động (Inactive)"}
           </strong>
         </div>
       </div>
+
+      <div style={{ marginTop: 12 }}>
+        <InlineAlert type="info" message="Gợi ý sơ bộ — Ticket chưa được phân công." />
+      </div>
+      {recommendation?.conflictReason && (
+        <div style={{ marginTop: 8 }}><InlineAlert type="warning" message={recommendation.conflictReason} /></div>
+      )}
+      {resolution.routingError && (
+        <div style={{ marginTop: 8 }}>
+          <InlineAlert type="warning" message={`Không thể lấy gợi ý ADM: ${resolution.routingError}`} />
+          {onRetryRouting && <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={onRetryRouting} variant="ghost" />}
+        </div>
+      )}
     </section>
   );
 };
+
+const ResolutionItem: React.FC<{ label: string; value?: string; highlight?: boolean }> = ({ label, value, highlight }) => (
+  <div className={styles.resolutionItem}>
+    <span className={styles.itemLabel}>{label}</span>
+    <strong className={`${styles.itemValue} ${highlight ? styles.highlightValue : ""}`}>{value || "—"}</strong>
+  </div>
+);

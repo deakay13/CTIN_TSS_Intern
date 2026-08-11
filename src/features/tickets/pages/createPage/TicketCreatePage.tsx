@@ -5,6 +5,7 @@ import { PageLayout } from "@core/ui/page/PageLayout";
 import { useToast } from "@core/ui/Toast";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import {
   TicketForm,
   type ITicketCustomerOption,
@@ -23,6 +24,7 @@ export interface ITicketCreationDataSource { createTicket(values: ITicketFormVal
 export interface ITicketCreatePageProps {
   dataSource: ITicketCreationDataSource;
   catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   initialValues: ITicketFormValues;
   supportProjects?: readonly ITicketSupportProjectOption[];
   supportCustomers?: readonly ITicketCustomerOption[];
@@ -37,6 +39,7 @@ export interface ITicketCreatePageProps {
 export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   dataSource,
   catalogAdapter,
+  routingAdapter,
   initialValues,
   supportProjects,
   supportCustomers,
@@ -87,6 +90,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
 
       <TicketForm
         catalogAdapter={catalogAdapter}
+        routingAdapter={routingAdapter}
         initialValues={initialValues}
         isSubmitting={isSubmitting}
         onSubmit={submit}

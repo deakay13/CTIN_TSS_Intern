@@ -47,7 +47,9 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.ticketType,
   TICKET_FIELDS.technologyKey,
   TICKET_FIELDS.approvalStatus,
-  TICKET_FIELDS.resolutionSummary,
+  TICKET_FIELDS.rootCause,
+  TICKET_FIELDS.workaround,
+  TICKET_FIELDS.resolution,
   TICKET_FIELDS.closureFormResponseLookupId,
   TICKET_FIELDS.firstResponseAt,
   TICKET_FIELDS.onsiteAt,
@@ -150,7 +152,9 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
     createdByEmail: personEmail(item.Author),
     primaryAssigneeId: personEmail(item[TICKET_FIELDS.primaryAssignee]),
-    resolutionSummary: optionalText(item[TICKET_FIELDS.resolutionSummary]),
+    rootCause: richText(item[TICKET_FIELDS.rootCause]),
+    workaround: richText(item[TICKET_FIELDS.workaround]),
+    resolution: richText(item[TICKET_FIELDS.resolution]),
     closureFormResponseId,
     customerSnapshot: parseSnapshot(item[TICKET_FIELDS.customerSnapshotJson], TICKET_FIELDS.customerSnapshotJson) || {
       id: customerId,
@@ -269,6 +273,12 @@ function requiredText(value: unknown, field: string): string {
 
 function optionalText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function richText(value: unknown): string | undefined {
+  const text = optionalText(value);
+  if (!text) return undefined;
+  return decodeHtmlEntities(stripHtml(text) || "") || undefined;
 }
 
 function requiredNumber(value: unknown, field: string): number {

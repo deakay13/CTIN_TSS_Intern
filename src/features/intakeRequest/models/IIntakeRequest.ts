@@ -31,8 +31,13 @@ export interface IIntakeRequest {
   source: TicketSource; // Đồng bộ alias với sourceType
   sourceMessageId?: string; // ID của tin nhắn gốc (ví dụ Zalo message id)
   suggestedSerial?: string; // Serial thiết bị nghi ngờ
+  suggestedSerialRawId?: number; // Numeric ID for mapping
+  suggestedDeviceId?: number | string; // ID thiết bị gợi ý
+  suggestedDeviceRawId?: number; // Numeric ID for mapping
   suggestedCustomerId?: number | string; // SuggestedCustomerId (Lookup, Indexed)
+  suggestedCustomerRawId?: number; // Numeric ID for mapping
   suggestedProjectId?: number | string; // SuggestedProjectId (Lookup, Indexed)
+  suggestedProjectRawId?: number; // Numeric ID for mapping
   ticketType?: string; // TicketType (Choice, Indexed)
   sourceReferenceUrl?: string; // Link đến bài viết/chat
   contentHash?: string; // ContentHash (Text, Indexed)
@@ -85,6 +90,7 @@ export interface IIntakeUpdatePayload {
   senderPhone?: string;
   suggestedCustomerId?: number | string;
   suggestedProjectId?: number | string;
+  suggestedDeviceId?: number | string;
   subject: string;
   content: string;
   level?: string;
@@ -106,6 +112,7 @@ export interface IQuickIntakePayload {
   senderPhone?: string;
   suggestedCustomerId?: number | string;
   suggestedProjectId?: number | string;
+  suggestedDeviceId?: number | string;
   subject: string;
   content: string;
   level?: string; // Dùng level thay cho severity

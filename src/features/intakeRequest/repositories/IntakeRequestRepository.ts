@@ -55,9 +55,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
           "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
           "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/ProjectName",
+          "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
           "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
         ],
-        expand: ["ConfirmedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedSerial"],
+        expand: ["ConfirmedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial"],
         orderBy: [{ field: "Created", ascending: false }]
       };
       if (filter && filter.id) queryOptions.filter = `Id eq ${filter.id}`;

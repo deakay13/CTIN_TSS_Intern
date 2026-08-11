@@ -56,10 +56,15 @@ describe("TicketResolveForm", () => {
       }));
     });
 
-    const inputs = renderer.root.findAllByType("input");
+    const inputs = renderer.root.findAllByType("textarea");
     await act(async () => {
-      inputs[0].props.onChange({ target: { value: "Đã khắc phục" } });
-      inputs[1].props.onChange({ target: { value: "SOFTWARE_BUG" } });
+      inputs[0].props.onChange({ target: { value: "Lỗi cấu hình" } });
+    });
+    await act(async () => {
+      inputs[1].props.onChange({ target: { value: "Khởi động lại" } });
+    });
+    await act(async () => {
+      inputs[2].props.onChange({ target: { value: "Đã khắc phục" } });
     });
 
     const submit = renderer.root.findAllByType("button").find((button) => button.props.iconName === "CheckMark");
@@ -73,6 +78,10 @@ describe("TicketResolveForm", () => {
       version: 1,
       answers: {},
     });
-    expect(onResolve).toHaveBeenCalledWith(783, "Đã khắc phục", "SOFTWARE_BUG", '"5"', 91);
+    expect(onResolve).toHaveBeenCalledWith(783, {
+      rootCause: "Lỗi cấu hình",
+      workaround: "Khởi động lại",
+      resolution: "Đã khắc phục",
+    }, '"5"', 91);
   });
 });

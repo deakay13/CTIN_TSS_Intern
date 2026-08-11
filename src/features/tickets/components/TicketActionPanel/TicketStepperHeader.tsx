@@ -36,7 +36,7 @@ export const TicketStepperHeader: React.FC<ITicketStepperHeaderProps> = ({
         aria-disabled={!canNavigateToStep2}
       >
         <span className={styles.stepBadge}>2</span>
-        <span className={styles.stepLabel}>2. Phân công chuyên viên</span>
+        <span className={styles.stepLabel}>2. Phân bổ nhân sự</span>
       </div>
     </div>
   );

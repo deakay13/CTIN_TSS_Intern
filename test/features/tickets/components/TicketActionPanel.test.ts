@@ -30,7 +30,7 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { technologies: readonly { key: string }[]; onSubmitTriage(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { technologies: readonly { key: string }[]; onSubmitTriage(values: unknown): Promise<void> | void; onContinueToAssign(): void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
@@ -42,11 +42,10 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () 
           ticketType: "Incident",
           priority: "P2",
           categoryCode: "",
-          selectedTeamCode: "1",
-          routingOverrideReason: "",
           isOverrideSla: false,
           overrideSlaReason: "",
         }),
+        onContinue: props.onContinueToAssign,
       },
     ),
   };
@@ -92,7 +91,7 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
-  it.each([320, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
+  it.each([320, 375, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,
@@ -107,7 +106,7 @@ describe("TicketActionPanel workflow feedback", () => {
     renderer.unmount();
   });
 
-  it("moves from Triage to Assignment after persistence completes", async () => {
+  it("waits for an explicit continue action after Triage persistence completes", async () => {
     const onSubmitTriage: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitTriage"]> = jest.fn(async () => undefined);
     const onSubmitAssignment: NonNullable<React.ComponentProps<typeof TicketActionPanel>["onSubmitAssignment"]> = jest.fn(async () => undefined);
     const renderer = create(React.createElement(TicketActionPanel, {
@@ -124,6 +123,9 @@ describe("TicketActionPanel workflow feedback", () => {
     });
 
     expect(onSubmitTriage).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.currentStep).toBe(1);
+    expect(renderer.root.findAllByProps({ "data-component": "assignment-step" })).toHaveLength(0);
+    act(() => renderer.root.findByProps({ "data-component": "triage-step" }).props.onContinue());
     expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.currentStep).toBe(2);
     expect(renderer.root.findAllByProps({ "data-component": "assignment-step" })).toHaveLength(1);
     renderer.unmount();
@@ -145,7 +147,7 @@ describe("TicketActionPanel workflow feedback", () => {
       await renderer.root.findByProps({ "data-component": "assignment-step" }).props.onSubmit();
     });
 
-    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe("Đã phân công chuyên viên xử lý thành công.");
+    expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe("Đã phân bổ nhân sự xử lý thành công.");
     expect(onClose).not.toHaveBeenCalled();
     renderer.unmount();
   });

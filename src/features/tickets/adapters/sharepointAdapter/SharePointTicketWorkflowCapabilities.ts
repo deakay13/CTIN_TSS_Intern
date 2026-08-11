@@ -17,6 +17,7 @@ const DENIED_CAPABILITIES: Readonly<Record<string, boolean>> = {
   canEscalate: false,
   canWorklog: false,
   canMilestone: false,
+  canUpdateResolutionContent: false,
 };
 
 export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
@@ -60,6 +61,8 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canWait: grants[TICKET_PERMISSION_ACTION_CODES.statusUpdate] && hasCompleteAssignment && ticket.status === "InProgress",
         canResolve: grants[TICKET_PERMISSION_ACTION_CODES.resolve] && ticket.status === "InProgress",
         canWorklog: grants[TICKET_PERMISSION_ACTION_CODES.worklogAdd] && ticket.status === "InProgress",
+        canUpdateResolutionContent: grants[TICKET_PERMISSION_ACTION_CODES.worklogAdd]
+          && (ticket.status === "InProgress" || ticket.status === "Waiting"),
         canMilestone: grants[TICKET_PERMISSION_ACTION_CODES.milestoneRecord] && ticket.status === "InProgress",
         canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
         canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",

@@ -87,8 +87,9 @@ describe("TicketRepository", () => {
         },
       },
       assigneeEmail: "l1@ctin.vn",
-      resolutionSummary: undefined,
-      closureEvidence: undefined,
+      rootCause: undefined,
+      workaround: undefined,
+      resolution: undefined,
     });
   });
 

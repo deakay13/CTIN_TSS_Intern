@@ -455,7 +455,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
   catalog,
   access,
 }) => (
-  <PageLayout title="Thiết bị & Tài sản" description="Danh mục master data thiết bị, serial number và lịch sử bảo hành thay thế.">
+  <PageLayout title="Thiết bị & Tài sản" description="Danh mục thiết bị và tài sản">
     {catalog ? (
       <AssetCatalogManager catalog={catalog} access={access} />
     ) : (

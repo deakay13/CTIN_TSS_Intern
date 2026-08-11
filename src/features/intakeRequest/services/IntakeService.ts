@@ -53,38 +53,30 @@ export default class IntakeService {
   public async getNotificationSummary(): Promise<IIntakeNotificationSummary> {
     const all = await this.queryRepo.getIntakeRequests();
     const newItems = all.filter((item) => item.status === "New");
-    const criticalItems = all.filter((item) => item.level === "Critical" || item.level === "High");
-    
-    const sorted = [...all].sort((a, b) => {
-      const aIsCritical = a.level === "Critical" || a.level === "High";
-      const bIsCritical = b.level === "Critical" || b.level === "High";
-      if (aIsCritical && !bIsCritical) return -1;
-      if (!aIsCritical && bIsCritical) return 1;
-      return 0;
-    });
+    const criticalItems = []; // No longer needed
 
     const alertsSet = new Set<string>();
     const notifsSet = new Set<string>();
 
-    sorted.forEach((item) => {
-      if (item.alerts) {
-        if (item.level === "Critical" || item.level === "High") {
-          item.alerts.forEach((alert) => alertsSet.add(alert));
-        } else {
-          item.alerts.forEach((alert) => notifsSet.add(alert));
+    all.forEach((item) => {
+      // 1. Thông báo cho Intake mới nhận (Chỉ dựa vào Trạng thái New)
+      if (item.status === "New") {
+        alertsSet.add(`[MỚI] Có phiếu Intake mới từ kênh ${item.source}: "${item.subject}". Cần phân loại và xử lý ngay.`);
+      }
+
+      // 2. Thông báo Intake cần bổ sung thông tin
+      if (item.status !== "Rejected" && item.status !== "Duplicate" && item.status !== "Confirmed") {
+        const missing = [];
+        if (!item.suggestedCustomerId) missing.push("Khách hàng");
+        if (!item.suggestedProjectId) missing.push("Dự án");
+        if (!item.suggestedDeviceId) missing.push("Thiết bị");
+        if (!item.suggestedSerial) missing.push("Số Serial");
+        
+        if (missing.length > 0) {
+          notifsSet.add(`[THIẾU THÔNG TIN] Phiếu "${item.subject}" chưa xác định được: ${missing.join(", ")}.`);
         }
       }
     });
-
-    const defaultOperationalNotifs = [
-      "Thông báo: Tổng đài Hotline hỗ trợ 24/7 đang vận hành ổn định.",
-      "Lịch bảo trì: Nâng cấp đường truyền Leased Line Datacenter vào 23:00 hôm nay.",
-      "Quy trình nghiệp vụ: Đã cập nhật biểu mẫu RMA đổi trả thiết bị viễn thông Cisco/Fortinet.",
-      "Tích hợp hệ thống: Kênh MS Teams Bot & Zalo OA đã hoàn tất đồng bộ với bộ phận HTKT.",
-      "Cảnh báo hạ tầng: Nhắc nhở gia hạn chứng thư SSL máy chủ Gateway trước ngày 10/08/2026.",
-    ];
-
-    defaultOperationalNotifs.forEach((n) => notifsSet.add(n));
 
     return {
       totalNew: newItems.length,

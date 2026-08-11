@@ -222,14 +222,14 @@ describe("TicketWorkflowService", () => {
     expect(tickets.updates).toEqual([]);
   });
 
-  it("requires resolution evidence and closure evidence", async () => {
+  it("requires final resolution content", async () => {
     const service = new TicketWorkflowService(
       new FakeTicketRepository(createTicket({ status: "InProgress" })),
       new FakeTicketEventRepository(),
     );
 
     await expect(
-      service.resolve({ ticketId: 5, actor: regionalLeadAccess, resolutionSummary: "" }),
-    ).rejects.toThrow("resolution summary");
+      service.resolve({ ticketId: 5, actor: regionalLeadAccess, resolution: "" }),
+    ).rejects.toThrow("final resolution content");
   });
 });

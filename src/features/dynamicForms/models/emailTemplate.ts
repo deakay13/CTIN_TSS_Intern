@@ -18,8 +18,9 @@ export const EMAIL_VARIABLE_WHITELIST = [
   "SeverityCode",
   "RequesterEmail",
   "AssigneeEmail",
-  "ResolutionSummary",
-  "ClosureEvidence",
+  "RootCause",
+  "Workaround",
+  "Resolution",
   "EscalationLevel",
   "EscalationReason",
 ] as const;
@@ -107,8 +108,9 @@ export const emailVariableValuesFromTicket = (
     severityCode?: string;
     requesterEmail?: string;
     assigneeEmail?: string;
-    resolutionSummary?: string;
-    closureEvidence?: string;
+    rootCause?: string;
+    workaround?: string;
+    resolution?: string;
   },
 ): EmailVariableValues => ({
   TicketNumber: ticket.ticketCode,
@@ -117,8 +119,9 @@ export const emailVariableValuesFromTicket = (
   SeverityCode: ticket.severityCode,
   RequesterEmail: ticket.requesterEmail,
   AssigneeEmail: ticket.assigneeEmail,
-  ResolutionSummary: ticket.resolutionSummary,
-  ClosureEvidence: ticket.closureEvidence,
+  RootCause: ticket.rootCause,
+  Workaround: ticket.workaround,
+  Resolution: ticket.resolution,
   EscalationLevel: undefined,
   EscalationReason: undefined,
 });

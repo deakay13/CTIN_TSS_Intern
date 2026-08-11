@@ -10,14 +10,19 @@ import {
   TicketCatalogAdapter,
   type ITicketUiRuntime,
 } from "@features/tickets/adapters/TicketUiAdapters";
+import { TicketRoutingAdapter } from "@features/tickets/adapters/TicketRoutingAdapter";
 import {
   SharePointTicketAccessGateway,
   SharePointTicketMasterDataGateway,
   SharePointTicketNotificationGateway,
-  SharePointTicketRoutingGateway,
   SharePointTicketSlaGateway,
   SharePointTicketAttachmentGateway,
 } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
+import {
+  SharePointSupportTeamRepository,
+  SharePointTeamScopeRepository,
+} from "@features/supportOrganization/repositories";
+import { RoutingService } from "@features/supportOrganization/services/RoutingService";
 import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
@@ -37,6 +42,7 @@ import { useSharePointAdmRuntime } from "./modules/useSharePointAdmRuntime";
 import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useHybridSlaRuntime } from "./modules/useHybridSlaRuntime";
 import { useSharePointMdmRuntime } from "./modules/useSharePointMdmRuntime";
+import { AdmTicketRoutingGateway } from "./modules/AdmTicketRoutingGateway";
 import type { IHybridTssRuntimeOptions } from "./useHybridTssRuntime";
 
 /**
@@ -74,7 +80,10 @@ export const useSharePointTssRuntime = (
     [context],
   );
   const ticketRoutingGateway = React.useMemo(
-    () => new SharePointTicketRoutingGateway(context),
+    () => new AdmTicketRoutingGateway(new RoutingService(
+      new SharePointTeamScopeRepository(context),
+      new SharePointSupportTeamRepository(context),
+    )),
     [context],
   );
 
@@ -283,6 +292,11 @@ export const useSharePointTssRuntime = (
     [ticketUiRuntime],
   );
 
+  const ticketRoutingAdapter = React.useMemo(
+    () => new TicketRoutingAdapter(ticketRoutingGateway),
+    [ticketRoutingGateway],
+  );
+
   const ticketIntakeDataSource = React.useMemo(
     () =>
       new MockTicketIntakeDataSource(
@@ -325,6 +339,7 @@ export const useSharePointTssRuntime = (
       ticketQueueAdapter,
       ticketDetailAdapter,
       ticketCatalogAdapter,
+      ticketRoutingAdapter,
       ticketAccess: ticketRuntimeAccess,
       ticketAccessLoading,
       ticketAccessError,

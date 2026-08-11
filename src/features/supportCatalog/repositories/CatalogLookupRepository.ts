@@ -262,23 +262,27 @@ export default class CatalogLookupRepository extends ListRepository {
 
   public async getAssetOptions(): Promise<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]> {
     try {
-      const items = await this.getAllItems<any>("TSS_Devices", {
-        select: ["Id", "Title", "DeviceCode", "DeviceName", "SerialNumberNormalized", "ProjectIdId"],
-      });
+      const items = await this.getAllItems<any>("TSS_Devices");
       if (items && items.length > 0) {
         return items.map((item) => {
           const code = item.DeviceCode || item.Title;
           const name = item.DeviceName || item.Title;
           const serial = item.SerialNumberNormalized || "";
+          if (!code && !name) return null;
+          const labelParts = [];
+          if (code) labelParts.push(code);
+          if (name && name !== code) labelParts.push(name);
+          const label = labelParts.join(" - ");
           return {
             value: String(item.Id),
-            label: `${code ? `${code} - ` : ""}${name}${serial ? ` (SN: ${serial})` : ""}`,
+            label,
+            subtitle: serial ? `SN: ${serial}` : undefined,
             code,
             serial,
             name,
-            projectId: item.ProjectIdId,
+            projectId: item.SupportProjectIdId || item.ProjectIdId || item.SupportProjectId || item.ProjectId || item.Project,
           };
-        });
+        }).filter(Boolean) as any[];
       }
     } catch {
       // ignore

@@ -27,6 +27,35 @@ describe("mapSharePointTicket", () => {
     });
   });
 
+  it("round-trips the three canonical rich-text resolution fields without using ResolutionSummary", () => {
+    const ticket = mapSharePointTicket({
+      Id: 40,
+      TicketCode: "TSS-RESOLUTION-40",
+      Subject: "Resolution content",
+      Status: "InProgress",
+      Channel: "Portal",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-11T08:00:00.000Z",
+      RootCause: "<p>Lỗi cấu hình &amp; đồng bộ</p>",
+      Workaround: "<div>Khởi động lại<br/>dịch vụ</div>",
+      Resolution: "<p>Cập nhật cấu hình cuối cùng</p>",
+      ResolutionSummary: "Giá trị cũ không được đọc",
+    });
+
+    expect(ticket).toMatchObject({
+      rootCause: "Lỗi cấu hình & đồng bộ",
+      workaround: "Khởi động lại\ndịch vụ",
+      resolution: "Cập nhật cấu hình cuối cùng",
+    });
+    expect(serializeTicketUpdate({ rootCause: "", workaround: "Tạm", resolution: "Cuối" })).toEqual({
+      RootCause: null,
+      Workaround: "Tạm",
+      Resolution: "Cuối",
+    });
+  });
+
   it("parses persisted snapshots returned from SharePoint rich-text Note columns", () => {
     const ticket = mapSharePointTicket({
       Id: 30,

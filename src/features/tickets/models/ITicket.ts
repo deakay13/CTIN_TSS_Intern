@@ -41,9 +41,10 @@ export interface ITicket {
   sla?: ITicketSla;
   assigneeEmail?: string;
   assignedTeamId?: number;
-  resolutionSummary?: string;
+  rootCause?: string;
+  workaround?: string;
+  resolution?: string;
   closureFormResponseId?: number;
-  closureEvidence?: string;
   waitingReason?: TktWaitingReason;
   approvalStatus?: TktApprovalStatus;
   customerSnapshot?: ITicketCustomerSnapshot;

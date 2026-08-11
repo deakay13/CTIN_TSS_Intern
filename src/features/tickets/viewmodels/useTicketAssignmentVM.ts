@@ -25,10 +25,10 @@ export const useTicketAssignmentVM = ({
   proposedTeamId,
   onSubmitAssignment,
 }: IUseTicketAssignmentVMOptions) => {
-  const initialProposedTeamId = proposedTeamId || ticket.assignedTeamId;
+  const initialProposedTeamId = proposedTeamId;
 
   const [values, setValues] = React.useState<IAssignmentFormValues>(() => ({
-    assignedTeamId: initialProposedTeamId || "",
+    assignedTeamId: ticket.assignedTeamId || initialProposedTeamId || "",
     primaryAssigneeId: ticket.assigneeEmail || "",
     collaboratorIds: [],
     proposedTeamId: initialProposedTeamId,
@@ -39,10 +39,10 @@ export const useTicketAssignmentVM = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   React.useEffect(() => {
-    const effectiveProposed = proposedTeamId || ticket.assignedTeamId;
+    const effectiveProposed = proposedTeamId;
     setValues((prev) => ({
       ...prev,
-      assignedTeamId: prev.assignedTeamId || effectiveProposed || "",
+      assignedTeamId: prev.assignedTeamId || ticket.assignedTeamId || effectiveProposed || "",
       primaryAssigneeId: ticket.assigneeEmail || prev.primaryAssigneeId,
       proposedTeamId: effectiveProposed,
     }));
@@ -100,9 +100,13 @@ export const useTicketAssignmentVM = ({
     const nextErrors: Partial<Record<keyof IAssignmentFormValues, string>> = {};
     if (!values.assignedTeamId) {
       nextErrors.assignedTeamId = "Vui lòng chọn nhóm xử lý.";
+    } else if (!availableTeams.some((team) => String(team.value) === String(values.assignedTeamId))) {
+      nextErrors.assignedTeamId = "Nhóm xử lý không còn hoạt động hoặc không khả dụng.";
     }
     if (!values.primaryAssigneeId) {
       nextErrors.primaryAssigneeId = "Vui lòng chọn người xử lý chính (Primary Assignee).";
+    } else if (!filteredTeamMembers.some((member) => String(member.userId) === String(values.primaryAssigneeId))) {
+      nextErrors.primaryAssigneeId = "Người xử lý chính phải là thành viên đang hoạt động của nhóm đã chọn.";
     }
     if (isTeamChanged && (!values.teamChangeReason || !values.teamChangeReason.trim())) {
       nextErrors.teamChangeReason = "Vui lòng nhập lý do thay đổi nhóm xử lý.";
@@ -114,9 +118,11 @@ export const useTicketAssignmentVM = ({
 
   const isValidToSubmit = React.useMemo(() => {
     if (!values.assignedTeamId || !values.primaryAssigneeId) return false;
+    if (!availableTeams.some((team) => String(team.value) === String(values.assignedTeamId))) return false;
+    if (!filteredTeamMembers.some((member) => String(member.userId) === String(values.primaryAssigneeId))) return false;
     if (isTeamChanged && (!values.teamChangeReason || !values.teamChangeReason.trim())) return false;
     return true;
-  }, [values.assignedTeamId, values.primaryAssigneeId, isTeamChanged, values.teamChangeReason]);
+  }, [availableTeams, filteredTeamMembers, values.assignedTeamId, values.primaryAssigneeId, isTeamChanged, values.teamChangeReason]);
 
   const submitAssignment = async (): Promise<boolean> => {
     if (!validate()) return false;

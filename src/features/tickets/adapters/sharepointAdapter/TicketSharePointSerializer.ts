@@ -21,7 +21,9 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
   if (ticket.technologyKey) payload[TICKET_FIELDS.technologyKey] = normalizeTechnologyKey(ticket.technologyKey);
 
-  if (ticket.resolutionSummary) payload[TICKET_FIELDS.resolutionSummary] = ticket.resolutionSummary;
+  if (ticket.rootCause) payload[TICKET_FIELDS.rootCause] = ticket.rootCause;
+  if (ticket.workaround) payload[TICKET_FIELDS.workaround] = ticket.workaround;
+  if (ticket.resolution) payload[TICKET_FIELDS.resolution] = ticket.resolution;
   if (ticket.closureFormResponseId !== undefined) {
     payload[TICKET_FIELDS.closureFormResponseLookupId] = ticket.closureFormResponseId > 0
       ? ticket.closureFormResponseId
@@ -82,7 +84,9 @@ export function serializeTicketUpdate(
     result[TICKET_FIELDS.assignedTeamLookupId] = changes.assignedTeamId > 0 ? changes.assignedTeamId : null;
   }
   if (primaryAssigneeId !== undefined) result[TICKET_FIELDS.primaryAssigneeId] = primaryAssigneeId;
-  if (changes.resolutionSummary !== undefined) result[TICKET_FIELDS.resolutionSummary] = changes.resolutionSummary || null;
+  if (changes.rootCause !== undefined) result[TICKET_FIELDS.rootCause] = changes.rootCause || null;
+  if (changes.workaround !== undefined) result[TICKET_FIELDS.workaround] = changes.workaround || null;
+  if (changes.resolution !== undefined) result[TICKET_FIELDS.resolution] = changes.resolution || null;
   if (changes.closureFormResponseId !== undefined) {
     result[TICKET_FIELDS.closureFormResponseLookupId] = changes.closureFormResponseId > 0
       ? changes.closureFormResponseId

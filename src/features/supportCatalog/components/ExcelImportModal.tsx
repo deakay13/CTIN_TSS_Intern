@@ -319,7 +319,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
               }}
             />
             <div style={{ fontSize: "15px", fontWeight: 600, color: "#323130", marginBottom: "4px" }}>
-              {isDragging ? "Thả tập tin vào đây để tải lên" : "Bước 1: Chọn hoặc Kéo thả file Excel vào đây"}
+              {isDragging ? "Thả tập tin vào đây để tải lên" : "Chọn hoặc Kéo thả file Excel vào đây"}
             </div>
             <div style={{ fontSize: "13px", color: "#605e5c", marginBottom: "14px" }}>
               Hỗ trợ định dạng .xlsx, .xls (Tối đa 10MB)
@@ -381,7 +381,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <Icon iconName="Info" style={{ color: "#0078d4" }} />
               <span style={{ fontSize: "14px", fontWeight: 600, color: "#0078d4" }}>
-                Bước 2: Xem trước kết quả kiểm tra dữ liệu
+                Xem trước kết quả kiểm tra dữ liệu
               </span>
             </div>
             <div style={{ fontSize: "13px", display: "flex", gap: "16px", flexWrap: "wrap" }}>

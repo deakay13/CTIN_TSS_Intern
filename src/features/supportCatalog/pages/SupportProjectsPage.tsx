@@ -297,7 +297,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   return (
     <PageLayout
       title="Hỗ trợ dự án"
-      description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
+      description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ."
     >
       {/* Summary Cards Grid */}
       <div
@@ -1208,7 +1208,7 @@ const parseExcelDate = (val: any): Date => {
   return (
     <PageLayout
       title="Hỗ trợ dự án"
-      description="Quản lý chi tiết Mã Dự án, Tên Dự án, Khách hàng, Khu vực, Thời hạn Service, SLA áp dụng, Nhóm hỗ trợ và Trạng thái."
+      description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ."
     >
       {/* Summary Cards Grid */}
       <div

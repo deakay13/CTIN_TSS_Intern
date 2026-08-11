@@ -133,7 +133,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       {access.can('intake.create') && (
         <ActionButton
           iconName="Phone"
-          label="Tiếp nhận Hotline / Chat"
+          label="Tiếp nhận trực tiếp"
           variant="full"
           onClick={() => vm.setIsSubmissionOpen(true)}
         />
@@ -144,7 +144,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
   return (
     <PageLayout
       title="Quản lý Tiếp nhận Yêu cầu (Intake Dashboard)"
-      description="Tổng quan tiếp nhận và xử lý yêu cầu HTKT gửi về từ các kênh viễn thông (Email, Hotline, Live Chat, Teams, Zalo...)"
+      description="Tổng quan tiếp nhận và xử lý yêu cầu HTKT gửi về từ các kênh viễn thông"
       actions={actions}
     >
       <IntakeStats

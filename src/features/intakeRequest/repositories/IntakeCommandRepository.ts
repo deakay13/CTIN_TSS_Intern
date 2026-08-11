@@ -37,6 +37,10 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       const serialId = Number(payload.suggestedSerial.trim());
       if (!isNaN(serialId)) payloadToSave.SuggestedSerialId = serialId;
     }
+    if (payload.suggestedDeviceId) {
+      const deviceId = Number(payload.suggestedDeviceId);
+      if (!isNaN(deviceId)) payloadToSave.SuggestedDeviceIdId = deviceId;
+    }
     if (payload.sourceReferenceUrl?.trim()) {
       payloadToSave.SourceReferenceUrl = { Url: payload.sourceReferenceUrl.trim(), Description: "Reference URL" };
     }

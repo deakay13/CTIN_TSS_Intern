@@ -98,6 +98,16 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
           <div className={styles.descriptionText}>{descriptionText}</div>
         </div>
       )}
+      {(ticket.rootCause || ticket.workaround || ticket.resolution) && (
+        <section className={styles.descriptionBlock} aria-labelledby="ticket-resolution-content">
+          <h3 id="ticket-resolution-content">Nội dung xử lý</h3>
+          <dl>
+            <SummaryItem icon="SearchIssue" label="Nguyên nhân gốc" value={ticket.rootCause || "Chưa cập nhật"} />
+            <SummaryItem icon="Repair" label="Giải pháp tạm thời" value={ticket.workaround || "Chưa cập nhật"} />
+            <SummaryItem icon="CompletedSolid" label="Giải pháp cuối cùng" value={ticket.resolution || "Chưa cập nhật"} />
+          </dl>
+        </section>
+      )}
       {ticket.attachments && ticket.attachments.length > 0 && (
         <section aria-labelledby="ticket-attachments" style={{ marginTop: 16 }}>
           <h3 id="ticket-attachments" style={{ margin: "0 0 10px", fontSize: 15 }}>Tài liệu đính kèm</h3>
