@@ -63,11 +63,7 @@ export const TssEmployeeCardList: React.FC<ITssEmployeeCardListProps> = ({
               </div>
             )}
 
-            {emp.departmentName && (
-              <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                Phòng ban: {emp.departmentName}
-              </div>
-            )}
+
 
             {onSelectEmployee && (
               <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>

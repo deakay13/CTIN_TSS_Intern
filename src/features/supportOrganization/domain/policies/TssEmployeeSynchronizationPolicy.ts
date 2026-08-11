@@ -26,11 +26,6 @@ export class TssEmployeeSynchronizationPolicy {
 
       if (!key || !email) {
         sourceSnapshotHasIdentityError = true;
-        issues.push({
-          kind: 'invalid-source',
-          employeeId: source.employeeId || undefined,
-          message: 'Bản ghi HRM thiếu mã nhân viên hoặc email nên không được đồng bộ.',
-        });
         return;
       }
 
@@ -41,7 +36,7 @@ export class TssEmployeeSynchronizationPolicy {
         issues.push({
           kind: 'duplicate-source',
           employeeId: source.employeeId,
-          message: 'Mã nhân viên xuất hiện trùng trong snapshot HRM nên không được đồng bộ.',
+          message: 'Bỏ qua bản ghi HRM: Mã nhân viên xuất hiện trùng lặp nhiều lần trong nguồn dữ liệu.',
         });
         return;
       }
@@ -102,12 +97,7 @@ export class TssEmployeeSynchronizationPolicy {
       });
     });
 
-    if (sourceSnapshotHasIdentityError) {
-      issues.push({
-        kind: 'source-snapshot-unreliable',
-        message: 'Snapshot HRM có lỗi định danh; hệ thống không tự vô hiệu hóa nhân sự vắng mặt trong nguồn.',
-      });
-    } else {
+    if (!sourceSnapshotHasIdentityError) {
       targetByKey.forEach((target, key) => {
         if (!validSourceByKey.has(key)) {
           operations.push({ kind: 'deactivate', target });

@@ -28,6 +28,7 @@ interface IMutableSynchronizationResult {
   skippedCount: number;
   warnings: ITssEmployeeSyncIssue[];
   failures: ITssEmployeeSyncIssue[];
+  infos: ITssEmployeeSyncIssue[];
 }
 
 export class SupportOrganizationService {
@@ -139,6 +140,7 @@ export class SupportOrganizationService {
       skippedCount: 0,
       warnings: [],
       failures: [],
+      infos: [],
     };
 
     plan.issues.forEach((issue) => {
@@ -197,7 +199,20 @@ export class SupportOrganizationService {
     }
 
     if (operation.kind === 'deactivate') {
-      await this.deactivateForSynchronization(operation.target, {}, result, getSafetyData);
+      const wasDeactivated = await this.deactivateForSynchronization(
+        operation.target, 
+        {}, 
+        result, 
+        getSafetyData,
+        'do không có mặt trong danh sách HRM'
+      );
+      if (wasDeactivated) {
+        result.infos.push({
+          kind: 'deactivation-success',
+          employeeId: operation.target.employeeId,
+          message: `Đã vô hiệu hóa ${operation.target.displayName}: Không có mặt trong danh sách HRM.`,
+        });
+      }
       return;
     }
 
@@ -205,13 +220,31 @@ export class SupportOrganizationService {
     const hasSourceUpdate = Object.keys(updates).length > 0;
 
     if (operation.deactivate && operation.target.status !== 'Inactive') {
+      const statusLabels: Record<string, string> = {
+        Active: 'Đang làm việc',
+        Resigned: 'Nghỉ việc',
+        Retired: 'Nghỉ hưu',
+        OnLeave: 'Tạm hoãn hợp đồng / Nghỉ phép',
+        Probation: 'Thử việc'
+      };
+      const vnStatus = statusLabels[operation.source.employmentStatus] || operation.source.employmentStatus || 'Không xác định';
+
       const wasDeactivated = await this.deactivateForSynchronization(
         operation.target,
         updates,
         result,
         getSafetyData,
+        `do trạng thái trên HRM là "${vnStatus}"`
       );
-      if (wasDeactivated && hasSourceUpdate) result.updatedCount += 1;
+      if (wasDeactivated) {
+        if (hasSourceUpdate) result.updatedCount += 1;
+
+        result.infos.push({
+          kind: 'deactivation-success',
+          employeeId: operation.target.employeeId,
+          message: `Đã vô hiệu hóa ${operation.target.displayName}: Trạng thái trên HRM là "${vnStatus}".`,
+        });
+      }
       return;
     }
 
@@ -226,6 +259,7 @@ export class SupportOrganizationService {
     sourceUpdates: Partial<ITssEmployee>,
     result: IMutableSynchronizationResult,
     getSafetyData: () => Promise<[ISupportTeam[], ITeamMember[]]>,
+    deactivationReason: string,
   ): Promise<boolean> {
     if (employee.status === 'Inactive') {
       if (Object.keys(sourceUpdates).length > 0) {
@@ -245,7 +279,7 @@ export class SupportOrganizationService {
       result.warnings.push({
         kind: 'deactivation-blocked',
         employeeId: employee.employeeId,
-        message: safetyCheck.errorMessage || 'Không thể vô hiệu hóa nhân sự do ràng buộc đội hỗ trợ.',
+        message: `Không thể ngừng hoạt động ${employee.displayName} (${deactivationReason}): ${safetyCheck.errorMessage || 'Không thể vô hiệu hóa nhân sự do ràng buộc đội hỗ trợ.'}`,
       });
       return false;
     }

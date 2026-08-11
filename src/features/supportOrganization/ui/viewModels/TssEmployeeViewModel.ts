@@ -227,6 +227,7 @@ export class TssEmployeeViewModel {
     this.synchronizationError = undefined;
     try {
       this.synchronizationResult = await this.service.synchronizeTssEmployees();
+      console.log('[DEBUG_SYNC_RESULT]', JSON.stringify(this.synchronizationResult, null, 2));
       await this.loadEmployees();
     } catch (error) {
       this.synchronizationError = extractSharePointErrorMessage(error);

@@ -94,6 +94,8 @@ const SCOPE_PICKER_COPY: Record<KeyedDataScopeType, { label: string; helperText:
   Customer: { label: "Chọn khách hàng", helperText: "Tìm theo tên hoặc mã khách hàng." },
 };
 
+const ENABLE_MULTIPLE_PRINCIPAL_TYPES = false;
+
 export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   isOpen,
   editingAssignment,
@@ -178,7 +180,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   React.useEffect(() => {
     if (isOpen) {
       if (editingAssignment) {
-        setPrincipalType(editingAssignment.principalType);
+        setPrincipalType(!ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "User" : editingAssignment.principalType);
         setPrincipalKey(editingAssignment.principalKey);
         setSelectedSetKey(
           editingAssignment.permissionSetCode || editingAssignment.permissionSetId
@@ -643,64 +645,68 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           </MessageBar>
         )}
 
-        <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "6px", display: "block" }}>
-          1. Chọn Loại đối tượng được gán quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
-        </Text>
+        {ENABLE_MULTIPLE_PRINCIPAL_TYPES && (
+          <>
+            <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "6px", display: "block" }}>
+              1. Chọn Loại đối tượng được gán quyền <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+            </Text>
 
-        <div className="adm-principal-type-grid">
-          {[
-            { key: "User" as PrincipalType, label: "Cá nhân", icon: "Contact", disabled: false },
-            { key: "M365Group" as PrincipalType, label: "Nhóm M365", icon: "Group", disabled: true },
-            { key: "SupportTeam" as PrincipalType, label: "Đội HTKT", icon: "People", disabled: false },
-          ].map((card) => {
-            const isSelected = principalType === card.key;
-            return (
-              <button
-                key={card.key}
-                type="button"
-                aria-label={card.label}
-                aria-pressed={isSelected}
-                aria-disabled={card.disabled}
-                disabled={card.disabled}
-                onClick={() => {
-                  if (card.disabled) return;
-                  setPrincipalType(card.key);
-                  setPrincipalKey("");
-                  setIsSuggestionsOpen(false);
-                  setFieldErrors({});
-                  setValidationError(null);
-                  setTeamSearchText("");
-                  setIsEditingUser(false);
-                }}
-                style={{
-                  minWidth: 0,
-                  minHeight: "72px",
-                  padding: "12px 8px",
-                  borderRadius: "8px",
-                  border: `1px solid ${isSelected ? "#0078d4" : "#cbd5e1"}`,
-                  backgroundColor: card.disabled ? "#f1f5f9" : isSelected ? "#0078d4" : "#ffffff",
-                  color: card.disabled ? "#94a3b8" : isSelected ? "#ffffff" : "#1e293b",
-                  cursor: card.disabled ? "not-allowed" : "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  boxShadow: card.disabled ? "none" : "0 1px 3px rgba(15, 23, 42, 0.12)",
-                  transition: "all 0.15s ease-in-out",
-                }}
-              >
-                <Icon iconName={card.icon} style={{ color: "inherit", display: "block", fontSize: 22, margin: "0 auto 6px" }} />
-                <span style={{ fontSize: "12px", fontWeight: 600, color: "inherit", whiteSpace: "nowrap" }}>
-                  {card.label}
-                </span>
-                {card.disabled && (
-                  <span className="adm-principal-status-badge">Tạm hoãn</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+            <div className="adm-principal-type-grid">
+              {[
+                { key: "User" as PrincipalType, label: "Cá nhân", icon: "Contact", disabled: false },
+                { key: "M365Group" as PrincipalType, label: "Nhóm M365", icon: "Group", disabled: true },
+                { key: "SupportTeam" as PrincipalType, label: "Đội HTKT", icon: "People", disabled: false },
+              ].map((card) => {
+                const isSelected = principalType === card.key;
+                return (
+                  <button
+                    key={card.key}
+                    type="button"
+                    aria-label={card.label}
+                    aria-pressed={isSelected}
+                    aria-disabled={card.disabled}
+                    disabled={card.disabled}
+                    onClick={() => {
+                      if (card.disabled) return;
+                      setPrincipalType(card.key);
+                      setPrincipalKey("");
+                      setIsSuggestionsOpen(false);
+                      setFieldErrors({});
+                      setValidationError(null);
+                      setTeamSearchText("");
+                      setIsEditingUser(false);
+                    }}
+                    style={{
+                      minWidth: 0,
+                      minHeight: "72px",
+                      padding: "12px 8px",
+                      borderRadius: "8px",
+                      border: `1px solid ${isSelected ? "#0078d4" : "#cbd5e1"}`,
+                      backgroundColor: card.disabled ? "#f1f5f9" : isSelected ? "#0078d4" : "#ffffff",
+                      color: card.disabled ? "#94a3b8" : isSelected ? "#ffffff" : "#1e293b",
+                      cursor: card.disabled ? "not-allowed" : "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      boxShadow: card.disabled ? "none" : "0 1px 3px rgba(15, 23, 42, 0.12)",
+                      transition: "all 0.15s ease-in-out",
+                    }}
+                  >
+                    <Icon iconName={card.icon} style={{ color: "inherit", display: "block", fontSize: 22, margin: "0 auto 6px" }} />
+                    <span style={{ fontSize: "12px", fontWeight: 600, color: "inherit", whiteSpace: "nowrap" }}>
+                      {card.label}
+                    </span>
+                    {card.disabled && (
+                      <span className="adm-principal-status-badge">Tạm hoãn</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         {principalType === "SupportTeam" ? (
           <Stack tokens={{ childrenGap: 8 }}>
@@ -741,7 +747,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
               }}
               onRenderLabel={() => (
                 <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
-                  2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+                  {ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "2" : "1"}. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
                 </Text>
               )}
               styles={{
@@ -814,7 +820,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
         ) : (
           <div style={{ position: "relative" }}>
             <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
-              2. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+              {ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "2" : "1"}. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
             </Text>
 
             {selectedUser && !isEditingUser ? (
@@ -1047,7 +1053,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           placeholder="-- Chọn tập quyền --"
           onRenderLabel={() => (
             <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "4px", display: "block" }}>
-              3. Chọn Tập quyền / Vai trò hệ thống <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+              {ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "3" : "2"}. Chọn Tập quyền / Vai trò hệ thống <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
             </Text>
           )}
           styles={{
@@ -1093,7 +1099,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
         <Stack tokens={{ childrenGap: 8 }}>
           <Text style={{ fontWeight: 600, fontSize: "13px", color: "#1e293b" }}>
-            4. Cấu hình phạm vi dữ liệu <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
+            {ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "4" : "3"}. Cấu hình phạm vi dữ liệu <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
           </Text>
           <Text style={{ fontSize: "12px", color: "#64748b" }}>
             Chọn loại phạm vi truy cập dữ liệu áp dụng cho đối tượng được gán quyền:
