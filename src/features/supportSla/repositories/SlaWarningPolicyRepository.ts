@@ -111,7 +111,7 @@ implements ISlaWarningPolicyRepository {
       id: this.optionalNumber(item.Id) || 0,
       slaDefinitionId: slaDefId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdPercent: this.optionalNumber(item.ThresholdPercent) || 80,
+      thresholdPercent: this.optionalNumber(item.ThresholdPercent) || 30,
       action: this.fromSharePointAction(item.ActionType),
       recipients: [],
       isActive: true,

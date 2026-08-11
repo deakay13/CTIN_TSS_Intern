@@ -198,7 +198,7 @@ describe("SlaNotificationAutomationService", () => {
     expect(replayed.idempotencyKey).toBe(pending.idempotencyKey);
   });
 
-  it("calculates the next indexed scheduler action and requires a pinned business calendar", () => {
+  it("calculates the next indexed scheduler action and skips an unconfigured business calendar", () => {
     const service = new SlaNotificationAutomationService();
     const current = aggregate();
     expect(service.getNextActionAt({
@@ -219,10 +219,10 @@ describe("SlaNotificationAutomationService", () => {
         projection: { ...current.snapshot.projection!, calendarType: "BusinessHours" as const },
       },
     };
-    expect(() => service.getNextActionAt({
+    expect(service.getNextActionAt({
       aggregate: business,
       rules,
       asOf: openedAt,
-    })).toThrow("requires its pinned calendar");
+    })).toBeUndefined();
   });
 });

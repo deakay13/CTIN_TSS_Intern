@@ -10,6 +10,7 @@ import DataTable, {
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
+import { slaSeverityLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../pages/SlaManagementPage.module.scss";
@@ -28,7 +29,7 @@ export const SlaMappingsSection: React.FC<{
     (!mapping.effectiveTo || mapping.effectiveTo > today));
   const projectLabel = React.useCallback((projectId: number): string => {
     const project = vm.projects.find((item) => item.id === projectId);
-    return project ? `${project.code} · ${project.name}` : `Project #${projectId}`;
+    return project ? `${project.code} · ${project.name}` : `Dự án #${projectId}`;
   }, [vm.projects]);
   const filteredMappings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -57,7 +58,7 @@ export const SlaMappingsSection: React.FC<{
       id: "severity",
       title: "Mức độ",
       width: "110px",
-      render: (mapping) => mapping.severity,
+      render: (mapping) => slaSeverityLabel(mapping.severity),
     },
     {
       id: "sla",
@@ -101,7 +102,7 @@ export const SlaMappingsSection: React.FC<{
       align: "center",
       render: (mapping) => vm.canManageCatalog ? (
         <SlaOverflowActions
-          ariaLabel={`Thao tác với mapping ${mapping.projectId}`}
+          ariaLabel={`Thao tác với liên kết ${mapping.projectId}`}
           actions={[{
             key: "edit",
             text: "Chỉnh sửa",
@@ -116,34 +117,34 @@ export const SlaMappingsSection: React.FC<{
   return (
     <>
       <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng mapping", value: vm.mappings.length },
+        { label: "T\u1ed5ng li\u00ean k\u1ebft", value: vm.mappings.length },
         {
           label: "\u0110ang hi\u1ec7u l\u1ef1c",
           value: effectiveMappings.length,
           tone: "success",
         },
         {
-          label: "Mapping m\u1eb7c \u0111\u1ecbnh",
+          label: "Li\u00ean k\u1ebft m\u1eb7c \u0111\u1ecbnh",
           value: vm.mappings.filter((item) => item.isDefault).length,
         },
         {
-          label: "Project \u0111\u01b0\u1ee3c ph\u1ee7",
+          label: "D\u1ef1 \u00e1n \u0111\u01b0\u1ee3c \u00e1p d\u1ee5ng",
           value: new Set(vm.mappings.map((item) => item.projectId)).size,
         },
       ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.catalogFilters}>
-          <select aria-label="Lọc theo severity" value={selectedSeverity} onChange={(event) => setSelectedSeverity(event.target.value)}>
-            <option value="all">Tất cả severity</option>
-            {severities.map((severity) => <option key={severity} value={severity}>{severity}</option>)}
+          <select aria-label="Lọc theo mức độ nghiêm trọng" value={selectedSeverity} onChange={(event) => setSelectedSeverity(event.target.value)}>
+            <option value="all">Tất cả mức độ nghiêm trọng</option>
+            {severities.map((severity) => <option key={severity} value={severity}>{slaSeverityLabel(severity)}</option>)}
           </select>
         </div>
         <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm kiếm Project Mapping" placeholder="Tìm kiếm mapping..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <input className={styles.catalogSearch} aria-label="Tìm kiếm liên kết dự án" placeholder="Tìm kiếm liên kết..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {vm.canManageCatalog && (
             <ActionButton
               iconName="Add"
-              label="Tạo mapping"
+              label="Tạo liên kết"
               onClick={() => {
                 setSeed(undefined);
                 setFormOpen(true);
@@ -156,8 +157,8 @@ export const SlaMappingsSection: React.FC<{
 
       <DataTable
         columns={columns}
-        emptyDescription="Tạo mapping Project + Severity để resolver chọn SLA."
-        emptyTitle="Chưa có Project Mapping"
+        emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
+        emptyTitle="Chưa có liên kết dự án"
         items={mappingPagination.paginatedItems}
       />
       <PaginationControls
@@ -168,7 +169,7 @@ export const SlaMappingsSection: React.FC<{
         pageSizeOptions={[10, 20, 50]}
         totalItems={filteredMappings.length}
         totalPages={mappingPagination.totalPages}
-        unit="mapping"
+        unit="liên kết"
       />
 
       <SlaMappingFlow
@@ -178,7 +179,7 @@ export const SlaMappingsSection: React.FC<{
           if (saved) toast.success(mapping.id > 0
             ? "Cập nhật ánh xạ dự án thành công."
             : "Tạo ánh xạ dự án thành công.");
-          else toast.error(vm.error || "Không thể lưu ánh xạ dự án. Kiểm tra SLA Published, Project và khoảng hiệu lực.");
+          else toast.error(vm.error || "Không thể lưu liên kết dự án. Kiểm tra SLA đã phát hành, dự án và khoảng hiệu lực.");
           return saved;
         }}
         open={formOpen}

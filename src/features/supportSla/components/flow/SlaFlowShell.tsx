@@ -19,6 +19,7 @@ export interface ISlaFlowShellProps {
   flowId: string;
   steps: readonly ISlaFlowStep[];
   currentStep: number;
+  singlePage?: boolean;
   canContinue?: boolean;
   isDirty?: boolean;
   isSubmitting?: boolean;
@@ -32,6 +33,7 @@ export interface ISlaFlowShellProps {
 export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
   open,
   title,
+  flowId,
   steps,
   currentStep,
   canContinue = true,
@@ -42,9 +44,12 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
   onCancel,
   onSubmit,
   children,
+  description,
+  singlePage = false,
 }) => {
   const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false);
-  const lastStep = currentStep === steps.length - 1;
+  const isSinglePage = singlePage || steps.length <= 1;
+  const lastStep = isSinglePage || currentStep === steps.length - 1;
 
   React.useEffect(() => {
     if (!open) setShowDiscardConfirm(false);
@@ -68,7 +73,7 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
         variant="ghost"
       />
       <div className={styles.footerActions}>
-        {currentStep > 0 && (
+        {!isSinglePage && currentStep > 0 && (
           <ActionButton
             disabled={isSubmitting}
             iconName="ChevronLeft"
@@ -77,7 +82,7 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
             variant="ghost"
           />
         )}
-        {!lastStep && (
+        {!isSinglePage && !lastStep && (
           <ActionButton
             disabled={!canContinue || isSubmitting}
             iconName="ChevronRight"
@@ -86,7 +91,7 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
             variant="full"
           />
         )}
-        {lastStep && (
+        {(isSinglePage || lastStep) && (
           <ActionButton
             disabled={!canContinue}
             iconName="Save"
@@ -112,29 +117,42 @@ export const SlaFlowShell: React.FC<ISlaFlowShellProps> = ({
         title={title}
         width="extra-wide"
       >
-        <ol aria-label="Tiến trình" className={styles.stepper}>
-          {steps.map((step, index) => (
-            <li
-              aria-current={index === currentStep ? "step" : undefined}
-              data-active={index === currentStep}
-              data-complete={index < currentStep}
-              key={step.id}
-            >
-              <button
-                disabled={index > currentStep || isSubmitting}
-                type="button"
-                onClick={() => onStepChange(index)}
-              >
-                <span>
-                  {index < currentStep
-                    ? <Icon iconName="CheckMark" aria-hidden="true" />
-                    : index + 1}
-                </span>
-                {step.label}
-              </button>
-            </li>
-          ))}
-        </ol>
+        {isSinglePage ? (
+          <div className={styles.context}>
+            <span>BIỂU MẪU MỘT TRANG</span>
+            <p>{description}</p>
+          </div>
+        ) : (
+          <>
+            <div className={styles.context}>
+              <span>{flowId}</span>
+              <p>{description}</p>
+            </div>
+            <ol aria-label="Tiến trình" className={styles.stepper}>
+              {steps.map((step, index) => (
+                <li
+                  aria-current={index === currentStep ? "step" : undefined}
+                  data-active={index === currentStep}
+                  data-complete={index < currentStep}
+                  key={step.id}
+                >
+                  <button
+                    disabled={index > currentStep || isSubmitting}
+                    type="button"
+                    onClick={() => onStepChange(index)}
+                  >
+                    <span>
+                      {index < currentStep
+                        ? <Icon iconName="CheckMark" aria-hidden="true" />
+                        : index + 1}
+                    </span>
+                    {step.label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
 
         <div className={styles.body}>{children}</div>
       </SidePanel>

@@ -64,6 +64,27 @@ describe("ProjectSlaMappingRepository", () => {
     ]);
   });
 
+  it("keeps a legacy mapping effective from its Created date when dates are blank", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 7,
+      ProjectId: { Id: 8 },
+      SeverityId: { Id: 3, Level: "High" },
+      SlaDefinitionId: { Id: 21 },
+      Created: "2026-07-30T00:00:00Z",
+      EffectiveFrom: undefined,
+      EffectiveTo: undefined,
+    }]);
+
+    await expect(repository.getAll()).resolves.toEqual([
+      expect.objectContaining({
+        id: 7,
+        effectiveFrom: "2026-07-30",
+        effectiveTo: undefined,
+      }),
+    ]);
+  });
+
   it("resolves severity before adding a mapping", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });

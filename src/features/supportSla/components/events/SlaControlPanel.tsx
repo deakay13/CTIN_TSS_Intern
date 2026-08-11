@@ -76,14 +76,14 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const requestPause = async (): Promise<void> => {
     if (isResolved) return;
     const detail = `${pauseReason}${expectedResumeAt
-      ? ` · Expected resume: ${expectedResumeAt}`
+      ? ` · Dự kiến tiếp tục: ${expectedResumeAt}`
       : ""}`;
     if (await vm.requestPause(detail, waitingStatus)) {
-      toast.success("Đã gửi yêu cầu pause SLA.");
+      toast.success("Đã gửi yêu cầu tạm dừng SLA.");
       onPauseReasonChange("");
       onExpectedResumeAtChange("");
     } else {
-      toast.error(vm.error || "Không thể gửi yêu cầu pause.");
+      toast.error(vm.error || "Không thể gửi yêu cầu tạm dừng.");
     }
   };
 
@@ -99,13 +99,13 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
       if (success) {
         toast.success(
           decision === "resume"
-            ? "Đã resume và cộng bù deadline SLA."
-            : "Đã cập nhật yêu cầu pause.",
+            ? "Đã tiếp tục và cộng bù thời hạn SLA."
+            : "Đã cập nhật yêu cầu tạm dừng.",
         );
         setDecision(undefined);
         setDecisionNote("");
       } else {
-        toast.error(vm.error || "Không thể cập nhật pause workflow.");
+        toast.error(vm.error || "Không thể cập nhật quy trình tạm dừng.");
       }
     } finally {
       setIsDeciding(false);
@@ -114,18 +114,18 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
 
   const recalculate = async (): Promise<void> => {
     if (isResolved || pause) {
-      toast.error("Không thể tính lại SLA khi yêu cầu pause đang chờ hoặc SLA đang tạm dừng.");
+      toast.error("Không thể tính lại SLA khi yêu cầu tạm dừng đang chờ hoặc SLA đang tạm dừng.");
       return;
     }
     setIsSubmitting(true);
     try {
       if (await vm.recalculateSla(recalculationReason)) {
-        toast.success("Recalculate SLA thành công; audit đã được ghi.");
+        toast.success("Tính lại SLA thành công; nhật ký đã được ghi.");
         setRecalculationReason("");
         onShowRecalculationChange(false);
         setRecalculationStep(0);
       } else {
-        toast.error(vm.error || "Không thể recalculate SLA.");
+        toast.error(vm.error || "Không thể tính lại SLA.");
       }
     } finally {
       setIsSubmitting(false);
@@ -134,20 +134,20 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
 
   const decisionCopy = decision === "approve"
     ? {
-      title: "Phê duyệt pause?",
-      message: "Timer SLA sẽ dừng sau khi được phê duyệt; Pause không tạo SlaStatus mới.",
+      title: "Phê duyệt tạm dừng?",
+      message: "Bộ đếm thời gian SLA sẽ dừng sau khi được phê duyệt; thao tác tạm dừng không tạo trạng thái SLA mới.",
       label: "Phê duyệt",
     }
     : decision === "reject"
       ? {
-        title: "Từ chối pause?",
-        message: "Yêu cầu pause sẽ bị từ chối và SLA tiếp tục chạy.",
+        title: "Từ chối tạm dừng?",
+        message: "Yêu cầu tạm dừng sẽ bị từ chối và SLA tiếp tục chạy.",
         label: "Từ chối",
       }
       : {
-        title: "Resume SLA?",
-        message: "Deadline sẽ được cộng bù theo thời gian pause và calendar snapshot.",
-        label: "Resume",
+        title: "Tiếp tục SLA?",
+        message: "Thời hạn sẽ được cộng bù theo thời gian tạm dừng và bản chụp lịch tính SLA.",
+        label: "Tiếp tục",
       };
 
   return (
@@ -211,7 +211,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         <div className={styles.slaControlBody}>
           {isResolved && (
             <div className={styles.pauseSummary}>
-              Ticket đã hoàn tất; SLA Event chỉ còn ở chế độ xem lịch sử.
+              Phiếu yêu cầu đã hoàn tất; sự kiện SLA chỉ còn ở chế độ xem lịch sử.
             </div>
           )}
           {!pause && (
@@ -256,7 +256,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           )}
           {pause && (
             <div className={styles.pauseSummary} role="status">
-              <strong>Ticket đang có một yêu cầu tạm dừng SLA. Xem phần xử lý yêu cầu bên dưới.</strong>
+              <strong>Phiếu yêu cầu đang có một yêu cầu tạm dừng SLA. Xem phần xử lý yêu cầu bên dưới.</strong>
             </div>
           )}
         </div>
@@ -350,7 +350,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         canContinue={recalculationStep < 2 ||
           !!recalculationReason.trim()}
         currentStep={recalculationStep}
-        description="BR-09: bắt buộc permission, reason, confirm và audit before/after."
+        description="BR-09: bắt buộc kiểm tra quyền, lý do, xác nhận và ghi nhận giá trị trước/sau."
         flowId="SLA-RECALC"
         isDirty={!!recalculationReason}
         isSubmitting={isSubmitting}
@@ -360,17 +360,17 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         open={showRecalculation}
         steps={[
           { id: "current", label: "Hiện tại" },
-          { id: "candidate", label: "Policy mới" },
+          { id: "candidate", label: "Chính sách mới" },
           { id: "confirm", label: "Xác nhận" },
         ]}
-        submitLabel="Xác nhận & ghi audit"
-        title="Tính lại SLA cho Ticket"
+        submitLabel="Xác nhận và ghi nhật ký"
+        title="Tính lại SLA cho phiếu yêu cầu"
       >
         {recalculationStep === 0 && (
           <SlaReviewGrid items={[
-            { label: "Ticket", value: vm.ticketSlaReadModel.ticketCode },
+            { label: "Phiếu yêu cầu", value: vm.ticketSlaReadModel.ticketCode },
             {
-              label: "Policy hiện tại",
+              label: "Chính sách hiện tại",
               value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyRevisionLabel || vm.ticketSlaReadModel.policyVersion || "—"}`,
             },
             {
@@ -378,28 +378,28 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               value: slaStateLabel(vm.ticketSlaReadModel.state),
             },
             {
-              label: "Calendar",
+              label: "Lịch tính SLA",
               value: `${vm.ticketSlaReadModel.calendarName || "—"} · ${vm.ticketSlaReadModel.timeZone || "—"}`,
             },
           ]} />
         )}
         {recalculationStep === 1 && (
           <div className={styles.previewCard}>
-            <small>Resolver preview</small>
+            <small>Xem trước kết quả lựa chọn chính sách</small>
             <strong>
               {vm.preview(
                 vm.ticketSla.snapshot.projectId,
                 vm.ticketSla.snapshot.severity,
-              ).policy?.code || "SLA Not Configured"}
+              ).policy?.code || "SLA chưa được cấu hình"}
             </strong>
             <span>
-              Resolver dùng catalog mới nhất từ adapter khi xác nhận.
+              Hệ thống dùng danh mục mới nhất khi xác nhận.
             </span>
           </div>
         )}
         {recalculationStep === 2 && (
           <CustomTextField
-            label="Lý do recalculation"
+            label="Lý do tính lại SLA"
             multiline
             required
             rows={5}

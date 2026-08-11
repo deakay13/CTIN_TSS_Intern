@@ -30,9 +30,12 @@ implements IBusinessCalendarRepository {
 
   public async save(calendar: IBusinessCalendar): Promise<IBusinessCalendar> {
     new SlaResolverService().validateCalendar(calendar);
+    const status = calendar.status || (calendar.isActive ? "Published" : "Draft");
     const saved = this.clone({
       ...calendar,
       id: calendar.id > 0 ? calendar.id : this.nextId++,
+      status,
+      isActive: status === "Published",
     });
     this.records.set(saved.id, saved);
     return this.clone(saved);

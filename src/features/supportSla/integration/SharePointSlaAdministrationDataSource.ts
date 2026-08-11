@@ -164,7 +164,11 @@ implements ISlaAdministrationDataSource {
         source,
         schemaIssue: missingFieldMatch
           ? {
-            list: source === "ticketWorkspace" ? "TSS_TicketSLA" : undefined,
+            list: source === "ticketWorkspace"
+              ? "TSS_TicketSLA"
+              : source === "calendars"
+                ? "TSS_BusinessCalendarPeriods"
+                : undefined,
             field: missingFieldMatch[1],
             action: "Verify the SharePoint internal field name and list before retrying.",
           }

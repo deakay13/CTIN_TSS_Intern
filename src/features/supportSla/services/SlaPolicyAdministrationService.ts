@@ -24,7 +24,7 @@ export default class SlaPolicyAdministrationService {
     validateSlaEffectivePeriod(input.effectiveFrom, input.effectiveTo);
     if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Độ ưu tiên phải là số nguyên dương.");
     TARGET_FIELDS.forEach((field) => { const value = input[field]; if (field === "responseMinutes" || value !== undefined) this.ensurePositive(value as number, field); });
-    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo giờ làm việc cần một lịch làm việc đang hoạt động.");
+    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo lịch tính SLA cần một lịch tính SLA đang hoạt động.");
   }
 
   public async execute(

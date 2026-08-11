@@ -8,17 +8,23 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import type {
+  BusinessCalendarStatus,
   IBusinessCalendar,
   IBusinessCalendarHoliday,
   IBusinessCalendarRepository,
-  IBusinessWorkingPeriod,
 } from "../models/IBusinessCalendar";
 import SlaResolverService from "../services/SlaResolverService";
+import BusinessCalendarPeriodRepository, {
+  type IBusinessCalendarPeriodRecord,
+} from "./BusinessCalendarPeriodRepository";
 
 interface ICalendarItem {
   Id?: number;
   Title?: string;
+  CalendarCode?: string;
+  CalendarName?: string;
   TimeZoneId?: string;
+  Status?: unknown;
 }
 
 interface ICalendarLookup {
@@ -31,45 +37,60 @@ interface ICalendarDayItem {
   CalendarId?: ICalendarLookup;
   Date?: string;
   DayType?: "Holiday" | "SpecialWorkday";
+  CalendarDateKey?: string;
 }
-
-const DEFAULT_WORKING_PERIODS: readonly IBusinessWorkingPeriod[] = [
-  { weekday: "Monday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
-  { weekday: "Tuesday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
-  { weekday: "Wednesday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
-  { weekday: "Thursday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
-  { weekday: "Friday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
-];
 
 const dateKey = (value: string): string => value.slice(0, 10);
 
-/** Phase 03 SharePoint adapter for the verified calendar list baseline. */
+const choiceText = (value: unknown): string => {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value.map(choiceText).find((item) => !!item) || "";
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return choiceText(
+      record.Value ??
+      record.value ??
+      record.Label ??
+      record.label ??
+      record.Title ??
+      record.results,
+    );
+  }
+  return "";
+};
+
+/** SharePoint adapter for SLA Business Calendars and their child rows. */
 export default class BusinessCalendarRepository
   extends ListRepository
   implements IBusinessCalendarRepository {
+  private readonly periodRepository: BusinessCalendarPeriodRepository;
+
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
+    this.periodRepository = new BusinessCalendarPeriodRepository(context);
   }
 
   public async getAll(): Promise<readonly IBusinessCalendar[]> {
-    const [items, days] = await Promise.all([
+    const [items, days, periods] = await Promise.all([
       this.getAllItems<ICalendarItem>(this.listTitle(), {
-        select: ["Id", "Title", "TimeZoneId"],
-        orderBy: [{ field: "Title" }],
-        top: 200,
+        select: ["Id", "Title", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
+        orderBy: [{ field: "CalendarCode" }],
+        top: 500,
       }),
       this.getCalendarDays(),
+      this.periodRepository.getAllRecords(),
     ]);
     return items.reduce<IBusinessCalendar[]>((calendars, item) => {
       try {
-        calendars.push(this.map(item, days));
+        calendars.push(this.map(item, days, periods));
       } catch (caught) {
-        // An item without its SharePoint identity cannot be edited safely.
-        // Keep the remaining SLA catalog available instead of failing load.
+        // Keep other SLA definitions available while exposing valid rows for repair.
         console.warn("Ignoring invalid Business Calendar item.", {
           id: item.Id,
           title: item.Title,
-          timeZoneId: item.TimeZoneId,
+          calendarCode: item.CalendarCode,
           error: caught,
         });
       }
@@ -79,64 +100,89 @@ export default class BusinessCalendarRepository
 
   public async getById(id: number): Promise<IBusinessCalendar | undefined> {
     this.ensurePositiveId(id);
-    const [item, days] = await Promise.all([
+    const [item, days, periods] = await Promise.all([
       this.getItemById<ICalendarItem>(this.listTitle(), id, {
-        select: ["Id", "Title", "TimeZoneId"],
+        select: ["Id", "Title", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
       }),
       this.getCalendarDays(id),
+      this.periodRepository.getAllRecords(id),
     ]);
-    return item ? this.map(item, days) : undefined;
+    return item ? this.map(item, days, periods) : undefined;
   }
 
   public async save(calendar: IBusinessCalendar): Promise<IBusinessCalendar> {
-    new SlaResolverService().validateCalendar(calendar);
-    const values = {
-      Title: calendar.code,
-      TimeZoneId: calendar.timeZone,
+    const status = this.resolveStatus(calendar);
+    const candidate: IBusinessCalendar = {
+      ...calendar,
+      code: calendar.code.trim().toUpperCase(),
+      name: calendar.name.trim(),
+      timeZone: calendar.timeZone.trim(),
+      status,
+      isActive: status === "Published",
     };
-    if (calendar.id > 0) {
-      await this.updateItem(this.listTitle(), calendar.id, values);
-      await this.syncCalendarDays(calendar.id, calendar.holidays, calendar.specialWorkdays || []);
-      return this.cloneCalendar(calendar);
-    }
-    const created = await this.addItem<{ Id?: number }>(this.listTitle(), values);
-    if (!created.Id) throw new Error("SharePoint did not return the created business calendar ID.");
-    await this.syncCalendarDays(created.Id, calendar.holidays, calendar.specialWorkdays || []);
-    return this.cloneCalendar({ ...calendar, id: created.Id });
+    new SlaResolverService().validateCalendar(candidate);
+    const values = {
+      // Title is retained only because SharePoint commonly requires it. It is
+      // never read as the business code by this adapter.
+      Title: candidate.name,
+      CalendarCode: candidate.code,
+      CalendarName: candidate.name,
+      TimeZoneId: candidate.timeZone,
+      Status: candidate.status,
+    };
+    const id = candidate.id > 0
+      ? candidate.id
+      : (await this.addItem<{ Id?: number }>(this.listTitle(), values)).Id;
+    if (!id) throw new Error("SharePoint did not return the created business calendar ID.");
+    if (candidate.id > 0) await this.updateItem(this.listTitle(), id, values);
+    await Promise.all([
+      this.syncCalendarDays(id, candidate.holidays, candidate.specialWorkdays || []),
+      this.periodRepository.sync(id, candidate.workingPeriods),
+    ]);
+    return this.cloneCalendar({ ...candidate, id });
   }
 
   private map(
     item: ICalendarItem,
     days: readonly ICalendarDayItem[],
+    periods: readonly IBusinessCalendarPeriodRecord[],
   ): IBusinessCalendar {
-    if (!item.Id || !item.Title?.trim()) {
-      throw new Error("Business calendar item is missing Id or Title.");
-    }
+    if (!item.Id) throw new Error("Business calendar item is missing Id.");
+    const code = item.CalendarCode?.trim() || "";
+    // Title is a display fallback for legacy/incomplete rows only. It is never
+    // copied into code because CalendarCode is the business key.
+    const name = item.CalendarName?.trim() || item.Title?.trim() || "";
     const timeZone = item.TimeZoneId?.trim() || "";
+    const status = this.parseStatus(item.Status);
+    if (!code || !item.CalendarName?.trim() || !timeZone) {
+      console.warn("Business calendar is incomplete and needs repair.", {
+        id: item.Id,
+        code,
+        name,
+        timeZone,
+        status,
+      });
+    }
     return {
       id: item.Id,
-      code: item.Title,
-      name: item.Title,
+      code,
+      name,
       timeZone,
-      workingPeriods: DEFAULT_WORKING_PERIODS.map((period) => ({ ...period })),
+      workingPeriods: periods
+        .filter((period) => period.calendarId === item.Id)
+        .map((period) => ({ ...period })),
       holidays: days
-        .filter((day) =>
-          day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
+        .filter((day) => day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
         .map((day) => this.mapHoliday(day)),
       specialWorkdays: days
-        .filter((day) =>
-          day.DayType === "SpecialWorkday" && day.CalendarId?.Id === item.Id)
+        .filter((day) => day.DayType === "SpecialWorkday" && day.CalendarId?.Id === item.Id)
         .map((day) => this.mapHoliday(day)),
-      // A missing timezone is a recoverable SharePoint data issue. Show this
-      // calendar in its own section for edit, but never expose it as an SLA
-      // Definition lookup option until the owner completes TimeZoneId.
-      isActive: !!timeZone,
+      status,
+      isActive: status === "Published",
     };
   }
 
-  private async getCalendarDays(
-    calendarId?: number,
-  ): Promise<readonly ICalendarDayItem[]> {
+  private async getCalendarDays(calendarId?: number): Promise<readonly ICalendarDayItem[]> {
     const lookupField = "CalendarId";
     return this.getAllItems<ICalendarDayItem>(this.calendarDaysListTitle(), {
       select: [
@@ -145,11 +191,12 @@ export default class BusinessCalendarRepository
         `${lookupField}/Id`,
         "Date",
         "DayType",
+        "CalendarDateKey",
       ],
       expand: [lookupField],
       filter: calendarId ? `${lookupField}Id eq ${calendarId}` : undefined,
       orderBy: [{ field: "Date" }],
-      top: 500,
+      top: 1000,
     });
   }
 
@@ -179,13 +226,14 @@ export default class BusinessCalendarRepository
         if (day.Id) await this.deleteItem(this.calendarDaysListTitle(), day.Id);
         return;
       }
-      desired.delete(date);
+      desired.delete(dateKey(date));
       if (day.Id) {
         await this.updateItem(this.calendarDaysListTitle(), day.Id, {
           Title: requested.holiday.name,
           CalendarIdId: calendarId,
-          Date: requested.holiday.date,
+          Date: dateKey(requested.holiday.date),
           DayType: requested.dayType,
+          CalendarDateKey: `${calendarId}|${dateKey(requested.holiday.date)}`,
         });
       }
     }));
@@ -194,18 +242,16 @@ export default class BusinessCalendarRepository
       this.addItem(this.calendarDaysListTitle(), {
         Title: holiday.name,
         CalendarIdId: calendarId,
-        Date: holiday.date,
+        Date: dateKey(holiday.date),
         DayType: dayType,
+        CalendarDateKey: `${calendarId}|${dateKey(holiday.date)}`,
       })));
   }
 
   private mapHoliday(day: ICalendarDayItem): IBusinessCalendarHoliday {
     const date = this.dateOnly(day.Date);
     if (!date) throw new Error("Business calendar holiday is missing Date.");
-    return {
-      date,
-      name: day.Title?.trim() || date,
-    };
+    return { date, name: day.Title?.trim() || date };
   }
 
   private dateOnly(value: string | undefined): string {
@@ -219,6 +265,25 @@ export default class BusinessCalendarRepository
       holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
       specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
     };
+  }
+
+  private resolveStatus(calendar: IBusinessCalendar): BusinessCalendarStatus {
+    return calendar.status || (calendar.isActive ? "Published" : "Draft");
+  }
+
+  private parseStatus(value: unknown): BusinessCalendarStatus {
+    const text = choiceText(value);
+    if (!text) return "Draft";
+    switch (text.toLowerCase()) {
+      case "draft":
+        return "Draft";
+      case "published":
+        return "Published";
+      case "archived":
+        return "Archived";
+      default:
+        throw new Error(`Business calendar has invalid Status '${text}'.`);
+    }
   }
 
   private ensurePositiveId(id: number): void {
@@ -236,9 +301,7 @@ export default class BusinessCalendarRepository
 
   private calendarDaysListTitle(): string {
     if (!ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE) {
-      throw new Error(
-        "TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE is not configured.",
-      );
+      throw new Error("TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE is not configured.");
     }
     return ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE;
   }

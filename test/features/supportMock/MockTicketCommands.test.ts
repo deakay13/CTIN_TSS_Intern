@@ -21,6 +21,7 @@ const businessCalendar: IBusinessCalendar = {
     { weekday: "Friday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
   ],
   holidays: [],
+  status: "Published",
   isActive: true,
 };
 

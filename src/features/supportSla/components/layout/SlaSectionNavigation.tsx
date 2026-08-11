@@ -24,8 +24,8 @@ export const SLA_SECTION_META: Record<
     description: "Liên kết dự án và mức độ sự cố tới SLA đã phát hành.",
   },
   calendars: {
-    label: "Lịch làm việc",
-    description: "Thiết lập múi giờ, giờ làm việc và ngày nghỉ.",
+    label: "Lịch tính SLA",
+    description: "Thiết lập múi giờ, khung giờ tính SLA và ngày nghỉ.",
   },
   warnings: {
     label: "Chính sách cảnh báo",

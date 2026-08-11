@@ -12,7 +12,7 @@ import type {
   TicketSlaLifecycleState,
 } from "../../models/ITicketSlaLifecycle";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaEventTypeLabel, slaStateLabel } from "../SlaUiLabels";
+import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -30,11 +30,11 @@ const SLA_EVENT_PAGE_META: Readonly<Record<SlaEventPage, {
 }>> = {
   controls: {
     title: "\u0110i\u1ec1u khi\u1ec3n SLA",
-    description: "Th\u1ef1c hi\u1ec7n pause, response, resolve v\u00e0 recalculation theo quy\u1ec1n.",
+    description: "Th\u1ef1c hi\u1ec7n t\u1ea1m d\u1eebng, ghi nh\u1eadn ph\u1ea3n h\u1ed3i, ho\u00e0n t\u1ea5t v\u00e0 t\u00ednh l\u1ea1i SLA theo quy\u1ec1n.",
   },
   history: {
     title: "L\u1ecbch s\u1eed s\u1ef1 ki\u1ec7n",
-    description: "Tra c\u1ee9u audit event theo tr\u1ea1ng th\u00e1i, lo\u1ea1i event v\u00e0 th\u1eddi gian.",
+    description: "Tra c\u1ee9u nh\u1eadt k\u00fd s\u1ef1 ki\u1ec7n theo tr\u1ea1ng th\u00e1i, lo\u1ea1i s\u1ef1 ki\u1ec7n v\u00e0 th\u1eddi gian.",
   },
 };
 
@@ -129,30 +129,30 @@ export const SlaEventsSection: React.FC<{
     successMessage: string,
   ): Promise<void> => {
     if (await command()) toast.success(successMessage);
-    else toast.error(vm.error || "Không thể cập nhật Ticket SLA.");
+    else toast.error(vm.error || "Không thể cập nhật SLA của phiếu yêu cầu.");
   };
 
   const requestPause = async (): Promise<void> => {
     const detail = `${pauseReason}${expectedResumeAt
-      ? ` \u00b7 Expected resume: ${expectedResumeAt}`
+      ? ` \u00b7 D\u1ef1 ki\u1ebfn ti\u1ebfp t\u1ee5c: ${expectedResumeAt}`
       : ""}`;
     if (await vm.requestPause(detail, waitingStatus)) {
-      toast.success("\u0110\u00e3 g\u1eedi y\u00eau c\u1ea7u pause SLA.");
+      toast.success("\u0110\u00e3 g\u1eedi y\u00eau c\u1ea7u t\u1ea1m d\u1eebng SLA.");
       setPauseReason("");
       setExpectedResumeAt("");
     } else {
-      toast.error(vm.error || "Kh\u00f4ng th\u1ec3 g\u1eedi y\u00eau c\u1ea7u pause.");
+      toast.error(vm.error || "Kh\u00f4ng th\u1ec3 g\u1eedi y\u00eau c\u1ea7u t\u1ea1m d\u1eebng.");
     }
   };
 
   return (
     <>
-      <section className={styles.eventPage} aria-label="SLA Events">
+      <section className={styles.eventPage} aria-label="Sự kiện SLA">
         <header className={styles.eventPageHeader}>
           <div>
-            <span className={styles.eyebrow}>SLA EVENT VIEW</span>
-            <h3>SLA Events</h3>
-            <p>Thông tin ticket, điều khiển SLA và lịch sử sự kiện.</p>
+            <span className={styles.eyebrow}>THEO DÕI SLA</span>
+            <h3>Sự kiện SLA</h3>
+            <p>Thông tin phiếu yêu cầu, điều khiển SLA và lịch sử sự kiện.</p>
           </div>
           <div className={styles.eventPageSelector}>
             {activePage ? (
@@ -201,7 +201,7 @@ export const SlaEventsSection: React.FC<{
               <div className={styles.catalogActions}>
                 <SearchBox
                   className={styles.eventSearch}
-                  placeholder="Tìm ticket, actor, chi tiết..."
+                  placeholder="Tìm phiếu yêu cầu, người thực hiện, chi tiết..."
                   value={keyword}
                   onChange={setKeyword}
                 />
@@ -209,10 +209,10 @@ export const SlaEventsSection: React.FC<{
             </div>
             <div className={styles.ticketTableWrap}>
               <table className={styles.ticketTable}>
-                <caption>Thông tin ticket và SLA</caption>
+                <caption>Thông tin phiếu yêu cầu và SLA</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Ticket</th>
+                    <th scope="col">Phiếu yêu cầu</th>
                     <th scope="col">Dự án</th>
                     <th scope="col">Mức độ</th>
                     <th scope="col">Bản chụp SLA</th>
@@ -228,7 +228,7 @@ export const SlaEventsSection: React.FC<{
                     <tr key={aggregate.snapshot.ticketId}>
                       <td><strong>{readModel.ticketCode}</strong></td>
                       <td>{aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—"}</td>
-                      <td>{aggregate.snapshot.severity}</td>
+                      <td>{slaSeverityLabel(aggregate.snapshot.severity)}</td>
                       <td>
                         {readModel.policyCode || "Chưa cấu hình"}
                       </td>
@@ -273,7 +273,7 @@ export const SlaEventsSection: React.FC<{
                   ))}
                   {!ticketItems.length && (
                     <tr>
-                      <td colSpan={9}>Không có Ticket SLA phù hợp.</td>
+                      <td colSpan={9}>Không có phiếu yêu cầu SLA phù hợp.</td>
                     </tr>
                   )}
                 </tbody>
@@ -287,7 +287,7 @@ export const SlaEventsSection: React.FC<{
               pageSizeOptions={[10, 20, 50]}
               totalItems={ticketItems.length}
               totalPages={ticketPagination.totalPages}
-              unit="ticket"
+              unit="phiếu yêu cầu"
             />
           </section>
 
@@ -296,7 +296,7 @@ export const SlaEventsSection: React.FC<{
                 <div className={styles.slaEventPanelFooter}>
                   <ActionButton iconName="Cancel" label="Đóng" onClick={() => setActivePage(undefined)} variant="ghost" />
                   <div className={styles.slaEventPanelFooterActions}>
-                    <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy SLA monitor" onClick={() => runTicketCommand(vm.monitorTicket, "SLA monitor đã cập nhật trạng thái.")} variant="ghost" />
+                    <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy giám sát SLA" onClick={() => runTicketCommand(vm.monitorTicket, "Giám sát SLA đã cập nhật trạng thái.")} variant="ghost" />
                     {vm.canRecalculateSla && (
                       <ActionButton
                         disabled={isResolved || !!vm.ticketSla.snapshot.activePause}
@@ -307,7 +307,7 @@ export const SlaEventsSection: React.FC<{
                       />
                     )}
                     <ActionButton disabled={!vm.canOperateSla || isResolved || !!vm.ticketSla.snapshot.actuals.firstResponseAt} iconName="CheckMark" label={vm.ticketSla.snapshot.actuals.firstResponseAt ? "Đã ghi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên"} onClick={() => runTicketCommand(vm.recordFirstResponse, "Đã ghi phản hồi đầu tiên.")} variant="ghost" />
-                    <ActionButton disabled={!vm.canOperateSla || !!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Ticket đã hoàn tất" : "Hoàn tất Ticket"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi mốc hoàn tất Ticket.")} variant="full" />
+                    <ActionButton disabled={!vm.canOperateSla || !!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Phiếu yêu cầu đã hoàn tất" : "Hoàn tất phiếu yêu cầu"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi mốc hoàn tất phiếu yêu cầu.")} variant="full" />
                   </div>
                 </div>
               )}
@@ -340,12 +340,12 @@ export const SlaEventsSection: React.FC<{
               title="Lịch sử sự kiện SLA"
               width="extra-wide"
             >
-                                <section className={styles.filterPanel} aria-label={"B\u1ed9 l\u1ecdc SLA Events"} style={{ display: "none" }}>
+                                <section className={styles.filterPanel} aria-label={"B\u1ed9 l\u1ecdc s\u1ef1 ki\u1ec7n SLA"} style={{ display: "none" }}>
                                   <div className={styles.slaEventHistoryFilters}>
                                     <div className={styles.slaSearchWrapper}>
                                       <span className={styles.slaSearchLabel}>Tìm kiếm</span>
                                       <SearchBox
-                                        placeholder="Tìm ticket, actor, detail..."
+                                        placeholder="Tìm phiếu yêu cầu, người thực hiện, chi tiết..."
                                         value={keyword}
                                         onChange={setKeyword}
                                       />
@@ -420,11 +420,11 @@ export const SlaEventsSection: React.FC<{
               value: `${slaEventTypeLabel(selectedEvent.type)} / ${slaStateLabel(selectedEvent.state)}`,
             },
             {
-              label: "Ticket / Project",
+              label: "Phiếu yêu cầu / Dự án",
                       value: `${selectedEvent.ticketCode} / ${selectedEvent.projectName || selectedEvent.projectCode || selectedEvent.projectId}`,
             },
             {
-              label: "Actor / thời gian",
+              label: "Người thực hiện / Thời gian",
               value: `${selectedEvent.actor} / ${selectedEvent.occurredAt.toLocaleString()}`,
             },
             { label: "Chi tiết", value: selectedEvent.detail || "—" },
