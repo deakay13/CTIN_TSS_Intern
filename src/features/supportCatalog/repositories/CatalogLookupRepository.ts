@@ -117,7 +117,7 @@ export default class CatalogLookupRepository extends ListRepository {
     return [];
   }
 
-  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string }[]> {
+  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]> {
     try {
       let items: any[] = [];
       try {
@@ -148,6 +148,7 @@ export default class CatalogLookupRepository extends ListRepository {
               customerId: custId,
               customerCode: custLookupTitle,
               customerName: custLookupTitle,
+              id: item.Id,
             };
           });
       }
@@ -259,22 +260,23 @@ export default class CatalogLookupRepository extends ListRepository {
     ];
   }
 
-  public async getAssetOptions(): Promise<{ value: string; label: string; serial?: string; name?: string; code?: string }[]> {
+  public async getAssetOptions(): Promise<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]> {
     try {
       const items = await this.getAllItems<any>("TSS_Devices", {
-        select: ["Id", "Title", "DeviceCode", "DeviceName", "SerialNumber"],
+        select: ["Id", "Title", "DeviceCode", "DeviceName", "SerialNumberNormalized", "ProjectIdId"],
       });
       if (items && items.length > 0) {
         return items.map((item) => {
           const code = item.DeviceCode || item.Title;
           const name = item.DeviceName || item.Title;
-          const serial = item.SerialNumber || "";
+          const serial = item.SerialNumberNormalized || "";
           return {
             value: String(item.Id),
             label: `${code ? `${code} - ` : ""}${name}${serial ? ` (SN: ${serial})` : ""}`,
             code,
             serial,
             name,
+            projectId: item.ProjectIdId,
           };
         });
       }

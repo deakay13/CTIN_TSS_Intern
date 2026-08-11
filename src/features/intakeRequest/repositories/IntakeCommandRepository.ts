@@ -9,13 +9,12 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
   ) {}
 
   public async createIntake(payload: IQuickIntakePayload, severityId?: number): Promise<number> {
-    const timestampSuffix = String(Date.now()).slice(-5);
-    const intakeCode = `INT-${new Date().getFullYear()}-${timestampSuffix}`;
+    const tempCode = `INT-${new Date().getFullYear()}-TMP-${String(Date.now()).slice(-5)}`;
     const defaultSenderEmail = "hotline@ctin.vn";
     const senderEmail = (payload.senderEmail || defaultSenderEmail).trim();
     
     const payloadToSave: Record<string, unknown> = {
-      IntakeCode: intakeCode,
+      IntakeCode: tempCode,
       SourceType: payload.source,
       SenderName: payload.senderName.trim(),
       SenderEmail: senderEmail,
@@ -46,6 +45,10 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       const result = await this.repo.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payloadToSave);
       const createdId = Number(result?.Id || result?.ID);
       if (!createdId || isNaN(createdId)) throw new Error("SharePoint did not return a valid ID");
+      
+      const finalCode = `INT-${new Date().getFullYear()}-${createdId}`;
+      await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, createdId, { IntakeCode: finalCode });
+      
       return createdId;
     } catch (err) {
       console.error("[IntakeCommand] Exception writing quick intake to SharePoint:", err);

@@ -129,7 +129,7 @@ export default class IntakeService {
     }
 
     try {
-      const isDup = await this.queryRepo.checkDuplicateIntake(payload.source, payload.subject.trim(), payload.content.trim());
+      const isDup = await this.queryRepo.checkDuplicateIntake(payload);
       if (isDup) throw new Error("Phát hiện trùng lặp dữ liệu Intake. Vui lòng kiểm tra lại.");
 
       let severityId: number | undefined;
@@ -274,6 +274,27 @@ export default class IntakeService {
     }
   }
 
+  public async systemPatchIntakeMetadata(id: number, metadata: { suggestedCustomerId?: number; suggestedProjectId?: number; suggestedSerial?: number }): Promise<void> {
+    try {
+      const updatePayload: Record<string, unknown> = {};
+      if (metadata.suggestedCustomerId !== undefined) {
+        updatePayload.SuggestedCustomerIdId = metadata.suggestedCustomerId;
+      }
+      if (metadata.suggestedProjectId !== undefined) {
+        updatePayload.SuggestedProjectIdId = metadata.suggestedProjectId;
+      }
+      if (metadata.suggestedSerial !== undefined) {
+        updatePayload.SuggestedSerialId = metadata.suggestedSerial;
+      }
+      if (Object.keys(updatePayload).length > 0) {
+        await this.commandRepo.updateIntake(id, updatePayload);
+      }
+    } catch (error) {
+      console.error(`[IntakeService] systemPatchIntakeMetadata failed for id ${id}:`, error);
+      throw error;
+    }
+  }
+
   public async updateIntakeRequest(id: number, payload: import("../models/IIntakeRequest").IIntakeUpdatePayload): Promise<void> {
     if (!payload.subject.trim() || !payload.content.trim()) {
       throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
@@ -294,6 +315,10 @@ export default class IntakeService {
       if (payload.suggestedProjectId) {
         const projId = Number(payload.suggestedProjectId);
         if (!isNaN(projId)) updatePayload.SuggestedProjectIdId = projId;
+      }
+      if (payload.suggestedSerial) {
+        const serialId = Number(payload.suggestedSerial);
+        if (!isNaN(serialId)) updatePayload.SuggestedSerialId = serialId;
       }
       if (payload.sourceReferenceUrl) {
         updatePayload.SourceReferenceUrl = { Url: payload.sourceReferenceUrl, Description: "Reference URL" };
@@ -346,7 +371,7 @@ export default class IntakeService {
     await this.logRepo.retryIntegrationSync(channelId);
   }
 
-  public async checkDuplicateQuickIntake(subject: string, content: string, sourceMessageId?: string, source: string = "Email"): Promise<boolean> {
-    return this.queryRepo.checkDuplicateIntake(source, subject, content, sourceMessageId);
+  public async checkDuplicateQuickIntake(payload: Partial<IQuickIntakePayload>): Promise<boolean> {
+    return this.queryRepo.checkDuplicateIntake(payload);
   }
 }

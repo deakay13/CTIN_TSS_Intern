@@ -88,6 +88,7 @@ export interface IIntakeUpdatePayload {
   subject: string;
   content: string;
   level?: string;
+  suggestedSerial?: string;
   sourceReferenceUrl?: string;
   note?: string;
   confirmedTicketId?: number;

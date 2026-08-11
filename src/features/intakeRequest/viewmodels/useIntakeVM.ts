@@ -17,6 +17,8 @@ import { useIntakeList } from "./useIntakeList";
 import { useIntakeModals } from "./useIntakeModals";
 
 
+import { useAutoMapIntakes } from "./useAutoMapIntakes";
+
 export interface IUseIntakeVMOptions {
   context?: WebPartContext;
   service?: IntakeService;
@@ -36,6 +38,9 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
 
   // 1. List States & Pagination & Filters
   const list = useIntakeList(service);
+
+  // Auto map incoming unmapped intakes
+  useAutoMapIntakes(list.requests, options?.context, service, list.loadData);
 
   // 2. Modals States
   const modals = useIntakeModals(service);
@@ -149,8 +154,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     
     // Actions
     updateIntake,
-    checkDuplicateQuickIntake: async (subject: string, content: string, sourceMessageId?: string, source?: string) => {
-      return service.checkDuplicateQuickIntake(subject, content, sourceMessageId, source);
+    checkDuplicateQuickIntake: async (payload: Partial<IQuickIntakePayload>) => {
+      return service.checkDuplicateQuickIntake(payload);
     },
     submitQuickIntake,
     convertIntake,

@@ -47,72 +47,10 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   React.useEffect(() => {
     if (isOpen && item) {
       setMappedCustomer("");
+      setMappedCustomer("");
       setMappedProject("");
       setMappedDevice("");
-
-      if (context) {
-        const lookupRepo = new CatalogLookupRepository(context);
-
-        lookupRepo.getCustomerOptions().then((custs) => {
-          if (custs && custs.length > 0) {
-            const found = custs.find((c) => {
-              if (item.suggestedCustomerId && (c.value === String(item.suggestedCustomerId) || c.code === String(item.suggestedCustomerId))) return true;
-              if (item.senderEmail && c.email && c.email.toLowerCase().trim() === item.senderEmail.toLowerCase().trim()) return true;
-              if (item.senderName && c.name && c.name.toLowerCase().trim() === item.senderName.toLowerCase().trim()) return true;
-              return false;
-            });
-            if (found) {
-              setMappedCustomer(found.label);
-            } else if (item.suggestedCustomerId) {
-              setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
-            }
-          } else if (item.suggestedCustomerId) {
-            setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
-          }
-        }).catch(() => {
-          if (item.suggestedCustomerId) setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
-        });
-
-        lookupRepo.getProjectOptions().then((projs) => {
-          if (projs && projs.length > 0) {
-            const found = projs.find((p) => {
-              if (item.suggestedProjectId && (p.value === String(item.suggestedProjectId) || p.code === String(item.suggestedProjectId))) return true;
-              return false;
-            });
-            if (found) {
-              setMappedProject(found.label);
-            } else if (item.suggestedProjectId) {
-              setMappedProject(`Dự án #${item.suggestedProjectId}`);
-            }
-          } else if (item.suggestedProjectId) {
-            setMappedProject(`Dự án #${item.suggestedProjectId}`);
-          }
-        }).catch(() => {
-          if (item.suggestedProjectId) setMappedProject(`Dự án #${item.suggestedProjectId}`);
-        });
-
-        lookupRepo.getAssetOptions().then((assets) => {
-          if (assets && assets.length > 0) {
-            const found = assets.find((a) => {
-              if (item.suggestedSerial && (a.serial === item.suggestedSerial || a.code === item.suggestedSerial || a.value === item.suggestedSerial)) return true;
-              return false;
-            });
-            if (found) {
-              setMappedDevice(found.label);
-            } else if (item.suggestedSerial) {
-              setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
-            }
-          } else if (item.suggestedSerial) {
-            setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
-          }
-        }).catch(() => {
-          if (item.suggestedSerial) setMappedDevice(`Thiết bị (Serial: ${item.suggestedSerial})`);
-        });
-      } else {
-        if (item.suggestedCustomerId) setMappedCustomer(`Khách hàng #${item.suggestedCustomerId}`);
-        if (item.suggestedProjectId) setMappedProject(`Dự án #${item.suggestedProjectId}`);
-        if (item.suggestedSerial) setMappedDevice(`Serial ${item.suggestedSerial}`);
-      }
+      // OData mapper already maps full strings to item.suggestedCustomerId, item.suggestedProjectId, item.suggestedSerial
     }
   }, [isOpen, item, context]);
 
@@ -224,6 +162,15 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
         )}
 
+        {(!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedSerial) && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate" && (
+          <div className={styles.alertSection} style={{ marginTop: "12px" }}>
+            <InlineAlert 
+              type="warning" 
+              message="Hệ thống phát hiện thông tin Khách hàng, Dự án hoặc Thiết bị chưa được liên kết đầy đủ. Vui lòng bấm 'Bổ sung' để cập nhật thông tin trước khi tạo Ticket." 
+            />
+          </div>
+        )}
+
         <div className={styles.metaBox}>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -279,29 +226,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           )}
         </div>
 
-        {(mappedCustomer || mappedProject || mappedDevice) && (
-          <div className={styles.section}>
-            <h4 className={styles.sectionTitle}>Thông tin liên kết hệ thống (Tự động map)</h4>
-            {mappedCustomer && (
-              <div className={styles.infoRow}>
-                <Icon iconName="Org" className={styles.icon} style={{ color: "#0078d4" }} />
-                <span><strong>Khách hàng:</strong> {mappedCustomer}</span>
-              </div>
-            )}
-            {mappedProject && (
-              <div className={styles.infoRow}>
-                <Icon iconName="ProjectCollection" className={styles.icon} style={{ color: "#0078d4" }} />
-                <span><strong>Dự án:</strong> {mappedProject}</span>
-              </div>
-            )}
-            {mappedDevice && (
-              <div className={styles.infoRow}>
-                <Icon iconName="Devices3" className={styles.icon} style={{ color: "#0078d4" }} />
-                <span><strong>Thiết bị / Tài sản:</strong> {mappedDevice}</span>
-              </div>
-            )}
-          </div>
-        )}
+
 
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Nội dung yêu cầu tiếp nhận</h4>
@@ -327,18 +252,18 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         </div>
 
         <div className={styles.section}>
-          <h4 className={styles.sectionTitle}>Thông tin Hệ thống (System Information)</h4>
+          <h4 className={styles.sectionTitle} style={{ textTransform: "uppercase" }}>Thông tin liên kết hệ thống (Tự động map)</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Org" className={styles.icon} />
-            <span>Mã Khách Hàng Gợi Ý (SuggestedCustomerId): {item.suggestedCustomerId ? <strong>#{item.suggestedCustomerId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Gợi ý Khách hàng:</strong> {item.suggestedCustomerId ? item.suggestedCustomerId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="ProjectCollection" className={styles.icon} />
-            <span>Mã Dự Án Gợi Ý (SuggestedProjectId): {item.suggestedProjectId ? <strong>#{item.suggestedProjectId}</strong> : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
+            <span><strong>Gợi ý Dự án:</strong> {item.suggestedProjectId ? item.suggestedProjectId : <em style={{ color: "#a19f9d" }}>Chưa phân tích (N/A)</em>}</span>
           </div>
           <div className={styles.infoRow}>
             <Icon iconName="Devices3" className={styles.icon} />
-            <span>Số Serial Thiết Bị (SuggestedSerial): {item.suggestedSerial ? <strong>{item.suggestedSerial}</strong> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
+            <span><strong>Gợi ý Thiết bị / Tài sản:</strong> {item.suggestedSerial ? item.suggestedSerial : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
         </div>
 
@@ -348,10 +273,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <Icon iconName="Tag" className={styles.icon} />
             <span>ID Tin nhắn / Email gốc (SourceMessageId): {item.sourceMessageId ? <code>{item.sourceMessageId}</code> : <em style={{ color: "#a19f9d" }}>Chưa có (N/A)</em>}</span>
           </div>
-          <div className={styles.infoRow}>
-            <Icon iconName="Fingerprint" className={styles.icon} />
-            <span>Mã Băm Nội Dung (ContentHash): {item.contentHash ? <code>{item.contentHash}</code> : <em style={{ color: "#a19f9d" }}>Chưa tạo hash (N/A)</em>}</span>
-          </div>
+
           <div className={styles.infoRow}>
             <Icon iconName="Link" className={styles.icon} />
             <span>Đường Dẫn Nguồn (SourceReferenceUrl): {item.sourceReferenceUrl ? <a href={item.sourceReferenceUrl} target="_blank" rel="noopener noreferrer">Mở liên kết gốc</a> : <em style={{ color: "#a19f9d" }}>Chưa có liên kết</em>}</span>
