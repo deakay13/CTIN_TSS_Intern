@@ -82,6 +82,7 @@ export function useAutoMapIntakes(
                 const matchedAssets = assetOptions.filter(a => isMatch(a.projectId, matchedProjects[0].id));
                 if (matchedAssets.length === 1 && matchedAssets[0].value) {
                   metadata.suggestedSerial = Number(matchedAssets[0].value);
+                  metadata.suggestedDeviceId = Number(matchedAssets[0].value);
                 }
               }
               await service.systemPatchIntakeMetadata(item.id, metadata);

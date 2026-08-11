@@ -9,23 +9,11 @@
 
 .listGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   row-gap: 14px;
   column-gap: 14px;
   align-items: stretch;
   min-width: 0;
-
-  @media (min-width: 1700px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  @media (max-width: 1440px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-  }
 }
 
 .mobileGrid {
@@ -39,7 +27,6 @@
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  height: 100%;
   justify-content: space-between;
   box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.04);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -182,6 +169,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+
+  &.chipTicket { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+  &.chipCustomer { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  &.chipProject { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  &.chipDevice { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  &.chipSerial { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  &.chipMsg { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
 }
 
 .noteBox {

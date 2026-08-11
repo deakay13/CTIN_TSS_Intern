@@ -165,6 +165,7 @@ export class IntakeODataMapper {
         level: levelVal,
         ticketType: item.TicketType ? String(item.TicketType) : undefined,
         note: noteVal,
+        isReplied: item.IsReply === true,
         alerts: computedAlerts.length > 0 ? computedAlerts : [],
         sourceReferenceUrl: refUrlVal,
         attachments: [] as IIntakeAttachment[],
