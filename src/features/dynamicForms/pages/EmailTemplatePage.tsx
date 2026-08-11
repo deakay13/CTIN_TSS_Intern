@@ -38,8 +38,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       severityCode: previewSample.severityCode,
       requesterEmail: previewSample.requesterEmail,
       assigneeEmail: previewSample.assigneeEmail,
-      resolutionSummary: previewSample.resolutionSummary,
-      closureEvidence: previewSample.closureEvidence,
+      rootCause: previewSample.rootCause,
+      workaround: previewSample.workaround,
+      resolution: previewSample.resolution,
     })
     : {}, [previewSample]);
   const vm = useEmailTemplateVM({

@@ -29,6 +29,8 @@ import { TicketResolveForm } from "./TicketResolveForm";
 import { TicketReasonActionForm } from "./TicketReasonActionForm";
 import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
+import { TicketResolutionContentForm } from "./TicketResolutionContentForm";
+import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import styles from "./TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
@@ -36,7 +38,7 @@ import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAc
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 
-export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 
 export interface ITicketActionPanelProps {
   isOpen: boolean;
@@ -75,8 +77,9 @@ export interface ITicketActionPanelProps {
   onSubmitAssignment?(ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
   onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
-  onResolve?(ticketId: number | string, summary: string, rootCauseCode?: string, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
-  onCloseTicket?(ticketId: number | string, closureNote: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
+  onResolve?(ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
+  onUpdateResolutionContent?(ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string): Promise<void> | void;
+  onCloseTicket?(ticketId: number | string, closureNote: string, content: ITicketResolutionContent, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onApprove?(ticketId: number | string, note?: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onReject?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
@@ -113,6 +116,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onChangeStatus,
   onStatusChange,
   onResolve,
+  onUpdateResolutionContent,
   onCloseTicket,
   onApprove,
   onReject,
@@ -139,6 +143,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       triage: "canTriage", assign: "canAssign", status: "canWait", resolve: "canResolve",
       close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
       cancel: "canCancel", escalate: "canEscalate", worklog: "canWorklog", milestone: "canMilestone",
+      resolutionContent: "canUpdateResolutionContent",
     };
     const capability = capabilityByAction[action];
     return action === "menu" || Boolean(capability && effectiveCapabilities?.[capability]);
@@ -271,6 +276,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const effectiveCanResolve = Boolean(onResolve) && allows("canResolve") && currentStatusStr === "InProgress";
   const effectiveCanClose = Boolean(onCloseTicket) && allows("canClose") && currentStatusStr === "Resolved";
   const effectiveCanWorklog = Boolean(onWorklog) && allows("canWorklog") && currentStatusStr === "InProgress";
+  const effectiveCanUpdateResolutionContent = Boolean(onUpdateResolutionContent)
+    && allows("canUpdateResolutionContent")
+    && (currentStatusStr === "InProgress" || currentStatusStr === "Waiting");
   const effectiveCanMilestone = Boolean(onMilestone) && allows("canMilestone") && currentStatusStr === "InProgress";
 
   const panelTitle =
@@ -429,6 +437,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canReopen={Boolean(onReopen) && allows("canReopen")}
           canCancel={Boolean(onCancel) && allows("canCancel")}
           canWorklog={effectiveCanWorklog}
+          canUpdateResolutionContent={effectiveCanUpdateResolutionContent}
           canMilestone={effectiveCanMilestone}
           onSelectAction={(action) => {
             if (action === "triage") setCurrentWizardStep(1);
@@ -507,14 +516,25 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         />
       )}
 
+      {activeAction === "resolutionContent" && onUpdateResolutionContent && (
+        <TicketResolutionContentForm
+          ticket={ticket}
+          onBack={handleBack}
+          onSubmit={onUpdateResolutionContent}
+          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          onError={setError}
+        />
+      )}
+
       {/* Nghiệp vụ: Đóng Phiếu Yêu cầu */}
       {activeAction === "close" && (
         <TicketReasonActionForm
           closureFormGateway={closureFormGateway}
           dynamicFormAction="Close"
+          resolutionContentMode="close"
           ticket={ticket}
           onBack={handleBack}
-          onSubmit={(ticketId, note, expectedVersion, formResponseId) => onCloseTicket?.(ticketId, note, expectedVersion, formResponseId)}
+          onSubmit={(ticketId, note, expectedVersion, formResponseId, content) => content && onCloseTicket?.(ticketId, note, content, expectedVersion, formResponseId)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
           placeholder="Nhập ghi chú / bằng chứng đóng yêu cầu..."
@@ -528,6 +548,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         <TicketReasonActionForm
           closureFormGateway={closureFormGateway}
           dynamicFormAction="Approve"
+          resolutionContentMode="readonly"
           onBack={handleBack}
           onError={setError}
           onSubmit={(ticketId, note, expectedVersion, formResponseId) => onApprove(ticketId, note, expectedVersion, formResponseId)}

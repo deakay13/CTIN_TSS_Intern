@@ -19,6 +19,7 @@ export interface ITicketActionMenuProps {
   canReopen: boolean;
   canCancel: boolean;
   canWorklog: boolean;
+  canUpdateResolutionContent: boolean;
   canMilestone: boolean;
   onSelectAction(action: TicketActionType): void;
   onRunStatusAction(action: TicketStatusAction): void;
@@ -39,6 +40,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
   canReopen,
   canCancel,
   canWorklog,
+  canUpdateResolutionContent,
   canMilestone,
   onSelectAction,
   onRunStatusAction,
@@ -103,6 +105,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
     {canReopen && <ActionButton iconName="Revise" label="Mở lại Ticket" onClick={() => onSelectAction("reopen")} variant="full" />}
     {canCancel && <ActionButton iconName="Cancel" label="Hủy Ticket" onClick={() => onSelectAction("cancel")} variant="ghost" />}
     {canWorklog && <ActionButton iconName="AddNotes" label="Ghi worklog" onClick={() => onSelectAction("worklog")} variant="full" />}
+    {canUpdateResolutionContent && <ActionButton iconName="EditNote" label="Cập nhật nội dung xử lý" onClick={() => onSelectAction("resolutionContent")} variant="full" />}
     {canMilestone && <ActionButton iconName="Completed" label="Ghi nhận milestone SLA" onClick={() => onSelectAction("milestone")} variant="full" />}
   </div>
 );

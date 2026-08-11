@@ -101,6 +101,9 @@ export const useTktPageModule = (
     recordWorklog: async (input: Parameters<ITicketCommandService["recordWorklog"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordWorklog(input));
     },
+    updateResolutionContent: async (input: Parameters<ITicketCommandService["updateResolutionContent"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.updateResolutionContent(input));
+    },
     recordMilestone: async (input: Parameters<ITicketCommandService["recordMilestone"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordMilestone(input));
     },
@@ -191,27 +194,37 @@ export const useTktPageModule = (
                     waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
                   });
                 },
-                onResolve: async (ticketId, resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => {
+                onResolve: async (ticketId, content, expectedVersion, closureFormResponseId) => {
                   await ticketCommands.resolve({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
-                    resolutionSummary,
-                    rootCauseCode: rootCauseCode || undefined,
+                    ...content,
+                    resolution: content.resolution || "",
                     closureFormResponseId: Number(closureFormResponseId),
                   });
                 },
-                onCloseTicket: async (ticketId, closureNote, expectedVersion) => {
+                onUpdateResolutionContent: async (ticketId, content, expectedVersion) => {
+                  await ticketCommands.updateResolutionContent({
+                    ticketId: Number(ticketId),
+                    ...commandMeta(`tkt-resolution-content-${ticketId}-${Date.now()}`, expectedVersion),
+                    ...content,
+                  });
+                },
+                onCloseTicket: async (ticketId, closureNote, content, expectedVersion, formResponseId) => {
                   await ticketCommands.close({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-close-${ticketId}-${Date.now()}`, expectedVersion),
                     reason: closureNote || undefined,
+                    formResponseId,
+                    ...content,
                   });
                 },
-                onApprove: async (ticketId, note, expectedVersion) => {
+                onApprove: async (ticketId, note, expectedVersion, formResponseId) => {
                   await ticketCommands.approveResolution({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-approve-${ticketId}-${Date.now()}`, expectedVersion),
                     reason: note || undefined,
+                    formResponseId,
                   });
                 },
                 onReject: async (ticketId, reason, expectedVersion) => {
@@ -324,22 +337,30 @@ export const useTktPageModule = (
                 waitingReason: waitingReason ? waitingReason as TktWaitingReason : undefined,
               }),
               closureFormGateway: ticketUiRuntime.closureFormGateway,
-              onResolve: async (resolutionSummary, rootCauseCode, expectedVersion, closureFormResponseId) => ticketCommands.resolve({
+              onResolve: async (content, expectedVersion, closureFormResponseId) => ticketCommands.resolve({
                 ticketId,
                 ...commandMeta(`tkt-resolve-${ticketId}-${Date.now()}`, expectedVersion),
-                resolutionSummary,
-                rootCauseCode: rootCauseCode || undefined,
+                ...content,
+                resolution: content.resolution || "",
                 closureFormResponseId: Number(closureFormResponseId),
               }),
-              onClose: async (closureNote, expectedVersion) => ticketCommands.close({
+              onUpdateResolutionContent: async (content, expectedVersion) => ticketCommands.updateResolutionContent({
+                ticketId,
+                ...commandMeta(`tkt-resolution-content-${ticketId}-${Date.now()}`, expectedVersion),
+                ...content,
+              }),
+              onClose: async (closureNote, content, expectedVersion, formResponseId) => ticketCommands.close({
                 ticketId,
                 ...commandMeta(`tkt-close-${ticketId}-${Date.now()}`, expectedVersion),
                 reason: closureNote || undefined,
+                formResponseId,
+                ...content,
               }),
-              onApprove: async (note, expectedVersion) => ticketCommands.approveResolution({
+              onApprove: async (note, expectedVersion, formResponseId) => ticketCommands.approveResolution({
                 ticketId,
                 ...commandMeta(`tkt-approve-${ticketId}-${Date.now()}`, expectedVersion),
                 reason: note || undefined,
+                formResponseId,
               }),
               onReject: async (reason, expectedVersion) => ticketCommands.rejectResolution({
                 ticketId,

@@ -12,14 +12,16 @@ import type {
 } from "../../contracts/ITicketDependencyGateways";
 import styles from "./TicketActionPanel.module.scss";
 import { TicketDynamicFormField } from "./TicketDynamicFormField";
+import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
+import { TicketResolutionContentFields } from "./TicketResolutionContentFields";
+import { supplementalFormFields, syncTicketResolutionAnswers, validateTicketResolutionFields } from "./ticketResolutionFormSync";
 
 export interface ITicketResolveFormProps {
   ticket: ITicket;
   onBack(): void;
   onResolve?(
     ticketId: number | string,
-    summary: string,
-    rootCauseCode?: string,
+    content: ITicketResolutionContent,
     expectedVersion?: string,
     closureFormResponseId?: number,
   ): Promise<void> | void;
@@ -36,8 +38,11 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
   onSuccess,
   onError,
 }) => {
-  const [resolveSummary, setResolveSummary] = React.useState("");
-  const [resolveRootCause, setResolveRootCause] = React.useState("");
+  const [content, setContent] = React.useState<ITicketResolutionContent>({
+    rootCause: ticket.rootCause,
+    workaround: ticket.workaround,
+    resolution: ticket.resolution,
+  });
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [resolvedForm, setResolvedForm] = React.useState<ITicketResolvedDynamicForm>();
   const [answers, setAnswers] = React.useState<TicketDynamicFormAnswers>({});
@@ -71,6 +76,11 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
       statusKey: String(ticket.status),
     }).then((form) => {
       if (!active) return;
+      const configurationError = validateTicketResolutionFields(form.fields);
+      if (configurationError) {
+        setFormError(configurationError);
+        return;
+      }
       setResolvedForm(form);
       setAnswers((current) => form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
         ...result,
@@ -97,7 +107,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
   ]);
 
   const handleSubmit = async (): Promise<void> => {
-    if (!onResolve || !closureFormGateway || !resolvedForm || !resolveSummary.trim()) return;
+    if (!onResolve || !closureFormGateway || !resolvedForm || !content.resolution?.trim()) return;
     setIsSubmitting(true);
     setFormFindings([]);
     try {
@@ -107,7 +117,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
           ticketId: ticket.id,
           templateCode: resolvedForm.templateCode,
           version: resolvedForm.version,
-          answers,
+          answers: syncTicketResolutionAnswers(resolvedForm.fields, answers, content),
         });
         setFormFindings(result.findings);
         if (!result.response) {
@@ -124,8 +134,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
       }
       await onResolve(
         ticket.id,
-        resolveSummary,
-        resolveRootCause,
+        content,
         ticket.version,
         response.responseId,
       );
@@ -137,35 +146,20 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
     }
   };
 
-  const submitDisabled = isSubmitting || isFormLoading || !!formError || !resolvedForm || !resolveSummary.trim();
+  const submitDisabled = isSubmitting || isFormLoading || !!formError || !resolvedForm || !content.resolution?.trim();
 
   return (
     <div className={styles.formBox}>
       <h4>Hoàn tất xử lý</h4>
-      <div className={styles.fieldBlock}>
-        <label className={styles.fieldLabel}>
-          Tóm tắt giải pháp khắc phục <b aria-hidden="true">*</b>
-        </label>
-        <input
-          className={styles.textInput}
-          disabled={isSubmitting}
-          onChange={(e) => setResolveSummary(e.target.value)}
-          placeholder="Nhập chi tiết phương án đã hoàn tất khắc phục..."
-          type="text"
-          value={resolveSummary}
-        />
-      </div>
-      <div className={styles.fieldBlock}>
-        <label className={styles.fieldLabel}>Mã nguyên nhân gốc (Root Cause Code)</label>
-        <input
-          className={styles.textInput}
-          disabled={isSubmitting}
-          onChange={(e) => setResolveRootCause(e.target.value)}
-          placeholder="Ví dụ: HARDWARE_FAILURE, SOFTWARE_BUG..."
-          type="text"
-          value={resolveRootCause}
-        />
-      </div>
+      {!content.resolution?.trim() && (
+        <div role="alert" className={styles.formError}>Giải pháp cuối cùng là trường bắt buộc khi hoàn tất xử lý.</div>
+      )}
+      <TicketResolutionContentFields
+        value={content}
+        mode="resolve"
+        disabled={isSubmitting || Boolean(storedResponse)}
+        onChange={setContent}
+      />
       <div className={styles.fieldBlock}>
         <div className={styles.dynamicFormHeader}>
           <label className={styles.fieldLabel}>Biểu mẫu hoàn tất xử lý</label>
@@ -187,7 +181,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
         {resolvedForm && (
           <div className={styles.dynamicFormBox}>
             <strong>{resolvedForm.name}</strong>
-            {resolvedForm.fields.map((field, index) => (
+            {supplementalFormFields(resolvedForm.fields).map((field) => (
               <TicketDynamicFormField
                 key={field.fieldCode}
                 field={field}
@@ -197,7 +191,18 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
                 onChange={(value) => setAnswers((current) => ({ ...current, [field.fieldCode]: value }))}
               />
             ))}
-            {storedResponse && <div className={styles.helperText}>Biểu mẫu đã được lưu. Có thể thử lại chuyển trạng thái bằng chính response này.</div>}
+            {storedResponse && (
+              <div className={styles.helperText}>
+                Biểu mẫu đã được lưu. Có thể thử lại chuyển trạng thái bằng chính response này.
+                <ActionButton
+                  iconName="Edit"
+                  label="Chỉnh sửa và tạo response mới"
+                  onClick={() => { setStoredResponse(undefined); setFormFindings([]); }}
+                  size="small"
+                  variant="ghost"
+                />
+              </div>
+            )}
             {formFindings.length > 0 && (
               <div role="alert" className={styles.formError}>
                 {formFindings.map((finding) => finding.message).join(" ")}

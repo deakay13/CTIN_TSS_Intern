@@ -101,7 +101,7 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     scope: { type: "Default" },
     priority: 100,
     subject: "Yêu cầu {{TicketNumber}} đã được xử lý",
-    body: "{{ResolutionSummary}}",
+    body: "{{Resolution}}",
   },
   {
     templateType: "Closure",
@@ -109,7 +109,7 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     scope: { type: "Default" },
     priority: 100,
     subject: "Yêu cầu {{TicketNumber}} đã được đóng",
-    body: "{{ClosureEvidence}}",
+    body: "{{RootCause}}\n{{Workaround}}\n{{Resolution}}",
   },
   {
     templateType: "Escalation",

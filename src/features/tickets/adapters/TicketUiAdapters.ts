@@ -132,7 +132,9 @@ export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
     ticketType: readModel.ticketType,
     technologyKey: readModel.technologyKey,
     serialNumber: readModel.serialNumber,
-    resolutionSummary: readModel.resolutionSummary,
+    rootCause: readModel.rootCause,
+    workaround: readModel.workaround,
+    resolution: readModel.resolution,
     closureFormResponseId: readModel.closureFormResponseId,
     assigneeEmail: readModel.primaryAssigneeId,
     assignedTeamId: readModel.assignedTeamId,
@@ -731,6 +733,7 @@ export async function getWorkflowCapabilities(
     canEscalate: false,
     canWorklog: false,
     canMilestone: false,
+    canUpdateResolutionContent: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -752,5 +755,6 @@ export async function getWorkflowCapabilities(
     canEscalate: Boolean(caps.canEscalate),
     canWorklog: Boolean(caps.canWorklog),
     canMilestone: Boolean(caps.canMilestone),
+    canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
   } as ITicketWorkflowCapabilities;
 }

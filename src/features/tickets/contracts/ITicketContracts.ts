@@ -90,14 +90,23 @@ export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly reason?: string;
 }
 
-export interface IResolveTicketCommand extends ITicketCommandMeta {
+export interface ITicketResolutionContent {
+  readonly rootCause?: string;
+  readonly workaround?: string;
+  readonly resolution?: string;
+}
+
+export interface IUpdateTicketResolutionContentCommand extends ITicketCommandMeta, ITicketResolutionContent {
   readonly ticketId: number;
-  readonly resolutionSummary: string;
-  readonly rootCauseCode?: string;
+}
+
+export interface IResolveTicketCommand extends ITicketCommandMeta, ITicketResolutionContent {
+  readonly ticketId: number;
+  readonly resolution: string;
   readonly closureFormResponseId: number;
 }
 
-export interface IApprovalCommand extends ITicketCommandMeta {
+export interface IApprovalCommand extends ITicketCommandMeta, ITicketResolutionContent {
   readonly ticketId: number;
   readonly reason?: string;
   readonly formResponseId?: number;
@@ -175,7 +184,9 @@ export interface ITicketReadModel {
   readonly regionKey?: string;
   readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
-  readonly resolutionSummary?: string;
+  readonly rootCause?: string;
+  readonly workaround?: string;
+  readonly resolution?: string;
   readonly closureFormResponseId?: number;
   readonly firstResponseAt?: Date;
   readonly onsiteAt?: Date;
@@ -224,6 +235,7 @@ export interface ITicketWorkflowCapabilities {
   readonly canReopen: boolean;
   readonly canCancel: boolean;
   readonly canEscalate: boolean;
+  readonly canUpdateResolutionContent: boolean;
 }
 
 export interface ITicketQueryPage {
@@ -248,6 +260,7 @@ export interface ITicketCommandService {
   triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   approveResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   rejectResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

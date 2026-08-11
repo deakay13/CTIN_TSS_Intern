@@ -14,6 +14,8 @@ import type {
   ITriageTicketCommand,
   IMilestoneCommand,
   IResolveTicketCommand,
+  IUpdateTicketResolutionContentCommand,
+  ITicketResolutionContent,
   IWorklogCommand,
   ITicketCommandResult,
   ITicketCommandService,
@@ -280,7 +282,7 @@ export class TicketCommandService implements ITicketCommandService {
       waitingReason: command.waitingReason,
       hasAssignedTeam: !!current.assignedTeamId,
       hasPrimaryAssignee: !!current.primaryAssigneeId,
-      hasResolutionSummary: !!current.resolutionSummary,
+      hasResolution: !!current.resolution,
     });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
@@ -330,7 +332,8 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.resolve"))) return this.failure("Forbidden", "Actor cannot resolve this ticket.");
-    const decision = evaluateTktTransition({ current: current.status, target: "Resolved", hasResolutionSummary: !!command.resolutionSummary.trim() });
+    const content = this.mergeResolutionContent(current, command);
+    const decision = evaluateTktTransition({ current: current.status, target: "Resolved", hasResolution: !!content.resolution });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Resolution is not allowed.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.closureFormResponseId) || command.closureFormResponseId <= 0) {
@@ -348,16 +351,13 @@ export class TicketCommandService implements ITicketCommandService {
     const updated = await this.store.update(command.ticketId, {
       status: "Resolved",
       approvalStatus: "NotRequired",
-      resolutionSummary: command.resolutionSummary.trim(),
+      ...this.toPersistedResolutionChanges(content),
       closureFormResponseId: command.closureFormResponseId,
       resolvedAt: command.occurredAt,
       version: this.nextVersion(current),
     }, command.expectedVersion);
     await this.sla.signalMilestone(updated.id, "Resolved", command.occurredAt);
-    const resolutionContent = command.rootCauseCode?.trim()
-      ? `${command.resolutionSummary.trim()} | RootCauseCode: ${command.rootCauseCode.trim()}`
-      : command.resolutionSummary.trim();
-    await this.appendActivity(updated.id, "Resolve", command, current, updated, resolutionContent);
+    await this.appendActivity(updated.id, "Resolve", command, current, updated, content.resolution);
     await this.notify(updated.id, "Resolved", command.actor.userId);
     return { ok: true, value: updated };
   }
@@ -377,7 +377,8 @@ export class TicketCommandService implements ITicketCommandService {
     if (current.status !== "Resolved") return this.failure("TransitionConflict", "Only resolved tickets can be closed directly; pending approval must be approved first.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.close"))) return this.failure("Forbidden", "Actor cannot close this ticket.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasResolutionSummary: !!current.resolutionSummary });
+    const content = this.mergeResolutionContent(current, command);
+    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasCompleteClosureContent: this.hasCompleteClosureContent(content) });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Closure is not allowed.");
     if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
       return this.failure("ValidationFailed", "Cần lưu biểu mẫu Close hợp lệ trước khi đóng Ticket.");
@@ -392,6 +393,7 @@ export class TicketCommandService implements ITicketCommandService {
     const updated = await this.store.update(command.ticketId, {
       status: "Closed",
       approvalStatus: "NotRequired",
+      ...this.toPersistedResolutionChanges(content),
       closureFormResponseId: command.formResponseId,
       closedAt: command.occurredAt,
       version: this.nextVersion(current),
@@ -411,6 +413,32 @@ export class TicketCommandService implements ITicketCommandService {
     await this.appendActivity(current.id, "Worklog", command, undefined, undefined, command.content.trim(), command.durationMinutes);
     await this.notify(current.id, "Worklog", command.actor.userId);
     return { ok: true, value: current };
+  }
+
+  public async updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (current.status !== "InProgress" && current.status !== "Waiting") {
+      return this.failure("TransitionConflict", "Resolution content can only be updated while the ticket is InProgress or Waiting.");
+    }
+    if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) {
+      return this.failure("Forbidden", "Actor cannot update resolution content.");
+    }
+    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    const content = this.mergeResolutionContent(current, command);
+    if (
+      content.rootCause === this.normalizeText(current.rootCause) &&
+      content.workaround === this.normalizeText(current.workaround) &&
+      content.resolution === this.normalizeText(current.resolution)
+    ) {
+      return this.failure("ValidationFailed", "At least one resolution content field must change.");
+    }
+    const updated = await this.store.update(command.ticketId, {
+      ...this.toPersistedResolutionChanges(content),
+      version: this.nextVersion(current),
+    }, command.expectedVersion);
+    await this.appendActivity(updated.id, "ResolutionContentUpdated", command, current, updated);
+    return { ok: true, value: updated };
   }
 
   public async recordMilestone(command: IMilestoneCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -497,6 +525,9 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", approved ? "Actor cannot approve this ticket." : "Actor cannot reject this resolution.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (approved) {
+      if (!this.hasCompleteClosureContent(current)) {
+        return this.failure("ValidationFailed", "Root cause, workaround and resolution are required before approving closure.");
+      }
       if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
         return this.failure("ValidationFailed", "Cần lưu biểu mẫu Approve hợp lệ trước khi phê duyệt Ticket.");
       }
@@ -523,6 +554,40 @@ export class TicketCommandService implements ITicketCommandService {
 
   private isVersionValid(current: ITicketReadModel, expected?: string): boolean {
     return Boolean(expected) && expected === current.version;
+  }
+
+  private normalizeResolutionContent(content: ITicketResolutionContent): ITicketResolutionContent {
+    return {
+      rootCause: this.normalizeText(content.rootCause),
+      workaround: this.normalizeText(content.workaround),
+      resolution: this.normalizeText(content.resolution),
+    };
+  }
+
+  private mergeResolutionContent(current: ITicketReadModel, content: ITicketResolutionContent): ITicketResolutionContent {
+    return this.normalizeResolutionContent({
+      rootCause: content.rootCause !== undefined ? content.rootCause : current.rootCause,
+      workaround: content.workaround !== undefined ? content.workaround : current.workaround,
+      resolution: content.resolution !== undefined ? content.resolution : current.resolution,
+    });
+  }
+
+  private hasCompleteClosureContent(content: ITicketResolutionContent): boolean {
+    const normalized = this.normalizeResolutionContent(content);
+    return Boolean(normalized.rootCause && normalized.workaround && normalized.resolution);
+  }
+
+  private toPersistedResolutionChanges(content: ITicketResolutionContent): Pick<ITicketReadModel, "rootCause" | "workaround" | "resolution"> {
+    return {
+      rootCause: content.rootCause || "",
+      workaround: content.workaround || "",
+      resolution: content.resolution || "",
+    };
+  }
+
+  private normalizeText(value?: string): string | undefined {
+    const normalized = value?.trim();
+    return normalized || undefined;
   }
 
   private notify(

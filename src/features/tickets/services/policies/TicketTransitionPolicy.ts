@@ -18,7 +18,8 @@ export interface ITransitionCheck {
   readonly waitingReason?: TktWaitingReason;
   readonly hasAssignedTeam?: boolean;
   readonly hasPrimaryAssignee?: boolean;
-  readonly hasResolutionSummary?: boolean;
+  readonly hasResolution?: boolean;
+  readonly hasCompleteClosureContent?: boolean;
   readonly hasApproval?: boolean;
 }
 
@@ -45,8 +46,11 @@ export function evaluateTktTransition(input: ITransitionCheck): ITransitionDecis
   if (input.target === "InProgress" && (!input.hasAssignedTeam || !input.hasPrimaryAssignee)) {
     return { allowed: false, reason: "Assigned team and primary assignee are required before InProgress." };
   }
-  if ((input.target === "Resolved" || input.target === "PendingApproval" || input.target === "Closed") && !input.hasResolutionSummary) {
-    return { allowed: false, reason: "Resolution summary is required before resolution or closure." };
+  if ((input.target === "Resolved" || input.target === "PendingApproval") && !input.hasResolution) {
+    return { allowed: false, reason: "Resolution is required before resolving the ticket." };
+  }
+  if (input.target === "Closed" && !input.hasCompleteClosureContent) {
+    return { allowed: false, reason: "Root cause, workaround and resolution are required before closing the ticket." };
   }
   if (input.target === "Closed" && input.current === "PendingApproval" && !input.hasApproval) {
     return { allowed: false, reason: "Approval is required before closing this ticket." };

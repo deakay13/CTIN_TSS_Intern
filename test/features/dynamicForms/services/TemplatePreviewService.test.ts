@@ -10,17 +10,17 @@ describe("TemplatePreviewService", () => {
     scope: { type: "Default" },
     priority: 10,
     subject: "Đóng {{TicketNumber}}",
-    body: "Minh chứng: {{ClosureEvidence}}",
+    body: "Giải pháp: {{Resolution}}",
   };
 
   it("renders whitelist variables when valid sample values are provided", () => {
     const preview = service.previewEmail(sampleTemplate, {
       TicketNumber: "TKT-1001",
-      ClosureEvidence: "http://evidence.link",
+      Resolution: "Đã khắc phục",
     });
 
     expect(preview.subject).toBe("Đóng TKT-1001");
-    expect(preview.body).toBe("Minh chứng: http://evidence.link");
+    expect(preview.body).toBe("Giải pháp: Đã khắc phục");
     expect(preview.findings).toEqual([]);
   });
 
@@ -32,7 +32,7 @@ describe("TemplatePreviewService", () => {
     expect(preview.findings).toContainEqual({
       code: "EMAIL_SAMPLE_VALUE_MISSING",
       severity: "warning",
-      message: "Biến 'ClosureEvidence' chưa có giá trị trong dữ liệu xem trước.",
+      message: "Biến 'Resolution' chưa có giá trị trong dữ liệu xem trước.",
     });
   });
 
@@ -49,6 +49,17 @@ describe("TemplatePreviewService", () => {
     expect(preview.findings).toContainEqual(expect.objectContaining({
       severity: "blocking",
       message: expect.stringContaining("InvalidVar"),
+    }));
+  });
+
+  it("rejects the retired ResolutionSummary variable", () => {
+    const preview = service.previewEmail({ ...sampleTemplate, body: "{{ResolutionSummary}}" }, {
+      ResolutionSummary: "legacy",
+    });
+
+    expect(preview.findings).toContainEqual(expect.objectContaining({
+      code: "EMAIL_VARIABLE_NOT_ALLOWED",
+      severity: "blocking",
     }));
   });
 

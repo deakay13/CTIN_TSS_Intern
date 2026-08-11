@@ -43,7 +43,9 @@
     "supportProjectId": 103,
     "slaPolicyId": 503,
     "assigneeEmail": "l1.south@example.test",
-    "resolutionSummary": "Đã cập nhật và xác minh sao lưu",
+    "rootCause": "Cấu hình sao lưu chưa đồng bộ",
+    "workaround": "Chạy sao lưu thủ công",
+    "resolution": "Đã cập nhật cấu hình và xác minh sao lưu",
     "slaState": "OnTrack",
     "slaElapsedPercent": 38
   }

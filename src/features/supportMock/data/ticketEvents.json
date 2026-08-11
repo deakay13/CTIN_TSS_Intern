@@ -18,6 +18,6 @@
     "type": "Resolved",
     "actor": { "email": "l1.south@example.test", "displayName": "Kỹ sư L1 Miền Nam" },
     "occurredAt": "2026-07-21T09:00:00.000Z",
-    "changes": { "resolutionSummary": "Đã cập nhật và xác minh sao lưu" }
+    "changes": { "rootCause": "Cấu hình sao lưu chưa đồng bộ", "workaround": "Chạy sao lưu thủ công", "resolution": "Đã cập nhật cấu hình và xác minh sao lưu" }
   }
 ]
