@@ -49,11 +49,9 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
   ticketSamples,
 }) => {
   const navigate = useNavigate();
-  const { templateCode = "", version: versionValue = "" } =
-    useParams<{ templateCode: string; version: string }>();
+  const { templateCode = "" } = useParams<{ templateCode: string }>();
   const decodedCode = decodeURIComponent(templateCode);
-  const version = Number(versionValue);
-  const validRoute = !!decodedCode && Number.isInteger(version) && version > 0;
+  const validRoute = !!decodedCode;
   const [form, setForm] = React.useState<IResolvedRuntimeForm>();
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
@@ -96,8 +94,8 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
     setIsLoading(true);
     setError(undefined);
     void Promise.all([
-      lifecycleService.get(decodedCode, version),
-      fieldService.getFields(decodedCode, version),
+      lifecycleService.getCurrent(decodedCode),
+      fieldService.getCurrentFields(decodedCode),
     ]).then(([template, fields]) => {
       if (active && template) setForm({ template, fields });
     }).catch((reason) => {
@@ -119,7 +117,6 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
     lifecycleService,
     reloadVersion,
     validRoute,
-    version,
   ]);
 
   if (!validRoute) return <Navigate to="/admin/form-templates" replace />;
@@ -150,12 +147,12 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
       <section aria-labelledby="frm-preview-title">
         <div className={styles.header}>
           <div>
-            <h1 id="frm-preview-title">Xem trước {form.template.templateCode} v{form.template.version}</h1>
+            <h1 id="frm-preview-title">Xem trước {form.template.templateCode} {form.template.revisionLabel || `${form.template.version}.0`}</h1>
             <p>Dữ liệu yêu cầu mẫu chỉ dùng để xem trước và sẽ không được lưu.</p>
           </div>
           <div className={styles.actions}>
             <DefaultButton text="Kiểm tra dữ liệu" onClick={() => vm.validateAll()} />
-            <DefaultButton text="Quay lại thiết kế" onClick={() => navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}/${version}`)} />
+            <DefaultButton text="Quay lại thiết kế" onClick={() => navigate(`/admin/form-templates/${encodeURIComponent(decodedCode)}`)} />
           </div>
         </div>
         {ticketSamples && (

@@ -42,7 +42,8 @@ export interface IFormTemplateDesignerProps {
   fields: readonly IFormFieldDefinition[];
   findings?: readonly IFrmFinding[];
   isSaving?: boolean;
-  canCreateNextDraft?: boolean;
+  isDirty?: boolean;
+  canReopenAsDraft?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
@@ -52,7 +53,7 @@ export interface IFormTemplateDesignerProps {
   onEmailTemplates(): void;
   onPreview(): void;
   onPublish(): void;
-  onCreateNextDraft(): void;
+  onReopenAsDraft(): void;
   onArchive?(): void;
 }
 
@@ -61,7 +62,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   fields,
   findings = [],
   isSaving,
-  canCreateNextDraft = true,
+  isDirty = false,
+  canReopenAsDraft = true,
   canPublish = true,
   canArchive = false,
   onFieldsChange,
@@ -71,7 +73,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onEmailTemplates,
   onPreview,
   onPublish,
-  onCreateNextDraft,
+  onReopenAsDraft,
   onArchive,
 }) => {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
@@ -142,7 +144,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       <section aria-labelledby="frm-designer-title">
         <div className={mainStyles.header}>
           <div>
-            <h1 id="frm-designer-title">{template.templateCode} v{template.version}</h1>
+            <h1 id="frm-designer-title">{template.templateCode} {template.revisionLabel || `${template.version}.0`}</h1>
             <div className={styles.templateContext}>
               <span>
                 {getFormScopeLabel(template.scope.type)}
@@ -160,7 +162,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               <DefaultButton
                 text="Lưu bản nháp"
                 onClick={onSave}
-                disabled={isSaving}
+                disabled={isSaving || !isDirty}
               />
             )}
             {template.status === "Draft" && canPublish && (
@@ -172,10 +174,10 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             )}
             {(template.status === "Published" ||
               template.status === "Archived") &&
-              canCreateNextDraft && (
+              canReopenAsDraft && (
               <PrimaryButton
-                text="Tạo phiên bản nháp mới"
-                onClick={onCreateNextDraft}
+                text="Chỉnh sửa bản nháp"
+                onClick={onReopenAsDraft}
                 disabled={isSaving}
               />
             )}

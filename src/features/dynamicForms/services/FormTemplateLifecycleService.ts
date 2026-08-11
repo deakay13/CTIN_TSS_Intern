@@ -7,6 +7,7 @@ import type { IFrmFinding } from "../models/frmFinding";
 import { hasBlockingFindings } from "../models/frmFinding";
 import type {
   IFormTemplateDraftInput,
+  IFormTemplateRevision,
   IFormTemplateVersion,
 } from "../models/formTemplate";
 import { validateFieldDefinitions } from "./policies/fieldConfigurationPolicy";
@@ -23,7 +24,6 @@ import {
   createInitialFormTemplateDraft,
   getFormTemplateFamily,
   normalizeFormTemplateDraft,
-  planNextFormTemplateDraft,
 } from "./policies/templateVersionPolicy";
 import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
 
@@ -54,8 +54,15 @@ export default class FormTemplateLifecycleService {
       : undefined;
   }
 
-  public get canCreateIndependentVersions(): boolean {
-    return this.capabilities.canCreateIndependentFormVersions;
+  public async getCurrent(
+    templateCode: string,
+    signal?: AbortSignal,
+  ): Promise<IFormTemplateVersion | undefined> {
+    this.require("ViewTemplates");
+    const template = (await this.templates.listByTemplateCode(templateCode, signal))[0];
+    return template && isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)
+      ? template
+      : undefined;
   }
 
   public canPublish(
@@ -76,6 +83,17 @@ export default class FormTemplateLifecycleService {
       && template.status === "Published"
       && this.authorization.can("ManageTemplates")
       && isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+  }
+
+  public async listVersions(
+    itemId: number,
+    signal?: AbortSignal,
+  ): Promise<readonly IFormTemplateRevision[]> {
+    this.require("ViewTemplates");
+    const revisions = await this.templates.listVersions(itemId, signal);
+    return revisions.filter((revision) =>
+      isFrmScopeAllowed(this.authorization, "ViewTemplates", revision.template.scope),
+    );
   }
 
   public async getArchiveFindingsAsync(
@@ -208,33 +226,15 @@ export default class FormTemplateLifecycleService {
     return this.templates.saveDraft(normalized);
   }
 
-  public async createNextDraft(
+  public async reopenAsDraft(
     templateCode: string,
   ): Promise<IFormTemplateVersion> {
     this.require("ManageTemplates");
-    const versions = await this.templates.listByTemplateCode(templateCode);
-    const plan = planNextFormTemplateDraft(versions, templateCode);
-    if (plan.reused) {
-      this.requireScopeAccess("ManageTemplates", plan.draft.scope);
-      return plan.draft;
-    }
-    this.requireScopeAccess("ManageTemplates", plan.draft.scope);
-    if (!this.capabilities.canCreateIndependentFormVersions) {
-      throw new Error(
-        "Cấu hình SharePoint hiện tại chỉ hỗ trợ một phiên bản cho mỗi mã biểu mẫu. " +
-        "Không thể tạo phiên bản mới cho tới khi khóa dữ liệu được điều chỉnh.",
-      );
-    }
-    this.assertValidDraft(plan.draft);
-    await this.assertActiveScope(plan.draft);
-    const saved = await this.templates.saveDraft(plan.draft);
-    if (!plan.source) return saved;
-    const fields = await this.templates.getFields(
-      plan.source.templateCode,
-      plan.source.version,
-    );
-    await this.templates.saveFields(saved.templateCode, saved.version, fields);
-    return saved;
+    const current = (await this.templates.listByTemplateCode(templateCode))[0];
+    if (!current) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}'.`);
+    this.requireScopeAccess("ManageTemplates", current.scope);
+    if (current.status === "Draft") return current;
+    return this.templates.setStatus(current.templateCode, current.version, "Draft");
   }
 
   public async publish(
@@ -253,48 +253,12 @@ export default class FormTemplateLifecycleService {
     if (hasBlockingFindings(findings)) {
       throw new Error(getBlockingFindingMessage(findings));
     }
-    const family = await this.templates.listByTemplateCode(templateCode);
-    const previousPublished = family.find((candidate) =>
-      candidate.status === "Published" && candidate.version !== version);
-
     const published = await this.templates.setStatus(templateCode, version, "Published");
-    try {
-      if (previousPublished) {
-        await this.templates.setStatus(
-          previousPublished.templateCode,
-          previousPublished.version,
-          "Archived",
-        );
-      }
-      return published;
-    } catch (error) {
-      try {
-        await this.templates.setStatus(templateCode, version, "Draft");
-        if (previousPublished) {
-          await this.templates.setStatus(
-            previousPublished.templateCode,
-            previousPublished.version,
-            "Published",
-          );
-        }
-      } catch {
-        throw new Error("Publish chưa hoàn tất và reconciliation thất bại; cần đối soát trạng thái trên SharePoint.");
-      }
-      if (previousPublished) {
-        try {
-          await this.templates.setStatus(
-            previousPublished.templateCode,
-            previousPublished.version,
-            "Published",
-          );
-        } catch {
-          throw new Error(
-            "Phát hành thất bại và không thể phục hồi phiên bản Đã phát hành trước. Cần đối soát trạng thái trên SharePoint.",
-          );
-        }
-      }
-      throw error;
+    const authoritative = await this.templates.get(templateCode, published.version);
+    if (!authoritative || authoritative.status !== "Published") {
+      throw new Error("SharePoint chưa xác nhận phiên bản đã phát hành. Biểu mẫu cần được đối soát trước khi sử dụng.");
     }
+    return authoritative;
   }
 
   public async archive(

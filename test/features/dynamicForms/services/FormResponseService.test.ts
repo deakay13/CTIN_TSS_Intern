@@ -41,36 +41,40 @@ describe("FormResponseService", () => {
   });
 
   it("keeps a historical response pinned after a later version is published", async () => {
-    const { lifecycleService, responseService } = createFrmTestRuntime(manager);
+    const { fieldService, lifecycleService, responseService } = createFrmTestRuntime(manager);
     const original = await responseService.validateAndStore({
       ticketId: 18,
-      templateCode: "CLOSE-DEFAULT",
+      templateCode: "RESOLVE-DEFAULT",
       version: 1,
-      answers: {
-        RootCause: "Thiết bị lỗi",
-        Workaround: "Thay thiết bị",
-        CustomerConfirmed: true,
-      },
+      answers: { ResolutionDetails: "Thay thiết bị" },
     });
 
-    await lifecycleService.publish("CLOSE-DEFAULT", 2);
+    const draft = await lifecycleService.reopenAsDraft("RESOLVE-DEFAULT");
+    await fieldService.saveFields(draft.templateCode, draft.version, [{
+      fieldCode: "NewResolutionDetails",
+      label: "Chi tiết xử lý mới",
+      type: "MultipleLines",
+      required: true,
+      displayOrder: 1,
+    }]);
+    await lifecycleService.publish(draft.templateCode, draft.version);
     const historical = await responseService.listByTicket(18);
 
     expect(original.response).toBeDefined();
     expect(historical).toEqual([
       expect.objectContaining({
-        templateCode: "CLOSE-DEFAULT",
+        templateCode: "RESOLVE-DEFAULT",
         version: 1,
         answers: original.response?.answers,
         responseSummary: original.response?.responseSummary,
       }),
     ]);
-    expect((await lifecycleService.get("CLOSE-DEFAULT", 1))?.status)
-      .toBe("Archived");
+    expect(historical[0].templateSnapshot?.fields[0].fieldCode)
+      .toBe("ResolutionDetails");
     expect(await responseService.validateStoredResponse(
       18,
       Number(original.response?.id),
-      "Close",
+      "Resolve",
     )).toMatchObject({ valid: true });
   });
 });

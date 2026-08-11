@@ -29,6 +29,7 @@ export interface IFormTemplateCatalogResultsProps {
   onPreview?(template: IFormTemplateVersion): void;
   onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
+  onHistory?(template: IFormTemplateVersion): void;
 }
 
 const getStatusClassName = (
@@ -106,7 +107,8 @@ const TemplateActionMenu: React.FC<{
   onPreview?(template: IFormTemplateVersion): void;
   onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
-}> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive }) => (
+  onHistory?(template: IFormTemplateVersion): void;
+}> = ({ template, onOpen, onEdit, onPreview, onPublish, onArchive, onHistory }) => (
   <IconButton
     iconProps={{ iconName: "More" }}
     ariaLabel={`Thao tác khác cho biểu mẫu ${template.templateCode}`}
@@ -120,9 +122,16 @@ const TemplateActionMenu: React.FC<{
         },
         {
           key: "edit",
-          text: template.status === "Draft" ? "Cập nhật bản nháp" : "Tạo bản nháp mới",
+          text: "Chỉnh sửa bản nháp",
           iconProps: { iconName: "Edit" },
           onClick: () => (onEdit ? onEdit(template) : onOpen(template)),
+        },
+        {
+          key: "history",
+          text: "Xem lịch sử",
+          iconProps: { iconName: "History" },
+          disabled: !template.id,
+          onClick: () => onHistory && onHistory(template),
         },
         {
           key: "preview",
@@ -173,6 +182,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
   onPreview,
   onPublish,
   onArchive,
+  onHistory,
 }) => (
   <>
     <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
@@ -203,7 +213,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 {getFormScopeLabel(template.scope.type)}
                 {template.scope.valueKey ? `: ${template.scope.valueKey}` : ""}
               </td>
-              <td>v{template.version}</td>
+              <td>{template.revisionLabel || `${template.version}.0`}</td>
               <td>{template.priority}</td>
               <td>{formatEffectivePeriod(template.effectiveFrom, template.effectiveTo)}</td>
               <td>
@@ -219,6 +229,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                   onPreview={onPreview}
                   onPublish={onPublish}
                   onArchive={onArchive}
+                  onHistory={onHistory}
                 />
               </td>
             </tr>
@@ -236,7 +247,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
           <div className={styles.mobileCardHeader}>
             <div className={styles.mobileCodeBadgeGroup}>
               <TemplateCodeButton template={template} onOpen={onOpen} />
-              <span className={styles.versionBadge}>v{template.version}</span>
+              <span className={styles.versionBadge}>{template.revisionLabel || `${template.version}.0`}</span>
             </div>
             <div className={styles.mobileCardHeaderActions}>
               <span className={getStatusClassName(template.status)}>
@@ -249,6 +260,7 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 onPreview={onPreview}
                 onPublish={onPublish}
                 onArchive={onArchive}
+                onHistory={onHistory}
               />
             </div>
           </div>

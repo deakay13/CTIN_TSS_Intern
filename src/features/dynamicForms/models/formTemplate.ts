@@ -30,12 +30,14 @@ export interface IFormTemplateScope {
 }
 
 export interface IFormTemplateVersion {
+  id?: number;
   templateCode: string;
   name: string;
   action: FormTemplateAction;
   scope: IFormTemplateScope;
   priority: number;
   version: number;
+  revisionLabel?: string;
   status: TemplateStatus;
   effectiveFrom?: string;
   effectiveTo?: string;
@@ -43,5 +45,14 @@ export interface IFormTemplateVersion {
 
 export type IFormTemplateDraftInput = Omit<
   IFormTemplateVersion,
-  "version" | "status"
+  "id" | "version" | "revisionLabel" | "status"
 >;
+
+export interface IFormTemplateRevision {
+  versionId: number;
+  revisionLabel: string;
+  created: string;
+  createdBy?: string;
+  isCurrentVersion: boolean;
+  template: IFormTemplateVersion;
+}

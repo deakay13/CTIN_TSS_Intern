@@ -1,10 +1,7 @@
 import type {
   IEmailTemplateIdentity,
 } from "../../models/emailTemplate";
-import {
-  getTemplateCodeVersionKey,
-  normalizeTemplateCode,
-} from "../../services/policies/templateVersionPolicy";
+import { normalizeTemplateCode } from "../../services/policies/templateVersionPolicy";
 
 export const escapeODataLiteral = (value: string): string =>
   value.replace(/'/g, "''");
@@ -14,11 +11,8 @@ export const equalsText = (field: string, value: string): string =>
 
 export const formTemplateIdentityFilter = (
   templateCode: string,
-  version: number,
-): string => equalsText(
-  "TemplateCodeVersionKey",
-  getTemplateCodeVersionKey(templateCode, version),
-);
+  _version?: number,
+): string => equalsText("TemplateCode", normalizeTemplateCode(templateCode));
 
 export const formTemplateFamilyFilter = (
   templateCode: string,

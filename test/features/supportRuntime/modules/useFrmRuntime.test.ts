@@ -25,11 +25,10 @@ describe("useFrmRuntime mode selection & isolation", () => {
       {},
     );
     const runtime = hook.getResult();
-    expect(runtime.mode).toBeDefined();
-    expect(["mock", "sharepoint"]).toContain(runtime.mode);
+    expect(runtime.mode).toBe("sharepoint");
   });
 
-  it("does not fallback to sharepoint when mock mode is outside local/workbench", async () => {
+  it("never selects mock based on location", async () => {
     const hook = await renderHook(
       () =>
         useFrmRuntime(dummyContext, dummyUser, {
@@ -39,14 +38,11 @@ describe("useFrmRuntime mode selection & isolation", () => {
       {},
     );
     const runtime = hook.getResult();
-    if (runtime.mode === "mock") {
-      expect(runtime.status).toBe("error");
-      expect(runtime.error).toContain("FRM mock chỉ được phép chạy từ local Workbench.");
-    }
+    expect(runtime.mode).toBe("sharepoint");
   });
 
-  it("validates that normalizeFrmRuntimeMode strictly supports 'mock' and 'sharepoint'", () => {
-    expect(normalizeFrmRuntimeMode("mock")).toBe("mock");
+  it("validates that production runtime supports only sharepoint", () => {
+    expect(() => normalizeFrmRuntimeMode("mock")).toThrow();
     expect(normalizeFrmRuntimeMode("sharepoint")).toBe("sharepoint");
     expect(() => normalizeFrmRuntimeMode("invalid")).toThrow();
   });

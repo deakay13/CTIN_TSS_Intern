@@ -31,6 +31,23 @@ export default class FieldDefinitionService {
     );
   }
 
+  public async getCurrentFields(
+    templateCode: string,
+    signal?: AbortSignal,
+  ): Promise<readonly IFormFieldDefinition[]> {
+    if (!this.authorization.can("ViewTemplates")) {
+      throw new Error("Cần quyền 'ViewTemplates' để xem biểu mẫu.");
+    }
+    const template = (await this.templates.listByTemplateCode(templateCode, signal))[0];
+    if (!template) return [];
+    if (!isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)) {
+      throw new Error("Không có Data Scope để xem template này.");
+    }
+    return sortFieldDefinitions(
+      await this.templates.getFields(templateCode, template.version, signal),
+    );
+  }
+
   public async saveFields(
     templateCode: string,
     version: number,

@@ -34,7 +34,7 @@ describe("FieldDefinitionService", () => {
   it("keeps Published template field definitions immutable", async () => {
     const { fieldService } = createFrmTestRuntime(manager);
 
-    await expect(fieldService.saveFields("CLOSE-DEFAULT", 1, []))
+    await expect(fieldService.saveFields("RESOLVE-DEFAULT", 1, []))
       .rejects.toThrow("Bản nháp");
   });
 });

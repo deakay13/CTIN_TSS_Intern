@@ -33,6 +33,7 @@ export interface IFormTemplateCatalogProps {
   onPreview?(template: IFormTemplateVersion): void;
   onPublish?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
+  onHistory?(template: IFormTemplateVersion): void;
   onAdd(): void;
   onEmailTemplates(): void;
 }
@@ -52,6 +53,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onPreview,
   onPublish,
   onArchive,
+  onHistory,
   onAdd,
   onEmailTemplates,
 }) => {
@@ -164,6 +166,7 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 onPreview={onPreview}
                 onPublish={onPublish}
                 onArchive={onArchive}
+                onHistory={onHistory}
               />
               {onPageChange && onPageSizeChange && (
                 <FormTemplateCatalogPagination

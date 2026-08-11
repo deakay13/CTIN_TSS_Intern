@@ -4,7 +4,7 @@ import { mapFormFieldItem } from
   "@features/dynamicForms/repositories/mappers/formFieldMapper";
 import { mapFormResponseItem } from
   "@features/dynamicForms/repositories/mappers/formResponseMapper";
-import { mapFormTemplateItem } from
+import { mapFormTemplateItem, parseMajorRevisionLabel } from
   "@features/dynamicForms/repositories/mappers/formTemplateMapper";
 import { serializeEmailTemplate } from
   "@features/dynamicForms/repositories/serializers/emailTemplateSerializer";
@@ -16,12 +16,16 @@ import { serializeFormTemplate } from
   "@features/dynamicForms/repositories/serializers/formTemplateSerializer";
 
 describe("FRM SharePoint mapping", () => {
-  it("maps VersionForm and optional Effective period", () => {
+  it.each([["1.0", 1], ["6.0", 6], ["12.0", 12]])(
+    "parses major revision %s",
+    (label, expected) => expect(parseMajorRevisionLabel(label as string)).toBe(expected),
+  );
+  it("maps the SharePoint major revision and optional effective period", () => {
     const template = mapFormTemplateItem({
+      Id: 6,
       Title: "Đóng yêu cầu",
       TemplateCode: "CLOSE-DEFAULT",
-      VersionForm: 1,
-      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      OData__UIVersionString: "6.0",
       Action: "Close",
       ScopeType: "Default",
       ScopeValueKey: null,
@@ -33,24 +37,25 @@ describe("FRM SharePoint mapping", () => {
 
     expect(template).toMatchObject({
       templateCode: "CLOSE-DEFAULT",
-      version: 1,
+      version: 6,
+      revisionLabel: "6.0",
       effectiveFrom: undefined,
       effectiveTo: "2026-08-01T00:00:00.000Z",
     });
     expect(serializeFormTemplate(template)).toMatchObject({
-      VersionForm: 1,
-      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
       EffectiveFrom: null,
       EffectiveTo: "2026-08-01T00:00:00.000Z",
     });
+    expect(serializeFormTemplate(template)).not.toHaveProperty("VersionForm");
+    expect(serializeFormTemplate(template)).not.toHaveProperty("TemplateCodeVersionKey");
   });
 
-  it("rejects a Form Template whose version key does not match its fields", () => {
+  it.each(["1.1", "6.2", "draft"])("rejects non-major revision label %s", (label) => {
     expect(() => mapFormTemplateItem({
+      Id: 6,
       Title: "Đóng yêu cầu",
       TemplateCode: "CLOSE-DEFAULT",
-      VersionForm: 2,
-      TemplateCodeVersionKey: "CLOSE-DEFAULT_1",
+      OData__UIVersionString: label,
       Action: "Close",
       ScopeType: "Default",
       ScopeValueKey: null,
@@ -58,7 +63,7 @@ describe("FRM SharePoint mapping", () => {
       Status: "Draft",
       EffectiveFrom: null,
       EffectiveTo: null,
-    })).toThrow("TemplateCodeVersionKey");
+    })).toThrow("major version");
   });
 
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {
@@ -135,6 +140,12 @@ describe("FRM SharePoint mapping", () => {
       ticketId: 9,
       templateCode: "CLOSE-DEFAULT",
       version: 1,
+      templateSnapshot: {
+        templateCode: "CLOSE-DEFAULT",
+        revisionLabel: "1.0",
+        action: "Close",
+        fields: [],
+      },
       answers: { RootCause: "Network" },
       responseSummary: "Nguyên nhân: Network",
       submittedAt: "2026-07-30T00:00:00Z",
@@ -159,7 +170,7 @@ describe("FRM SharePoint mapping", () => {
       Created: "2026-07-30T00:00:00Z",
       TicketIdId: 9,
       TemplateCodeVersion: "DEMO-RESOLVE-SEV_1",
-      ResponseJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&quot;RootCauseCode&quot;&#58;&#91;&quot;HARDWARE_FAILURE&quot;&#44;&quot;CONFIGURATION_ERROR&quot;&#93;&#125;</div>',
+      ResponseJson: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">&#123;&quot;schemaVersion&quot;&#58;2&#44;&quot;template&quot;&#58;&#123;&quot;templateCode&quot;&#58;&quot;DEMO-RESOLVE-SEV&quot;&#44;&quot;revisionLabel&quot;&#58;&quot;1.0&quot;&#44;&quot;action&quot;&#58;&quot;Resolve&quot;&#44;&quot;fields&quot;&#58;&#91;&#93;&#125;&#44;&quot;answers&quot;&#58;&#123;&quot;RootCauseCode&quot;&#58;&#91;&quot;HARDWARE_FAILURE&quot;&#44;&quot;CONFIGURATION_ERROR&quot;&#93;&#125;&#125;</div>',
       ResponseSummary: '<div class="ExternalClass1B0D77399C43488F8491331E88073B14">Mã nguyên nhân&#58; HARDWARE_FAILURE</div>',
     });
 
@@ -184,5 +195,16 @@ describe("FRM SharePoint mapping", () => {
       DisplayOrder: 1,
       OptionsJson: "{broken",
     })).toThrow("JSON hợp lệ");
+  });
+
+  it("rejects legacy response payloads without schemaVersion 2", () => {
+    expect(() => mapFormResponseItem({
+      Id: 43,
+      Created: "2026-07-30T00:00:00Z",
+      TicketIdId: 9,
+      TemplateCodeVersion: "TMP01_1",
+      ResponseJson: JSON.stringify({ Field1: "legacy" }),
+      ResponseSummary: "legacy",
+    })).toThrow("schemaVersion 2");
   });
 });

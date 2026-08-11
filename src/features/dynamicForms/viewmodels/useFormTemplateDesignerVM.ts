@@ -16,14 +16,12 @@ interface IFrmDesignerSnapshot {
 
 export interface IUseFormTemplateDesignerVMOptions {
   templateCode: string;
-  version: number;
   fieldService: FieldDefinitionService;
   lifecycleService: FormTemplateLifecycleService;
 }
 
 export const useFormTemplateDesignerVM = ({
   templateCode,
-  version,
   fieldService,
   lifecycleService,
 }: IUseFormTemplateDesignerVMOptions) => {
@@ -46,8 +44,8 @@ export const useFormTemplateDesignerVM = ({
     setLoadError(undefined);
     try {
       const [loadedTemplate, loadedFields] = await Promise.all([
-        lifecycleService.get(templateCode, version),
-        fieldService.getFields(templateCode, version),
+        lifecycleService.getCurrent(templateCode),
+        fieldService.getCurrentFields(templateCode),
       ]);
       setTemplate(loadedTemplate);
       fieldsRef.current = loadedFields;
@@ -61,7 +59,7 @@ export const useFormTemplateDesignerVM = ({
     } finally {
       setIsLoading(false);
     }
-  }, [fieldService, lifecycleService, templateCode, version]);
+  }, [fieldService, lifecycleService, templateCode]);
 
   React.useEffect(() => {
     void reload();
@@ -76,7 +74,7 @@ export const useFormTemplateDesignerVM = ({
       setTemplate(savedTemplate);
       const savedFields = await fieldService.saveFields(
         templateCode,
-        version,
+        savedTemplate.version,
         fieldsRef.current,
       );
       fieldsRef.current = savedFields;
@@ -99,7 +97,6 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     templateCode,
     template,
-    version,
   ]);
 
   const publish = React.useCallback(async (): Promise<void> => {
@@ -110,12 +107,12 @@ export const useFormTemplateDesignerVM = ({
       await lifecycleService.updateExistingDraft(template);
       const savedFields = await fieldService.saveFields(
         templateCode,
-        version,
+        template.version,
         fieldsRef.current,
       );
       fieldsRef.current = savedFields;
       setFields(savedFields);
-      const publishedTemplate = await lifecycleService.publish(templateCode, version);
+      const publishedTemplate = await lifecycleService.publish(templateCode, template.version);
       setTemplate(publishedTemplate);
       setSavedSnapshot({ template: publishedTemplate, fields: savedFields });
       setPublishOpen(false);
@@ -134,19 +131,18 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     templateCode,
     template,
-    version,
   ]);
 
-  const createNextDraft = React.useCallback(
+  const reopenAsDraft = React.useCallback(
     async (): Promise<IFormTemplateVersion | undefined> => {
       setIsSaving(true);
       dismissMutationError();
       try {
-        return await lifecycleService.createNextDraft(templateCode);
+        return await lifecycleService.reopenAsDraft(templateCode);
       } catch (reason) {
         showMutationError(presentFrmError(
           reason,
-          "Không thể tạo phiên bản nháp mới. Vui lòng thử lại.",
+          "Không thể chuyển biểu mẫu về bản nháp. Vui lòng thử lại.",
         ));
         return undefined;
       } finally {
@@ -166,7 +162,7 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy biểu mẫu.");
-      const archivedTemplate = await lifecycleService.archive(templateCode, version);
+      const archivedTemplate = await lifecycleService.archive(templateCode, template.version);
       setTemplate(archivedTemplate);
       setSavedSnapshot({ template: archivedTemplate, fields: fieldsRef.current });
     } catch (reason) {
@@ -183,7 +179,6 @@ export const useFormTemplateDesignerVM = ({
     showMutationError,
     template,
     templateCode,
-    version,
   ]);
 
   const requestPublish = React.useCallback(async (): Promise<void> => {
@@ -261,9 +256,9 @@ export const useFormTemplateDesignerVM = ({
   return {
     archive,
     canArchive,
-    canCreateNextDraft: lifecycleService.canCreateIndependentVersions,
+    canReopenAsDraft: true,
     canPublish,
-    createNextDraft,
+    reopenAsDraft,
     dismissMutationError,
     fields,
     isLoading,

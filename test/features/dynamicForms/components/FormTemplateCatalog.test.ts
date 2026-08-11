@@ -102,6 +102,32 @@ describe("FormTemplateCatalog", () => {
     renderer.unmount();
   });
 
+  it("keeps preview read-only and does not invoke the edit/reopen callback", () => {
+    const onPreview = jest.fn();
+    const onEdit = jest.fn();
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "",
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onEdit,
+      onPreview,
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const actionMenu = renderer.root.findAll((node) =>
+      Array.isArray(node.props.menuProps?.items))[0];
+    const previewItem = actionMenu.props.menuProps.items.find(
+      (menuItem: { key: string }) => menuItem.key === "preview",
+    );
+    previewItem.onClick();
+
+    expect(onPreview).toHaveBeenCalledWith(TEMPLATES[0]);
+    expect(onEdit).not.toHaveBeenCalled();
+    renderer.unmount();
+  });
+
   it("renders an empty page state when no templates match the criteria", () => {
     const renderer = create(React.createElement(FormTemplateCatalog, {
       templates: [],

@@ -54,8 +54,14 @@ export default class FormResponseService {
       // client-generated timestamp as an identity.
       id: "",
       ticketId: submission.ticketId,
-      templateCode: submission.templateCode,
-      version: submission.version,
+      templateCode: template.templateCode,
+      version: template.version,
+      templateSnapshot: {
+        templateCode: template.templateCode,
+        revisionLabel: template.revisionLabel || `${template.version}.0`,
+        action: template.action,
+        fields,
+      },
       answers: { ...submission.answers },
       responseSummary: this.createSummary(fields, submission.answers),
       submittedAt: new Date().toISOString(),
@@ -74,12 +80,9 @@ export default class FormResponseService {
     const response = (await this.responses.listByTicket(ticketId))
       .find((candidate) => Number(candidate.id) === responseId);
     if (!response) return { valid: false };
-    const template = await this.templates.get(response.templateCode, response.version);
-    if (!template || template.status === "Draft") return { valid: false };
-    if (action && template.action !== action) return { valid: false };
-    const fields = sortFieldDefinitions(
-      await this.templates.getFields(response.templateCode, response.version),
-    );
+    if (!response.templateSnapshot) return { valid: false };
+    if (action && response.templateSnapshot.action !== action) return { valid: false };
+    const fields = sortFieldDefinitions(response.templateSnapshot.fields);
     return {
       valid: validateFormAnswers(fields, response.answers).length === 0,
       response,

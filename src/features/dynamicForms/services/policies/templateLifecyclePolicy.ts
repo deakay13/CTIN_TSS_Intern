@@ -120,7 +120,7 @@ export const validateTemplateDraft = (
     findings.push({
       code: "INVALID_TEMPLATE_VERSION",
       severity: "blocking",
-      fieldCode: "VersionForm",
+      fieldCode: "Revision",
       message: "Phiên bản phải là số nguyên dương.",
     });
   }

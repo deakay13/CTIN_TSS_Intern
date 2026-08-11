@@ -52,7 +52,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const output = JSON.stringify(renderer.toJSON());
@@ -79,7 +79,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const selectors = renderer.root.findAllByProps({ "aria-pressed": false });
@@ -115,7 +115,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     act(() => {
@@ -133,8 +133,8 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
-  it("keeps Published versions read-only and offers a next Draft action", () => {
-    const onCreateNextDraft = jest.fn();
+  it("keeps Published versions read-only and offers a reopen Draft action", () => {
+    const onReopenAsDraft = jest.fn();
     const onArchive = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
       template: { ...TEMPLATE, status: "Published" },
@@ -145,7 +145,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft,
+      onReopenAsDraft,
       canArchive: true,
       onArchive,
     }));
@@ -154,10 +154,10 @@ describe("FormTemplateDesigner", () => {
     expect(output).not.toContain("Lưu bản nháp");
     expect(output).not.toContain("Phát hành biểu mẫu");
     const nextDraftButton = renderer.root.findAll((node) =>
-      node.props.text === "Tạo phiên bản nháp mới" &&
+      node.props.text === "Chỉnh sửa bản nháp" &&
       typeof node.props.onClick === "function")[0];
     nextDraftButton?.props.onClick();
-    expect(onCreateNextDraft).toHaveBeenCalledTimes(1);
+    expect(onReopenAsDraft).toHaveBeenCalledTimes(1);
     const archiveButton = renderer.root.findAll((node) =>
       node.props.text === "Lưu trữ" && typeof node.props.onClick === "function")[0];
     archiveButton?.props.onClick();
@@ -179,7 +179,7 @@ describe("FormTemplateDesigner", () => {
       onEmailTemplates: jest.fn(),
       onPreview: jest.fn(),
       onPublish: jest.fn(),
-      onCreateNextDraft: jest.fn(),
+      onReopenAsDraft: jest.fn(),
     }));
 
     const output = JSON.stringify(renderer.toJSON());

@@ -3,6 +3,7 @@ import type { IFrmFinding } from "../models/frmFinding";
 import { hasBlockingFindings } from "../models/frmFinding";
 import type {
   IFormTemplateDraftInput,
+  IFormTemplateRevision,
   IFormTemplateVersion,
 } from "../models/formTemplate";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
@@ -22,6 +23,10 @@ export const useFormTemplateCatalogVM = ({
   const [pageSize, setPageSizeState] = React.useState(5);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
+  const [history, setHistory] = React.useState<readonly IFormTemplateRevision[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = React.useState(false);
+  const [historyError, setHistoryError] = React.useState<string>();
+  const historyAbortRef = React.useRef<AbortController>();
   const [loadError, setLoadError] = React.useState<string>();
   const [draftFindings, setDraftFindings] =
     React.useState<readonly IFrmFinding[]>([]);
@@ -49,6 +54,28 @@ export const useFormTemplateCatalogVM = ({
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  React.useEffect(() => () => historyAbortRef.current?.abort(), []);
+
+  const loadHistory = React.useCallback(async (itemId: number): Promise<void> => {
+    historyAbortRef.current?.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+    setIsHistoryLoading(true);
+    setHistoryError(undefined);
+    setHistory([]);
+    try {
+      setHistory(await service.listVersions(itemId, controller.signal));
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      setHistoryError(presentFrmError(
+        reason,
+        "Không thể tải lịch sử biểu mẫu. Vui lòng thử lại.",
+      ));
+    } finally {
+      if (!controller.signal.aborted) setIsHistoryLoading(false);
+    }
+  }, [service]);
 
   const handleSearchChange = (newSearch: string): void => {
     setSearch(newSearch);
@@ -147,19 +174,19 @@ export const useFormTemplateCatalogVM = ({
     }
   }, [dismissMutationError, reload, service, showMutationError]);
 
-  const createNextDraft = React.useCallback(async (
+  const reopenAsDraft = React.useCallback(async (
     templateCode: string,
   ): Promise<IFormTemplateVersion | undefined> => {
     setIsSaving(true);
     dismissMutationError();
     try {
-      const draft = await service.createNextDraft(templateCode);
+      const draft = await service.reopenAsDraft(templateCode);
       await reload();
       return draft;
     } catch (reason) {
       showMutationError(presentFrmError(
         reason,
-        "Không thể tạo bản nháp mới cho biểu mẫu.",
+        "Không thể chuyển biểu mẫu về bản nháp.",
       ));
       return undefined;
     } finally {
@@ -171,12 +198,16 @@ export const useFormTemplateCatalogVM = ({
     archiveTemplate,
     clearDraftFindings: () => setDraftFindings([]),
     createFamily,
-    createNextDraft,
+    reopenAsDraft,
     dismissMutationError,
     draftFindings,
     isLoading,
+    history,
+    historyError,
+    isHistoryLoading,
     isSaving,
     loadError,
+    loadHistory,
     mutationError,
     pageIndex: validPageIndex,
     pageSize,

@@ -17,10 +17,9 @@ export const normalizeFrmRuntimeMode = (
   dataSource: string,
 ): FrmRuntimeMode => {
   const normalized = (dataSource || "").trim().toLowerCase();
-  if (normalized === "mock") return "mock";
   if (normalized === "sharepoint") return "sharepoint";
   throw new FrmConfigurationError(
-    `Unsupported TSS_FRM_DATA_SOURCE '${dataSource}'. Supported values are: 'mock', 'sharepoint'.`,
+    `TSS_FRM_DATA_SOURCE phải là 'sharepoint'. Mock không được phép trong application runtime.`,
   );
 };
 

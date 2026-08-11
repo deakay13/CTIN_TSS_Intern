@@ -47,9 +47,9 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 const createViewModel = (isDirty: boolean) => ({
   archive: jest.fn(async () => undefined),
   canArchive: false,
-  canCreateNextDraft: true,
+  canReopenAsDraft: true,
   canPublish: true,
-  createNextDraft: jest.fn(async () => undefined),
+  reopenAsDraft: jest.fn(async () => undefined),
   dismissMutationError: jest.fn(),
   fields: FIELDS,
   isDirty,
@@ -113,7 +113,7 @@ describe("FormTemplateDesignerRoutePage unsaved Preview protection", () => {
 
     expect(viewModel.saveFields).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(
-      "/admin/form-templates/CLOSE-DEFAULT/1/preview",
+      "/admin/form-templates/CLOSE-DEFAULT/preview",
     );
     renderer.unmount();
   });

@@ -20,30 +20,25 @@ import InMemoryFormTemplateRepository from "./InMemoryFormTemplateRepository";
 
 const FORM_TEMPLATES: IFormTemplateVersion[] = [
   {
-    templateCode: "CLOSE-DEFAULT",
-    name: "Biểu mẫu đóng yêu cầu mặc định",
-    action: "Close",
-    scope: { type: "Default" },
-    priority: 100,
-    version: 1,
-    status: "Published",
-  },
-  {
+    id: 1,
     templateCode: "CLOSE-DEFAULT",
     name: "Biểu mẫu đóng yêu cầu mặc định",
     action: "Close",
     scope: { type: "Default" },
     priority: 100,
     version: 2,
+    revisionLabel: "2.0",
     status: "Draft",
   },
   {
+    id: 2,
     templateCode: "RESOLVE-DEFAULT",
     name: "Biểu mẫu xử lý mặc định",
     action: "Resolve",
     scope: { type: "Default" },
     priority: 100,
     version: 1,
+    revisionLabel: "1.0",
     status: "Published",
   },
 ];
@@ -73,9 +68,8 @@ const CLOSE_FIELDS: IFormFieldDefinition[] = [
 ];
 
 const FORM_FIELDS: Record<string, IFormFieldDefinition[]> = {
-  "CLOSE-DEFAULT_1": CLOSE_FIELDS,
-  "CLOSE-DEFAULT_2": CLOSE_FIELDS,
-  "RESOLVE-DEFAULT_1": [{
+  "CLOSE-DEFAULT": CLOSE_FIELDS,
+  "RESOLVE-DEFAULT": [{
     fieldCode: "ResolutionDetails",
     label: "Chi tiết xử lý",
     type: "MultipleLines",
@@ -131,7 +125,6 @@ const clone = <T>(value: T): T =>
   JSON.parse(JSON.stringify(value)) as T;
 
 const TEST_CAPABILITIES: IFrmRuntimeCapabilities = {
-  canCreateIndependentFormVersions: true,
   canPersistAudit: false,
   canPublishTemplates: true,
 };

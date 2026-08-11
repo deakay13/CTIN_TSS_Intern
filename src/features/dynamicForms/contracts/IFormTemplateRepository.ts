@@ -1,5 +1,5 @@
 import type { IFormFieldDefinition } from "../models/formField";
-import type { IFormTemplateVersion } from "../models/formTemplate";
+import type { IFormTemplateRevision, IFormTemplateVersion } from "../models/formTemplate";
 
 export interface IFormTemplateRepository {
   list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]>;
@@ -7,6 +7,10 @@ export interface IFormTemplateRepository {
     templateCode: string,
     signal?: AbortSignal,
   ): Promise<readonly IFormTemplateVersion[]>;
+  listVersions(
+    itemId: number,
+    signal?: AbortSignal,
+  ): Promise<readonly IFormTemplateRevision[]>;
   get(
     templateCode: string,
     version: number,

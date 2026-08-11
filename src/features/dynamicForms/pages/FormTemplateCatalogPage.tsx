@@ -1,8 +1,10 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { PageState } from "@core/ui/page/PageState";
+import { ConfirmDialog } from "@core/ui/fields";
 import { FormTemplateCatalog } from "../components/FormTemplateCatalog/FormTemplateCatalog";
 import { FormTemplateDraftPanel } from "../components/FormTemplateCatalog/FormTemplateDraftPanel";
+import { FormTemplateHistoryPanel } from "../components/FormTemplateHistoryPanel/FormTemplateHistoryPanel";
 import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
 import { useFormTemplateCatalogVM } from "../viewmodels/useFormTemplateCatalogVM";
@@ -17,6 +19,8 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
   const navigate = useNavigate();
   const vm = useFormTemplateCatalogVM({ service });
   const [panelOpen, setPanelOpen] = React.useState(false);
+  const [historyTemplate, setHistoryTemplate] = React.useState<typeof vm.templates[number]>();
+  const [reopenTemplate, setReopenTemplate] = React.useState<typeof vm.templates[number]>();
 
   const createFamily = async (
     draft: Parameters<typeof vm.createFamily>[0],
@@ -24,23 +28,35 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
     const saved = await vm.createFamily(draft);
     if (saved) {
       setPanelOpen(false);
-      navigate(`/admin/form-templates/${encodeURIComponent(saved.templateCode)}/${saved.version}`);
+      navigate(`/admin/form-templates/${encodeURIComponent(saved.templateCode)}`);
     }
   };
 
   const handleEdit = async (template: typeof vm.templates[number]): Promise<void> => {
     if (template.status === "Draft") {
-      navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/${template.version}`);
+      navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}`);
       return;
     }
-    const nextDraft = await vm.createNextDraft(template.templateCode);
+    setReopenTemplate(template);
+  };
+
+  const confirmReopen = async (): Promise<void> => {
+    if (!reopenTemplate) return;
+    const nextDraft = await vm.reopenAsDraft(reopenTemplate.templateCode);
     if (nextDraft) {
-      navigate(`/admin/form-templates/${encodeURIComponent(nextDraft.templateCode)}/${nextDraft.version}`);
+      setReopenTemplate(undefined);
+      navigate(`/admin/form-templates/${encodeURIComponent(nextDraft.templateCode)}`);
     }
   };
 
+  const handleHistory = (template: typeof vm.templates[number]): void => {
+    if (!template.id) return;
+    setHistoryTemplate(template);
+    void vm.loadHistory(template.id);
+  };
+
   const handlePreview = (template: typeof vm.templates[number]): void => {
-    navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/${template.version}/preview`);
+    navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/preview`);
   };
 
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách biểu mẫu..." />;
@@ -67,11 +83,12 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         onPageSizeChange={vm.setPageSize}
         onSearch={vm.setSearch}
         onOpen={(template) =>
-          navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/${template.version}`)}
+          navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}`)}
         onEdit={(template) => void handleEdit(template)}
         onPreview={handlePreview}
         onPublish={(template) => void vm.publishTemplate(template)}
         onArchive={(template) => void vm.archiveTemplate(template)}
+        onHistory={handleHistory}
         onAdd={() => {
           vm.dismissMutationError();
           vm.clearDraftFindings();
@@ -94,6 +111,25 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         onCreate={(draft) => {
           void createFamily(draft);
         }}
+      />
+      <FormTemplateHistoryPanel
+        template={historyTemplate}
+        revisions={vm.history}
+        isLoading={vm.isHistoryLoading}
+        error={vm.historyError}
+        onDismiss={() => setHistoryTemplate(undefined)}
+        onRetry={() => {
+          if (historyTemplate?.id) void vm.loadHistory(historyTemplate.id);
+        }}
+      />
+      <ConfirmDialog
+        open={!!reopenTemplate}
+        title="Chỉnh sửa bản nháp"
+        subText="Biểu mẫu sẽ được chuyển về trạng thái Bản nháp và tạm thời không được runtime sử dụng cho tới khi phát hành lại."
+        confirmLabel="Chuyển về bản nháp"
+        cancelLabel="Hủy"
+        onConfirm={() => void confirmReopen()}
+        onCancel={() => setReopenTemplate(undefined)}
       />
     </>
   );
