@@ -135,6 +135,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   };
 
   const selectedField = fields[selectedIndex];
+  const blockingFindings = findings.filter((finding) =>
+    finding.severity === "blocking");
   const getFindingMessage = (fieldCode: string): string | undefined =>
     findings.find((finding) =>
       finding.severity === "blocking" && finding.fieldCode === fieldCode)?.message;
@@ -204,6 +206,19 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             )}
           </div>
         </div>
+
+        {template.status === "Draft" && blockingFindings.length > 0 && (
+          <div className={styles.publishValidationSummary} role="alert">
+            <strong>Chưa thể phát hành biểu mẫu:</strong>
+            <ul>
+              {blockingFindings.map((finding) => (
+                <li key={`${finding.code}-${finding.fieldCode || "form"}`}>
+                  {finding.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {template.status === "Draft" && (
           <div className={styles.effectivePeriodCard}>

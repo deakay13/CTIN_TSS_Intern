@@ -190,6 +190,11 @@ describe("FormTemplateDesigner", () => {
       template: TEMPLATE,
       fields: FIELDS,
       canPublish: false,
+      findings: [{
+        code: "INVALID_FIELD_DEFINITION_1",
+        severity: "blocking",
+        message: "Thứ tự hiển thị '1' bị trùng.",
+      }],
       onFieldsChange: jest.fn(),
       onSave: jest.fn(),
       onCancel: jest.fn(),
@@ -202,6 +207,8 @@ describe("FormTemplateDesigner", () => {
     const publishButton = renderer.root.findAll((node) =>
       node.props.text === "Phát hành biểu mẫu")[0];
     expect(publishButton.props.disabled).toBe(true);
+    expect(JSON.stringify(renderer.toJSON()))
+      .toContain("Thứ tự hiển thị '1' bị trùng.");
     renderer.unmount();
   });
 

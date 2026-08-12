@@ -25,6 +25,53 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 }];
 
 describe("useFormTemplateDesignerVM publish flow", () => {
+  it("normalizes duplicate persisted display orders and marks the repair for saving", async () => {
+    const duplicatedOrders: readonly IFormFieldDefinition[] = [
+      { ...FIELDS[0], displayOrder: 1 },
+      {
+        fieldCode: "Resolution",
+        label: "Giải pháp",
+        type: "Choice",
+        required: false,
+        displayOrder: 1,
+        choices: ["Đã hoàn thành", "Chưa hoàn thành"],
+      },
+    ];
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => duplicatedOrders),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      getPublishFindings: jest.fn((_draft, fields: readonly IFormFieldDefinition[]) =>
+        fields.map((field) => field.displayOrder).join(",") === "1,2" ? [] : [{
+          code: "INVALID_FIELD_DEFINITION_1",
+          severity: "blocking" as const,
+          message: "Thứ tự hiển thị bị trùng.",
+        }]),
+      canStartPublish: jest.fn(() => true),
+      canPublish: jest.fn((_draft, fields: readonly IFormFieldDefinition[]) =>
+        fields.map((field) => field.displayOrder).join(",") === "1,2"),
+      canArchive: jest.fn(() => false),
+    } as unknown as FormTemplateLifecycleService;
+
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    expect(hook.getResult().fields.map((field) => field.displayOrder))
+      .toEqual([1, 2]);
+    expect(hook.getResult().isDirty).toBe(true);
+    expect(hook.getResult().canPublish).toBe(true);
+    expect(hook.getResult().publishFindings).toEqual([]);
+    hook.unmount();
+  });
+
   it("reenables publish after a Choice field receives its first option", async () => {
     const choiceWithoutOptions: readonly IFormFieldDefinition[] = [{
       fieldCode: "Category",
