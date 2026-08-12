@@ -4,14 +4,14 @@ import type { TicketSeverity } from "@features/supportCore";
 import type {
   ITicketTriageOption,
 } from "../../models/ITicketTriage";
-import type { ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
 import { PriorityComboBoxField } from "../TicketForm/PriorityComboBoxField";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketTechnicalClassificationValues {
   severityId?: number;
   severity?: TicketSeverity;
-  technologyKey?: string;
+  routingScopeType?: string;
+  routingScopeValue?: string;
   ticketType?: string;
   priority?: string;
   categoryCode?: string;
@@ -22,7 +22,8 @@ export interface ITicketTechnicalClassificationFormProps {
   originalSeverityId?: number;
   originalSeverityLabel?: string;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketTechnologyOption[];
+  scopeTypes: readonly { value: string; label: string }[];
+  scopeValues: readonly { value: string; label: string }[];
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   disabled?: boolean;
@@ -38,7 +39,8 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   originalSeverityId,
   originalSeverityLabel,
   severities,
-  technologies,
+  scopeTypes,
+  scopeValues,
   ticketTypes,
   priorityOptions = [],
   disabled = false,
@@ -84,11 +86,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
     return list;
   }, [ticketTypes, values.ticketType]);
 
-  const technologyOptions = React.useMemo(() => technologies.map((technology) => ({
-    value: technology.key,
-    label: technology.label,
-  })), [technologies]);
-
   // Guarantee current priority is present in options
   const effectivePriorityOptions = React.useMemo(() => {
     const list = [...priorityOptions];
@@ -103,7 +100,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
 
   return (
     <div className={styles.triageStepCard}>
-      <h5>2. Phân loại Kỹ thuật</h5>
+      <h5>2. Phân loại</h5>
 
       <div className={styles.formGrid}>
         <DropdownField
@@ -130,13 +127,25 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
 
         <DropdownField
           disabled={disabled}
-          error={errors.technologyKey}
-          label="Công nghệ"
-          onChange={(val) => onChange("technologyKey", val || "")}
-          options={technologyOptions}
-          placeholder="Chọn công nghệ..."
+          error={errors.routingScopeType}
+          label="Loại phạm vi"
+          onChange={(val) => onChange("routingScopeType", val || "")}
+          options={[...scopeTypes]}
+          placeholder="Chọn loại phạm vi..."
           required
-          value={values.technologyKey || ""}
+          value={values.routingScopeType || ""}
+        />
+
+        <DropdownField
+          disabled={disabled || !values.routingScopeType}
+          error={errors.routingScopeValue}
+          label="Phạm vi phân bổ"
+          onChange={(val) => onChange("routingScopeValue", val || "")}
+          options={[...scopeValues]}
+          placeholder="Chọn phạm vi..."
+          required
+          searchable
+          value={values.routingScopeValue || ""}
         />
 
         <DropdownField

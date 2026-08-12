@@ -6,38 +6,39 @@ import styles from "./TicketQueuePagination.module.scss";
 
 export interface ITicketQueuePaginationProps {
   currentPage: number;
-  totalPages: number;
   pageSize: number;
   totalItems: number;
+  currentItemCount: number;
+  hasNextPage: boolean;
   pageSizeOptions: readonly number[];
-  onPageChange(page: number): void;
+  onNextPage(): void;
+  onPreviousPage(): void;
   onPageSizeChange(pageSize: number): void;
 }
 
 /** Ticket-local presentation over the shared paging state; avoids altering core pagination UI. */
 export const TicketQueuePagination: React.FC<ITicketQueuePaginationProps> = ({
   currentPage,
-  totalPages,
   pageSize,
   totalItems,
+  currentItemCount,
+  hasNextPage,
   pageSizeOptions,
-  onPageChange,
+  onNextPage,
+  onPreviousPage,
   onPageSizeChange,
 }) => {
   const start = (currentPage - 1) * pageSize + 1;
-  const end = Math.min(currentPage * pageSize, totalItems);
+  const end = start + currentItemCount - 1;
   const isFirstPage = currentPage === 1;
-  const isLastPage = currentPage === totalPages;
 
   return (
     <nav className={styles.pagination} aria-label="Phân trang phiếu yêu cầu">
-      <span className={styles.summary}>Hiển thị {start}–{end} / {totalItems} phiếu</span>
+      <span className={styles.summary}>Hiển thị {currentItemCount ? start : 0}–{currentItemCount ? end : 0} / {totalItems} phiếu</span>
       <div className={styles.controls} aria-label="Điều hướng trang">
-        <ActionButton aria-label="Trang đầu" disabled={isFirstPage} iconName="DoubleChevronLeft" onClick={() => onPageChange(1)} size="small" variant="icon" />
-        <ActionButton aria-label="Trang trước" disabled={isFirstPage} iconName="ChevronLeft" onClick={() => onPageChange(currentPage - 1)} size="small" variant="icon" />
-        <strong>Trang {currentPage} / {totalPages}</strong>
-        <ActionButton aria-label="Trang sau" disabled={isLastPage} iconName="ChevronRight" onClick={() => onPageChange(currentPage + 1)} size="small" variant="icon" />
-        <ActionButton aria-label="Trang cuối" disabled={isLastPage} iconName="DoubleChevronRight" onClick={() => onPageChange(totalPages)} size="small" variant="icon" />
+        <ActionButton aria-label="Trang trước" disabled={isFirstPage} iconName="ChevronLeft" onClick={onPreviousPage} size="small" variant="icon" />
+        <strong>Trang {currentPage}</strong>
+        <ActionButton aria-label="Trang sau" disabled={!hasNextPage} iconName="ChevronRight" onClick={onNextPage} size="small" variant="icon" />
       </div>
       <div className={styles.pageSize}>
         <span>Số dòng:</span>

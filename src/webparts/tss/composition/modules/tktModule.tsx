@@ -177,6 +177,8 @@ export const useTktPageModule = (
                     ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
                     severityId: Number(values.severityId),
                     technologyKey: values.technologyKey,
+                    routingScopeType: values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType,
+                    routingScopeValue: values.routingScopeValue,
                     ticketType: values.ticketType,
                     priority: values.priority || undefined,
                   });
@@ -324,6 +326,8 @@ export const useTktPageModule = (
                   ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
                   severityId: Number(values.severityId),
                   technologyKey: values.technologyKey,
+                  routingScopeType: values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType,
+                  routingScopeValue: values.routingScopeValue,
                   ticketType: values.ticketType,
                   priority: values.priority || undefined,
                 }),

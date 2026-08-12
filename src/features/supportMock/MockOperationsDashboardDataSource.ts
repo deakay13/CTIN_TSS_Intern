@@ -6,8 +6,14 @@ export default class MockOperationsDashboardDataSource implements IOperationsDas
   public constructor(private readonly tickets: ITicketQueueDataSource) {}
 
   public async loadTicketSummaries(access: ISupportAccess): Promise<readonly IOperationsTicketSummary[]> {
-    const tickets = await this.tickets.loadQueue(access);
-    return tickets.map((ticket) => ({
+    const items = [] as Array<import("@features/tickets/viewmodels/useTicketListVM").ITicketQueueItem>;
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.tickets.loadQueue(access, "all", { pageSize: 50, continuationToken });
+      items.push(...page.items);
+      continuationToken = page.continuationToken;
+    } while (continuationToken);
+    return items.map((ticket) => ({
       id: ticket.id,
       region: ticket.region,
       severity: ticket.severity || "Medium",

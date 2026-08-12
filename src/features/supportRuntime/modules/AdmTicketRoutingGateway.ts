@@ -4,6 +4,7 @@ import type {
   ITicketRoutingRecommendation,
   ITicketRoutingTeamMatch,
   ITicketTechnologyOption,
+  ITicketRoutingScopeOption,
 } from "@features/tickets/contracts/ITicketDependencyGateways";
 import type { ITeamMatchScore } from "@features/supportOrganization/domain/models/RoutingContext";
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
@@ -21,6 +22,23 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
       if (key && !technologies.has(key)) technologies.set(key, { key, label: key });
     });
     return Array.from(technologies.values()).sort((left, right) => left.label.localeCompare(right.label));
+  }
+
+  public async listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]> {
+    const scopes = await this.routingService.getActiveTeamScopes();
+    const options = new Map<string, ITicketRoutingScopeOption>();
+    scopes.forEach((scope) => {
+      if (scope.scopeType === "Default" || !scope.scopeValueKey) return;
+      const value = scope.scopeValueKey.trim();
+      if (!value) return;
+      const key = `${scope.scopeType}:${value.toUpperCase()}`;
+      const existing = options.get(key);
+      if (!existing || scope.priority < existing.priority) {
+        options.set(key, { type: scope.scopeType, value, label: value, priority: scope.priority });
+      }
+    });
+    return Array.from(options.values()).sort((left, right) =>
+      left.type.localeCompare(right.type) || left.priority - right.priority || left.label.localeCompare(right.label));
   }
 
   public async suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation> {

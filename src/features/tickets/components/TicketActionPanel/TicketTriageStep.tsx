@@ -1,19 +1,24 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
+import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicket } from "../../models/ITicket";
 import type { ITicketTriageOption } from "../../models/ITicketTriage";
-import type { ITicketTechnologyOption } from "../../contracts/ITicketDependencyGateways";
 import { TicketDataSummaryCard } from "./TicketDataSummaryCard";
 import { TicketTechnicalClassificationForm } from "./TicketTechnicalClassificationForm";
 import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
 import { TicketTriageSuccessView } from "./TicketTriageSuccessView";
 import { useTicketTriageVM, type ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
+import { useTicketScopeRecommendationVM } from "../../viewmodels/useTicketScopeRecommendationVM";
 import styles from "./TicketActionPanel.module.scss";
 
 export interface ITicketTriageStepProps {
   ticket: ITicket;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketTechnologyOption[];
+  catalogAdapter?: TicketCatalogAdapter;
+  routingAdapter?: TicketRoutingAdapter;
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
@@ -33,7 +38,8 @@ export interface ITicketTriageStepProps {
 export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   ticket,
   severities,
-  technologies,
+  catalogAdapter,
+  routingAdapter,
   ticketTypes,
   priorityOptions,
   resolveSlaConfiguration,
@@ -47,12 +53,22 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   const vm = useTicketTriageVM({
     ticket,
     severities,
-    technologies,
     ticketTypes,
     resolveSlaConfiguration,
     slaConfigurationError,
     onSubmitTriage,
   });
+  const routing = useTicketScopeRecommendationVM({
+    catalogAdapter,
+    routingAdapter,
+    initialTechnologyKey: ticket.technologyKey,
+  });
+
+  React.useEffect(() => {
+    vm.updateField("routingScopeType", routing.scopeType);
+    vm.updateField("routingScopeValue", routing.scopeValue);
+    vm.updateField("technologyKey", routing.scopeType === "Technology" ? routing.scopeValue : "");
+  }, [routing.scopeType, routing.scopeValue]);
 
   if (vm.isSuccess) {
     return (
@@ -72,21 +88,33 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       {/* 1. Tóm tắt Dữ liệu Ticket */}
       <TicketDataSummaryCard ticket={ticket} />
 
-      {/* 2. Phân loại Kỹ thuật */}
+      {/* 2. Phân loại */}
       <TicketTechnicalClassificationForm
         disabled={vm.isSubmitting}
         errors={vm.errors}
-        onChange={(field, val) => vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues])}
+        onChange={(field, val) => {
+          if (field === "routingScopeType") {
+            routing.setScopeType(String(val || ""));
+            return;
+          }
+          if (field === "routingScopeValue") {
+            routing.setScopeValue(String(val || ""));
+            return;
+          }
+          vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues]);
+        }}
         originalSeverityId={ticket.severityId}
         originalSeverityLabel={ticket.severity}
         priorityOptions={priorityOptions}
         severities={severities}
-        technologies={technologies}
+        scopeTypes={routing.scopeTypes}
+        scopeValues={routing.scopeValues}
         ticketTypes={ticketTypes}
         values={{
           severityId: vm.values.severityId,
           severity: vm.values.severity,
-          technologyKey: vm.values.technologyKey,
+          routingScopeType: routing.scopeType,
+          routingScopeValue: routing.scopeValue,
           ticketType: vm.values.ticketType,
           priority: vm.values.priority,
           categoryCode: vm.values.categoryCode,
@@ -107,6 +135,41 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
         resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
       />
+
+      <div className={styles.triageStepCard} aria-live="polite">
+        <h5>4. Đề xuất nhóm và thành viên</h5>
+        {routing.isLoading && (
+          <div className={styles.loadingBox}><Icon iconName="Spinner" className={styles.spinIcon} /><span>Đang tính đề xuất theo độ ưu tiên phạm vi...</span></div>
+        )}
+        {routing.error && (
+          <div>
+            <InlineAlert type="error" message={routing.error} />
+            <ActionButton iconName="Refresh" label="Thử lại đề xuất" onClick={routing.retry} variant="ghost" />
+          </div>
+        )}
+        {!routing.isLoading && !routing.error && !routing.recommendation?.suggestedTeam && (
+          <InlineAlert type="warning" message="Chưa tìm thấy nhóm phù hợp với phạm vi đã chọn. Cần phân bổ thủ công." />
+        )}
+        {routing.recommendation?.suggestedTeam && (
+          <div className={styles.admRecommendationBox}>
+            <div className={styles.recommendHeader}>
+              <span>Nhóm đề xuất:</span>
+              <strong>{routing.recommendation.suggestedTeam.teamName} ({routing.recommendation.suggestedTeam.teamCode})</strong>
+            </div>
+            <div className={styles.recommendMeta}>
+              Ưu tiên phạm vi {routing.selectedScope?.priority ?? routing.recommendation.suggestedTeam.highestPriority}
+            </div>
+            {routing.suggestedMember ? (
+              <div className={styles.recommendedMember}>
+                <Icon iconName="Contact" />
+                <span>Thành viên đề xuất: <strong>{routing.suggestedMember.userName}</strong> · {routing.suggestedMember.activeTicketCount} phiếu đang xử lý · {routing.suggestedMember.slaRiskCount || 0} rủi ro SLA</span>
+              </div>
+            ) : (
+              <div className={styles.recommendMeta}>Nhóm chưa có thành viên đang hoạt động để đề xuất.</div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Sticky Footer */}
       <div className={styles.stickyFooter}>

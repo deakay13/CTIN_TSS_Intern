@@ -107,7 +107,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
 
   public async listPage(input?: ITicketQueryInput): Promise<import("../../contracts/ITicketContracts").ITicketQueryPage> {
     const page = Math.max(1, input?.page || 1);
-    const pageSize = Math.min(100, Math.max(1, input?.pageSize || 20));
+    const pageSize = Math.min(100, Math.max(1, input?.pageSize || 10));
     const result = await this.getItems<TicketListItem>(this.listTitle(), {
       select: TICKET_SELECT_FIELDS.slice(),
       expand: TICKET_EXPAND_FIELDS.slice(),
