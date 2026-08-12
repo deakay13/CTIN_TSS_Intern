@@ -339,6 +339,7 @@ export const TicketCreateRoutePage: React.FC<
       {...props}
       dataSource={dataSource}
       initialValues={initialValues}
+      onCancel={() => navigate("/tickets")}
       onCreated={async (ticket) => {
         if (intakeContext && props.onIntakeConverted) {
           try {

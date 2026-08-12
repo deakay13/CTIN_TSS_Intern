@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { MessageBar } from "@fluentui/react";
 
 import { useFrmPageModule } from "../../../../src/webparts/tss/composition/modules/frmModule";
+import type { IFrmAuthorizationPort } from "@features/dynamicForms/contracts/IFrmAuthorizationPort";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 
 const createDummyRuntime = (overrides: Partial<TssRuntime["frm"]> = {}): TssRuntime =>
@@ -90,5 +91,27 @@ describe("frmModule banner & mode composition", () => {
     const json = JSON.stringify(root.toJSON());
     expect(json).toContain("FRM mock chỉ được phép chạy từ local Workbench.");
     expect(json).not.toContain("SharePoint");
+  });
+
+  it("renders the shared access-denied view on every FRM route when ViewTemplates is denied", () => {
+    const runtime = createDummyRuntime({
+      authorization: { can: () => false } as unknown as IFrmAuthorizationPort,
+    });
+    const module = useFrmPageModule(runtime);
+
+    const routes = [
+      module.pages.frmTemplates,
+      module.pages.frmTemplateDesigner,
+      module.pages.frmEmailTemplates,
+      module.pages.frmTemplatePreview,
+    ];
+
+    for (const pageElement of routes) {
+      const root = create(<TestHost page={pageElement} />);
+      const json = JSON.stringify(root.toJSON());
+      expect(json).toContain("Không có quyền truy cập");
+      expect(json).toContain("quản trị biểu mẫu FRM");
+      expect(json).toContain("Về trang chủ");
+    }
   });
 });

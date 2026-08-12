@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
+import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import SharePointFrmTicketSampleQueryAdapter from "@features/supportRuntime/modules/SharePointFrmTicketSampleQueryAdapter";
 import {
@@ -54,9 +55,9 @@ export const useFrmPageModule = (
   const canManageFrm = runtime.frm.authorization?.can("ViewTemplates") === true;
   if (!canManageFrm) {
     const accessDenied = (
-      <PageState
-        kind="error"
-        message="Bạn không có quyền xem khu vực quản trị biểu mẫu FRM."
+      <AccessDenied
+        resourceCode="FRM"
+        message="Bạn không có quyền truy cập khu vực quản trị biểu mẫu FRM. Vui lòng liên hệ quản trị viên để được cấp quyền."
       />
     );
     return {
