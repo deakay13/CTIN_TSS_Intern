@@ -38,7 +38,6 @@ export interface IIntakeRequest {
   suggestedCustomerRawId?: number; // Numeric ID for mapping
   suggestedProjectId?: number | string; // SuggestedProjectId (Lookup, Indexed)
   suggestedProjectRawId?: number; // Numeric ID for mapping
-  requestType?: string; // RequestType (Choice, Indexed)
   ticketType?: string; // TicketType (Choice, Indexed)
   sourceReferenceUrl?: string; // Link đến bài viết/chat
   contentHash?: string; // ContentHash (Text, Indexed)
@@ -110,7 +109,6 @@ export interface IIntakeUpdatePayload {
  */
 export interface IQuickIntakePayload {
   source: TicketSource;
-  requestType?: string;
   senderName: string;
   senderEmail?: string;
   senderPhone?: string;

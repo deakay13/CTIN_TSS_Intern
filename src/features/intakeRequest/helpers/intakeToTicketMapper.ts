@@ -20,12 +20,6 @@ function toOptionalNumber(val: string | number | undefined | null): number | und
   return isNaN(num) ? undefined : num;
 }
 
-const REQUEST_TYPE_TO_TICKET_TYPE: Readonly<Record<string, string>> = Object.freeze({
-  BugReport: "Incident",
-  FeatureRequest: "Service Request",
-  Consultation: "Service Request",
-});
-
 export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFormValues> {
   const attachments: IAttachmentItem[] = [];
 
@@ -69,7 +63,7 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
     customerId: intake.suggestedCustomerRawId,
     supportProjectId: intake.suggestedProjectRawId,
     deviceId: intake.suggestedDeviceRawId,
-    ticketType: intake.ticketType || (intake.requestType ? REQUEST_TYPE_TO_TICKET_TYPE[intake.requestType] : undefined),
+    ticketType: intake.ticketType,
     serial: intake.suggestedSerial || "",
     attachments: attachments.length > 0 ? attachments : undefined,
   };

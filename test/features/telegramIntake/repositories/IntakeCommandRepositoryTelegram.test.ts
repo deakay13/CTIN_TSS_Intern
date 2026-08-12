@@ -12,7 +12,6 @@ describe("IntakeCommandRepository Telegram mapping", () => {
 
     const id = await repository.createIntake({
       source: "Telegram",
-      requestType: "BugReport",
       senderName: "Nguyễn Văn An (@nguyenvanan)",
       subject: "Không đăng nhập được hệ thống",
       content: "Khách hàng nhận lỗi 404 khi đăng nhập.",
@@ -26,7 +25,6 @@ describe("IntakeCommandRepository Telegram mapping", () => {
       "TSS_IntakeRequests",
       expect.objectContaining({
         SourceType: "Telegram",
-        RequestType: "BugReport",
         SenderEmail: "",
         SourceMessageId: "TGREQ-2026-000152",
         ContentHash: "sha256:test-content",

@@ -33,7 +33,6 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       if (!isNaN(projId)) payloadToSave.SuggestedProjectIdId = projId;
     }
     if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
-    if (payload.requestType?.trim()) payloadToSave.RequestType = payload.requestType.trim();
     if (payload.contentHash?.trim()) payloadToSave.ContentHash = payload.contentHash.trim();
     if (payload.suggestedSerial?.trim()) {
       const serialId = Number(payload.suggestedSerial.trim());

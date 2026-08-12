@@ -153,7 +153,6 @@ export class IntakeODataMapper {
         suggestedCustomerRawId: parseIdVal(item.SuggestedCustomerIdId) as number | undefined,
         suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId)),
         suggestedProjectRawId: parseIdVal(item.SuggestedProjectIdId) as number | undefined,
-        requestType: item.RequestType ? String(item.RequestType) : undefined,
         suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId)),
         suggestedDeviceRawId: parseIdVal(item.SuggestedDeviceIdId) as number | undefined,
         suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).SerialNumberNormalized || ""}`.trim() || String((item.SuggestedSerial as any).Id || "") : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined),

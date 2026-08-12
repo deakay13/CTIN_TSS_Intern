@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "required": [
+    "update_id"
+  ],
+  "properties": {
+    "update_id": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/user"
+        },
+        "chat": {
+          "$ref": "#/definitions/chat"
+        }
+      }
+    },
+    "callback_query": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/user"
+        },
+        "message": {
+          "type": "object",
+          "properties": {
+            "message_id": {
+              "type": "integer"
+            },
+            "chat": {
+              "$ref": "#/definitions/chat"
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "user": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "first_name": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        }
+      }
+    },
+    "chat": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
