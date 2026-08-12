@@ -62,6 +62,7 @@ export interface IEmailTemplateEditorProps {
   onTemplates(): void;
   onSelect(template: IEmailTemplate): void;
   onStartDraft(
+    name: string,
     templateType: EmailTemplateType,
     scope: IFormTemplateScope,
   ): void;
@@ -170,8 +171,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
         {isStartingDraft && (
           <EmailTemplateStartDraft
             scopeCatalogPort={scopeCatalogPort}
-            onStart={(templateType, scope) => {
-              onStartDraft(templateType, scope);
+            onStart={(name, templateType, scope) => {
+              onStartDraft(name, templateType, scope);
               setIsStartingDraft(false);
             }}
             onCancel={() => setIsStartingDraft(false)}

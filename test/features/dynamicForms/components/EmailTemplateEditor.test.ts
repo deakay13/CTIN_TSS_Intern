@@ -18,6 +18,8 @@ beforeAll(() => {
 });
 
 const TEMPLATE: IEmailTemplate = {
+  id: 17,
+  name: "Thông báo đóng dự án",
   templateType: "Closure",
   status: "Draft",
   scope: { type: "Project", valueKey: "PRJ-001" },
@@ -54,7 +56,9 @@ describe("EmailTemplateEditor", () => {
     expect(output).toContain("Dữ liệu xem trước");
     expect(output).toContain("PRJ-001");
     const templateDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Loại mẫu email");
+      .find((dropdown) => dropdown.props.label === "Mẫu email");
+    expect(templateDropdown?.props.options[0].text)
+      .toContain("Thông báo đóng dự án");
     expect(templateDropdown?.props.options[0].text)
       .not.toContain("v1");
     const previewSampleDropdown = renderer.root.findAllByType(Dropdown)
@@ -141,6 +145,11 @@ describe("EmailTemplateEditor", () => {
     expect(output).toContain("Thông tin mẫu email");
     expect(output).toContain("Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.");
     expect(output).toContain("Đã phát hành");
+    const fields = renderer.root.findAllByType(TextField);
+    expect(fields.find((field) => field.props.label === "Tên mẫu email")?.props.readOnly)
+      .toBe(true);
+    expect(fields.find((field) => field.props.label === "ID SharePoint")?.props.value)
+      .toBe("#17");
     expect(output).toContain("chỉ dùng để xem trước và không thể chỉnh sửa");
     renderer.unmount();
   });
@@ -168,13 +177,46 @@ describe("EmailTemplateEditor", () => {
     act(() => {
       button("Thêm mẫu email").props.onClick();
     });
+    const nameField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Tên mẫu email");
+    act(() => {
+      nameField?.props.onChange(undefined, "  Xác nhận tiếp nhận mới  ");
+    });
     act(() => {
       button("Tiếp tục").props.onClick();
     });
-    expect(onStartDraft).toHaveBeenCalledWith("Acknowledgement", {
+    expect(onStartDraft).toHaveBeenCalledWith("Xác nhận tiếp nhận mới", "Acknowledgement", {
       type: "Default",
       valueKey: undefined,
     });
+    renderer.unmount();
+  });
+
+  it("blocks starting a Draft until a valid name is entered", () => {
+    const onStartDraft = jest.fn();
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      previewSamples: [],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft,
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+    const button = (text: string) => renderer.root.findAll((node) =>
+      node.props.text === text && typeof node.props.onClick === "function")[0];
+    act(() => button("Thêm mẫu email").props.onClick());
+    act(() => button("Tiếp tục").props.onClick());
+    expect(onStartDraft).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Tên mẫu email")?.props.errorMessage)
+      .toBe("Nhập tên mẫu email.");
     renderer.unmount();
   });
 

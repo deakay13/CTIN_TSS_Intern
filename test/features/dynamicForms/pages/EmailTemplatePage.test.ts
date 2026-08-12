@@ -37,6 +37,8 @@ beforeAll(() => {
 });
 
 const TEMPLATE: IEmailTemplate = {
+  id: 17,
+  name: "Thông báo đóng yêu cầu",
   templateType: "Closure",
   status: "Draft",
   scope: { type: "Default" },
@@ -148,6 +150,8 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     expect(viewModel.previewSelected).toHaveBeenCalledTimes(1);
     const dialogComponent = renderer.root.findByType(PublishConfirmationDialog);
     expect(dialogComponent.props.hidden).toBe(false);
+    expect(dialogComponent.props.templateLabel).toBe("Thông báo đóng yêu cầu");
+    expect(dialogComponent.props.message).toContain("Thông báo đóng yêu cầu");
 
     await act(async () => {
       dialogComponent.props.onPublish();

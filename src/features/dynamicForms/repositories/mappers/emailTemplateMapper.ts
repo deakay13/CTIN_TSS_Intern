@@ -22,6 +22,14 @@ const readString = (item: SharePointItem, field: string): string => {
   return unwrapSharePointRichText(value).trim();
 };
 
+const readPositiveInteger = (item: SharePointItem, field: string): number => {
+  const value = item[field];
+  if (!Number.isInteger(value) || (value as number) <= 0) {
+    throw new Error(`Dữ liệu mẫu email thiếu trường số '${field}'.`);
+  }
+  return value as number;
+};
+
 const mapTemplateType = (value: string): EmailTemplateType => {
   const domainValue = value === "Ack" ? "Acknowledgement" : value;
   if (EMAIL_TEMPLATE_TYPES.indexOf(domainValue as EmailTemplateType) < 0) {
@@ -47,6 +55,8 @@ export const mapEmailTemplateItem = (
   }
   const scopeValue = item[EMAIL_TEMPLATE_FIELDS.scopeValueKey];
   return {
+    id: readPositiveInteger(item, EMAIL_TEMPLATE_FIELDS.id),
+    name: readString(item, EMAIL_TEMPLATE_FIELDS.title),
     templateType: mapTemplateType(
       readString(item, EMAIL_TEMPLATE_FIELDS.templateType),
     ),

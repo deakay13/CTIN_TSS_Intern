@@ -35,6 +35,9 @@ export interface IEmailTemplateIdentity {
 }
 
 export interface IEmailTemplate {
+  /** SharePoint list item ID. Undefined until a new Draft is persisted. */
+  id?: number;
+  name: string;
   templateType: EmailTemplateType;
   status: TemplateStatus;
   scope: IFormTemplateScope;
@@ -47,6 +50,7 @@ export const normalizeEmailTemplate = (
   template: IEmailTemplate,
 ): IEmailTemplate => ({
   ...template,
+  name: (template.name || "").trim(),
   scope: template.scope || { type: "Default" },
   priority: template.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
 });

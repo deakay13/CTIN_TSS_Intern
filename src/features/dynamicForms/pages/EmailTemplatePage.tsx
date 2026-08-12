@@ -117,9 +117,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           vm.dismissMutationError();
           vm.setSelected(template);
         }}
-        onStartDraft={(templateType, scope) => {
+        onStartDraft={(name, templateType, scope) => {
           setPublishAttempted(false);
-          void vm.startDraft(templateType, scope);
+          void vm.startDraft(name, templateType, scope);
         }}
         onArchive={() => void vm.archive()}
         onPreviewSampleChange={(_key) => {
@@ -140,10 +140,10 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
       <PublishConfirmationDialog
         hidden={!publishOpen}
         templateLabel={vm.selected
-          ? getEmailTemplateTypeLabel(vm.selected.templateType)
+          ? vm.selected.name
           : "Mẫu email"}
         message={vm.selected
-          ? `Phát hành ${getEmailTemplateTypeLabel(vm.selected.templateType)} để áp dụng cho các thông báo phù hợp với phạm vi đã cấu hình?`
+          ? `Phát hành ${vm.selected.name} (${getEmailTemplateTypeLabel(vm.selected.templateType)}) để áp dụng cho các thông báo phù hợp với phạm vi đã cấu hình?`
           : undefined}
         isPublishing={vm.isSaving}
         onCancel={() => setPublishOpen(false)}

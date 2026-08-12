@@ -73,6 +73,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   const options: IDropdownOption[] = selectableTemplates.map((template) => ({
     key: getEmailTemplateKey(template),
     text: [
+      template.name,
       getEmailTemplateTypeLabel(template.templateType),
       getFormScopeLabel(template.scope.type),
       template.scope.valueKey || "",
@@ -119,7 +120,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
       <div className={styles.metadataRow} data-has-scope-value={scopeType !== "Default" ? "true" : "false"}>
         <div className={styles.templateSelectField}>
           <Dropdown
-            label="Loại mẫu email"
+            label="Mẫu email"
             options={options}
             selectedKey={selectedIdentity}
             onChange={(_event, option) => {
@@ -127,6 +128,17 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
                 getEmailTemplateKey(template) === option?.key);
               if (next) onSelect(next);
             }}
+          />
+        </div>
+        <div className={styles.nameField}>
+          <TextField
+            label="Tên mẫu email"
+            required
+            value={selected?.name || ""}
+            maxLength={255}
+            readOnly={!isDraft}
+            errorMessage={errorFor("Title")}
+            onChange={(_event, value) => onChange({ name: value || "" })}
           />
         </div>
         <div className={styles.scopeField}>
@@ -193,6 +205,13 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
             })}
           />
           <span className={styles.fieldHint}>Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.</span>
+        </div>
+        <div className={styles.idField}>
+          <TextField
+            label="ID SharePoint"
+            value={selected?.id ? `#${selected.id}` : "Chưa lưu"}
+            readOnly
+          />
         </div>
         <div className={styles.statusField}>
           <span className={styles.fieldLabel}>Trạng thái</span>

@@ -98,7 +98,7 @@
   box-sizing: border-box;
   display: grid;
   gap: $frm-spacing-md;
-  grid-template-columns: minmax(260px, 2fr) minmax(160px, 1fr) minmax(180px, 1.1fr) minmax(120px, .75fr) minmax(110px, .7fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -115,8 +115,17 @@
   }
 }
 
-.metadataRow[data-has-scope-value="false"] {
-  grid-template-columns: minmax(280px, 2.2fr) minmax(180px, 1.1fr) minmax(130px, .8fr) minmax(120px, .75fr);
+.templateSelectField,
+.nameField {
+  grid-column: span 4;
+}
+
+.scopeField,
+.valueKeyField,
+.priorityField,
+.idField,
+.statusField {
+  grid-column: span 2;
 }
 
 .templateSelectField {
@@ -150,7 +159,9 @@
   }
 }
 
+.nameField,
 .priorityField,
+.idField,
 .statusField {
   max-width: 100%;
   min-width: 0;
@@ -413,9 +424,11 @@
   }
 
   .templateSelectField,
+  .nameField,
   .scopeField,
   .valueKeyField,
   .priorityField,
+  .idField,
   .statusField {
     max-width: 100%;
     min-width: 0;
@@ -463,6 +476,15 @@
 
   .templateSelectField {
     grid-column: span 2;
+  }
+
+  .nameField,
+  .scopeField,
+  .valueKeyField,
+  .priorityField,
+  .idField,
+  .statusField {
+    grid-column: span 1;
   }
 }
 

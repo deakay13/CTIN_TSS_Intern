@@ -9,6 +9,7 @@ import InMemoryEmailTemplateRepository from "../fakes/InMemoryEmailTemplateRepos
 const published = (
   changes: Partial<IEmailTemplate> = {},
 ): IEmailTemplate => ({
+  name: "Cập nhật tiến độ",
   templateType: "Progress",
   status: "Published",
   scope: { type: "Default" },

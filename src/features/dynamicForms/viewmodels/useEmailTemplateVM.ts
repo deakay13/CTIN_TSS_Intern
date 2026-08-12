@@ -135,6 +135,7 @@ export const useEmailTemplateVM = ({
   }, [runMutation, selected, service, validateSelected]);
 
   const startDraft = React.useCallback(async (
+    name: string,
     templateType: EmailTemplateType,
     scope: IFormTemplateScope = { type: "Default" },
   ): Promise<void> => {
@@ -149,6 +150,7 @@ export const useEmailTemplateVM = ({
       return;
     }
     setSelected({
+      name: name.trim(),
       templateType,
       status: "Draft",
       scope: { ...scope },
