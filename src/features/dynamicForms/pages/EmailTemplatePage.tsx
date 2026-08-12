@@ -59,12 +59,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   const requestPublish = async (): Promise<void> => {
     setPublishAttempted(true);
     const validationFindings = await vm.validateSelected();
-    const preview = vm.previewSelected();
-    if (
-      preview &&
-      !hasBlockingFindings(validationFindings) &&
-      !hasBlockingFindings(preview.findings)
-    ) {
+    if (!hasBlockingFindings(validationFindings)) {
       setPublishAttempted(false);
       setPublishOpen(true);
     }
@@ -108,13 +103,11 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         preview={vm.preview}
         findings={vm.findings}
         focusPreviewFindings={publishAttempted}
-        previewSamples={[]}
-        selectedPreviewSampleKey=""
-        hidePreviewSampleSelector
         ticketSamples={ticketSamples}
         previewTicket={previewSample}
         onPreviewTicketChange={setPreviewSample}
         isSaving={vm.isSaving}
+        isDirty={vm.isDirty}
         canEditIdentity={vm.canEditIdentity}
         canPreview={vm.canPreview}
         canPublish={vm.canPublish}
@@ -130,9 +123,6 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           void vm.startDraft(name, templateType, scope);
         }}
         onArchive={() => setArchiveOpen(true)}
-        onPreviewSampleChange={(_key) => {
-          setPublishAttempted(false);
-        }}
         onChange={(changes) => {
           setPublishAttempted(false);
           vm.updateSelected(changes);

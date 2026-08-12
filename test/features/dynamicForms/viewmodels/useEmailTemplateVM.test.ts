@@ -91,6 +91,7 @@ describe("useEmailTemplateVM", () => {
 
     expect(hook.getResult().isPersisted).toBe(true);
     expect(hook.getResult().canEditIdentity).toBe(false);
+    expect(hook.getResult().isDirty).toBe(false);
     act(() => hook.getResult().updateSelected({
       templateType: "Closure",
       scope: { type: "Customer", valueKey: "CUS-001" },
@@ -101,6 +102,11 @@ describe("useEmailTemplateVM", () => {
       templateType: "Acknowledgement",
       scope: { type: "Default" },
     }));
+    expect(hook.getResult().isDirty).toBe(true);
+    await act(async () => {
+      await hook.getResult().save();
+    });
+    expect(hook.getResult().isDirty).toBe(false);
     hook.unmount();
   });
 

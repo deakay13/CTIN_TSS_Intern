@@ -1,7 +1,6 @@
 import * as React from "react";
 import {
   DefaultButton,
-  Dropdown,
   Icon,
   PrimaryButton,
   TextField,
@@ -33,11 +32,6 @@ import { EmailTemplateMetadataCard } from "./EmailTemplateMetadataCard";
 import { TicketSamplePicker } from "../TicketSamplePicker";
 import { TicketSampleContext } from "../TicketSampleContext";
 
-export interface IEmailPreviewSampleOption {
-  key: string;
-  text: string;
-}
-
 interface IEmailVariableInsertionPoint {
   readonly field: EmailVariableInsertionTarget;
   readonly start: number;
@@ -51,13 +45,11 @@ export interface IEmailTemplateEditorProps {
   preview?: IEmailTemplatePreview;
   findings?: readonly IFrmFinding[];
   focusPreviewFindings?: boolean;
-  previewSamples: readonly IEmailPreviewSampleOption[];
-  selectedPreviewSampleKey: string;
-  hidePreviewSampleSelector?: boolean;
   ticketSamples?: ITicketSampleQueryPort;
   previewTicket?: IFrmTicketSample;
   onPreviewTicketChange?(sample: IFrmTicketSample | undefined): void;
   isSaving?: boolean;
+  isDirty?: boolean;
   canEditIdentity?: boolean;
   canPreview?: boolean;
   canPublish?: boolean;
@@ -70,7 +62,6 @@ export interface IEmailTemplateEditorProps {
     scope: IFormTemplateScope,
   ): void;
   onArchive(): void;
-  onPreviewSampleChange(key: string): void;
   onChange(changes: Partial<IEmailTemplate>): void;
   onSave(): void;
   onPreview(): void;
@@ -84,13 +75,11 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   preview,
   findings = [],
   focusPreviewFindings,
-  previewSamples,
-  selectedPreviewSampleKey,
-  hidePreviewSampleSelector = false,
   ticketSamples,
   previewTicket,
   onPreviewTicketChange,
   isSaving,
+  isDirty = false,
   canEditIdentity = false,
   canPreview = false,
   canPublish = true,
@@ -99,7 +88,6 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   onSelect,
   onStartDraft,
   onArchive,
-  onPreviewSampleChange,
   onChange,
   onSave,
   onPreview,
@@ -287,14 +275,14 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                     <DefaultButton
                       text="Lưu bản nháp"
                       onClick={onSave}
-                      disabled={isSaving}
+                      disabled={isSaving || !isDirty}
                     />
                   )}
                   {isDraft && canPublish && (
                     <PrimaryButton
                       text="Phát hành"
                       onClick={onPublish}
-                      disabled={isSaving || hasBlockingValidation || !canPreview}
+                      disabled={isSaving || hasBlockingValidation}
                     />
                   )}
                   {selected?.status === "Published" && canArchive && (
@@ -322,7 +310,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                     <Icon iconName="Preview" />
                     Xem trước
                   </h2>
-                  <p>Chọn một phiếu yêu cầu để kiểm tra nội dung và các biến trước khi phát hành.</p>
+                  <p>Có thể chọn một phiếu yêu cầu thật để kiểm tra nội dung trước khi phát hành.</p>
                 </div>
                 {ticketSamples && onPreviewTicketChange && (
                   <DefaultButton
@@ -361,13 +349,6 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               )}
 
               <div className={styles.previewControls} aria-label="Xem trước email">
-                {!hidePreviewSampleSelector && <Dropdown
-                  label="Dữ liệu xem trước"
-                  options={[...previewSamples]}
-                  selectedKey={selectedPreviewSampleKey}
-                  onChange={(_event, option) =>
-                    option && onPreviewSampleChange(String(option.key))}
-                />}
                 <DefaultButton
                   text="Xem trước"
                   onClick={onPreview}

@@ -23,7 +23,9 @@ export const useFrmPageModule = (
 ): ITssPageModule<FrmRouteKey> => {
   const ticketUiRuntime = runtime.platform?.ticketUiRuntime;
   const usesLiveTicketData = String(ENV_TSS_DATA_SOURCE).trim().toLowerCase() === "sharepoint";
-  const ticketSamples = usesLiveTicketData && ticketUiRuntime
+  const ticketSamples = usesLiveTicketData &&
+    runtime.frm.mode === "sharepoint" &&
+    ticketUiRuntime
     ? new SharePointFrmTicketSampleQueryAdapter(
       ticketUiRuntime.queryService,
       ticketUiRuntime.actor,
