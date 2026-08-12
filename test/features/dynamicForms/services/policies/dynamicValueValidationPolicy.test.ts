@@ -69,4 +69,14 @@ describe("dynamicValueValidationPolicy", () => {
       expect.objectContaining({ code: "INVALID_PATTERN_CONFIGURATION" }),
     ]);
   });
+
+  it("reports length and regex findings independently for configured text", () => {
+    expect(validateFormAnswers(
+      [field("SingleLine", { validation: { maxLength: 1, pattern: "^A$" } })],
+      { FieldSingleLine: "ăd" },
+    )).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "MAX_LENGTH" }),
+      expect.objectContaining({ code: "PATTERN" }),
+    ]));
+  });
 });

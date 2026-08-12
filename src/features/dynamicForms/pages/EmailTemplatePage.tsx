@@ -112,6 +112,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         canPreview={vm.canPreview}
         canPublish={vm.canPublish}
         canArchive={vm.canArchive}
+        canCreateEditDraft={vm.canCreateEditDraft}
         onTemplates={() => navigate("/admin/form-templates")}
         onSelect={(template) => {
           setPublishAttempted(false);
@@ -123,6 +124,9 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           return vm.startDraft(name, templateType, scope);
         }}
         onArchive={() => setArchiveOpen(true)}
+        onCreateEditDraft={() => {
+          void vm.createEditDraft();
+        }}
         onChange={(changes) => {
           setPublishAttempted(false);
           vm.updateSelected(changes);

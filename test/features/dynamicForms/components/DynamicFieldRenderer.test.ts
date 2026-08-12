@@ -1,7 +1,7 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
-import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import { ResponsiveMode, setResponsiveMode, TextField } from "@fluentui/react";
 import {
   FORM_FIELD_TYPES,
   type IFormFieldDefinition,
@@ -54,5 +54,23 @@ describe("DynamicFieldRenderer", () => {
       expect(JSON.stringify(renderer.toJSON())).toContain(`Hướng dẫn ${type}`);
       renderer.unmount();
     });
+  });
+
+  it("applies the configured maximum length to text inputs", () => {
+    const renderer = create(React.createElement(DynamicFieldRenderer, {
+      field: {
+        fieldCode: "ShortText",
+        label: "Trường một ký tự",
+        type: "SingleLine",
+        required: false,
+        displayOrder: 1,
+        validation: { maxLength: 1 },
+      },
+      value: "",
+      onChange: jest.fn(),
+    }));
+
+    expect(renderer.root.findByType(TextField).props.maxLength).toBe(1);
+    renderer.unmount();
   });
 });

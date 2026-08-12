@@ -2,6 +2,24 @@ import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/featu
 import { serializeTicketUpdate } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
 
 describe("mapSharePointTicket", () => {
+  it("preserves the primary assignee display name and email for FRM consumers", () => {
+    const ticket = mapSharePointTicket({
+      Id: 28,
+      TicketCode: "TSS-FRM-PREVIEW-28",
+      Subject: "Preview data",
+      Status: "Resolved",
+      Channel: "Portal",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+      PrimaryAssignee: { EMail: "engineer@ctin.vn", Title: "Nguyễn Văn Kỹ Sư" },
+    });
+
+    expect(ticket.primaryAssigneeId).toBe("engineer@ctin.vn");
+    expect(ticket.primaryAssigneeName).toBe("Nguyễn Văn Kỹ Sư");
+  });
+
   it("maps and normalizes the live TechnologyKey text field", () => {
     const ticket = mapSharePointTicket({
       Id: 29,

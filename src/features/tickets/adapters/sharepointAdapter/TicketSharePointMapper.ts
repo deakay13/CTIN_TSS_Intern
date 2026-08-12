@@ -152,6 +152,7 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
     createdByEmail: personEmail(item.Author),
     primaryAssigneeId: personEmail(item[TICKET_FIELDS.primaryAssignee]),
+    primaryAssigneeName: personTitle(item[TICKET_FIELDS.primaryAssignee]),
     rootCause: richText(item[TICKET_FIELDS.rootCause]),
     workaround: richText(item[TICKET_FIELDS.workaround]),
     resolution: richText(item[TICKET_FIELDS.resolution]),
@@ -233,6 +234,11 @@ function personEmail(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return undefined;
   const person = value as { EMail?: unknown; Email?: unknown };
   return optionalText(person.EMail) || optionalText(person.Email);
+}
+
+function personTitle(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  return optionalText((value as { Title?: unknown }).Title);
 }
 
 function parseSnapshot<T>(value: unknown, field: string): T | undefined {

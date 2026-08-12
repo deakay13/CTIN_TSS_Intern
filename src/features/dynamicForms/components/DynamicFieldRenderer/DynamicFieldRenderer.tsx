@@ -43,7 +43,7 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
 
   switch (field.type) {
     case "MultipleLines":
-      return <TextField {...common} multiline rows={4} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+      return <TextField {...common} multiline rows={4} maxLength={field.validation?.maxLength} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "Choice":
       return (
         <>
@@ -102,6 +102,6 @@ export const DynamicFieldRenderer: React.FC<IDynamicFieldRendererProps> = ({
       return <TextField {...common} type="url" value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
     case "SingleLine":
     default:
-      return <TextField {...common} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
+      return <TextField {...common} maxLength={field.validation?.maxLength} value={typeof value === "string" ? value : ""} onChange={(_event, next) => onChange(next || "")} />;
   }
 };

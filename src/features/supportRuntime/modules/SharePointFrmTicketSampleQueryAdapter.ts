@@ -82,6 +82,7 @@ const mapTicketSample = (ticket: ITicketReadModel, severityCode?: string): IFrmT
   statusKey: ticket.status,
   requesterName: ticket.requesterName,
   requesterEmail: ticket.requesterEmail,
+  assigneeName: ticket.primaryAssigneeName,
   assigneeEmail: ticket.primaryAssigneeId,
   rootCause: ticket.rootCause,
   workaround: ticket.workaround,

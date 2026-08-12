@@ -51,9 +51,11 @@ const TEMPLATE: IEmailTemplate = {
 const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   archive: jest.fn(async () => undefined),
   canArchive: false,
+  canCreateEditDraft: false,
   canEditIdentity: false,
   canPreview: true,
   canPublish: true,
+  createEditDraft: jest.fn(async () => undefined),
   dismissMutationError: jest.fn(),
   findings: [] as readonly IFrmFinding[],
   isLoading: false,
@@ -232,7 +234,18 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
         { id: 123, ticketCode: "TSS-000123", subject: "Standard", statusKey: "Resolved" },
         { id: 456, ticketCode: "TSS-000456", subject: "Escalation", statusKey: "InProgress" },
       ]),
-      getSample: jest.fn(),
+      getSample: jest.fn(async (ticketId: number) => ticketId === 456
+        ? {
+          id: 456,
+          ticketCode: "TSS-000456",
+          subject: "Escalation",
+          statusKey: "InProgress",
+          description: "Mô tả chi tiết",
+          rootCause: "Nguyên nhân",
+          resolution: "Giải pháp",
+          assigneeName: "Nguyễn Văn Kỹ Sư",
+        }
+        : undefined),
     };
     const { renderer } = renderPage(safePreview, ticketSamples);
 
@@ -272,6 +285,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
 
     await act(async () => {
       sampleDropdown?.props.onChange(undefined, { key: "456", text: "TSS-000456 · Escalation" });
+      await Promise.resolve();
     });
 
     expect(mockedUseEmailTemplateVM).toHaveBeenCalledWith(

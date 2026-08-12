@@ -92,13 +92,16 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   onSelect,
   onChange,
 }) => {
-  const selectedIdentity = selected ? getEmailTemplateKey(selected) : undefined;
+  const selectionKey = (template: IEmailTemplate): string => template.id
+    ? `EMAIL-ID::${template.id}`
+    : `EMAIL-LOCAL::${getEmailTemplateKey(template)}`;
+  const selectedIdentity = selected ? selectionKey(selected) : undefined;
   const selectableTemplates = selected
     ? [selected, ...templates.filter((template) =>
-      getEmailTemplateKey(template) !== selectedIdentity)]
+      selectionKey(template) !== selectedIdentity)]
     : templates;
   const options: IDropdownOption[] = selectableTemplates.map((template) => ({
-    key: getEmailTemplateKey(template),
+    key: selectionKey(template),
     text: [
       template.name,
       getEmailTemplateTypeLabel(template.templateType),
@@ -139,7 +142,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
           selectedKey={selectedIdentity}
           onChange={(_event, option) => {
             const next = selectableTemplates.find((template) =>
-              getEmailTemplateKey(template) === option?.key);
+              selectionKey(template) === option?.key);
             if (next) onSelect(next);
           }}
         />

@@ -3,10 +3,7 @@ import type {
   IEmailTemplateRepository,
   IEmailTemplate,
 } from "@features/dynamicForms";
-import {
-  getEmailTemplateKey,
-  isSameEmailTemplateIdentity,
-} from "@features/dynamicForms/models/emailTemplate";
+import { isSameEmailTemplateIdentity } from "@features/dynamicForms/models/emailTemplate";
 
 const clone = <T>(value: T): T =>
   JSON.parse(JSON.stringify(value)) as T;
@@ -22,21 +19,32 @@ implements IEmailTemplateRepository {
   public async get(
     identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplate | undefined> {
-    const found = this.templates.find((item) =>
+    const matches = this.templates.filter((item) =>
       isSameEmailTemplateIdentity(item, identity));
+    const found = matches.find((item) => item.status === "Published") ||
+      matches.find((item) => item.status === "Draft") ||
+      matches[0];
+    return found ? clone(found) : undefined;
+  }
+
+  public async getById(id: number): Promise<IEmailTemplate | undefined> {
+    const found = this.templates.find((item) => item.id === id);
     return found ? clone(found) : undefined;
   }
 
   public async saveDraft(
     template: IEmailTemplate,
   ): Promise<IEmailTemplate> {
-    const templateKey = getEmailTemplateKey(template);
-    const index = this.templates.findIndex((item) =>
-      getEmailTemplateKey(item) === templateKey);
+    const index = template.id
+      ? this.templates.findIndex((item) => item.id === template.id)
+      : -1;
     if (index >= 0 && this.templates[index].status !== "Draft") {
       throw new Error("Published or Archived Email Templates are immutable.");
     }
-    const saved = clone(template);
+    const saved = clone({
+      ...template,
+      id: template.id || Math.max(0, ...this.templates.map((item) => item.id || 0)) + 1,
+    });
     if (index >= 0) this.templates[index] = saved;
     else this.templates.push(saved);
     return clone(saved);
@@ -54,6 +62,16 @@ implements IEmailTemplateRepository {
       return template;
     });
     return clone(this.require(identity));
+  }
+
+  public async setStatusById(
+    id: number,
+    status: IEmailTemplate["status"],
+  ): Promise<IEmailTemplate> {
+    const index = this.templates.findIndex((item) => item.id === id);
+    if (index < 0) throw new Error(`#${id} Email Template was not found.`);
+    this.templates[index] = { ...this.templates[index], status };
+    return clone(this.templates[index]);
   }
 
   private require(

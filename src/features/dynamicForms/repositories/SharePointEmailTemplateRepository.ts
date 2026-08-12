@@ -44,21 +44,32 @@ implements IEmailTemplateRepository {
     return item ? mapEmailTemplateItem(item) : undefined;
   }
 
+  public async getById(
+    id: number,
+    signal?: AbortSignal,
+  ): Promise<IEmailTemplate | undefined> {
+    const item = await this.getItemById<SharePointItem>(
+      this.listTitle,
+      id,
+      { select: EMAIL_TEMPLATE_SELECT },
+      signal,
+    );
+    return item ? mapEmailTemplateItem(item) : undefined;
+  }
+
   public async saveDraft(
     template: IEmailTemplate,
   ): Promise<IEmailTemplate> {
-    const identity = {
-      templateType: template.templateType,
-      scope: template.scope,
-    };
-    const existing = await this.findItem(identity);
     const payload = serializeEmailTemplate(template);
-    if (existing?.Id) {
-      await this.updateItemWithEtag(this.listTitle, existing.Id, payload);
-    } else {
-      await this.addItem(this.listTitle, payload);
+    if (template.id) {
+      await this.updateItemWithEtag(this.listTitle, template.id, payload);
+      return this.requireById(template.id);
     }
-    return this.require(identity);
+    const created = await this.addItem<SharePointItem>(this.listTitle, payload);
+    if (!created?.Id) {
+      throw new Error("SharePoint không trả về ID của mẫu email vừa tạo.");
+    }
+    return this.requireById(created.Id);
   }
 
   public async setStatus(
@@ -72,6 +83,14 @@ implements IEmailTemplateRepository {
     return this.require(identity);
   }
 
+  public async setStatusById(
+    id: number,
+    status: IEmailTemplate["status"],
+  ): Promise<IEmailTemplate> {
+    await this.updateItemWithEtag(this.listTitle, id, { Status: status });
+    return this.requireById(id);
+  }
+
   private async findItem(
     identity: IEmailTemplateIdentity,
     signal?: AbortSignal,
@@ -81,14 +100,18 @@ implements IEmailTemplateRepository {
       {
         select: EMAIL_TEMPLATE_SELECT,
         filter: emailTemplateIdentityFilter(identity),
-        top: 2,
+        top: 10,
       },
       signal,
     );
-    if (result.items.length > 1) {
-      throw new Error("Dữ liệu mẫu email bị trùng định danh.");
-    }
-    return result.items[0];
+    const statusRank: Record<string, number> = {
+      Published: 0,
+      Draft: 1,
+      Archived: 2,
+    };
+    return [...result.items].sort((left, right) =>
+      (statusRank[String(left.Status)] ?? 3) -
+      (statusRank[String(right.Status)] ?? 3))[0];
   }
 
   private async requireItem(
@@ -107,6 +130,12 @@ implements IEmailTemplateRepository {
     identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplate> {
     return mapEmailTemplateItem(await this.requireItem(identity));
+  }
+
+  private async requireById(id: number): Promise<IEmailTemplate> {
+    const item = await this.getById(id);
+    if (!item) throw new Error(`Không tìm thấy mẫu email #${id}.`);
+    return item;
   }
 
   private get listTitle(): string {

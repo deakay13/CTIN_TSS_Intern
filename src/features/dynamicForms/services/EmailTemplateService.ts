@@ -3,10 +3,13 @@ import type { IFrmAuthorizationPort } from "../contracts/IFrmAuthorizationPort";
 import type { IFrmRuntimeCapabilities } from "../contracts/IFrmRuntimeCapabilities";
 import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type {
-  IEmailTemplateIdentity,
   IEmailTemplate,
+  IEmailTemplateIdentity,
 } from "../models/emailTemplate";
-import { normalizeEmailTemplate } from "../models/emailTemplate";
+import {
+  isSameEmailTemplateIdentity,
+  normalizeEmailTemplate,
+} from "../models/emailTemplate";
 import type { IFrmFinding } from "../models/frmFinding";
 import { hasBlockingFindings } from "../models/frmFinding";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
@@ -63,6 +66,34 @@ export default class EmailTemplateService {
       isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
   }
 
+  public canCreateEditDraft(template?: IEmailTemplate): boolean {
+    return this.authorization.can("ManageTemplates") &&
+      template?.status === "Published" &&
+      !!template.id &&
+      isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+  }
+
+  public async createEditDraft(template: IEmailTemplate): Promise<IEmailTemplate> {
+    if (!this.canCreateEditDraft(template)) {
+      throw new Error("Không thể tạo bản nháp chỉnh sửa từ mẫu email này.");
+    }
+    const conflict = (await this.templates.list()).find((candidate) =>
+      candidate.status === "Draft" &&
+      isSameEmailTemplateIdentity(candidate, template));
+    if (conflict) {
+      throw new Error(
+        `Đã có bản nháp “${conflict.name}” đang chỉnh sửa cho loại và phạm vi này.`,
+      );
+    }
+    const editSuffix = " - chỉnh sửa";
+    return {
+      ...normalizeEmailTemplate(template),
+      id: undefined,
+      name: `${template.name.slice(0, 255 - editSuffix.length)}${editSuffix}`,
+      status: "Draft",
+    };
+  }
+
   public getDraftFindings(draft?: IEmailTemplate): readonly IFrmFinding[] {
     if (!draft) return [];
     return [
@@ -113,10 +144,9 @@ export default class EmailTemplateService {
     const normalized = normalizeEmailTemplate(draft);
     this.requireScopeAccess("ManageTemplates", normalized.scope);
     await this.assertValidDraft(normalized);
-    const existing = await this.templates.get({
-      templateType: normalized.templateType,
-      scope: normalized.scope,
-    });
+    const existing = normalized.id
+      ? await this.templates.getById(normalized.id)
+      : undefined;
     if (existing && existing.status !== "Draft") {
       throw new Error(
         "Không thể ghi đè mẫu email đã phát hành hoặc lưu trữ.",
@@ -128,60 +158,78 @@ export default class EmailTemplateService {
   }
 
   public async publish(
-    identity: IEmailTemplateIdentity,
+    draftToPublish: IEmailTemplate | IEmailTemplateIdentity,
   ): Promise<IEmailTemplate> {
     this.require("PublishTemplates");
     if (!this.capabilities.canPublishTemplates) {
       throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu email.");
     }
-    const storedDraft = await this.templates.get(identity);
+    const persistedId = "id" in draftToPublish
+      ? draftToPublish.id
+      : undefined;
+    const storedDraft = persistedId
+      ? await this.templates.getById(persistedId)
+      : (await this.templates.list()).find((candidate) =>
+        candidate.status === "Draft" &&
+        isSameEmailTemplateIdentity(candidate, draftToPublish));
     const draft = storedDraft
       ? normalizeEmailTemplate(storedDraft)
       : undefined;
     if (!draft) {
       throw new Error(
-        `Không tìm thấy mẫu email ${identity.templateType}.`,
+        "Không tìm thấy bản nháp mẫu email cần phát hành.",
       );
     }
     this.requireScopeAccess("PublishTemplates", draft.scope);
-    await this.assertValidDraft(draft, true);
-    return normalizeEmailTemplate(
-      await this.templates.setStatus(identity, "Published"),
-    );
+    await this.assertValidDraft(draft);
+    const published = (await this.templates.list()).find((candidate) =>
+      candidate.id !== draft.id &&
+      candidate.status === "Published" &&
+      isSameEmailTemplateIdentity(candidate, draft));
+    if (published?.id) {
+      await this.templates.setStatusById(published.id, "Archived");
+    }
+    try {
+      return normalizeEmailTemplate(
+        await this.templates.setStatusById(draft.id, "Published"),
+      );
+    } catch (reason) {
+      if (published?.id) {
+        try {
+          await this.templates.setStatusById(published.id, "Published");
+        } catch {
+          // Best-effort compensation; preserve the original publish failure.
+        }
+      }
+      throw reason;
+    }
   }
 
   public async archive(
-    identity: IEmailTemplateIdentity,
+    template: IEmailTemplate | IEmailTemplateIdentity,
   ): Promise<IEmailTemplate> {
     this.require("ManageTemplates");
-    const stored = await this.templates.get(identity);
+    const stored = "id" in template && template.id
+      ? await this.templates.getById(template.id)
+      : (await this.templates.list()).find((candidate) =>
+        candidate.status === "Published" &&
+        isSameEmailTemplateIdentity(candidate, template));
     if (!stored || stored.status !== "Published") {
       throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
     }
     this.requireScopeAccess("ManageTemplates", stored.scope);
     return normalizeEmailTemplate(
-      await this.templates.setStatus(identity, "Archived"),
+      await this.templates.setStatusById(stored.id!, "Archived"),
     );
   }
 
-  private async assertValidDraft(draft: IEmailTemplate, checkConflicts = false): Promise<void> {
+  private async assertValidDraft(draft: IEmailTemplate): Promise<void> {
     if (draft.status !== "Draft") {
       throw new Error("Chỉ có thể chỉnh sửa mẫu email ở trạng thái Bản nháp.");
     }
     const findings = await this.validateDraft(draft);
     if (hasBlockingFindings(findings)) {
       throw new Error(findings.map((finding) => finding.message).join(" "));
-    }
-    if (!checkConflicts) return;
-    const conflict = (await this.templates.list()).find((candidate) =>
-      candidate.status === "Published" &&
-      candidate.templateType === draft.templateType &&
-      candidate.scope.type === draft.scope.type &&
-      (candidate.scope.valueKey || "").trim().toLowerCase() === (draft.scope.valueKey || "").trim().toLowerCase() &&
-      candidate.priority === draft.priority,
-    );
-    if (conflict) {
-      throw new Error("Mẫu email bị xung đột với mẫu đã phát hành có cùng Loại mẫu email, Phạm vi và Độ ưu tiên.");
     }
   }
 

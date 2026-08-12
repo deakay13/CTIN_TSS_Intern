@@ -184,6 +184,7 @@ export interface ITicketReadModel {
   readonly regionKey?: string;
   readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
+  readonly primaryAssigneeName?: string;
   readonly rootCause?: string;
   readonly workaround?: string;
   readonly resolution?: string;

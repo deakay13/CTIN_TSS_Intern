@@ -54,6 +54,7 @@ export interface IEmailTemplateEditorProps {
   canPreview?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
+  canCreateEditDraft?: boolean;
   onTemplates(): void;
   onSelect(template: IEmailTemplate): void;
   onStartDraft(
@@ -62,6 +63,7 @@ export interface IEmailTemplateEditorProps {
     scope: IFormTemplateScope,
   ): boolean;
   onArchive(): void;
+  onCreateEditDraft?(): void;
   onChange(changes: Partial<IEmailTemplate>): void;
   onSave(): void;
   onPreview(): void;
@@ -84,10 +86,12 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   canPreview = false,
   canPublish = true,
   canArchive = false,
+  canCreateEditDraft = false,
   onTemplates,
   onSelect,
   onStartDraft,
   onArchive,
+  onCreateEditDraft,
   onChange,
   onSave,
   onPreview,
@@ -268,7 +272,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 </div>
               )}
 
-              {(isDraft || (selected?.status === "Published" && canArchive)) && (
+              {(isDraft || (selected?.status === "Published" &&
+                (canCreateEditDraft || canArchive))) && (
                 <div className={styles.actionToolbar}>
                   <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
                   {isDraft && (
@@ -289,6 +294,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                     <DefaultButton
                       text="Lưu trữ"
                       onClick={onArchive}
+                      disabled={isSaving}
+                    />
+                  )}
+                  {selected?.status === "Published" && canCreateEditDraft && (
+                    <PrimaryButton
+                      text="Tạo bản nháp chỉnh sửa"
+                      onClick={() => onCreateEditDraft?.()}
                       disabled={isSaving}
                     />
                   )}

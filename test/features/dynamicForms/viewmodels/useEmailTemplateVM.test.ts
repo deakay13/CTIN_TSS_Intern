@@ -129,12 +129,12 @@ describe("useEmailTemplateVM", () => {
 
   it("saves a new Draft before publishing its SharePoint identity", async () => {
     const saveDraft = jest.fn(async (template: IEmailTemplate) => template);
-    const publish = jest.fn(async (identity: { templateType: string; scope: IEmailTemplate["scope"] }) => ({
+    const publish = jest.fn(async (draft: IEmailTemplate) => ({
       id: 9,
       name: "Xác nhận tiếp nhận mới",
-      templateType: identity.templateType as IEmailTemplate["templateType"],
+      templateType: draft.templateType,
       status: "Published" as const,
-      scope: identity.scope,
+      scope: draft.scope,
       priority: 100,
       subject: "Published subject",
       body: "Published body",
@@ -170,10 +170,11 @@ describe("useEmailTemplateVM", () => {
       status: "Draft",
       subject: "New acknowledgement",
     }));
-    expect(publish).toHaveBeenCalledWith({
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({
       templateType: "Acknowledgement",
       scope: { type: "Default" },
-    });
+      status: "Draft",
+    }));
     hook.unmount();
   });
 

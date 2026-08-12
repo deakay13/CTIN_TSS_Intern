@@ -1,7 +1,6 @@
 import * as React from "react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-  getEmailTemplateIdentity,
   getEmailTemplateKey,
   type EmailTemplateType,
   type EmailVariableValues,
@@ -48,6 +47,7 @@ export const useEmailTemplateVM = ({
     React.useState<readonly IEmailTemplate[]>([]);
   const [selected, setSelected] = React.useState<IEmailTemplate>();
   const [savedSignature, setSavedSignature] = React.useState<string>();
+  const [isRevisionDraft, setIsRevisionDraft] = React.useState(false);
   const selectedRef = React.useRef<IEmailTemplate>();
   const [preview, setPreview] = React.useState<IEmailTemplatePreview>();
   const [findings, setFindings] = React.useState<readonly IFrmFinding[]>([]);
@@ -72,10 +72,12 @@ export const useEmailTemplateVM = ({
       setTemplates(loaded);
       const current = selectedRef.current;
       const nextSelected = current
-        ? loaded.find((item) =>
-          getEmailTemplateKey(item) === getEmailTemplateKey(current))
+        ? loaded.find((item) => current.id
+          ? item.id === current.id
+          : getEmailTemplateKey(item) === getEmailTemplateKey(current))
         : loaded[0];
       setSelected(nextSelected);
+      setIsRevisionDraft(false);
       setSavedSignature(getEditableTemplateSignature(nextSelected));
       setFindings([]);
     } catch (reason) {
@@ -103,7 +105,7 @@ export const useEmailTemplateVM = ({
     setSelected((current) => {
       if (!current) return current;
       const next = { ...current, ...changes };
-      if (current.id) {
+      if (current.id || isRevisionDraft) {
         next.templateType = current.templateType;
         next.scope = current.scope;
       }
@@ -112,7 +114,7 @@ export const useEmailTemplateVM = ({
     setPreview(undefined);
     setFindings([]);
     dismissMutationError();
-  }, [dismissMutationError]);
+  }, [dismissMutationError, isRevisionDraft]);
 
   const hasPreviewContext = React.useMemo(
     () => Object.keys(sampleValues).length > 0,
@@ -120,7 +122,9 @@ export const useEmailTemplateVM = ({
   );
   const canPreview = !!selected && hasPreviewContext;
   const isPersisted = !!selected?.id;
-  const canEditIdentity = selected?.status === "Draft" && !isPersisted;
+  const canEditIdentity = selected?.status === "Draft" &&
+    !isPersisted &&
+    !isRevisionDraft;
 
   const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
     if (selected && canPreview) {
@@ -150,6 +154,7 @@ export const useEmailTemplateVM = ({
       const saved = await mutation();
       setTemplates(await service.list());
       setSelected(saved);
+      setIsRevisionDraft(false);
       setSavedSignature(getEditableTemplateSignature(saved));
       setPreview(undefined);
       setFindings([]);
@@ -192,6 +197,7 @@ export const useEmailTemplateVM = ({
       return false;
     }
     setSavedSignature(undefined);
+    setIsRevisionDraft(false);
     setSelected({
       name: name.trim(),
       templateType,
@@ -204,13 +210,40 @@ export const useEmailTemplateVM = ({
     return true;
   }, [dismissMutationError, showMutationError, templates]);
 
+  const canCreateEditDraft = React.useMemo(() =>
+    !!selected &&
+    typeof service.canCreateEditDraft === "function" &&
+    service.canCreateEditDraft(selected) &&
+    !templates.some((candidate) =>
+      candidate.status === "Draft" &&
+      getEmailTemplateKey(candidate) === getEmailTemplateKey(selected)),
+  [selected, service, templates]);
+
+  const createEditDraft = React.useCallback(async (): Promise<void> => {
+    if (!selected || typeof service.createEditDraft !== "function") return;
+    dismissMutationError();
+    try {
+      const draft = await service.createEditDraft(selected);
+      setSelected(draft);
+      setSavedSignature(undefined);
+      setIsRevisionDraft(true);
+      setPreview(undefined);
+      setFindings([]);
+    } catch (reason) {
+      showMutationError(presentFrmError(
+        reason,
+        "Không thể tạo bản nháp chỉnh sửa. Vui lòng thử lại.",
+      ));
+    }
+  }, [dismissMutationError, selected, service, showMutationError]);
+
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {
       const nextFindings = await validateSelected();
       if (hasBlockingFindings(nextFindings)) return false;
       return !!await runMutation(async () => {
         const savedDraft = await service.saveDraft(selected);
-        return service.publish(getEmailTemplateIdentity(savedDraft));
+        return service.publish(savedDraft);
       });
     }
     return false;
@@ -243,21 +276,24 @@ export const useEmailTemplateVM = ({
     setSavedSignature(getEditableTemplateSignature(template));
     setPreview(undefined);
     setFindings([]);
+    setIsRevisionDraft(false);
     dismissMutationError();
   }, [dismissMutationError]);
 
   const archive = React.useCallback(async (): Promise<void> => {
     if (selected) {
-      await runMutation(() => service.archive(getEmailTemplateIdentity(selected)));
+      await runMutation(() => service.archive(selected));
     }
   }, [runMutation, selected, service]);
 
   return {
     archive,
     canArchive,
+    canCreateEditDraft,
     canEditIdentity,
     canPreview,
     canPublish,
+    createEditDraft,
     dismissMutationError,
     findings,
     isLoading,
