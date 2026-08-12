@@ -331,8 +331,8 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
   return (
     <PageLayout
-      title="Phiếu yêu cầu"
-      description="Theo dõi và xử lý các phiếu yêu cầu hỗ trợ kỹ thuật theo phạm vi được cấp."
+      title="Phiếu hỗ trợ kỹ thuật"
+      description="Theo dõi và xử lý các phiếu hỗ trợ kỹ thuật theo phạm vi được cấp."
       actions={(
         <div className={styles.headerActions}>
           {lastRefreshedAt && (
@@ -349,9 +349,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
           />
           {canCreateTicket && (
             <ActionButton
-              aria-label="Tạo phiếu yêu cầu"
+              aria-label="Tạo phiếu hỗ trợ kỹ thuật"
               iconName="Add"
-              label="Tạo phiếu yêu cầu"
+              label="Tạo phiếu hỗ trợ kỹ thuật"
               onClick={onCreateTicket}
               size="medium"
               variant="full"
@@ -369,7 +369,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
         </div>
       )}
 
-      <section className={styles.content} aria-label="Danh sách phiếu yêu cầu">
+      <section className={styles.content} aria-label="Danh sách phiếu hỗ trợ kỹ thuật">
         <TicketQueueTabs queue={queue} counts={queueCounts} onQueueChange={onQueueChange} />
 
         <div className={styles.toolbar}>
