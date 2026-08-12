@@ -7,9 +7,13 @@ import { ModalPrimaryButton, ModalSecondaryButton } from "@core/ui/Modal/ModalBu
 import DropdownField from "@core/ui/fields/DropdownField";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import { InlineAlert } from "@core/ui/InlineAlert/InlineAlert";
+import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import SharePointEmailTemplateRepository from "@features/dynamicForms/repositories/SharePointEmailTemplateRepository";
+import { RuntimeEmailTemplateService } from "@features/dynamicForms";
 
 export interface IIntakeEmailReplyModalProps {
   isOpen: boolean;
+  context?: WebPartContext;
   intakeId?: number;
   ticketId?: number;
   ticketCode?: string;
@@ -25,7 +29,7 @@ const TEMPLATE_OPTIONS = EMAIL_TEMPLATE_TYPES.map((type) => ({
 }));
 
 export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
-  isOpen, intakeId, ticketId, ticketCode, customerEmail = "", customerName = "", onClose, onSuccess,
+  isOpen, context, intakeId, ticketId, ticketCode, customerEmail = "", customerName = "", onClose, onSuccess,
 }) => {
   const [selectedTemplate, setSelectedTemplate] = React.useState<EmailTemplateType>();
   const [receiverEmail, setReceiverEmail] = React.useState(customerEmail);
@@ -48,13 +52,47 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
     }
   }, [isOpen, customerEmail, customerName]);
 
-  const handleTemplateChange = (type: string | undefined) => {
+  const runtimeEmailService = React.useMemo(() => {
+    if (!context) return undefined;
+    const repo = new SharePointEmailTemplateRepository(context);
+    return new RuntimeEmailTemplateService(repo);
+  }, [context]);
+
+  const handleTemplateChange = async (type: string | undefined) => {
     const tmplType = type as EmailTemplateType | undefined;
     setSelectedTemplate(tmplType);
-    if (!tmplType) return;
-    const refCode = ticketCode || (intakeId ? `INT-${intakeId}` : "");
-    setSubject(`[CTIN-TSS] Phản hồi yêu cầu hỗ trợ ${refCode ? `#${refCode}` : ""}`);
-    setBody(`Kính gửi ${receiverName || "Khách hàng"},\n\nBộ phận hỗ trợ CTIN TSS đã ghi nhận và đang tiến hành xử lý yêu cầu của Quý khách.\n\nTrân trọng,\nĐội ngũ Hỗ trợ Kỹ thuật CTIN TSS`);
+    if (!tmplType) {
+      setSubject("");
+      setBody("");
+      return;
+    }
+
+    if (!runtimeEmailService) {
+      setErrorMsg("Không thể tải mẫu email vì thiếu context hệ thống.");
+      return;
+    }
+
+    setIsSending(true);
+    setErrorMsg(undefined);
+    try {
+      const refCode = ticketCode || (intakeId ? `INT-${intakeId}` : "");
+      const rendered = await runtimeEmailService.resolveAndRender({
+        templateType: tmplType,
+        variables: {
+          TicketNumber: refCode,
+          RequesterName: receiverName || "Khách hàng",
+          RequesterEmail: receiverEmail,
+        },
+      });
+      setSubject(rendered.subject);
+      setBody(rendered.body);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Lỗi khi lấy mẫu email.");
+      setSubject("");
+      setBody("");
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleSend = async () => {
@@ -104,7 +142,7 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
         {errorMsg && <InlineAlert type="error" message={errorMsg} />}
         {successMsg && <InlineAlert type="success" message={successMsg} />}
-        <DropdownField label="Chọn Mẫu Email" options={TEMPLATE_OPTIONS} value={selectedTemplate} onChange={handleTemplateChange} placeholder="-- Chọn Mẫu --" disabled={isSending} required />
+        <DropdownField label="Chọn Mẫu Email" options={TEMPLATE_OPTIONS} value={selectedTemplate} onChange={(v) => void handleTemplateChange(v)} placeholder="-- Chọn Mẫu --" disabled={isSending} required />
         <CustomTextField label="Email Người nhận" value={receiverEmail} onChange={setReceiverEmail} disabled={isSending} required />
         <CustomTextField label="Tiêu đề Email" value={subject} onChange={setSubject} disabled={isSending} required />
         <CustomTextField label="Nội dung Email" multiline rows={8} value={body} onChange={setBody} disabled={isSending} required />
