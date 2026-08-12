@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
+import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type {
@@ -38,13 +39,18 @@ interface ITicketAccessGateProps {
   readonly children: React.ReactNode;
 }
 
-const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loading, error, action, children }) => {
+export const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loading, error, action, children }) => {
   if (loading || !access) {
     if (loading) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập phiếu yêu cầu..." />;
     return <PageState kind="error" message={error || "Không thể xác định quyền truy cập phiếu yêu cầu."} />;
   }
   if (!access.canAction(action)) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng này." />;
+    return (
+      <AccessDenied
+        resourceCode="TKT"
+        message="Bạn không có quyền truy cập chức năng quản lý phiếu yêu cầu. Vui lòng liên hệ quản trị viên để được cấp quyền."
+      />
+    );
   }
   return <>{children}</>;
 };

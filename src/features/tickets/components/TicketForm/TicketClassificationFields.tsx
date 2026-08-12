@@ -55,10 +55,10 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           className={styles.selectField}
           disabled={disabled || severityDisabled || severityLoading}
           error={errors.severityId || severityConfigurationMessage}
-          label="Mức độ nghiêm trọng (Severity)"
+          label="Mức độ nghiêm trọng"
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
           options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-          placeholder={severityLoading ? "Đang tải Severity theo SLA..." : "Chọn mức độ nghiêm trọng..."}
+          placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng theo SLA..." : "Chọn mức độ nghiêm trọng..."}
           required
           searchable
           value={values.severityId === undefined ? "" : String(values.severityId)}
@@ -67,7 +67,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           className={styles.selectField}
           disabled={disabled}
           error={errors.priority}
-          label="Mức ưu tiên (Priority)"
+          label="Mức ưu tiên"
           onChange={(val) => onChange("priority", val)}
           options={priorities}
           placeholder="Chọn mức ưu tiên (P1, P2, P3, P4)..."

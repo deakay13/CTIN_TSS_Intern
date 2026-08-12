@@ -44,6 +44,16 @@ const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   events: [],
 };
 
+export interface ISlaQueueEvaluationSummary {
+  totalTickets: number;
+  evaluatedTickets: number;
+  skippedTickets: number;
+  failedTickets: number;
+  createdNotifications: number;
+  existingNotifications: number;
+  issueCount: number;
+}
+
 export const useSlaAdministrationVM = (
   access: ISlaRuntimeAccess | undefined,
   dataSource: ISlaAdministrationDataSource,
@@ -96,6 +106,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaNotificationOutboxRecord[]>([]);
   const [notificationIssues, setNotificationIssues] =
     React.useState<readonly ISlaNotificationEvaluationIssue[]>([]);
+  const [notificationEvaluationSummary, setNotificationEvaluationSummary] =
+    React.useState<ISlaQueueEvaluationSummary>();
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string>();
   const [policyHistory, setPolicyHistory] =
@@ -458,42 +470,84 @@ export const useSlaAdministrationVM = (
     }
   }, [calendars, canRecalculateSla, commandActor, dataSource, projectionCalendar, runControl, selectedPolicy, ticketSla.snapshot.projection?.policy.id]);
 
-  const evaluateNotifications = React.useCallback(async (): Promise<boolean> => {
+  const evaluateNotifications = React.useCallback(async (): Promise<ISlaQueueEvaluationSummary | undefined> => {
     try {
       if (!canManageNotifications) {
-        throw new Error("Bạn không có quyền ADM để đánh giá SLA notification.");
+        throw new Error("Bạn không có quyền ADM để đánh giá hàng đợi thông báo SLA.");
       }
-      const startedAt = ticketSla.snapshot.projection?.startedAt;
-      if (!startedAt) throw new Error("Ticket chưa được cấu hình SLA.");
       const asOf = new Date();
-      const readModel = lifecycleRef.current!.toReadModel(ticketSla, asOf, projectionCalendar);
-      const permissionSetIds = Array.from(new Set(warnings.reduce<number[]>((ids, warning) => (
-        warning.isActive && warning.slaDefinitionId === ticketSla.snapshot.projection?.policy.id
-          ? ids.concat(warning.recipientPermissionSets.map((item) => item.id))
-          : ids
-      ), [])));
-      const recipients = await dataSource.getNotificationRecipients(
-        ticketSla.snapshot.ticketId,
-        permissionSetIds,
-      );
-      const evaluation = notificationRef.current!.evaluate({
-        aggregate: ticketSla,
-        readModel,
-        rules: warnings,
-        recipients,
-        asOf,
-      });
-      await Promise.all(evaluation.candidates.map((candidate) =>
-        dataSource.appendNotificationIfAbsent(candidate)));
+      const currentLogs = await dataSource.getNotificationLogs();
+      const knownKeys = new Set(currentLogs.map((item) => item.idempotencyKey));
+      const issues: ISlaNotificationEvaluationIssue[] = [];
+      const summary: ISlaQueueEvaluationSummary = {
+        totalTickets: ticketSlas.length,
+        evaluatedTickets: 0,
+        skippedTickets: 0,
+        failedTickets: 0,
+        createdNotifications: 0,
+        existingNotifications: 0,
+        issueCount: 0,
+      };
+
+      for (const aggregate of ticketSlas) {
+        const projection = aggregate.snapshot.projection;
+        const rules = projection
+          ? warnings.filter((warning) => warning.isActive && warning.slaDefinitionId === projection.policy.id)
+          : [];
+        if (!projection || aggregate.snapshot.actuals.resolvedAt || projection.pauseReason || !rules.length) {
+          summary.skippedTickets += 1;
+          continue;
+        }
+        try {
+          const calendar = getProjectionCalendar(aggregate);
+          if (projection.calendarType === "BusinessHours" && !calendar) {
+            throw new Error("Lịch tính SLA chưa có khung giờ hợp lệ.");
+          }
+          const readModel = lifecycleRef.current!.toReadModel(aggregate, asOf, calendar);
+          const permissionSetIds = Array.from(new Set(rules.reduce<number[]>((ids, warning) =>
+            ids.concat(warning.recipientPermissionSets.map((item) => item.id)), [])));
+          const recipients = await dataSource.getNotificationRecipients(
+            aggregate.snapshot.ticketId,
+            permissionSetIds,
+          );
+          const evaluation = notificationRef.current!.evaluate({
+            aggregate,
+            readModel,
+            rules,
+            recipients,
+            asOf,
+          });
+          summary.evaluatedTickets += 1;
+          issues.push(...evaluation.issues);
+          for (const candidate of evaluation.candidates) {
+            if (knownKeys.has(candidate.idempotencyKey)) {
+              summary.existingNotifications += 1;
+              continue;
+            }
+            await dataSource.appendNotificationIfAbsent(candidate);
+            knownKeys.add(candidate.idempotencyKey);
+            summary.createdNotifications += 1;
+          }
+        } catch (caught) {
+          summary.failedTickets += 1;
+          console.error("[SLA_QUEUE_TICKET_EVALUATION_FAILED]", {
+            ticketId: aggregate.snapshot.ticketId,
+            ticketCode: aggregate.snapshot.ticketCode,
+            error: caught,
+          });
+        }
+      }
+      summary.issueCount = issues.length;
       setNotificationLogs(await dataSource.getNotificationLogs());
-      setNotificationIssues(evaluation.issues);
+      setNotificationIssues(issues);
+      setNotificationEvaluationSummary(summary);
       setError(undefined);
-      return true;
+      return summary;
     } catch (caught) {
-      setError(thisError(caught, "Không thể evaluate SLA notifications."));
-      return false;
+      setError(thisError(caught, "Không thể đánh giá hàng đợi thông báo SLA."));
+      return undefined;
     }
-  }, [canManageNotifications, dataSource, projectionCalendar, ticketSla, warnings]);
+  }, [canManageNotifications, dataSource, getProjectionCalendar, ticketSlas, warnings]);
 
   const updateNotification = React.useCallback(async (
     key: string,
@@ -578,6 +632,7 @@ export const useSlaAdministrationVM = (
     selectTicketSla,
     notificationLogs,
     notificationIssues,
+    notificationEvaluationSummary,
     nextSlaActionAt,
     commandActor,
     canManageCatalog,

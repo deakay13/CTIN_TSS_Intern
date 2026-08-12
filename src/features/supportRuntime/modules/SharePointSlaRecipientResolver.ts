@@ -9,6 +9,14 @@ import type { ISlaTicketRecord } from "./SharePointSlaTicketReader";
 
 /** Resolves warning recipients from the existing ADM assignment model. */
 export default class SharePointSlaRecipientResolver {
+  private directoryCache?: {
+    expiresAt: number;
+    assignments: readonly PermissionAssignment[];
+    employees: readonly ITssEmployee[];
+  };
+  private readonly teamCache = new Map<string, ReturnType<SharePointSupportTeamRepository["getTeamByCode"]>>();
+  private readonly teamMemberCache = new Map<string, ReturnType<SharePointSupportTeamRepository["getTeamMembers"]>>();
+
   public constructor(
     private readonly assignments: SharePointPermissionAssignmentRepository,
     private readonly teams: SharePointSupportTeamRepository,
@@ -24,10 +32,7 @@ export default class SharePointSlaRecipientResolver {
     permissionSetIds.forEach((id) => { result[String(id)] = []; });
     if (!requestedIds.size) return { permissionSets: result };
 
-    const [assignments, employees] = await Promise.all([
-      this.assignments.getAllAssignments(),
-      this.employees.getAll(),
-    ]);
+    const { assignments, employees } = await this.getDirectory();
     const activeEmployees = employees.filter((employee) => employee.status === "Active");
     for (const assignment of assignments) {
       const permissionSetId = Number(assignment.permissionSetId);
@@ -60,9 +65,9 @@ export default class SharePointSlaRecipientResolver {
       return assignment.principalKey.indexOf("@") > 0 ? [assignment.principalKey] : [];
     }
 
-    const team = await this.teams.getTeamByCode(assignment.principalKey);
+    const team = await this.getTeam(assignment.principalKey);
     if (!team || team.status !== "Active") return [];
-    const members = await this.teams.getTeamMembers(team.id);
+    const members = await this.getTeamMembers(team.id);
     const activeMemberIds = new Set(members
       .filter((member) => member.status === "Active")
       .map((member) => member.employeeId.trim().toLowerCase()));
@@ -97,7 +102,7 @@ export default class SharePointSlaRecipientResolver {
           (!!ticket.assignedTeamCode && keys.indexOf(ticket.assignedTeamCode.toLowerCase()) >= 0);
       case "Region": {
         if (!ticket.assignedTeamCode) return false;
-        const team = await this.teams.getTeamByCode(ticket.assignedTeamCode);
+        const team = await this.getTeam(ticket.assignedTeamCode);
         return !!team?.region && keys.indexOf(String(team.region).toLowerCase()) >= 0;
       }
       default:
@@ -109,5 +114,43 @@ export default class SharePointSlaRecipientResolver {
 
   private normalizeEmail(value: string): string {
     return value.trim().toLowerCase();
+  }
+
+  private async getDirectory(): Promise<{
+    assignments: readonly PermissionAssignment[];
+    employees: readonly ITssEmployee[];
+  }> {
+    if (this.directoryCache && this.directoryCache.expiresAt > Date.now()) {
+      return this.directoryCache;
+    }
+    const [assignments, employees] = await Promise.all([
+      this.assignments.getAllAssignments(),
+      this.employees.getAll(),
+    ]);
+    this.teamCache.clear();
+    this.teamMemberCache.clear();
+    this.directoryCache = {
+      assignments,
+      employees,
+      expiresAt: Date.now() + 30 * 1000,
+    };
+    return this.directoryCache;
+  }
+
+  private getTeam(teamCode: string): ReturnType<SharePointSupportTeamRepository["getTeamByCode"]> {
+    const key = teamCode.trim().toLowerCase();
+    const cached = this.teamCache.get(key);
+    if (cached) return cached;
+    const request = this.teams.getTeamByCode(teamCode);
+    this.teamCache.set(key, request);
+    return request;
+  }
+
+  private getTeamMembers(teamId: string): ReturnType<SharePointSupportTeamRepository["getTeamMembers"]> {
+    const cached = this.teamMemberCache.get(teamId);
+    if (cached) return cached;
+    const request = this.teams.getTeamMembers(teamId);
+    this.teamMemberCache.set(teamId, request);
+    return request;
   }
 }

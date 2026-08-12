@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { ConfirmDialog } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { useToast } from "@core/ui/Toast";
@@ -33,6 +34,7 @@ export interface ITicketCreatePageProps {
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
   onCreated(ticket: ITicket): void | Promise<void>;
+  onCancel?(): void;
 }
 
 /** Route-level submit presentation. Persistence remains behind the injected TKT data source. */
@@ -48,11 +50,13 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   priorityOptions,
   ticketTypeOptions,
   onCreated,
+  onCancel,
 }) => {
   const toast = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const submitLockRef = React.useRef(false);
   const [error, setError] = React.useState<string>();
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = React.useState(false);
 
   const submit = async (values: ITicketFormValues): Promise<void> => {
     if (submitLockRef.current) return;
@@ -74,13 +78,15 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     }
   };
 
-  const handleCancel = () => {
-    if (window.confirm("Bạn có thay đổi chưa được lưu. Bạn có chắc muốn rời khỏi trang tạo phiếu?")) {
-      window.history.back();
-    }
+  const handleCancel = (): void => {
+    if (!isSubmitting) setIsCancelDialogOpen(true);
   };
 
-
+  const confirmCancel = (): void => {
+    setIsCancelDialogOpen(false);
+    if (onCancel) onCancel();
+    else window.history.back();
+  };
 
   return (
     <PageLayout title="Tạo phiếu yêu cầu" description="Ghi nhận yêu cầu HTKT mới để Đội vận hành phân loại.">
@@ -101,6 +107,18 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
         supportDevices={supportDevices}
         supportProjects={supportProjects}
         ticketTypeOptions={ticketTypeOptions}
+      />
+
+      <ConfirmDialog
+        open={isCancelDialogOpen}
+        title="Hủy tạo phiếu yêu cầu?"
+        subText="Các thông tin chưa được lưu sẽ bị mất. Bạn có chắc muốn rời khỏi trang tạo phiếu?"
+        confirmLabel="Hủy tạo phiếu"
+        cancelLabel="Tiếp tục chỉnh sửa"
+        confirmDisabled={isSubmitting}
+        cancelDisabled={isSubmitting}
+        onCancel={() => setIsCancelDialogOpen(false)}
+        onConfirm={confirmCancel}
       />
     </PageLayout>
   );

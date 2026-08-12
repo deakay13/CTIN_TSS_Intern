@@ -58,7 +58,9 @@ export const SlaWarningFlow: React.FC<{
     setWarning(seed ? {
       ...seed,
       recipientPermissionSets: seed.recipientPermissionSets.map((item) => ({ ...item })),
-      notificationChannels: seed.notificationChannels.slice(),
+      notificationChannels: seed.notificationChannels.length
+        ? [seed.notificationChannels[0]]
+        : [],
     } : emptyWarning());
     setIsDirty(false);
     setAttemptedSubmit(false);
@@ -74,7 +76,7 @@ export const SlaWarningFlow: React.FC<{
   const thresholdValid = thresholdValue !== undefined && thresholdValue > 0 &&
     (warning.thresholdType !== "Percent" || thresholdValue <= 100);
   const valid = warning.slaDefinitionId > 0 && thresholdValid &&
-    warning.recipientPermissionSets.length > 0 && warning.notificationChannels.length > 0;
+    warning.recipientPermissionSets.length > 0 && warning.notificationChannels.length === 1;
 
   const submit = async (): Promise<void> => {
     setAttemptedSubmit(true);
@@ -181,7 +183,7 @@ export const SlaWarningFlow: React.FC<{
           <div className={styles.formGrid}>
             <MultiSelectDropdown
               error={(attemptedSubmit || isDirty) && !warning.recipientPermissionSets.length ? "Chọn ít nhất một nhóm quyền ADM." : undefined}
-              label="Nhóm quyền ADM nhận thông báo"
+              label="Người tiếp nhận"
               multiple options={permissionSets.map((item) => ({
                 value: String(item.id), label: item.title, subtitle: item.code,
               }))}
@@ -195,15 +197,16 @@ export const SlaWarningFlow: React.FC<{
                 });
               }}
             />
-            <MultiSelectDropdown
-              error={(attemptedSubmit || isDirty) && !warning.notificationChannels.length ? "Chọn ít nhất một kênh gửi." : undefined}
+            <DropdownField
+              error={(attemptedSubmit || isDirty) && warning.notificationChannels.length !== 1 ? "Chọn một kênh gửi." : undefined}
               label="Kênh gửi"
-              multiple options={CHANNEL_OPTIONS}
-              placeholder="Chọn kênh gửi"
+              options={CHANNEL_OPTIONS}
               required
-              value={warning.notificationChannels.slice()}
+              value={warning.notificationChannels[0] || ""}
               onChange={(value) => updateWarning({
-                notificationChannels: (Array.isArray(value) ? value : value ? [value] : []) as SlaWarningNotificationChannel[],
+                notificationChannels: value
+                  ? [value as SlaWarningNotificationChannel]
+                  : [],
               })}
             />
             <label className={styles.checkField}>

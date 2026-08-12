@@ -9,6 +9,42 @@ jest.mock("@core/ui/buttons", () => {
 import { TicketTimeline } from "@features/tickets/components/TicketTimeline/TicketTimeline";
 
 describe("TicketTimeline historical FRM response", () => {
+  it("labels the initial SharePoint status activity as initialized", () => {
+    const renderer = create(React.createElement(TicketTimeline, {
+      events: [{
+        ticketId: 71,
+        type: "StatusChanged",
+        actor: { email: "creator@ctin.vn", displayName: "Người tạo" },
+        occurredAt: new Date("2026-08-11T07:00:00.000Z"),
+        changes: { content: "Created by creator@ctin.vn" },
+      }],
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Đã khởi tạo");
+    expect(output).toContain("Đã tạo bởi creator@ctin.vn");
+    expect(output).not.toContain("Đã đổi trạng thái");
+  });
+
+  it("renders Vietnamese activity labels and readable details", () => {
+    const renderer = create(React.createElement(TicketTimeline, {
+      events: [{
+        ticketId: 71,
+        type: "StatusChanged",
+        actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+        occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+        changes: { content: "Status by engineer@ctin.vn", durationMinutes: 30 },
+      }],
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("LỊCH SỬ HOẠT ĐỘNG");
+    expect(output).toContain("Đã đổi trạng thái");
+    expect(output).toContain("Nội dung: Đã đổi trạng thái bởi engineer@ctin.vn");
+    expect(output).toContain("Thời lượng (phút): 30");
+    expect(output).not.toContain("StatusChanged");
+  });
+
   it("renders fields and answers from the linked immutable snapshot", () => {
     const renderer = create(React.createElement(TicketTimeline, {
       events: [],

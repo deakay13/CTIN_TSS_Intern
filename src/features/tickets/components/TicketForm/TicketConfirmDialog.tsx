@@ -78,7 +78,7 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
             </tr>
             {summary.isOverride && (
               <tr>
-                <th>Lý do Ngoại lệ (Override)</th>
+                <th>Lý do ngoại lệ</th>
                 <td className={styles.overrideReasonText}>{summary.overrideReason || "Ngoại lệ phạm vi được phê duyệt"}</td>
               </tr>
             )}
@@ -87,7 +87,7 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
 
         {summary.recommendedTeam && (
           <p role="note" style={{ color: "#616161", fontSize: 12 }}>
-            Gợi ý sơ bộ — Ticket chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
+            Gợi ý sơ bộ — Phiếu chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
           </p>
         )}
 

@@ -47,6 +47,21 @@ const ticket: ITicketQueueItem = {
 };
 
 describe("TicketQueue", () => {
+  it("uses 10 items as the default page size", () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      ...ticket,
+      id: index + 1,
+      ticketNumber: `TSS-${String(index + 1).padStart(4, "0")}`,
+    }));
+    const renderer = create(React.createElement(TicketQueue, {
+      isLoading: false,
+      items,
+      onOpenTicket: jest.fn(),
+    }));
+
+    expect(renderer.root.findAll((node) => node.props["data-item-id"] !== undefined)).toHaveLength(10);
+  });
+
   it("renders the typed ticket summary and opens a ticket from the data table row", () => {
     const onOpenTicket = jest.fn();
     const renderer = create(

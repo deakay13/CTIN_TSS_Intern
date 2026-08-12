@@ -64,7 +64,7 @@ describe("SlaNotificationAutomationService", () => {
         thresholdPercent: 80,
         action: "EscalateL2",
         recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }],
-        notificationChannels: ["Email", "Teams"],
+        notificationChannels: ["Email"],
         isActive: true,
         warningKey: "13",
       }],
@@ -76,7 +76,7 @@ describe("SlaNotificationAutomationService", () => {
       action: "EscalateL2",
       recipients: ["l2@example.test"],
     }));
-    expect(result.candidates.map((item) => item.channel)).toEqual(["Email", "Teams"]);
+    expect(result.candidates.map((item) => item.channel)).toEqual(["Email"]);
   });
 
   it("creates candidates only for reached thresholds and resolves/deduplicates recipients", () => {

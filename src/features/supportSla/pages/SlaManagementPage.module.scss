@@ -1251,6 +1251,24 @@
   }
 }
 
+.queueEvaluationSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #cfe0ee;
+  border-radius: 8px;
+  background: #f5f9fc;
+  color: #334e68;
+  font-size: 13px;
+}
+
+.queueEvaluationSummary strong {
+  color: #173b5b;
+}
+
 @media (max-width: 768px) {
   .definitionsToolbar {
     align-items: stretch;

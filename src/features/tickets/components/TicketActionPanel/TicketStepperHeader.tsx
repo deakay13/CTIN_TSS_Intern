@@ -21,7 +21,7 @@ export const TicketStepperHeader: React.FC<ITicketStepperHeaderProps> = ({
         role="button"
       >
         <span className={styles.stepBadge}>1</span>
-        <span className={styles.stepLabel}>1. Phân loại Ticket</span>
+        <span className={styles.stepLabel}>1. Phân loại phiếu</span>
       </div>
       <div className={styles.stepDivider} aria-hidden="true" />
       <div

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
@@ -14,7 +15,12 @@ import styles from "./TicketActionPanel.module.scss";
 import { TicketDynamicFormField } from "./TicketDynamicFormField";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import { TicketResolutionContentFields } from "./TicketResolutionContentFields";
-import { supplementalFormFields, syncTicketResolutionAnswers, validateTicketResolutionFields } from "./ticketResolutionFormSync";
+import {
+  initializeTicketDynamicFormAnswers,
+  supplementalFormFields,
+  syncTicketResolutionAnswers,
+  validateTicketResolutionFields,
+} from "./ticketResolutionFormSync";
 
 export interface ITicketResolveFormProps {
   ticket: ITicket;
@@ -82,14 +88,9 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
         return;
       }
       setResolvedForm(form);
-      setAnswers((current) => form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
-        ...result,
-        [field.fieldCode]: Object.prototype.hasOwnProperty.call(current, field.fieldCode)
-          ? current[field.fieldCode]
-          : field.defaultValue,
-      }), {}));
+      setAnswers((current) => initializeTicketDynamicFormAnswers(form.fields, current));
     }).catch((reason) => {
-      if (active) setFormError(reason instanceof Error ? reason.message : "Không thể tải biểu mẫu Resolve.");
+      if (active) setFormError(toTicketUserMessage(reason, "Không thể tải biểu mẫu hoàn tất xử lý."));
     }).finally(() => {
       if (active) setIsFormLoading(false);
     });
@@ -127,7 +128,7 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
           return;
         }
         if (result.response.templateCode !== resolvedForm.templateCode || result.response.version !== resolvedForm.version) {
-          throw new Error("FRM trả về response không khớp bản phát hành đã resolve.");
+          throw new Error("Phản hồi FRM không khớp với bản biểu mẫu đã chọn.");
         }
         response = result.response;
         setStoredResponse(response);
@@ -138,9 +139,9 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
         ticket.version,
         response.responseId,
       );
-      onSuccess("Đã hoàn tất xử lý Ticket.");
+      onSuccess("Đã hoàn tất xử lý phiếu.");
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Không thể hoàn tất xử lý Ticket.");
+      onError(toTicketUserMessage(err, "Không thể hoàn tất xử lý phiếu."));
     } finally {
       setIsSubmitting(false);
     }
@@ -193,10 +194,10 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
             ))}
             {storedResponse && (
               <div className={styles.helperText}>
-                Biểu mẫu đã được lưu. Có thể thử lại chuyển trạng thái bằng chính response này.
+                Biểu mẫu đã được lưu. Có thể thử lại chuyển trạng thái bằng chính phản hồi này.
                 <ActionButton
                   iconName="Edit"
-                  label="Chỉnh sửa và tạo response mới"
+                  label="Chỉnh sửa và tạo phản hồi mới"
                   onClick={() => { setStoredResponse(undefined); setFormFindings([]); }}
                   size="small"
                   variant="ghost"

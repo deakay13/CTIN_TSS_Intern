@@ -116,13 +116,13 @@ export const useTicketTriageVM = ({
     if (!values.technologyKey.trim()) {
       nextErrors.technologyKey = "Vui lòng chọn công nghệ.";
     } else if (!technologies.some((technology) => technology.key === values.technologyKey)) {
-      nextErrors.technologyKey = "Công nghệ đã chọn không còn hoạt động trong TeamScopes.";
+      nextErrors.technologyKey = "Công nghệ đã chọn không còn thuộc phạm vi hỗ trợ đang hoạt động.";
     }
     if (!values.ticketType) nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
     if (slaCheckStatus === "loading") {
       nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình chính sách dịch vụ. Vui lòng chờ.";
     } else if (slaCheckStatus === "invalid" && !values.isOverrideSla) {
-      nextErrors.overrideSlaReason = "Không thể phân loại khi chưa có SLA Published hợp lệ hoặc quyền override.";
+      nextErrors.overrideSlaReason = "Không thể phân loại khi chưa có SLA đã phát hành hợp lệ hoặc quyền xử lý ngoại lệ.";
     } else if (slaCheckStatus === "invalid" && values.isOverrideSla && !values.overrideSlaReason.trim()) {
       nextErrors.overrideSlaReason = "Vui lòng nhập lý do tiếp tục ngoại lệ SLA.";
     }

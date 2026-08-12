@@ -85,6 +85,10 @@ export const SlaWarningsSection: React.FC<{
     searchText,
     selectedStatus,
   ]);
+  const logPagination = usePagination(filteredLogs, 10, [
+    logSearchText,
+    selectedLogStatus,
+  ]);
 
   const warningColumns = React.useMemo<
     Column<ISlaWarningPolicyDefinition>[]
@@ -123,7 +127,7 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "recipients",
-      title: "Nhóm quyền nhận",
+      title: "Người tiếp nhận",
       width: "220px",
       wrapText: true,
       render: (warning) => warning.recipientPermissionSets.length
@@ -274,22 +278,35 @@ export const SlaWarningsSection: React.FC<{
     if (!command) return;
     setIsRunningCommand(true);
     try {
-      const success = command.kind === "evaluate"
-        ? await vm.evaluateNotifications()
-        : command.kind === "sent"
-          ? await vm.markNotificationSent(command.key)
-          : command.kind === "fail"
-            ? await vm.failNotification(command.key)
-            : await vm.replayNotification(command.key);
+      if (command.kind === "evaluate") {
+        const result = await vm.evaluateNotifications();
+        if (!result) {
+          toast.error(vm.error || "Không thể đánh giá hàng đợi thông báo SLA.");
+          return;
+        }
+        const message = `Đã quét ${result.totalTickets} Ticket SLA: ` +
+          `${result.evaluatedTickets} được đánh giá, ` +
+          `${result.createdNotifications} thông báo mới, ` +
+          `${result.existingNotifications} thông báo đã tồn tại.`;
+        if (result.failedTickets || result.issueCount) toast.warning(
+          `${message} Có ${result.failedTickets} Ticket lỗi và ${result.issueCount} cảnh báo thiếu dữ liệu.`,
+        );
+        else toast.success(message);
+        setShowNotificationLog(true);
+        setCommand(undefined);
+        return;
+      }
+      const success = command.kind === "sent"
+        ? await vm.markNotificationSent(command.key)
+        : command.kind === "fail"
+          ? await vm.failNotification(command.key)
+          : await vm.replayNotification(command.key);
       if (success) {
-        toast.success(command.kind === "evaluate"
-          ? "Đã đánh giá hàng đợi thông báo."
-          : command.kind === "sent"
-            ? "Đã đánh dấu thông báo là đã gửi."
-            : command.kind === "fail"
-              ? "Đã đánh dấu thông báo gửi thất bại."
-              : "Đã đưa thông báo bị ngừng xử lý vào hàng đợi lại.");
-        if (command.kind === "evaluate") setShowNotificationLog(true);
+        toast.success(command.kind === "sent"
+          ? "Đã đánh dấu thông báo là đã gửi."
+          : command.kind === "fail"
+            ? "Đã đánh dấu thông báo gửi thất bại."
+            : "Đã đưa thông báo bị ngừng xử lý vào hàng đợi lại.");
         setCommand(undefined);
       } else {
         toast.error(vm.error || "Không thể thực hiện thao tác thông báo đã chọn.");
@@ -301,7 +318,27 @@ export const SlaWarningsSection: React.FC<{
 
   return (
     <>
-      <SlaMetricStrip metrics={[
+      <SlaMetricStrip metrics={showNotificationLog ? [
+        {
+          label: "Đang chờ gửi",
+          value: vm.notificationLogs.filter((item) => item.status === "Pending").length,
+        },
+        {
+          label: "Đã gửi",
+          value: vm.notificationLogs.filter((item) => item.status === "Sent").length,
+          tone: "success",
+        },
+        {
+          label: "Gửi thất bại",
+          value: vm.notificationLogs.filter((item) => item.status === "Failed").length,
+          tone: "warning",
+        },
+        {
+          label: "Ngừng xử lý",
+          value: vm.notificationLogs.filter((item) => item.status === "DeadLetter").length,
+          tone: "danger",
+        },
+      ] : [
         { label: "T\u1ed5ng c\u1ea3nh b\u00e1o", value: vm.warnings.length },
         {
           label: "\u0110ang ho\u1ea1t \u0111\u1ed9ng",
@@ -365,7 +402,7 @@ export const SlaWarningsSection: React.FC<{
                 : setCommand({
                   kind: "evaluate",
                   title: "Đánh giá hàng đợi thông báo?",
-                  message: "Hệ thống sẽ đánh giá các thông báo dự kiến theo bản chụp và chính sách cảnh báo hiện tại.",
+                  message: "Hệ thống sẽ quét toàn bộ Ticket SLA đang hoạt động, kiểm tra ngưỡng, phân giải người nhận ADM và chỉ tạo thông báo chưa tồn tại.",
                 })}
               variant="full"
             />
@@ -376,11 +413,23 @@ export const SlaWarningsSection: React.FC<{
       {showNotificationLog ? (
         <>
           <h3 className={styles.subsectionTitle}>Nhật ký gửi thông báo</h3>
+          {vm.notificationEvaluationSummary && (
+            <div className={styles.queueEvaluationSummary} role="status" aria-live="polite">
+              <strong>Kết quả lần đánh giá gần nhất</strong>
+              <span>{vm.notificationEvaluationSummary.evaluatedTickets}/{vm.notificationEvaluationSummary.totalTickets} Ticket đã đánh giá</span>
+              <span>{vm.notificationEvaluationSummary.createdNotifications} thông báo mới</span>
+              <span>{vm.notificationEvaluationSummary.existingNotifications} thông báo đã tồn tại</span>
+              <span>{vm.notificationEvaluationSummary.skippedTickets} Ticket bỏ qua</span>
+              {(vm.notificationEvaluationSummary.failedTickets > 0 || vm.notificationEvaluationSummary.issueCount > 0) && (
+                <span>{vm.notificationEvaluationSummary.failedTickets} Ticket lỗi · {vm.notificationEvaluationSummary.issueCount} cảnh báo thiếu dữ liệu</span>
+              )}
+            </div>
+          )}
           <DataTable
             columns={logColumns}
             emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
             emptyTitle="Chưa có thông báo dự kiến"
-            items={[...filteredLogs]}
+            items={logPagination.paginatedItems}
           />
         </>
       ) : (
@@ -401,6 +450,18 @@ export const SlaWarningsSection: React.FC<{
           totalItems={filteredWarnings.length}
           totalPages={warningPagination.totalPages}
           unit="chính sách cảnh báo"
+        />
+      )}
+      {showNotificationLog && (
+        <PaginationControls
+          currentPage={logPagination.currentPage}
+          onPageChange={logPagination.setCurrentPage}
+          onPageSizeChange={logPagination.setPageSize}
+          pageSize={logPagination.pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          totalItems={filteredLogs.length}
+          totalPages={logPagination.totalPages}
+          unit="thông báo"
         />
       )}
 

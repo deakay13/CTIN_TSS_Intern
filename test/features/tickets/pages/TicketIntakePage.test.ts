@@ -9,7 +9,17 @@ jest.mock("@core/ui/buttons", () => {
   const ReactRenderer = require("react");
   return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
 });
-jest.mock("@core/ui/fields", () => ({ DropdownField: () => null }));
+jest.mock("@core/ui/fields", () => ({
+  DropdownField: () => null,
+  ConfirmDialog: (props: any) => props.open
+    ? React.createElement(
+      "confirm-dialog",
+      { ...props, "data-component": "cancel-create-dialog" },
+      React.createElement("button", { "data-action": "keep-editing", onClick: props.onCancel }, props.cancelLabel),
+      React.createElement("button", { "data-action": "cancel-create", onClick: props.onConfirm }, props.confirmLabel),
+    )
+    : null,
+}));
 jest.mock("@core/ui/InlineAlert", () => {
   const ReactRenderer = require("react");
   return {
@@ -35,6 +45,28 @@ const createdTicket: ITicket = {
 };
 
 const catalogProps = {
+  catalogAdapter: {
+    loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
+    loadProjects: jest.fn().mockResolvedValue([
+      { id: 10, label: "Project A", customerId: 20 },
+      { id: 11, label: "Project B", customerId: 20 },
+    ]),
+    loadDevices: jest.fn().mockResolvedValue([{ id: 4, label: "Device 04", serial: "SN-0004", supportProjectId: 11 }]),
+    loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+      projectId: 11,
+      severities: [{ id: 2, code: "Medium", level: "Medium" }],
+      issues: [],
+    }),
+    loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+    loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Incident" }]),
+    loadSupportTeams: jest.fn().mockResolvedValue([]),
+    resolveSlaConfiguration: jest.fn().mockResolvedValue({
+      policyCode: "SLA-01",
+      policyRevisionLabel: "1.0",
+      responseMinutes: 30,
+      resolutionMinutes: 480,
+    }),
+  } as any,
   supportCustomers: [{ id: 20, label: "Customer A" }],
   supportProjects: [
     { id: 10, label: "Project A", customerId: 20 },
@@ -46,6 +78,41 @@ const catalogProps = {
 };
 
 describe("TicketIntakePage", () => {
+  it("uses an in-app confirmation before leaving the create page", async () => {
+    const onCancel = jest.fn();
+    const nativeConfirm = jest.spyOn(window, "confirm");
+    const renderer = create(
+      React.createElement(TicketIntakePage, {
+        dataSource: { createTicket: jest.fn() },
+        initialValues: {
+          summary: "Draft ticket",
+          description: "Unsaved content",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          serial: "",
+        },
+        onCancel,
+        onCreated: jest.fn(),
+      }),
+    );
+
+    await act(async () => {
+      renderer.root.findByProps({ iconName: "Cancel" }).props.onClick();
+    });
+
+    const dialog = renderer.root.findByProps({ "data-component": "cancel-create-dialog" });
+    expect(dialog.props.title).toBe("Hủy tạo phiếu yêu cầu?");
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer.root.findByProps({ "data-action": "cancel-create" }).props.onClick();
+    });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    nativeConfirm.mockRestore();
+  });
+
   it("submits the complete intake values through the injected datasource", async () => {
     const createTicket = jest.fn().mockResolvedValue(createdTicket);
     const onCreated = jest.fn();
@@ -71,6 +138,10 @@ describe("TicketIntakePage", () => {
       }),
     );
 
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
@@ -121,13 +192,20 @@ describe("TicketIntakePage", () => {
     );
 
     await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
     await act(async () => {
       renderer.root.findByProps({ iconName: "Accept" }).props.onClick();
     });
 
-    expect(renderer.root.findByProps({ role: "alert" }).findByType("span").children).toContain("Unable to create ticket");
+    const alertMessages = renderer.root.findAllByProps({ role: "alert" })
+      .flatMap((alert) => alert.findAllByType("span"))
+      .flatMap((span) => span.children.map(String));
+    expect(alertMessages).toContain("Không thể tạo phiếu yêu cầu.");
     expect(renderer.root.findByType("form")).toBeDefined();
   });
 });

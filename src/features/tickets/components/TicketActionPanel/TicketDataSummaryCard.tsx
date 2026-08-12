@@ -20,7 +20,7 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
     <div className={styles.summaryCard}>
       <div className={styles.summaryCardHeader}>
         <div className={styles.summaryTitleBox}>
-          <h5>1. Xác nhận Dữ liệu Ticket</h5>
+          <h5>1. Xác nhận dữ liệu phiếu</h5>
           <span className={styles.ticketCodeBadge}>{ticket.ticketNumber || `#${ticket.id}`}</span>
         </div>
         <div className={styles.summaryActions}>
@@ -65,7 +65,7 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
       {isExpanded && (
         <div className={styles.expandedDetails}>
           <div className={styles.detailRow}>
-            <strong>Priority ban đầu:</strong> <span>{ticket.priority || "Chưa xác định"}</span>
+            <strong>Mức ưu tiên ban đầu:</strong> <span>{ticket.priority || "Chưa xác định"}</span>
           </div>
           <div className={styles.detailRow}>
             <strong>Kênh tiếp nhận:</strong> <span>{ticket.source || "Portal"}</span>

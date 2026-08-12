@@ -101,7 +101,7 @@ export const useTicketFormVM = ({
     setIsResolvingSla(false);
     if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
     if (!resolveSlaConfiguration) {
-      setSlaResolutionError("SLA configuration gateway is not configured for Ticket creation.");
+      setSlaResolutionError("Kết nối cấu hình SLA chưa được thiết lập để tạo phiếu yêu cầu.");
       return () => { disposed = true; };
     }
     setIsResolvingSla(true);
@@ -299,7 +299,7 @@ export const useTicketFormVM = ({
       return;
     }
     if (!slaResolution || slaResolutionError) {
-      setSubmitError(slaResolutionError || "Không thể xác định SLA Published cho Dự án và Severity đã chọn.");
+      setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
       return;
     }
     setIsConfirmDialogOpen(true);

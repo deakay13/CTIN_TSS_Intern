@@ -41,28 +41,28 @@ export const TicketMilestoneForm: React.FC<ITicketMilestoneFormProps> = ({
 
   return (
     <div className={styles.formBox}>
-      <h4>Ghi nhận milestone SLA</h4>
+      <h4>Ghi nhận mốc SLA</h4>
       <DropdownField
         disabled={isSubmitting}
-        label="Milestone cần ghi nhận"
+        label="Mốc SLA cần ghi nhận"
         onChange={(value) => setMilestone(value as TicketManualMilestone)}
         options={[
           { value: "Onsite", label: "Làm trực tiếp" },
           { value: "Workaround", label: "Khắc phục tạm thời" },
         ]}
-        placeholder="Chọn milestone..."
+        placeholder="Chọn mốc SLA..."
         required
         value={milestone}
       />
       <p className={styles.helperText}>
-        Thời điểm được ghi theo thời gian thực của thao tác và không ghi đè milestone đã có.
+        Thời điểm được ghi theo thời gian thực của thao tác và không ghi đè mốc đã có.
       </p>
       <div className={styles.stickyFooter}>
         <ActionButton disabled={isSubmitting} iconName="Cancel" label="Quay lại" onClick={onBack} variant="ghost" />
         <ActionButton
           disabled={isSubmitting || !milestone}
           iconName="Completed"
-          label={isSubmitting ? "Đang lưu..." : "Ghi nhận milestone"}
+          label={isSubmitting ? "Đang lưu..." : "Ghi nhận mốc SLA"}
           loading={isSubmitting}
           onClick={() => void handleSubmit()}
           variant="full"

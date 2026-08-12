@@ -85,7 +85,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
   const resolveSlaConfiguration = React.useCallback(
     (projectId: number, severityId: number) => {
-      if (!catalogAdapter) return Promise.reject(new Error("SLA configuration gateway is not configured for Ticket creation."));
+      if (!catalogAdapter) return Promise.reject(new Error("Kết nối cấu hình SLA chưa được thiết lập để tạo phiếu yêu cầu."));
       return catalogAdapter.resolveSlaConfiguration(projectId, severityId);
     },
     [catalogAdapter],
@@ -135,13 +135,13 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   const severityConfigurationMessage = React.useMemo(() => {
     if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length > 0) return undefined;
     const issue = catalog.severityConfigurationIssues[0];
-    return issue ? formatSeverityConfigurationIssue(issue.code) : "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+    return issue ? formatSeverityConfigurationIssue(issue.code) : "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
   }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
 
   const severityConfigurationWarning = React.useMemo(() => {
     if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length === 0) return undefined;
     const issue = catalog.severityConfigurationIssues[0];
-    return issue ? `Một số Severity chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
+    return issue ? `Một số mức độ nghiêm trọng chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
   }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
 
   return (
@@ -159,7 +159,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
       {catalog.error && (
         <div className={styles.noticeMargin}>
-          <InlineAlert type="error" message={`Không thể tải danh mục Ticket: ${catalog.error}`} />
+          <InlineAlert type="error" message={`Không thể tải danh mục phiếu yêu cầu: ${catalog.error}`} />
           <ActionButton
             iconName="Refresh"
             label="Tải lại danh mục"
@@ -260,11 +260,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 function formatSeverityConfigurationIssue(code: string): string {
   switch (code) {
     case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
-    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
-    case "SeverityMismatch": return "Severity của mapping không khớp với SLA Definition.";
-    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho Project và Severity này.";
-    case "MissingCalendar": return "SLA Definition chưa được cấu hình lịch làm việc.";
+    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
+    case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
+    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+    case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
     case "NoMapping":
-    default: return "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+    default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
   }
 }

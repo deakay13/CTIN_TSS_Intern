@@ -8,6 +8,7 @@ import {
 } from "@fluentui/react";
 import { AuditHistoryPanel } from "@core/ui/AuditHistoryPanel";
 import { ActionButton } from "@core/ui/buttons";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -49,15 +50,15 @@ export const SlaDefinitionsSection: React.FC<{
       const effective = policy.effectiveFrom || "";
       const matchesMonth = selectedMonth === "all" || effective.slice(5, 7) === selectedMonth;
       const matchesYear = selectedYear === "all" || effective.slice(0, 4) === selectedYear;
-      const haystack = [
-        policy.code,
-        policy.severity,
-        policy.status,
-        policy.revisionLabel,
-      ].join(" ").toLowerCase();
-      return matchesMonth && matchesYear && (!query || haystack.indexOf(query) >= 0);
+      const matchesCode = !query || policy.code.toLowerCase().indexOf(query) >= 0;
+      return matchesMonth && matchesYear && matchesCode;
     });
   }, [searchText, selectedMonth, selectedYear, vm.policies]);
+  const policyPagination = usePagination(filteredPolicies, 10, [
+    searchText,
+    selectedMonth,
+    selectedYear,
+  ]);
 
   const columns = React.useMemo<
     Column<ISlaPolicyAdministrationRecord>[]
@@ -215,7 +216,7 @@ export const SlaDefinitionsSection: React.FC<{
           </select>
         </div>
         <div className={styles.definitionsActions}>
-          <input aria-label="Tìm kiếm SLA" placeholder="Tìm kiếm SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
         {vm.canManageCatalog && (
           <ActionButton
             iconName="Add"
@@ -234,7 +235,17 @@ export const SlaDefinitionsSection: React.FC<{
         columns={columns}
         emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
         emptyTitle="Chưa có chính sách SLA"
-        items={[...filteredPolicies]}
+        items={policyPagination.paginatedItems}
+      />
+      <PaginationControls
+        currentPage={policyPagination.currentPage}
+        onPageChange={policyPagination.setCurrentPage}
+        onPageSizeChange={policyPagination.setPageSize}
+        pageSize={policyPagination.pageSize}
+        pageSizeOptions={[10, 20, 50]}
+        totalItems={filteredPolicies.length}
+        totalPages={policyPagination.totalPages}
+        unit="chính sách SLA"
       />
 
       <SlaDefinitionFlow

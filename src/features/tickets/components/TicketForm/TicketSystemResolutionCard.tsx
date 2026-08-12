@@ -45,7 +45,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
   }
 
   if (resolution.isResolvingSla) {
-    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra SLA Published từ SharePoint...</section>;
+    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra SLA đã phát hành từ SharePoint...</section>;
   }
 
   if (resolution.slaResolutionError) {
@@ -91,13 +91,13 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         <div className={styles.resolutionItem}>
           <span className={styles.itemLabel}>Trạng thái dịch vụ</span>
           <strong className={resolution.isProjectActive !== false ? styles.statusActive : styles.statusInactive}>
-            {resolution.isProjectActive !== false ? "Đang hoạt động (Active)" : "Đã ngừng hoạt động (Inactive)"}
+            {resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}
           </strong>
         </div>
       </div>
 
       <div style={{ marginTop: 12 }}>
-        <InlineAlert type="info" message="Gợi ý sơ bộ — Ticket chưa được phân công." />
+        <InlineAlert type="info" message="Gợi ý sơ bộ — Phiếu chưa được phân công." />
       </div>
       {recommendation?.conflictReason && (
         <div style={{ marginTop: 8 }}><InlineAlert type="warning" message={recommendation.conflictReason} /></div>
