@@ -64,16 +64,9 @@ export const useProjectForm = (
     }
 
     let matchedCustomerId = project.customerName || "";
-    if (matchedCustomerId) {
-      const idMatch = /^Khách hàng #(\d+)$/i.exec(matchedCustomerId.trim());
-      if (idMatch) {
-        matchedCustomerId = idMatch[1];
-      } else {
-        const foundCat = dynamicCategories.find(
-          (c: any) => String(c.id) === matchedCustomerId || (c.code && c.code.toLowerCase() === matchedCustomerId.toLowerCase()) || (c.name && c.name.toLowerCase() === matchedCustomerId.toLowerCase())
-        );
-        if (foundCat) matchedCustomerId = String(foundCat.id);
-      }
+    if (project.customerId && dynamicCategories.length > 0) {
+      const foundCat = dynamicCategories.find((c: any) => String(c.id) === String(project.customerId) || c.code === project.customerCode || c.name === project.customerName);
+      if (foundCat) matchedCustomerId = String(foundCat.id);
     }
 
     let matchedSlaVal = project.slaPolicy || "";
@@ -110,12 +103,26 @@ export const useProjectForm = (
     const isEditMode = !!editingId;
     
     if (!draft.code.trim()) { setFormError("Vui lòng nhập Mã dự án."); return; }
+    if (!draft.projectName.trim()) { setFormError("Vui lòng nhập Tên dự án."); return; }
     if (!draft.customerName.trim()) { setFormError("Vui lòng chọn Khách hàng."); return; }
     if (!draft.owningRegion) { setFormError("Vui lòng chọn Khu vực."); return; }
     if (!draft.customerServiceStartAt) { setFormError("Vui lòng chọn Thời hạn Service (Bắt đầu)."); return; }
     if (!draft.customerServiceEndAt) { setFormError("Vui lòng chọn Thời hạn Service (Kết thúc)."); return; }
-    if (!isEditMode && !draft.slaPolicy.trim()) { setFormError("Vui lòng chọn Quy định SLA khi tạo mới dự án."); return; }
-    if (!isEditMode && !draft.supportTeam.trim()) { setFormError("Vui lòng chọn Nhóm hỗ trợ khi tạo mới dự án."); return; }
+
+    if (draft.isActive) {
+      if (!draft.customerName.trim()) {
+        setFormError("Để kích hoạt Dự án, vui lòng chọn Khách hàng (đang ở trạng thái Hoạt động).");
+        return;
+      }
+      if (!draft.slaPolicy.trim()) {
+        setFormError("Để kích hoạt Dự án, vui lòng chọn Quy định SLA (đã ở trạng thái Ban hành).");
+        return;
+      }
+      if (!draft.supportTeam.trim()) {
+        setFormError("Để kích hoạt Dự án, vui lòng chọn Nhóm hỗ trợ (đang ở trạng thái Hoạt động).");
+        return;
+      }
+    }
     
     const startObj = parseDateFilter(draft.customerServiceStartAt);
     const endObj = parseDateFilter(draft.customerServiceEndAt);

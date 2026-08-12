@@ -10,7 +10,6 @@ import type { ISupportCategory } from "../models/ISupportCategory";
 import SupportProjectService from "../services/SupportProjectService";
 import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
-import CatalogOverflowActions from "../components/CatalogOverflowActions";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
@@ -59,6 +58,9 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
+          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
+        </div>
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
         <ProjectTable projects={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
         <PaginationControls
@@ -115,6 +117,49 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
   const activeCount = vm.records.filter((p) => p.isActive).length;
   const inactiveCount = vm.records.filter((p) => !p.isActive).length;
 
+  const existingProjectCodes = React.useMemo(() => {
+    const set = new Set<string>();
+    vm.records.forEach((r) => set.add(r.code.toLowerCase()));
+    return set;
+  }, [vm.records]);
+
+  const customerCodeSet = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicCategories.forEach((c) => {
+      if (c.code) set.add(c.code.toLowerCase());
+      if (c.name) set.add(c.name.toLowerCase());
+    });
+    return set;
+  }, [dynamicCategories]);
+
+  const handleImportProjects = async (validRows: any[]) => {
+    let successCount = 0; const errorsList: string[] = [];
+    for (const row of validRows) {
+      try {
+        const saved = await vm.save({
+          code: row.code || "",
+          projectName: row.name || row.projectName || row.code || "",
+          customerName: row.customerCode || row.customerName || "",
+          owningRegion: row.owningRegion || "Toàn quốc",
+          customerServiceStartAt: row.serviceStartDate ? new Date(row.serviceStartDate) : new Date(),
+          customerServiceEndAt: row.serviceEndDate ? new Date(row.serviceEndDate) : new Date(),
+          slaPolicy: row.slaPolicy || "",
+          supportTeam: row.supportTeam || "",
+          isActive: row.status ? row.status.trim().toLowerCase() === "đang áp dụng" : true,
+          status: row.status ? (row.status.trim().toLowerCase() === "đang áp dụng" ? "Active" : "Inactive") : "Active",
+        });
+        if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
+        successCount++;
+      } catch (err: any) {
+        errorsList.push(`Dự án "${row.code || row.name}": ${err.message || String(err)}`);
+      }
+    }
+    await vm.reload();
+    if (successCount > 0) {
+      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi hợp lệ vào hệ thống!`);
+    }
+  };
+
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
@@ -136,8 +181,14 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "16px" }}>
-          {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm dự án mới" onClick={formVM.openAddModal} />}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
+          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
+          {hasManageRole && (
+            <div style={{ display: "flex", gap: "8px" }}>
+              <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" onClick={() => formVM.setIsImportModalOpen(true)} />
+              <ActionButton variant="full" iconName="Add" label="Thêm dự án mới" onClick={formVM.openAddModal} />
+            </div>
+          )}
         </div>
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
         <ProjectTable projects={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
@@ -156,6 +207,14 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet} canActivateProject={true}
         regionOptions={regionOptions} dynamicCategories={dynamicCategories} dynamicSlaOptions={dynamicSlaOptions} dynamicSupportTeamOptions={dynamicSupportTeamOptions}
+      />
+      <ExcelImportModal
+        isOpen={formVM.isImportModalOpen}
+        onClose={() => formVM.setIsImportModalOpen(false)}
+        entityType="projects"
+        existingKeys={existingProjectCodes}
+        referencedKeys={customerCodeSet}
+        onImportConfirm={handleImportProjects}
       />
     </PageLayout>
   );

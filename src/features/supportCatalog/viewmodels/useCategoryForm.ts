@@ -16,7 +16,7 @@ export const EMPTY_DRAFT: ICategoryFormValues = {
   phone: "",
   email: "",
   region: "Toàn quốc",
-  serviceGroup: "Warranty",
+  serviceGroup: "Bảo hành",
   isActive: true,
 };
 
@@ -44,7 +44,7 @@ export const useCategoryForm = (
       phone: category.phone || "",
       email: category.email || "",
       region: category.region || "Toàn quốc",
-      serviceGroup: category.serviceGroup || "Warranty",
+      serviceGroup: category.serviceGroup || "Bảo hành",
       isActive: category.isActive,
     });
     setEditingId(category.id);

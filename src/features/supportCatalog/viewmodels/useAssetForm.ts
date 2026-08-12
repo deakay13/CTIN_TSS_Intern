@@ -69,9 +69,21 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     if (e) e.preventDefault();
     setFormError(undefined);
 
-    if (!draft.assetCode || !draft.assetName || !draft.serialNumber || draft.supportProjectId === "") {
-      setFormError("Vui lòng điền đầy đủ Mã thiết bị, Tên thiết bị, Số Serial và chọn Dự án bảo hành.");
-      return;
+    if (!draft.assetCode.trim()) { setFormError("Vui lòng nhập Mã thiết bị."); return; }
+    if (!draft.assetName.trim()) { setFormError("Vui lòng nhập Tên thiết bị."); return; }
+    if (draft.supportProjectId === "" || !draft.supportProjectId) { setFormError("Vui lòng chọn Dự án thuộc về."); return; }
+    if (!draft.assetType) { setFormError("Vui lòng chọn Loại thiết bị."); return; }
+    if (!draft.vendorName) { setFormError("Vui lòng chọn Hãng sản xuất."); return; }
+    if (!draft.partNumber.trim()) { setFormError("Vui lòng nhập Part Number."); return; }
+    if (!draft.serialNumber.trim()) { setFormError("Vui lòng nhập Số Serial."); return; }
+
+    if (draft.warrantyStartAt && draft.warrantyEndAt) {
+      const start = new Date(draft.warrantyStartAt);
+      const end = new Date(draft.warrantyEndAt);
+      if (start > end) {
+        setFormError("Thời hạn Bảo hành: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+        return;
+      }
     }
 
     try {
@@ -86,7 +98,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
       );
       setIsModalOpen(false);
     } catch (err: any) {
-      setFormError(err.message || "Lỗi khi lưu thiết bị.");
+      setFormError(err.message || "Lỗi khi lưu thông tin thiết bị.");
     }
   };
 

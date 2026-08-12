@@ -46,9 +46,9 @@ export default class SupportCategoryRepository extends ListRepository {
   public async getServiceGroupChoices(): Promise<string[]> {
     try {
       const choices = await this.getFieldChoices(this.getConfiguredListTitle(), CATEGORY_FIELDS.serviceGroup);
-      return choices && choices.length > 0 ? choices : ["Warranty", "Post-project", "Support"];
+      return choices && choices.length > 0 ? choices : ["Bảo hành", "Sau dự án", "Hỗ trợ"];
     } catch {
-      return ["Warranty", "Post-project", "Support"];
+      return ["Bảo hành", "Sau dự án", "Hỗ trợ"];
     }
   }
 
@@ -69,7 +69,7 @@ export default class SupportCategoryRepository extends ListRepository {
       [CATEGORY_FIELDS.phone]: draft.phone || "",
       [CATEGORY_FIELDS.email]: draft.email || "",
       [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
-      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
+      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Bảo hành",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
     };
     const created = await this.addItem<ICategoryItem>(this.getConfiguredListTitle(), payload);
@@ -91,7 +91,7 @@ export default class SupportCategoryRepository extends ListRepository {
       [CATEGORY_FIELDS.phone]: draft.phone || "",
       [CATEGORY_FIELDS.email]: draft.email || "",
       [CATEGORY_FIELDS.region]: draft.region || "Toàn quốc",
-      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Warranty",
+      [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Bảo hành",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
     };
     await this.updateItem(this.getConfiguredListTitle(), id, payload);
@@ -125,7 +125,7 @@ export default class SupportCategoryRepository extends ListRepository {
       region = String((rawRegion as any).Value || (rawRegion as any).Title || (rawRegion as any).Label || "Toàn quốc").trim();
     }
 
-    const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Warranty";
+    const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Bảo hành";
     const isActive = item[CATEGORY_FIELDS.isActive] !== false;
 
     return { id, code, name, phone, email, region, serviceGroup, isActive };

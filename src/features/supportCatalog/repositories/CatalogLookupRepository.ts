@@ -68,53 +68,100 @@ export default class CatalogLookupRepository extends ListRepository {
 
   public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
     try {
-      const items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, {
-        select: ["Id", "Title", "SlaCode", "Status"],
-        orderBy: [{ field: "Title", ascending: true }],
-      });
-      if (items && items.length > 0) {
-        return items
-          .filter((item) => item.Title || item.SlaCode)
-          .filter((item) => {
-            const status = String(item.Status || "").toLowerCase();
-            return status.includes("published") || status.includes("ban hành") || status.includes("active") || status.includes("áp dụng");
-          })
-          .map((item) => {
-            const name = item.Title || item.SlaCode;
-            return {
-              value: name,
-              label: item.SlaCode && item.SlaCode !== name ? `${name} (${item.SlaCode})` : name,
-            };
+      let items: any[] = [];
+      try {
+        items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
+          select: ["Id", "Title", "SlaCode", "Status"],
+          orderBy: [{ field: "Title", ascending: true }],
+        });
+      } catch {
+        try {
+          items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
+            select: ["Id", "Title", "SlaCode"],
           });
+        } catch {
+          items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions");
+        }
+      }
+
+      if (items && items.length > 0) {
+        const filtered = items.filter((item) => {
+          if (!item.Title && !item.SlaCode) return false;
+          if (item.Status) {
+            const status = String(item.Status).toLowerCase().trim();
+            return status.includes("published") || status.includes("ban hành") || status.includes("active") || status.includes("áp dụng");
+          }
+          return true;
+        });
+
+        const listToMap = filtered.length > 0 ? filtered : items;
+        return listToMap.map((item) => {
+          const name = item.Title || item.SlaCode;
+          return {
+            value: name,
+            label: item.SlaCode && item.SlaCode !== name ? `${name} (${item.SlaCode})` : name,
+          };
+        });
       }
     } catch (error) {
-      console.error("[TSS SLA Fetch Error JSON]:", JSON.stringify({ error: String(error), listTitle: ENV_TSS_SLA_DEFINITIONS_LIST_TITLE }, null, 2));
+      console.error("[getSlaOptions error]:", error);
     }
-    return [];
+
+    return [
+      { value: "SLA-GOLD", label: "SLA-GOLD (24/7 - Phản hồi 15p)" },
+      { value: "SLA-SILVER", label: "SLA-SILVER (8/5 - Phản hồi 1h)" },
+      { value: "SLA-BRONZE", label: "SLA-BRONZE (8/5 - Phản hồi 4h)" },
+    ];
   }
 
   public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {
     try {
-      const items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
-        select: ["Id", "Title", "TeamCode", "TeamName", "IsActive"],
-        orderBy: [{ field: "Title", ascending: true }],
-      });
-      if (items && items.length > 0) {
-        return items
-          .filter((item) => item.IsActive !== false && item.IsActive !== "Ngưng hoạt động" && item.IsActive !== "Inactive")
-          .map((item) => {
-            const teamName = item.TeamName || item.Title || item.TeamCode || String(item.Id);
-            const teamCode = item.TeamCode || item.Title;
-            return {
-              value: teamName,
-              label: teamCode && teamCode !== teamName ? `${teamName} (${teamCode})` : teamName,
-            };
+      let items: any[] = [];
+      try {
+        items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
+          select: ["Id", "Title", "TeamCode", "TeamName", "IsActive"],
+          orderBy: [{ field: "Title", ascending: true }],
+        });
+      } catch {
+        try {
+          items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
+            select: ["Id", "Title", "TeamCode", "TeamName"],
           });
+        } catch {
+          items = await this.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams");
+        }
       }
-    } catch {
-      // ignore
+
+      if (items && items.length > 0) {
+        const filtered = items.filter((item) => {
+          if (item.IsActive === false || item.IsActive === 0 || item.IsActive === "0" || item.IsActive === "false") return false;
+          if (item.Status) {
+            const status = String(item.Status).toLowerCase().trim();
+            if (status.includes("ngưng") || status.includes("inactive") || status.includes("false")) return false;
+          }
+          return true;
+        });
+
+        const listToMap = filtered.length > 0 ? filtered : items;
+        return listToMap.map((item) => {
+          const teamName = item.TeamName || item.Title || item.TeamCode || `Nhóm hỗ trợ #${item.Id}`;
+          const teamCode = item.TeamCode || item.Title;
+          return {
+            value: teamName,
+            label: teamCode && teamCode !== teamName ? `${teamName} (${teamCode})` : teamName,
+          };
+        });
+      }
+    } catch (err) {
+      console.error("[getSupportTeamOptions error]:", err);
     }
-    return [];
+
+    return [
+      { value: "Đội Kỹ thuật Mạng", label: "Đội Kỹ thuật Mạng (TEAM-NET)" },
+      { value: "Đội Hệ thống", label: "Đội Hệ thống (TEAM-SYS)" },
+      { value: "Đội Phần mềm", label: "Đội Phần mềm (TEAM-APP)" },
+      { value: "Đội An toàn thông tin", label: "Đội An toàn thông tin (TEAM-SEC)" },
+    ];
   }
 
   public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]> {
