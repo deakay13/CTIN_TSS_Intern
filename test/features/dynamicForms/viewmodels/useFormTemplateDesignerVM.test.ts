@@ -25,6 +25,51 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 }];
 
 describe("useFormTemplateDesignerVM publish flow", () => {
+  it("reenables publish after a Choice field receives its first option", async () => {
+    const choiceWithoutOptions: readonly IFormFieldDefinition[] = [{
+      fieldCode: "Category",
+      label: "Phân loại",
+      type: "Choice",
+      required: false,
+      displayOrder: 1,
+      choices: [],
+      validation: { minLength: 10, maxLength: 1, pattern: "[" },
+    }];
+    const fieldService = {
+      getCurrentFields: jest.fn(async () => choiceWithoutOptions),
+    } as unknown as FieldDefinitionService;
+    const lifecycleService = {
+      getCurrent: jest.fn(async () => DRAFT),
+      getDraftFindings: jest.fn(() => []),
+      canStartPublish: jest.fn(() => true),
+      canPublish: jest.fn((_draft: IFormTemplateVersion | undefined, fields: readonly IFormFieldDefinition[]) =>
+        Boolean(fields[0]?.choices?.length)),
+      canArchive: jest.fn(() => false),
+    } as unknown as FormTemplateLifecycleService;
+    const hook = await renderHook(
+      () => useFormTemplateDesignerVM({
+        templateCode: DRAFT.templateCode,
+        fieldService,
+        lifecycleService,
+      }),
+      {},
+    );
+
+    expect(hook.getResult().canStartPublish).toBe(true);
+    expect(hook.getResult().canPublish).toBe(false);
+
+    act(() => {
+      hook.getResult().setFields([{
+        ...choiceWithoutOptions[0],
+        choices: ["Sự cố"],
+        validation: undefined,
+      }]);
+    });
+
+    expect(hook.getResult().canPublish).toBe(true);
+    hook.unmount();
+  });
+
   it("saves the latest field collection even before React has rendered that state", async () => {
     const latestFields: readonly IFormFieldDefinition[] = [
       ...FIELDS,

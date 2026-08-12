@@ -29,6 +29,38 @@ export const normalizeDefaultValueForFieldType = (
   return value;
 };
 
+/**
+ * Remove validation rules that no longer belong to the selected field type.
+ * This prevents hidden Text/Number rules from blocking a Choice field after
+ * the designer changes its type.
+ */
+export const normalizeValidationForFieldType = (
+  type: IFormFieldDefinition["type"],
+  validation: IFormFieldDefinition["validation"],
+): IFormFieldDefinition["validation"] => {
+  if (!validation) return undefined;
+  if (type === "SingleLine" || type === "MultipleLines") {
+    const normalized = {
+      minLength: validation.minLength,
+      maxLength: validation.maxLength,
+      pattern: validation.pattern,
+    };
+    return Object.values(normalized).some((value) => value !== undefined)
+      ? normalized
+      : undefined;
+  }
+  if (type === "Number") {
+    const normalized = {
+      min: validation.min,
+      max: validation.max,
+    };
+    return Object.values(normalized).some((value) => value !== undefined)
+      ? normalized
+      : undefined;
+  }
+  return undefined;
+};
+
 export const validateFieldDefinitions = (
   fields: readonly IFormFieldDefinition[],
 ): readonly string[] => {
@@ -94,10 +126,12 @@ export const validateFieldDefinitions = (
         findings.push(`Giá trị mặc định của '${fieldName}' không thuộc danh sách lựa chọn.`);
       }
     }
-    if (field.validation?.pattern && !hasValidPattern(field.validation.pattern)) {
+    const isText = field.type === "SingleLine" || field.type === "MultipleLines";
+    if (isText && field.validation?.pattern && !hasValidPattern(field.validation.pattern)) {
       findings.push(`Biểu thức kiểm tra của '${fieldName}' không hợp lệ.`);
     }
     if (
+      isText &&
       field.validation?.minLength !== undefined &&
       field.validation?.maxLength !== undefined &&
       field.validation.minLength > field.validation.maxLength
@@ -105,6 +139,7 @@ export const validateFieldDefinitions = (
       findings.push(`Độ dài tối thiểu của '${fieldName}' lớn hơn độ dài tối đa.`);
     }
     if (
+      field.type === "Number" &&
       field.validation?.min !== undefined &&
       field.validation?.max !== undefined &&
       field.validation.min > field.validation.max

@@ -17,7 +17,10 @@ import {
 } from "../frmUiLabels";
 import { FormTemplateFieldEditor } from "./FormTemplateFieldEditor";
 import { FormTemplateFieldList } from "./FormTemplateFieldList";
-import { normalizeDefaultValueForFieldType } from "../../services/policies/fieldConfigurationPolicy";
+import {
+  normalizeDefaultValueForFieldType,
+  normalizeValidationForFieldType,
+} from "../../services/policies/fieldConfigurationPolicy";
 
 const getStatusClassName = (status: IFormTemplateVersion["status"]): string => {
   switch (status) {
@@ -45,6 +48,7 @@ export interface IFormTemplateDesignerProps {
   isSaving?: boolean;
   isDirty?: boolean;
   canReopenAsDraft?: boolean;
+  canStartPublish?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
   onFieldsChange(fields: readonly IFormFieldDefinition[]): void;
@@ -65,6 +69,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   isSaving,
   isDirty = false,
   canReopenAsDraft = true,
+  canStartPublish = true,
   canPublish = true,
   canArchive = false,
   onFieldsChange,
@@ -95,9 +100,15 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       if (fieldIndex !== index) return field;
       const nextField = { ...field, ...changes };
       if (changes.type && changes.type !== field.type) {
-        nextField.defaultValue = normalizeDefaultValueForFieldType(
+        const enteringChoice = (changes.type === "Choice" || changes.type === "MultiChoice")
+          && field.type !== "Choice"
+          && field.type !== "MultiChoice";
+        nextField.defaultValue = enteringChoice
+          ? undefined
+          : normalizeDefaultValueForFieldType(nextField.type, nextField.defaultValue);
+        nextField.validation = normalizeValidationForFieldType(
           nextField.type,
-          nextField.defaultValue,
+          nextField.validation,
         );
       }
       return nextField;
@@ -167,12 +178,12 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 disabled={isSaving || !isDirty}
               />
             )}
-            {template.status === "Draft" && canPublish && (
+            {template.status === "Draft" && canStartPublish && (
               <PrimaryButton
                 className={styles.headerActionButton}
                 text="Phát hành biểu mẫu"
                 onClick={onPublish}
-                disabled={isSaving}
+                disabled={isSaving || !canPublish}
               />
             )}
             {(template.status === "Published" ||

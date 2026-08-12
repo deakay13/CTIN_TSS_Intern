@@ -35,10 +35,12 @@ describe("FormTemplateLifecycleService", () => {
     const fields = await fieldService.getFields("CLOSE-DEFAULT", 0);
 
     // Valid manager + draft + fields => true
+    expect(lifecycleService.canStartPublish(draft)).toBe(true);
     expect(lifecycleService.canPublish(draft, fields)).toBe(true);
 
     // Unauthorized lead => false
     const { lifecycleService: leadLifecycle } = createFrmTestRuntime(regionalLead);
+    expect(leadLifecycle.canStartPublish(draft)).toBe(false);
     expect(leadLifecycle.canPublish(draft, fields)).toBe(false);
 
     // Disabled runtime capability => false

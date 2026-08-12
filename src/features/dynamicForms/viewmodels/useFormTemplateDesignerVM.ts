@@ -247,6 +247,13 @@ export const useFormTemplateDesignerVM = ({
     [fields, lifecycleService, template],
   );
 
+  const canStartPublish = React.useMemo(
+    () => typeof lifecycleService?.canStartPublish === "function"
+      ? lifecycleService.canStartPublish(template)
+      : canPublish,
+    [canPublish, lifecycleService, template],
+  );
+
   const canArchive = React.useMemo(
     () => typeof lifecycleService?.canArchive === "function"
       ? lifecycleService.canArchive(template)
@@ -264,6 +271,7 @@ export const useFormTemplateDesignerVM = ({
     archive,
     canArchive,
     canReopenAsDraft: true,
+    canStartPublish,
     canPublish,
     reopenAsDraft,
     dismissMutationError,

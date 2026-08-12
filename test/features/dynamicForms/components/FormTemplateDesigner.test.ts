@@ -121,9 +121,9 @@ describe("FormTemplateDesigner", () => {
       template: TEMPLATE,
       fields: [{
         ...FIELDS[0],
-        type: "MultiChoice",
-        choices: ["A", "B"],
-        defaultValue: ["A", "B"],
+        type: "SingleLine",
+        defaultValue: "Old text",
+        validation: { minLength: 10, maxLength: 1, pattern: "[" },
       }],
       onFieldsChange,
       onSave: jest.fn(),
@@ -143,7 +143,8 @@ describe("FormTemplateDesigner", () => {
     expect(onFieldsChange).toHaveBeenCalledWith([
       expect.objectContaining({
         type: "Choice",
-        defaultValue: "A",
+        defaultValue: undefined,
+        validation: undefined,
       }),
     ]);
     renderer.unmount();
@@ -184,7 +185,7 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
-  it("hides the Publish button when canPublish is false even for Draft status", () => {
+  it("keeps Publish visible but disabled while a permitted Draft is invalid", () => {
     const renderer = create(React.createElement(FormTemplateDesigner, {
       template: TEMPLATE,
       fields: FIELDS,
@@ -198,9 +199,28 @@ describe("FormTemplateDesigner", () => {
       onReopenAsDraft: jest.fn(),
     }));
 
-    const output = JSON.stringify(renderer.toJSON());
-    expect(output).toContain("Lưu bản nháp");
-    expect(output).not.toContain("Phát hành biểu mẫu");
+    const publishButton = renderer.root.findAll((node) =>
+      node.props.text === "Phát hành biểu mẫu")[0];
+    expect(publishButton.props.disabled).toBe(true);
+    renderer.unmount();
+  });
+
+  it("hides Publish when the actor cannot start the publish workflow", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      canStartPublish: false,
+      canPublish: false,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Phát hành biểu mẫu");
     renderer.unmount();
   });
 

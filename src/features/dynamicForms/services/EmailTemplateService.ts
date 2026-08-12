@@ -180,10 +180,16 @@ export default class EmailTemplateService {
         "Không tìm thấy bản nháp mẫu email cần phát hành.",
       );
     }
+    const draftId = draft.id;
+    if (draftId === undefined) {
+      throw new Error(
+        "Bản nháp mẫu email chưa có ID SharePoint. Hãy lưu bản nháp trước khi phát hành.",
+      );
+    }
     this.requireScopeAccess("PublishTemplates", draft.scope);
     await this.assertValidDraft(draft);
     const published = (await this.templates.list()).find((candidate) =>
-      candidate.id !== draft.id &&
+      candidate.id !== draftId &&
       candidate.status === "Published" &&
       isSameEmailTemplateIdentity(candidate, draft));
     if (published?.id) {
@@ -191,7 +197,7 @@ export default class EmailTemplateService {
     }
     try {
       return normalizeEmailTemplate(
-        await this.templates.setStatusById(draft.id, "Published"),
+        await this.templates.setStatusById(draftId, "Published"),
       );
     } catch (reason) {
       if (published?.id) {

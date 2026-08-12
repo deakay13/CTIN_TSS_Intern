@@ -1,6 +1,7 @@
 import type { IFormFieldDefinition } from "@features/dynamicForms";
 import {
   normalizeDefaultValueForFieldType,
+  normalizeValidationForFieldType,
   validateFieldDefinitions,
 } from "@features/dynamicForms/services/policies/fieldConfigurationPolicy";
 
@@ -29,7 +30,7 @@ describe("fieldConfigurationPolicy", () => {
     expect(findings.join(" ")).toContain("bị trùng");
   });
 
-  it("rejects invalid Choice and validation configuration before persistence", () => {
+  it("rejects invalid Choice and type-specific validation before persistence", () => {
     const findings = validateFieldDefinitions([
       field({
         fieldCode: "Category",
@@ -52,10 +53,10 @@ describe("fieldConfigurationPolicy", () => {
 
     expect(findings).toEqual(expect.arrayContaining([
       expect.stringContaining("ít nhất một lựa chọn"),
-      expect.stringContaining("Biểu thức kiểm tra"),
       expect.stringContaining("Độ dài tối thiểu"),
       expect.stringContaining("Giá trị tối thiểu"),
     ]));
+    expect(findings.join(" ")).not.toContain("Biểu thức kiểm tra của 'Field label'");
   });
 
   it("requires scalar defaults for Choice and array defaults for MultiChoice", () => {
@@ -83,5 +84,19 @@ describe("fieldConfigurationPolicy", () => {
     expect(normalizeDefaultValueForFieldType("Choice", ["A", "B"])).toBe("A");
     expect(normalizeDefaultValueForFieldType("MultiChoice", "A")).toEqual(["A"]);
     expect(normalizeDefaultValueForFieldType("Choice", [])).toBeUndefined();
+  });
+
+  it("drops hidden Text validation when a field changes to Choice", () => {
+    expect(normalizeValidationForFieldType("Choice", {
+      minLength: 10,
+      maxLength: 1,
+      pattern: "[",
+    })).toBeUndefined();
+
+    expect(validateFieldDefinitions([field({
+      type: "Choice",
+      choices: ["A"],
+      validation: { minLength: 10, maxLength: 1, pattern: "[" },
+    })])).toEqual([]);
   });
 });
