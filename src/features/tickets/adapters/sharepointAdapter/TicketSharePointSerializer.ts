@@ -2,6 +2,10 @@ import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
+  const customerId = requiredLookupId(ticket.customerId, "CustomerId");
+  if (ticket.customerSnapshot && ticket.customerSnapshot.id !== customerId) {
+    throw new Error("Ticket CustomerCode snapshot does not belong to the selected CustomerId.");
+  }
   const payload: Record<string, unknown> = {
     [TICKET_FIELDS.ticketNumber]: ticket.ticketCode,
     [TICKET_FIELDS.subject]: ticket.subject,
@@ -14,6 +18,9 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     [TICKET_FIELDS.priority]: ticket.priority || "",
     [TICKET_FIELDS.ticketType]: ticket.ticketType || "",
     [TICKET_FIELDS.serialNumber]: ticket.serialNumber || "",
+    // SharePoint lookup writes use the numeric target item Id. CustomerCode is
+    // persisted separately below as a historical snapshot/business key.
+    [TICKET_FIELDS.customerLookupId]: customerId,
   };
 
   if (ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
@@ -35,9 +42,6 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (ticket.resolvedAt) payload[TICKET_FIELDS.resolvedAt] = toIso(ticket.resolvedAt);
   if (ticket.closedAt) payload[TICKET_FIELDS.closedAt] = toIso(ticket.closedAt);
 
-  if (ticket.customerId !== undefined && ticket.customerId > 0) {
-    payload[TICKET_FIELDS.customerLookupId] = ticket.customerId;
-  }
   if (ticket.projectId !== undefined && ticket.projectId > 0) {
     payload[TICKET_FIELDS.projectLookupId] = ticket.projectId;
   }
@@ -114,5 +118,12 @@ function toIso(value: Date | undefined): string | undefined {
 
 function normalizeTechnologyKey(value: string): string {
   return value.trim().toUpperCase();
+}
+
+function requiredLookupId(value: number, field: string): number {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`Ticket ${field} must be a positive SharePoint item Id.`);
+  }
+  return value;
 }
 

@@ -1,7 +1,69 @@
 import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
-import { serializeTicketUpdate } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
+import {
+  serializeTicketCreate,
+  serializeTicketUpdate,
+} from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
 
 describe("mapSharePointTicket", () => {
+  it("writes CustomerId as a lookup id and CustomerCode only as its creation snapshot", () => {
+    const payload = serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-0001",
+      subject: "Customer identity contract",
+      description: "Verify lookup and snapshot fields stay distinct.",
+      source: "Manual",
+      status: "New",
+      requesterEmail: "requester@ctin.vn",
+      customerId: 52,
+      projectId: 101,
+      customerSnapshot: { id: 52, code: "CTIN-HN", name: "CTIN Hà Nội" },
+      projectSnapshot: { id: 101, code: "DA-2026-001" },
+      createdAt: new Date("2026-08-12T08:00:00.000Z"),
+    });
+
+    expect(payload).toMatchObject({
+      CustomerIdId: 52,
+      CustomerCode: "CTIN-HN",
+      ProjectIdId: 101,
+      ProjectCode: "DA-2026-001",
+    });
+    expect(payload.CustomerId).toBeUndefined();
+    expect(payload.CustomerIdId).not.toBe(payload.CustomerCode);
+  });
+
+  it("reads CustomerId independently from the CustomerCode snapshot", () => {
+    const ticket = mapSharePointTicket({
+      Id: 91,
+      TicketCode: "TSS-2026-0091",
+      Subject: "Customer identity mapping",
+      Status: "New",
+      Channel: "Manual",
+      CustomerIdId: 52,
+      CustomerCode: "CTIN-HN",
+      ProjectIdId: 101,
+      ProjectCode: "DA-2026-001",
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+    });
+
+    expect(ticket.customerId).toBe(52);
+    expect(ticket.customerSnapshot).toMatchObject({ id: 52, code: "CTIN-HN" });
+  });
+
+  it("rejects a CustomerCode snapshot linked to a different CustomerId", () => {
+    expect(() => serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-0002",
+      subject: "Invalid customer identity",
+      source: "Manual",
+      status: "New",
+      customerId: 52,
+      projectId: 101,
+      customerSnapshot: { id: 999, code: "WRONG-CUSTOMER" },
+      createdAt: new Date("2026-08-12T08:00:00.000Z"),
+    })).toThrow("CustomerCode snapshot does not belong to the selected CustomerId");
+  });
+
   it("preserves the primary assignee display name and email for FRM consumers", () => {
     const ticket = mapSharePointTicket({
       Id: 28,
