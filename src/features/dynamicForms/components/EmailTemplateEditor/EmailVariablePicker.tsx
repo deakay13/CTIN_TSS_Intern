@@ -21,13 +21,13 @@ const VARIABLE_GROUPS: readonly IEmailVariableGroup[] = [
     key: "people",
     label: "Người liên quan",
     description: "Địa chỉ email lấy từ người yêu cầu và nhân sự được giao xử lý thực tế.",
-    variables: ["RequesterEmail", "AssigneeEmail"],
+    variables: ["RequesterName", "RequesterEmail", "AssigneeName", "AssigneeEmail", "AssigneePhone"],
   },
   {
     key: "outcome",
     label: "Kết quả xử lý",
     description: "Thông tin được ghi nhận trong quá trình xử lý, đóng hoặc chuyển cấp.",
-    variables: ["RootCause", "Workaround", "Resolution", "EscalationLevel", "EscalationReason"],
+    variables: ["IssueDescription", "RootCause", "Workaround", "Resolution", "EscalationLevel", "EscalationReason"],
   },
 ];
 
@@ -36,8 +36,12 @@ const VARIABLE_HINTS: Readonly<Record<string, string>> = {
   Summary: "Tiêu đề hoặc nội dung tóm tắt yêu cầu",
   Status: "Trạng thái hiện tại của phiếu yêu cầu",
   SeverityCode: "Mã mức độ nghiêm trọng",
+  RequesterName: "Họ tên người yêu cầu",
   RequesterEmail: "Email người yêu cầu",
+  AssigneeName: "Họ tên kỹ sư hoặc nhân sự xử lý",
   AssigneeEmail: "Email nhân sự được giao xử lý",
+  AssigneePhone: "Số điện thoại liên hệ của kỹ sư xử lý",
+  IssueDescription: "Mô tả chi tiết lỗi hoặc sự cố",
   RootCause: "Nguyên nhân gốc của sự cố",
   Workaround: "Giải pháp tạm thời đã áp dụng",
   Resolution: "Giải pháp cuối cùng",

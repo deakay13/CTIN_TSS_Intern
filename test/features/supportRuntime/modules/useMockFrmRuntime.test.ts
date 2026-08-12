@@ -25,7 +25,36 @@ describe("useMockFrmRuntime", () => {
     expect(runtime.services).toBeDefined();
     expect(runtime.services?.lifecycleService).toBeDefined();
     expect(runtime.services?.emailService).toBeDefined();
+    expect(runtime.services?.runtimeEmailService).toBeDefined();
     expect(runtime.error).toBeUndefined();
+  });
+
+  it("exposes the FRM runtime email renderer with the current Acknowledgement contract", async () => {
+    const hook = await renderHook(
+      () => useMockFrmRuntime(dummyContext, dummyUser, { hostname: "localhost", pathname: "/" }),
+      {},
+    );
+    const runtimeEmailService = hook.getResult().services?.runtimeEmailService;
+
+    await expect(runtimeEmailService?.resolveAndRender({
+      templateType: "Acknowledgement",
+      customerKey: "UNMATCHED-CUSTOMER",
+      projectKey: "UNMATCHED-PROJECT",
+      ticketTypeKey: "Incident",
+      severityCode: "SVRT-02",
+      statusKey: "New",
+      variables: {
+        TicketNumber: "TSS-202608-0001",
+        Summary: "Kiểm tra tích hợp INT",
+        Status: "New",
+        RequesterEmail: "requester@example.com",
+      },
+    })).resolves.toMatchObject({
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+      subject: expect.stringContaining("TSS-202608-0001"),
+      body: expect.stringContaining("Kiểm tra tích hợp INT"),
+    });
   });
 
   it("returns error status when running outside localhost or workbench", async () => {

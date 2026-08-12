@@ -3,6 +3,7 @@ import type {
   FieldDefinitionService,
   FormResponseService,
   FormTemplateLifecycleService,
+  RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
 } from "@features/dynamicForms";
@@ -16,6 +17,7 @@ export interface IFrmServices {
   lifecycleService: FormTemplateLifecycleService;
   previewService: TemplatePreviewService;
   responseService: FormResponseService;
+  runtimeEmailService: RuntimeEmailTemplateService;
   runtimeService: RuntimeFormService;
 }
 

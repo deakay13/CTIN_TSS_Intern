@@ -9,6 +9,7 @@ import {
   FormResponseService,
   FormTemplateLifecycleService,
   FRM_SHAREPOINT_CAPABILITIES,
+  RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
 } from "@features/dynamicForms";
@@ -90,6 +91,9 @@ export const useSharePointFrmRuntime = (
             responseService: new FormResponseService(
               dependencies.templates,
               dependencies.responses,
+            ),
+            runtimeEmailService: new RuntimeEmailTemplateService(
+              dependencies.emails,
             ),
             runtimeService: new RuntimeFormService(
               dependencies.templates,

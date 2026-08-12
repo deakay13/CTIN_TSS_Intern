@@ -13,8 +13,11 @@ export interface IFrmTicketSample {
   readonly severityCode?: string;
   readonly severityLabel?: string;
   readonly statusKey: string;
+  readonly requesterName?: string;
   readonly requesterEmail?: string;
+  readonly assigneeName?: string;
   readonly assigneeEmail?: string;
+  readonly assigneePhone?: string;
   readonly rootCause?: string;
   readonly workaround?: string;
   readonly resolution?: string;

@@ -8,6 +8,7 @@ import {
   FormResponseService,
   FormTemplateLifecycleService,
   FRM_MOCK_CAPABILITIES,
+  RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
 } from "@features/dynamicForms";
@@ -61,6 +62,7 @@ export const useMockFrmRuntime = (
         ),
         previewService: new TemplatePreviewService(),
         responseService: new FormResponseService(templates, responses),
+        runtimeEmailService: new RuntimeEmailTemplateService(emails),
         runtimeService: new RuntimeFormService(templates, authorization),
       },
     };

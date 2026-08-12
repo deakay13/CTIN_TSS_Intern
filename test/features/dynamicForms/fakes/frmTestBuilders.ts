@@ -3,6 +3,7 @@ import {
   FieldDefinitionService,
   FormResponseService,
   FormTemplateLifecycleService,
+  RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
   type IEmailTemplate,
@@ -171,6 +172,7 @@ export const createFrmTestRuntime = (
     ),
     previewService: new TemplatePreviewService(),
     responseService: new FormResponseService(templates, responses),
+    runtimeEmailService: new RuntimeEmailTemplateService(emails),
     runtimeService: new RuntimeFormService(templates, authorization),
   };
 };
