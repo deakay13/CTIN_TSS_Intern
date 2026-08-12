@@ -1,5 +1,7 @@
 import * as React from "react";
 import { act, create } from "react-test-renderer";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 import { TicketForm } from "@features/tickets/components/TicketForm/TicketForm";
 import { TicketConfirmDialog } from "@features/tickets/components/TicketForm/TicketConfirmDialog";
@@ -18,6 +20,22 @@ jest.mock("@core/ui/fields", () => ({
 }));
 
 describe("TicketForm", () => {
+  it("uses one full-width responsive surface at the approved layout checkpoints", () => {
+    const stylesheet = readFileSync(
+      join(process.cwd(), "src/features/tickets/components/TicketForm/TicketForm.module.scss"),
+      "utf8",
+    );
+
+    expect(stylesheet).toMatch(/\.form\s*\{[\s\S]*?width:\s*100%;/);
+    expect(stylesheet).not.toMatch(/\.form\s*\{[\s\S]*?max-width:\s*1180px;/);
+    expect(stylesheet).toMatch(/\.section\s*\{[\s\S]*?border:\s*0;[\s\S]*?border-bottom:/);
+    expect(stylesheet).toContain("@media (max-width: 768px)");
+    expect(stylesheet).toContain("@media (min-width: 769px) and (max-width: 1024px)");
+    expect(stylesheet).toContain("@media (min-width: 1025px)");
+    expect(stylesheet).toMatch(/\.grid\s*\{\s*grid-template-columns:\s*1fr;/);
+    expect(stylesheet).toMatch(/\.actions\s*\{\s*flex-direction:\s*column;/);
+  });
+
   it("uses the BA-approved Tiêu đề label for the Subject field", () => {
     const renderer = create(
       React.createElement(TicketForm, {

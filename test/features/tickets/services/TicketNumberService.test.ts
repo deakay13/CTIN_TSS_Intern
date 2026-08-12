@@ -18,12 +18,12 @@ describe("TicketNumberService", () => {
         occurredAt: new Date("2026-07-22T00:00:00.000Z"),
         initialSequence: 7,
       }),
-    ).resolves.toBe("TSS-20260722-0007");
+    ).resolves.toBe("TSS-202607-0007");
   });
 
   it("retries the next sequence when a generated number already exists", async () => {
     const service = new TicketNumberService(
-      new FakeTicketNumberRepository(["TSS-20260722-0007"]),
+      new FakeTicketNumberRepository(["TSS-202607-0007"]),
     );
 
     await expect(
@@ -32,6 +32,6 @@ describe("TicketNumberService", () => {
         occurredAt: new Date("2026-07-22T00:00:00.000Z"),
         initialSequence: 7,
       }),
-    ).resolves.toBe("TSS-20260722-0008");
+    ).resolves.toBe("TSS-202607-0008");
   });
 });

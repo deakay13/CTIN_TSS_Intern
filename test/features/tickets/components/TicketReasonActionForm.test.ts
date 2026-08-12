@@ -100,7 +100,7 @@ describe("TicketReasonActionForm dynamic FRM workflow", () => {
         ticketId: 42,
         answers: { Evidence: "supplied" },
       }));
-      expect(onSubmit).toHaveBeenCalledWith(42, "Confirmed", '"9"', 700);
+      expect(onSubmit).toHaveBeenCalledWith(42, "Confirmed", '"9"', 700, undefined);
       renderer!.unmount();
     },
   );
@@ -199,7 +199,7 @@ describe("TicketReasonActionForm dynamic FRM workflow", () => {
 
     expect(gateway.validateAndStore).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledTimes(2);
-    expect(onSubmit).toHaveBeenLastCalledWith(42, "Confirmed", '"9"', 701);
+    expect(onSubmit).toHaveBeenLastCalledWith(42, "Confirmed", '"9"', 701, undefined);
     renderer!.unmount();
   });
 
