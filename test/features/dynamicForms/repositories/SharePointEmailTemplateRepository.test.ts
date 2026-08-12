@@ -19,7 +19,7 @@ const identity = {
 
 const item = (status: "Draft" | "Published" | "Archived") => ({
   Id: 7,
-  Title: "Xác nhận tiếp nhận",
+  TemplateEmailName: "Xác nhận tiếp nhận",
   TemplateType: "Ack",
   ScopeType: "Default",
   ScopeValueKey: null as string | null,
@@ -42,13 +42,13 @@ describe("SharePointEmailTemplateRepository", () => {
     expect(template).toMatchObject({ id: 7, name: "Xác nhận tiếp nhận" });
     expect(template).not.toHaveProperty("version");
     expect(getItems.mock.calls[0][1]).toMatchObject({
-      select: expect.arrayContaining(["Id", "Title"]),
+      select: expect.arrayContaining(["Id", "TemplateEmailName"]),
       filter: "TemplateType eq 'Ack' and ScopeType eq 'Default' and ScopeValueKey eq null",
       top: 2,
     });
   });
 
-  it("writes Title without Id and reloads the persisted item", async () => {
+  it("writes TemplateEmailName without Id and reloads the persisted item", async () => {
     const repository = new SharePointEmailTemplateRepository({} as WebPartContext);
     const getItems = jest.spyOn(repository, "getItems")
       .mockResolvedValueOnce(result([]) as never)
@@ -66,9 +66,9 @@ describe("SharePointEmailTemplateRepository", () => {
       body: "{{Summary}}",
     })).resolves.toMatchObject({ id: 7, name: "Xác nhận tiếp nhận" });
 
-    expect(EMAIL_TEMPLATE_SELECT).toEqual(expect.arrayContaining(["Id", "Title"]));
+    expect(EMAIL_TEMPLATE_SELECT).toEqual(expect.arrayContaining(["Id", "TemplateEmailName"]));
     expect(add).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      Title: "Xác nhận tiếp nhận",
+      TemplateEmailName: "Xác nhận tiếp nhận",
     }));
     expect(add.mock.calls[0][1]).not.toHaveProperty("Id");
     expect(getItems).toHaveBeenCalledTimes(2);

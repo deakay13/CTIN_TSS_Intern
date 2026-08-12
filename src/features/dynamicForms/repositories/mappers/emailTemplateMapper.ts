@@ -56,7 +56,7 @@ export const mapEmailTemplateItem = (
   const scopeValue = item[EMAIL_TEMPLATE_FIELDS.scopeValueKey];
   return {
     id: readPositiveInteger(item, EMAIL_TEMPLATE_FIELDS.id),
-    name: readString(item, EMAIL_TEMPLATE_FIELDS.title),
+    name: readString(item, EMAIL_TEMPLATE_FIELDS.templateEmailName),
     templateType: mapTemplateType(
       readString(item, EMAIL_TEMPLATE_FIELDS.templateType),
     ),

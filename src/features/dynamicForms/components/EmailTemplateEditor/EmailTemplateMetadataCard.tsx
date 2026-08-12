@@ -137,7 +137,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
             value={selected?.name || ""}
             maxLength={255}
             readOnly={!isDraft}
-            errorMessage={errorFor("Title")}
+            errorMessage={errorFor("TemplateEmailName")}
             onChange={(_event, value) => onChange({ name: value || "" })}
           />
         </div>

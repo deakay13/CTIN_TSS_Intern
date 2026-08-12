@@ -69,7 +69,7 @@ describe("FRM SharePoint mapping", () => {
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {
     const email = mapEmailTemplateItem({
       Id: 21,
-      Title: "  Xác nhận dự án  ",
+      TemplateEmailName: "  Xác nhận dự án  ",
       TemplateType: "Ack",
       ScopeType: "Project",
       ScopeValueKey: "PRJ-01",
@@ -85,7 +85,7 @@ describe("FRM SharePoint mapping", () => {
       templateType: "Acknowledgement",
     });
     expect(serializeEmailTemplate(email)).toMatchObject({
-      Title: "Xác nhận dự án",
+      TemplateEmailName: "Xác nhận dự án",
       TemplateType: "Ack",
     });
     expect(serializeEmailTemplate(email)).not.toHaveProperty("Id");
@@ -98,7 +98,7 @@ describe("FRM SharePoint mapping", () => {
   it("unwraps the SharePoint Rich Text wrapper around an email body", () => {
     const email = mapEmailTemplateItem({
       Id: 22,
-      Title: "Xác nhận mặc định",
+      TemplateEmailName: "Xác nhận mặc định",
       TemplateType: "Ack",
       ScopeType: "Default",
       ScopeValueKey: null,
@@ -112,14 +112,14 @@ describe("FRM SharePoint mapping", () => {
   });
 
   it.each([
-    [{ Id: undefined, Title: "Tên mẫu" }, "Id"],
-    [{ Id: "21", Title: "Tên mẫu" }, "Id"],
-    [{ Id: 21, Title: undefined }, "Title"],
-    [{ Id: 21, Title: "   " }, "Title"],
+    [{ Id: undefined, TemplateEmailName: "Tên mẫu" }, "Id"],
+    [{ Id: "21", TemplateEmailName: "Tên mẫu" }, "Id"],
+    [{ Id: 21, TemplateEmailName: undefined }, "TemplateEmailName"],
+    [{ Id: 21, TemplateEmailName: "   " }, "TemplateEmailName"],
   ])("rejects invalid Email item fields %#", (changes, field) => {
     expect(() => mapEmailTemplateItem({
       Id: 21,
-      Title: "Tên mẫu",
+      TemplateEmailName: "Tên mẫu",
       TemplateType: "Ack",
       ScopeType: "Default",
       ScopeValueKey: null,

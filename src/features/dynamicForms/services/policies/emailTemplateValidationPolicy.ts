@@ -12,14 +12,14 @@ export const getEmailTemplateDefinitionFindings = (
       code: "EMAIL_NAME_REQUIRED",
       severity: "blocking",
       message: "Nhập tên mẫu email.",
-      fieldCode: "Title",
+      fieldCode: "TemplateEmailName",
     });
   } else if (name.length > 255) {
     findings.push({
       code: "EMAIL_NAME_TOO_LONG",
       severity: "blocking",
       message: "Tên mẫu email không được vượt quá 255 ký tự.",
-      fieldCode: "Title",
+      fieldCode: "TemplateEmailName",
     });
   }
 

@@ -39,7 +39,7 @@ describe("emailTemplateValidationPolicy", () => {
     expect(getEmailTemplateDefinitionFindings({ ...VALID_DRAFT, name }))
       .toContainEqual(expect.objectContaining({
         code: "EMAIL_NAME_REQUIRED",
-        fieldCode: "Title",
+        fieldCode: "TemplateEmailName",
         severity: "blocking",
       }));
   });
@@ -54,7 +54,7 @@ describe("emailTemplateValidationPolicy", () => {
       name: "a".repeat(256),
     })).toContainEqual(expect.objectContaining({
       code: "EMAIL_NAME_TOO_LONG",
-      fieldCode: "Title",
+      fieldCode: "TemplateEmailName",
     }));
   });
 
