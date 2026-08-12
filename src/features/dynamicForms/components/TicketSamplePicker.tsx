@@ -20,6 +20,8 @@ export interface ITicketSamplePickerProps {
   readonly selectedId?: number;
   onChange(sample: IFrmTicketSample | undefined): void;
   readonly label?: string;
+  readonly hideHeader?: boolean;
+  readonly autoSelectFirst?: boolean;
 }
 
 export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
@@ -27,6 +29,8 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   selectedId,
   onChange,
   label = "Phiếu yêu cầu thực tế dùng để xem trước",
+  hideHeader = false,
+  autoSelectFirst = true,
 }) => {
   const [samples, setSamples] = React.useState<readonly IFrmTicketSample[]>([]);
   const [search, setSearch] = React.useState("");
@@ -46,7 +50,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         if (selectedId !== undefined) {
           const selected = items.find((item) => item.id === selectedId);
           if (!selected) onChange(undefined);
-        } else if (items.length > 0) {
+        } else if (autoSelectFirst && items.length > 0) {
           onChange(items[0]);
         }
       })
@@ -57,7 +61,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         if (active) setIsLoading(false);
       });
     return () => { active = false; };
-  }, [onChange, query, reloadToken, search, selectedId]);
+  }, [autoSelectFirst, onChange, query, reloadToken, search, selectedId]);
 
   const options = samples.map((sample) => ({
     key: String(sample.id),
@@ -65,8 +69,8 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   }));
 
   return (
-    <div className={styles.ticketPicker} role="group" aria-label="Chọn phiếu yêu cầu thực tế">
-      <div className={styles.ticketPickerHeader}>
+    <div className={styles.ticketPicker} role="group" aria-label="Tìm phiếu yêu cầu dùng để xem trước">
+      {!hideHeader && <div className={styles.ticketPickerHeader}>
         <div>
           <h2 className={styles.ticketPickerTitle}>
             <Icon iconName="Search" />
@@ -79,7 +83,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
         <span className={styles.liveDataBadge}>
           <Icon iconName="Database" /> SharePoint
         </span>
-      </div>
+      </div>}
       <div className={styles.ticketPickerControls}>
         <div className={styles.ticketPickerSearch}>
           <TextField

@@ -215,7 +215,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     renderer.unmount();
   });
 
-  it("updates preview when changing the Ticket sample from the query port", async () => {
+  it("opens Ticket search from metadata and places the selected context below metadata", async () => {
     const safePreview: IEmailTemplatePreview = {
       subject: "Đóng TSS-000123",
       body: "Đã khắc phục sự cố",
@@ -231,12 +231,21 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     };
     const { renderer } = renderPage(safePreview, ticketSamples);
 
+    const initialOutput = JSON.stringify(renderer.toJSON());
+    expect(initialOutput).not.toContain("Chọn phiếu yêu cầu thực tế");
+
+    const searchButton = renderer.root.findAll((node) =>
+      node.props.text === "Tìm phiếu yêu cầu" &&
+      typeof node.props.onClick === "function")[0];
+    expect(searchButton.props["aria-expanded"]).toBe(false);
+
     await act(async () => {
+      searchButton.props.onClick();
       await Promise.resolve();
     });
 
     const sampleDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Phiếu yêu cầu thực tế dùng để xem trước email");
+      .find((dropdown) => dropdown.props.label === "Phiếu dùng để xem trước email");
 
     expect(sampleDropdown).toBeDefined();
     expect(sampleDropdown?.props.calloutProps).toEqual(
@@ -257,6 +266,10 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       }),
     );
     const output = JSON.stringify(renderer.toJSON());
+    expect(output).toContain("Ngữ cảnh phiếu yêu cầu dùng cho email");
+    expect(output.indexOf("Thông tin mẫu email"))
+      .toBeLessThan(output.indexOf("Ngữ cảnh phiếu yêu cầu dùng cho email"));
+    expect(output).not.toContain("Chọn phiếu yêu cầu thực tế");
     expect(output).not.toContain("Trang trước");
     expect(output).not.toContain("Trang sau");
     expect(renderer.root.findAllByProps({ "aria-label": "Phân trang Ticket" }))

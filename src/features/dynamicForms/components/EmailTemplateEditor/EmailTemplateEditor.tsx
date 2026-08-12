@@ -102,12 +102,17 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
+  const [isTicketSearchOpen, setIsTicketSearchOpen] = React.useState(false);
   const [insertionTarget, setInsertionTarget] = React.useState<EmailVariableInsertionTarget>("body");
   const insertionPointRef = React.useRef<IEmailVariableInsertionPoint>({
     field: "body",
     start: Number.MAX_SAFE_INTEGER,
     end: Number.MAX_SAFE_INTEGER,
   });
+  const handleTicketSelection = React.useCallback((sample: IFrmTicketSample | undefined): void => {
+    onPreviewTicketChange?.(sample);
+    if (sample) setIsTicketSearchOpen(false);
+  }, [onPreviewTicketChange]);
 
   const isDraft = selected?.status === "Draft";
   const hasBlockingValidation = hasBlockingFindings(findings);
@@ -181,25 +186,6 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         <div className={styles.emailFullWidthLayout}>
           <div className={styles.emailTemplateWorkspace}>
-            {ticketSamples && onPreviewTicketChange && (
-              <section className={styles.emailTicketWorkspace} aria-labelledby="email-ticket-preview-title">
-                <div className={styles.emailTicketWorkspaceHeader}>
-                  <div>
-                    <span className={mainStyles.contextEyebrow}>XEM TRƯỚC EMAIL</span>
-                    <h2 id="email-ticket-preview-title">Phiếu yêu cầu mẫu và nội dung email</h2>
-                    <p>Chọn dữ liệu phiếu yêu cầu thực tế trước khi xem hoặc soạn nội dung thông báo.</p>
-                  </div>
-                </div>
-                <TicketSamplePicker
-                  query={ticketSamples}
-                  selectedId={previewTicket?.id}
-                  onChange={onPreviewTicketChange}
-                  label="Phiếu yêu cầu thực tế dùng để xem trước email"
-                />
-                {previewTicket && <TicketSampleContext sample={previewTicket} heading="Ngữ cảnh phiếu yêu cầu dùng cho email" />}
-              </section>
-            )}
-
             <EmailTemplateMetadataCard
               templates={templates}
               selected={selected}
@@ -210,7 +196,31 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
               onSelect={onSelect}
               onChange={onChange}
               onToggleVariables={() => setIsVariablesExpanded((current) => !current)}
+              onSearchTicket={ticketSamples && onPreviewTicketChange
+                ? () => setIsTicketSearchOpen((current) => !current)
+                : undefined}
+              isTicketSearchOpen={isTicketSearchOpen}
             />
+
+            {previewTicket && (
+              <TicketSampleContext
+                sample={previewTicket}
+                heading="Ngữ cảnh phiếu yêu cầu dùng cho email"
+              />
+            )}
+
+            {isTicketSearchOpen && ticketSamples && onPreviewTicketChange && (
+              <div id="frm-email-ticket-search" className={styles.emailTicketSearch}>
+                <TicketSamplePicker
+                  query={ticketSamples}
+                  selectedId={previewTicket?.id}
+                  onChange={handleTicketSelection}
+                  label="Phiếu dùng để xem trước email"
+                  hideHeader
+                  autoSelectFirst={false}
+                />
+              </div>
+            )}
 
             {isVariablesExpanded && (
               <EmailVariablePicker

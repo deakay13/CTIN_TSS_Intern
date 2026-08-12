@@ -1,27 +1,55 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
-import { Dropdown } from "@fluentui/react";
-import { FormTemplateCatalogPagination } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalogPagination";
+import { PaginationControls } from "@core/ui/pagination";
+import { FormTemplateCatalog } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog";
+import type { IFormTemplateVersion } from "@features/dynamicForms/models/formTemplate";
+import { readFileSync } from "fs";
+import { join } from "path";
 
-describe("FormTemplateCatalogPagination", () => {
-  it("offers only 10, 20, and 50 rows per page", () => {
+const TEMPLATE: IFormTemplateVersion = {
+  templateCode: "CLOSE-DEFAULT",
+  name: "Đóng yêu cầu mặc định",
+  action: "Close",
+  scope: { type: "Default" },
+  priority: 100,
+  version: 1,
+  status: "Published",
+};
+
+describe("FormTemplateCatalog core pagination", () => {
+  it("uses the shared core controls with the FRM page sizes", () => {
     const onPageSizeChange = jest.fn();
-    const renderer = create(React.createElement(FormTemplateCatalogPagination, {
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: [TEMPLATE],
+      search: "",
       pageIndex: 1,
       pageSize: 10,
-      totalPages: 6,
-      totalItems: 55,
+      totalPages: 1,
+      totalItems: 1,
       onPageChange: jest.fn(),
       onPageSizeChange,
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
     }));
 
-    const dropdown = renderer.root.findByType(Dropdown);
-    expect(dropdown.props.selectedKey).toBe(10);
-    expect(dropdown.props.options.map((option: { key: number }) => option.key))
-      .toEqual([10, 20, 50]);
-
-    dropdown.props.onChange(undefined, { key: 50 });
-    expect(onPageSizeChange).toHaveBeenCalledWith(50);
+    const pagination = renderer.root.findByType(PaginationControls);
+    expect(pagination.props.currentPage).toBe(1);
+    expect(pagination.props.totalItems).toBe(1);
+    expect(pagination.props.pageSizeOptions).toEqual([10, 20, 50]);
+    expect(pagination.props.unit).toBe("biểu mẫu");
     renderer.unmount();
+  });
+
+  it("lets the core footer consume remaining card height when fewer than ten rows exist", () => {
+    const stylesheet = readFileSync(join(
+      process.cwd(),
+      "src/features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog.module.scss",
+    ), "utf8");
+
+    expect(stylesheet).toMatch(/\.catalogPage\s*\{[\s\S]*?min-height:\s*calc\(100vh - 220px\);/);
+    expect(stylesheet).toMatch(/\.catalogCard\s*\{[\s\S]*?flex:\s*1 1 auto;/);
+    expect(stylesheet).not.toMatch(/position:\s*(?:sticky|fixed);/);
   });
 });

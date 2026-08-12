@@ -34,7 +34,7 @@
   width: 100%;
 }
 
-.emailTicketWorkspace {
+.emailTicketSearch {
   background: #ffffff;
   border: 1px solid #dbeafe;
   border-radius: $frm-border-radius-md;
@@ -45,24 +45,6 @@
   min-width: 0;
   padding: $frm-spacing-lg;
   width: 100%;
-}
-
-.emailTicketWorkspaceHeader {
-  min-width: 0;
-
-  h2 {
-    color: $frm-color-text-primary;
-    font-size: 17px;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  p {
-    color: $frm-color-text-secondary;
-    font-size: 13px;
-    line-height: 1.5;
-    margin: $frm-spacing-xs 0 0;
-  }
 }
 
 .metadataCard {
@@ -118,6 +100,15 @@
 .templateSelectField,
 .nameField {
   grid-column: span 4;
+}
+
+.metadataCardHeader {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  > :global(.ms-Button) {
+    min-height: $frm-touch-target-min;
+  }
 }
 
 .scopeField,
@@ -396,7 +387,7 @@
 @mixin compactEmailEditor {
   .emailFullWidthLayout,
   .emailTemplateWorkspace,
-  .emailTicketWorkspace,
+  .emailTicketSearch,
   .metadataCard,
   .contentEditorCard,
   .editorCard {
@@ -408,8 +399,17 @@
   }
 
   .emailTemplateWorkspace,
-  .emailTicketWorkspace {
+  .emailTicketSearch {
     padding: $frm-spacing-md;
+  }
+
+  .metadataCardHeader {
+    grid-template-columns: minmax(0, 1fr);
+
+    > :global(.ms-Button) {
+      max-width: 100%;
+      width: 100%;
+    }
   }
 
   .editorCard {

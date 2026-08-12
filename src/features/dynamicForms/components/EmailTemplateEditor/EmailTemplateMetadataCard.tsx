@@ -52,6 +52,8 @@ export interface IEmailTemplateMetadataCardProps {
   onSelect(template: IEmailTemplate): void;
   onChange(changes: Partial<IEmailTemplate>): void;
   onToggleVariables(): void;
+  onSearchTicket?(): void;
+  isTicketSearchOpen?: boolean;
 }
 
 export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps> = ({
@@ -64,6 +66,8 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   onSelect,
   onChange,
   onToggleVariables,
+  onSearchTicket,
+  isTicketSearchOpen = false,
 }) => {
   const selectedIdentity = selected ? getEmailTemplateKey(selected) : undefined;
   const selectableTemplates = selected
@@ -116,6 +120,15 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
           </h2>
           <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
         </div>
+        {onSearchTicket && (
+          <DefaultButton
+            text="Tìm phiếu yêu cầu"
+            iconProps={{ iconName: "Search" }}
+            aria-expanded={isTicketSearchOpen}
+            aria-controls="frm-email-ticket-search"
+            onClick={onSearchTicket}
+          />
+        )}
       </div>
       <div className={styles.metadataRow} data-has-scope-value={scopeType !== "Default" ? "true" : "false"}>
         <div className={styles.templateSelectField}>
