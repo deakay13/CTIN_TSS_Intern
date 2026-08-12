@@ -9,6 +9,8 @@ export interface IIntakeDetailInfoProps {
 }
 
 export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => {
+  const isRejectedOrDuplicate = item.status === "Rejected" || item.status === "Duplicate" || !!item.rejectExplanation || !!item.rejectionReason;
+
   return (
     <div className={styles.detailContainer}>
       <div className={styles.metaBox}>
@@ -39,6 +41,38 @@ export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => 
           </span>
         </div>
       </div>
+
+      {/* Khung riêng cho Thông tin Từ chối / Báo trùng lặp (dùng rejectExplanation) */}
+      {isRejectedOrDuplicate && (
+        <div className={styles.section} style={{ background: "#fdf2f2", padding: "12px 16px", borderRadius: "6px", border: "1px solid #fde7e9" }}>
+          <h4 className={styles.sectionTitle} style={{ color: "#a80000", display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+            <Icon iconName="Blocked" style={{ color: "#a80000" }} />
+            {item.status === "Duplicate" ? "Thông tin báo trùng lặp" : "Thông tin từ chối yêu cầu"}
+          </h4>
+          {item.rejectionReason && (
+            <div className={styles.fieldBlock} style={{ marginBottom: "6px" }}>
+              <span className={styles.fieldSubLabel}>Lý do từ chối / báo trùng:</span>
+              <strong style={{ color: "#a80000", display: "block" }}>{item.rejectionReason}</strong>
+            </div>
+          )}
+          <div className={styles.fieldBlock}>
+            <span className={styles.fieldSubLabel}>Diễn giải chi tiết khi bị từ chối / báo trùng (RejectExplanation):</span>
+            <div className={styles.contentBody} style={{ background: "#ffffff", padding: "8px 12px", borderRadius: "4px", border: "1px solid #fde7e9", color: "#323130", marginTop: "4px", lineHeight: "1.5" }}>
+              {item.rejectExplanation || "Chưa có diễn giải chi tiết từ chối."}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Khung riêng cho Ghi chú bổ sung (dùng note) */}
+      {item.note && (
+        <div className={styles.section}>
+          <h4 className={styles.sectionTitle}>Ghi chú bổ sung / Ghi chú hệ thống (Note)</h4>
+          <div className={styles.contentBody} style={{ background: "#faf9f8", padding: "8px 12px", borderRadius: "4px", border: "1px solid #e1dfdd", color: "#323130" }}>
+            {item.note}
+          </div>
+        </div>
+      )}
 
       <div className={styles.section}>
         <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
