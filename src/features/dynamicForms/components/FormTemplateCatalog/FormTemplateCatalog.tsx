@@ -1,6 +1,7 @@
 import * as React from "react";
 import { PrimaryButton } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
+import { PaginationControls } from "@core/ui/pagination";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
 import styles from "./FormTemplateCatalog.module.scss";
 import mainStyles from "../DynamicForms.module.scss";
@@ -16,7 +17,6 @@ import {
   FormTemplateCatalogResults,
   type SortField,
 } from "./FormTemplateCatalogResults";
-import { FormTemplateCatalogPagination } from "./FormTemplateCatalogPagination";
 
 export interface IFormTemplateCatalogProps {
   templates: readonly IFormTemplateVersion[];
@@ -129,7 +129,10 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
       onTemplates={() => undefined}
       onEmailTemplates={onEmailTemplates}
     >
-      <section aria-labelledby="frm-template-catalog-title">
+      <section
+        aria-labelledby="frm-template-catalog-title"
+        className={styles.catalogPage}
+      >
         <FormTemplateCatalogHeader onAdd={onAdd} />
 
         <div className={styles.catalogCard}>
@@ -166,11 +169,13 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 onHistory={onHistory}
               />
               {onPageChange && onPageSizeChange && (
-                <FormTemplateCatalogPagination
-                  pageIndex={pageIndex}
+                <PaginationControls
+                  currentPage={pageIndex}
                   pageSize={pageSize}
                   totalPages={totalPages}
                   totalItems={totalItems !== undefined ? totalItems : sortedTemplates.length}
+                  pageSizeOptions={[10, 20, 50]}
+                  unit="biểu mẫu"
                   onPageChange={onPageChange}
                   onPageSizeChange={onPageSizeChange}
                 />

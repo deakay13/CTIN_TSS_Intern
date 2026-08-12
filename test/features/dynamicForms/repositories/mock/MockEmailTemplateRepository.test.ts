@@ -18,6 +18,7 @@ describe("MockEmailTemplateRepository", () => {
   it("saves a Draft and performs a technical status update", async () => {
     const repository = new MockEmailTemplateRepository(new MockFrmStore());
     const draft: IEmailTemplate = {
+      name: "Cập nhật dự án",
       templateType: "Progress",
       scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
       priority: 20,

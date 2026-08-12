@@ -1,4 +1,5 @@
 import type { ITicket } from "@features/tickets";
+import { act } from "react-test-renderer";
 import {
   TICKET_PERMISSION_ACTION_CODE_LIST,
   type ITicketRuntimeAccess,
@@ -9,7 +10,7 @@ import {
   type ITicketQueueDataSource,
   type ITicketQueueItem,
 } from "@features/tickets/viewmodels/useTicketListVM";
-import { renderHook } from "../../../helpers/renderHook";
+import { flushPromises, renderHook } from "../../../helpers/renderHook";
 
 const createAccess = (denied: readonly TicketPermissionActionCode[] = []): ITicketRuntimeAccess => {
   const deniedSet = new Set(denied);
@@ -52,7 +53,29 @@ const createTicket = (overrides: Partial<ITicketQueueItem> = {}): ITicketQueueIt
 });
 
 const createDataSource = (items: readonly ITicketQueueItem[]): ITicketQueueDataSource => ({
-  loadQueue: jest.fn().mockResolvedValue(items),
+  loadQueue: jest.fn().mockImplementation((_access, queue, options) => {
+    const filtered = items.filter((item) => queue !== "active" || (item.status !== "Closed" && item.status !== "Cancelled"));
+    const pageSize = options?.pageSize || 10;
+    const offset = options?.continuationToken ? Number(options.continuationToken) : 0;
+    const pageItems = filtered.slice(offset, offset + pageSize);
+    return Promise.resolve({
+      items: pageItems,
+      pageNumber: options?.pageNumber || 1,
+      pageSize,
+      hasNextPage: offset + pageItems.length < filtered.length,
+      continuationToken: offset + pageItems.length < filtered.length ? String(offset + pageItems.length) : undefined,
+    });
+  }),
+  loadCounts: jest.fn().mockResolvedValue({
+    myTickets: items.length, teamQueue: items.filter((item) => item.status !== "Closed" && item.status !== "Cancelled").length,
+    slaRisk: items.filter((item) => item.slaState === "AtRisk" || item.slaState === "Breached").length,
+    pendingApproval: items.filter((item) => (item.status as string) === "PendingApproval").length,
+    all: items.length, total: items.length,
+    newItems: items.filter((item) => item.status === "New").length,
+    inProgress: items.filter((item) => item.status === "InProgress" || item.status === "Assigned").length,
+    atRisk: items.filter((item) => item.slaState === "AtRisk").length,
+    breached: items.filter((item) => item.slaState === "Breached").length,
+  }),
 });
 
 describe("useTicketListVM", () => {
@@ -70,7 +93,7 @@ describe("useTicketListVM", () => {
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
     expect(hook.getResult().queue).toBe("active");
     expect(dataSource.loadQueue).toHaveBeenCalledTimes(1);
-    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "all", { page: 1, pageSize: 100 });
+    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "active", expect.objectContaining({ pageNumber: 1, pageSize: 10 }));
   });
 
   it("keeps the queue data already filtered by the authorization gateway", async () => {
@@ -87,7 +110,7 @@ describe("useTicketListVM", () => {
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1, 2]);
   });
 
-  it("sorts the active queue by SLA risk before lower-risk tickets", async () => {
+  it("keeps the stable order returned by the server", async () => {
     const dataSource = createDataSource([
       createTicket({ id: 1, slaState: "OnTrack", slaElapsedPercent: 90 }),
       createTicket({ id: 2, slaState: "AtRisk", slaElapsedPercent: 55 }),
@@ -100,7 +123,7 @@ describe("useTicketListVM", () => {
       {},
     );
 
-    expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([4, 3, 2, 1]);
+    expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1, 2, 3, 4]);
   });
 
   it("exposes actions only when the RBAC v2 snapshot grants the action", async () => {
@@ -117,5 +140,22 @@ describe("useTicketListVM", () => {
 
     expect(hook.getResult().canPerformAction(hook.getResult().items[0], "ticket.assign")).toBe(false);
     expect(hook.getResult().canPerformAction(createTicket({ region: "Central" }), "ticket.create")).toBe(true);
+  });
+
+  it("uses continuation tokens to navigate beyond the first 100 tickets and caches previous pages", async () => {
+    const tickets = Array.from({ length: 125 }, (_value, index) => createTicket({ id: index + 1 }));
+    const dataSource = createDataSource(tickets);
+    const hook = await renderHook(() => useTicketListVM({ access: createAccess(), dataSource }), {});
+
+    for (let page = 2; page <= 6; page += 1) {
+      await act(async () => { await hook.getResult().goToNextPage(); await flushPromises(); });
+    }
+
+    expect(hook.getResult().currentPage).toBe(6);
+    expect(hook.getResult().items[0].id).toBe(101);
+    const callsBeforePrevious = (dataSource.loadQueue as jest.Mock).mock.calls.length;
+    await act(async () => { await hook.getResult().goToPreviousPage(); await flushPromises(); });
+    expect(hook.getResult().currentPage).toBe(5);
+    expect((dataSource.loadQueue as jest.Mock).mock.calls).toHaveLength(callsBeforePrevious);
   });
 });

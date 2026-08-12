@@ -98,7 +98,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   catalogAdapter,
   routingAdapter,
   severities = [],
-  technologies = [],
   ticketTypes = [],
   triageOptions = [],
   categoryOptions = [],
@@ -169,9 +168,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const effectiveSeverities = React.useMemo(() => {
     return catalog.severities;
   }, [catalog.severities]);
-
-  // Effective categories: prop → categoryOptions
-  const effectiveTechnologies = technologies.length > 0 ? technologies : catalog.technologies;
 
   // Effective ticket types: prop → adapter (Incident/Service Request/etc.) → ticket snapshot
   // KHÔNG dùng triageOptions (SLA policies) làm ticket types
@@ -453,6 +449,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         <TicketTriageStep
           canAssign={allows("canAssign")}
           canOverrideSla={canOverrideSla}
+          catalogAdapter={catalogAdapter}
           onClose={onClose}
           onContinueToAssign={() => {
             setCurrentWizardStep(2);
@@ -469,7 +466,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           slaConfigurationError={catalog.severities.length === 0
             ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
             : undefined}
-          technologies={effectiveTechnologies}
+          routingAdapter={routingAdapter}
           ticket={ticket}
           ticketTypes={effectiveTicketTypes}
         />

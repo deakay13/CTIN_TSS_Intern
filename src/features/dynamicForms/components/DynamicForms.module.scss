@@ -332,6 +332,25 @@ pre.preview {
   max-width: 100%;
 }
 
+.ticketPickerSourceNote {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #475569;
+  display: flex;
+  font-size: 12px;
+  gap: 12px;
+  justify-content: space-between;
+  line-height: 1.5;
+  padding: 8px 10px;
+
+  > :global(.ms-Button) {
+    flex: 0 0 auto;
+    min-height: 36px;
+  }
+}
+
 .ticketPickerPagination {
   align-items: center;
   display: flex;
@@ -900,6 +919,15 @@ pre.preview {
   .ticketPickerControls,
   .previewContextGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticketPickerSourceNote {
+    align-items: stretch;
+    flex-direction: column;
+
+    > :global(.ms-Button) {
+      width: 100%;
+    }
   }
 
   .liveDataBadge {

@@ -30,15 +30,17 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { technologies: readonly { key: string }[]; onSubmitTriage(values: unknown): Promise<void> | void; onContinueToAssign(): void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { routingAdapter?: unknown; onSubmitTriage(values: unknown): Promise<void> | void; onContinueToAssign(): void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
-        technologyKeys: props.technologies.map((technology) => technology.key),
+        hasRoutingAdapter: Boolean(props.routingAdapter),
         onSubmit: () => props.onSubmitTriage({
           severityId: 3,
           severity: "Medium",
           technologyKey: "REACTJS",
+          routingScopeType: "Technology",
+          routingScopeValue: "REACTJS",
           ticketType: "Incident",
           priority: "P2",
           categoryCode: "",
@@ -91,18 +93,18 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
-  it.each([320, 375, 768, 769, 1024, 1025, 1440])("keeps the Technology catalog connected at the %ipx layout checkpoint", (width) => {
+  it.each([320, 375, 768, 769, 1024, 1025, 1440])("keeps routing scopes connected at the %ipx layout checkpoint", (width) => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,
       ticket,
       initialAction: "triage",
-      technologies: [{ key: "REACTJS", label: "REACTJS" }],
+      routingAdapter: {} as never,
       onClose: jest.fn(),
       onSubmitTriage: jest.fn(),
     }));
 
-    expect(renderer.root.findByProps({ "data-component": "triage-step" }).props.technologyKeys).toEqual(["REACTJS"]);
+    expect(renderer.root.findByProps({ "data-component": "triage-step" }).props.hasRoutingAdapter).toBe(true);
     renderer.unmount();
   });
 

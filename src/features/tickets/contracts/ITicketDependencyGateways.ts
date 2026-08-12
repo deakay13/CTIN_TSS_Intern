@@ -72,6 +72,15 @@ export interface ITicketTechnologyOption {
   readonly label: string;
 }
 
+export type TicketRoutingScopeType = "Project" | "Customer" | "Technology" | "Region" | "SLA" | "Severity";
+
+export interface ITicketRoutingScopeOption {
+  readonly type: TicketRoutingScopeType;
+  readonly value: string;
+  readonly label: string;
+  readonly priority: number;
+}
+
 export interface ITicketRoutingContext {
   readonly customerKey?: string;
   readonly projectKey?: string;
@@ -102,7 +111,7 @@ export interface ITicketRoutingRecommendation {
 export interface IAuthorizedTicketQueryGateway {
   getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined>;
   listReadablePage(actor: ITicketActor, input?: import("./ITicketContracts").ITicketQueryInput): Promise<import("./ITicketContracts").ITicketQueryPage>;
-  getReadableQueueCounts?(actor: ITicketActor, input?: import("./ITicketContracts").ITicketQueryInput): Promise<Readonly<Record<string, number>>>;
+  getReadableQueueCounts?(actor: ITicketActor, input?: import("./ITicketContracts").ITicketQueryInput, forceRefresh?: boolean): Promise<import("./ITicketContracts").ITicketQueueCountResult>;
 }
 
 export interface ITicketWorkflowCapabilities {
@@ -149,6 +158,7 @@ export interface ITicketAccessGateway {
 
 export interface ITicketRoutingGateway {
   listActiveTechnologies(): Promise<readonly ITicketTechnologyOption[]>;
+  listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]>;
   suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
 }
 

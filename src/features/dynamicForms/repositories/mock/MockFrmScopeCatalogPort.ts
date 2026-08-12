@@ -1,10 +1,8 @@
 import type {
   FormScopeType,
   IFrmScopeCatalogPort,
-  ISampleTicketOption,
 } from "@features/dynamicForms";
 import { MOCK_RECOGNIZED_SCOPE_KEYS } from "./mockFrmSeeds";
-import { SAMPLE_TICKETS_CATALOG } from "../../services/policies/sampleTicketsCatalog";
 
 export default class MockFrmScopeCatalogPort
   implements IFrmScopeCatalogPort {
@@ -30,9 +28,5 @@ export default class MockFrmScopeCatalogPort
     if (scopeType === "Default") return [];
     const keys = MOCK_RECOGNIZED_SCOPE_KEYS[scopeType] || [];
     return keys.map((key) => ({ key, text: key }));
-  }
-
-  public async listSampleTickets(): Promise<readonly ISampleTicketOption[]> {
-    return SAMPLE_TICKETS_CATALOG;
   }
 }

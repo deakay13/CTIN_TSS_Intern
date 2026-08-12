@@ -361,6 +361,23 @@
   li + li { margin-top: 2px; }
 }
 
+.recommendMeta {
+  margin-top: 6px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.recommendedMember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+
 .overrideNoticeBox {
   margin-top: 12px;
   display: grid;

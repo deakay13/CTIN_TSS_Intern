@@ -5,6 +5,7 @@ import { toSharePointEmailTemplateType } from "../queries/frmQueries";
 export const serializeEmailTemplate = (
   template: IEmailTemplate,
 ): Record<string, unknown> => ({
+  [EMAIL_TEMPLATE_FIELDS.templateEmailName]: template.name.trim(),
   [EMAIL_TEMPLATE_FIELDS.templateType]:
     toSharePointEmailTemplateType(template.templateType),
   [EMAIL_TEMPLATE_FIELDS.scopeType]: template.scope.type,

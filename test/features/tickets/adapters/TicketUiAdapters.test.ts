@@ -366,11 +366,11 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "requester@ctin.vn",
         createdFrom,
         createdTo,
-        page: 1,
+        pageNumber: 1,
         pageSize: 10,
       });
 
-      expect(queue).toHaveLength(1);
+      expect(queue.items).toHaveLength(1);
       expect(passedTeamId).toBe(5);
       expect(passedInput?.search).toBe("Router");
       expect(passedInput?.status).toBe("New");
@@ -405,8 +405,8 @@ describe("TicketUiAdapters", () => {
       try {
         const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
 
-        expect(queue).toHaveLength(1);
-        expect(queue[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+        expect(queue.items).toHaveLength(1);
+        expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
         expect(errorSpy).toHaveBeenCalledWith(
           "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
         );
@@ -433,8 +433,8 @@ describe("TicketUiAdapters", () => {
       try {
         const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
 
-        expect(queue).toHaveLength(1);
-        expect(queue[0].slaConfigurationError).toBe("Invalid SLA lookup query");
+        expect(queue.items).toHaveLength(1);
+        expect(queue.items[0].slaConfigurationError).toBe("Invalid SLA lookup query");
       } finally {
         errorSpy.mockRestore();
       }

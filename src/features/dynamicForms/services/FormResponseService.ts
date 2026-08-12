@@ -44,7 +44,7 @@ export default class FormResponseService {
       return {
         findings: [{
           code: "TEMPLATE_REVISION_UNAVAILABLE",
-          message: "Không thể xác định revision kỹ thuật SharePoint của biểu mẫu đã phát hành.",
+          message: "Không thể xác định phiên bản kỹ thuật của biểu mẫu đã phát hành.",
         }],
       };
     }

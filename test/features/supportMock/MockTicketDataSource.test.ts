@@ -139,7 +139,7 @@ describe("MockTicketDataSource", () => {
     const source = new MockTicketDataSource(new Map<string, string>(), seed);
     const scopedDetail = source.forAccess(northAccess);
 
-    await expect(source.loadQueue(northAccess)).resolves.toMatchObject([{ id: 1 }]);
+    await expect(source.loadQueue(northAccess)).resolves.toMatchObject({ items: [{ id: 1 }] });
     await expect(scopedDetail.loadTicket(1)).resolves.toMatchObject({ id: 1 });
     await expect(scopedDetail.loadTicket(2)).resolves.toBeUndefined();
     await expect(scopedDetail.loadEvents(2)).resolves.toEqual([]);

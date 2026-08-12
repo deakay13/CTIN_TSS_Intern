@@ -119,6 +119,10 @@ export class MockTicketRoutingGateway implements ITicketRoutingGateway {
     return [{ key: "REACTJS", label: "REACTJS" }];
   }
 
+  public async listActiveRoutingScopes() {
+    return [{ type: "Technology" as const, value: "REACTJS", label: "REACTJS", priority: 10 }];
+  }
+
   public async suggestTeam(input: import("../../contracts/ITicketDependencyGateways").ITicketRoutingContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketRoutingRecommendation> {
     const hasContext = Boolean(input.projectKey || input.customerKey || input.technologyKey || input.severity || input.slaKey || input.region);
     const suggestedTeam = hasContext ? {

@@ -6,6 +6,23 @@ export const getEmailTemplateDefinitionFindings = (
 ): readonly IFrmFinding[] => {
   const findings: IFrmFinding[] = [];
 
+  const name = (template.name || "").trim();
+  if (!name) {
+    findings.push({
+      code: "EMAIL_NAME_REQUIRED",
+      severity: "blocking",
+      message: "Nhập tên mẫu email.",
+      fieldCode: "TemplateEmailName",
+    });
+  } else if (name.length > 255) {
+    findings.push({
+      code: "EMAIL_NAME_TOO_LONG",
+      severity: "blocking",
+      message: "Tên mẫu email không được vượt quá 255 ký tự.",
+      fieldCode: "TemplateEmailName",
+    });
+  }
+
   if (!Number.isInteger(template.priority) || (template.priority ?? -1) < 0) {
     findings.push({
       code: "EMAIL_PRIORITY_INVALID",

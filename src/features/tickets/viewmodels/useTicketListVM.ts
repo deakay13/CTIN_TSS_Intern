@@ -35,10 +35,26 @@ export interface ITicketQueueDataSource {
       requesterEmail?: string;
       createdFrom?: Date;
       createdTo?: Date;
-      page?: number;
       pageSize?: number;
+      pageNumber?: number;
+      continuationToken?: string;
+      slaState?: string;
     },
-  ): Promise<readonly ITicketQueueItem[]>;
+  ): Promise<ITicketQueuePage>;
+  loadCounts(
+    access?: unknown,
+    filters?: ITicketListServerFilters,
+    forceRefresh?: boolean,
+  ): Promise<ITicketQueueCounts>;
+  loadTicketForAction?(ticketId: number): Promise<ITicketQueueItem | undefined>;
+}
+
+export interface ITicketQueuePage {
+  readonly items: readonly ITicketQueueItem[];
+  readonly pageNumber: number;
+  readonly pageSize: number;
+  readonly hasNextPage: boolean;
+  readonly continuationToken?: string;
 }
 
 export interface IUseTicketListVMOptions {
@@ -63,7 +79,8 @@ interface ITicketListState {
   isLoading: boolean;
   error?: string;
   items: readonly ITicketQueueItem[];
-  allItems: readonly ITicketQueueItem[];
+  hasNextPage: boolean;
+  continuationToken?: string;
 }
 
 export interface ITicketListServerFilters {
@@ -75,66 +92,14 @@ export interface ITicketListServerFilters {
   readonly requesterEmail?: string;
   readonly createdFrom?: Date;
   readonly createdTo?: Date;
+  readonly slaState?: string;
 }
 
 const INITIAL_STATE: ITicketListState = {
   isLoading: true,
   items: [],
-  allItems: [],
+  hasNextPage: false,
 };
-
-const isActiveTicket = (ticket: ITicket): boolean =>
-  ticket.status !== "Closed" && ticket.status !== "Cancelled";
-
-const isSlaRiskTicket = (ticket: ITicketQueueItem): boolean =>
-  ticket.slaState === "AtRisk" || ticket.slaState === "Breached";
-
-const getSlaPriority = (state?: SlaState): number => {
-  if (!state) return 0;
-  switch (state) {
-    case "Breached":
-      return 4;
-    case "AtRisk":
-      return 3;
-    case "OnTrack":
-      return 1;
-    default:
-      return 0;
-  }
-};
-
-const compareBySlaRisk = (left: ITicketQueueItem, right: ITicketQueueItem): number => {
-  const priorityDifference = getSlaPriority(right.slaState) - getSlaPriority(left.slaState);
-  if (priorityDifference !== 0) return priorityDifference;
-  return (right.slaElapsedPercent ?? 0) - (left.slaElapsedPercent ?? 0);
-};
-
-const filterAndSortQueue = (
-  access: ITicketRuntimeAccess,
-  items: readonly ITicketQueueItem[],
-  queue: TicketQueueKind,
-): readonly ITicketQueueItem[] =>
-  items
-    .filter((ticket) => {
-      switch (queue) {
-        case "active":
-          return isActiveTicket(ticket);
-        case "sla_risk":
-          return isSlaRiskTicket(ticket);
-        case "pending_approval":
-          return (ticket.status as string) === "PendingApproval";
-        case "my_tickets":
-          return (
-            ticket.requesterEmail?.toLowerCase() === access.snapshot.principalEmail.toLowerCase() ||
-            ticket.assigneeEmail?.toLowerCase() === access.snapshot.principalEmail.toLowerCase()
-          );
-        case "all":
-        default:
-          return true;
-      }
-    })
-    .slice()
-    .sort(compareBySlaRisk);
 
 const getAccessScopeKey = (access: ITicketRuntimeAccess): string =>
   [access.snapshot.principalEmail, access.snapshot.resolvedAt].concat(
@@ -147,69 +112,128 @@ export const useTicketListVM = ({
 }: IUseTicketListVMOptions) => {
   const [queue, setQueue] = React.useState<TicketQueueKind>("active");
   const [serverFilters, setServerFilters] = React.useState<ITicketListServerFilters>({});
+  const [pageSize, setPageSizeState] = React.useState(10);
+  const [currentPage, setCurrentPage] = React.useState(1);
   const [lastRefreshedAt, setLastRefreshedAt] = React.useState<Date>(() => new Date());
   const [state, setState] = React.useState<ITicketListState>(INITIAL_STATE);
+  const [counts, setCounts] = React.useState<ITicketQueueCounts>({
+    myTickets: 0, teamQueue: 0, slaRisk: 0, pendingApproval: 0, all: 0,
+    total: 0, newItems: 0, inProgress: 0, atRisk: 0, breached: 0,
+  });
+  const [isCountLoading, setIsCountLoading] = React.useState(true);
+  const [countError, setCountError] = React.useState<string>();
   const accessScopeKey = getAccessScopeKey(access);
   const accessRef = React.useRef(access);
+  const pageCacheRef = React.useRef(new Map<number, ITicketQueuePage>());
+  const cursorByPageRef = React.useRef(new Map<number, string | undefined>([[1, undefined]]));
+  const requestIdRef = React.useRef(0);
+  const countRequestIdRef = React.useRef(0);
 
   React.useEffect(() => {
     accessRef.current = access;
   }, [accessScopeKey]);
 
-  const reload = React.useCallback(async (): Promise<void> => {
+  const loadPage = React.useCallback(async (
+    pageNumber: number,
+    continuationToken: string | undefined,
+    forceRefresh = false,
+  ): Promise<void> => {
+    if (!forceRefresh) {
+      const cached = pageCacheRef.current.get(pageNumber);
+      if (cached) {
+        setCurrentPage(pageNumber);
+        setState({
+          isLoading: false,
+          items: cached.items,
+          hasNextPage: cached.hasNextPage,
+          continuationToken: cached.continuationToken,
+        });
+        return;
+      }
+    }
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
       const scopedAccess = accessRef.current;
-      // The current queue has no "load more" UI yet, therefore it must retain
-      // the existing complete-list behavior. RBAC filtering still happens in
-      // SharePoint before this bounded page is returned.
-      const completeListInput: ITicketListServerFilters & { page: number; pageSize: number } = {
+      const page = await dataSource.loadQueue(scopedAccess, queue, {
         ...serverFilters,
-        page: 1,
-        pageSize: 100,
-      };
-      const allTickets = await dataSource.loadQueue(scopedAccess, "all", completeListInput);
-      const tickets = allTickets;
+        pageSize,
+        pageNumber,
+        continuationToken,
+      });
+      if (requestIdRef.current !== requestId) return;
+      pageCacheRef.current.set(pageNumber, page);
+      if (page.continuationToken) cursorByPageRef.current.set(pageNumber + 1, page.continuationToken);
       setLastRefreshedAt(new Date());
+      setCurrentPage(pageNumber);
       setState({
         isLoading: false,
-        items: filterAndSortQueue(scopedAccess, tickets, queue),
-        allItems: allTickets,
+        items: page.items,
+        hasNextPage: page.hasNextPage,
+        continuationToken: page.continuationToken,
       });
     } catch (error) {
+      if (requestIdRef.current !== requestId) return;
       setState({
         isLoading: false,
         items: [],
-        allItems: [],
+        hasNextPage: false,
         error: toTicketUserMessage(error, "Không thể tải danh sách yêu cầu hỗ trợ."),
       });
     }
-  }, [accessScopeKey, dataSource, queue, serverFilters]);
+  }, [dataSource, pageSize, queue, serverFilters]);
+
+  const loadCounts = React.useCallback(async (forceRefresh = false): Promise<void> => {
+    const requestId = countRequestIdRef.current + 1;
+    countRequestIdRef.current = requestId;
+    setIsCountLoading(true);
+    setCountError(undefined);
+    try {
+      const result = await dataSource.loadCounts(accessRef.current, serverFilters, forceRefresh);
+      if (countRequestIdRef.current !== requestId) return;
+      setCounts(result);
+    } catch (error) {
+      if (countRequestIdRef.current !== requestId) return;
+      setCountError(toTicketUserMessage(error, "Không thể tải số lượng phiếu yêu cầu."));
+    } finally {
+      if (countRequestIdRef.current === requestId) setIsCountLoading(false);
+    }
+  }, [dataSource, serverFilters]);
+
+  const resetAndLoad = React.useCallback(async (forceRefresh = false): Promise<void> => {
+    requestIdRef.current += 1;
+    pageCacheRef.current.clear();
+    cursorByPageRef.current = new Map([[1, undefined]]);
+    setCurrentPage(1);
+    await Promise.all([loadPage(1, undefined, forceRefresh), loadCounts(forceRefresh)]);
+  }, [loadCounts, loadPage]);
+
+  const reload = React.useCallback((): Promise<void> => resetAndLoad(true), [resetAndLoad]);
 
   React.useEffect(() => {
-    void reload();
-  }, [reload]);
+    void resetAndLoad();
+  }, [accessScopeKey, resetAndLoad]);
 
-  const counts = React.useMemo<ITicketQueueCounts>(() => {
-    const list = state.allItems.length > 0 ? state.allItems : state.items;
-    const userEmail = access.snapshot.principalEmail.toLowerCase();
-    return {
-      myTickets: list.filter(
-        (t) =>
-          t.requesterEmail?.toLowerCase() === userEmail ||
-          t.assigneeEmail?.toLowerCase() === userEmail,
-      ).length,
-      teamQueue: list.filter(isActiveTicket).length,
-      slaRisk: list.filter(isSlaRiskTicket).length,
-      pendingApproval: list.filter((t) => (t.status as string) === "PendingApproval").length,
-      all: list.length,
-      total: list.length,
-      newItems: list.filter((t) => t.status === "New" || (t.status as string) === "Triage").length,
-      inProgress: list.filter((t) => t.status === "InProgress" || t.status === "Assigned").length,
-      atRisk: list.filter((t) => t.slaState === "AtRisk").length,
-      breached: list.filter((t) => t.slaState === "Breached").length,
-    };
-  }, [state.allItems, state.items, access.snapshot.principalEmail]);
+  const goToNextPage = React.useCallback(async (): Promise<void> => {
+    if (!state.hasNextPage || !state.continuationToken || state.isLoading) return;
+    await loadPage(currentPage + 1, state.continuationToken);
+  }, [currentPage, loadPage, state.continuationToken, state.hasNextPage, state.isLoading]);
+
+  const goToPreviousPage = React.useCallback(async (): Promise<void> => {
+    if (currentPage <= 1 || state.isLoading) return;
+    const target = currentPage - 1;
+    await loadPage(target, cursorByPageRef.current.get(target));
+  }, [currentPage, loadPage, state.isLoading]);
+
+  const setPageSize = React.useCallback((value: number): void => {
+    if (![10, 20, 50].includes(value) || value === pageSize) return;
+    setPageSizeState(value);
+  }, [pageSize]);
+
+  const loadTicketForAction = React.useCallback(async (ticketId: number): Promise<ITicketQueueItem | undefined> => {
+    return dataSource.loadTicketForAction?.(ticketId);
+  }, [dataSource]);
 
   const canPerformAction = React.useCallback(
     (_ticket: ITicket, action: TicketPermissionActionCode): boolean => access.canAction(action),
@@ -228,8 +252,17 @@ export const useTicketListVM = ({
     serverFilters,
     setServerFilters,
     counts,
+    isCountLoading,
+    countError,
+    currentPage,
+    pageSize,
+    hasNextPage: state.hasNextPage,
+    goToNextPage,
+    goToPreviousPage,
+    setPageSize,
     lastRefreshedAt,
     reload,
+    loadTicketForAction,
     canPerformAction,
     canCreateTicket,
   };

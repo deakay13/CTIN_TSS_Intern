@@ -6,6 +6,8 @@ import { useEmailTemplateVM } from "@features/dynamicForms/viewmodels/useEmailTe
 import { renderHook } from "../../../helpers/renderHook";
 
 const PUBLISHED: IEmailTemplate = {
+  id: 7,
+  name: "Xác nhận tiếp nhận",
   templateType: "Acknowledgement",
   status: "Published",
   scope: { type: "Default" },
@@ -43,10 +45,11 @@ describe("useEmailTemplateVM", () => {
     );
 
     await act(async () => {
-      await hook.getResult().startDraft("Closure");
+      await hook.getResult().startDraft("Thông báo đóng", "Closure");
     });
     expect(hook.getResult().selected).toEqual(expect.objectContaining({
       templateType: "Closure",
+      name: "Thông báo đóng",
       status: "Draft",
       subject: "",
       body: "",
@@ -67,16 +70,61 @@ describe("useEmailTemplateVM", () => {
     );
 
     await act(async () => {
-      await hook.getResult().startDraft("Acknowledgement", { type: "Default" });
+      await hook.getResult().startDraft("Tên khác", "Acknowledgement", { type: "Default" });
     });
 
     expect(hook.getResult().selected).toEqual(PUBLISHED);
     hook.unmount();
   });
 
+  it("locks the composite identity after a Draft has a SharePoint ID", async () => {
+    const persistedDraft: IEmailTemplate = { ...PUBLISHED, status: "Draft" };
+    const service = createService({ list: jest.fn(async () => [persistedDraft]) });
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: SAMPLE_VALUES,
+      }),
+      {},
+    );
+
+    expect(hook.getResult().isPersisted).toBe(true);
+    expect(hook.getResult().canEditIdentity).toBe(false);
+    act(() => hook.getResult().updateSelected({
+      templateType: "Closure",
+      scope: { type: "Customer", valueKey: "CUS-001" },
+      name: "Tên mới",
+    }));
+    expect(hook.getResult().selected).toEqual(expect.objectContaining({
+      name: "Tên mới",
+      templateType: "Acknowledgement",
+      scope: { type: "Default" },
+    }));
+    hook.unmount();
+  });
+
+  it("requires Ticket sample values before previewing", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useEmailTemplateVM({
+        service,
+        previewService: new TemplatePreviewService(),
+        sampleValues: EMPTY_VALUES,
+      }),
+      {},
+    );
+
+    expect(hook.getResult().canPreview).toBe(false);
+    expect(hook.getResult().previewSelected()).toBeUndefined();
+    hook.unmount();
+  });
+
   it("saves a new Draft before publishing its SharePoint identity", async () => {
     const saveDraft = jest.fn(async (template: IEmailTemplate) => template);
     const publish = jest.fn(async (identity: { templateType: string; scope: IEmailTemplate["scope"] }) => ({
+      id: 9,
+      name: "Xác nhận tiếp nhận mới",
       templateType: identity.templateType as IEmailTemplate["templateType"],
       status: "Published" as const,
       scope: identity.scope,
@@ -100,7 +148,7 @@ describe("useEmailTemplateVM", () => {
     );
 
     await act(async () => {
-      await hook.getResult().startDraft("Acknowledgement", { type: "Default" });
+      await hook.getResult().startDraft("Xác nhận tiếp nhận mới", "Acknowledgement", { type: "Default" });
       hook.getResult().updateSelected({
         subject: "New acknowledgement",
         body: "{{Summary}}",
@@ -159,7 +207,7 @@ describe("useEmailTemplateVM", () => {
       {},
     );
     await act(async () => {
-      await hook.getResult().startDraft("Closure");
+      await hook.getResult().startDraft("Thông báo đóng", "Closure");
       await hook.getResult().save();
     });
     expect(saveDraft).not.toHaveBeenCalled();
@@ -191,7 +239,7 @@ describe("useEmailTemplateVM", () => {
     );
 
     await act(async () => {
-      await hook.getResult().startDraft("Closure", {
+      await hook.getResult().startDraft("Thông báo đóng dự án", "Closure", {
         type: "Project",
         valueKey: "UNKNOWN-PROJECT",
       });

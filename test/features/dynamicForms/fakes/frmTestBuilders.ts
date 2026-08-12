@@ -3,6 +3,7 @@ import {
   FieldDefinitionService,
   FormResponseService,
   FormTemplateLifecycleService,
+  RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
   type IEmailTemplate,
@@ -80,6 +81,8 @@ const FORM_FIELDS: Record<string, IFormFieldDefinition[]> = {
 
 const EMAIL_TEMPLATES: IEmailTemplate[] = [
   {
+    id: 1,
+    name: "Xác nhận tiếp nhận mặc định",
     templateType: "Acknowledgement",
     status: "Published",
     scope: { type: "Default" },
@@ -88,6 +91,8 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     body: "Đã tiếp nhận {{Summary}}. Trạng thái hiện tại: {{Status}}.",
   },
   {
+    id: 2,
+    name: "Cập nhật tiến độ mặc định",
     templateType: "Progress",
     status: "Draft",
     scope: { type: "Default" },
@@ -96,6 +101,8 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     body: "{{Summary}} - {{Status}}",
   },
   {
+    id: 3,
+    name: "Thông báo xử lý mặc định",
     templateType: "Resolution",
     status: "Draft",
     scope: { type: "Default" },
@@ -104,6 +111,8 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     body: "{{Resolution}}",
   },
   {
+    id: 4,
+    name: "Thông báo đóng mặc định",
     templateType: "Closure",
     status: "Draft",
     scope: { type: "Default" },
@@ -112,6 +121,8 @@ const EMAIL_TEMPLATES: IEmailTemplate[] = [
     body: "{{RootCause}}\n{{Workaround}}\n{{Resolution}}",
   },
   {
+    id: 5,
+    name: "Cảnh báo chuyển cấp mặc định",
     templateType: "Escalation",
     status: "Draft",
     scope: { type: "Default" },
@@ -161,6 +172,7 @@ export const createFrmTestRuntime = (
     ),
     previewService: new TemplatePreviewService(),
     responseService: new FormResponseService(templates, responses),
+    runtimeEmailService: new RuntimeEmailTemplateService(emails),
     runtimeService: new RuntimeFormService(templates, authorization),
   };
 };

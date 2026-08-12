@@ -7,6 +7,7 @@ import {
   TextField,
 } from "@fluentui/react";
 import {
+  EMAIL_VARIABLE_WHITELIST,
   type EmailTemplateType,
   type IEmailTemplate,
 } from "../../models/emailTemplate";
@@ -57,11 +58,14 @@ export interface IEmailTemplateEditorProps {
   previewTicket?: IFrmTicketSample;
   onPreviewTicketChange?(sample: IFrmTicketSample | undefined): void;
   isSaving?: boolean;
+  canEditIdentity?: boolean;
+  canPreview?: boolean;
   canPublish?: boolean;
   canArchive?: boolean;
   onTemplates(): void;
   onSelect(template: IEmailTemplate): void;
   onStartDraft(
+    name: string,
     templateType: EmailTemplateType,
     scope: IFormTemplateScope,
   ): void;
@@ -87,6 +91,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   previewTicket,
   onPreviewTicketChange,
   isSaving,
+  canEditIdentity = false,
+  canPreview = false,
   canPublish = true,
   canArchive = false,
   onTemplates,
@@ -101,12 +107,17 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
+  const [isTicketSearchOpen, setIsTicketSearchOpen] = React.useState(false);
   const [insertionTarget, setInsertionTarget] = React.useState<EmailVariableInsertionTarget>("body");
   const insertionPointRef = React.useRef<IEmailVariableInsertionPoint>({
     field: "body",
     start: Number.MAX_SAFE_INTEGER,
     end: Number.MAX_SAFE_INTEGER,
   });
+  const handleTicketSelection = React.useCallback((sample: IFrmTicketSample | undefined): void => {
+    onPreviewTicketChange?.(sample);
+    if (sample) setIsTicketSearchOpen(false);
+  }, [onPreviewTicketChange]);
 
   const isDraft = selected?.status === "Draft";
   const hasBlockingValidation = hasBlockingFindings(findings);
@@ -170,8 +181,8 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
         {isStartingDraft && (
           <EmailTemplateStartDraft
             scopeCatalogPort={scopeCatalogPort}
-            onStart={(templateType, scope) => {
-              onStartDraft(templateType, scope);
+            onStart={(name, templateType, scope) => {
+              onStartDraft(name, templateType, scope);
               setIsStartingDraft(false);
             }}
             onCancel={() => setIsStartingDraft(false)}
@@ -180,44 +191,16 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
 
         <div className={styles.emailFullWidthLayout}>
           <div className={styles.emailTemplateWorkspace}>
-            {ticketSamples && onPreviewTicketChange && (
-              <section className={styles.emailTicketWorkspace} aria-labelledby="email-ticket-preview-title">
-                <div className={styles.emailTicketWorkspaceHeader}>
-                  <div>
-                    <span className={mainStyles.contextEyebrow}>XEM TRƯỚC EMAIL</span>
-                    <h2 id="email-ticket-preview-title">Phiếu yêu cầu mẫu và nội dung email</h2>
-                    <p>Chọn dữ liệu phiếu yêu cầu thực tế trước khi xem hoặc soạn nội dung thông báo.</p>
-                  </div>
-                </div>
-                <TicketSamplePicker
-                  query={ticketSamples}
-                  selectedId={previewTicket?.id}
-                  onChange={onPreviewTicketChange}
-                  label="Phiếu yêu cầu thực tế dùng để xem trước email"
-                />
-                {previewTicket && <TicketSampleContext sample={previewTicket} heading="Ngữ cảnh phiếu yêu cầu dùng cho email" />}
-              </section>
-            )}
-
             <EmailTemplateMetadataCard
               templates={templates}
               selected={selected}
               findings={findings}
               scopeCatalogPort={scopeCatalogPort}
               isDraft={isDraft}
-              isVariablesExpanded={isVariablesExpanded}
+              canEditIdentity={canEditIdentity}
               onSelect={onSelect}
               onChange={onChange}
-              onToggleVariables={() => setIsVariablesExpanded((current) => !current)}
             />
-
-            {isVariablesExpanded && (
-              <EmailVariablePicker
-                disabled={!isDraft}
-                insertionTarget={insertionTarget}
-                onInsert={handleInsertVariable}
-              />
-            )}
 
             <section
               className={styles.contentEditorCard}
@@ -231,49 +214,75 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                 <p>Chỉ dùng văn bản thường và các biến được phép.</p>
               </div>
 
+              <div className={styles.toggleVariablesBar}>
+                <DefaultButton
+                  text={isVariablesExpanded
+                    ? "Ẩn danh sách biến"
+                    : isDraft
+                      ? `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`
+                      : `Xem danh sách biến (${EMAIL_VARIABLE_WHITELIST.length})`}
+                  iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
+                  aria-expanded={isVariablesExpanded}
+                  onClick={() => setIsVariablesExpanded((current) => !current)}
+                />
+              </div>
+
+              {isVariablesExpanded && (
+                <EmailVariablePicker
+                  disabled={!isDraft}
+                  insertionTarget={insertionTarget}
+                  onInsert={handleInsertVariable}
+                />
+              )}
+
               {!isDraft && selected && (
                 <p className={styles.readOnlyNotice} role="status">
                   Mẫu {getTemplateStatusLabel(selected.status).toLocaleLowerCase("vi")} chỉ dùng để xem trước và không thể chỉnh sửa.
                 </p>
               )}
 
-              <TextField
-                label="Tiêu đề email"
-                value={selected?.subject || ""}
-                disabled={!isDraft}
-                errorMessage={errorFor("Subject")}
-                placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
-                onFocus={(event) => rememberInsertionPoint("subject", event)}
-                onSelect={(event) => rememberInsertionPoint("subject", event)}
-                onChange={(_event, value) => onChange({ subject: value || "" })}
-              />
+              {isDraft ? (
+                <>
+                  <TextField
+                    label="Tiêu đề email"
+                    value={selected?.subject || ""}
+                    disabled={!selected}
+                    errorMessage={errorFor("Subject")}
+                    placeholder="Nhập tiêu đề email (ví dụ: Xác nhận tiếp nhận {{TicketNumber}})"
+                    onFocus={(event) => rememberInsertionPoint("subject", event)}
+                    onSelect={(event) => rememberInsertionPoint("subject", event)}
+                    onChange={(_event, value) => onChange({ subject: value || "" })}
+                  />
 
-              <TextField
-                label="Nội dung email"
-                multiline
-                rows={8}
-                value={selected?.body || ""}
-                disabled={!isDraft}
-                errorMessage={errorFor("Body")}
-                placeholder="Nhập nội dung mẫu email..."
-                onFocus={(event) => rememberInsertionPoint("body", event)}
-                onSelect={(event) => rememberInsertionPoint("body", event)}
-                onChange={(_event, value) => onChange({ body: value || "" })}
-              />
-
-              <div className={styles.actionToolbar}>
-                <div className={styles.previewControls} aria-label="Xem trước email">
-                  {!hidePreviewSampleSelector && <Dropdown
-                    label="Dữ liệu xem trước"
-                    options={[...previewSamples]}
-                    selectedKey={selectedPreviewSampleKey}
-                    onChange={(_event, option) =>
-                      option && onPreviewSampleChange(String(option.key))}
-                  />}
-                  <DefaultButton text="Xem trước" onClick={onPreview} disabled={!selected} />
+                  <TextField
+                    label="Nội dung email"
+                    multiline
+                    rows={8}
+                    value={selected?.body || ""}
+                    disabled={!selected}
+                    errorMessage={errorFor("Body")}
+                    placeholder="Nhập nội dung mẫu email..."
+                    onFocus={(event) => rememberInsertionPoint("body", event)}
+                    onSelect={(event) => rememberInsertionPoint("body", event)}
+                    onChange={(_event, value) => onChange({ body: value || "" })}
+                  />
+                </>
+              ) : (
+                <div className={styles.readOnlyContent}>
+                  <div>
+                    <span className={styles.fieldLabel}>Tiêu đề email</span>
+                    <p>{selected?.subject || "—"}</p>
+                  </div>
+                  <div>
+                    <span className={styles.fieldLabel}>Nội dung email</span>
+                    <p>{selected?.body || "—"}</p>
+                  </div>
                 </div>
+              )}
 
-                <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
+              {(isDraft || (selected?.status === "Published" && canArchive)) && (
+                <div className={styles.actionToolbar}>
+                  <div className={styles.primaryActionGroup} aria-label="Thao tác mẫu email">
                   {isDraft && (
                     <DefaultButton
                       text="Lưu bản nháp"
@@ -285,7 +294,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                     <PrimaryButton
                       text="Phát hành"
                       onClick={onPublish}
-                      disabled={isSaving || hasBlockingValidation}
+                      disabled={isSaving || hasBlockingValidation || !canPreview}
                     />
                   )}
                   {selected?.status === "Published" && canArchive && (
@@ -295,20 +304,84 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
                       disabled={isSaving}
                     />
                   )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {isDraft && hasBlockingValidation && (
                 <p className={styles.unsavedChangesNotice} role="status">
                   Thay đổi chưa được lưu. Hãy sửa các trường được đánh dấu trước khi lưu bản nháp hoặc phát hành.
                 </p>
               )}
+            </section>
 
-              <TemplatePreview
-                title="Xem trước email"
-                preview={preview}
-                focusOnBlockingFindings={focusPreviewFindings}
-              />
+            <section className={styles.previewSection} aria-labelledby="frm-email-preview-section-title">
+              <div className={styles.previewSectionHeader}>
+                <div>
+                  <h2 id="frm-email-preview-section-title" className={styles.sectionHeading}>
+                    <Icon iconName="Preview" />
+                    Xem trước
+                  </h2>
+                  <p>Chọn một phiếu yêu cầu để kiểm tra nội dung và các biến trước khi phát hành.</p>
+                </div>
+                {ticketSamples && onPreviewTicketChange && (
+                  <DefaultButton
+                    text={previewTicket ? "Đổi dữ liệu xem trước" : "Chọn dữ liệu xem trước"}
+                    iconProps={{ iconName: "Search" }}
+                    aria-expanded={isTicketSearchOpen}
+                    aria-controls="frm-email-ticket-search"
+                    onClick={() => setIsTicketSearchOpen((current) => !current)}
+                    disabled={!selected}
+                  />
+                )}
+              </div>
+
+              {isTicketSearchOpen && ticketSamples && onPreviewTicketChange && (
+                <div id="frm-email-ticket-search" className={styles.emailTicketSearch}>
+                  <TicketSamplePicker
+                    query={ticketSamples}
+                    selectedId={previewTicket?.id}
+                    onChange={handleTicketSelection}
+                    label="Phiếu dùng để xem trước email"
+                    hideHeader
+                    autoSelectFirst={false}
+                  />
+                </div>
+              )}
+
+              {previewTicket ? (
+                <TicketSampleContext
+                  sample={previewTicket}
+                  heading="Ngữ cảnh phiếu yêu cầu dùng cho email"
+                />
+              ) : (
+                <p className={styles.previewGuidance} role="status">
+                  Chưa chọn dữ liệu xem trước. Hãy chọn một phiếu yêu cầu để kiểm tra các biến trong mẫu.
+                </p>
+              )}
+
+              <div className={styles.previewControls} aria-label="Xem trước email">
+                {!hidePreviewSampleSelector && <Dropdown
+                  label="Dữ liệu xem trước"
+                  options={[...previewSamples]}
+                  selectedKey={selectedPreviewSampleKey}
+                  onChange={(_event, option) =>
+                    option && onPreviewSampleChange(String(option.key))}
+                />}
+                <DefaultButton
+                  text="Xem trước"
+                  onClick={onPreview}
+                  disabled={!canPreview}
+                />
+              </div>
+
+              {preview && (
+                <TemplatePreview
+                  title="Kết quả xem trước email"
+                  preview={preview}
+                  focusOnBlockingFindings={focusPreviewFindings}
+                />
+              )}
             </section>
           </div>
         </div>

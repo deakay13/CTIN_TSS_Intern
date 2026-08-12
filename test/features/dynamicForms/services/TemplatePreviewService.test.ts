@@ -5,6 +5,7 @@ describe("TemplatePreviewService", () => {
   const service = new TemplatePreviewService();
 
   const sampleTemplate: IEmailTemplate = {
+    name: "Thông báo đóng yêu cầu",
     templateType: "Closure",
     status: "Draft",
     scope: { type: "Default" },

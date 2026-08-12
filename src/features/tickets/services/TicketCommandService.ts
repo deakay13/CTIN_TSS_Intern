@@ -224,16 +224,17 @@ export class TicketCommandService implements ITicketCommandService {
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
-    const technologyKey = command.technologyKey.trim().toUpperCase();
-    if (!technologyKey) return this.failure("ValidationFailed", "Technology is required for triage.");
+    const routingScopeType = command.routingScopeType || "Technology";
+    const routingScopeValue = (command.routingScopeValue || command.technologyKey || "").trim();
+    if (!routingScopeValue) return this.failure("ValidationFailed", "Routing scope is required for triage.");
     if (!this.routing) return this.failure("DependencyUnavailable", "Ticket routing is not configured.");
     try {
-      const technologies = await this.routing.listActiveTechnologies();
-      if (!technologies.some((technology) => technology.key.trim().toUpperCase() === technologyKey)) {
-        return this.failure("ValidationFailed", `Technology '${technologyKey}' is not active in TeamScopes.`);
+      const scopes = await this.routing.listActiveRoutingScopes();
+      if (!scopes.some((scope) => scope.type === routingScopeType && scope.value.trim().toUpperCase() === routingScopeValue.toUpperCase())) {
+        return this.failure("ValidationFailed", `Routing scope '${routingScopeType}: ${routingScopeValue}' is not active in TeamScopes.`);
       }
     } catch (error) {
-      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Technology catalog could not be loaded.");
+      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Routing scope catalog could not be loaded.");
     }
     try {
       await this.masterData.validateAndSnapshot({
@@ -252,12 +253,12 @@ export class TicketCommandService implements ITicketCommandService {
       status: "Triage",
       severityId: command.severityId,
       ticketType: command.ticketType,
-      technologyKey,
+      technologyKey: routingScopeType === "Technology" ? routingScopeValue.toUpperCase() : current.technologyKey,
       priority: command.priority || current.priority,
       version: this.nextVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Technology ${technologyKey}, Type ${command.ticketType}`);
+    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Scope ${routingScopeType}: ${routingScopeValue}, Type ${command.ticketType}`);
     await this.notify(updated.id, "Triaged", command.actor.userId);
 
     return { ok: true, value: updated };

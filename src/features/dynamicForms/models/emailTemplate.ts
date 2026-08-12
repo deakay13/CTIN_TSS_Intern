@@ -16,8 +16,12 @@ export const EMAIL_VARIABLE_WHITELIST = [
   "Summary",
   "Status",
   "SeverityCode",
+  "RequesterName",
   "RequesterEmail",
+  "AssigneeName",
   "AssigneeEmail",
+  "AssigneePhone",
+  "IssueDescription",
   "RootCause",
   "Workaround",
   "Resolution",
@@ -35,6 +39,9 @@ export interface IEmailTemplateIdentity {
 }
 
 export interface IEmailTemplate {
+  /** SharePoint list item ID. Undefined until a new Draft is persisted. */
+  id?: number;
+  name: string;
   templateType: EmailTemplateType;
   status: TemplateStatus;
   scope: IFormTemplateScope;
@@ -47,6 +54,7 @@ export const normalizeEmailTemplate = (
   template: IEmailTemplate,
 ): IEmailTemplate => ({
   ...template,
+  name: (template.name || "").trim(),
   scope: template.scope || { type: "Default" },
   priority: template.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY,
 });
@@ -106,8 +114,12 @@ export const emailVariableValuesFromTicket = (
     subject: string;
     statusKey: string;
     severityCode?: string;
+    requesterName?: string;
     requesterEmail?: string;
+    assigneeName?: string;
     assigneeEmail?: string;
+    assigneePhone?: string;
+    description?: string;
     rootCause?: string;
     workaround?: string;
     resolution?: string;
@@ -117,8 +129,12 @@ export const emailVariableValuesFromTicket = (
   Summary: ticket.subject,
   Status: ticket.statusKey,
   SeverityCode: ticket.severityCode,
+  RequesterName: ticket.requesterName,
   RequesterEmail: ticket.requesterEmail,
+  AssigneeName: ticket.assigneeName,
   AssigneeEmail: ticket.assigneeEmail,
+  AssigneePhone: ticket.assigneePhone,
+  IssueDescription: ticket.description,
   RootCause: ticket.rootCause,
   Workaround: ticket.workaround,
   Resolution: ticket.resolution,

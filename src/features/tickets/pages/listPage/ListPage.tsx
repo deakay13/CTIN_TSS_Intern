@@ -129,6 +129,11 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       error={vm.error}
       items={vm.items}
       counts={vm.counts}
+      isCountLoading={vm.isCountLoading}
+      countError={vm.countError}
+      currentPage={vm.currentPage}
+      pageSize={vm.pageSize}
+      hasNextPage={vm.hasNextPage}
       canCreateTicket={vm.canCreateTicket}
       lastRefreshedAt={vm.lastRefreshedAt}
       actionPanelProps={panelPropsWithReload}
@@ -138,6 +143,10 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       })}
       onCreateTicket={() => navigate("/tickets/new")}
       onRetry={() => void vm.reload()}
+      onNextPage={() => void vm.goToNextPage()}
+      onPreviousPage={() => void vm.goToPreviousPage()}
+      onPageSizeChange={vm.setPageSize}
+      loadTicketForAction={vm.loadTicketForAction}
       onServerFiltersChange={(filters) => vm.setServerFilters(filters)}
     />
   );

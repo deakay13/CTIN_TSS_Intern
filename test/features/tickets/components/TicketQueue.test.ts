@@ -33,6 +33,8 @@ jest.mock("@core/ui/table/DataTable", () => {
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
 import { getTicketStatusPresentation } from "@features/tickets/components/ticketStatusPresentation";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
+import * as fs from "fs";
+import * as path from "path";
 
 const ticket: ITicketQueueItem = {
   id: 1,
@@ -47,7 +49,13 @@ const ticket: ITicketQueueItem = {
 };
 
 describe("TicketQueue", () => {
-  it("uses 10 items as the default page size", () => {
+  it("keeps pagination responsive at mobile, tablet, and desktop breakpoints", () => {
+    const stylesheet = fs.readFileSync(path.resolve(__dirname, "../../../../src/features/tickets/components/TicketQueue/TicketQueuePagination.module.scss"), "utf8");
+    expect(stylesheet).toMatch(/max-width:\s*768px/);
+    expect(stylesheet).toMatch(/min-width:\s*769px/);
+    expect(stylesheet).toMatch(/max-width:\s*1024px/);
+  });
+  it("renders exactly the server page without slicing it again", () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
       ...ticket,
       id: index + 1,
@@ -59,7 +67,7 @@ describe("TicketQueue", () => {
       onOpenTicket: jest.fn(),
     }));
 
-    expect(renderer.root.findAll((node) => node.props["data-item-id"] !== undefined)).toHaveLength(10);
+    expect(renderer.root.findAll((node) => node.props["data-item-id"] !== undefined)).toHaveLength(12);
   });
 
   it("renders the typed ticket summary and opens a ticket from the data table row", () => {

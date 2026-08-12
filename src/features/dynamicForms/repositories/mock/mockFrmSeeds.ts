@@ -157,6 +157,8 @@ export const INITIAL_MOCK_FORM_FIELDS: Readonly<Record<string, readonly IFormFie
 
 export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplate[] = [
   {
+    id: 1,
+    name: "Xác nhận tiếp nhận mặc định",
     templateType: "Acknowledgement",
     status: "Published",
     scope: { type: "Default" },
@@ -165,6 +167,8 @@ export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplate[] = [
     body: "Hệ thống đã tiếp nhận yêu cầu {{TicketNumber}} ({{Summary}}). Trạng thái hiện tại: {{Status}}.",
   },
   {
+    id: 2,
+    name: "Thông báo xử lý dự án MOCK-PRJ-01",
     templateType: "Resolution",
     status: "Draft",
     scope: { type: "Project", valueKey: "MOCK-PRJ-01" },
@@ -173,6 +177,8 @@ export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplate[] = [
     body: "Nguyên nhân: {{RootCause}}\nGiải pháp tạm thời: {{Workaround}}\nGiải pháp cuối cùng: {{Resolution}}",
   },
   {
+    id: 3,
+    name: "Thông báo đóng yêu cầu mặc định",
     templateType: "Closure",
     status: "Draft",
     scope: { type: "Default" },
@@ -181,6 +187,8 @@ export const INITIAL_MOCK_EMAIL_TEMPLATES: readonly IEmailTemplate[] = [
     body: "Nguyên nhân: {{RootCause}}\nGiải pháp tạm thời: {{Workaround}}\nGiải pháp cuối cùng: {{Resolution}}",
   },
   {
+    id: 4,
+    name: "Cảnh báo chuyển cấp mức độ TEST-SEVERITY",
     templateType: "Escalation",
     status: "Draft",
     scope: { type: "Severity", valueKey: "TEST-SEVERITY" },

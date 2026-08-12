@@ -32,14 +32,21 @@ export default class MockEmailTemplateRepository
       isSameEmailTemplateIdentity(item, template),
     );
 
+    const persisted = {
+      ...template,
+      id: existingIndex >= 0
+        ? templates[existingIndex].id
+        : Math.max(0, ...templates.map((item) => item.id || 0)) + 1,
+    };
+
     if (existingIndex >= 0) {
-      templates[existingIndex] = { ...template };
+      templates[existingIndex] = persisted;
     } else {
-      templates.push({ ...template });
+      templates.push(persisted);
     }
 
     this.store.setEmailTemplates(templates);
-    return { ...template };
+    return { ...persisted };
   }
 
   public async setStatus(

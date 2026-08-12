@@ -9,6 +9,7 @@ import InMemoryEmailTemplateRepository from "../fakes/InMemoryEmailTemplateRepos
 const published = (
   changes: Partial<IEmailTemplate> = {},
 ): IEmailTemplate => ({
+  name: "Cập nhật tiến độ",
   templateType: "Progress",
   status: "Published",
   scope: { type: "Default" },
@@ -64,6 +65,36 @@ describe("RuntimeEmailTemplateService", () => {
       priority: 20,
       subject: "First TKT-0001",
     });
+  });
+
+  it("ignores the same scope type with a different value and falls back to Default", async () => {
+    const service = new RuntimeEmailTemplateService(
+      new InMemoryEmailTemplateRepository([
+        published({ subject: "Default {{TicketNumber}}" }),
+        published({
+          scope: { type: "TicketType", valueKey: "REQUEST" },
+          priority: 1,
+          subject: "Request {{TicketNumber}}",
+        }),
+      ]),
+    );
+
+    await expect(service.resolveAndRender(context)).resolves.toMatchObject({
+      scope: { type: "Default" },
+      subject: "Default TKT-0001",
+    });
+  });
+
+  it("reports NO_TEMPLATE when a scoped value differs and no Default exists", async () => {
+    const service = new RuntimeEmailTemplateService(
+      new InMemoryEmailTemplateRepository([
+        published({ scope: { type: "TicketType", valueKey: "REQUEST" } }),
+      ]),
+    );
+
+    await expect(service.resolveAndRender(context)).rejects.toMatchObject({
+      code: "NO_TEMPLATE",
+    } as Partial<EmailTemplateResolutionError>);
   });
 
   it("ignores Draft templates and reports no Published match", async () => {

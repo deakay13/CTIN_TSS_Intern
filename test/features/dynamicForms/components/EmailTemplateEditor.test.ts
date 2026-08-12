@@ -18,6 +18,8 @@ beforeAll(() => {
 });
 
 const TEMPLATE: IEmailTemplate = {
+  id: 17,
+  name: "Thông báo đóng dự án",
   templateType: "Closure",
   status: "Draft",
   scope: { type: "Project", valueKey: "PRJ-001" },
@@ -48,13 +50,15 @@ describe("EmailTemplateEditor", () => {
     expect(output).toContain("Tiêu đề email");
     expect(output).toContain("Nội dung email");
     expect(output).toContain("Phạm vi áp dụng");
-    expect(output).toContain("Giá trị phạm vi");
+    expect(output).toContain("Loại mẫu email");
     expect(output).toContain("Độ ưu tiên");
     expect(output).toContain("Trạng thái");
     expect(output).toContain("Dữ liệu xem trước");
     expect(output).toContain("PRJ-001");
     const templateDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Loại mẫu email");
+      .find((dropdown) => dropdown.props.label === "Tìm hoặc chọn mẫu email");
+    expect(templateDropdown?.props.options[0].text)
+      .toContain("Thông báo đóng dự án");
     expect(templateDropdown?.props.options[0].text)
       .not.toContain("v1");
     const previewSampleDropdown = renderer.root.findAllByType(Dropdown)
@@ -138,9 +142,14 @@ describe("EmailTemplateEditor", () => {
     }));
 
     const output = JSON.stringify(renderer.toJSON());
-    expect(output).toContain("Thông tin mẫu email");
-    expect(output).toContain("Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.");
+    expect(output).toContain("Mẫu email");
+    expect(output).toContain("Thông tin kỹ thuật");
     expect(output).toContain("Đã phát hành");
+    const fields = renderer.root.findAllByType(TextField);
+    expect(fields.find((field) => field.props.label === "Tên mẫu email"))
+      .toBeUndefined();
+    expect(output).toContain("#17");
+    expect(output).toContain(`Xem danh sách biến (${EMAIL_VARIABLE_WHITELIST.length})`);
     expect(output).toContain("chỉ dùng để xem trước và không thể chỉnh sửa");
     renderer.unmount();
   });
@@ -168,13 +177,49 @@ describe("EmailTemplateEditor", () => {
     act(() => {
       button("Thêm mẫu email").props.onClick();
     });
+    const nameField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Tên mẫu email");
+    const scopeField = renderer.root.findAllByType(Dropdown)
+      .find((field) => field.props.label === "Phạm vi áp dụng");
+    expect(scopeField?.props.required).not.toBe(true);
+    expect(JSON.stringify(renderer.toJSON()))
+      .not.toContain("Áp dụng khi không có mẫu cụ thể hơn.");
     act(() => {
-      button("Tiếp tục").props.onClick();
+      nameField?.props.onChange(undefined, "  Xác nhận tiếp nhận mới  ");
     });
-    expect(onStartDraft).toHaveBeenCalledWith("Acknowledgement", {
+    act(() => {
+      button("Tiếp tục soạn nội dung").props.onClick();
+    });
+    expect(onStartDraft).toHaveBeenCalledWith("Xác nhận tiếp nhận mới", "Acknowledgement", {
       type: "Default",
       valueKey: undefined,
     });
+    renderer.unmount();
+  });
+
+  it("blocks starting a Draft until a valid name is entered", () => {
+    const onStartDraft = jest.fn();
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      previewSamples: [],
+      selectedPreviewSampleKey: "standard",
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft,
+      onArchive: jest.fn(),
+      onPreviewSampleChange: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+    const button = (text: string) => renderer.root.findAll((node) =>
+      node.props.text === text && typeof node.props.onClick === "function")[0];
+    act(() => button("Thêm mẫu email").props.onClick());
+    const continueButton = button("Tiếp tục soạn nội dung");
+    expect(continueButton.props.disabled).toBe(true);
+    expect(onStartDraft).not.toHaveBeenCalled();
     renderer.unmount();
   });
 

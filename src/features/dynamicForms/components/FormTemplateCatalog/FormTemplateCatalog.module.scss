@@ -1,9 +1,16 @@
 @import "../styles/frmTokens";
 @import "../styles/frmMixins";
 
+.catalogPage {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 220px);
+}
+
 .catalogCard {
   @include frm-card;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: $frm-spacing-lg;
   max-width: 100%;
@@ -302,6 +309,10 @@
 }
 
 @include frm-mobile {
+  .catalogPage {
+    min-height: auto;
+  }
+
   .catalogCard {
     padding: $frm-spacing-md;
   }

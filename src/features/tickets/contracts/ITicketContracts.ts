@@ -201,6 +201,20 @@ export interface ITicketQueryService {
   getDetail(ticketId: number, actor?: ITicketActor): Promise<ITicketReadModel | undefined>;
   getMyTickets(actor: ITicketActor, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
   getTeamQueue(actor: ITicketActor, teamId?: number, input?: ITicketQueryInput): Promise<ITicketQueryPage>;
+  getQueueCounts(actor: ITicketActor, input?: ITicketQueryInput, forceRefresh?: boolean): Promise<ITicketQueueCountResult>;
+}
+
+export interface ITicketQueueCountResult {
+  readonly myTickets: number;
+  readonly teamQueue: number;
+  readonly slaRisk: number;
+  readonly pendingApproval: number;
+  readonly all: number;
+  readonly total: number;
+  readonly newItems: number;
+  readonly inProgress: number;
+  readonly atRisk: number;
+  readonly breached: number;
 }
 
 export interface ITicketQueryInput {
@@ -210,6 +224,8 @@ export interface ITicketQueryInput {
   readonly assignedTeamId?: number;
   readonly assigneeId?: string;
   readonly requesterEmail?: string;
+  /** Matches requester or primary assignee; used by the My Tickets queue. */
+  readonly participantEmail?: string;
   readonly search?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
@@ -252,7 +268,9 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketType: string;
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
-  readonly technologyKey: string;
+  readonly technologyKey?: string;
+  readonly routingScopeType?: import("./ITicketDependencyGateways").TicketRoutingScopeType;
+  readonly routingScopeValue?: string;
 }
 
 export interface ITicketCommandService {

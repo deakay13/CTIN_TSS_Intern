@@ -49,6 +49,7 @@ export const FORM_RESPONSE_FIELDS = {
 
 export const EMAIL_TEMPLATE_FIELDS = {
   id: "Id",
+  templateEmailName: "TemplateEmailName",
   templateType: "TemplateType",
   scopeType: "ScopeType",
   scopeValueKey: "ScopeValueKey",

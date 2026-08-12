@@ -68,6 +68,8 @@ describe("FRM SharePoint mapping", () => {
 
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {
     const email = mapEmailTemplateItem({
+      Id: 21,
+      TemplateEmailName: "  Xác nhận dự án  ",
       TemplateType: "Ack",
       ScopeType: "Project",
       ScopeValueKey: "PRJ-01",
@@ -77,10 +79,16 @@ describe("FRM SharePoint mapping", () => {
       Body: "Nội dung {{Summary}}",
     });
 
-    expect(email.templateType).toBe("Acknowledgement");
+    expect(email).toMatchObject({
+      id: 21,
+      name: "Xác nhận dự án",
+      templateType: "Acknowledgement",
+    });
     expect(serializeEmailTemplate(email)).toMatchObject({
+      TemplateEmailName: "Xác nhận dự án",
       TemplateType: "Ack",
     });
+    expect(serializeEmailTemplate(email)).not.toHaveProperty("Id");
     expect(serializeEmailTemplate(email)).not.toHaveProperty("VersionEmail");
     expect(serializeEmailTemplate(email)).not.toHaveProperty(
       "EmailTemplateVersionKey",
@@ -89,6 +97,8 @@ describe("FRM SharePoint mapping", () => {
 
   it("unwraps the SharePoint Rich Text wrapper around an email body", () => {
     const email = mapEmailTemplateItem({
+      Id: 22,
+      TemplateEmailName: "Xác nhận mặc định",
       TemplateType: "Ack",
       ScopeType: "Default",
       ScopeValueKey: null,
@@ -99,6 +109,26 @@ describe("FRM SharePoint mapping", () => {
     });
 
     expect(email.body).toBe("Email kiểm thử FRM: {{Summary}}");
+  });
+
+  it.each([
+    [{ Id: undefined, TemplateEmailName: "Tên mẫu" }, "Id"],
+    [{ Id: "21", TemplateEmailName: "Tên mẫu" }, "Id"],
+    [{ Id: 21, TemplateEmailName: undefined }, "TemplateEmailName"],
+    [{ Id: 21, TemplateEmailName: "   " }, "TemplateEmailName"],
+  ])("rejects invalid Email item fields %#", (changes, field) => {
+    expect(() => mapEmailTemplateItem({
+      Id: 21,
+      TemplateEmailName: "Tên mẫu",
+      TemplateType: "Ack",
+      ScopeType: "Default",
+      ScopeValueKey: null,
+      Priority: 100,
+      Status: "Draft",
+      Subject: "Xác nhận {{TicketNumber}}",
+      Body: "{{Summary}}",
+      ...changes,
+    })).toThrow(field);
   });
 
   it("stores extended field options in OptionsJson", () => {

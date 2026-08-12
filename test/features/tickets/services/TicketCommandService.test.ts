@@ -141,7 +141,9 @@ describe("TicketCommandService", () => {
 
   it("rejects triage when TechnologyKey is not active in TeamScopes", async () => {
     const { service, routing } = createService();
-    jest.spyOn(routing, "listActiveTechnologies").mockResolvedValue([{ key: "REACTJS", label: "REACTJS" }]);
+    jest.spyOn(routing, "listActiveRoutingScopes").mockResolvedValue([
+      { type: "Technology", value: "REACTJS", label: "REACTJS", priority: 10 },
+    ]);
     const created = await service.create({
       actor, occurredAt: new Date(), correlationId: "corr-tech-create", subject: "A", description: "B", source: "Manual",
       requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",

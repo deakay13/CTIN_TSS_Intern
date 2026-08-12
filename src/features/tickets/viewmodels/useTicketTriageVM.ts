@@ -3,13 +3,14 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity } from "@features/supportCore";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketTriageOption } from "../models/ITicketTriage";
-import type { ITicketTechnologyOption } from "../contracts/ITicketDependencyGateways";
 import type { SlaCheckStatus } from "../components/TicketActionPanel/TicketSlaCheckCard";
 
 export interface ITriageFormValues {
   severityId?: number;
   severity?: TicketSeverity;
   technologyKey: string;
+  routingScopeType: string;
+  routingScopeValue: string;
   ticketType: string;
   priority: string;
   categoryCode: string;
@@ -20,7 +21,6 @@ export interface ITriageFormValues {
 export interface IUseTicketTriageVMOptions {
   ticket: ITicket;
   severities: readonly { id: number; code: string; label?: string }[];
-  technologies: readonly ITicketTechnologyOption[];
   ticketTypes: readonly ITicketTriageOption[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
@@ -35,7 +35,6 @@ export interface IUseTicketTriageVMOptions {
 export const useTicketTriageVM = ({
   ticket,
   severities = [],
-  technologies = [],
   ticketTypes = [],
   resolveSlaConfiguration,
   slaConfigurationError,
@@ -45,6 +44,8 @@ export const useTicketTriageVM = ({
     severityId: ticket.severityId,
     severity: ticket.severity,
     technologyKey: ticket.technologyKey || "",
+    routingScopeType: "",
+    routingScopeValue: "",
     ticketType: ticket.ticketType || "",
     priority: ticket.priority || "",
     categoryCode: String(ticket.categoryId || ""),
@@ -113,11 +114,8 @@ export const useTicketTriageVM = ({
   const validate = (): boolean => {
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
     if (!values.severityId) nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng.";
-    if (!values.technologyKey.trim()) {
-      nextErrors.technologyKey = "Vui lòng chọn công nghệ.";
-    } else if (!technologies.some((technology) => technology.key === values.technologyKey)) {
-      nextErrors.technologyKey = "Công nghệ đã chọn không còn thuộc phạm vi hỗ trợ đang hoạt động.";
-    }
+    if (!values.routingScopeType) nextErrors.routingScopeType = "Vui lòng chọn loại phạm vi.";
+    if (!values.routingScopeValue) nextErrors.routingScopeValue = "Vui lòng chọn phạm vi phân bổ.";
     if (!values.ticketType) nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
     if (slaCheckStatus === "loading") {
       nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình chính sách dịch vụ. Vui lòng chờ.";

@@ -76,12 +76,62 @@ export default class MockTicketDataSource
     });
   }
 
-  public async loadQueue(access?: unknown): Promise<readonly ITicketQueueItem[]> {
+  public async loadQueue(
+    access?: unknown,
+    queueKind: import("@features/tickets/viewmodels/useTicketListVM").TicketQueueKind = "active",
+    options: {
+      pageSize?: number;
+      pageNumber?: number;
+      continuationToken?: string;
+      status?: import("@features/tickets/contracts/ITicketContracts").TktStatus | readonly import("@features/tickets/contracts/ITicketContracts").TktStatus[];
+      slaState?: string;
+    } = {},
+  ): Promise<import("@features/tickets/viewmodels/useTicketListVM").ITicketQueuePage> {
     const legacyAccess = access as ISupportAccess | undefined;
-    if (!legacyAccess) return [];
-    return this.readState().tickets
+    const pageSize = Math.min(50, Math.max(1, options.pageSize || 10));
+    if (!legacyAccess) return { items: [], pageNumber: 1, pageSize, hasNextPage: false };
+    const offset = options.continuationToken?.startsWith("mock:") ? Number(options.continuationToken.slice(5)) : 0;
+    const statuses = options.status ? (Array.isArray(options.status) ? options.status : [options.status]) : undefined;
+    const all = this.readState().tickets
       .map(fromStoredTicket)
-      .filter((ticket) => this.canLoad(legacyAccess, ticket));
+      .filter((ticket) => this.canLoad(legacyAccess, ticket))
+      .filter((ticket) => !statuses || statuses.includes(ticket.status as never))
+      .filter((ticket) => queueKind !== "active" || (ticket.status !== "Closed" && ticket.status !== "Cancelled"))
+      .filter((ticket) => queueKind !== "pending_approval" || (ticket.status as string) === "PendingApproval")
+      .filter((ticket) => queueKind !== "sla_risk" || ticket.slaState === "AtRisk" || ticket.slaState === "Breached")
+      .sort((left, right) => right.id - left.id);
+    const items = all.slice(offset, offset + pageSize);
+    const nextOffset = offset + items.length;
+    return {
+      items,
+      pageNumber: options.pageNumber || Math.floor(offset / pageSize) + 1,
+      pageSize,
+      hasNextPage: nextOffset < all.length,
+      continuationToken: nextOffset < all.length ? `mock:${nextOffset}` : undefined,
+    };
+  }
+
+  public async loadCounts(access?: unknown): Promise<import("@features/tickets/viewmodels/useTicketListVM").ITicketQueueCounts> {
+    const legacyAccess = access as ISupportAccess | undefined;
+    const items = legacyAccess
+      ? this.readState().tickets.map(fromStoredTicket).filter((ticket) => this.canLoad(legacyAccess, ticket))
+      : [];
+    return {
+      myTickets: items.length,
+      teamQueue: items.filter((item) => item.status !== "Closed" && item.status !== "Cancelled").length,
+      slaRisk: items.filter((item) => item.slaState === "AtRisk" || item.slaState === "Breached").length,
+      pendingApproval: items.filter((item) => (item.status as string) === "PendingApproval").length,
+      all: items.length,
+      total: items.length,
+      newItems: items.filter((item) => item.status === "New" || (item.status as string) === "Triage").length,
+      inProgress: items.filter((item) => item.status === "Assigned" || item.status === "InProgress").length,
+      atRisk: items.filter((item) => item.slaState === "AtRisk").length,
+      breached: items.filter((item) => item.slaState === "Breached").length,
+    };
+  }
+
+  public async loadTicketForAction(ticketId: number): Promise<ITicketQueueItem | undefined> {
+    return this.getById(ticketId);
   }
 
   public async loadTicket(

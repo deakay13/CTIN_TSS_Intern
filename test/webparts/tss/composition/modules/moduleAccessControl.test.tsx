@@ -25,6 +25,7 @@ const createFrmRuntime = (overrides: Partial<TssRuntime["frm"]>): TssRuntime => 
       lifecycleService: {} as never,
       previewService: {} as never,
       responseService: {} as never,
+      runtimeEmailService: {} as never,
       runtimeService: {} as never,
     },
     retry: () => undefined,

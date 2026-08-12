@@ -511,17 +511,21 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       requesterEmail?: string;
       createdFrom?: Date;
       createdTo?: Date;
-      page?: number;
       pageSize?: number;
+      pageNumber?: number;
+      continuationToken?: string;
+      slaState?: string;
     },
-  ): Promise<readonly ITicketQueueItem[]> {
+  ): Promise<import("../viewmodels/useTicketListVM").ITicketQueuePage> {
     const startedAt = Date.now();
     let fallbackSlaCount = 0;
     const queryInput: ITicketQueryInput = {
       search: options?.search,
-      status: options?.status,
-      page: options?.page,
+      status: options?.status || ((queueKind as string) === "active"
+        ? ["New", "Triage", "Assigned", "InProgress", "Waiting", "Resolved", "PendingApproval"]
+        : (queueKind as string) === "pending_approval" ? "PendingApproval" : undefined),
       pageSize: options?.pageSize,
+      continuationToken: options?.continuationToken,
       assignedTeamId: options?.teamId,
       priority: options?.priority,
       ticketType: options?.ticketType,
@@ -529,6 +533,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       requesterEmail: options?.requesterEmail,
       createdFrom: options?.createdFrom,
       createdTo: options?.createdTo,
+      slaState: (queueKind as string) === "sla_risk" ? (options?.slaState || "Risk") : options?.slaState,
     };
 
     const page =
@@ -591,7 +596,33 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       durationMs: Date.now() - startedAt,
     }));
 
-    return items;
+    return {
+      items,
+      pageNumber: options?.pageNumber || page.page,
+      pageSize: page.pageSize,
+      hasNextPage: page.hasNextPage,
+      continuationToken: page.continuationToken,
+    };
+  }
+
+  public async loadCounts(
+    _access?: unknown,
+    filters?: import("../viewmodels/useTicketListVM").ITicketListServerFilters,
+    forceRefresh = false,
+  ): Promise<import("../viewmodels/useTicketListVM").ITicketQueueCounts> {
+    return this.runtime.queryService.getQueueCounts(this.runtime.actor, filters, forceRefresh);
+  }
+
+  public async loadTicketForAction(ticketId: number): Promise<ITicketQueueItem | undefined> {
+    const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
+    if (!readModel) return undefined;
+    let slaSnapshot = readModel.slaSnapshot;
+    if (!slaSnapshot && this.runtime.slaReadGateway) slaSnapshot = await this.runtime.slaReadGateway.get(ticketId);
+    const current = slaSnapshot ? { ...readModel, slaSnapshot } : readModel;
+    return {
+      ...mapReadModelToQueueItem(current),
+      workflowCapabilities: await getWorkflowCapabilities(this.runtime, current),
+    };
   }
 }
 
