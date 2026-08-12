@@ -60,6 +60,8 @@ export interface ISlaTicketAdministrationWorkspace {
   load(): Promise<ITicketSlaAggregate>;
   loadAll?(): Promise<readonly ITicketSlaAggregate[]>;
   save(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
+  /** Repairs terminal Tickets whose SLA snapshot/events were only partially persisted. */
+  recoverClosedTicketSla?(ticketId: number, actor?: string): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
   getNotificationRecipients(
     ticketId: number,
@@ -264,6 +266,16 @@ implements ISlaAdministrationDataSource {
     aggregate: ITicketSlaAggregate,
   ): Promise<ITicketSlaAggregate> {
     return this.repositories.ticketWorkspace.save(aggregate);
+  }
+
+  public recoverClosedTicketSla(
+    ticketId: number,
+    actor?: string,
+  ): Promise<ITicketSlaAggregate> {
+    if (!this.repositories.ticketWorkspace.recoverClosedTicketSla) {
+      return Promise.reject(new Error("SLA closed-ticket recovery is not configured."));
+    }
+    return this.repositories.ticketWorkspace.recoverClosedTicketSla(ticketId, actor);
   }
 
   public getRecalculationCatalog(): Promise<ISlaRecalculationCatalog> {

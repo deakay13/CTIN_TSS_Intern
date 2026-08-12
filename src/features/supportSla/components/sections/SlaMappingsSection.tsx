@@ -102,7 +102,7 @@ export const SlaMappingsSection: React.FC<{
       right: 0,
       width: "64px",
       align: "center",
-      render: (mapping) => vm.canManageCatalog ? (
+      render: (mapping) => vm.canManageMapping ? (
         <SlaOverflowActions
           ariaLabel={`Thao tác với liên kết ${mapping.projectId}`}
           actions={[{
@@ -114,7 +114,7 @@ export const SlaMappingsSection: React.FC<{
         />
       ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [projectLabel, vm.canManageCatalog, vm.policies]);
+  ], [projectLabel, vm.canManageMapping, vm.policies]);
 
   return (
     <>
@@ -143,7 +143,7 @@ export const SlaMappingsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {vm.canManageCatalog && (
+          {vm.canManageMapping && (
             <ActionButton
               iconName="Add"
               label="Tạo liên kết"

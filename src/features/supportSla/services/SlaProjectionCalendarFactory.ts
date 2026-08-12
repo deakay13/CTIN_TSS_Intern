@@ -16,7 +16,7 @@ const WEEKDAY_INDEX: Readonly<Record<string, number>> = {
 
 /** Converts persisted weekly periods and exception days into the SLA clock port. */
 export const createSlaProjectionCalendar = (
-  calendar: IBusinessCalendar | undefined,
+  calendar: Pick<IBusinessCalendar, "workingPeriods" | "holidays" | "specialWorkdays"> | undefined,
 ): ISlaProjectionCalendar | undefined => {
   if (!calendar) return undefined;
   if (!calendar.workingPeriods.length) {

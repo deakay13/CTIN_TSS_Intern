@@ -6,7 +6,7 @@ import type { TicketSeverity } from "@features/supportCore";
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
 import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
-import { SLA_PERMISSION_ACTION_CODES } from "../constants";
+import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
@@ -28,6 +28,8 @@ import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationS
 import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFactory";
 import SlaResolverService from "../services/SlaResolverService";
 import TicketSlaLifecycleService from "../services/TicketSlaLifecycleService";
+import resolveSlaActorAccess from "../policies/SlaActorAccessPolicy";
+import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -71,18 +73,8 @@ export const useSlaAdministrationVM = (
     notificationRef.current = new SlaNotificationAutomationService();
   }
 
-  const commandActor: ISlaCommandActor = React.useMemo(() => {
-    const role = access?.can(SLA_PERMISSION_ACTION_CODES.catalogManage)
-      ? "SlaAdmin"
-      : access?.can(SLA_PERMISSION_ACTION_CODES.pauseApprove)
-        ? "TeamLead"
-        : "SupportEngineer";
-    return {
-      id: access?.context.userEmail || "",
-      displayName: access?.context.userEmail || "SLA user",
-      role,
-    };
-  }, [access]);
+  const actorAccess = React.useMemo(() => resolveSlaActorAccess(access), [access]);
+  const commandActor: ISlaCommandActor = actorAccess.actor;
 
   const [policies, setPolicies] =
     React.useState<readonly ISlaPolicyAdministrationRecord[]>([]);
@@ -122,6 +114,14 @@ export const useSlaAdministrationVM = (
   const policyHistorySelectionRef =
     React.useRef<ISlaPolicyAdministrationRecord>();
 
+  const isResourceAllowed = React.useCallback((
+    actionCode: string,
+    resource: IDataScopeResourceSnapshot,
+  ): boolean => access?.isResourceAllowed
+    ? access.isResourceAllowed(actionCode, resource)
+    : true,
+  [access]);
+
   React.useEffect(() => {
     let disposed = false;
     setIsLoading(true);
@@ -141,8 +141,28 @@ export const useSlaAdministrationVM = (
         setWarnings(snapshot.warnings);
         setRecipientPermissionSets(snapshot.recipientPermissionSets);
         setCalendars(snapshot.calendars);
-        setMappings(snapshot.mappings);
-        setProjects(projectOptions);
+        const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
+          SLA_PERMISSION_ACTION_CODES.mappingManage,
+          { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
+        ));
+        const visibleTicketSlas = (snapshot.ticketSlas || [snapshot.ticketSla]).filter((aggregate) =>
+          isResourceAllowed(
+            SLA_PERMISSION_ACTION_CODES.ticketView,
+            {
+              id: aggregate.snapshot.ticketId,
+              projectKey: aggregate.snapshot.projectCode || String(aggregate.snapshot.projectId),
+            },
+          ));
+        const selectedTicketSla = visibleTicketSlas.find((aggregate) =>
+          aggregate.snapshot.ticketId === snapshot.ticketSla.snapshot.ticketId,
+        ) || visibleTicketSlas[0] || EMPTY_TICKET_SLA;
+        setMappings(visibleMappings);
+        const loadedProjects = projectOptions as readonly ISlaProjectOption[];
+        setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
+          isResourceAllowed(
+            SLA_PERMISSION_ACTION_CODES.mappingManage,
+            { id: project.id, projectKey: project.code },
+          )));
         const configuredSeverities = severities as readonly string[];
         const loadedSeverities = configuredSeverities
           .map((value) => value.trim())
@@ -150,9 +170,12 @@ export const useSlaAdministrationVM = (
         setSeverityOptions(loadedSeverities.length > 0
           ? loadedSeverities
           : Array.from(new Set(snapshot.policies.map((item) => item.severity))));
-        setTicketSla(snapshot.ticketSla);
-        setTicketSlas(snapshot.ticketSlas || [snapshot.ticketSla]);
-        setNotificationLogs(snapshot.notificationLogs);
+        setTicketSla(selectedTicketSla);
+        setTicketSlas(visibleTicketSlas);
+        setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(
+          SLA_PERMISSION_ACTION_CODES.notificationManage,
+          { id: log.ticketId, projectKey: String(log.projectId) },
+        )));
         setIsLoading(false);
       })
       .catch((caught: unknown) => {
@@ -163,24 +186,45 @@ export const useSlaAdministrationVM = (
     return () => {
       disposed = true;
     };
-  }, [dataSource]);
+  }, [dataSource, isResourceAllowed]);
 
-  const canManageCatalog = !!access?.can(SLA_PERMISSION_ACTION_CODES.catalogManage);
-  const canOperateSla = !!access?.can(SLA_PERMISSION_ACTION_CODES.ticketOperate);
-  const canApprovePause = !!access?.can(SLA_PERMISSION_ACTION_CODES.pauseApprove);
-  const canRecalculateSla = !!access?.can(SLA_PERMISSION_ACTION_CODES.recalculate);
-  const canManageNotifications = !!access?.can(SLA_PERMISSION_ACTION_CODES.notificationManage);
+  const canManageCatalog = actorAccess.canManageCatalog;
+  const canPublishCatalog = actorAccess.canPublishCatalog;
+  const canManageCalendar = actorAccess.canManageCalendar;
+  const canManageMapping = actorAccess.canManageMapping;
+  const canOperateSla = actorAccess.canOperateSla;
+  const canApprovePause = actorAccess.canApprovePause;
+  const canRejectPause = actorAccess.canRejectPause;
+  const canResumeSla = actorAccess.canResumeSla;
+  const canRecalculateSla = actorAccess.canRecalculateSla;
+  const canManageNotifications = actorAccess.canManageNotifications;
   const requireCatalogAdmin = React.useCallback(() => {
     if (!canManageCatalog) {
       throw new Error("Bạn không có quyền quản lý danh mục SLA.");
     }
   }, [canManageCatalog]);
+  const requireCatalogPublisher = React.useCallback(() => {
+    if (!canPublishCatalog) {
+      throw new Error("SLA definition publish permission is required.");
+    }
+  }, [canPublishCatalog]);
+  const requireMappingManager = React.useCallback((mapping?: ISlaProjectSlaMapping) => {
+    if (!canManageMapping) {
+      throw new Error("Bạn không có quyền quản lý SLA mapping trong phạm vi được giao.");
+    }
+    if (mapping && access?.isResourceAllowed && !access.isResourceAllowed(
+      SLA_PERMISSION_ACTION_CODES.mappingManage,
+      { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
+    )) {
+      throw new Error("SLA mapping is outside the assigned data scope.");
+    }
+  }, [access, canManageMapping]);
 
   const publish = React.useCallback(async (
     command: ISlaPublishCommand,
   ): Promise<boolean> => {
     try {
-      requireCatalogAdmin();
+      requireCatalogPublisher();
       const saved = await dataSource.publishPolicyCommand(command);
       setPolicies((current) => current.some((item) => item.id === saved.id)
         ? current.map((item) => item.id === saved.id ? saved : item)
@@ -191,7 +235,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể publish SLA."));
       return false;
     }
-  }, [dataSource, requireCatalogAdmin]);
+  }, [dataSource, requireCatalogPublisher]);
 
   const refreshDefinitions = React.useCallback(async (): Promise<boolean> => {
     try {
@@ -271,7 +315,9 @@ export const useSlaAdministrationVM = (
     warning: ISlaWarningPolicyDefinition,
   ): Promise<boolean> => {
     try {
-      requireCatalogAdmin();
+      if (!canManageNotifications) {
+        throw new Error("SLA escalation permission is required.");
+      }
       serviceRef.current!.validateWarning(warning);
       const saved = await dataSource.saveWarning(warning);
       setWarnings((current) => [
@@ -284,13 +330,15 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu warning policy."));
       return false;
     }
-  }, [dataSource, requireCatalogAdmin]);
+  }, [canManageNotifications, dataSource]);
 
   const saveCalendar = React.useCallback(async (
     calendar: IBusinessCalendar,
   ): Promise<boolean> => {
     try {
-      requireCatalogAdmin();
+      if (!canManageCalendar) {
+        throw new Error("SLA calendar permission is required.");
+      }
       resolverRef.current!.validateCalendar(calendar);
       const saved = await dataSource.saveCalendar(calendar);
       setCalendars((current) => [
@@ -303,13 +351,19 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu calendar."));
       return false;
     }
-  }, [dataSource, requireCatalogAdmin]);
+  }, [canManageCalendar, dataSource]);
 
   const saveMapping = React.useCallback(async (
     mapping: ISlaProjectSlaMapping,
   ): Promise<boolean> => {
     try {
-      requireCatalogAdmin();
+      const scopedMapping = mapping.projectCode
+        ? mapping
+        : {
+          ...mapping,
+          projectCode: projects.find((project) => project.id === mapping.projectId)?.code,
+        };
+      requireMappingManager(scopedMapping);
       const saved = await dataSource.saveMapping(mapping);
       setMappings((current) => [
         ...current.filter((item) => item.id !== saved.id),
@@ -321,7 +375,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu SLA mapping."));
       return false;
     }
-  }, [dataSource, requireCatalogAdmin]);
+  }, [dataSource, projects, requireMappingManager]);
 
   const preview = React.useCallback((
     projectId: number,
@@ -357,9 +411,17 @@ export const useSlaAdministrationVM = (
 
   const persistTicket = React.useCallback(async (
     candidate: ITicketSlaAggregate,
+    actionCode: string,
   ): Promise<boolean> => {
     try {
-      if (!canOperateSla) {
+      const resource: IDataScopeResourceSnapshot = {
+        id: candidate.snapshot.ticketId,
+        projectKey: candidate.snapshot.projectCode || String(candidate.snapshot.projectId),
+      };
+      const allowed = access?.isResourceAllowed
+        ? access.isResourceAllowed(actionCode, resource)
+        : access?.can(actionCode) === true;
+      if (!allowed) {
         throw new Error("Bạn không có quyền ADM để thao tác SLA.");
       }
       const saved = await dataSource.saveTicketSla(candidate);
@@ -372,7 +434,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu Ticket SLA."));
       return false;
     }
-  }, [canOperateSla, dataSource]);
+  }, [access, dataSource]);
 
   const monitorTicket = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.evaluate(
@@ -380,7 +442,7 @@ export const useSlaAdministrationVM = (
       new Date(),
       "SLA Monitor",
       projectionCalendar,
-    )), [persistTicket, projectionCalendar, ticketSla]);
+    ), SLA_PERMISSION_ACTION_CODES.ticketOperate), [persistTicket, projectionCalendar, ticketSla]);
 
   const recordFirstResponse = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.recordFirstResponse(
@@ -388,7 +450,7 @@ export const useSlaAdministrationVM = (
       new Date(),
       "Support Agent",
       projectionCalendar,
-    )), [persistTicket, projectionCalendar, ticketSla]);
+    ), SLA_PERMISSION_ACTION_CODES.ticketOperate), [persistTicket, projectionCalendar, ticketSla]);
 
   const resolveTicket = React.useCallback(async (): Promise<boolean> =>
     persistTicket(lifecycleRef.current!.recordResolved(
@@ -396,13 +458,14 @@ export const useSlaAdministrationVM = (
       new Date(),
       "Support Agent",
       projectionCalendar,
-    )), [persistTicket, projectionCalendar, ticketSla]);
+    ), SLA_PERMISSION_ACTION_CODES.ticketOperate), [persistTicket, projectionCalendar, ticketSla]);
 
   const runControl = React.useCallback(async (
     command: (current: ITicketSlaAggregate) => ITicketSlaAggregate,
+    actionCode: string,
   ): Promise<boolean> => {
     try {
-      return await persistTicket(command(ticketSla));
+      return await persistTicket(command(ticketSla), actionCode);
     } catch (caught) {
       setError(thisError(caught, "Không thể cập nhật SLA."));
       return false;
@@ -419,29 +482,29 @@ export const useSlaAdministrationVM = (
       reason,
       actor: commandActor,
       occurredAt: new Date(),
-    })), [commandActor, runControl]);
+    }), SLA_PERMISSION_ACTION_CODES.ticketOperate), [commandActor, runControl]);
 
   const approvePause = React.useCallback((note?: string) =>
     canApprovePause ? runControl((current) => controlRef.current!.approvePause(current, {
       actor: commandActor,
       occurredAt: new Date(),
       note: note || "Approved from SLA control panel",
-    })) : Promise.resolve(false), [canApprovePause, commandActor, runControl]);
+    }), SLA_PERMISSION_ACTION_CODES.pauseApprove) : Promise.resolve(false), [canApprovePause, commandActor, runControl]);
 
-  const rejectPause = React.useCallback((note: string) => canApprovePause
+  const rejectPause = React.useCallback((note: string) => canRejectPause
     ? runControl((current) => controlRef.current!.rejectPause(current, {
       actor: commandActor,
       occurredAt: new Date(),
       note,
-    })) : Promise.resolve(false), [canApprovePause, commandActor, runControl]);
+    }), SLA_PERMISSION_ACTION_CODES.pauseReject) : Promise.resolve(false), [canRejectPause, commandActor, runControl]);
 
-  const resumeSla = React.useCallback(() => canApprovePause
+  const resumeSla = React.useCallback(() => canResumeSla
     ? runControl((current) => controlRef.current!.resume(current, {
       ticketStatus: "InProgress",
       actor: commandActor,
       occurredAt: new Date(),
       calendar: projectionCalendar,
-    })) : Promise.resolve(false), [canApprovePause, commandActor, projectionCalendar, runControl]);
+    }), SLA_PERMISSION_ACTION_CODES.resume) : Promise.resolve(false), [canResumeSla, commandActor, projectionCalendar, runControl]);
 
   const recalculateSla = React.useCallback(async (
     reason: string,
@@ -463,7 +526,7 @@ export const useSlaAdministrationVM = (
             ? calendars.find((calendar) => calendar.id === selectedPolicy.businessCalendarId)
             : undefined,
         },
-      ));
+      ), SLA_PERMISSION_ACTION_CODES.recalculate);
     } catch (caught) {
       setError(thisError(caught, "Không thể recalculation SLA."));
       return false;
@@ -636,8 +699,13 @@ export const useSlaAdministrationVM = (
     nextSlaActionAt,
     commandActor,
     canManageCatalog,
+    canPublishCatalog,
+    canManageCalendar,
+    canManageMapping,
     canOperateSla,
     canApprovePause,
+    canRejectPause,
+    canResumeSla,
     canRecalculateSla,
     canManageNotifications,
     isLoading,

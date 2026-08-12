@@ -16,6 +16,7 @@ import type {
   IResolveTicketCommand,
   IUpdateTicketResolutionContentCommand,
   ITicketResolutionContent,
+  ITicketCommandMeta,
   IWorklogCommand,
   ITicketCommandResult,
   ITicketCommandService,
@@ -357,10 +358,15 @@ export class TicketCommandService implements ITicketCommandService {
       resolvedAt: command.occurredAt,
       version: this.nextVersion(current),
     }, command.expectedVersion);
-    await this.sla.signalMilestone(updated.id, "Resolved", command.occurredAt);
-    await this.appendActivity(updated.id, "Resolve", command, current, updated, content.resolution);
-    await this.notify(updated.id, "Resolved", command.actor.userId);
-    return { ok: true, value: updated };
+    return this.completeTransitionEffects(
+      command,
+      current,
+      updated,
+      "Resolve",
+      "Resolved",
+      content.resolution,
+      "Resolved",
+    );
   }
 
   public async approveResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -399,10 +405,15 @@ export class TicketCommandService implements ITicketCommandService {
       closedAt: command.occurredAt,
       version: this.nextVersion(current),
     }, command.expectedVersion);
-    await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
-    await this.appendActivity(updated.id, "Close", command, current, updated, command.reason);
-    await this.notify(updated.id, "Closed", command.actor.userId);
-    return { ok: true, value: updated };
+    return this.completeTransitionEffects(
+      command,
+      current,
+      updated,
+      "Close",
+      "Closed",
+      command.reason,
+      "Closed",
+    );
   }
 
   public async recordWorklog(command: IWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -547,9 +558,19 @@ export class TicketCommandService implements ITicketCommandService {
       closedAt: approved ? command.occurredAt : current.closedAt,
       version: this.nextVersion(current),
     }, command.expectedVersion);
-    if (approved) await this.sla.signalMilestone(updated.id, "Closed", command.occurredAt);
-    await this.appendActivity(updated.id, approved ? "Approval" : "RejectApproval", command, current, updated, command.reason);
-    await this.notify(updated.id, approved ? "Approved" : "Rejected", command.actor.userId);
+    if (approved) {
+      return this.completeTransitionEffects(
+        command,
+        current,
+        updated,
+        "Approval",
+        "Approved",
+        command.reason,
+        "Closed",
+      );
+    }
+    await this.appendActivity(updated.id, "RejectApproval", command, current, updated, command.reason);
+    await this.notify(updated.id, "Rejected", command.actor.userId);
     return { ok: true, value: updated };
   }
 
@@ -612,6 +633,58 @@ export class TicketCommandService implements ITicketCommandService {
       case "Resolved": return "resolvedAt";
       case "Closed": return "closedAt";
     }
+  }
+
+  private async completeTransitionEffects(
+    command: ITicketCommandMeta & { ticketId: number },
+    current: ITicketReadModel,
+    updated: ITicketReadModel,
+    activityType: string,
+    notificationType: TicketNotificationEventType,
+    activityContent: string | undefined,
+    milestone: string,
+  ): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const failedSideEffects: string[] = [];
+    try {
+      await this.sla.signalMilestone(updated.id, milestone, command.occurredAt);
+    } catch (error) {
+      failedSideEffects.push("SLA");
+      console.error("[TKT] Ticket transition committed but SLA side effect failed.", {
+        ticketId: updated.id,
+        correlationId: command.correlationId,
+        milestone,
+        error,
+      });
+    }
+    try {
+      await this.appendActivity(updated.id, activityType, command, current, updated, activityContent);
+    } catch (error) {
+      failedSideEffects.push("activity");
+      console.error("[TKT] Ticket transition committed but activity logging failed.", {
+        ticketId: updated.id,
+        correlationId: command.correlationId,
+        activityType,
+        error,
+      });
+    }
+    try {
+      await this.notify(updated.id, notificationType, command.actor.userId);
+    } catch (error) {
+      failedSideEffects.push("notification");
+      console.error("[TKT] Ticket transition committed but notification enqueue failed.", {
+        ticketId: updated.id,
+        correlationId: command.correlationId,
+        notificationType,
+        error,
+      });
+    }
+    if (failedSideEffects.length === 0) return { ok: true, value: updated };
+    return {
+      ok: true,
+      value: updated,
+      code: "CompletedWithWarnings",
+      warning: `Ticket ${updated.ticketCode} đã được cập nhật thành công, nhưng chưa hoàn tất: ${failedSideEffects.join(", ")}. Cần hậu kiểm side effect.`,
+    };
   }
 
   private async appendActivity(

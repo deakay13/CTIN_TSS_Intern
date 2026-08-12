@@ -2,7 +2,11 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { AuthorizationService } from "@features/supportAccess/services";
-import type { IAuthorizationPrincipalContext } from "@features/supportAccess/domain/models";
+import { AuthorizationPolicy } from "@features/supportAccess/domain/policies";
+import type {
+  IAuthorizationPrincipalContext,
+  IDataScopeResourceSnapshot,
+} from "@features/supportAccess/domain/models";
 import {
   MockPermissionActionRepository,
   MockPermissionAssignmentRepository,
@@ -20,6 +24,7 @@ import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
 export class SlaRuntimeAccessResolver {
   private readonly authorizationService: AuthorizationService;
   private readonly teamMembershipProvider: SupportOrganizationTeamMembershipProvider;
+  private readonly authorizationPolicy = new AuthorizationPolicy();
 
   public constructor(context: WebPartContext) {
     const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
@@ -44,6 +49,17 @@ export class SlaRuntimeAccessResolver {
         userEmail: normalizedEmail, m365GroupIds: [], supportTeamKeys: teams.map((team) => team.key),
       };
       const evaluations = await this.authorizationService.evaluateActions(context, SLA_PERMISSION_ACTION_CODE_LIST);
+      const permissionSetCodes = Array.from(new Set(
+        Object.keys(evaluations).reduce<string[]>((codes, actionCode) => {
+          const sources = evaluations[actionCode]?.sources || [];
+          sources.forEach((source) => {
+            if (source.permissionSetCode && codes.indexOf(source.permissionSetCode) < 0) {
+              codes.push(source.permissionSetCode);
+            }
+          });
+          return codes;
+        }, []),
+      ));
       console.info("[SLA_RUNTIME_ACCESS_EVALUATED]", JSON.stringify({
         timestamp: new Date().toISOString(),
         userEmail: normalizedEmail,
@@ -55,7 +71,28 @@ export class SlaRuntimeAccessResolver {
           sources: evaluations[actionCode]?.sources,
         })),
       }));
-      return { context, evaluations, can: (actionCode: string): boolean => evaluations[actionCode]?.decision === "granted" };
+      return {
+        context,
+        evaluations,
+        permissionSetCodes,
+        can: (actionCode: string): boolean => {
+          const evaluation = evaluations[actionCode];
+          return evaluation?.decision === "granted" && evaluation.issues.length === 0;
+        },
+        isResourceAllowed: (actionCode: string, resource: IDataScopeResourceSnapshot): boolean => {
+          const evaluation = evaluations[actionCode];
+          return Boolean(
+            evaluation &&
+            evaluation.decision === "granted" &&
+            evaluation.issues.length === 0 &&
+            this.authorizationPolicy.isResourceAllowed(
+              resource,
+              evaluation.effectiveScope,
+              normalizedEmail,
+            ),
+          );
+        },
+      };
     } catch (caught) {
       const error = caught instanceof Error ? caught : new Error(String(caught));
       console.error("[SLA_RUNTIME_ACCESS_RESOLVE_FAILED]", JSON.stringify({

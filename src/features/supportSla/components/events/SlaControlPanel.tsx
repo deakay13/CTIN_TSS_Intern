@@ -67,11 +67,13 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const pause = vm.ticketSla.snapshot.activePause;
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
   const canApprove = vm.canApprovePause;
+  const canReject = vm.canRejectPause;
+  const canResume = vm.canResumeSla;
   const isPauseRequester = !!pause &&
     pause.requestedBy.id.trim().toLowerCase() === vm.commandActor.id.trim().toLowerCase();
   const isSlaAdmin = vm.commandActor.role === "SlaAdmin";
   const canApprovePause = canApprove && (!isPauseRequester || isSlaAdmin);
-  const canRejectPause = canApprove && (!isPauseRequester || isSlaAdmin);
+  const canRejectPause = canReject && (!isPauseRequester || isSlaAdmin);
 
   const requestPause = async (): Promise<void> => {
     if (isResolved) return;
@@ -309,6 +311,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
                   <button
                     className={styles.slaDecisionBtn}
                     data-variant="approve"
+                    disabled={!canApprovePause}
                     type="button"
                     onClick={() => setDecision("approve")}
                   >
@@ -327,7 +330,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               </div>
             )}
 
-            {pause.status === "Approved" && canApprove && (
+            {pause.status === "Approved" && canResume && (
               <div className={styles.controlRow}>
                 <span>
                   Đang tạm dừng từ {pause.pausedAt?.toLocaleString()}: {pause.reason}

@@ -163,7 +163,7 @@ export const SlaWarningsSection: React.FC<{
       right: 0,
       width: "64px",
       align: "center",
-      render: (warning) => vm.canManageCatalog ? (
+      render: (warning) => vm.canManageNotifications ? (
         <SlaOverflowActions
           ariaLabel="Thao tác với chính sách cảnh báo"
           actions={[{
@@ -175,7 +175,7 @@ export const SlaWarningsSection: React.FC<{
         />
       ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [vm.canManageCatalog, vm.policies]);
+  ], [vm.canManageNotifications, vm.policies]);
 
   const logColumns = React.useMemo<
     Column<ISlaNotificationOutboxRecord>[]
@@ -381,7 +381,7 @@ export const SlaWarningsSection: React.FC<{
           ) : (
             <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           )}
-          {!showNotificationLog && vm.canManageCatalog && (
+          {!showNotificationLog && vm.canManageNotifications && (
             <ActionButton
               iconName="Add"
               label="Tạo cảnh báo"

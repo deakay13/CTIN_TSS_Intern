@@ -164,7 +164,7 @@ export const SlaCalendarsSection: React.FC<{
       right: 0,
       width: "64px",
       align: "center",
-      render: (calendar) => vm.canManageCatalog ? (
+      render: (calendar) => vm.canManageCalendar ? (
         <SlaOverflowActions
           ariaLabel={`Thao tác với ${calendar.code}`}
           actions={[{
@@ -176,7 +176,7 @@ export const SlaCalendarsSection: React.FC<{
         />
       ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [vm.canManageCatalog]);
+  ], [vm.canManageCalendar]);
 
   return (
     <>
@@ -210,7 +210,7 @@ export const SlaCalendarsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch tính SLA" placeholder="Tìm kiếm lịch tính SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {vm.canManageCatalog && (
+          {vm.canManageCalendar && (
             <ActionButton
               iconName="Add"
               label="Thêm lịch tính SLA"
