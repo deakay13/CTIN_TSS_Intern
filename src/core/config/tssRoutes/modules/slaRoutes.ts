@@ -9,6 +9,6 @@ export type SlaRouteKey = "slaPolicies";
 export const SLA_ROUTE_MODULE: ITssRouteModule<SlaRouteKey> = {
   key: "sla",
   routes: [
-    { key: "slaPolicies", path: "/sla-policies", label: "Chính sách SLA", icon: "Timer", description: "Mục tiêu và lịch phục vụ.", navigationOrder: 8 },
+    { key: "slaPolicies", path: "/sla-policies", label: "Chính sách SLA", icon: "Timer", description: "Mục tiêu và lịch phục vụ.", navigationOrder: 7 },
   ],
 };

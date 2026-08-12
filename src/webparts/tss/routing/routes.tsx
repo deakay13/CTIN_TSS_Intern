@@ -26,7 +26,7 @@ const FRM_ROUTE_PRESENTATION: Readonly<
   frmTemplates: {
     icon: "FormLibrary",
     description: "Quản lý các phiên bản mẫu biểu mẫu động.",
-    navigationOrder: 12,
+    navigationOrder: 8,
   },
   frmTemplateDesigner: {
     icon: "Edit",
