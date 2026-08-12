@@ -149,8 +149,8 @@ export default class SlaPolicyAdministrationService {
     if (!policy.recipientPermissionSets.length) {
       throw new Error("Vui lòng chọn ít nhất một nhóm quyền ADM nhận thông báo.");
     }
-    if (!policy.notificationChannels.length) {
-      throw new Error("Vui lòng chọn ít nhất một kênh thông báo.");
+    if (policy.notificationChannels.length !== 1) {
+      throw new Error("Vui lòng chọn đúng một kênh thông báo.");
     }
   }
 

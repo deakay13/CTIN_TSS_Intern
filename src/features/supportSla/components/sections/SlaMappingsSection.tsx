@@ -29,17 +29,19 @@ export const SlaMappingsSection: React.FC<{
     (!mapping.effectiveTo || mapping.effectiveTo > today));
   const projectLabel = React.useCallback((projectId: number): string => {
     const project = vm.projects.find((item) => item.id === projectId);
-    return project ? `${project.code} · ${project.name}` : `Dự án #${projectId}`;
+    return project?.name || "Không tìm thấy tên dự án";
+  }, [vm.projects]);
+  const projectName = React.useCallback((projectId: number): string => {
+    return vm.projects.find((item) => item.id === projectId)?.name || "";
   }, [vm.projects]);
   const filteredMappings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return vm.mappings.filter((mapping) => {
-      const policy = vm.policies.find((item) => item.id === mapping.slaDefinitionId);
       const matchesSeverity = selectedSeverity === "all" || mapping.severity === selectedSeverity;
-      const haystack = [projectLabel(mapping.projectId), mapping.projectId, mapping.severity, policy?.code, policy?.version].join(" ").toLowerCase();
-      return matchesSeverity && (!query || haystack.indexOf(query) >= 0);
+      const matchesProjectName = !query || projectName(mapping.projectId).toLowerCase().indexOf(query) >= 0;
+      return matchesSeverity && matchesProjectName;
     });
-  }, [projectLabel, searchText, selectedSeverity, vm.mappings, vm.policies]);
+  }, [projectName, searchText, selectedSeverity, vm.mappings]);
   const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
   const mappingPagination = usePagination(filteredMappings, 10, [
     searchText,
@@ -140,7 +142,7 @@ export const SlaMappingsSection: React.FC<{
           </select>
         </div>
         <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm kiếm liên kết dự án" placeholder="Tìm kiếm liên kết..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {vm.canManageCatalog && (
             <ActionButton
               iconName="Add"

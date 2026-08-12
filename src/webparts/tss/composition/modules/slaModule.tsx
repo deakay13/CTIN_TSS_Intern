@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { SlaRouteKey } from "@core/config/tssRoutes/modules/slaRoutes";
 import type { ICurrentUser } from "@core/models";
+import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import {
   SlaManagementPage,
@@ -47,7 +48,10 @@ const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource, contex
     return () => { active = false; };
   }, [resolver, userEmail]);
   if (!access && !failed) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập SLA..." />;
-  if (failed || !access?.can(SLA_PERMISSION_ACTION_CODES.view)) return <PageState kind="error" message="Bạn không có quyền truy cập chức năng SLA." />;
+  if (failed) return <PageState kind="error" message="Không thể kiểm tra quyền truy cập SLA." />;
+  if (!access?.can(SLA_PERMISSION_ACTION_CODES.view)) {
+    return <AccessDenied message="Bạn không có quyền truy cập chức năng SLA." />;
+  }
 
   return <SlaManagementPage access={access} dataSource={dataSource} />;
 };

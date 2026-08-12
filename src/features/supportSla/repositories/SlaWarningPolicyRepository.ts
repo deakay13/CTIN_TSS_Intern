@@ -168,8 +168,8 @@ implements ISlaWarningPolicyRepository {
     if (!warning.recipientPermissionSets.length) {
       throw new Error("Chính sách cảnh báo phải chọn ít nhất một nhóm quyền ADM nhận thông báo.");
     }
-    if (!warning.notificationChannels.length) {
-      throw new Error("Chính sách cảnh báo phải chọn ít nhất một kênh thông báo.");
+    if (warning.notificationChannels.length !== 1) {
+      throw new Error("Chính sách cảnh báo phải chọn đúng một kênh thông báo.");
     }
   }
 
