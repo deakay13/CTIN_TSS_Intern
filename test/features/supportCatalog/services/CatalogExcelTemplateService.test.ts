@@ -41,17 +41,9 @@ describe("CatalogExcelTemplateService (Excel Template Generation)", () => {
     const linkClickMock = jest.fn();
     const originalDocument = global.document;
 
-    (global as any).document = {
-      createElement: jest.fn().mockReturnValue({
-        href: "",
-        setAttribute: jest.fn(),
-        click: linkClickMock,
-      }),
-      body: {
-        appendChild: jest.fn(),
-        removeChild: jest.fn(),
-      },
-    };
+    const mockAnchor = { href: "", download: "", click: linkClickMock, setAttribute: jest.fn() };
+    const originalCreateElement = global.document.createElement;
+    global.document.createElement = jest.fn().mockReturnValue(mockAnchor) as any;
 
     await expect(CatalogExcelTemplateService.downloadTemplate("customers")).resolves.not.toThrow();
     expect(linkClickMock).toHaveBeenCalled();

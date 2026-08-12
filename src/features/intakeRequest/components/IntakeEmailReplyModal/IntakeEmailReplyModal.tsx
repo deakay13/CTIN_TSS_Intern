@@ -2,7 +2,6 @@ import * as React from "react";
 import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
 import { EMAIL_TEMPLATE_TYPES, type EmailTemplateType } from "@features/dynamicForms/models/emailTemplate";
 import { getEmailTemplateTypeLabel } from "@features/dynamicForms/components/frmUiLabels";
-
 import { Modal } from "@core/ui/Modal/Modal";
 import { ModalPrimaryButton, ModalSecondaryButton } from "@core/ui/Modal/ModalButtons";
 import DropdownField from "@core/ui/fields/DropdownField";
@@ -26,14 +25,7 @@ const TEMPLATE_OPTIONS = EMAIL_TEMPLATE_TYPES.map((type) => ({
 }));
 
 export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
-  isOpen,
-  intakeId,
-  ticketId,
-  ticketCode,
-  customerEmail = "",
-  customerName = "",
-  onClose,
-  onSuccess,
+  isOpen, intakeId, ticketId, ticketCode, customerEmail = "", customerName = "", onClose, onSuccess,
 }) => {
   const [selectedTemplate, setSelectedTemplate] = React.useState<EmailTemplateType>();
   const [receiverEmail, setReceiverEmail] = React.useState(customerEmail);
@@ -44,160 +36,78 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
   const [errorMsg, setErrorMsg] = React.useState<string>();
   const [successMsg, setSuccessMsg] = React.useState<string>();
 
-  const [isFetchingIntake, setIsFetchingIntake] = React.useState(false);
-
   React.useEffect(() => {
-    if (isOpen && intakeId) {
-      const fetchIntake = async () => {
-        setIsFetchingIntake(true);
-        try {
-          // Import dynamic to avoid top-level dependencies if needed, or just use the repository
-          const { IntakeRequestRepository } = await import("../../repositories/IntakeRequestRepository");
-          const repo = new IntakeRequestRepository();
-          const intake = await repo.getIntakeById(intakeId);
-          if (intake) {
-            setReceiverEmail(intake.senderEmail || customerEmail);
-            setReceiverName(intake.senderName || customerName);
-          }
-        } catch (error) {
-          console.error("Failed to fetch intake for email modal:", error);
-        } finally {
-          setIsFetchingIntake(false);
-        }
-      };
-      void fetchIntake();
+    if (isOpen) {
+      setReceiverEmail(customerEmail || "");
+      setReceiverName(customerName || "");
+      setSelectedTemplate(undefined);
+      setSubject("");
+      setBody("");
+      setErrorMsg(undefined);
+      setSuccessMsg(undefined);
     }
-  }, [isOpen, intakeId, customerEmail, customerName]);
+  }, [isOpen, customerEmail, customerName]);
 
-  // In a full implementation, selecting a template would fetch its text and replace variables.
-  // For now, we mock basic template population.
-  const handleTemplateChange = (val: string) => {
-    if (!val) return;
-    const type = val as EmailTemplateType;
-    setSelectedTemplate(type);
-    
-    const option = TEMPLATE_OPTIONS.find(o => o.value === val);
-    
-    // Auto-fill basic content based on template
-    const displayTicket = ticketCode || ticketId || "NEW";
-    setSubject(`[Ticket ${displayTicket}] Phản hồi yêu cầu tiếp nhận - ${option?.label || type}`);
-    setBody(`Kính gửi anh/chị ${receiverName || "Khách hàng"},\n\nChúng tôi đã tiếp nhận yêu cầu của anh/chị (Mã Ticket: ${displayTicket}).\n\nTrân trọng,\nĐội ngũ Hỗ trợ`);
+  const handleTemplateChange = (type: string | undefined) => {
+    const tmplType = type as EmailTemplateType | undefined;
+    setSelectedTemplate(tmplType);
+    if (!tmplType) return;
+    const refCode = ticketCode || (intakeId ? `INT-${intakeId}` : "");
+    setSubject(`[CTIN-TSS] Phản hồi yêu cầu hỗ trợ ${refCode ? `#${refCode}` : ""}`);
+    setBody(`Kính gửi ${receiverName || "Khách hàng"},\n\nBộ phận hỗ trợ CTIN TSS đã ghi nhận và đang tiến hành xử lý yêu cầu của Quý khách.\n\nTrân trọng,\nĐội ngũ Hỗ trợ Kỹ thuật CTIN TSS`);
   };
 
   const handleSend = async () => {
-    setErrorMsg(undefined);
-    setSuccessMsg(undefined);
-
-    if (!receiverEmail.trim() || !subject.trim() || !body.trim()) {
-      setErrorMsg("Vui lòng điền đầy đủ Email người nhận, Tiêu đề và Nội dung.");
+    if (!selectedTemplate || !receiverEmail || !subject || !body) {
+      setErrorMsg("Vui lòng điền đầy đủ thông tin email.");
       return;
     }
-
     setIsSending(true);
+    setErrorMsg(undefined);
     try {
-      const emailService = new PowerAutomateEmailService({} as any); // Context is not strictly needed for PowerAutomateEmailService in its current form
-      const success = await emailService.sendEmail({
-        receiver: { email: receiverEmail.trim(), name: receiverName.trim() || receiverEmail.trim() },
-        subject: subject.trim(),
-        emailContent: body.trim().replace(/\n/g, "<br/>"), // convert newlines to HTML breaks for PA
+      const emailService = new PowerAutomateEmailService();
+      await emailService.sendEmail({
+        receiver: { email: receiverEmail, name: receiverName || receiverEmail },
+        subject,
+        emailContent: body,
       });
-
-      if (success) {
-        setSuccessMsg("Gửi Email phản hồi thành công!");
-        
-        // Log to NotificationLogs (Integration Logs)
-        try {
-          const { default: IntakeLogRepository } = await import("../../repositories/IntakeLogRepository");
-          const logRepo = new IntakeLogRepository();
-          await logRepo.addNotificationLog({
-            status: "Success",
-            channel: "Email",
-            ticketId: ticketId,
-            intakeId: intakeId,
-            sourceModule: "Intake",
-            actionType: "ReplyEmail",
-            idempotencyKey: `Intake-ReplyEmail-${intakeId || ticketId}-${Date.now()}`,
-            entityKey: `Intake-${intakeId || ticketId}`,
-            recipientsJson: JSON.stringify({ email: receiverEmail, name: receiverName }),
-          });
-        } catch (logErr) {
-          console.error("Failed to write notification log:", logErr);
-        }
-
-        setTimeout(() => {
-          onSuccess?.();
-          onClose();
-        }, 1500);
-      } else {
-        setErrorMsg("Gửi Email thất bại. Vui lòng thử lại sau.");
-      }
-    } catch (error: any) {
-      setErrorMsg(error.message || "Lỗi hệ thống khi gửi Email.");
+      setSuccessMsg("Gửi Email phản hồi thành công!");
+      if (onSuccess) onSuccess();
+      setTimeout(() => { onClose(); }, 1200);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Gửi email thất bại.");
     } finally {
       setIsSending(false);
     }
   };
 
+  const handleCancel = async () => {
+    if (intakeId) {
+      try {
+        const { IntakeCommandRepository } = await import("../../repositories/IntakeCommandRepository");
+        const repo = new IntakeCommandRepository(undefined as any);
+        await repo.updateIntake(intakeId, { IsReply: false });
+      } catch (e) { console.error(e); }
+    }
+    onClose();
+  };
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Gửi Email Phản hồi Khách hàng"
-      size="large"
+    <Modal isOpen={isOpen} onClose={() => void handleCancel()} title="Phản hồi Email cho Khách hàng" headerIcon="Mail" size="large"
       footer={
         <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
-          <ModalSecondaryButton onClick={onClose} disabled={isSending}>
-            Huỷ bỏ
-          </ModalSecondaryButton>
-          <ModalPrimaryButton
-            onClick={() => void handleSend()}
-            disabled={isSending || !selectedTemplate || !receiverEmail}
-            loading={isSending}
-          >
-            Gửi Email
-          </ModalPrimaryButton>
+          <ModalSecondaryButton onClick={() => void handleCancel()} disabled={isSending}>Huỷ bỏ</ModalSecondaryButton>
+          <ModalPrimaryButton onClick={() => void handleSend()} disabled={isSending || !selectedTemplate || !receiverEmail} loading={isSending}>Gửi Email</ModalPrimaryButton>
         </div>
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
         {errorMsg && <InlineAlert type="error" message={errorMsg} />}
         {successMsg && <InlineAlert type="success" message={successMsg} />}
-
-        <DropdownField
-          label="Chọn Mẫu Email"
-          options={TEMPLATE_OPTIONS}
-          value={selectedTemplate}
-          onChange={handleTemplateChange}
-          placeholder="-- Chọn Mẫu --"
-          disabled={isSending}
-          required
-        />
-
-        <CustomTextField
-          label="Email Người nhận"
-          value={receiverEmail}
-          onChange={setReceiverEmail}
-          disabled={isSending}
-          required
-        />
-
-        <CustomTextField
-          label="Tiêu đề Email"
-          value={subject}
-          onChange={setSubject}
-          disabled={isSending}
-          required
-        />
-
-        <CustomTextField
-          label="Nội dung Email"
-          multiline
-          rows={8}
-          value={body}
-          onChange={setBody}
-          disabled={isSending}
-          required
-        />
+        <DropdownField label="Chọn Mẫu Email" options={TEMPLATE_OPTIONS} value={selectedTemplate} onChange={handleTemplateChange} placeholder="-- Chọn Mẫu --" disabled={isSending} required />
+        <CustomTextField label="Email Người nhận" value={receiverEmail} onChange={setReceiverEmail} disabled={isSending} required />
+        <CustomTextField label="Tiêu đề Email" value={subject} onChange={setSubject} disabled={isSending} required />
+        <CustomTextField label="Nội dung Email" multiline rows={8} value={body} onChange={setBody} disabled={isSending} required />
       </div>
     </Modal>
   );

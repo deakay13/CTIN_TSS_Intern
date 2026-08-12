@@ -6,7 +6,7 @@ import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "../components/FeatureDropdownFieldWithSearch";
 import DateField from "@core/ui/DateField/DateField";
-
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { IAssetRmaCase, IAssetRmaEvent, AssetRmaStatus } from "../../assets";
 import { RmaCasePanel } from "../../assets";
@@ -128,6 +128,8 @@ const ReadOnlyAssets: React.FC<{
       return matchSearch && matchStatus && matchStartDate && matchEndDate;
     });
   }, [assets, searchTerm, selectedStatus, startDate, endDate]);
+
+  const pagination = usePagination<IAsset>(filteredAssets, 10);
 
   // Exact column titles & 12 fields mapping matching TSS_Devices
   const columns: Column<IAsset>[] = [
@@ -420,10 +422,19 @@ const ReadOnlyAssets: React.FC<{
         )}
 
         <DataTable
-          items={filteredAssets}
+          items={pagination.paginatedItems}
           columns={columns}
           emptyTitle="Không tìm thấy thiết bị nào"
           emptyDescription="Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."
+        />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={filteredAssets.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="thiết bị"
         />
       </div>
 

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { AccessDenied } from '@core/ui/AccessDenied';
 import {
   MdmAccessService,
   createDeniedMdmAccessSnapshot,
@@ -68,3 +69,19 @@ export const MdmAccessProvider: React.FC<IMdmAccessProviderProps> = ({
 };
 
 export const useMdmAccess = (): IMdmAccessContextValue => React.useContext(MdmAccessContext);
+
+import { MdmPermissionActionCode } from '../constants';
+
+export const MdmRouteGuard: React.FC<{ children: React.ReactNode; actionCode?: MdmPermissionActionCode }> = ({ children, actionCode = 'mdm.read' as MdmPermissionActionCode }) => {
+  const { isLoading, error, access } = useMdmAccess();
+
+  if (isLoading) {
+    return <div style={{ padding: '2rem', textAlign: 'center' }}>Đang kiểm tra quyền truy cập...</div>;
+  }
+
+  if (error || !access.hasAnyAccess || !access.can(actionCode)) {
+    return <AccessDenied message={error || "Bạn không có quyền truy cập danh mục Quản lý Master Data (MDM). Vui lòng liên hệ quản trị viên để được cấp quyền."} />;
+  }
+
+  return <>{children}</>;
+};

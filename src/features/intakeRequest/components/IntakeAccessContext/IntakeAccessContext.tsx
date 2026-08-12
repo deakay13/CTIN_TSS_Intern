@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { AccessDenied } from '@core/ui/AccessDenied';
 import {
   IntakeAccessService,
   createDeniedIntakeAccessSnapshot,
@@ -77,7 +78,7 @@ export const IntakeRouteGuard: React.FC<{ children: React.ReactNode }> = ({ chil
   }
   
   if (error || !access.hasAnyAccess || !access.can('intake.read')) {
-    return <div style={{ padding: '2rem', textAlign: 'center', color: 'red' }}>Bạn không có quyền truy cập chức năng này.</div>;
+    return <AccessDenied message={error || "Bạn không có quyền truy cập chức năng Tiếp nhận Yêu cầu (Intake). Vui lòng liên hệ quản trị viên để được cấp quyền."} />;
   }
   
   return <>{children}</>;

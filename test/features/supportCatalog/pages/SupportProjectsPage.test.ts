@@ -8,7 +8,10 @@ import type { ISupportCatalogManagement } from "@features/supportCatalog/models/
 const catalog: jest.Mocked<ISupportCatalogManagement> = {
   listProjects: jest.fn().mockResolvedValue([]),
   saveProject: jest.fn().mockImplementation(async (draft) => ({ ...draft, id: 100 })),
-  listAssets: jest.fn(), saveAsset: jest.fn(), listCategories: jest.fn(), saveCategory: jest.fn(),
+  listAssets: jest.fn().mockResolvedValue([]),
+  saveAsset: jest.fn().mockResolvedValue({}),
+  listCategories: jest.fn().mockResolvedValue([]),
+  saveCategory: jest.fn().mockResolvedValue({}),
 };
 
 describe("SupportProjectsPage", () => {

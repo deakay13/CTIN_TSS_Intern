@@ -18,10 +18,12 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       SourceType: payload.source,
       SenderName: payload.senderName.trim(),
       SenderEmail: senderEmail,
+      SenderPhone: payload.senderPhone?.trim() || "",
       Subject: payload.subject.trim(),
       BodyOriginal: payload.content.trim(),
       ReceivedAt: new Date().toISOString(),
       Status: "New",
+      IsReply: false,
     };
     
     if (payload.suggestedCustomerId) {

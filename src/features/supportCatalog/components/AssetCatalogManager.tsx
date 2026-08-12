@@ -2,7 +2,7 @@ import * as React from "react";
 import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
-import { PaginationControls } from "@core/ui/pagination";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { type ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
@@ -65,6 +65,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   });
 
   const listVM = useAssetList(catalog, vm, projects, categories);
+  const pagination = usePagination<IAsset>(listVM.filteredAssets, 10);
   const rmaVM = useRmaReplacement(catalog, vm, addToast);
 
   const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
@@ -102,7 +103,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ THIẾT BỊ</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
@@ -121,7 +122,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
         </div>
       </div>
 
-      <div style={{ background: "#fff", padding: "20px", borderRadius: "8px", border: "1px solid #e1dfdd", width: "100%", marginTop: "16px" }}>
+      <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
           {hasManageRole && (
@@ -144,7 +145,16 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
         />
 
-        <AssetTable assets={listVM.filteredAssets} projectMap={listVM.projectMap} projectNameMap={listVM.projectNameMap} dynamicVendorOptions={dynamicVendorOptions} hasManageRole={hasManageRole} onEdit={handleEdit} onRma={rmaVM.openRmaModal} />
+        <AssetTable assets={pagination.paginatedItems} projectMap={listVM.projectMap} projectNameMap={listVM.projectNameMap} dynamicVendorOptions={dynamicVendorOptions} hasManageRole={hasManageRole} onEdit={handleEdit} onRma={rmaVM.openRmaModal} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredAssets.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="thiết bị"
+        />
       </div>
 
       <AssetFormModal

@@ -1,7 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: "ts-jest",
-  testEnvironment: "jsdom",
+  testEnvironment: "node",
   setupFiles: ["<rootDir>/test/setupJest.js"],
   roots: ["<rootDir>/test"],
   testMatch: ["**/*.test.{ts,tsx}"],

@@ -132,10 +132,10 @@ export interface IQuickIntakePayload {
 
 export interface IIntakeConvertPayload {
   intakeId: number;
-  category: string;
-  assignee: string;
-  priority: TicketSeverity;
-  slaHours: number;
+  category?: string;
+  assignee?: string;
+  priority?: TicketSeverity;
+  slaHours?: number;
   note?: string;
   confirmedTicketId?: number;
 }
