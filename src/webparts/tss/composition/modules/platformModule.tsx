@@ -49,7 +49,7 @@ export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ con
   );
   if (!access && !error) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập báo cáo..." />;
   if (error || !access?.can(REPORT_PERMISSION_ACTION_CODES.view)) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập báo cáo." />;
+    return <PageState kind="error" message="Bạn không có quyền truy cập." />;
   }
   if (!reporting) return <PageState kind="loading" message="Đang chuẩn bị báo cáo..." />;
   return (

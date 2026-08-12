@@ -41,7 +41,8 @@ const SidebarMenuItem: React.FC<{
   isActive: boolean;
   onClick: () => void;
   collapsed: boolean;
-}> = ({ item, isActive, onClick, collapsed }) => {
+  index: number;
+}> = ({ item, isActive, onClick, collapsed, index }) => {
   const buttonContent = (
     <button
       type="button"
@@ -58,10 +59,12 @@ const SidebarMenuItem: React.FC<{
     </button>
   );
 
+  const animationStyle = { animationDelay: `${index * 0.05}s` };
+
   // Only show tooltip when collapsed
   if (collapsed) {
     return (
-      <li className={styles.sidebarItem}>
+      <li className={`${styles.sidebarItem} ${styles.animateFadeIn}`} style={animationStyle}>
         <SidebarTooltip content={item.title} position="right">
           {buttonContent}
         </SidebarTooltip>
@@ -69,7 +72,7 @@ const SidebarMenuItem: React.FC<{
     );
   }
 
-  return <li className={styles.sidebarItem}>{buttonContent}</li>;
+  return <li className={`${styles.sidebarItem} ${styles.animateFadeIn}`} style={animationStyle}>{buttonContent}</li>;
 };
 
 // Expandable menu item with children
@@ -79,7 +82,8 @@ const SidebarExpandableMenuItem: React.FC<{
   collapsed: boolean;
   onNavigate: (path: string) => void;
   currentPath: string;
-}> = ({ item, isActive, collapsed, onNavigate, currentPath }) => {
+  index: number;
+}> = ({ item, isActive, collapsed, onNavigate, currentPath, index }) => {
   const [expanded, setExpanded] = React.useState(isActive);
 
   React.useEffect(() => {
@@ -150,6 +154,8 @@ const SidebarExpandableMenuItem: React.FC<{
     </button>
   );
 
+  const animationStyle = { animationDelay: `${index * 0.05}s` };
+
   // When collapsed, show tooltip with submenu options
   if (collapsed) {
     const tooltipContent = (
@@ -169,7 +175,7 @@ const SidebarExpandableMenuItem: React.FC<{
     );
 
     return (
-      <li className={styles.sidebarItem}>
+      <li className={`${styles.sidebarItem} ${styles.animateFadeIn}`} style={animationStyle}>
         <SidebarTooltip content={tooltipContent} position="right">
           {buttonContent}
         </SidebarTooltip>
@@ -178,7 +184,7 @@ const SidebarExpandableMenuItem: React.FC<{
   }
 
   return (
-    <li className={`${styles.sidebarItem} ${styles.expandableItem}`}>
+    <li className={`${styles.sidebarItem} ${styles.expandableItem} ${styles.animateFadeIn}`} style={animationStyle}>
       {buttonContent}
       {item.children && (
         <ul
@@ -272,7 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <nav className={styles.sidebarNav} aria-label="Menu chính">
         <ul className={styles.sidebarList}>
-          {visibleItems.map((item) =>
+          {visibleItems.map((item, index) =>
             item.children ? (
               <SidebarExpandableMenuItem
                 key={item.id}
@@ -281,6 +287,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 collapsed={collapsed}
                 onNavigate={handleNavigate}
                 currentPath={location.pathname}
+                index={index}
               />
             ) : (
               <SidebarMenuItem
@@ -289,6 +296,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 isActive={isItemActive(item)}
                 onClick={() => handleItemClick(item)}
                 collapsed={collapsed}
+                index={index}
               />
             ),
           )}
