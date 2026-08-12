@@ -57,6 +57,7 @@ const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   dismissMutationError: jest.fn(),
   findings: [] as readonly IFrmFinding[],
   isLoading: false,
+  isDirty: false,
   isPersisted: true,
   isSaving: false,
   loadError: undefined as string | undefined,
@@ -104,7 +105,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     jest.clearAllMocks();
   });
 
-  it("does not open confirmation dialog when preview has blocking findings", async () => {
+  it("opens confirmation without requiring a Ticket preview", async () => {
     const blockingPreview: IEmailTemplatePreview = {
       subject: "Đóng {{TicketNumber}}",
       body: "Thiếu thông tin",
@@ -127,9 +128,9 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       publishButton.props.onClick();
     });
 
-    expect(viewModel.previewSelected).toHaveBeenCalledTimes(1);
+    expect(viewModel.previewSelected).not.toHaveBeenCalled();
     const dialogComponent = renderer.root.findByType(PublishConfirmationDialog);
-    expect(dialogComponent.props.hidden).toBe(true);
+    expect(dialogComponent.props.hidden).toBe(false);
 
     renderer.unmount();
   });
@@ -151,7 +152,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
       publishButton.props.onClick();
     });
 
-    expect(viewModel.previewSelected).toHaveBeenCalledTimes(1);
+    expect(viewModel.previewSelected).not.toHaveBeenCalled();
     const dialogComponent = renderer.root.findByType(PublishConfirmationDialog);
     expect(dialogComponent.props.hidden).toBe(false);
     expect(dialogComponent.props.templateLabel).toBe("Thông báo đóng yêu cầu");

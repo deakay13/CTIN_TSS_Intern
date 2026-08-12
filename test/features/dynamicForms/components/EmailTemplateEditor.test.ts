@@ -33,13 +33,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu TSS-001" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -53,7 +50,7 @@ describe("EmailTemplateEditor", () => {
     expect(output).toContain("Loại mẫu email");
     expect(output).toContain("Độ ưu tiên");
     expect(output).toContain("Trạng thái");
-    expect(output).toContain("Dữ liệu xem trước");
+    expect(output).not.toContain("Ticket mẫu TSS-001");
     expect(output).toContain("PRJ-001");
     const templateDropdown = renderer.root.findAllByType(Dropdown)
       .find((dropdown) => dropdown.props.label === "Tìm hoặc chọn mẫu email");
@@ -61,12 +58,9 @@ describe("EmailTemplateEditor", () => {
       .toContain("Thông báo đóng dự án");
     expect(templateDropdown?.props.options[0].text)
       .not.toContain("v1");
-    const previewSampleDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Dữ liệu xem trước");
-    expect(previewSampleDropdown?.props.options).toContainEqual({
-      key: "standard",
-      text: "Ticket mẫu TSS-001",
-    });
+    expect(renderer.root.findAllByType(Dropdown)
+      .find((dropdown) => dropdown.props.label === "Dữ liệu xem trước"))
+      .toBeUndefined();
 
     const toggleButton = renderer.root.findAll((node) =>
       node.props.text === `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})` &&
@@ -91,13 +85,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [selected],
       selected,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange,
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -128,13 +119,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [{ ...TEMPLATE, status: "Published" }],
       selected: { ...TEMPLATE, status: "Published" },
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -159,13 +147,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft,
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -202,13 +187,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft,
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -228,14 +210,11 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [{ ...TEMPLATE, status: "Published" }],
       selected: { ...TEMPLATE, status: "Published" },
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       canArchive: true,
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive,
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -255,14 +234,11 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [{ ...TEMPLATE, status: "Published" }],
       selected: { ...TEMPLATE, status: "Published" },
-      previewSamples: [{ key: "standard", text: "Ticket máº«u" }],
-      selectedPreviewSampleKey: "standard",
       canArchive: false,
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -278,13 +254,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -307,14 +280,11 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       canPublish: false,
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -327,6 +297,50 @@ describe("EmailTemplateEditor", () => {
     renderer.unmount();
   });
 
+  it("allows publish without preview and disables Save until the Draft changes", () => {
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      canPreview: false,
+      canPublish: true,
+      isDirty: false,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const saveButton = renderer.root.findAll((node) =>
+      node.props.text === "Lưu bản nháp")[0];
+    const publishButton = renderer.root.findAll((node) =>
+      node.props.text === "Phát hành")[0];
+    expect(saveButton.props.disabled).toBe(true);
+    expect(publishButton.props.disabled).toBe(false);
+
+    renderer.update(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      canPreview: false,
+      canPublish: true,
+      isDirty: true,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+    expect(renderer.root.findAll((node) =>
+      node.props.text === "Lưu bản nháp")[0].props.disabled).toBe(false);
+    renderer.unmount();
+  });
+
   it("shows validation next to the affected Email fields", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
@@ -335,13 +349,10 @@ describe("EmailTemplateEditor", () => {
         { code: "SUBJECT", severity: "blocking", message: "Nhập tiêu đề email.", fieldCode: "Subject" },
         { code: "BODY", severity: "blocking", message: "Nhập nội dung email.", fieldCode: "Body" },
       ],
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -365,14 +376,11 @@ describe("EmailTemplateEditor", () => {
         fieldCode: "ScopeValueKey",
         message: "Giá trị phạm vi không tồn tại hoặc không còn hoạt động.",
       }],
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       canPublish: true,
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange: jest.fn(),
       onSave: jest.fn(),
       onPreview: jest.fn(),
@@ -393,13 +401,10 @@ describe("EmailTemplateEditor", () => {
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
-      previewSamples: [{ key: "standard", text: "Ticket mẫu" }],
-      selectedPreviewSampleKey: "standard",
       onTemplates: jest.fn(),
       onSelect: jest.fn(),
       onStartDraft: jest.fn(),
       onArchive: jest.fn(),
-      onPreviewSampleChange: jest.fn(),
       onChange,
       onSave: jest.fn(),
       onPreview: jest.fn(),

@@ -53,6 +53,26 @@ describe("useFrmPageModule", () => {
     expect(pages.frmTemplatePreview.type).toBe(TemplatePreviewRoutePage);
   });
 
+  it("does not expose a mock Ticket query to FRM preview", () => {
+    const mockRuntime = {
+      ...runtime,
+      frm: { ...runtime.frm, mode: "mock" },
+      platform: {
+        ticketUiRuntime: {
+          queryService: {},
+          actor: {},
+        },
+      },
+    } as unknown as TssRuntime;
+
+    const pages = useFrmPageModule(mockRuntime).pages as Record<
+      string,
+      React.ReactElement
+    >;
+    expect(pages.frmEmailTemplates.props.ticketSamples).toBeUndefined();
+    expect(pages.frmTemplatePreview.props.ticketSamples).toBeUndefined();
+  });
+
   it("exposes only the FRM catalog in global navigation", () => {
     expect(FRM_ROUTE_DEFINITIONS.filter((route) => route.navigable).map((route) => route.key))
       .toEqual(["frmTemplates"]);

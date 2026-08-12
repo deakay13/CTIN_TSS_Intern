@@ -23,6 +23,22 @@ export interface IUseEmailTemplateVMOptions {
   sampleValues: EmailVariableValues;
 }
 
+const getEditableTemplateSignature = (
+  template?: IEmailTemplate,
+): string | undefined => template
+  ? JSON.stringify({
+    id: template.id,
+    name: template.name,
+    templateType: template.templateType,
+    status: template.status,
+    scopeType: template.scope.type,
+    scopeValueKey: template.scope.valueKey || "",
+    priority: template.priority,
+    subject: template.subject,
+    body: template.body,
+  })
+  : undefined;
+
 export const useEmailTemplateVM = ({
   service,
   previewService,
@@ -31,6 +47,8 @@ export const useEmailTemplateVM = ({
   const [templates, setTemplates] =
     React.useState<readonly IEmailTemplate[]>([]);
   const [selected, setSelected] = React.useState<IEmailTemplate>();
+  const [savedSignature, setSavedSignature] = React.useState<string>();
+  const selectedRef = React.useRef<IEmailTemplate>();
   const [preview, setPreview] = React.useState<IEmailTemplatePreview>();
   const [findings, setFindings] = React.useState<readonly IFrmFinding[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -42,19 +60,23 @@ export const useEmailTemplateVM = ({
     showMessage: showMutationError,
   } = useTransientFrmMessage();
 
+  React.useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
+
   const reload = React.useCallback(async (): Promise<void> => {
     setIsLoading(true);
     setLoadError(undefined);
     try {
       const loaded = await service.list();
       setTemplates(loaded);
-      setSelected((current) =>
-        current
-          ? loaded.find((item) =>
-            getEmailTemplateKey(item) ===
-              getEmailTemplateKey(current))
-          : loaded[0],
-      );
+      const current = selectedRef.current;
+      const nextSelected = current
+        ? loaded.find((item) =>
+          getEmailTemplateKey(item) === getEmailTemplateKey(current))
+        : loaded[0];
+      setSelected(nextSelected);
+      setSavedSignature(getEditableTemplateSignature(nextSelected));
       setFindings([]);
     } catch (reason) {
       setLoadError(presentFrmError(
@@ -128,6 +150,7 @@ export const useEmailTemplateVM = ({
       const saved = await mutation();
       setTemplates(await service.list());
       setSelected(saved);
+      setSavedSignature(getEditableTemplateSignature(saved));
       setPreview(undefined);
       setFindings([]);
       return saved;
@@ -163,8 +186,10 @@ export const useEmailTemplateVM = ({
       getEmailTemplateKey(template) === requestedKey);
     if (existing) {
       setSelected(existing);
+      setSavedSignature(getEditableTemplateSignature(existing));
       return;
     }
+    setSavedSignature(undefined);
     setSelected({
       name: name.trim(),
       templateType,
@@ -204,6 +229,20 @@ export const useEmailTemplateVM = ({
     [selected, service],
   );
 
+  const isDirty = React.useMemo(
+    () => selected?.status === "Draft" &&
+      getEditableTemplateSignature(selected) !== savedSignature,
+    [savedSignature, selected],
+  );
+
+  const selectTemplate = React.useCallback((template: IEmailTemplate): void => {
+    setSelected(template);
+    setSavedSignature(getEditableTemplateSignature(template));
+    setPreview(undefined);
+    setFindings([]);
+    dismissMutationError();
+  }, [dismissMutationError]);
+
   const archive = React.useCallback(async (): Promise<void> => {
     if (selected) {
       await runMutation(() => service.archive(getEmailTemplateIdentity(selected)));
@@ -219,6 +258,7 @@ export const useEmailTemplateVM = ({
     dismissMutationError,
     findings,
     isLoading,
+    isDirty,
     isPersisted,
     isSaving,
     loadError,
@@ -229,7 +269,7 @@ export const useEmailTemplateVM = ({
     reload,
     save,
     selected,
-    setSelected,
+    setSelected: selectTemplate,
     startDraft,
     templates,
     updateSelected,
