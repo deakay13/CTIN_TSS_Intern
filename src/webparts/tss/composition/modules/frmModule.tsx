@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
+import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import SharePointFrmTicketSampleQueryAdapter from "@features/supportRuntime/modules/SharePointFrmTicketSampleQueryAdapter";
@@ -21,7 +22,8 @@ export const useFrmPageModule = (
   context: WebPartContext = {} as WebPartContext,
 ): ITssPageModule<FrmRouteKey> => {
   const ticketUiRuntime = runtime.platform?.ticketUiRuntime;
-  const ticketSamples = ticketUiRuntime
+  const usesLiveTicketData = String(ENV_TSS_DATA_SOURCE).trim().toLowerCase() === "sharepoint";
+  const ticketSamples = usesLiveTicketData && ticketUiRuntime
     ? new SharePointFrmTicketSampleQueryAdapter(
       ticketUiRuntime.queryService,
       ticketUiRuntime.actor,

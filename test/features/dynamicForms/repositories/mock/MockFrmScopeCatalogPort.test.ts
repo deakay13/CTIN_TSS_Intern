@@ -1,4 +1,5 @@
 import MockFrmScopeCatalogPort from "@features/dynamicForms/repositories/mock/MockFrmScopeCatalogPort";
+import type { IFrmScopeCatalogPort } from "@features/dynamicForms";
 
 describe("MockFrmScopeCatalogPort", () => {
   let scopePort: MockFrmScopeCatalogPort;
@@ -27,5 +28,9 @@ describe("MockFrmScopeCatalogPort", () => {
     expect(await scopePort.isActiveScopeKey("Customer", "RANDOM-CUSTOMER")).toBe(false);
     expect(await scopePort.isActiveScopeKey("Severity", "MAJOR")).toBe(false);
     expect(await scopePort.isActiveScopeKey("Project", "")).toBe(false);
+  });
+
+  it("does not expose hard-coded preview tickets", () => {
+    expect((scopePort as IFrmScopeCatalogPort).listSampleTickets).toBeUndefined();
   });
 });
