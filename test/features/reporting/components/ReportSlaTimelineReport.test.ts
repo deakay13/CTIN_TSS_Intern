@@ -34,7 +34,7 @@ it.each(["tablet", "desktop"] as const)("renders every SLA timeline metric in %s
   const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row] } }));
   const details = renderer.root.findByType(DetailsList);
   expect(details.props.ariaLabelForGrid).toBe("Chỉ số diễn biến SLA");
-  expect(details.props.columns.map((column: { name: string }) => column.name)).toEqual(expect.arrayContaining(["Ngày", "Mức độ", "Bản chụp SLA", "SLA đủ điều kiện", "Cảnh báo", "Vi phạm", "Tạm dừng", "Tiếp tục", "Chuyển cấp"]));
+  expect(details.props.columns.map((column: { name: string }) => column.name)).toEqual(expect.arrayContaining(["Ngày", "Mức độ", "Mã SLA", "SLA đủ điều kiện", "Cảnh báo", "Vi phạm", "Tạm dừng", "Tiếp tục", "Chuyển cấp"]));
 });
 
 it("wires export and retry actions", () => {

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AccessDenied } from '@core/ui/AccessDenied';
+import { PageState } from '@core/ui/page/PageState';
 import {
   IntakeAccessService,
   createDeniedIntakeAccessSnapshot,
@@ -71,14 +72,28 @@ export const IntakeAccessProvider: React.FC<IIntakeAccessProviderProps> = ({
 export const useIntakeAccess = (): IIntakeAccessContextValue => React.useContext(IntakeAccessContext);
 
 export const IntakeRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isLoading, error, access } = useIntakeAccess();
+  const { isLoading, error, access, reload } = useIntakeAccess();
   
   if (isLoading) {
-    return <div style={{ padding: '2rem', textAlign: 'center' }}>Đang kiểm tra quyền truy cập...</div>;
+    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập Intake..." />;
   }
-  
-  if (error || !access.hasAnyAccess || !access.can('intake.read')) {
-    return <AccessDenied message={error || "Bạn không có quyền truy cập chức năng Tiếp nhận Yêu cầu (Intake). Vui lòng liên hệ quản trị viên để được cấp quyền."} />;
+  if (error) {
+    return (
+      <PageState
+        kind="error"
+        message={error}
+        action={{ label: "Thử lại", onClick: reload }}
+      />
+    );
+  }
+
+  if (!access.hasAnyAccess || !access.can('intake.read')) {
+    return (
+      <AccessDenied
+        resourceCode="INTAKE"
+        message="Bạn không có quyền truy cập chức năng này."
+      />
+    );
   }
   
   return <>{children}</>;
