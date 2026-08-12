@@ -43,7 +43,7 @@ describe("SlaWarningPolicyRepository", () => {
       thresholdPercent: 90,
       action: "EscalateL3",
       recipientPermissionSets: [{ id: 3, code: "ADM_TEAM_LEAD", title: "Trưởng nhóm" }],
-      notificationChannels: ["Email", "Teams"],
+      notificationChannels: ["Email"],
       isActive: true,
       warningKey: "",
     };
@@ -59,7 +59,7 @@ describe("SlaWarningPolicyRepository", () => {
       ThresholdMinutes: null,
       ActionType: "EscalateL3",
       RecipientPermissionSetsId: { results: [3] },
-      NotificationChannels: { results: ["Email", "Teams"] },
+      NotificationChannels: { results: ["Email"] },
       IsActive: true,
       WarningKey: "12:Resolution:Percent:90:EscalateL3",
     });

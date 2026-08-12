@@ -7,7 +7,7 @@ import type { ITicketStoredFormResponse, TicketDynamicFormValue } from "../../co
 import styles from "./TicketTimeline.module.scss";
 
 const EVENT_LABELS: Readonly<Record<string, string>> = {
-  Created: "Đã tạo phiếu",
+  Created: "Đã khởi tạo",
   Triaged: "Đã phân loại",
   Assigned: "Đã phân công",
   StatusChanged: "Đã đổi trạng thái",
@@ -15,6 +15,14 @@ const EVENT_LABELS: Readonly<Record<string, string>> = {
   Resolved: "Đã hoàn tất xử lý",
   Closed: "Đã đóng phiếu",
   Cancelled: "Đã hủy phiếu",
+};
+
+const eventLabel = (event: ITicketEvent): string => {
+  const content = event.changes.content;
+  if (event.type === "StatusChanged" && typeof content === "string" && /^Created by\s+/i.test(content)) {
+    return EVENT_LABELS.Created;
+  }
+  return EVENT_LABELS[event.type] || event.type;
 };
 
 const CHANGE_LABELS: Readonly<Record<string, string>> = {
@@ -67,7 +75,7 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
         {events.map((event, index) => (
           <li key={`${event.ticketId}-${event.type}-${event.occurredAt.toISOString()}-${index}`}>
             <span className={styles.dot}><Icon aria-hidden="true" iconName="CircleFill" /></span>
-            <div><strong>{EVENT_LABELS[event.type] || event.type}</strong><span>{event.actor.displayName}</span>{eventDetail(event) && <p>{eventDetail(event)}</p>}<time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time></div>
+            <div><strong>{eventLabel(event)}</strong><span>{event.actor.displayName}</span>{eventDetail(event) && <p>{eventDetail(event)}</p>}<time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time></div>
           </li>
         ))}
       </ol>

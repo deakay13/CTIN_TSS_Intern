@@ -6,7 +6,11 @@ import DataTable, {
   type Column,
 } from "@core/ui/table/DataTable";
 
-import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
+import type {
+  BusinessWeekday,
+  IBusinessCalendar,
+  IBusinessCalendarHoliday,
+} from "../../models/IBusinessCalendar";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
@@ -16,6 +20,55 @@ import styles from "../../pages/SlaManagementPage.module.scss";
 
 const calendarStatus = (calendar: IBusinessCalendar): string =>
   calendar.status || (calendar.isActive ? "Published" : "Draft");
+
+const WEEKDAY_LABELS: Readonly<Record<BusinessWeekday, string>> = {
+  Monday: "Thứ Hai",
+  Tuesday: "Thứ Ba",
+  Wednesday: "Thứ Tư",
+  Thursday: "Thứ Năm",
+  Friday: "Thứ Sáu",
+  Saturday: "Thứ Bảy",
+  Sunday: "Chủ Nhật",
+};
+
+const minuteToTime = (minute: number): string =>
+  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+
+const workingPeriodLines = (calendar: IBusinessCalendar): string[] => {
+  const byWeekday = new Map<BusinessWeekday, string[]>();
+  calendar.workingPeriods
+    .slice()
+    .sort((left, right) => left.startMinuteOfDay - right.startMinuteOfDay)
+    .forEach((period) => {
+      const ranges = byWeekday.get(period.weekday) || [];
+      ranges.push(`${minuteToTime(period.startMinuteOfDay)}–${minuteToTime(period.endMinuteOfDay)}`);
+      byWeekday.set(period.weekday, ranges);
+    });
+  return Object.keys(WEEKDAY_LABELS).reduce<string[]>((lines, weekday) => {
+    const ranges = byWeekday.get(weekday as BusinessWeekday);
+    if (ranges?.length) lines.push(`${WEEKDAY_LABELS[weekday as BusinessWeekday]}: ${ranges.join(", ")}`);
+    return lines;
+  }, []);
+};
+
+const formatCalendarDate = (value: string): string => {
+  const datePart = value.slice(0, 10);
+  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+};
+
+const exceptionDayLines = (days: readonly IBusinessCalendarHoliday[]): string[] =>
+  days
+    .slice()
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .map((day) => `${formatCalendarDate(day.date)}${day.name ? ` — ${day.name}` : ""}`);
+
+const renderLines = (lines: readonly string[], emptyText: string): React.ReactNode =>
+  lines.length ? (
+    <div className={styles.cellStack}>
+      {lines.map((line, index) => <span key={`${line}-${index}`}>{line}</span>)}
+    </div>
+  ) : <span>{emptyText}</span>;
 
 export const SlaCalendarsSection: React.FC<{
   vm: SlaAdministrationVM;
@@ -29,7 +82,14 @@ export const SlaCalendarsSection: React.FC<{
     const query = searchText.trim().toLowerCase();
     return vm.calendars.filter((calendar) => {
       const matchesStatus = selectedStatus === "all" || calendarStatus(calendar) === selectedStatus;
-      const haystack = [calendar.code, calendar.name, calendar.timeZone].join(" ").toLowerCase();
+      const haystack = [
+        calendar.code,
+        calendar.name,
+        calendar.timeZone,
+        workingPeriodLines(calendar).join(" "),
+        exceptionDayLines(calendar.holidays).join(" "),
+        exceptionDayLines(calendar.specialWorkdays || []).join(" "),
+      ].join(" ").toLowerCase();
       return matchesStatus && (!query || haystack.indexOf(query) >= 0);
     });
   }, [searchText, selectedStatus, vm.calendars]);
@@ -57,20 +117,32 @@ export const SlaCalendarsSection: React.FC<{
     {
       id: "periods",
       title: "Khung giờ tính SLA",
-      width: "130px",
-      render: (calendar) => `${calendar.workingPeriods.length} khung giờ`,
+      width: "260px",
+      wrapText: true,
+      render: (calendar) => renderLines(
+        workingPeriodLines(calendar),
+        "Chưa cấu hình",
+      ),
     },
     {
       id: "holidays",
       title: "Ngày nghỉ",
-      width: "100px",
-      render: (calendar) => calendar.holidays.length,
+      width: "220px",
+      wrapText: true,
+      render: (calendar) => renderLines(
+        exceptionDayLines(calendar.holidays),
+        "Không có",
+      ),
     },
     {
       id: "specialWorkdays",
       title: "Ngày làm bù",
-      width: "110px",
-      render: (calendar) => (calendar.specialWorkdays || []).length,
+      width: "220px",
+      wrapText: true,
+      render: (calendar) => renderLines(
+        exceptionDayLines(calendar.specialWorkdays || []),
+        "Không có",
+      ),
     },
     {
       id: "status",

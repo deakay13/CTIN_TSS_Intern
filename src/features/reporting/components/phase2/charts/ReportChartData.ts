@@ -45,12 +45,14 @@ export const buildSlaTimelineGroups = (
     const severityKey = groupRows[0].severityKey;
     const slaDefinitionKey = groupRows[0].slaDefinitionKey;
     
-    // Critical -> Nghiêm trọng
-    const severityLabel = severityKey === "Critical" || severityKey.includes("Critical") 
-      ? "Nghiêm trọng" 
-      : severityKey;
+    let severityLabel = severityKey;
+    const normalized = severityKey.toLowerCase();
+    if (normalized.includes("critical")) severityLabel = "Nghiêm trọng";
+    else if (normalized.includes("high")) severityLabel = "Cao";
+    else if (normalized.includes("medium")) severityLabel = "Trung bình";
+    else if (normalized.includes("low")) severityLabel = "Thấp";
       
-    const label = `${severityLabel} · ${slaDefinitionKey}`;
+    const label = `${severityLabel} · ${slaDefinitionKey.split("@")[0]}`;
 
     return {
       key,

@@ -235,7 +235,13 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         throw new Error("REPORT_DETAIL_SOURCE_INVALID");
       }
       const definition = definitionsById.get(ticketSla.slaDefinitionId);
-      if (!definition) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+      if (!definition) {
+        throw new Error(
+          `REPORT_SLA_TIMELINE_SLA_DEFINITION_NOT_FOUND: ticketId=${ticketId}; ` +
+            `ticketSlaId=${ticketSla.ticketSlaId}; ` +
+            `slaDefinitionId=${ticketSla.slaDefinitionId}`,
+        );
+      }
       const revisionLabel = ticketSla.policyRevisionLabel ||
         definition.currentRevisionLabel;
       return {
