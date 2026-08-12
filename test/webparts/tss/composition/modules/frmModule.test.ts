@@ -10,6 +10,7 @@ import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import { combineTssPageModules } from "../../../../../src/webparts/tss/composition/combineTssPageModules";
 import { useFrmPageModule } from "../../../../../src/webparts/tss/composition/modules/frmModule";
 import { FRM_APP_ROUTES } from "../../../../../src/webparts/tss/routing/routes";
+import { FRM_ROUTE_DEFINITIONS } from "@features/dynamicForms/routes/frmRouteDefinitions";
 
 const service = {};
 const runtime = {
@@ -50,5 +51,10 @@ describe("useFrmPageModule", () => {
       .toBe(FormTemplateDesignerRoutePage);
     expect(pages.frmEmailTemplates.type).toBe(EmailTemplatePage);
     expect(pages.frmTemplatePreview.type).toBe(TemplatePreviewRoutePage);
+  });
+
+  it("exposes only the FRM catalog in global navigation", () => {
+    expect(FRM_ROUTE_DEFINITIONS.filter((route) => route.navigable).map((route) => route.key))
+      .toEqual(["frmTemplates"]);
   });
 });

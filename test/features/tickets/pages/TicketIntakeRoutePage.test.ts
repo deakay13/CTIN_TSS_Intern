@@ -19,7 +19,10 @@ jest.mock("@core/ui/buttons", () => {
   const ReactRenderer = require("react");
   return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
 });
-jest.mock("@core/ui/fields", () => ({ DropdownField: (): any => null }));
+jest.mock("@core/ui/fields", () => ({
+  DropdownField: (): any => null,
+  ConfirmDialog: (): any => null,
+}));
 jest.mock("@core/ui/InlineAlert", () => {
   const ReactRenderer = require("react");
   return {
@@ -101,6 +104,14 @@ describe("TicketIntakeRoutePage", () => {
     navigate.mockReset();
     locationSearch = "";
     window.localStorage.clear();
+  });
+
+  it("returns to the Ticket list after the in-app cancel flow is confirmed", async () => {
+    const renderer = await renderRoute({});
+
+    renderer.root.findByType(TicketCreatePage).props.onCancel();
+
+    expect(navigate).toHaveBeenCalledWith("/tickets");
   });
 
   it("prefills request fields from the narrow intake loader boundary", async () => {
@@ -192,7 +203,7 @@ describe("TicketIntakeRoutePage", () => {
 
     expect(createTicket).toHaveBeenCalledTimes(1);
     expect(onIntakeConverted).toHaveBeenCalledTimes(2);
-    expect(navigate).toHaveBeenCalledWith("/tickets/8");
+    expect(navigate).toHaveBeenCalledWith("/tickets/8?autoReplyFromIntake=123");
     expect(window.localStorage.length).toBe(0);
   });
 

@@ -8,6 +8,7 @@ import {
   TICKET_PERMISSION_ACTION_CODE_LIST,
   type TicketPermissionActionCode,
 } from "@features/tickets/contracts/TicketAuthorization";
+import { toPlainActivityText } from "@features/tickets/adapters/sharepointAdapter/sharePointActivityText";
 
 describe("SharePoint Gateways Unit Test Suite", () => {
   const dummyContext: any = {
@@ -88,6 +89,14 @@ describe("SharePoint Gateways Unit Test Suite", () => {
   });
 
   describe("SharePointTicketActivityQuery", () => {
+    it("normalizes SharePoint rich text before activities reach the Ticket timeline", () => {
+      expect(toPlainActivityText(
+        '<div class="ExternalClass45D778D526F0437CA7342458D3AC8BF">TKT DONE&#58; hoàn tất &amp; xác nhận</div>',
+      )).toBe("TKT DONE: hoàn tất & xác nhận");
+      expect(toPlainActivityText("<div>Dòng 1<br>Dòng 2</div>"))
+        .toBe("Dòng 1\nDòng 2");
+    });
+
     it("queries activity logs by ticketId and returns empty array on empty response", async () => {
       const activityQuery = new SharePointTicketActivityQuery(dummyContext);
       const logs = await activityQuery.list(101);

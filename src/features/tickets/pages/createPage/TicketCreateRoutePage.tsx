@@ -6,6 +6,7 @@ import { PageState } from "@core/ui/page/PageState";
 import type { ITicketFormValues } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
 import { TicketCreatePage, type ITicketCreatePageProps } from "./TicketCreatePage";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 export interface ITicketIntakeCreateContext {
   readonly id: number;
@@ -145,7 +146,7 @@ export const TicketCreateRoutePage: React.FC<
       else setFetchError("Không tìm thấy yêu cầu tiếp nhận này.");
     }).catch((error) => {
       if (!disposed) {
-        setFetchError(error instanceof Error && error.message ? error.message : "Lỗi khi tải yêu cầu tiếp nhận.");
+        setFetchError(toTicketUserMessage(error, "Không thể tải yêu cầu tiếp nhận."));
       }
     }).finally(() => {
       if (!disposed) setIsFetchingIntake(false);
@@ -179,7 +180,7 @@ export const TicketCreateRoutePage: React.FC<
       setRecoveryState({
         key: initializationKey,
         status: "error",
-        error: "Dữ liệu khôi phục Ticket của Intake này không hợp lệ. Hệ thống đã khóa thao tác tạo mới để tránh trùng Ticket.",
+        error: "Dữ liệu khôi phục phiếu của yêu cầu tiếp nhận này không hợp lệ. Hệ thống đã khóa thao tác tạo mới để tránh trùng phiếu.",
       });
       return;
     }
@@ -187,7 +188,7 @@ export const TicketCreateRoutePage: React.FC<
       setRecoveryState({
         key: initializationKey,
         status: "error",
-        error: "Đã ghi nhận một Ticket được tạo cho Intake này nhưng không thể xác minh lại Ticket. Vui lòng liên hệ quản trị viên để tránh tạo trùng.",
+        error: "Đã ghi nhận một phiếu được tạo cho yêu cầu tiếp nhận này nhưng không thể xác minh lại phiếu. Vui lòng liên hệ quản trị viên để tránh tạo trùng.",
       });
       return;
     }
@@ -200,7 +201,7 @@ export const TicketCreateRoutePage: React.FC<
         setRecoveryState({
           key: initializationKey,
           status: "error",
-          error: "Không thể xác minh Ticket đã tạo trước đó cho Intake này. Hệ thống đã khóa thao tác tạo mới để tránh trùng Ticket.",
+          error: "Không thể xác minh phiếu đã tạo trước đó cho yêu cầu tiếp nhận này. Hệ thống đã khóa thao tác tạo mới để tránh trùng phiếu.",
         });
         return;
       }
@@ -208,11 +209,11 @@ export const TicketCreateRoutePage: React.FC<
       setRecoveryState({ key: initializationKey, status: "ready" });
     }).catch((error) => {
       if (!disposed) {
-        const detail = error instanceof Error && error.message ? ` ${error.message}` : "";
+        const detail = ` ${toTicketUserMessage(error, "Vui lòng thử lại hoặc liên hệ quản trị viên.")}`;
         setRecoveryState({
           key: initializationKey,
           status: "error",
-          error: `Không thể tải lại Ticket đã tạo trước đó.${detail}`,
+          error: `Không thể tải lại phiếu đã tạo trước đó.${detail}`,
         });
       }
     });
@@ -301,7 +302,7 @@ export const TicketCreateRoutePage: React.FC<
         kind="error"
         message={fetchError}
         action={invalidId
-          ? { label: "Tạo Ticket thủ công", onClick: () => navigate("/tickets/new", { replace: true }) }
+          ? { label: "Tạo phiếu thủ công", onClick: () => navigate("/tickets/new", { replace: true }) }
           : { label: "Thử lại", onClick: () => setLoadAttempt((current) => current + 1) }}
       />
     );
@@ -310,16 +311,16 @@ export const TicketCreateRoutePage: React.FC<
     return <PageState kind="loading" message="Đang tải dữ liệu yêu cầu tiếp nhận..." />;
   }
   if (intakeContext && (intakeContext.status === "Confirmed" || intakeContext.confirmedTicketId)) {
-    return <PageState kind="empty" message="Yêu cầu tiếp nhận này đã được chuyển thành Ticket." />;
+    return <PageState kind="empty" message="Yêu cầu tiếp nhận này đã được chuyển thành phiếu hỗ trợ." />;
   }
   if (intakeContext && (recoveryState.key !== initializationKey || recoveryState.status === "loading")) {
-    return <PageState kind="loading" message="Đang xác minh Ticket đã tạo trước đó..." />;
+    return <PageState kind="loading" message="Đang xác minh phiếu đã tạo trước đó..." />;
   }
   if (intakeContext && recoveryState.status === "error") {
     return (
       <PageState
         kind="error"
-        message={recoveryState.error || "Không thể xác minh Ticket đã tạo trước đó."}
+        message={recoveryState.error || "Không thể xác minh phiếu đã tạo trước đó."}
         action={{ label: "Thử xác minh lại", onClick: () => setRecoveryAttempt((current) => current + 1) }}
       />
     );
@@ -338,6 +339,7 @@ export const TicketCreateRoutePage: React.FC<
       {...props}
       dataSource={dataSource}
       initialValues={initialValues}
+      onCancel={() => navigate("/tickets")}
       onCreated={async (ticket) => {
         if (intakeContext && props.onIntakeConverted) {
           try {
@@ -345,11 +347,12 @@ export const TicketCreateRoutePage: React.FC<
             clearPendingTicket(recoveryScope, intakeContext.id);
           } catch (error) {
             const code = ticket.ticketNumber || `#${ticket.id}`;
-            const reason = error instanceof Error && error.message ? ` ${error.message}` : "";
-            throw new Error(`Phiếu ${code} đã được tạo nhưng chưa thể liên kết với Intake.${reason} Hãy thử lại; hệ thống sẽ xác minh và dùng lại Ticket đã tạo.`);
+            const reason = ` ${toTicketUserMessage(error, "Không thể hoàn tất liên kết yêu cầu tiếp nhận.")}`;
+            throw new Error(`Phiếu ${code} đã được tạo nhưng chưa thể liên kết với yêu cầu tiếp nhận.${reason} Hãy thử lại; hệ thống sẽ xác minh và dùng lại phiếu đã tạo.`);
           }
         }
-        navigate(`/tickets/${ticket.id}`);
+        const queryParam = intakeContext ? `?autoReplyFromIntake=${intakeContext.id}` : "";
+        navigate(`/tickets/${ticket.id}${queryParam}`);
       }}
     />
   );

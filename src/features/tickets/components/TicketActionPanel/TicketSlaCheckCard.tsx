@@ -46,7 +46,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
       {status === "valid" && (
         <div className={styles.serviceBadgeValid}>
           <div className={styles.badgeHeader}>
-            <Icon iconName="CompletedSolid" /> Gói Dịch vụ SLA Đang Hiệu lực (Active)
+            <Icon iconName="CompletedSolid" /> Gói dịch vụ SLA đang hiệu lực
           </div>
           <p className={styles.badgeSub}>Gói hỗ trợ theo hợp đồng {sourceProjectCode || "—"} ({slaName || "—"})</p>
           <div className={styles.slaTimes}>
@@ -60,7 +60,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
         <div className={styles.serviceBadgeWarning}>
           <InlineAlert
             type="warning"
-            message="SLA hiện tại khác với gói SLA snapshot lúc khởi tạo Ticket. Hệ thống sẽ áp dụng theo cấu hình SLA hợp đồng mới nhất."
+            message="SLA hiện tại khác với bản lưu SLA lúc khởi tạo phiếu. Hệ thống sẽ áp dụng cấu hình SLA hợp đồng mới nhất."
           />
           <div className={styles.slaTimes} style={{ marginTop: "10px" }}>
             <span><Icon iconName="Timer" /> Phản hồi đầu tiên mới: <strong>{firstResponseTarget || "—"}</strong></span>
@@ -79,7 +79,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
           ) : (
             <InlineAlert
               type="warning"
-              message="Đã bật tiếp tục theo quyền ngoại lệ SLA (Override)."
+              message="Đã bật tiếp tục theo quyền ngoại lệ SLA."
             />
           )}
 

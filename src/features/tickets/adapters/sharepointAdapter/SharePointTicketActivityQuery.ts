@@ -6,6 +6,7 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketActivityQuery } from "../../contracts/ITicketDependencyGateways";
+import { toPlainActivityText } from "./sharePointActivityText";
 
 interface IActivityAuthor { EMail?: string; Title?: string; }
 interface IActivityRow {
@@ -78,7 +79,7 @@ export class SharePointTicketActivityQuery
         type: item.ActivityType,
         actorId,
         occurredAt,
-        content: item.Content,
+        content: toPlainActivityText(item.Content),
         durationMinutes: item.DurationMinutes,
         previousValueJson: item.PreviousValueJson,
         newValueJson: item.NewValueJson,

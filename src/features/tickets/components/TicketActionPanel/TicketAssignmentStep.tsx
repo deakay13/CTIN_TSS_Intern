@@ -166,7 +166,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
             <DropdownField
               disabled={vm.isSubmitting || !vm.values.assignedTeamId || isLoadingMembers}
               error={vm.errors.primaryAssigneeId}
-              label="Người xử lý chính (Primary Assignee)"
+              label="Người xử lý chính"
               onChange={(value) => vm.updateField("primaryAssigneeId", value || "")}
               options={primaryAssigneeOptions}
               placeholder={isLoadingMembers ? "Đang tải thành viên..." : primaryAssigneeOptions.length ? "Chọn người xử lý chính..." : "Không có thành viên khả dụng"}
@@ -195,7 +195,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
           )}
 
           <div className={styles.fullWidth}>
-            <label className={styles.fieldLabel}>Người phối hợp (Collaborators)</label>
+            <label className={styles.fieldLabel}>Người phối hợp</label>
             <div className={styles.collaboratorBox}>
               {vm.availableCollaborators.length === 0 ? (
                 <div className={styles.emptyCollaboratorText}>Không có thành viên khả dụng khác trong nhóm.</div>
@@ -246,7 +246,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
         <Modal isOpen onClose={() => setIsConfirmOpen(false)} title="Xác nhận phân bổ nhân sự" size="medium">
           <div style={{ padding: "8px 4px" }}>
             <dl className={styles.confirmDetails}>
-              <div className={styles.confirmRow}><dt>Mã Ticket:</dt><dd>{ticket.ticketNumber || `#${ticket.id}`}</dd></div>
+              <div className={styles.confirmRow}><dt>Mã phiếu:</dt><dd>{ticket.ticketNumber || `#${ticket.id}`}</dd></div>
               <div className={styles.confirmRow}><dt>Nhóm xử lý:</dt><dd>{selectedTeamLabel}</dd></div>
               {vm.isTeamChanged && <div className={styles.confirmRow}><dt>Lý do đổi nhóm:</dt><dd>{vm.values.teamChangeReason}</dd></div>}
               <div className={styles.confirmRow}><dt>Người xử lý chính:</dt><dd>{selectedAssigneeLabel}</dd></div>

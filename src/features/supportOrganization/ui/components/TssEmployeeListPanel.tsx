@@ -128,6 +128,26 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     void viewModel.loadEmployees().then(() => forceUpdate());
   }, [viewModel]);
 
+  React.useEffect(() => {
+    if (
+      viewModel.synchronizationResult &&
+      viewModel.synchronizationResult.failures.length === 0 &&
+      viewModel.synchronizationResult.warnings.length === 0
+    ) {
+      // Thành công 100%, dùng Toast thay vì hiện MessageBar
+      const { createdCount, updatedCount, deactivatedCount, skippedCount } = viewModel.synchronizationResult;
+      let msg = 'Đồng bộ nhân sự thành công!';
+      if (createdCount || updatedCount || deactivatedCount || skippedCount) {
+        msg = `Đồng bộ thành công! (Tạo mới: ${createdCount}, Cập nhật: ${updatedCount}, Ngừng HĐ: ${deactivatedCount})`;
+      }
+      toast.success(msg);
+      
+      // Xóa kết quả ngay để không render MessageBar
+      viewModel.clearSynchronizationFeedback();
+      forceUpdate();
+    }
+  }, [viewModel.synchronizationResult, viewModel, toast]);
+
 
 
   const handleSearchChange = (_: unknown, newValue?: string) => {
@@ -152,7 +172,9 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
   };
 
   const handleConfirmSynchronization = async (): Promise<void> => {
-    await viewModel.synchronizeTssEmployees();
+    const syncPromise = viewModel.synchronizeTssEmployees();
+    forceUpdate(); // Force React to re-render immediately to show the loading state
+    await syncPromise;
     setIsSyncConfirmationOpen(false);
     forceUpdate();
   };
@@ -227,20 +249,23 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         ),
       },
       {
-        id: 'employeeInfo',
-        title: 'Nhân viên',
+        id: 'employeeName',
+        title: 'Họ và tên',
+        width: '180px',
+        render: (item: ITssEmployee) => (
+          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', lineHeight: '1.3' }}>
+            {item.displayName || '---'}
+          </span>
+        ),
+      },
+      {
+        id: 'employeeEmail',
+        title: 'Email',
         width: '220px',
         render: (item: ITssEmployee) => (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', lineHeight: '1.3' }}>
-              {item.displayName || '---'}
-            </span>
-            {item.email && (
-              <span style={{ color: '#64748b', fontSize: '12px', lineHeight: '1.3' }}>
-                {item.email}
-              </span>
-            )}
-          </div>
+          <span style={{ color: '#64748b', fontSize: '13px', lineHeight: '1.3' }}>
+            {item.email || '---'}
+          </span>
         ),
       },
       {
@@ -253,23 +278,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           </span>
         ),
       },
-      {
-        id: 'departmentInfo',
-        title: 'Phòng ban',
-        width: '180px',
-        render: (item: ITssEmployee) => (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <span style={{ color: '#0f172a', fontSize: '13px', fontWeight: 500, lineHeight: '1.3' }}>
-              {item.departmentName || '---'}
-            </span>
-            {item.departmentId && item.departmentId !== item.departmentName && (
-              <span style={{ color: '#64748b', fontSize: '12px', lineHeight: '1.3' }}>
-                {item.departmentId}
-              </span>
-            )}
-          </div>
-        ),
-      },
+
       {
         id: 'status',
         title: 'Trạng thái',
@@ -437,30 +446,70 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         <MessageBar
           messageBarType={
             viewModel.synchronizationResult.failures.length > 0
+              ? MessageBarType.error
+              : viewModel.synchronizationResult.warnings.length > 0
               ? MessageBarType.warning
               : MessageBarType.success
           }
+          isMultiline={true}
           onDismiss={() => {
             viewModel.clearSynchronizationFeedback();
             forceUpdate();
           }}
+          styles={{
+            root: { borderRadius: '8px', padding: '8px 0', border: 'none', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', marginBottom: '16px' },
+            content: { alignItems: 'flex-start' },
+          }}
         >
-          Đã tạo {viewModel.synchronizationResult.createdCount}, cập nhật {viewModel.synchronizationResult.updatedCount},
-          chuyển ngừng hoạt động {viewModel.synchronizationResult.deactivatedCount}, bỏ qua {viewModel.synchronizationResult.skippedCount}.
-          {viewModel.synchronizationResult.warnings.map((issue) => (
-            <div key={issue.kind + ':' + (issue.employeeId || '') + ':' + issue.message}>{issue.message}</div>
-          ))}
-          {viewModel.synchronizationResult.failures.map((issue) => (
-            <div key={issue.kind + ':' + (issue.employeeId || '') + ':' + issue.message}>{issue.message}</div>
-          ))}
-          {viewModel.synchronizationResult.failures.length > 0 && (
-            <DefaultButton
-              text="Thử lại"
-              ariaLabel="Thử lại đồng bộ nhân sự"
-              onClick={handleRetrySynchronization}
-              styles={{ root: { marginLeft: '12px' } }}
-            />
-          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
+              Kết quả đồng bộ:
+              <span style={{ fontWeight: 400, marginLeft: '8px', color: '#334155' }}>
+                Đã tạo <strong>{viewModel.synchronizationResult.createdCount}</strong> |{' '}
+                Cập nhật <strong>{viewModel.synchronizationResult.updatedCount}</strong> |{' '}
+                Ngừng HĐ <strong>{viewModel.synchronizationResult.deactivatedCount}</strong> |{' '}
+                Bỏ qua <strong>{viewModel.synchronizationResult.skippedCount}</strong>
+              </span>
+            </div>
+
+            {(viewModel.synchronizationResult.warnings.length > 0 || viewModel.synchronizationResult.failures.length > 0 || viewModel.synchronizationResult.infos.length > 0) && (
+              <ul style={{ margin: '4px 0 0 0', paddingLeft: '20px', color: '#334155', fontSize: '13px', lineHeight: '1.5' }}>
+                {viewModel.synchronizationResult.infos.map((issue, idx) => (
+                  <li key={`info-${idx}-${issue.employeeId || ''}`} style={{ marginBottom: '4px', color: '#9a3412', fontWeight: 500 }}>
+                    {issue.message}
+                  </li>
+                ))}
+                {viewModel.synchronizationResult.warnings.map((issue, idx) => (
+                  <li key={`warn-${idx}-${issue.employeeId || ''}`} style={{ marginBottom: '4px', color: '#9a3412', fontWeight: 500 }}>
+                    {issue.message}
+                  </li>
+                ))}
+                {viewModel.synchronizationResult.failures.map((issue, idx) => (
+                  <li key={`fail-${idx}-${issue.employeeId || ''}`} style={{ marginBottom: '4px', color: '#b91c1c', fontWeight: 500 }}>
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {viewModel.synchronizationResult.failures.length > 0 && (
+              <div style={{ marginTop: '8px' }}>
+                <PrimaryButton
+                  text="Thử lại"
+                  ariaLabel="Thử lại đồng bộ nhân sự"
+                  iconProps={{ iconName: 'Refresh' }}
+                  onClick={handleRetrySynchronization}
+                  styles={{
+                    root: {
+                      height: '32px',
+                      fontSize: '13px',
+                      borderRadius: '6px',
+                    },
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </MessageBar>
       )}
 
@@ -542,6 +591,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         cancelLabel="Hủy bỏ"
         confirmDisabled={viewModel.isSynchronizing}
         cancelDisabled={viewModel.isSynchronizing}
+        isConfirmLoading={viewModel.isSynchronizing}
         onConfirm={handleConfirmSynchronization}
         onCancel={() => setIsSyncConfirmationOpen(false)}
       />

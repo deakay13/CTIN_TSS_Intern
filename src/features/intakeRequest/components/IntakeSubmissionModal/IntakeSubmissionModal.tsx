@@ -444,19 +444,19 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
     setErrorMsg(undefined);
 
     if (!senderName.trim()) {
-      setErrorMsg("Vui lòng nhập Họ tên người gọi/người gửi.");
+      setErrorMsg("Vui lòng nhập Họ tên người yêu cầu trực tiếp.");
       return;
     }
     if (senderName.trim().length > 100) {
-      setErrorMsg("Họ tên người gửi không được vượt quá 100 ký tự.");
+      setErrorMsg("Họ tên người yêu cầu trực tiếp không được vượt quá 100 ký tự.");
       return;
     }
     if (!senderEmail.trim()) {
-      setErrorMsg("Vui lòng nhập Email người gửi.");
+      setErrorMsg("Vui lòng nhập Email người yêu cầu trực tiếp.");
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail.trim())) {
-      setErrorMsg("Email người gửi không đúng định dạng (Ví dụ: name@company.com).");
+      setErrorMsg("Email người yêu cầu trực tiếp không đúng định dạng (Ví dụ: name@company.com).");
       return;
     }
     const cleanSubject = subject.trim();
@@ -634,13 +634,28 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
           </div>
         )}
 
-        <div className={styles.rowTwoCols}>
-          <DropdownField
-            label="Kênh tiếp nhận"
-            value={source}
-            options={SOURCE_OPTIONS}
-            onChange={(val) => setSource((val as TicketSource) || "Hotline")}
+
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+          <CustomTextField
+            label="Người yêu cầu trực tiếp"
+            value={senderName}
+            onChange={(val: string) => setSenderName(val)}
+            placeholder="Ví dụ: Nguyễn Văn A (EVN)"
             required
+          />
+          <CustomTextField
+            label="Email người yêu cầu trực tiếp"
+            value={senderEmail}
+            onChange={(val: string) => handleEmailChange(val)}
+            placeholder="nguyenvana@evn.com.vn"
+            required
+          />
+          <CustomTextField
+            label="Số điện thoại"
+            value={senderPhone}
+            onChange={(val: string) => handlePhoneChange(val)}
+            placeholder="090xxxxxxx"
           />
         </div>
 
@@ -652,7 +667,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
             value={selectedCustomerKey}
             options={customerOptions}
             onChange={handleCustomerSelect}
-            placeholder="Chọn Khách hàng..."
+            placeholder="Chọn KH..."
           />
           <FeatureDropdownField2
             label="Dự án"
@@ -661,7 +676,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
             value={selectedProjectKey}
             options={filteredProjectOptions}
             onChange={handleProjectSelect}
-            placeholder={!selectedCustomerKey ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+            placeholder={!selectedCustomerKey ? "Chọn KH trước..." : "Chọn Dự án..."}
           />
           <FeatureDropdownField2
             label="Thiết bị"
@@ -670,7 +685,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
             value={selectedDeviceKey}
             options={filteredAssetOptions}
             onChange={handleDeviceSelect}
-            placeholder={!selectedProjectKey ? "Vui lòng chọn Dự án trước" : "Chọn Thiết bị..."}
+            placeholder={!selectedProjectKey ? "Chọn DA trước..." : "Chọn Thiết bị..."}
           />
           <FeatureDropdownField2
             label="Số Serial"
@@ -679,30 +694,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = ({
             value={serial}
             options={filteredSerialOptions}
             onChange={handleSerialChange}
-            placeholder="Chọn hoặc nhập Serial..."
-          />
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
-          <CustomTextField
-            label="Họ và tên người gọi / người gửi"
-            value={senderName}
-            onChange={(val: string) => setSenderName(val)}
-            placeholder="Ví dụ: Nguyễn Văn A (EVN)"
-            required
-          />
-          <CustomTextField
-            label="Email người gửi"
-            value={senderEmail}
-            onChange={(val: string) => handleEmailChange(val)}
-            placeholder="nguyenvana@evn.com.vn"
-            required
-          />
-          <CustomTextField
-            label="Số điện thoại"
-            value={senderPhone}
-            onChange={(val: string) => handlePhoneChange(val)}
-            placeholder="090xxxxxxx"
+            placeholder="Nhập Serial..."
           />
         </div>
 

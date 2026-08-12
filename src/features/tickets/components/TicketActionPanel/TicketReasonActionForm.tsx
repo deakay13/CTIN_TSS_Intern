@@ -16,7 +16,12 @@ import { TicketDynamicFormField } from "./TicketDynamicFormField";
 import styles from "./TicketActionPanel.module.scss";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import { TicketResolutionContentFields, type TicketResolutionContentMode } from "./TicketResolutionContentFields";
-import { supplementalFormFields, syncTicketResolutionAnswers, validateTicketResolutionFields } from "./ticketResolutionFormSync";
+import {
+  initializeTicketDynamicFormAnswers,
+  supplementalFormFields,
+  syncTicketResolutionAnswers,
+  validateTicketResolutionFields,
+} from "./ticketResolutionFormSync";
 
 export interface ITicketReasonActionFormProps {
   ticket: ITicket;
@@ -76,7 +81,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
       return () => { active = false; };
     }
     if (!closureFormGateway) {
-      setFormError("FRM workflow form gateway is not configured.");
+      setFormError("Kết nối biểu mẫu chưa được thiết lập.");
       setIsFormLoading(false);
       return () => { active = false; };
     }
@@ -97,14 +102,9 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
         return;
       }
       setResolvedForm(form);
-      setAnswers((current) => form.fields.reduce<TicketDynamicFormAnswers>((result, field) => ({
-        ...result,
-        [field.fieldCode]: Object.prototype.hasOwnProperty.call(current, field.fieldCode)
-          ? current[field.fieldCode]
-          : field.defaultValue,
-      }), {}));
+      setAnswers((current) => initializeTicketDynamicFormAnswers(form.fields, current));
     }).catch((error) => {
-      if (active) setFormError(error instanceof Error ? error.message : `Không thể tải biểu mẫu ${dynamicFormAction}.`);
+      if (active) setFormError(toTicketUserMessage(error, "Không thể tải biểu mẫu quy trình."));
     }).finally(() => {
       if (active) setIsFormLoading(false);
     });
@@ -136,7 +136,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
             return;
           }
           if (result.response.templateCode !== resolvedForm.templateCode || result.response.version !== resolvedForm.version) {
-            throw new Error("FRM trả về response không khớp bản phát hành đã resolve.");
+            throw new Error("Phản hồi FRM không khớp với bản biểu mẫu đã chọn.");
           }
           response = result.response;
           setStoredResponse(response);
@@ -164,7 +164,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
         />
       )}
       {resolutionContentIncomplete && (
-        <div role="alert" className={styles.formError}>Cần nhập đủ Nguyên nhân gốc, Giải pháp tạm thời và Giải pháp cuối cùng trước khi đóng Ticket.</div>
+        <div role="alert" className={styles.formError}>Cần nhập đủ Nguyên nhân gốc, Giải pháp tạm thời và Giải pháp cuối cùng trước khi đóng phiếu.</div>
       )}
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel}>
@@ -207,10 +207,10 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
               ))}
               {storedResponse && (
                 <div className={styles.helperText}>
-                  Biểu mẫu đã được lưu; lần thử lại sẽ tái sử dụng response #{storedResponse.responseId}.
+                  Biểu mẫu đã được lưu; lần thử lại sẽ dùng phản hồi #{storedResponse.responseId}.
                   <ActionButton
                     iconName="Edit"
-                    label="Chỉnh sửa và tạo response mới"
+                    label="Chỉnh sửa và tạo phản hồi mới"
                     onClick={() => { setStoredResponse(undefined); setFormFindings([]); }}
                     size="small"
                     variant="ghost"

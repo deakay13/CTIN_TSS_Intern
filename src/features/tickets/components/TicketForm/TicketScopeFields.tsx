@@ -107,7 +107,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        Chọn Khách hàng và Dự án hỗ trợ. Khi thay đổi Khách hàng hoặc Dự án, các thông tin Thiết bị và Serial Number tương ứng sẽ được tự động reset để đảm bảo tính nhất quán.
+        Chọn khách hàng và dự án hỗ trợ. Khi thay đổi khách hàng hoặc dự án, thông tin thiết bị và số sê-ri tương ứng sẽ được đặt lại để bảo đảm tính nhất quán.
       </p>
 
       <div className={styles.grid}>
@@ -156,10 +156,10 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           className={styles.selectField}
           disabled={disabled || values.supportProjectId === undefined}
           error={errors.serial}
-          label="Số serial (Serial Number)"
+          label="Số sê-ri"
           onChange={(value) => onChange("serial", value || "")}
           options={serialOptionsWithCurrent}
-          placeholder="Chọn hoặc nhập Serial Number..."
+          placeholder="Chọn hoặc nhập số sê-ri..."
           searchable
           value={values.serial || ""}
         />
@@ -169,7 +169,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         <div className={styles.noticeMargin}>
           <InlineAlert
             type="warning"
-            message="Không tìm thấy thiết bị theo Serial Number này trong danh mục Master Data của Dự án. Hệ thống vẫn cho phép bạn giữ giá trị này nếu đã được xác minh."
+            message="Không tìm thấy thiết bị theo số sê-ri này trong danh mục dữ liệu của dự án. Hệ thống vẫn cho phép giữ giá trị nếu đã được xác minh."
           />
         </div>
       )}
@@ -187,7 +187,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
       {!hasCustomerCatalog && (
         <div className={styles.noticeMargin}>
-          <InlineAlert type="warning" message="Danh mục Khách hàng đang được nạp từ SharePoint backend." />
+          <InlineAlert type="warning" message="Danh mục khách hàng đang được tải từ SharePoint." />
         </div>
       )}
     </fieldset>

@@ -1,5 +1,19 @@
 const VIETNAMESE_TEXT_PATTERN = /[À-ỹ]/;
 
+const STATUS_LABELS: Readonly<Record<string, string>> = {
+  New: "Mới",
+  Triage: "Đã phân loại",
+  Assigned: "Đã phân công",
+  InProgress: "Đang xử lý",
+  Waiting: "Đang chờ",
+  Resolved: "Đã xử lý",
+  PendingApproval: "Chờ phê duyệt",
+  Closed: "Đã đóng",
+  Cancelled: "Đã hủy",
+};
+
+const statusLabel = (status: string): string => STATUS_LABELS[status.trim()] || status.trim();
+
 const messageOf = (error: unknown): string => {
   if (error instanceof Error) return error.message.trim();
   return typeof error === "string" ? error.trim() : "";
@@ -25,16 +39,16 @@ export const toTicketUserMessage = (
   }
 
   if (/Resolved status must be changed through the resolve command|Resolution summary is required before resolution or closure/i.test(message)) {
-    return "Để chuyển phiếu sang Đã xử lý, hãy dùng thao tác Hoàn tất xử lý và nhập đầy đủ tóm tắt xử lý.";
+    return "Để chuyển phiếu sang Đã xử lý, hãy dùng thao tác Hoàn tất xử lý và nhập đầy đủ nội dung xử lý.";
   }
 
   if (/Cancelled status must be changed through the cancel command/i.test(message)) {
-    return "Để hủy phiếu, hãy dùng thao tác Hủy Ticket và nhập lý do hủy.";
+    return "Để hủy phiếu, hãy dùng thao tác Hủy phiếu và nhập lý do hủy.";
   }
 
   const transition = /Transition\s+(.+?)\s*(?:→|->)\s*(.+?)\s+is not allowed/i.exec(message);
   if (transition) {
-    return `Không thể chuyển trạng thái phiếu từ ${transition[1]} sang ${transition[2]}.`;
+    return `Không thể chuyển trạng thái phiếu từ ${statusLabel(transition[1])} sang ${statusLabel(transition[2])}.`;
   }
 
   if (/Unexpected token.*valid JSON|Invalid persisted .* JSON|is not valid JSON/i.test(message)) {
@@ -42,13 +56,13 @@ export const toTicketUserMessage = (
   }
 
   if (/No SLA mapping is configured|No Published SLA Definition maps/i.test(message)) {
-    return "Dự án chưa được cấu hình SLA Published phù hợp với mức độ nghiêm trọng đã chọn.";
+    return "Dự án chưa có cấu hình SLA đã phát hành phù hợp với mức độ nghiêm trọng đã chọn.";
   }
   if (/SLA Definition.*not Published/i.test(message)) {
-    return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
+    return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
   }
   if (/SLA .*CalendarId is missing|missing SLADefinition\.CalendarId|SLA CalendarId is missing/i.test(message)) {
-    return "SLA Definition chưa được cấu hình lịch làm việc.";
+    return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
   }
   if (/SLA configuration.*Priority tie/i.test(message)) {
     return "Có nhiều cấu hình SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";

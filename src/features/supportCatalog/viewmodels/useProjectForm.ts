@@ -1,0 +1,149 @@
+import * as React from "react";
+import { type SupportRegion } from "@features/supportCore";
+
+export interface IProjectFormValues {
+  code: string;
+  projectName: string;
+  customerName: string;
+  owningRegion: "" | SupportRegion;
+  customerServiceStartAt: string;
+  customerServiceEndAt: string;
+  slaPolicy: string;
+  supportTeam: string;
+  isActive: boolean;
+  status: string;
+}
+
+export const EMPTY_DRAFT: IProjectFormValues = {
+  code: "",
+  projectName: "",
+  customerName: "",
+  owningRegion: "",
+  customerServiceStartAt: "",
+  customerServiceEndAt: "",
+  slaPolicy: "",
+  supportTeam: "",
+  isActive: false,
+  status: "Active",
+};
+
+export const useProjectForm = (
+  onSave: (draft: any, id?: number) => Promise<any>,
+  parseDateFilter: (val?: string) => Date | null,
+  formatDateDisplay: (date: any) => string,
+  dynamicSlaOptions: any[],
+  dynamicSupportTeamOptions: any[],
+  dynamicCategories: any[],
+  canActivateProject: boolean,
+  setDynamicSlaOptions: any,
+  setDynamicSupportTeamOptions: any,
+  catalog: any
+) => {
+  const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
+  const [editingId, setEditingId] = React.useState<number>();
+  const [formError, setFormError] = React.useState<string>();
+  const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+
+  const openAddModal = () => {
+    setDraft(EMPTY_DRAFT);
+    setEditingId(undefined);
+    setFormError(undefined);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = async (project: any) => {
+    let currentSlas = dynamicSlaOptions;
+    if (currentSlas.length === 0 && typeof catalog?.getSlaOptions === "function") {
+      try { currentSlas = await catalog.getSlaOptions(); setDynamicSlaOptions(currentSlas); } catch {}
+    }
+
+    let currentTeams = dynamicSupportTeamOptions;
+    if (currentTeams.length === 0 && typeof catalog?.getSupportTeamOptions === "function") {
+      try { currentTeams = await catalog.getSupportTeamOptions(); setDynamicSupportTeamOptions(currentTeams); } catch {}
+    }
+
+    let matchedCustomerId = project.customerName || "";
+    if (matchedCustomerId) {
+      const idMatch = /^Khách hàng #(\d+)$/i.exec(matchedCustomerId.trim());
+      if (idMatch) {
+        matchedCustomerId = idMatch[1];
+      } else {
+        const foundCat = dynamicCategories.find(
+          (c: any) => String(c.id) === matchedCustomerId || (c.code && c.code.toLowerCase() === matchedCustomerId.toLowerCase()) || (c.name && c.name.toLowerCase() === matchedCustomerId.toLowerCase())
+        );
+        if (foundCat) matchedCustomerId = String(foundCat.id);
+      }
+    }
+
+    let matchedSlaVal = project.slaPolicy || "";
+    if (matchedSlaVal && currentSlas.length > 0) {
+      const foundSla = currentSlas.find((s: any) => s.value?.toLowerCase() === matchedSlaVal.toLowerCase() || s.label?.toLowerCase() === matchedSlaVal.toLowerCase());
+      if (foundSla) matchedSlaVal = foundSla.value;
+    }
+
+    let matchedTeamVal = project.supportTeam || "";
+    if (matchedTeamVal && currentTeams.length > 0) {
+      const foundTeam = currentTeams.find((t: any) => t.value?.toLowerCase() === matchedTeamVal.toLowerCase() || t.label?.toLowerCase() === matchedTeamVal.toLowerCase());
+      if (foundTeam) matchedTeamVal = foundTeam.value;
+    }
+
+    setDraft({
+      code: project.code,
+      projectName: project.projectName || project.code,
+      customerName: matchedCustomerId,
+      owningRegion: project.owningRegion,
+      customerServiceStartAt: formatDateDisplay(project.customerServiceStartAt),
+      customerServiceEndAt: formatDateDisplay(project.customerServiceEndAt),
+      slaPolicy: matchedSlaVal,
+      supportTeam: matchedTeamVal,
+      isActive: project.isActive,
+      status: project.status || (project.isActive ? "Active" : "Inactive"),
+    });
+    setEditingId(project.id);
+    setFormError(undefined);
+    setIsModalOpen(true);
+  };
+
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const isEditMode = !!editingId;
+    
+    if (!draft.code.trim()) { setFormError("Vui lòng nhập Mã dự án."); return; }
+    if (!draft.customerName.trim()) { setFormError("Vui lòng chọn Khách hàng."); return; }
+    if (!draft.owningRegion) { setFormError("Vui lòng chọn Khu vực."); return; }
+    if (!draft.customerServiceStartAt) { setFormError("Vui lòng chọn Thời hạn Service (Bắt đầu)."); return; }
+    if (!draft.customerServiceEndAt) { setFormError("Vui lòng chọn Thời hạn Service (Kết thúc)."); return; }
+    if (!isEditMode && !draft.slaPolicy.trim()) { setFormError("Vui lòng chọn Quy định SLA khi tạo mới dự án."); return; }
+    if (!isEditMode && !draft.supportTeam.trim()) { setFormError("Vui lòng chọn Nhóm hỗ trợ khi tạo mới dự án."); return; }
+    
+    const startObj = parseDateFilter(draft.customerServiceStartAt);
+    const endObj = parseDateFilter(draft.customerServiceEndAt);
+    const todayObj = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+
+    if (startObj && startObj < todayObj && !isEditMode) {
+      setFormError("Ngày bắt đầu thời hạn Service phải từ ngày hiện tại trở đi.");
+      return;
+    }
+    if (startObj && endObj && startObj >= endObj) {
+      setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
+      return;
+    }
+    
+    setFormError(undefined);
+    try {
+      await onSave({
+        ...draft,
+        customerServiceStartAt: startObj || new Date(),
+        customerServiceEndAt: endObj || new Date(),
+        isActive: canActivateProject ? draft.isActive : false,
+        status: !(canActivateProject ? draft.isActive : false) ? "Inactive" : "Active",
+      }, editingId);
+      setIsModalOpen(false);
+    } catch (err: any) {
+      setFormError(err.message || String(err));
+    }
+  };
+
+  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, openAddModal, openEditModal, handleSave };
+};

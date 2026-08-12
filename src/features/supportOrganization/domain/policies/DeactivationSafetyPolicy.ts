@@ -24,7 +24,7 @@ export class DeactivationSafetyPolicy {
       const teamName = targetTeam ? targetTeam.teamName : leaderRole.teamId;
       return {
         isValid: false,
-        errorMessage: `Không thể vô hiệu hóa nhân sự ${employee.displayName} vì đang là Trưởng nhóm chính của Nhóm hỗ trợ ${teamName}. Vui lòng chỉ định Trưởng nhóm chính mới trước.`,
+        errorMessage: `Nhân sự này đang là Trưởng nhóm chính của Nhóm hỗ trợ ${teamName}. Vui lòng chỉ định người thay thế trước khi thao tác lại.`,
       };
     }
 

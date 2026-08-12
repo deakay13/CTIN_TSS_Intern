@@ -30,12 +30,12 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
       {!isOverride ? (
         <InlineAlert
           type="error"
-          message="Dự án này hiện không còn hiệu lực hoặc không có dịch vụ hỗ trợ đang active. Bạn không thể tạo Ticket trong phạm vi này trừ khi có quyền tạo ngoại lệ."
+          message="Dự án này hiện không còn hiệu lực hoặc không có dịch vụ hỗ trợ đang hoạt động. Bạn không thể tạo phiếu trong phạm vi này nếu không có quyền tạo ngoại lệ."
         />
       ) : (
         <InlineAlert
           type="warning"
-          message="Dự án hiện không active. Bạn đang tiếp tục tạo Ticket theo quyền ngoại lệ (Override)."
+          message="Dự án hiện không hoạt động. Bạn đang tiếp tục tạo phiếu theo quyền ngoại lệ."
         />
       )}
 
@@ -47,7 +47,7 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
               className={styles.overrideButton}
               onClick={() => onChange("isOverride", true)}
             >
-              Tạo Ticket ngoại lệ (Override)
+              Tạo phiếu ngoại lệ
             </button>
           ) : (
             <div className={styles.overrideInputBox}>
@@ -57,7 +57,7 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
                   className={`${styles.textInput} ${overrideError ? styles.hasError : ""}`}
                   disabled={disabled}
                   onChange={(e) => onChange("overrideReason", e.target.value)}
-                  placeholder="Nhập chi tiết lý do được phép tạo ticket cho dự án ngưng hoạt động..."
+                  placeholder="Nhập chi tiết lý do được phép tạo phiếu cho dự án ngừng hoạt động..."
                   type="text"
                   value={overrideReason}
                 />

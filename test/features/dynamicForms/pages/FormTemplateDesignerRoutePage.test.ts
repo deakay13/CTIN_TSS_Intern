@@ -8,6 +8,7 @@ import { FormTemplateDesignerRoutePage } from "@features/dynamicForms/pages/Form
 import { UnsavedPreviewConfirmationDialog } from "@features/dynamicForms/components/UnsavedPreviewConfirmationDialog/UnsavedPreviewConfirmationDialog";
 import { PublishConfirmationDialog } from "@features/dynamicForms/components/PublishConfirmationDialog/PublishConfirmationDialog";
 import { FormTemplateDesigner } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner";
+import { ConfirmDialog } from "@core/ui/fields";
 import type FieldDefinitionService from "@features/dynamicForms/services/FieldDefinitionService";
 import type FormTemplateLifecycleService from "@features/dynamicForms/services/FormTemplateLifecycleService";
 import { useFormTemplateDesignerVM } from "@features/dynamicForms/viewmodels/useFormTemplateDesignerVM";
@@ -152,6 +153,12 @@ describe("FormTemplateDesignerRoutePage unsaved Preview protection", () => {
     const navigate = jest.fn();
     mockedUseNavigate.mockReturnValue(navigate);
     const renderer = renderPage(viewModel);
+
+    const confirmation = renderer.root.findByType(PublishConfirmationDialog)
+      .findByType(ConfirmDialog);
+    expect(confirmation.props.title).toBe("Xác nhận phát hành");
+    expect(confirmation.props.subText).toContain("lịch sử");
+    expect(confirmation.props.confirmLabel).toBe("Phát hành");
 
     await act(async () => {
       renderer.root.findByType(PublishConfirmationDialog).props.onPublish();

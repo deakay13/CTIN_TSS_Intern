@@ -111,7 +111,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onRetry = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
-  const pagination = usePagination(items as ITicketQueueItem[], 5);
+  const pagination = usePagination(items as ITicketQueueItem[], 10);
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -235,7 +235,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                 ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
                   ? [{
                       key: "triage",
-                      text: "Phân loại (Triage)",
+                      text: "Phân loại phiếu",
                       iconProps: { iconName: "Tag" },
                       onClick: () => onActionTicket?.(ticket, "triage"),
                     }]
@@ -317,7 +317,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
           pageSize={pagination.pageSize}
-          pageSizeOptions={[5, 10, 20, 50]}
+          pageSizeOptions={[10, 20, 50]}
           totalItems={items.length}
           totalPages={pagination.totalPages}
         />
@@ -363,7 +363,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         onPageChange={pagination.setCurrentPage}
         onPageSizeChange={pagination.setPageSize}
         pageSize={pagination.pageSize}
-        pageSizeOptions={[5, 10, 20, 50]}
+        pageSizeOptions={[10, 20, 50]}
         totalItems={items.length}
         totalPages={pagination.totalPages}
       />

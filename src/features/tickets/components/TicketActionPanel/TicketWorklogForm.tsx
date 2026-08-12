@@ -28,11 +28,11 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
   const handleSubmit = async (): Promise<void> => {
     const durationMinutes = Number(duration);
     if (!content.trim()) {
-      setValidationError("Vui lòng nhập nội dung worklog.");
+      setValidationError("Vui lòng nhập nội dung nhật ký xử lý.");
       return;
     }
     if (!Number.isFinite(durationMinutes) || durationMinutes < 0) {
-      setValidationError("Thời lượng worklog phải là số phút hợp lệ.");
+      setValidationError("Thời lượng xử lý phải là số phút hợp lệ.");
       return;
     }
 
@@ -40,7 +40,7 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
     setIsSubmitting(true);
     try {
       await onSubmit(ticket.id, content.trim(), durationMinutes, ticket.version);
-      onSuccess("Đã ghi nhận worklog.");
+      onSuccess("Đã ghi nhận nhật ký xử lý.");
     } catch (error) {
       onError(toTicketUserMessage(error, "Không thể ghi nhận nhật ký xử lý."));
     } finally {
@@ -50,10 +50,10 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
 
   return (
     <div className={styles.formBox}>
-      <h4>Ghi nhận Worklog</h4>
+      <h4>Ghi nhận nhật ký xử lý</h4>
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel} htmlFor="ticket-worklog-content">
-          Nội dung worklog <b aria-hidden="true">*</b>
+          Nội dung xử lý <b aria-hidden="true">*</b>
         </label>
         <textarea
           className={styles.textArea}
@@ -86,7 +86,7 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
         <ActionButton
           disabled={isSubmitting}
           iconName="AddNotes"
-          label={isSubmitting ? "Đang lưu..." : "Ghi nhận worklog"}
+          label={isSubmitting ? "Đang lưu..." : "Ghi nhận nhật ký xử lý"}
           loading={isSubmitting}
           onClick={() => void handleSubmit()}
           variant="full"

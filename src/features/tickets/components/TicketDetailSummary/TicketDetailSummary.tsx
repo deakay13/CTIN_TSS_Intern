@@ -86,7 +86,7 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
         <SummaryItem icon="Tag" label="Loại yêu cầu" value={ticket.ticketType || "Chưa phân loại"} />
         <SummaryItem icon="Code" label="Công nghệ" value={ticket.technologyKey || "Chưa phân loại"} />
         <SummaryItem icon="RampUp" label="Độ ưu tiên" value={ticket.priority || "Chưa thiết lập"} />
-        <SummaryItem icon="Warning" label="Severity" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
+        <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
         <SummaryItem icon="UserFollowed" label="Người xử lý" value={ticket.assigneeEmail || "Chưa gán chuyên viên"} />
         <SummaryItem icon="Clock" label="SLA" value={getSlaDetail(ticket)} />
@@ -154,7 +154,7 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
 
   return (
     <section aria-labelledby="ticket-sla-milestones" style={{ marginTop: 16 }}>
-      <h3 id="ticket-sla-milestones" style={{ margin: "0 0 10px", fontSize: 15 }}>SLA milestones</h3>
+      <h3 id="ticket-sla-milestones" style={{ margin: "0 0 10px", fontSize: 15 }}>Các mốc SLA</h3>
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
           <thead>

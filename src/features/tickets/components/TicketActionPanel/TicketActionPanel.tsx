@@ -294,7 +294,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         await onSubmitTriage(ticket.id, values, ticket.version);
       } else if (onTriage) {
         if (!values.severityId || !values.severity || !ticket.supportProjectId) {
-          throw new Error("Không thể phân loại Ticket khi thiếu Project hoặc Severity hợp lệ.");
+          throw new Error("Không thể phân loại phiếu khi thiếu dự án hoặc mức độ nghiêm trọng hợp lệ.");
         }
         await onTriage(ticket.id, {
           severityId: values.severityId,
@@ -305,7 +305,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           ticketType: values.ticketType,
         });
       }
-      setSuccessMessage("Đã hoàn tất phân loại Ticket.");
+      setSuccessMessage("Đã hoàn tất phân loại phiếu.");
     } catch (err) {
       setError(toTicketUserMessage(err, "Không thể lưu kết quả phân loại."));
       throw err;
@@ -394,7 +394,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           <dd>{primaryAssigneeDisplay}</dd>
         </div>
         <div>
-          <dt>Mức độ (Severity):</dt>
+          <dt>Mức độ nghiêm trọng:</dt>
           <dd>{ticket.severity || `Mức ${ticket.severityId || "chưa chọn"}`}</dd>
         </div>
       </dl>
@@ -570,7 +570,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onSubmit={(ticketId, reason, expectedVersion, formResponseId) => onEscalate(ticketId, reason, expectedVersion, formResponseId)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           placeholder="Nhập lý do chuyển cấp..."
-          submitLabel="Chuyển cấp Ticket"
+          submitLabel="Chuyển cấp phiếu"
           ticket={ticket}
           title="Chuyển cấp Ticket"
         />
@@ -595,8 +595,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onError={setError}
           onSubmit={(ticketId, reason, expectedVersion) => onReopen(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
-          placeholder="Nhập lý do mở lại Ticket..."
-          submitLabel="Mở lại Ticket"
+          placeholder="Nhập lý do mở lại phiếu..."
+          submitLabel="Mở lại phiếu"
           ticket={ticket}
           title="Mở lại Ticket"
         />
@@ -608,8 +608,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onError={setError}
           onSubmit={(ticketId, reason, expectedVersion) => onCancel(ticketId, reason, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
-          placeholder="Nhập lý do hủy Ticket..."
-          submitLabel="Hủy Ticket"
+          placeholder="Nhập lý do hủy phiếu..."
+          submitLabel="Hủy phiếu"
           ticket={ticket}
           title="Hủy Ticket"
         />
@@ -641,11 +641,11 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 function formatSlaConfigurationIssue(code?: string): string {
   switch (code) {
     case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
-    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Published.";
-    case "SeverityMismatch": return "Severity của mapping không khớp với SLA Definition.";
-    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho Project và Severity này.";
-    case "MissingCalendar": return "SLA Definition chưa được cấu hình lịch làm việc.";
+    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
+    case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
+    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+    case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
     case "NoMapping":
-    default: return "Dự án chưa có cấu hình SLA Published theo mức độ nghiêm trọng.";
+    default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
   }
 }
