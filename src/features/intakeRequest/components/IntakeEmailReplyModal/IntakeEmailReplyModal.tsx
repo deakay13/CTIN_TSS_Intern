@@ -1,7 +1,6 @@
 import * as React from "react";
 import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
-import { EMAIL_TEMPLATE_TYPES, type EmailTemplateType } from "@features/dynamicForms/models/emailTemplate";
-import { getEmailTemplateTypeLabel } from "@features/dynamicForms/components/frmUiLabels";
+import { type EmailTemplateType, type IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
 import { Modal } from "@core/ui/Modal/Modal";
 import { ModalPrimaryButton, ModalSecondaryButton } from "@core/ui/Modal/ModalButtons";
 import DropdownField from "@core/ui/fields/DropdownField";
@@ -9,7 +8,7 @@ import CustomTextField from "@core/ui/fields/CustomTextField";
 import { InlineAlert } from "@core/ui/InlineAlert/InlineAlert";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import SharePointEmailTemplateRepository from "@features/dynamicForms/repositories/SharePointEmailTemplateRepository";
-import { RuntimeEmailTemplateService } from "@features/dynamicForms";
+import { renderEmailVariables } from "@features/dynamicForms/services/policies/emailVariablePolicy";
 
 export interface IIntakeEmailReplyModalProps {
   isOpen: boolean;
@@ -23,15 +22,13 @@ export interface IIntakeEmailReplyModalProps {
   onSuccess?: () => void;
 }
 
-const TEMPLATE_OPTIONS = EMAIL_TEMPLATE_TYPES.map((type) => ({
-  value: type,
-  label: getEmailTemplateTypeLabel(type),
-}));
 
 export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
   isOpen, context, intakeId, ticketId, ticketCode, customerEmail = "", customerName = "", onClose, onSuccess,
 }) => {
-  const [selectedTemplate, setSelectedTemplate] = React.useState<EmailTemplateType>();
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState<number>();
+  const [templates, setTemplates] = React.useState<readonly IEmailTemplate[]>([]);
+  const [isFetchingTemplates, setIsFetchingTemplates] = React.useState(false);
   const [receiverEmail, setReceiverEmail] = React.useState(customerEmail);
   const [receiverName, setReceiverName] = React.useState(customerName);
   const [subject, setSubject] = React.useState("");
@@ -44,59 +41,65 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
     if (isOpen) {
       setReceiverEmail(customerEmail || "");
       setReceiverName(customerName || "");
-      setSelectedTemplate(undefined);
+      setSelectedTemplateId(undefined);
       setSubject("");
       setBody("");
       setErrorMsg(undefined);
       setSuccessMsg(undefined);
+
+      if (context) {
+        setIsFetchingTemplates(true);
+        const repo = new SharePointEmailTemplateRepository(context);
+        repo.list()
+          .then((data) => setTemplates(data || []))
+          .catch((err) => setErrorMsg("Lỗi khi tải danh sách mẫu email."))
+          .finally(() => setIsFetchingTemplates(false));
+      }
     }
-  }, [isOpen, customerEmail, customerName]);
+  }, [isOpen, customerEmail, customerName, context]);
 
-  const runtimeEmailService = React.useMemo(() => {
-    if (!context) return undefined;
-    const repo = new SharePointEmailTemplateRepository(context);
-    return new RuntimeEmailTemplateService(repo);
-  }, [context]);
+  const templateOptions = React.useMemo(() => {
+    return templates.map((t) => ({
+      value: String(t.id),
+      label: t.name || `Mẫu chưa có tên (ID: ${t.id})`,
+    }));
+  }, [templates]);
 
-  const handleTemplateChange = async (type: string | undefined) => {
-    const tmplType = type as EmailTemplateType | undefined;
-    setSelectedTemplate(tmplType);
-    if (!tmplType) {
+  const handleTemplateChange = (idStr: string | undefined) => {
+    const id = idStr ? parseInt(idStr, 10) : undefined;
+    setSelectedTemplateId(id);
+    if (!id) {
       setSubject("");
       setBody("");
       return;
     }
 
-    if (!runtimeEmailService) {
-      setErrorMsg("Không thể tải mẫu email vì thiếu context hệ thống.");
-      return;
-    }
+    const template = templates.find(t => t.id === id);
+    if (!template) return;
 
-    setIsSending(true);
     setErrorMsg(undefined);
     try {
       const refCode = ticketCode || (intakeId ? `INT-${intakeId}` : "");
-      const rendered = await runtimeEmailService.resolveAndRender({
-        templateType: tmplType,
-        variables: {
-          TicketNumber: refCode,
-          RequesterName: receiverName || "Khách hàng",
-          RequesterEmail: receiverEmail,
-        },
-      });
-      setSubject(rendered.subject);
-      setBody(rendered.body);
+      const variables = {
+        TicketNumber: refCode,
+        RequesterName: receiverName || "Khách hàng",
+        RequesterEmail: receiverEmail,
+      };
+      
+      const renderedSubject = renderEmailVariables(template.subject, variables);
+      const renderedBody = renderEmailVariables(template.body, variables);
+      
+      setSubject(renderedSubject.value);
+      setBody(renderedBody.value);
     } catch (err: any) {
-      setErrorMsg(err.message || "Lỗi khi lấy mẫu email.");
+      setErrorMsg("Lỗi khi kết xuất mẫu email.");
       setSubject("");
       setBody("");
-    } finally {
-      setIsSending(false);
     }
   };
 
   const handleSend = async () => {
-    if (!selectedTemplate || !receiverEmail || !subject || !body) {
+    if (!selectedTemplateId || !receiverEmail || !subject || !body) {
       setErrorMsg("Vui lòng điền đầy đủ thông tin email.");
       return;
     }
@@ -135,14 +138,14 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
       footer={
         <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
           <ModalSecondaryButton onClick={() => void handleCancel()} disabled={isSending}>Huỷ bỏ</ModalSecondaryButton>
-          <ModalPrimaryButton onClick={() => void handleSend()} disabled={isSending || !selectedTemplate || !receiverEmail} loading={isSending}>Gửi Email</ModalPrimaryButton>
+          <ModalPrimaryButton onClick={() => void handleSend()} disabled={isSending || !selectedTemplateId || !receiverEmail} loading={isSending}>Gửi Email</ModalPrimaryButton>
         </div>
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
         {errorMsg && <InlineAlert type="error" message={errorMsg} />}
         {successMsg && <InlineAlert type="success" message={successMsg} />}
-        <DropdownField label="Chọn Mẫu Email" options={TEMPLATE_OPTIONS} value={selectedTemplate} onChange={(v) => void handleTemplateChange(v)} placeholder="-- Chọn Mẫu --" disabled={isSending} required />
+        <DropdownField label="Chọn Mẫu Email" options={templateOptions} value={selectedTemplateId ? String(selectedTemplateId) : undefined} onChange={(v) => void handleTemplateChange(v)} placeholder={isFetchingTemplates ? "Đang tải mẫu..." : "-- Chọn Mẫu --"} disabled={isSending || isFetchingTemplates} required />
         <CustomTextField label="Email Người nhận" value={receiverEmail} onChange={setReceiverEmail} disabled={isSending} required />
         <CustomTextField label="Tiêu đề Email" value={subject} onChange={setSubject} disabled={isSending} required />
         <CustomTextField label="Nội dung Email" multiline rows={8} value={body} onChange={setBody} disabled={isSending} required />
