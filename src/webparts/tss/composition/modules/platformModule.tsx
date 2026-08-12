@@ -3,6 +3,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { PlatformRouteKey } from "@core/config/tssRoutes/modules/platformRoutes";
 import type { ICurrentUser } from "@core/models";
+import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import { IntakeRoutePage } from "@features/intakeRequest";
 import { OnCallPage } from "@features/onCall";
@@ -48,8 +49,16 @@ export const ReportDashboardRoute: React.FC<IReportDashboardRouteProps> = ({ con
     [access, context],
   );
   if (!access && !error) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập báo cáo..." />;
-  if (error || !access?.can(REPORT_PERMISSION_ACTION_CODES.view)) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập." />;
+  if (error) {
+    return <PageState kind="error" message="Không thể kiểm tra quyền truy cập báo cáo." />;
+  }
+  if (!access?.can(REPORT_PERMISSION_ACTION_CODES.view)) {
+    return (
+      <AccessDenied
+        resourceCode="REP"
+        message="Bạn không có quyền truy cập chức năng Báo cáo."
+      />
+    );
   }
   if (!reporting) return <PageState kind="loading" message="Đang chuẩn bị báo cáo..." />;
   return (

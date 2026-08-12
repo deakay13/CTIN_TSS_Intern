@@ -4,6 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import { PageLayout } from "@core/ui";
+import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import { useIsMobile } from "@core/hooks";
 import { useAdmAccess } from "../../supportAccess/ui/AdmAccessContext";
@@ -74,7 +75,12 @@ export interface IAdmHubPageProps {
 
 export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
   const isMobile = useIsMobile();
-  const { isLoading: isAccessLoading, error: accessError, access } = useAdmAccess();
+  const {
+    isLoading: isAccessLoading,
+    error: accessError,
+    access,
+    reload: reloadAccess,
+  } = useAdmAccess();
   const [selectedTab, setSelectedTab] = React.useState<string>("employees");
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
@@ -322,13 +328,31 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     );
   }
 
-  if (accessError || !access.hasAnyAccess) {
+  if (accessError) {
     return (
       <PageLayout
         title="Quản trị hệ thống"
         description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
       >
-        <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />
+        <PageState
+          kind="error"
+          message={accessError}
+          action={{ label: "Thử lại", onClick: reloadAccess }}
+        />
+      </PageLayout>
+    );
+  }
+
+  if (!access.hasAnyAccess) {
+    return (
+      <PageLayout
+        title="Quản trị hệ thống"
+        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
+      >
+        <AccessDenied
+          resourceCode="ADM"
+          message="Bạn không có quyền truy cập chức năng Quản trị hệ thống."
+        />
       </PageLayout>
     );
   }

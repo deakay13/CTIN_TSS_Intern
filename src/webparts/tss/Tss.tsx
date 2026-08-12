@@ -14,14 +14,12 @@ import { Layout } from "@features/layout/layout";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
-import { PageState } from "@core/ui/page/PageState";
 import { useActivityLogger } from "@core/hooks/useActivityLogger";
 import { ThemeProvider, createTheme } from "@fluentui/react";
 import { useTssPageModules } from "./composition/useTssPageModules";
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 import {
   AdmAccessProvider,
-  useAdmAccess,
 } from "@features/supportAccess/ui";
 import {
   AdmAccessService,
@@ -51,6 +49,7 @@ import {
   SupportTeamRepositoryMock,
 } from "@features/supportOrganization/repositories";
 import { SupportOrganizationTeamMembershipProvider } from "@features/supportOrganization/services/PermissionPreviewPrincipalProviders";
+import { AdmRouteGuard } from "./routing/AdmRouteGuard";
 
 const lightTheme = createTheme({
   palette: {
@@ -137,20 +136,6 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
         Đang tải...
       </div>
     );
-  }
-
-  return <>{children}</>;
-};
-
-const AdmRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isLoading, error, access } = useAdmAccess();
-
-  if (isLoading) {
-    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập ADM..." />;
-  }
-
-  if (error || !access.hasAnyAccess) {
-    return <PageState kind="error" message="Bạn không có quyền truy cập chức năng Quản trị hệ thống." />;
   }
 
   return <>{children}</>;
