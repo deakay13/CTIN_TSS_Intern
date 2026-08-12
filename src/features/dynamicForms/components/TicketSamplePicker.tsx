@@ -35,6 +35,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
   const [samples, setSamples] = React.useState<readonly IFrmTicketSample[]>([]);
   const [search, setSearch] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoadingDetail, setIsLoadingDetail] = React.useState(false);
   const [error, setError] = React.useState<string>();
   const [reloadToken, setReloadToken] = React.useState(0);
   const pageSize = 25;
@@ -68,6 +69,22 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
     key: String(sample.id),
     text: `${sample.ticketCode} · ${sample.subject}`,
   }));
+
+  const selectSample = async (id: number): Promise<void> => {
+    setIsLoadingDetail(true);
+    setError(undefined);
+    try {
+      const detail = await query.getSample(id);
+      if (!detail) {
+        throw new Error("Không tìm thấy dữ liệu chi tiết của phiếu yêu cầu đã chọn.");
+      }
+      onChange(detail);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  };
 
   return (
     <div className={styles.ticketPicker} role="group" aria-label="Tìm phiếu yêu cầu dùng để xem trước">
@@ -103,10 +120,13 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
             calloutProps={ticketSampleDropdownCalloutProps}
             styles={ticketSampleDropdownStyles}
             selectedKey={selectedId === undefined ? undefined : String(selectedId)}
-            disabled={isLoading || options.length === 0}
+            disabled={isLoading || isLoadingDetail || options.length === 0}
             onChange={(_event, option) => {
-              const sample = option ? samples.find((item) => item.id === Number(option.key)) : undefined;
-              onChange(sample);
+              if (!option) {
+                onChange(undefined);
+                return;
+              }
+              void selectSample(Number(option.key));
             }}
           />
         </div>
@@ -120,9 +140,14 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
           onClick={() => setReloadToken((value) => value + 1)}
         />
       </div>
-      {isLoading && (
+      {(isLoading || isLoadingDetail) && (
         <div className={styles.ticketPickerStatus} role="status">
-          <Spinner size={SpinnerSize.small} label="Đang tải phiếu yêu cầu..." />
+          <Spinner
+            size={SpinnerSize.small}
+            label={isLoadingDetail
+              ? "Đang tải dữ liệu chi tiết của phiếu yêu cầu..."
+              : "Đang tải phiếu yêu cầu..."}
+          />
         </div>
       )}
       {error && (

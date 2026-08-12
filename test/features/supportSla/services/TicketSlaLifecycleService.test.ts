@@ -1,8 +1,10 @@
 import type {
+  IBusinessCalendar,
   ISlaPolicyAdministrationRecord,
   ISlaProjectSlaMapping,
 } from "@features/supportSla";
 import TicketSlaLifecycleService from "@features/supportSla/services/TicketSlaLifecycleService";
+import { createSlaProjectionCalendar } from "@features/supportSla/services/SlaProjectionCalendarFactory";
 
 const policy: ISlaPolicyAdministrationRecord = {
   id: 10,
@@ -32,6 +34,22 @@ const mapping: ISlaProjectSlaMapping = {
   isDefault: false,
 };
 const openedAt = new Date("2026-07-30T00:00:00.000Z");
+const businessCalendar: IBusinessCalendar = {
+  id: 2,
+  code: "CLD-02",
+  name: "Vietnam office",
+  timeZone: "Asia/Ho_Chi_Minh",
+  workingPeriods: [
+    { weekday: "Monday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
+    { weekday: "Tuesday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
+    { weekday: "Wednesday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
+    { weekday: "Thursday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
+    { weekday: "Friday", startMinuteOfDay: 480, endMinuteOfDay: 1020 },
+  ],
+  holidays: [],
+  status: "Published",
+  isActive: true,
+};
 
 const start = () => new TicketSlaLifecycleService().start({
   ticketId: 99,
@@ -158,5 +176,64 @@ describe("TicketSlaLifecycleService", () => {
       policies: [{ ...policy, calendarType: "BusinessHours", businessCalendarId: 44 }],
       mappings: [mapping],
     })).toThrow("cần có lịch tính SLA");
+  });
+
+  it("calculates BusinessHours resolution and repairs missing SLA events idempotently", () => {
+    const service = new TicketSlaLifecycleService();
+    const businessPolicy = {
+      ...policy,
+      calendarType: "BusinessHours" as const,
+      businessCalendarId: businessCalendar.id,
+    };
+    const projectionCalendar = createSlaProjectionCalendar(businessCalendar);
+    if (!projectionCalendar) throw new Error("Expected BusinessHours projection calendar.");
+    const aggregate = service.start({
+      ticketId: 102,
+      ticketCode: "TSS-102",
+      projectId: 7,
+      severity: "Critical",
+      openedAt: new Date(2026, 6, 20, 16, 0),
+      actor: "System",
+      policies: [businessPolicy],
+      mappings: [mapping],
+      businessCalendar,
+      projectionCalendar,
+    });
+    const partial = {
+      ...aggregate,
+      snapshot: {
+        ...aggregate.snapshot,
+        actuals: {
+          ...aggregate.snapshot.actuals,
+          resolvedAt: new Date(2026, 6, 21, 10, 0),
+        },
+      },
+    };
+    const resolved = service.recordResolved(
+      partial,
+      new Date(2026, 6, 21, 10, 30),
+      "Recovery",
+      projectionCalendar,
+    );
+    expect(resolved.snapshot.actuals.resolutionMinutesActual).toBe(180);
+    expect(resolved.events.filter((event) => event.type === "TICKET_RESOLVED")).toHaveLength(1);
+    expect(resolved.events.filter((event) => event.type === "SLA_MET")).toHaveLength(1);
+
+    const closed = service.recordMilestone(
+      resolved,
+      "Closed",
+      new Date(2026, 6, 21, 10, 30),
+      "Recovery",
+      projectionCalendar,
+    );
+    const retried = service.recordMilestone(
+      closed,
+      "Closed",
+      new Date(2026, 6, 21, 11, 0),
+      "Recovery",
+      projectionCalendar,
+    );
+    expect(retried.snapshot.actuals.closedAt).toEqual(new Date(2026, 6, 21, 10, 30));
+    expect(retried.events.filter((event) => event.type === "TICKET_CLOSED")).toHaveLength(1);
   });
 });

@@ -59,6 +59,33 @@ describe("Email Template lifecycle", () => {
     expect(archived.status).toBe("Archived");
   });
 
+  it("keeps the current Published template active until its edit Draft is published", async () => {
+    const { emailService } = createFrmTestRuntime(manager);
+    const current = (await emailService.list()).find((item) =>
+      item.templateType === "Acknowledgement")!;
+
+    const localDraft = await emailService.createEditDraft(current);
+    expect(localDraft).toMatchObject({
+      id: undefined,
+      status: "Draft",
+      templateType: current.templateType,
+      scope: current.scope,
+    });
+    const savedDraft = await emailService.saveDraft({
+      ...localDraft,
+      subject: "Nội dung chỉnh sửa {{TicketNumber}}",
+    });
+    let stored = await emailService.list();
+    expect(stored.find((item) => item.id === current.id)?.status).toBe("Published");
+    expect(stored.find((item) => item.id === savedDraft.id)?.status).toBe("Draft");
+
+    const replacement = await emailService.publish(savedDraft);
+    stored = await emailService.list();
+    expect(replacement.status).toBe("Published");
+    expect(stored.find((item) => item.id === current.id)?.status).toBe("Archived");
+    expect(stored.find((item) => item.id === savedDraft.id)?.status).toBe("Published");
+  });
+
   it("does not overwrite Published or Archived Email Templates with a Draft", async () => {
     const { emailService } = createFrmTestRuntime(manager);
     const published = (await emailService.list()).find((item) =>

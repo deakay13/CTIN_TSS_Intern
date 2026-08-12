@@ -140,6 +140,7 @@ export interface ITicketCommandResult<T> {
     | "ConcurrencyConflict"
     | "DuplicateRequest"
     | "CreatedWithWarnings"
+    | "CompletedWithWarnings"
      | "DependencyUnavailable"
     | "NotConfigured"
     | "RequesterRequired"
@@ -184,6 +185,7 @@ export interface ITicketReadModel {
   readonly regionKey?: string;
   readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
+  readonly primaryAssigneeName?: string;
   readonly rootCause?: string;
   readonly workaround?: string;
   readonly resolution?: string;

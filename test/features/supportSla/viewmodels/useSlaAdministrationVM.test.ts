@@ -73,6 +73,32 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
     hook.unmount();
   });
 
+  it("rechecks the mapping project scope before saving", async () => {
+    const dataSource = new MockSlaAdministrationDataSource();
+    const isResourceAllowed = jest.fn(() => true);
+    const scopedAccess = {
+      ...access(SLA_PERMISSION_ACTION_CODES.view, SLA_PERMISSION_ACTION_CODES.mappingManage),
+      isResourceAllowed,
+    };
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      { actor: scopedAccess, dataSource },
+    );
+
+    isResourceAllowed.mockReturnValue(false);
+    await act(async () => {
+      await hook.getResult().saveMapping(hook.getResult().mappings[0]);
+    });
+
+    expect(isResourceAllowed).toHaveBeenCalledWith(
+      SLA_PERMISSION_ACTION_CODES.mappingManage,
+      expect.objectContaining({ projectKey: "1" }),
+    );
+    expect(hook.getResult().error).toContain("scope");
+    hook.unmount();
+  });
+
   it("lazy-loads SharePoint-style policy history into panel state", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(

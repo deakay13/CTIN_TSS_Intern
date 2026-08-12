@@ -19,6 +19,8 @@ import {
   SlaTicketIntegrationService,
   SlaTicketResolutionFacade,
   SlaTicketGatewayAdapter,
+  SlaRuntimeAccessResolver,
+  resolveSlaActorAccess,
   TicketSlaEventRepository,
   TicketSlaRepository,
 } from "@features/supportSla";
@@ -41,6 +43,23 @@ import SharePointSlaRecipientResolver from "./SharePointSlaRecipientResolver";
 export const useHybridSlaRuntime = (
   context: WebPartContext,
 ): ISlaRuntime => {
+  const slaAccessResolver = React.useMemo(() => new SlaRuntimeAccessResolver(context), [context]);
+  const slaCommandActorResolver = React.useCallback(async (displayName: string) => {
+    const email = context.pageContext.user.email || context.pageContext.user.loginName || "";
+    if (!email.trim()) throw new Error("SLA command actor email is unavailable.");
+    const access = await slaAccessResolver.resolve(email);
+    const resolved = resolveSlaActorAccess(access);
+    return {
+      actor: {
+        ...resolved.actor,
+        displayName: resolved.actor.displayName || displayName,
+      },
+      isResourceAllowed: (actionCode: string, resource: Parameters<NonNullable<typeof access.isResourceAllowed>>[1]): boolean =>
+        access.isResourceAllowed
+          ? access.isResourceAllowed(actionCode, resource)
+          : access.can(actionCode),
+    };
+  }, [context, slaAccessResolver]);
   const policyRepository = React.useMemo(
     () => new SlaPolicyAdministrationRepository(context),
     [context],
@@ -107,8 +126,9 @@ export const useHybridSlaRuntime = (
       ticketSlaFacade,
       ticketSlaIntegration,
       ticketSlaWorkspace,
+      slaCommandActorResolver,
     );
-  }, [ticketSlaFacade, ticketSlaIntegration, ticketSlaWorkspace]);
+  }, [slaCommandActorResolver, ticketSlaFacade, ticketSlaIntegration, ticketSlaWorkspace]);
   const slaCalendarProvider = React.useMemo(
     () => new MockSlaCalendarProvider(getMockBusinessCalendars()),
     [],

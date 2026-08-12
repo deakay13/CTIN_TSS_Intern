@@ -69,13 +69,19 @@ export default class FormTemplateLifecycleService {
     draft: IFormTemplateVersion | undefined,
     fields: readonly IFormFieldDefinition[],
   ): boolean {
-    if (!this.authorization.can("PublishTemplates")) return false;
-    if (!this.capabilities.canPublishTemplates) return false;
-    if (!draft || draft.status !== "Draft") return false;
+    if (!this.canStartPublish(draft)) return false;
     if (!fields) return false;
     const findings = this.getPublishFindings(draft, fields);
     if (hasBlockingFindings(findings)) return false;
     return true;
+  }
+
+  public canStartPublish(draft: IFormTemplateVersion | undefined): boolean {
+    return !!draft
+      && draft.status === "Draft"
+      && this.authorization.can("PublishTemplates")
+      && this.capabilities.canPublishTemplates
+      && isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope);
   }
 
   public canArchive(template: IFormTemplateVersion | undefined): boolean {

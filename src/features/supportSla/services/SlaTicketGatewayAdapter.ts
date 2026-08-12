@@ -1,9 +1,12 @@
 import type { ITicketSlaAggregate, ITicketSlaSnapshot } from "../models/ITicketSlaLifecycle";
 import type { ISlaCommandActor } from "../models/ISlaControlWorkflow";
+import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
+import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 import SlaControlWorkflowService from "./SlaControlWorkflowService";
 import SlaTicketIntegrationService from "./SlaTicketIntegrationService";
 import SlaTicketResolutionFacade, { type IResolveAndStartTicketSlaInput } from "./SlaTicketResolutionFacade";
 import TicketSlaLifecycleService from "./TicketSlaLifecycleService";
+import createSlaProjectionCalendar from "./SlaProjectionCalendarFactory";
 
 /** Structural contract consumed by TKT without importing SLA internals. */
 export interface ISlaGatewayTicket {
@@ -34,6 +37,18 @@ export interface ISlaTicketAggregateLoader {
   loadByTicketId(ticketId: number): Promise<ITicketSlaAggregate | undefined>;
 }
 
+export interface ISlaCommandAuthorizationContext {
+  readonly actor: ISlaCommandActor;
+  readonly isResourceAllowed: (
+    actionCode: string,
+    resource: IDataScopeResourceSnapshot,
+  ) => boolean;
+}
+
+export type ISlaCommandActorResolver = (
+  displayName: string,
+) => Promise<ISlaCommandAuthorizationContext>;
+
 /** Adapter for the TKT gateway contract; policy/mapping loading remains inside SLA. */
 export default class SlaTicketGatewayAdapter {
   private readonly control = new SlaControlWorkflowService();
@@ -42,6 +57,7 @@ export default class SlaTicketGatewayAdapter {
     private readonly facade: SlaTicketResolutionFacade,
     private readonly integration: SlaTicketIntegrationService,
     private readonly aggregates: ISlaTicketAggregateLoader,
+    private readonly actorResolver?: ISlaCommandActorResolver,
   ) {}
 
   public async validateConfiguration(ticket: ISlaGatewayTicket): Promise<ISlaGatewaySnapshot> {
@@ -71,20 +87,21 @@ export default class SlaTicketGatewayAdapter {
   public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
     const actor = "TKT";
+    const calendar = this.calendar(aggregate);
     let updated: ITicketSlaAggregate;
     switch (milestone) {
       case "FirstResponse":
-        updated = await this.integration.recordFirstResponse(aggregate, occurredAt, actor);
+        updated = await this.integration.recordFirstResponse(aggregate, occurredAt, actor, calendar);
         break;
       case "Resolved":
-        updated = await this.integration.recordResolved(aggregate, occurredAt, actor);
+        updated = await this.integration.recordResolved(aggregate, occurredAt, actor, calendar);
         break;
       case "Onsite":
       case "Workaround":
       case "Closed":
       case "Reopen":
       case "Cancel":
-        updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor);
+        updated = await this.integration.recordMilestone(aggregate, milestone, occurredAt, actor, calendar);
         break;
       default:
         throw new Error(`Unsupported SLA milestone '${milestone}'.`);
@@ -94,7 +111,7 @@ export default class SlaTicketGatewayAdapter {
 
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
-    const actor = this.gatewayActor("TKT");
+    const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.ticketOperate);
     const requested = this.control.requestPause(aggregate, {
       ticketStatus: "WaitingCustomer",
       reason,
@@ -108,7 +125,7 @@ export default class SlaTicketGatewayAdapter {
     const aggregate = await this.load(ticketId);
     const resumed = this.control.resume(aggregate, {
       ticketStatus: "InProgress",
-      actor: this.gatewayActor("SLA"),
+      actor: await this.resolveActor("SLA", aggregate, SLA_PERMISSION_ACTION_CODES.resume),
       occurredAt,
     });
     await this.integration.persistAggregate(resumed);
@@ -142,6 +159,10 @@ export default class SlaTicketGatewayAdapter {
     return Number.isFinite(priority) ? priority : undefined;
   }
 
+  private calendar(aggregate: ITicketSlaAggregate) {
+    return createSlaProjectionCalendar(aggregate.snapshot.calendarSnapshot);
+  }
+
   private toGatewaySnapshot(snapshot: ITicketSlaSnapshot): ISlaGatewaySnapshot {
     const due = snapshot.projection?.clocks;
     return {
@@ -158,7 +179,22 @@ export default class SlaTicketGatewayAdapter {
     };
   }
 
-  private gatewayActor(displayName: string): ISlaCommandActor {
-    return { id: `tkt-gateway-${displayName.toLowerCase()}`, displayName, role: "SlaAdmin" };
+  private async resolveActor(
+    displayName: string,
+    aggregate: ITicketSlaAggregate,
+    actionCode: string,
+  ): Promise<ISlaCommandActor> {
+    if (!this.actorResolver) {
+      throw new Error("SLA command actor context is not configured; refusing a privileged gateway command.");
+    }
+    const authorization = await this.actorResolver(displayName);
+    const resource: IDataScopeResourceSnapshot = {
+      id: aggregate.snapshot.ticketId,
+      projectKey: aggregate.snapshot.projectCode || String(aggregate.snapshot.projectId),
+    };
+    if (!authorization.isResourceAllowed(actionCode, resource)) {
+      throw new Error("SLA_PERMISSION_DENIED");
+    }
+    return authorization.actor;
   }
 }

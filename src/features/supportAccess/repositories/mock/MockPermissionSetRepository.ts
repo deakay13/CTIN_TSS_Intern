@@ -22,6 +22,10 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
         PERMISSION_ACTION_CODES.ADM_ROUTING_EVALUATE,
         PERMISSION_ACTION_CODES.ADM_MANAGE_ROLES,
         PERMISSION_ACTION_CODES.ADM_PERMISSION_VIEW,
+        'sla.definition.view', 'sla.definition.manage', 'sla.definition.publish',
+        'sla.calendar.manage', 'sla.mapping.manage', 'sla.ticket.view', 'sla.ticket.pause.request',
+        'sla.ticket.pause.approve', 'sla.ticket.pause.reject', 'sla.ticket.resume',
+        'sla.ticket.recalculate', 'sla.escalation.manage',
       ],
     },
     {
@@ -52,6 +56,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       actionCodes: [
         PERMISSION_ACTION_CODES.TICKET_READ,
         PERMISSION_ACTION_CODES.TICKET_ASSIGN,
+        'sla.ticket.view', 'sla.ticket.pause.request',
       ],
     },
     {
@@ -62,6 +67,8 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       actionCodes: [
         PERMISSION_ACTION_CODES.TICKET_READ,
         PERMISSION_ACTION_CODES.TICKET_ASSIGN,
+        'sla.ticket.view', 'sla.ticket.pause.request', 'sla.ticket.pause.approve',
+        'sla.ticket.pause.reject', 'sla.ticket.resume', 'sla.ticket.recalculate',
       ],
     },
     {
@@ -71,6 +78,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
       description: 'Tiếp nhận và xử lý sự cố ticket',
       actionCodes: [
         PERMISSION_ACTION_CODES.TICKET_READ,
+        'sla.ticket.view', 'sla.ticket.pause.request',
       ],
     },
     {
@@ -92,6 +100,7 @@ export class MockPermissionSetRepository implements IPermissionSetRepository {
         PERMISSION_ACTION_CODES.TICKET_READ,
         PERMISSION_ACTION_CODES.TICKET_CREATE,
         PERMISSION_ACTION_CODES.TICKET_ASSIGN,
+        'sla.ticket.view',
       ],
     },
   ];

@@ -34,7 +34,12 @@ export { default as SlaReportingReadModelService } from "./services/SlaReporting
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
 export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
 export { default as SlaTicketGatewayAdapter } from "./services/SlaTicketGatewayAdapter";
-export type { ISlaGatewayTicket, ISlaGatewaySnapshot } from "./services/SlaTicketGatewayAdapter";
+export type {
+  ISlaCommandAuthorizationContext,
+  ISlaCommandActorResolver,
+  ISlaGatewayTicket,
+  ISlaGatewaySnapshot,
+} from "./services/SlaTicketGatewayAdapter";
 export {
   createSlaFeaturePersistence,
   type ISlaFeatureFactoryOptions,
@@ -52,6 +57,10 @@ export {
 export { SLA_PERMISSION_ACTION_CODES, SLA_PERMISSION_ACTION_CODE_LIST, type SlaPermissionActionCode } from "./constants";
 export { SlaRuntimeAccessResolver } from "./integration/SlaRuntimeAccessResolver";
 export type { ISlaRuntimeAccess } from "./models/ISlaRuntimeAccess";
+export {
+  default as resolveSlaActorAccess,
+  type ISlaActorAccess,
+} from "./policies/SlaActorAccessPolicy";
 export {
   SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS,
   SLA_PHASE_ZERO_SCHEMA_DELTA,

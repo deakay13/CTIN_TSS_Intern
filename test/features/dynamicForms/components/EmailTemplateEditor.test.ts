@@ -214,6 +214,33 @@ describe("EmailTemplateEditor", () => {
     renderer.unmount();
   });
 
+  it("does not present a local unsaved template as a saved Draft", () => {
+    const unsaved: IEmailTemplate = { ...TEMPLATE, id: undefined };
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [],
+      selected: unsaved,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(() => true),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const templatePicker = renderer.root.findAllByType(Dropdown)
+      .find((field) => field.props.label === "Tìm hoặc chọn mẫu email");
+    const statusField = renderer.root.findAll((node) =>
+      typeof node.props.className === "string" &&
+      node.props.className.includes("statusField"))[0];
+
+    expect(templatePicker?.props.options[0].text).not.toContain("Bản nháp");
+    expect(statusField.findAll((node) =>
+      node.children.includes("Bản nháp"))).toHaveLength(0);
+    renderer.unmount();
+  });
+
   it("blocks starting a Draft until a valid name is entered", () => {
     const onStartDraft = jest.fn();
     const renderer = create(React.createElement(EmailTemplateEditor, {
@@ -326,6 +353,60 @@ describe("EmailTemplateEditor", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Lưu bản nháp");
     expect(output).not.toContain("Phát hành");
+    renderer.unmount();
+  });
+
+  it("offers creating an edit Draft for a Published template", () => {
+    const onCreateEditDraft = jest.fn();
+    const published = { ...TEMPLATE, status: "Published" as const };
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [published],
+      selected: published,
+      canCreateEditDraft: true,
+      onCreateEditDraft,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const editButton = renderer.root.findAll((node) =>
+      node.props.text === "Tạo bản nháp chỉnh sửa" &&
+      typeof node.props.onClick === "function")[0];
+    act(() => editButton.props.onClick());
+    expect(onCreateEditDraft).toHaveBeenCalledTimes(1);
+    renderer.unmount();
+  });
+
+  it("keeps Published and edit Draft options distinct by SharePoint ID", () => {
+    const published = { ...TEMPLATE, status: "Published" as const };
+    const editDraft = {
+      ...TEMPLATE,
+      id: 18,
+      name: `${TEMPLATE.name} - chỉnh sửa`,
+    };
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [published, editDraft],
+      selected: editDraft,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+    const templatePicker = renderer.root.findAllByType(Dropdown)
+      .find((field) => field.props.label === "Tìm hoặc chọn mẫu email");
+
+    expect(templatePicker?.props.options).toHaveLength(2);
+    expect(templatePicker?.props.options.map((option: { key: string }) => option.key))
+      .toEqual(expect.arrayContaining(["EMAIL-ID::17", "EMAIL-ID::18"]));
     renderer.unmount();
   });
 

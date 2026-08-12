@@ -14,6 +14,13 @@ interface IFrmDesignerSnapshot {
   fields: readonly IFormFieldDefinition[];
 }
 
+const normalizeDisplayOrders = (
+  fields: readonly IFormFieldDefinition[],
+): readonly IFormFieldDefinition[] => fields.map((field, index) => ({
+  ...field,
+  displayOrder: index + 1,
+}));
+
 export interface IUseFormTemplateDesignerVMOptions {
   templateCode: string;
   fieldService: FieldDefinitionService;
@@ -47,9 +54,10 @@ export const useFormTemplateDesignerVM = ({
         lifecycleService.getCurrent(templateCode),
         fieldService.getCurrentFields(templateCode),
       ]);
+      const normalizedFields = normalizeDisplayOrders(loadedFields);
       setTemplate(loadedTemplate);
-      fieldsRef.current = loadedFields;
-      setFields(loadedFields);
+      fieldsRef.current = normalizedFields;
+      setFields(normalizedFields);
       setSavedSnapshot({ template: loadedTemplate, fields: loadedFields });
     } catch (reason) {
       setLoadError(presentFrmError(
@@ -240,11 +248,25 @@ export const useFormTemplateDesignerVM = ({
     [lifecycleService, template],
   );
 
+  const publishFindings = React.useMemo(
+    () => template && typeof lifecycleService?.getPublishFindings === "function"
+      ? lifecycleService.getPublishFindings(template, fields)
+      : templateFindings,
+    [fields, lifecycleService, template, templateFindings],
+  );
+
   const canPublish = React.useMemo(
     () => typeof lifecycleService?.canPublish === "function"
       ? lifecycleService.canPublish(template, fields)
       : false,
     [fields, lifecycleService, template],
+  );
+
+  const canStartPublish = React.useMemo(
+    () => typeof lifecycleService?.canStartPublish === "function"
+      ? lifecycleService.canStartPublish(template)
+      : canPublish,
+    [canPublish, lifecycleService, template],
   );
 
   const canArchive = React.useMemo(
@@ -264,6 +286,7 @@ export const useFormTemplateDesignerVM = ({
     archive,
     canArchive,
     canReopenAsDraft: true,
+    canStartPublish,
     canPublish,
     reopenAsDraft,
     dismissMutationError,
@@ -274,6 +297,7 @@ export const useFormTemplateDesignerVM = ({
     loadError,
     mutationError,
     publish,
+    publishFindings,
     publishOpen,
     requestPublish,
     reload,

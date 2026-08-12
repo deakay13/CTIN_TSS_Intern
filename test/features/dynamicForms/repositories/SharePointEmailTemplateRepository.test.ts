@@ -44,16 +44,15 @@ describe("SharePointEmailTemplateRepository", () => {
     expect(getItems.mock.calls[0][1]).toMatchObject({
       select: expect.arrayContaining(["Id", "TemplateEmailName"]),
       filter: "TemplateType eq 'Ack' and ScopeType eq 'Default' and ScopeValueKey eq null",
-      top: 2,
+      top: 10,
     });
   });
 
   it("writes TemplateEmailName without Id and reloads the persisted item", async () => {
     const repository = new SharePointEmailTemplateRepository({} as WebPartContext);
-    const getItems = jest.spyOn(repository, "getItems")
-      .mockResolvedValueOnce(result([]) as never)
-      .mockResolvedValueOnce(result([item("Draft")]) as never);
-    const add = jest.fn().mockResolvedValue(undefined);
+    const getById = jest.spyOn(repository, "getItemById")
+      .mockResolvedValue(item("Draft") as never);
+    const add = jest.fn().mockResolvedValue({ Id: 7 });
     (repository as unknown as { addItem: typeof add }).addItem = add;
 
     await expect(repository.saveDraft({
@@ -71,7 +70,12 @@ describe("SharePointEmailTemplateRepository", () => {
       TemplateEmailName: "Xác nhận tiếp nhận",
     }));
     expect(add.mock.calls[0][1]).not.toHaveProperty("Id");
-    expect(getItems).toHaveBeenCalledTimes(2);
+    expect(getById).toHaveBeenCalledWith(
+      expect.any(String),
+      7,
+      { select: EMAIL_TEMPLATE_SELECT },
+      undefined,
+    );
   });
 
   it("updates the requested status through the current ETag boundary", async () => {

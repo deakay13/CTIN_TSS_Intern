@@ -8,6 +8,7 @@ import {
   MockTicketNotificationGateway,
   MockTicketRoutingGateway,
   MockTicketSlaGateway,
+  MockTicketClosureFormGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
 import type { ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
@@ -311,6 +312,75 @@ describe("TicketCommandService", () => {
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
     expect(first.value?.id).toBe(second.value?.id);
+  });
+
+  it("keeps a resolved Ticket successful when SLA side effects fail after the update", async () => {
+    const store = new MockTicketStore();
+    const sla = new MockTicketSlaGateway();
+    sla.signalMilestone = async () => { throw new Error("Business calendar unavailable."); };
+    const service = new TicketCommandService(
+      store,
+      new MockTicketAccessGateway(),
+      new MockTicketMasterDataGateway(),
+      sla,
+      new MockTicketNotificationGateway(),
+      undefined,
+      () => new Date("2026-08-01T00:00:00.000Z"),
+      new MockTicketClosureFormGateway(),
+      undefined,
+    );
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-resolve-side-effect",
+      subject: "A",
+      description: "B",
+      source: "Manual",
+      requesterEmail: "user1@example.com",
+      requesterName: "User One",
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P1",
+      ticketType: "Incident",
+    });
+    const inProgress = await store.update(created.value!.id, {
+      status: "InProgress",
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+    });
+    const result = await service.resolve({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-resolve-side-effect-2",
+      ticketId: inProgress.id,
+      rootCause: "Cause",
+      workaround: "Workaround",
+      resolution: "Resolution",
+      closureFormResponseId: 20,
+      expectedVersion: inProgress.version,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
+    expect(result.warning).toContain("SLA");
+    expect((await store.getById(inProgress.id))?.status).toBe("Resolved");
+    expect(store.activities.some((item) => item.type === "Resolve")).toBe(true);
+
+    const closed = await service.close({
+      actor,
+      occurredAt: new Date("2026-08-01T02:00:00.000Z"),
+      correlationId: "corr-close-side-effect",
+      ticketId: inProgress.id,
+      rootCause: "Cause",
+      workaround: "Workaround",
+      resolution: "Resolution",
+      reason: "Completed",
+      formResponseId: 20,
+      expectedVersion: result.value?.version,
+    });
+    expect(closed).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
+    expect((await store.getById(inProgress.id))?.status).toBe("Closed");
+    expect(store.activities.some((item) => item.type === "Close")).toBe(true);
   });
 });
 

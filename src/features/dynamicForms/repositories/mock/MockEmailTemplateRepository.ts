@@ -19,18 +19,24 @@ export default class MockEmailTemplateRepository
   public async get(
     identity: IEmailTemplateIdentity,
   ): Promise<IEmailTemplate | undefined> {
-    return this.store
-      .getEmailTemplates()
-      .find((item) => isSameEmailTemplateIdentity(item, identity));
+    const matches = this.store.getEmailTemplates()
+      .filter((item) => isSameEmailTemplateIdentity(item, identity));
+    return matches.find((item) => item.status === "Published") ||
+      matches.find((item) => item.status === "Draft") ||
+      matches[0];
+  }
+
+  public async getById(id: number): Promise<IEmailTemplate | undefined> {
+    return this.store.getEmailTemplates().find((item) => item.id === id);
   }
 
   public async saveDraft(
     template: IEmailTemplate,
   ): Promise<IEmailTemplate> {
     const templates = [...this.store.getEmailTemplates()];
-    const existingIndex = templates.findIndex((item) =>
-      isSameEmailTemplateIdentity(item, template),
-    );
+    const existingIndex = template.id
+      ? templates.findIndex((item) => item.id === template.id)
+      : -1;
 
     const persisted = {
       ...template,
@@ -75,6 +81,18 @@ export default class MockEmailTemplateRepository
       isSameEmailTemplateIdentity(item, identity),
     );
     return published!;
+  }
+
+  public async setStatusById(
+    id: number,
+    status: IEmailTemplate["status"],
+  ): Promise<IEmailTemplate> {
+    const templates = [...this.store.getEmailTemplates()];
+    const index = templates.findIndex((item) => item.id === id);
+    if (index < 0) throw new Error(`Không tìm thấy mẫu email #${id}.`);
+    templates[index] = { ...templates[index], status };
+    this.store.setEmailTemplates(templates);
+    return { ...templates[index] };
   }
 
 }
