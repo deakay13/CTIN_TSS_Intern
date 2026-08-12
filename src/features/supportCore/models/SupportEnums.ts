@@ -103,6 +103,7 @@ export const TICKET_SOURCES = [
   "Teams",
   "Zalo",
   "Chat",
+  "Telegram",
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 

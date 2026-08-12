@@ -7,7 +7,7 @@ import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IDropdownOption } from "@core/models";
-import type { TicketSeverity, TicketSource } from "@features/supportCore";
+import { TICKET_SOURCES, type TicketSeverity, type TicketSource } from "@features/supportCore";
 
 import type { IntakeRequestStatus } from "../../models/IIntakeRequest";
 import styles from "./IntakeFilter.module.scss";
@@ -41,8 +41,7 @@ export interface IIntakeFilterProps {
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả kênh tiếp nhận" },
-  { value: "Hotline", label: "Cuộc gọi hotline" },
-  { value: "Email", label: "Email" },
+  ...TICKET_SOURCES.map((source) => ({ value: source, label: source })),
 ];
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({

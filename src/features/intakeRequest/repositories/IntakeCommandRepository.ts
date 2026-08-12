@@ -10,7 +10,7 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
 
   public async createIntake(payload: IQuickIntakePayload, severityId?: number): Promise<number> {
     const tempCode = `INT-${new Date().getFullYear()}-TMP-${String(Date.now()).slice(-5)}`;
-    const defaultSenderEmail = "hotline@ctin.vn";
+    const defaultSenderEmail = payload.source === "Telegram" ? "" : "hotline@ctin.vn";
     const senderEmail = (payload.senderEmail || defaultSenderEmail).trim();
     
     const payloadToSave: Record<string, unknown> = {
@@ -20,7 +20,7 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       SenderEmail: senderEmail,
       Subject: payload.subject.trim(),
       BodyOriginal: payload.content.trim(),
-      ReceivedAt: new Date().toISOString(),
+      ReceivedAt: payload.receivedAt || new Date().toISOString(),
       Status: "New",
     };
     
@@ -33,6 +33,8 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       if (!isNaN(projId)) payloadToSave.SuggestedProjectIdId = projId;
     }
     if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
+    if (payload.requestType?.trim()) payloadToSave.RequestType = payload.requestType.trim();
+    if (payload.contentHash?.trim()) payloadToSave.ContentHash = payload.contentHash.trim();
     if (payload.suggestedSerial?.trim()) {
       const serialId = Number(payload.suggestedSerial.trim());
       if (!isNaN(serialId)) payloadToSave.SuggestedSerialId = serialId;
