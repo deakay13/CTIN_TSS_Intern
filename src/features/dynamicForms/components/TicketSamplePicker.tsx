@@ -43,6 +43,7 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
     let active = true;
     setIsLoading(true);
     setError(undefined);
+    setSamples([]);
     void query.listSamples({ search: search.trim() || undefined, page: 1, pageSize })
       .then((items) => {
         if (!active) return;
@@ -109,6 +110,15 @@ export const TicketSamplePicker: React.FC<ITicketSamplePickerProps> = ({
             }}
           />
         </div>
+      </div>
+      <div className={styles.ticketPickerSourceNote} role="note">
+        <span>Nguồn dữ liệu: danh sách SharePoint TSS_Tickets, không phải TSS_EmailTemplates.</span>
+        <DefaultButton
+          text="Làm mới danh sách"
+          iconProps={{ iconName: "Refresh" }}
+          disabled={isLoading}
+          onClick={() => setReloadToken((value) => value + 1)}
+        />
       </div>
       {isLoading && (
         <div className={styles.ticketPickerStatus} role="status">

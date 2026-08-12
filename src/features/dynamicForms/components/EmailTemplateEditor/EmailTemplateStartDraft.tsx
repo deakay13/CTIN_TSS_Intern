@@ -116,7 +116,6 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
       />
       <Dropdown
         label="Phạm vi áp dụng"
-        required
         options={SCOPE_OPTIONS}
         selectedKey={scopeType}
         onChange={(_event, option) => {
@@ -127,9 +126,6 @@ export const EmailTemplateStartDraft: React.FC<IEmailTemplateStartDraftProps> = 
           setScopeValueKey("");
         }}
       />
-      {scopeType === "Default" && (
-        <p className={styles.scopeGuidance}>Áp dụng khi không có mẫu cụ thể hơn.</p>
-      )}
       {scopeType !== "Default" && (
         <Dropdown
           label={getScopeValueLabel(scopeType)}

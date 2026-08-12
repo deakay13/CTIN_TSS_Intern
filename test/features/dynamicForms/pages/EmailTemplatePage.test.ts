@@ -258,6 +258,17 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     expect(sampleDropdown?.props.styles.dropdownItemsWrapper).toEqual(
       expect.objectContaining({ maxHeight: 280, overflowY: "auto" }),
     );
+    expect(JSON.stringify(renderer.toJSON()))
+      .toContain("Nguồn dữ liệu: danh sách SharePoint TSS_Tickets, không phải TSS_EmailTemplates.");
+    const refreshButton = renderer.root.findAll((node) =>
+      node.props.text === "Làm mới danh sách" && typeof node.props.onClick === "function")[0];
+    const requestsBeforeRefresh = (ticketSamples.listSamples as jest.Mock).mock.calls.length;
+    await act(async () => {
+      refreshButton.props.onClick();
+      await Promise.resolve();
+    });
+    expect(ticketSamples.listSamples).toHaveBeenCalledTimes(requestsBeforeRefresh + 1);
+
     await act(async () => {
       sampleDropdown?.props.onChange(undefined, { key: "456", text: "TSS-000456 · Escalation" });
     });

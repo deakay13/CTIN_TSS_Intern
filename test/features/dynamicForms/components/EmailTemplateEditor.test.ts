@@ -179,6 +179,11 @@ describe("EmailTemplateEditor", () => {
     });
     const nameField = renderer.root.findAllByType(TextField)
       .find((field) => field.props.label === "Tên mẫu email");
+    const scopeField = renderer.root.findAllByType(Dropdown)
+      .find((field) => field.props.label === "Phạm vi áp dụng");
+    expect(scopeField?.props.required).not.toBe(true);
+    expect(JSON.stringify(renderer.toJSON()))
+      .not.toContain("Áp dụng khi không có mẫu cụ thể hơn.");
     act(() => {
       nameField?.props.onChange(undefined, "  Xác nhận tiếp nhận mới  ");
     });

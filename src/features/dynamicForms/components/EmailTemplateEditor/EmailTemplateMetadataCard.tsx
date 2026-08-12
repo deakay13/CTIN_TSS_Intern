@@ -196,7 +196,6 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
                   {canEditIdentity ? (
                     <Dropdown
                       label="Phạm vi áp dụng"
-                      required
                       options={scopeOptions}
                       selectedKey={scopeType}
                       errorMessage={errorFor("ScopeType")}
@@ -250,10 +249,6 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
               </span>
             </div>
           </div>
-
-          {scopeType === "Default" && (
-            <p className={styles.scopeGuidance}>Áp dụng khi không có mẫu cụ thể hơn.</p>
-          )}
 
           <details className={styles.technicalDetails}>
             <summary>Thông tin kỹ thuật</summary>
