@@ -5,10 +5,10 @@ describe("Intake Request Feature - Unit Tests", () => {
   describe("1. Severity Resolution and Color Badge Rules", () => {
     const resolveSeverity = (item: Partial<IIntakeRequest>): TicketSeverity => {
       const val = String(item.level || item.severityCode || "").trim();
-      if (/critical|svrt-04|svrt4/i.test(val)) return "Critical";
-      if (/high|svrt-03|svrt3/i.test(val)) return "High";
-      if (/medium|svrt-02|svrt2/i.test(val)) return "Medium";
-      if (/low|svrt-01|svrt1/i.test(val)) return "Low";
+      if (/critical|svrt-04|svrt4|p1/i.test(val)) return "Critical";
+      if (/high|svrt-03|svrt3|p2/i.test(val)) return "High";
+      if (/medium|svrt-02|svrt2|p3/i.test(val)) return "Medium";
+      if (/low|svrt-01|svrt1|p4/i.test(val)) return "Low";
       return "Medium";
     };
 

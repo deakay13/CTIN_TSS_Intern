@@ -76,6 +76,47 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             <Icon iconName="Clock" className={styles.metaIcon} />
             <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
           </div>
+
+          {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || item.confirmedTicketId || item.sourceMessageId) && (
+            <div className={styles.metaChipsRow}>
+              {item.confirmedTicketId && (
+                <span className={`${styles.chip} ${styles.chipTicket}`} title="Mã Ticket chuyển đổi">
+                  <Icon iconName="Ticket" /> {item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}
+                </span>
+              )}
+              {item.suggestedCustomerId && (
+                <span className={`${styles.chip} ${styles.chipCustomer}`} title="Khách hàng gợi ý">
+                  <Icon iconName="Org" /> KH #{item.suggestedCustomerId}
+                </span>
+              )}
+              {item.suggestedProjectId && (
+                <span className={`${styles.chip} ${styles.chipProject}`} title="Dự án gợi ý">
+                  <Icon iconName="ProjectCollection" /> Dự án #{item.suggestedProjectId}
+                </span>
+              )}
+              {item.suggestedDeviceId && (
+                <span className={`${styles.chip} ${styles.chipDevice}`} title="Thiết bị gợi ý">
+                  <Icon iconName="Devices3" /> TB #{item.suggestedDeviceId}
+                </span>
+              )}
+              {item.suggestedSerial && (
+                <span className={`${styles.chip} ${styles.chipSerial}`} title="Số Serial gợi ý">
+                  <Icon iconName="NumberField" /> SN #{item.suggestedSerial}
+                </span>
+              )}
+              {item.sourceMessageId && (
+                <span className={`${styles.chip} ${styles.chipMsg}`} title={`MsgID: ${item.sourceMessageId}`}>
+                  <Icon iconName="Tag" /> Msg #{item.sourceMessageId.replace(/^<|>$/g, "").split("@")[0].slice(-10)}
+                </span>
+              )}
+            </div>
+          )}
+
+          {item.note && (
+            <div className={styles.noteBox}>
+              <strong>Ghi chú:</strong> {String(item.note).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
+            </div>
+          )}
         </div>
 
         {item.alerts && item.alerts.length > 0 && (

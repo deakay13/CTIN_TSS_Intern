@@ -1,5 +1,5 @@
-import { IntakeAccessService, createDeniedIntakeAccessSnapshot } from './IntakeAccessService';
-import { INTAKE_PERMISSION_ACTION_CODES } from '../constants';
+import { IntakeAccessService, createDeniedIntakeAccessSnapshot } from '../../../../src/features/intakeRequest/services/IntakeAccessService';
+import { INTAKE_PERMISSION_ACTION_CODES } from '../../../../src/features/intakeRequest/constants';
 import type { AuthorizationService } from '@features/supportAccess/services/AuthorizationService';
 import type { ISupportTeamMembershipProvider, IEffectivePermissionEvaluation } from '@features/supportAccess/domain/models';
 
