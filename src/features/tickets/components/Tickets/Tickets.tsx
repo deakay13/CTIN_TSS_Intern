@@ -29,6 +29,8 @@ export interface ITicketsProps {
   error?: string;
   items: readonly ITicketQueueItem[];
   counts?: ITicketQueueCounts;
+  isCountLoading?: boolean;
+  countError?: string;
   canCreateTicket?: boolean;
   lastRefreshedAt?: Date;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
@@ -38,6 +40,13 @@ export interface ITicketsProps {
   onRetry?(): void;
   onSearchChange?(value: string): void;
   onServerFiltersChange?(filters: ITicketListServerFilters): void;
+  currentPage?: number;
+  pageSize?: number;
+  hasNextPage?: boolean;
+  onNextPage?(): void;
+  onPreviousPage?(): void;
+  onPageSizeChange?(pageSize: number): void;
+  loadTicketForAction?(ticketId: number): Promise<ITicketQueueItem | undefined>;
 }
 
 const includesAny = (value: string | undefined | null, candidates: readonly string[]): boolean => {
@@ -55,6 +64,8 @@ export const Tickets: React.FC<ITicketsProps> = ({
   error,
   items,
   counts,
+  isCountLoading = false,
+  countError,
   canCreateTicket = true,
   lastRefreshedAt,
   actionPanelProps,
@@ -64,6 +75,13 @@ export const Tickets: React.FC<ITicketsProps> = ({
   onRetry = () => undefined,
   onSearchChange,
   onServerFiltersChange,
+  currentPage = 1,
+  pageSize = 10,
+  hasNextPage = false,
+  onNextPage = () => undefined,
+  onPreviousPage = () => undefined,
+  onPageSizeChange = () => undefined,
+  loadTicketForAction,
 }) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
@@ -108,6 +126,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     requester?: string;
     createdFrom?: string;
     createdTo?: string;
+    sla?: string;
   }): void => {
     const nextSearch = overrides?.search ?? searchTerm;
     const nextStatus = overrides?.status ?? statusFilter;
@@ -117,6 +136,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     const nextRequester = overrides?.requester ?? requesterFilter;
     const nextCreatedFrom = overrides?.createdFrom ?? createdFromFilter;
     const nextCreatedTo = overrides?.createdTo ?? createdToFilter;
+    const nextSla = overrides?.sla ?? slaFilter;
     onServerFiltersChange?.({
       search: nextSearch.trim() || undefined,
       status: toServerStatus(nextStatus),
@@ -126,8 +146,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
       requesterEmail: nextRequester.trim() || undefined,
       createdFrom: toStartOfDay(nextCreatedFrom),
       createdTo: toEndOfDay(nextCreatedTo),
+      slaState: nextSla === "all" ? undefined : nextSla === "at_risk" ? "AtRisk" : nextSla === "breached" ? "Breached" : "OnTrack",
     });
-  }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, requesterFilter, searchTerm, statusFilter, ticketTypeFilter, toServerStatus]);
+  }, [assigneeFilter, createdFromFilter, createdToFilter, onServerFiltersChange, priorityFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter, toServerStatus]);
 
   const metrics = React.useMemo(() => {
     if (counts) {
@@ -159,37 +180,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     };
   }, [counts, items]);
 
-  const visibleItems = React.useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLocaleLowerCase("vi");
-
-    return items.filter((ticket) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        `${ticket.ticketNumber} ${ticket.summary} ${ticket.requesterName || ""} ${ticket.requesterEmail || ""} ${ticket.serialNumber || ""} ${ticket.assigneeEmail || ""}`
-          .toLocaleLowerCase("vi")
-          .includes(normalizedSearch);
-
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "new" && includesAny(ticket.status, ["new", "open", "mới"])) ||
-        (statusFilter === "in_progress" && includesAny(ticket.status, ["progress", "assign", "xử lý"])) ||
-        (statusFilter === "pending" && (ticket.status as string) === "PendingApproval") ||
-        (statusFilter === "resolved" && includesAny(ticket.status, ["resolve", "close", "giải quyết", "đóng"]));
-
-      const matchesSla =
-        slaFilter === "all" ||
-        (slaFilter === "at_risk" && ticket.slaState === "AtRisk") ||
-        (slaFilter === "breached" && ticket.slaState === "Breached") ||
-        (slaFilter === "on_track" && ticket.slaState === "OnTrack");
-
-      const matchesPriority = priorityFilter === "all" || ticket.priority === priorityFilter;
-      const matchesTicketType = ticketTypeFilter === "all" || ticket.ticketType === ticketTypeFilter;
-      const matchesAssignee = !assigneeFilter.trim() || (ticket.assigneeEmail || "").toLocaleLowerCase("vi").includes(assigneeFilter.trim().toLocaleLowerCase("vi"));
-      const matchesRequester = !requesterFilter.trim() || (ticket.requesterEmail || "").toLocaleLowerCase("vi").includes(requesterFilter.trim().toLocaleLowerCase("vi"));
-
-      return matchesSearch && matchesStatus && matchesSla && matchesPriority && matchesTicketType && matchesAssignee && matchesRequester;
-    });
-  }, [assigneeFilter, items, priorityFilter, requesterFilter, searchTerm, slaFilter, statusFilter, ticketTypeFilter]);
+  const visibleItems = items;
 
   const statusOptions = React.useMemo(
     () => [
@@ -235,7 +226,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     }
     if (slaFilter !== "all") {
       const opt = slaOptions.find((o) => o.value === slaFilter);
-      list.push({ id: "sla", label: `SLA: ${opt?.label || slaFilter}`, onRemove: () => setSlaFilter("all") });
+      list.push({ id: "sla", label: `SLA: ${opt?.label || slaFilter}`, onRemove: () => { setSlaFilter("all"); publishServerFilters({ sla: "all" }); } });
     }
     if (priorityFilter !== "all") {
       list.push({ id: "priority", label: `Ưu tiên: ${priorityFilter}`, onRemove: () => { setPriorityFilter("all"); publishServerFilters({ priority: "all" }); } });
@@ -272,12 +263,22 @@ export const Tickets: React.FC<ITicketsProps> = ({
   };
 
   const handleTicketAction = async (ticket: ITicketQueueItem, action?: TicketActionType): Promise<void> => {
+    setExecutingTicketId(ticket.id);
+    setQuickActionError(undefined);
+    let actionableTicket = ticket;
+    try {
+      actionableTicket = await loadTicketForAction?.(ticket.id) || ticket;
+    } catch (error) {
+      setQuickActionError(toTicketUserMessage(error, "Không thể tải đầy đủ dữ liệu phiếu yêu cầu."));
+      setExecutingTicketId(undefined);
+      return;
+    }
     const statusAction = action === "status"
-      ? getTicketStatusAction(ticket, ticket.workflowCapabilities, Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange))
+      ? getTicketStatusAction(actionableTicket, actionableTicket.workflowCapabilities, Boolean(actionPanelProps?.onChangeStatus || actionPanelProps?.onStatusChange))
       : undefined;
     if (statusAction !== "start" && statusAction !== "resume") {
-      setQuickActionError(undefined);
-      setActiveActionState({ ticket, action });
+      setActiveActionState({ ticket: actionableTicket, action });
+      setExecutingTicketId(undefined);
       return;
     }
 
@@ -287,7 +288,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
     setExecutingTicketId(ticket.id);
     setQuickActionError(undefined);
     try {
-      await changeStatus(ticket.id, "InProgress", undefined, undefined, ticket.version);
+      await changeStatus(actionableTicket.id, "InProgress", undefined, undefined, actionableTicket.version);
     } catch (error) {
       setQuickActionError(toTicketUserMessage(error, "Không thể cập nhật trạng thái phiếu yêu cầu."));
     } finally {
@@ -314,10 +315,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
       case "at_risk":
         onQueueChange("sla_risk");
         setSlaFilter("at_risk");
+        publishServerFilters({ sla: "at_risk" });
         break;
       case "breached":
         onQueueChange("sla_risk");
         setSlaFilter("breached");
+        publishServerFilters({ sla: "breached" });
         break;
     }
   };
@@ -358,6 +361,13 @@ export const Tickets: React.FC<ITicketsProps> = ({
       )}
     >
       <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
+      {isCountLoading && <div className={styles.lastRefreshed} aria-live="polite">Đang cập nhật số liệu tổng hợp...</div>}
+      {countError && (
+        <div>
+          <InlineAlert type="warning" message={countError} />
+          <ActionButton iconName="Refresh" label="Thử lại số liệu" onClick={onRetry} variant="ghost" />
+        </div>
+      )}
 
       <section className={styles.content} aria-label="Danh sách phiếu yêu cầu">
         <TicketQueueTabs queue={queue} counts={queueCounts} onQueueChange={onQueueChange} />
@@ -413,10 +423,17 @@ export const Tickets: React.FC<ITicketsProps> = ({
             hasActiveSearch={chips.length > 0}
             isLoading={isLoading}
             items={visibleItems}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            hasNextPage={hasNextPage}
+            totalItems={queue === "my_tickets" ? queueCounts.myTickets : queue === "active" ? queueCounts.teamQueue : queue === "sla_risk" ? queueCounts.slaRisk : queue === "pending_approval" ? queueCounts.pendingApproval : queueCounts.all}
             executingTicketId={executingTicketId}
             onOpenTicket={onOpenTicket}
             onActionTicket={(ticket, action) => void handleTicketAction(ticket, action)}
             onRetry={onRetry}
+            onNextPage={onNextPage}
+            onPreviousPage={onPreviousPage}
+            onPageSizeChange={onPageSizeChange}
           />
         </div>
       </section>
@@ -446,7 +463,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
             label="Tình trạng SLA"
             options={slaOptions}
             value={slaFilter}
-            onChange={setSlaFilter}
+            onChange={(value) => { setSlaFilter(value); publishServerFilters({ sla: value }); }}
           />
           <DropdownField
             label="Trạng thái xử lý"

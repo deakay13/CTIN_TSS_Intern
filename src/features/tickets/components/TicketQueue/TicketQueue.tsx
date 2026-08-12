@@ -5,7 +5,6 @@ import { ContextualMenuItemType, DirectionalHint } from "@fluentui/react/lib/Con
 
 import { useIsMobile } from "@core/hooks";
 import { PageState } from "@core/ui/page/PageState";
-import { usePagination } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
@@ -19,12 +18,19 @@ export interface ITicketQueueProps {
   isLoading: boolean;
   error?: string;
   items: readonly ITicketQueueItem[];
+  currentPage?: number;
+  pageSize?: number;
+  totalItems?: number;
+  hasNextPage?: boolean;
   hasActiveSearch?: boolean;
   onOpenTicket(ticket: ITicketQueueItem): void;
   onActionTicket?(ticket: ITicketQueueItem, action?: TicketActionType): void;
   canRunStatusAction?: boolean;
   executingTicketId?: number;
   onRetry?(): void;
+  onNextPage?(): void;
+  onPreviousPage?(): void;
+  onPageSizeChange?(pageSize: number): void;
 }
 
 type BadgeTone = TicketStatusTone;
@@ -103,15 +109,21 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   isLoading,
   error,
   items,
+  currentPage = 1,
+  pageSize = 10,
+  totalItems,
+  hasNextPage = false,
   hasActiveSearch = false,
   onOpenTicket,
   onActionTicket,
   canRunStatusAction = Boolean(onActionTicket),
   executingTicketId,
   onRetry = () => undefined,
+  onNextPage = () => undefined,
+  onPreviousPage = () => undefined,
+  onPageSizeChange = () => undefined,
 }) => {
   const isMobile = useIsMobile(768);
-  const pagination = usePagination(items as ITicketQueueItem[], 10);
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -309,17 +321,19 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           columns={columns}
           emptyDescription="Thử thay đổi hàng đợi hoặc điều kiện lọc."
           emptyTitle="Chưa có phiếu yêu cầu"
-          items={pagination.paginatedItems}
+          items={[...items]}
           onRowClick={onOpenTicket}
         />
         <TicketQueuePagination
-          currentPage={pagination.currentPage}
-          onPageChange={pagination.setCurrentPage}
-          onPageSizeChange={pagination.setPageSize}
-          pageSize={pagination.pageSize}
+          currentItemCount={items.length}
+          currentPage={currentPage}
+          hasNextPage={hasNextPage}
+          onNextPage={onNextPage}
+          onPreviousPage={onPreviousPage}
+          onPageSizeChange={onPageSizeChange}
+          pageSize={pageSize}
           pageSizeOptions={[10, 20, 50]}
-          totalItems={items.length}
-          totalPages={pagination.totalPages}
+          totalItems={totalItems ?? items.length}
         />
       </div>
     );
@@ -328,7 +342,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   return (
     <div className={styles.queue}>
       <div className={styles.mobileCards}>
-        {pagination.paginatedItems.map((ticket) => (
+        {items.map((ticket) => (
           <button
             aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
             className={styles.ticketCard}
@@ -359,13 +373,15 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         ))}
       </div>
       <TicketQueuePagination
-        currentPage={pagination.currentPage}
-        onPageChange={pagination.setCurrentPage}
-        onPageSizeChange={pagination.setPageSize}
-        pageSize={pagination.pageSize}
+        currentItemCount={items.length}
+        currentPage={currentPage}
+        hasNextPage={hasNextPage}
+        onNextPage={onNextPage}
+        onPreviousPage={onPreviousPage}
+        onPageSizeChange={onPageSizeChange}
+        pageSize={pageSize}
         pageSizeOptions={[10, 20, 50]}
-        totalItems={items.length}
-        totalPages={pagination.totalPages}
+        totalItems={totalItems ?? items.length}
       />
     </div>
   );

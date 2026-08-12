@@ -150,4 +150,21 @@ describe("AdmTicketRoutingGateway", () => {
       { key: "REACTJS", label: "REACTJS" },
     ]);
   });
+
+  it("lists allocated routing scopes with their highest configured priority", async () => {
+    const routingService = {
+      suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([
+        { scopeType: "Customer", scopeValueKey: "CUST-01", priority: 30 },
+        { scopeType: "Customer", scopeValueKey: "CUST-01", priority: 10 },
+        { scopeType: "Project", scopeValueKey: "PRJ-01", priority: 20 },
+        { scopeType: "Default", priority: 1 },
+      ]),
+    } as unknown as RoutingService;
+
+    await expect(new AdmTicketRoutingGateway(routingService).listActiveRoutingScopes()).resolves.toEqual([
+      { type: "Customer", value: "CUST-01", label: "CUST-01", priority: 10 },
+      { type: "Project", value: "PRJ-01", label: "PRJ-01", priority: 20 },
+    ]);
+  });
 });

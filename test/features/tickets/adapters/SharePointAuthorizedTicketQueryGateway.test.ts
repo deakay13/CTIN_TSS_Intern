@@ -3,6 +3,7 @@ import { SharePointTicketAccessGateway } from "@features/tickets/adapters/sharep
 import type { ITicketActor } from "@features/tickets/contracts/ITicketContracts";
 import type { ITicketRuntimeAccess } from "@features/tickets/contracts/TicketAuthorization";
 import type { EffectiveDataScopeExpression } from "@features/supportAccess/domain/models";
+import { TICKET_FIELDS } from "@features/tickets/config/ticketSharePointSchema";
 
 const actor: ITicketActor = {
   userId: "engineer@ctin.vn",
@@ -84,6 +85,84 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
       "TSS_Tickets",
       expect.objectContaining({ filter: "CustomerIdId gt 0" }),
     );
+    const query = getItems.mock.calls[0][1];
+    expect(query.select).not.toEqual(expect.arrayContaining([
+      TICKET_FIELDS.description,
+      TICKET_FIELDS.rootCause,
+      TICKET_FIELDS.workaround,
+      TICKET_FIELDS.resolution,
+    ]));
+  });
+
+  it("passes SharePoint nextLink through and rejects a repeated continuation", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any);
+    const row = {
+      Id: 201, TicketCode: "TKT-00201", Subject: "Cursor test", Status: "New", Channel: "Portal",
+      CustomerId: { Id: 11, CustomerCode: "CTIN" }, CustomerIdId: 11,
+      ProjectId: { Id: 21, ProjectCode: "PRJ" }, ProjectIdId: 21, Created: "2026-08-10T01:00:00.000Z",
+    };
+    jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [row], nextLink: "next-1" } as any);
+    const getByUrl = jest.spyOn(gateway, "getItemsByUrl").mockResolvedValue({ items: [{ ...row, Id: 200, TicketCode: "TKT-00200" }], nextLink: undefined } as any);
+
+    const first = await gateway.listReadablePage(actor, { pageSize: 1 });
+    const second = await gateway.listReadablePage(actor, { pageSize: 1, continuationToken: first.continuationToken });
+    expect(first.continuationToken).toBe("next-1");
+    expect(second.items[0].id).toBe(200);
+    expect(getByUrl).toHaveBeenCalledWith("next-1");
+
+    getByUrl.mockResolvedValueOnce({ items: [row], nextLink: "repeat" } as any);
+    await expect(gateway.listReadablePage(actor, { pageSize: 1, continuationToken: "repeat" }))
+      .rejects.toThrow("TKT_QUERY_CONTINUATION_REPEATED");
+  });
+
+  it("returns exact cached counts from all readable pages and authoritative SLA rows", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any);
+    const getItems = jest.spyOn(gateway, "getItems").mockResolvedValue({
+      items: [
+        { Id: 1, Status: "New", RequesterEmail: actor.email },
+        { Id: 2, Status: "PendingApproval", PrimaryAssignee: { EMail: actor.email } },
+        { Id: 3, Status: "Closed" },
+      ],
+      nextLink: undefined,
+    } as any);
+    const getAllItems = jest.spyOn(gateway, "getAllItems").mockResolvedValue([
+      { TicketId: { Id: 1 }, SlaStatus: "At Risk" },
+      { TicketId: { Id: 2 }, SlaStatus: "Breached" },
+    ] as any);
+
+    const first = await gateway.getReadableQueueCounts(actor);
+    const second = await gateway.getReadableQueueCounts(actor);
+    expect(first).toEqual(expect.objectContaining({ all: 3, teamQueue: 2, myTickets: 2, slaRisk: 2, atRisk: 1, breached: 1 }));
+    expect(second).toEqual(first);
+    expect(getItems).toHaveBeenCalledTimes(1);
+    expect(getAllItems).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads Breached before At Risk from the SLA list and applies TKT authorization", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any);
+    const ticketRow = (id: number) => ({
+      Id: id, TicketCode: `TKT-${id}`, Subject: `Ticket ${id}`, Status: "New", Channel: "Portal",
+      CustomerId: { Id: 11, CustomerCode: "CTIN" }, CustomerIdId: 11,
+      ProjectId: { Id: 21, ProjectCode: "PRJ" }, ProjectIdId: 21, Created: "2026-08-10T01:00:00.000Z",
+    });
+    jest.spyOn(gateway, "getItems").mockImplementation(async (listTitle: string, query: any) => {
+      if (listTitle === "TSS_Tickets") {
+        const id = String(query.filter).includes("Id eq 2") ? 2 : 1;
+        return { items: [ticketRow(id)], nextLink: undefined } as any;
+      }
+      if (String(query.filter).includes("Breached")) return { items: [{ TicketId: { Id: 1 } }], nextLink: undefined } as any;
+      return { items: [{ TicketId: { Id: 2 } }], nextLink: undefined } as any;
+    });
+
+    const result = await gateway.listReadablePage(actor, { pageSize: 2, slaState: "Risk" });
+    expect(result.items.map((item) => item.id)).toEqual([1, 2]);
+    expect(result.hasNextPage).toBe(false);
   });
 });
 

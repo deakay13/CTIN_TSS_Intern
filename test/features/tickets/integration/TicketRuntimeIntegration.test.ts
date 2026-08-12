@@ -116,19 +116,19 @@ describe("TicketRuntimeIntegration Suite", () => {
       };
 
       const adapter = new TicketQueueAdapter(runtime);
-      const items = await adapter.loadQueue(undefined, "active", {
+      const page = await adapter.loadQueue(undefined, "active", {
         search: "Outage",
         status: "New",
-        page: 1,
+        pageNumber: 1,
         pageSize: 20,
       });
 
       expect(mockQueryService.getTeamQueue).toHaveBeenCalledWith(mockActor, undefined, expect.any(Object));
       expect(passedInput?.search).toBe("Outage");
       expect(passedInput?.status).toBe("New");
-      expect(items).toHaveLength(1);
-      expect(items[0].ticketNumber).toBe("TKT-2026-00200");
-      expect(items[0].status).toBe("New");
+      expect(page.items).toHaveLength(1);
+      expect(page.items[0].ticketNumber).toBe("TKT-2026-00200");
+      expect(page.items[0].status).toBe("New");
     });
 
     it("delegates team queue requests to queryService.getTeamQueue with teamId", async () => {

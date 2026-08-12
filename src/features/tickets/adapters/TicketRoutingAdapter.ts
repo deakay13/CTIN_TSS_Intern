@@ -11,4 +11,8 @@ export class TicketRoutingAdapter {
   public suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation> {
     return this.gateway.suggestTeam(context);
   }
+
+  public listActiveRoutingScopes() {
+    return this.gateway.listActiveRoutingScopes();
+  }
 }
