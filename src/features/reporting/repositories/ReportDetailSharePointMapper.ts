@@ -92,7 +92,7 @@ export class ReportDetailSharePointMapper {
       slaDefinitionId: this.positiveId(row.Id),
       slaCode: this.requiredText(row.SlaCode),
       currentRevisionLabel: this.requiredText(row.OData__UIVersionString),
-      severityKey: this.optionalText(this.record(row.SeverityId).SeverityCode) ?? "UNKNOWN",
+      severityKey: this.optionalText(this.record(row.SeverityId).Level) ?? "UNKNOWN",
     };
   }
 

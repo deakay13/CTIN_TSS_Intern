@@ -247,6 +247,24 @@
   gap: 4px;
 }
 
+.badgeHigh {
+  background: #ffedd5;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+.badgeMedium {
+  background: #fef9c3;
+  border-color: #fde047;
+  color: #a16207;
+}
+
+.badgeLow {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
 .actions {
   margin-top: 12px;
   margin-bottom: 12px;

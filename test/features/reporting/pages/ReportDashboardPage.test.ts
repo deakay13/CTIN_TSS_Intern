@@ -190,7 +190,7 @@ describe("ReportDashboardPage", () => {
   it("renders the report title, applied period and all ten KPI cards", () => {
     const renderer = create(React.createElement(ReportDashboardView, { vm: createVM() }));
 
-    expect(renderer.root.findByType("h1").children).toContain("Tổng quan báo cáo");
+    expect(renderer.root.findByType("h1").children).toContain("Tổng quan & Báo cáo");
     expect(textContent(renderer)).toContain("Từ 02/07/2026 đến 31/07/2026");
     expect(textContent(renderer)).toContain("Dữ liệu đến");
     expect(textContent(renderer)).toContain("31/07/2026 15:20");

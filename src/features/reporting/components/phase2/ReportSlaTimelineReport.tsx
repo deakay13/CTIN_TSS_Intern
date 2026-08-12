@@ -17,7 +17,30 @@ const metricText = (metric: IReportSlaTimelineEventMetric): string => metric.ava
   ? REPORT_UNAVAILABLE_DISPLAY
   : `${metric.eventCount} · ${metric.affectedTicketSlaCount} · ${metric.rate === null ? REPORT_UNAVAILABLE_DISPLAY : `${(metric.rate * 100).toFixed(1)}%`}`;
 
-const severityText = (value: string): string => value === "Critical" ? "Nghiêm trọng" : value;
+const renderSeverityBadge = (value: string): React.ReactNode => {
+  const normalized = value.toLowerCase();
+  let text = value;
+  let badgeClass = styles.badge;
+  switch (normalized) {
+    case "critical":
+      text = "Nghiêm trọng";
+      badgeClass = `${styles.badge} ${styles.badgeCritical}`;
+      break;
+    case "high":
+      text = "Cao";
+      badgeClass = `${styles.badge} ${styles.badgeHigh}`;
+      break;
+    case "medium":
+      text = "Trung bình";
+      badgeClass = `${styles.badge} ${styles.badgeMedium}`;
+      break;
+    case "low":
+      text = "Thấp";
+      badgeClass = `${styles.badge} ${styles.badgeLow}`;
+      break;
+  }
+  return <span className={badgeClass}>{text}</span>;
+};
 
 export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
@@ -71,8 +94,8 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
 
   const columns: Column<IReportSlaTimelineMetrics>[] = [
     { id: "day", title: "Ngày", width: "100px", render: (row) => row.day },
-    { id: "severity", title: "Mức độ", width: "100px", render: (row) => severityText(row.severityKey) },
-    { id: "snapshot", title: "Bản chụp SLA", width: "140px", render: (row) => row.slaDefinitionKey },
+    { id: "severity", title: "Mức độ sự cố", width: "100px", render: (row) => renderSeverityBadge(row.severityKey) },
+    { id: "snapshot", title: "Mã SLA", width: "140px", render: (row) => row.slaDefinitionKey.split("@")[0] },
     { 
       id: "eligible", 
       title: (
@@ -99,7 +122,7 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
   if (layoutMode === "mobile") return <div>{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => {
     const total = totalEligibleByDay[row.day] || 0;
     const ratio = total === 0 ? 0 : (row.eligibleTicketSlaCount / total) * 100;
-    return <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {severityText(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount} ({ratio.toFixed(1)}%)</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>;
+    return <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {renderSeverityBadge(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount} ({ratio.toFixed(1)}%)</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>;
   })}</ul><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
   
   return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;

@@ -163,9 +163,9 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       <header className={styles.unifiedHeaderCard}>
         <div className={styles.headerRow}>
           <div>
-            <h1 id="report-dashboard-title">Tổng quan báo cáo</h1>
+            <h1 id="report-dashboard-title">Tổng quan & Báo cáo</h1>
             <p className={styles.description}>
-              Tổng hợp số liệu theo kỳ và bộ lọc đã áp dụng.
+              Tổng hợp và phân tích toàn bộ số liệu thống kê chi tiết theo kỳ báo cáo và các điều kiện bộ lọc đã áp dụng.
             </p>
           </div>
           <div className={styles.headerActions}>
