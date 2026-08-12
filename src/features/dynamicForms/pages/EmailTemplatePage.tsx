@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
+import { ConfirmDialog } from "@core/ui/fields";
 import { EmailTemplateEditor } from "../components/EmailTemplateEditor/EmailTemplateEditor";
 import { PublishConfirmationDialog } from "../components/PublishConfirmationDialog/PublishConfirmationDialog";
 import { getEmailTemplateTypeLabel } from "../components/frmUiLabels";
@@ -49,6 +50,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
     sampleValues,
   });
   const [publishOpen, setPublishOpen] = React.useState(false);
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [publishAttempted, setPublishAttempted] = React.useState(false);
   const requestPublish = async (): Promise<void> => {
     setPublishAttempted(true);
@@ -109,6 +111,8 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         previewTicket={previewSample}
         onPreviewTicketChange={setPreviewSample}
         isSaving={vm.isSaving}
+        canEditIdentity={vm.canEditIdentity}
+        canPreview={vm.canPreview}
         canPublish={vm.canPublish}
         canArchive={vm.canArchive}
         onTemplates={() => navigate("/admin/form-templates")}
@@ -121,7 +125,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
           setPublishAttempted(false);
           void vm.startDraft(name, templateType, scope);
         }}
-        onArchive={() => void vm.archive()}
+        onArchive={() => setArchiveOpen(true)}
         onPreviewSampleChange={(_key) => {
           setPublishAttempted(false);
         }}
@@ -150,6 +154,22 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         onPublish={() => {
           void confirmPublish();
         }}
+      />
+      <ConfirmDialog
+        open={archiveOpen}
+        title="Xác nhận lưu trữ"
+        subText={vm.selected
+          ? `Lưu trữ “${vm.selected.name}”? Mẫu này sẽ không còn được chọn để gửi email tự động.`
+          : "Mẫu email sẽ không còn được chọn để gửi email tự động."}
+        confirmLabel="Lưu trữ"
+        cancelLabel="Hủy"
+        confirmDisabled={vm.isSaving}
+        cancelDisabled={vm.isSaving}
+        onConfirm={() => {
+          setArchiveOpen(false);
+          void vm.archive();
+        }}
+        onCancel={() => setArchiveOpen(false)}
       />
     </>
   );

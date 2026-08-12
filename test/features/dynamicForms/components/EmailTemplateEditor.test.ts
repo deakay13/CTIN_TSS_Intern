@@ -50,13 +50,13 @@ describe("EmailTemplateEditor", () => {
     expect(output).toContain("Tiêu đề email");
     expect(output).toContain("Nội dung email");
     expect(output).toContain("Phạm vi áp dụng");
-    expect(output).toContain("Giá trị phạm vi");
+    expect(output).toContain("Loại mẫu email");
     expect(output).toContain("Độ ưu tiên");
     expect(output).toContain("Trạng thái");
     expect(output).toContain("Dữ liệu xem trước");
     expect(output).toContain("PRJ-001");
     const templateDropdown = renderer.root.findAllByType(Dropdown)
-      .find((dropdown) => dropdown.props.label === "Mẫu email");
+      .find((dropdown) => dropdown.props.label === "Tìm hoặc chọn mẫu email");
     expect(templateDropdown?.props.options[0].text)
       .toContain("Thông báo đóng dự án");
     expect(templateDropdown?.props.options[0].text)
@@ -142,14 +142,14 @@ describe("EmailTemplateEditor", () => {
     }));
 
     const output = JSON.stringify(renderer.toJSON());
-    expect(output).toContain("Thông tin mẫu email");
-    expect(output).toContain("Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.");
+    expect(output).toContain("Mẫu email");
+    expect(output).toContain("Thông tin kỹ thuật");
     expect(output).toContain("Đã phát hành");
     const fields = renderer.root.findAllByType(TextField);
-    expect(fields.find((field) => field.props.label === "Tên mẫu email")?.props.readOnly)
-      .toBe(true);
-    expect(fields.find((field) => field.props.label === "ID SharePoint")?.props.value)
-      .toBe("#17");
+    expect(fields.find((field) => field.props.label === "Tên mẫu email"))
+      .toBeUndefined();
+    expect(output).toContain("#17");
+    expect(output).toContain(`Xem danh sách biến (${EMAIL_VARIABLE_WHITELIST.length})`);
     expect(output).toContain("chỉ dùng để xem trước và không thể chỉnh sửa");
     renderer.unmount();
   });
@@ -183,7 +183,7 @@ describe("EmailTemplateEditor", () => {
       nameField?.props.onChange(undefined, "  Xác nhận tiếp nhận mới  ");
     });
     act(() => {
-      button("Tiếp tục").props.onClick();
+      button("Tiếp tục soạn nội dung").props.onClick();
     });
     expect(onStartDraft).toHaveBeenCalledWith("Xác nhận tiếp nhận mới", "Acknowledgement", {
       type: "Default",
@@ -212,11 +212,9 @@ describe("EmailTemplateEditor", () => {
     const button = (text: string) => renderer.root.findAll((node) =>
       node.props.text === text && typeof node.props.onClick === "function")[0];
     act(() => button("Thêm mẫu email").props.onClick());
-    act(() => button("Tiếp tục").props.onClick());
+    const continueButton = button("Tiếp tục soạn nội dung");
+    expect(continueButton.props.disabled).toBe(true);
     expect(onStartDraft).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByType(TextField)
-      .find((field) => field.props.label === "Tên mẫu email")?.props.errorMessage)
-      .toBe("Nhập tên mẫu email.");
     renderer.unmount();
   });
 

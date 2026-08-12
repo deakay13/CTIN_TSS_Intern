@@ -1,6 +1,5 @@
 import * as React from "react";
 import {
-  DefaultButton,
   Dropdown,
   Icon,
   type IDropdownOption,
@@ -8,8 +7,9 @@ import {
 } from "@fluentui/react";
 import {
   DEFAULT_EMAIL_TEMPLATE_PRIORITY,
-  EMAIL_VARIABLE_WHITELIST,
+  EMAIL_TEMPLATE_TYPES,
   getEmailTemplateKey,
+  type EmailTemplateType,
   type IEmailTemplate,
 } from "../../models/emailTemplate";
 import {
@@ -31,6 +31,11 @@ const scopeOptions: IDropdownOption[] = FORM_SCOPE_TYPES.map((scope) => ({
   text: getFormScopeLabel(scope),
 }));
 
+const emailTypeOptions: IDropdownOption[] = EMAIL_TEMPLATE_TYPES.map((type) => ({
+  key: type,
+  text: getEmailTemplateTypeLabel(type),
+}));
+
 const getStatusClassName = (status: IEmailTemplate["status"]): string => {
   switch (status) {
     case "Published":
@@ -42,18 +47,39 @@ const getStatusClassName = (status: IEmailTemplate["status"]): string => {
   }
 };
 
+const getScopeValueLabel = (scopeType: FormScopeType): string => {
+  switch (scopeType) {
+    case "Customer": return "Khách hàng";
+    case "Project": return "Dự án";
+    case "TicketType": return "Loại yêu cầu";
+    case "Severity": return "Mức độ nghiêm trọng";
+    case "Status": return "Trạng thái yêu cầu";
+    default: return "Giá trị phạm vi";
+  }
+};
+
+interface IReadOnlyValueProps {
+  label: string;
+  value: string;
+  className?: string;
+}
+
+const ReadOnlyValue: React.FC<IReadOnlyValueProps> = ({ label, value, className }) => (
+  <div className={`${styles.readOnlyValue} ${className || ""}`.trim()}>
+    <span className={styles.fieldLabel}>{label}</span>
+    <span className={styles.readOnlyValueText}>{value}</span>
+  </div>
+);
+
 export interface IEmailTemplateMetadataCardProps {
   templates: readonly IEmailTemplate[];
   selected?: IEmailTemplate;
   findings: readonly IFrmFinding[];
   scopeCatalogPort?: IFrmScopeCatalogPort;
   isDraft: boolean;
-  isVariablesExpanded: boolean;
+  canEditIdentity: boolean;
   onSelect(template: IEmailTemplate): void;
   onChange(changes: Partial<IEmailTemplate>): void;
-  onToggleVariables(): void;
-  onSearchTicket?(): void;
-  isTicketSearchOpen?: boolean;
 }
 
 export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps> = ({
@@ -62,12 +88,9 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
   findings,
   scopeCatalogPort,
   isDraft,
-  isVariablesExpanded,
+  canEditIdentity,
   onSelect,
   onChange,
-  onToggleVariables,
-  onSearchTicket,
-  isTicketSearchOpen = false,
 }) => {
   const selectedIdentity = selected ? getEmailTemplateKey(selected) : undefined;
   const selectableTemplates = selected
@@ -94,158 +117,153 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
     : scopeValueOptions;
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
-
-  React.useEffect(() => {
-    if (!selected || !isDraft || scopeType === "Default") return;
-    const currentValue = selected.scope.valueKey || "";
-    if (scopeValueOptions.some((option) => String(option.key) === currentValue)) return;
-    const firstOption = scopeValueOptions[0];
-    if (firstOption) {
-      onChange({
-        scope: {
-          type: scopeType,
-          valueKey: String(firstOption.key),
-        },
-      });
-    }
-  }, [isDraft, onChange, scopeType, scopeValueOptions, selected]);
+  const isReadOnly = !!selected && !isDraft;
 
   return (
-    <div className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
+    <section className={styles.metadataCard} aria-labelledby="email-template-metadata-title">
       <div className={styles.metadataCardHeader}>
         <div>
           <h2 id="email-template-metadata-title" className={styles.sectionHeading}>
             <Icon iconName="Mail" />
-            Thông tin mẫu email
+            Mẫu email
           </h2>
-          <p>Chọn mẫu và xác định phạm vi áp dụng trước khi soạn nội dung.</p>
-        </div>
-        {onSearchTicket && (
-          <DefaultButton
-            text="Tìm phiếu yêu cầu"
-            iconProps={{ iconName: "Search" }}
-            aria-expanded={isTicketSearchOpen}
-            aria-controls="frm-email-ticket-search"
-            onClick={onSearchTicket}
-          />
-        )}
-      </div>
-      <div className={styles.metadataRow} data-has-scope-value={scopeType !== "Default" ? "true" : "false"}>
-        <div className={styles.templateSelectField}>
-          <Dropdown
-            label="Mẫu email"
-            options={options}
-            selectedKey={selectedIdentity}
-            onChange={(_event, option) => {
-              const next = selectableTemplates.find((template) =>
-                getEmailTemplateKey(template) === option?.key);
-              if (next) onSelect(next);
-            }}
-          />
-        </div>
-        <div className={styles.nameField}>
-          <TextField
-            label="Tên mẫu email"
-            required
-            value={selected?.name || ""}
-            maxLength={255}
-            readOnly={!isDraft}
-            errorMessage={errorFor("TemplateEmailName")}
-            onChange={(_event, value) => onChange({ name: value || "" })}
-          />
-        </div>
-        <div className={styles.scopeField}>
-          <Dropdown
-            label="Phạm vi áp dụng"
-            required
-            options={scopeOptions}
-            selectedKey={scopeType}
-            disabled={!isDraft}
-            errorMessage={errorFor("ScopeType")}
-            onChange={(_event, option) => {
-              if (!option) return;
-              const nextScope = option.key as FormScopeType;
-              onChange({
-                scope: {
-                  type: nextScope,
-                  valueKey: undefined,
-                },
-              });
-            }}
-          />
-        </div>
-        {scopeType !== "Default" && (
-          <div className={styles.valueKeyField}>
-            {scopeValueOptions.length === 0 && selectedScopeValue ? (
-              <TextField
-                label="Giá trị phạm vi"
-                required
-                value={selectedScopeValue}
-                readOnly
-                disabled
-                errorMessage={errorFor("ScopeValueKey")}
-              />
-            ) : (
-              <Dropdown
-                label="Giá trị phạm vi"
-                required
-                options={displayScopeValueOptions as IDropdownOption[]}
-                selectedKey={selectedScopeValue || undefined}
-                disabled={!isDraft || scopeValueOptions.length === 0}
-                errorMessage={errorFor("ScopeValueKey")}
-                onChange={(_event, option) => {
-                  if (!option) return;
-                  onChange({
-                    scope: { type: scopeType, valueKey: String(option.key) },
-                  });
-                }}
-              />
-            )}
-          </div>
-        )}
-        <div className={styles.priorityField}>
-          <TextField
-            label="Độ ưu tiên"
-            type="number"
-            required
-            value={Number.isNaN(selected?.priority)
-              ? ""
-              : String(selected?.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY)}
-            disabled={!isDraft}
-            errorMessage={errorFor("Priority")}
-            onChange={(_event, value) => onChange({
-              priority: value === "" ? Number.NaN : Number(value),
-            })}
-          />
-          <span className={styles.fieldHint}>Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.</span>
-        </div>
-        <div className={styles.idField}>
-          <TextField
-            label="ID SharePoint"
-            value={selected?.id ? `#${selected.id}` : "Chưa lưu"}
-            readOnly
-          />
-        </div>
-        <div className={styles.statusField}>
-          <span className={styles.fieldLabel}>Trạng thái</span>
-          {selected ? (
-            <span className={getStatusClassName(selected.status)}>
-              {getTemplateStatusLabel(selected.status)}
-            </span>
-          ) : (
-            <span className={styles.statusEmpty}>Chưa chọn mẫu</span>
-          )}
+          <p>Chọn mẫu cần làm việc, sau đó kiểm tra thông tin áp dụng.</p>
         </div>
       </div>
-      <div className={styles.toggleVariablesBar}>
-        <DefaultButton
-          text={isVariablesExpanded
-            ? "Ẩn danh sách biến"
-            : `Hiện biến có thể chèn (${EMAIL_VARIABLE_WHITELIST.length})`}
-          iconProps={{ iconName: isVariablesExpanded ? "ChevronUp" : "ChevronDown" }}
-          onClick={onToggleVariables}
+
+      <div className={styles.templateSelectField}>
+        <Dropdown
+          label="Tìm hoặc chọn mẫu email"
+          placeholder={options.length ? "Chọn mẫu email" : "Chưa có mẫu email"}
+          options={options}
+          selectedKey={selectedIdentity}
+          onChange={(_event, option) => {
+            const next = selectableTemplates.find((template) =>
+              getEmailTemplateKey(template) === option?.key);
+            if (next) onSelect(next);
+          }}
         />
       </div>
-    </div>
+
+      {!selected ? (
+        <p className={styles.emptyGuidance} role="status">
+          Chưa có mẫu được chọn. Hãy chọn một mẫu hoặc dùng “Thêm mẫu email” để bắt đầu.
+        </p>
+      ) : (
+        <>
+          <div
+            className={styles.metadataRow}
+            data-has-scope-value={scopeType !== "Default" ? "true" : "false"}
+          >
+            {isReadOnly ? (
+              <>
+                <ReadOnlyValue label="Tên mẫu email" value={selected.name} className={styles.nameField} />
+                <ReadOnlyValue label="Loại mẫu email" value={getEmailTemplateTypeLabel(selected.templateType)} className={styles.typeField} />
+                <ReadOnlyValue label="Phạm vi áp dụng" value={getFormScopeLabel(scopeType)} className={styles.scopeField} />
+                {scopeType !== "Default" && (
+                  <ReadOnlyValue label={getScopeValueLabel(scopeType)} value={selectedScopeValue || "—"} className={styles.valueKeyField} />
+                )}
+                <ReadOnlyValue label="Độ ưu tiên" value={String(selected.priority)} className={styles.priorityField} />
+              </>
+            ) : (
+              <>
+                <div className={styles.nameField}>
+                  <TextField
+                    label="Tên mẫu email"
+                    required
+                    value={selected.name}
+                    maxLength={255}
+                    errorMessage={errorFor("TemplateEmailName")}
+                    onChange={(_event, value) => onChange({ name: value || "" })}
+                  />
+                </div>
+                <div className={styles.typeField}>
+                  {canEditIdentity ? (
+                    <Dropdown
+                      label="Loại mẫu email"
+                      required
+                      options={emailTypeOptions}
+                      selectedKey={selected.templateType}
+                      onChange={(_event, option) => option && onChange({
+                        templateType: option.key as EmailTemplateType,
+                      })}
+                    />
+                  ) : (
+                    <ReadOnlyValue label="Loại mẫu email" value={getEmailTemplateTypeLabel(selected.templateType)} />
+                  )}
+                </div>
+                <div className={styles.scopeField}>
+                  {canEditIdentity ? (
+                    <Dropdown
+                      label="Phạm vi áp dụng"
+                      required
+                      options={scopeOptions}
+                      selectedKey={scopeType}
+                      errorMessage={errorFor("ScopeType")}
+                      onChange={(_event, option) => {
+                        if (!option) return;
+                        onChange({ scope: { type: option.key as FormScopeType } });
+                      }}
+                    />
+                  ) : (
+                    <ReadOnlyValue label="Phạm vi áp dụng" value={getFormScopeLabel(scopeType)} />
+                  )}
+                </div>
+                {scopeType !== "Default" && (
+                  <div className={styles.valueKeyField}>
+                    {canEditIdentity ? (
+                      <Dropdown
+                        label={getScopeValueLabel(scopeType)}
+                        required
+                        options={displayScopeValueOptions as IDropdownOption[]}
+                        selectedKey={selectedScopeValue || undefined}
+                        disabled={scopeValueOptions.length === 0}
+                        errorMessage={errorFor("ScopeValueKey")}
+                        onChange={(_event, option) => option && onChange({
+                          scope: { type: scopeType, valueKey: String(option.key) },
+                        })}
+                      />
+                    ) : (
+                      <ReadOnlyValue label={getScopeValueLabel(scopeType)} value={selectedScopeValue || "—"} />
+                    )}
+                  </div>
+                )}
+                <div className={styles.priorityField}>
+                  <TextField
+                    label="Độ ưu tiên"
+                    type="number"
+                    required
+                    value={Number.isNaN(selected.priority) ? "" : String(selected.priority ?? DEFAULT_EMAIL_TEMPLATE_PRIORITY)}
+                    errorMessage={errorFor("Priority")}
+                    onChange={(_event, value) => onChange({
+                      priority: value === "" ? Number.NaN : Number(value),
+                    })}
+                  />
+                  <span className={styles.fieldHint}>Số nhỏ hơn được ưu tiên khi chọn mẫu phù hợp.</span>
+                </div>
+              </>
+            )}
+            <div className={styles.statusField}>
+              <span className={styles.fieldLabel}>Trạng thái</span>
+              <span className={getStatusClassName(selected.status)}>
+                {getTemplateStatusLabel(selected.status)}
+              </span>
+            </div>
+          </div>
+
+          {scopeType === "Default" && (
+            <p className={styles.scopeGuidance}>Áp dụng khi không có mẫu cụ thể hơn.</p>
+          )}
+
+          <details className={styles.technicalDetails}>
+            <summary>Thông tin kỹ thuật</summary>
+            <ReadOnlyValue
+              label="ID SharePoint"
+              value={selected.id ? `#${selected.id}` : "Chưa lưu"}
+            />
+          </details>
+        </>
+      )}
+    </section>
   );
 };

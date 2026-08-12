@@ -78,20 +78,36 @@ export const useEmailTemplateVM = ({
   const updateSelected = React.useCallback((
     changes: Partial<IEmailTemplate>,
   ): void => {
-    setSelected((current) => current ? { ...current, ...changes } : current);
+    setSelected((current) => {
+      if (!current) return current;
+      const next = { ...current, ...changes };
+      if (current.id) {
+        next.templateType = current.templateType;
+        next.scope = current.scope;
+      }
+      return next;
+    });
     setPreview(undefined);
     setFindings([]);
     dismissMutationError();
   }, [dismissMutationError]);
 
+  const hasPreviewContext = React.useMemo(
+    () => Object.keys(sampleValues).length > 0,
+    [sampleValues],
+  );
+  const canPreview = !!selected && hasPreviewContext;
+  const isPersisted = !!selected?.id;
+  const canEditIdentity = selected?.status === "Draft" && !isPersisted;
+
   const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
-    if (selected) {
+    if (selected && canPreview) {
       const result = previewService.previewEmail(selected, sampleValues);
       setPreview(result);
       return result;
     }
     return undefined;
-  }, [previewService, sampleValues, selected]);
+  }, [canPreview, previewService, sampleValues, selected]);
 
   const validateSelected = React.useCallback(async (): Promise<readonly IFrmFinding[]> => {
     if (!selected) {
@@ -197,10 +213,13 @@ export const useEmailTemplateVM = ({
   return {
     archive,
     canArchive,
+    canEditIdentity,
+    canPreview,
     canPublish,
     dismissMutationError,
     findings,
     isLoading,
+    isPersisted,
     isSaving,
     loadError,
     mutationError,

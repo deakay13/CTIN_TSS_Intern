@@ -97,9 +97,14 @@
   }
 }
 
-.templateSelectField,
 .nameField {
   grid-column: span 4;
+}
+
+.templateSelectField {
+  max-width: 680px;
+  min-width: 0;
+  width: 100%;
 }
 
 .metadataCardHeader {
@@ -111,6 +116,7 @@
   }
 }
 
+.typeField,
 .scopeField,
 .valueKeyField,
 .priorityField,
@@ -151,6 +157,7 @@
 }
 
 .nameField,
+.typeField,
 .priorityField,
 .idField,
 .statusField {
@@ -158,8 +165,58 @@
   min-width: 0;
 }
 
+.readOnlyValue {
+  display: grid;
+  gap: $frm-spacing-xs;
+  min-width: 0;
+}
+
+.readOnlyValueText {
+  background: $frm-color-bg-neutral-subtle;
+  border: 1px solid $frm-color-border-neutral;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: $frm-color-text-primary;
+  line-height: 1.45;
+  min-height: $frm-touch-target-min;
+  overflow-wrap: anywhere;
+  padding: 11px 12px;
+}
+
+.scopeGuidance,
+.emptyGuidance,
+.previewGuidance {
+  background: #f0f7ff;
+  border-left: 3px solid #0078d4;
+  border-radius: 6px;
+  color: $frm-color-text-secondary;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  padding: $frm-spacing-sm $frm-spacing-md;
+}
+
+.technicalDetails {
+  border-top: 1px solid $frm-color-border-neutral;
+  color: $frm-color-text-secondary;
+  padding-top: $frm-spacing-sm;
+
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    padding: $frm-spacing-xs 0;
+  }
+
+  > div {
+    margin-top: $frm-spacing-sm;
+    max-width: 240px;
+  }
+}
+
 .metadataCard,
 .contentEditorCard,
+.previewSection,
 .editorCard {
   :global(.ms-Label) {
     color: #334155;
@@ -283,6 +340,63 @@
   min-width: 0;
 }
 
+.previewSection {
+  @include frm-card;
+  box-sizing: border-box;
+  display: grid;
+  gap: $frm-spacing-lg;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.previewSectionHeader {
+  align-items: start;
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  h2 {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: $frm-spacing-xs 0 0;
+  }
+
+  > :global(.ms-Button) {
+    min-height: $frm-touch-target-min;
+  }
+}
+
+.readOnlyContent {
+  display: grid;
+  gap: $frm-spacing-lg;
+
+  > div {
+    display: grid;
+    gap: $frm-spacing-sm;
+  }
+
+  p {
+    background: $frm-color-bg-neutral-subtle;
+    border: 1px solid $frm-color-border-neutral;
+    border-radius: 8px;
+    color: $frm-color-text-primary;
+    line-height: 1.6;
+    margin: 0;
+    min-height: 22px;
+    overflow-wrap: anywhere;
+    padding: $frm-spacing-md;
+    white-space: pre-wrap;
+  }
+}
+
 .readOnlyNotice {
   background: $frm-color-bg-neutral-subtle;
   border: 1px solid $frm-color-border-neutral;
@@ -390,6 +504,7 @@
   .emailTicketSearch,
   .metadataCard,
   .contentEditorCard,
+  .previewSection,
   .editorCard {
     box-sizing: border-box;
     max-width: 100%;
@@ -412,6 +527,15 @@
     }
   }
 
+  .previewSectionHeader {
+    grid-template-columns: minmax(0, 1fr);
+
+    > :global(.ms-Button) {
+      max-width: 100%;
+      width: 100%;
+    }
+  }
+
   .editorCard {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -425,6 +549,7 @@
 
   .templateSelectField,
   .nameField,
+  .typeField,
   .scopeField,
   .valueKeyField,
   .priorityField,
@@ -479,6 +604,7 @@
   }
 
   .nameField,
+  .typeField,
   .scopeField,
   .valueKeyField,
   .priorityField,

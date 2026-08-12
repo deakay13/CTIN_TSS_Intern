@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { EventGroup } from "@fluentui/utilities";
 import { Dropdown, ResponsiveMode, setResponsiveMode } from "@fluentui/react";
+import { ConfirmDialog } from "@core/ui/fields";
 import type { IEmailTemplate } from "@features/dynamicForms/models/emailTemplate";
 import type { ITicketSampleQueryPort } from "@features/dynamicForms/contracts/ITicketSampleQueryPort";
 import type { IFrmFinding } from "@features/dynamicForms/models/frmFinding";
@@ -50,10 +51,13 @@ const TEMPLATE: IEmailTemplate = {
 const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   archive: jest.fn(async () => undefined),
   canArchive: false,
+  canEditIdentity: false,
+  canPreview: true,
   canPublish: true,
   dismissMutationError: jest.fn(),
   findings: [] as readonly IFrmFinding[],
   isLoading: false,
+  isPersisted: true,
   isSaving: false,
   loadError: undefined as string | undefined,
   mutationError: undefined as string | undefined,
@@ -215,7 +219,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     renderer.unmount();
   });
 
-  it("opens Ticket search from metadata and places the selected context below metadata", async () => {
+  it("opens Ticket search in Preview and places the selected context there", async () => {
     const safePreview: IEmailTemplatePreview = {
       subject: "Đóng TSS-000123",
       body: "Đã khắc phục sự cố",
@@ -235,7 +239,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     expect(initialOutput).not.toContain("Chọn phiếu yêu cầu thực tế");
 
     const searchButton = renderer.root.findAll((node) =>
-      node.props.text === "Tìm phiếu yêu cầu" &&
+      node.props.text === "Chọn dữ liệu xem trước" &&
       typeof node.props.onClick === "function")[0];
     expect(searchButton.props["aria-expanded"]).toBe(false);
 
@@ -267,7 +271,7 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     );
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Ngữ cảnh phiếu yêu cầu dùng cho email");
-    expect(output.indexOf("Thông tin mẫu email"))
+    expect(output.indexOf("Mẫu email"))
       .toBeLessThan(output.indexOf("Ngữ cảnh phiếu yêu cầu dùng cho email"));
     expect(output).not.toContain("Chọn phiếu yêu cầu thực tế");
     expect(output).not.toContain("Trang trước");
@@ -275,6 +279,42 @@ describe("EmailTemplatePage FRM-FR-09 Publish Blocking", () => {
     expect(renderer.root.findAllByProps({ "aria-label": "Phân trang Ticket" }))
       .toHaveLength(0);
 
+    renderer.unmount();
+  });
+
+  it("requires confirmation before archiving a Published template", async () => {
+    const safePreview: IEmailTemplatePreview = {
+      subject: "Đóng TSS-000123",
+      body: "Đã khắc phục sự cố",
+      findings: [],
+    };
+    const { renderer, viewModel } = renderPage(safePreview);
+    viewModel.selected = { ...TEMPLATE, status: "Published" };
+    viewModel.canArchive = true;
+
+    await act(async () => {
+      renderer.update(
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(EmailTemplatePage, {
+            service: {} as EmailTemplateService,
+            previewService: {} as TemplatePreviewService,
+          }),
+        ),
+      );
+    });
+
+    const archiveButton = renderer.root.findAll((node) =>
+      node.props.text === "Lưu trữ" && typeof node.props.onClick === "function")[0];
+    act(() => archiveButton.props.onClick());
+    expect(viewModel.archive).not.toHaveBeenCalled();
+
+    const archiveDialog = renderer.root.findAllByType(ConfirmDialog)
+      .find((dialog) => dialog.props.title === "Xác nhận lưu trữ");
+    expect(archiveDialog?.props.open).toBe(true);
+    await act(async () => archiveDialog?.props.onConfirm());
+    expect(viewModel.archive).toHaveBeenCalledTimes(1);
     renderer.unmount();
   });
 });
