@@ -349,7 +349,8 @@ export const TicketCreateRoutePage: React.FC<
             throw new Error(`Phiếu ${code} đã được tạo nhưng chưa thể liên kết với Intake.${reason} Hãy thử lại; hệ thống sẽ xác minh và dùng lại Ticket đã tạo.`);
           }
         }
-        navigate(`/tickets/${ticket.id}`);
+        const queryParam = intakeContext ? `?autoReplyFromIntake=${intakeContext.id}` : "";
+        navigate(`/tickets/${ticket.id}${queryParam}`);
       }}
     />
   );

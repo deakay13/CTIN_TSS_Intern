@@ -16,9 +16,12 @@
   border-radius: 12px;
   padding: 14px 16px;
   box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.04);
-  flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+.stretchCard {
+  flex: 1;
 }
 
 .cardHeader {
@@ -63,6 +66,11 @@
   color: #9333ea;
 }
 
+.orangeWrapper {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
 .cardTitle {
   margin: 0;
   font-size: 14px;
@@ -81,6 +89,15 @@
 
 .blueCountBadge {
   background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+
+.orangeCountBadge {
+  background: #ea580c;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;

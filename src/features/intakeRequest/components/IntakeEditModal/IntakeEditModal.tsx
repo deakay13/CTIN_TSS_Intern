@@ -51,6 +51,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
 
   const [selectedProjectKey, setSelectedProjectKey] = React.useState("");
   const [serial, setSerial] = React.useState("");
+  const [selectedDeviceKey, setSelectedDeviceKey] = React.useState("");
   const [projectOptions, setProjectOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]>([]);
   const [assetOptions, setAssetOptions] = React.useState<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]>([]);
 
@@ -185,6 +186,9 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           }
         }
       }
+      setSelectedDeviceKey(foundAsset.value);
+    } else {
+      setSelectedDeviceKey("");
     }
   };
 
@@ -238,6 +242,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
         setSenderEmail(item.senderEmail || "");
         setSenderPhone(item.senderPhone || "");
         setSerial(item.suggestedSerial || "");
+        setSelectedDeviceKey(item.suggestedDeviceId ? String(item.suggestedDeviceId) : "");
         setSubject(item.subject || "");
         setContent(item.content || item.bodyOriginal || "");
         setSourceReferenceUrl(item.sourceReferenceUrl || "");
@@ -380,6 +385,20 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
     return matched;
   }, [selectedCustomerKey, customerOptions, projectOptions]);
 
+  const filteredAssetOptions = React.useMemo(() => {
+    let opts = assetOptions;
+    if (selectedProjectKey) {
+      const foundProj = projectOptions.find(p => p.value === selectedProjectKey);
+      if (foundProj && foundProj.id) {
+        opts = opts.filter(a => String(a.projectId) === String(foundProj.id));
+      }
+    } else if (selectedCustomerKey) {
+      const customerProjectIds = filteredProjectOptions.map(p => String(p.id));
+      opts = opts.filter(a => a.projectId && customerProjectIds.includes(String(a.projectId)));
+    }
+    return opts;
+  }, [selectedProjectKey, selectedCustomerKey, assetOptions, projectOptions, filteredProjectOptions]);
+
   const filteredSerialOptions = React.useMemo(() => {
     let opts = assetOptions.filter(a => a.serial);
     if (selectedProjectKey) {
@@ -442,6 +461,48 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
         if (matchedCust.phone && !senderPhone.trim()) setSenderPhone(matchedCust.phone);
       } else if (foundProj.customerCode || foundProj.customerName) {
         setSelectedCustomerKey(foundProj.customerCode || foundProj.customerName || "");
+      }
+    }
+    const isCurrentDeviceInProj = assetOptions.find((a) => {
+      if (!isMatch(a.value, selectedDeviceKey)) return false;
+      if (!foundProj) return false;
+      return String(a.projectId) === String(foundProj.id);
+    });
+    if (!val || !isCurrentDeviceInProj) {
+      setSelectedDeviceKey("");
+    }
+  };
+
+  const handleDeviceSelect = (val: string) => {
+    setSelectedDeviceKey(val);
+    const foundDevice = assetOptions.find((a) => isMatch(a.value, val));
+    if (foundDevice) {
+      if (foundDevice.serial) {
+        setSerial(foundDevice.serial);
+      }
+      if (foundDevice.projectId) {
+        const projIdStr = String(foundDevice.projectId);
+        const foundProj = projectOptions.find(
+          (p) =>
+            isMatch(p.value, projIdStr) ||
+            isMatch(p.code, projIdStr) ||
+            isMatch(p.id, projIdStr)
+        );
+        if (foundProj && foundProj.value !== selectedProjectKey) {
+          setSelectedProjectKey(foundProj.value);
+          const custCode = foundProj.customerCode || (foundProj.customerId ? String(foundProj.customerId) : "");
+          if (custCode) {
+            const foundCust = customerOptions.find(
+              (c) =>
+                isMatch(c.value, custCode) ||
+                isMatch(c.code, custCode) ||
+                isMatch(c.id, custCode)
+            );
+            if (foundCust && foundCust.value !== selectedCustomerKey) {
+              setSelectedCustomerKey(foundCust.value);
+            }
+          }
+        }
       }
     }
   };
@@ -564,6 +625,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
         senderPhone: senderPhone.trim() || undefined,
         suggestedCustomerId: mappedCustomerId,
         suggestedProjectId: mappedProjectId,
+        suggestedDeviceId: selectedDeviceKey,
         suggestedSerial: mappedSerialId, // passing numeric ID
         subject: subject.trim(),
         content: content.trim(),
@@ -586,6 +648,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
     setSenderPhone("");
     setSelectedCustomerKey("");
     setSelectedProjectKey("");
+    setSelectedDeviceKey("");
     setSerial("");
     setSubject("");
     setContent("");
@@ -635,17 +698,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
           </div>
         )}
 
-        <div className={styles.rowTwoCols}>
-          <DropdownField
-            label="Kênh tiếp nhận"
-            value={source}
-            options={SOURCE_OPTIONS}
-            onChange={(val) => setSource((val as TicketSource) || "Hotline")}
-            required
-          />
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px" }}>
           <FeatureDropdownField2
             label="Khách hàng"
             searchable
@@ -653,7 +706,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
             value={selectedCustomerKey}
             options={customerOptions}
             onChange={handleCustomerSelect}
-            placeholder="Chọn Khách hàng..."
+            placeholder="Chọn KH..."
           />
           <FeatureDropdownField2
             label="Dự án"
@@ -662,7 +715,16 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
             value={selectedProjectKey}
             options={filteredProjectOptions}
             onChange={handleProjectSelect}
-            placeholder={!selectedCustomerKey ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+            placeholder={!selectedCustomerKey ? "Chọn KH trước..." : "Chọn Dự án..."}
+          />
+          <FeatureDropdownField2
+            label="Thiết bị"
+            searchable
+            allowFreeForm
+            value={selectedDeviceKey}
+            options={filteredAssetOptions}
+            onChange={handleDeviceSelect}
+            placeholder={!selectedProjectKey ? "Chọn DA trước..." : "Chọn Thiết bị..."}
           />
           <FeatureDropdownField2
             label="Số Serial"
@@ -671,7 +733,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = ({
             value={serial}
             options={filteredSerialOptions}
             onChange={handleSerialChange}
-            placeholder="Chọn hoặc nhập Serial Number..."
+            placeholder="Nhập Serial..."
           />
         </div>
 

@@ -1,0 +1,127 @@
+import * as React from "react";
+import { useDebounce } from "@core/hooks";
+import { type IAsset } from "../models/IAsset";
+import { type ISupportProject } from "../models/ISupportProject";
+import { type ISupportCategory } from "../models/ISupportCategory";
+
+export const normalizeSearchText = (str?: string): string => {
+  if (!str) return "";
+  return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d").trim();
+};
+
+export const matchesSearch = (text?: string, term?: string): boolean => {
+  if (!term || !term.trim()) return true;
+  if (!text) return false;
+  return normalizeSearchText(text).includes(normalizeSearchText(term));
+};
+
+export const parseDateFilter = (val?: string): Date | null => {
+  if (!val || !val.trim()) return null;
+  if (val.includes("/")) {
+    const parts = val.split("/").map(Number);
+    if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+      return new Date(parts[2], parts[1] - 1, parts[0]);
+    }
+  }
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d;
+};
+
+export const useAssetList = (
+  catalog: any,
+  vm: any,
+  projects: readonly ISupportProject[],
+  categories: readonly ISupportCategory[]
+) => {
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedProject, setSelectedProject] = React.useState("");
+  const [selectedType, setSelectedType] = React.useState("");
+  const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
+  const [selectedVendor, setSelectedVendor] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  const projectMap = React.useMemo(() => {
+    const map = new Map<number | string, string>();
+    projects.forEach((p) => {
+      map.set(p.id, p.code);
+      map.set(String(p.id), p.code);
+      if (p.code) map.set(p.code.toLowerCase(), p.code);
+    });
+    return map;
+  }, [projects]);
+
+  const projectNameMap = React.useMemo(() => {
+    const map = new Map<number | string, string>();
+    projects.forEach((p) => {
+      const val = p.projectName || p.code || "";
+      map.set(p.id, val);
+      map.set(String(p.id), val);
+      if (p.code) map.set(p.code.toLowerCase(), val);
+    });
+    return map;
+  }, [projects]);
+
+  const filteredAssets = React.useMemo(() => {
+    return vm.records.filter((asset: IAsset) => {
+      const term = debouncedSearchTerm.trim();
+      const pName = projectNameMap.get(asset.supportProjectId) || "";
+      const pCode = projectMap.get(asset.supportProjectId) || "";
+
+      const matchSearch =
+        !term ||
+        matchesSearch(asset.assetCode, term) ||
+        matchesSearch(asset.assetName, term) ||
+        matchesSearch(asset.serialNumber, term) ||
+        matchesSearch(asset.partNumber, term) ||
+        matchesSearch(asset.installationLocation, term) ||
+        matchesSearch(asset.vendorName, term) ||
+        matchesSearch(asset.assetType, term) ||
+        matchesSearch(asset.techGroup, term) ||
+        matchesSearch(String(asset.supportProjectId), term) ||
+        matchesSearch(pCode, term) ||
+        matchesSearch(pName, term);
+
+      const matchType = !selectedType || asset.assetType === selectedType;
+      const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
+      const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
+      const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
+
+      const filterStart = parseDateFilter(startDate);
+      const filterEnd = parseDateFilter(endDate);
+      const filterEndDay = filterEnd ? new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : null;
+
+      const assetStart = asset.warrantyStartAt ? new Date(asset.warrantyStartAt) : null;
+      const assetEnd = asset.warrantyEndAt ? new Date(asset.warrantyEndAt) : null;
+      const assetDate = assetStart || assetEnd;
+
+      const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
+      const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
+      return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+    });
+  }, [vm.records, debouncedSearchTerm, selectedProject, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
+
+  const exactSnLookupAsset = React.useMemo(() => {
+    const term = debouncedSearchTerm.trim().toLowerCase();
+    if (!term || term.length < 3) return null;
+    return vm.records.find((a: any) => a.serialNumber.toLowerCase() === term);
+  }, [vm.records, debouncedSearchTerm]);
+
+  return {
+    searchTerm, setSearchTerm,
+    selectedProject, setSelectedProject,
+    selectedType, setSelectedType,
+    selectedTechGroup, setSelectedTechGroup,
+    selectedVendor, setSelectedVendor,
+    selectedStatus, setSelectedStatus,
+    startDate, setStartDate,
+    endDate, setEndDate,
+    filteredAssets,
+    exactSnLookupAsset,
+    projectMap,
+    projectNameMap
+  };
+};

@@ -17,6 +17,7 @@ import { IntakeSidebar } from "../../components/IntakeSidebar/IntakeSidebar";
 import { IntakeStats } from "../../components/IntakeStats/IntakeStats";
 import { IntakeSubmissionModal } from "../../components/IntakeSubmissionModal/IntakeSubmissionModal";
 import { IntakeEditModal } from "../../components/IntakeEditModal/IntakeEditModal";
+import { IntakeEmailReplyModal } from "../../components/IntakeEmailReplyModal/IntakeEmailReplyModal";
 import type {
   IIntakeConvertPayload,
   IIntakeRejectPayload,
@@ -189,6 +190,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
           <IntakeSidebar
             activeAlerts={vm.summary.activeAlerts}
             activeNotifications={vm.summary.activeNotifications}
+            unrepliedNotifications={vm.summary.unrepliedNotifications}
             requests={vm.requests}
           />
         </div>
@@ -203,6 +205,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         onOpenConvert={vm.openConvertModal}
         onOpenReject={vm.openRejectModal}
         onOpenEdit={vm.openEditModal}
+        onOpenReply={vm.openReplyModal}
         isLoading={vm.isDetailLoading}
         onAcknowledge={(id) => void handleAcknowledge(id)}
       />
@@ -213,6 +216,21 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
         context={context}
         item={vm.targetEditItem}
         onUpdate={handleUpdateIntake}
+      />
+
+      <IntakeEmailReplyModal
+        isOpen={vm.isReplyOpen}
+        onClose={vm.closeReplyModal}
+        intakeId={vm.targetReplyItem?.id}
+        ticketId={vm.targetReplyItem?.confirmedTicketId ? Number(vm.targetReplyItem.confirmedTicketId) : undefined}
+        ticketCode={vm.targetReplyItem?.convertedTicketId ? String(vm.targetReplyItem.convertedTicketId) : undefined}
+        customerEmail={vm.targetReplyItem?.senderEmail}
+        customerName={vm.targetReplyItem?.senderName}
+        onSuccess={() => {
+          if (vm.targetReplyItem?.id) {
+            void vm.markAsReplied(vm.targetReplyItem.id);
+          }
+        }}
       />
 
       <IntakeSubmissionModal

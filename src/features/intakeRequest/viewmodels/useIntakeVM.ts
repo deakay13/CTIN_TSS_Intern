@@ -93,6 +93,15 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     }
   };
 
+  const markAsReplied = async (id: number) => {
+    try {
+      await service.markIntakeAsReplied(id);
+      void list.loadData();
+    } catch (err) {
+      list.setError(err instanceof Error ? err.message : "Lỗi đánh dấu phản hồi.");
+    }
+  };
+
   // 4. Compose Facade Return
   return {
     isMobile,
@@ -148,6 +157,11 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     targetRejectItem: modals.targetRejectItem,
     openRejectModal: modals.openRejectModal,
     closeRejectModal: modals.closeRejectModal,
+
+    isReplyOpen: modals.isReplyOpen,
+    targetReplyItem: modals.targetReplyItem,
+    openReplyModal: modals.openReplyModal,
+    closeReplyModal: modals.closeReplyModal,
     
     isIntegrationOpen: modals.isIntegrationOpen,
     setIsIntegrationOpen: modals.setIsIntegrationOpen,
@@ -162,6 +176,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     rejectIntake,
     retrySync,
     acknowledge,
+    markAsReplied,
     refresh: list.loadData,
   };
 }

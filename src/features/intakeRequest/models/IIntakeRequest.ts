@@ -61,6 +61,8 @@ export interface IIntakeRequest {
   convertedTicketId?: string | number; // Link tới ticket sau khi convert
   rejectionReason?: string; // Lý do từ chối
   note?: string; // Ghi chú thêm
+  
+  isReplied?: boolean; // Cờ đánh dấu đã gửi email phản hồi
 
   attachments?: readonly IIntakeAttachment[];
   alerts?: readonly string[]; // Các cảnh báo như "Có từ khóa khẩn cấp"

@@ -10,6 +10,8 @@ import type { TktStatus } from "../../contracts/ITicketContracts";
 import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { IntakeEmailReplyModal } from "@features/intakeRequest";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
@@ -27,6 +29,22 @@ export interface IRmaOpenActions {
 
 export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSource, workflowActions, rmaOpenActions }) => {
   const vm = useTicketDetailVM({ ticketId, dataSource });
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [isReplyModalOpen, setIsReplyModalOpen] = React.useState(false);
+  const [replyIntakeId, setReplyIntakeId] = React.useState<number>();
+
+  React.useEffect(() => {
+    const autoReplyParam = searchParams.get("autoReplyFromIntake");
+    if (autoReplyParam) {
+      if (autoReplyParam !== "true") {
+        setReplyIntakeId(Number(autoReplyParam));
+      }
+      setIsReplyModalOpen(true);
+      searchParams.delete("autoReplyFromIntake");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   if (vm.isLoading && !vm.ticket) return <PageState kind="loading" message="Đang tải phiếu yêu cầu..." />;
   if (vm.error && !vm.ticket) return <PageState action={{ label: "Thử lại", onClick: () => void vm.reload() }} kind="error" message={vm.error} />;
@@ -77,6 +95,16 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         formResponseError={vm.formResponseError}
         formResponseId={vm.ticket.closureFormResponseId}
         onRetryFormResponse={() => void vm.reload()}
+      />
+      <IntakeEmailReplyModal
+        isOpen={isReplyModalOpen}
+        onClose={() => setIsReplyModalOpen(false)}
+        onSuccess={() => navigate("/intake")}
+        intakeId={replyIntakeId}
+        ticketId={vm.ticket.id}
+        ticketCode={vm.ticket.ticketNumber}
+        customerEmail={vm.ticket.requesterEmail}
+        customerName={vm.ticket.requesterName}
       />
     </div>
   );

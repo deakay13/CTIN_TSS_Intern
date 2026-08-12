@@ -1,0 +1,84 @@
+import * as React from "react";
+import Modal from "@core/ui/Modal/Modal";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import CustomTextField from "@core/ui/fields/CustomTextField";
+import FeatureDropdownField from "../FeatureDropdownField";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import { type ICategoryFormValues } from "../../viewmodels/useCategoryForm";
+
+export interface ICategoryFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  editingId?: number;
+  draft: ICategoryFormValues;
+  setDraft: React.Dispatch<React.SetStateAction<ICategoryFormValues>>;
+  formError?: string;
+  vmError?: string;
+  isSaving: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+  isMobile: boolean;
+  isTablet: boolean;
+  regionFormOptions: any[];
+  serviceGroupFormOptions: any[];
+}
+
+export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
+  isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
+  isMobile, isTablet, regionFormOptions, serviceGroupFormOptions
+}) => {
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingId ? "Cập nhật thông tin khách hàng" : "Thêm khách hàng mới"}
+      size={isMobile ? "fullscreen" : isTablet ? "medium" : "large"}
+      headerIcon={editingId ? "Edit" : "Add"}
+      closeOnOverlayClick={false}
+      footer={
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+          <ActionButton
+            variant="full"
+            iconName="Save"
+            label={isSaving ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo khách hàng"}
+            disabled={isSaving}
+            buttonType="submit"
+            onClick={() => {
+              const form = document.getElementById("support-category-modal-form") as HTMLFormElement;
+              if (form) form.requestSubmit();
+            }}
+          />
+        </div>
+      }
+    >
+      {(formError || vmError) && (
+        <div style={{ marginBottom: "16px" }}>
+          <InlineAlert type="error" message={formError || vmError || ""} />
+        </div>
+      )}
+
+      <form id="support-category-modal-form" onSubmit={onSubmit}>
+        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", marginBottom: "16px" }}>
+          <CustomTextField label="Mã Khách hàng" required value={draft.code} placeholder="VD: KH-VNPT-01" onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))} disabled={!!editingId} />
+          <CustomTextField label="Tên Khách hàng" required value={draft.name} placeholder="VD: VNPT Hà Nội" onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))} />
+          <CustomTextField label="Số điện thoại" value={draft.phone} placeholder="Nhập số điện thoại liên hệ..." onChange={(val) => setDraft((curr) => ({ ...curr, phone: val }))} />
+          <CustomTextField label="Email" value={draft.email} placeholder="Nhập địa chỉ email..." onChange={(val) => setDraft((curr) => ({ ...curr, email: val }))} />
+          <FeatureDropdownField label="Khu vực" required searchable value={draft.region} options={regionFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))} />
+          <FeatureDropdownField label="Nhóm dịch vụ" searchable value={draft.serviceGroup} options={serviceGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))} />
+        </div>
+
+        <div style={{ marginTop: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <CustomCheckbox checked={draft.isActive} onChange={(_, checked) => setDraft((curr) => ({ ...curr, isActive: !!checked }))} />
+            <span style={{ fontSize: "14px", fontWeight: 600 }}>{draft.isActive ? "Khách hàng đang hoạt động" : "Khách hàng không hoạt động"}</span>
+          </div>
+          {!draft.isActive && (
+            <div style={{ fontSize: "12px", color: "#a80000", marginTop: "4px", marginLeft: "28px" }}>
+              Lưu ý: Khách hàng không hoạt động sẽ không hiển thị khi tạo Dự án mới.
+            </div>
+          )}
+        </div>
+      </form>
+    </Modal>
+  );
+};

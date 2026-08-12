@@ -17,6 +17,9 @@ export function useIntakeModals(service: IntakeService) {
   const [isRejectOpen, setIsRejectOpen] = React.useState(false);
   const [targetRejectItem, setTargetRejectItem] = React.useState<IIntakeRequest | undefined>(undefined);
   
+  const [isReplyOpen, setIsReplyOpen] = React.useState(false);
+  const [targetReplyItem, setTargetReplyItem] = React.useState<IIntakeRequest | undefined>(undefined);
+  
   const [isIntegrationOpen, setIsIntegrationOpen] = React.useState(false);
 
   const openDetail = async (item: IIntakeRequest) => {
@@ -73,6 +76,16 @@ export function useIntakeModals(service: IntakeService) {
     setTargetRejectItem(undefined);
   };
 
+  const openReplyModal = (item: IIntakeRequest) => {
+    setTargetReplyItem(item);
+    setIsReplyOpen(true);
+  };
+
+  const closeReplyModal = () => {
+    setIsReplyOpen(false);
+    setTargetReplyItem(undefined);
+  };
+
   return {
     selectedItem,
     setSelectedItem,
@@ -98,6 +111,11 @@ export function useIntakeModals(service: IntakeService) {
     targetRejectItem,
     openRejectModal,
     closeRejectModal,
+    
+    isReplyOpen,
+    targetReplyItem,
+    openReplyModal,
+    closeReplyModal,
     
     isIntegrationOpen,
     setIsIntegrationOpen,
