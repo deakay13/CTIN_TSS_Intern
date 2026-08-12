@@ -60,6 +60,8 @@ export interface ISlaAdministrationDataSource {
   ): Promise<ISlaProjectSlaMapping>;
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
+  /** Optional maintenance command for terminal Tickets with missing SLA side effects. */
+  recoverClosedTicketSla?(ticketId: number, actor?: string): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
   getNotificationRecipients(
     ticketId: number,

@@ -25,6 +25,8 @@ import type {
   ISlaTicketRecord,
 } from "./SharePointSlaTicketReader";
 import type SharePointSlaRecipientResolver from "./SharePointSlaRecipientResolver";
+import TicketSlaLifecycleService from "@features/supportSla/services/TicketSlaLifecycleService";
+import createSlaProjectionCalendar from "@features/supportSla/services/SlaProjectionCalendarFactory";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
   snapshot: {
@@ -48,6 +50,7 @@ const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
 export default class SharePointSlaTicketAdministrationWorkspace
 implements ISlaTicketAdministrationWorkspace {
   private readonly integration: SlaTicketIntegrationService;
+  private readonly recoveryLifecycle = new TicketSlaLifecycleService();
 
   public constructor(
     private readonly tickets: ISlaTicketReader,
@@ -197,6 +200,39 @@ implements ISlaTicketAdministrationWorkspace {
     }
     await this.syncTicketPauseStatus(saved.snapshot);
     return saved;
+  }
+
+  public async recoverClosedTicketSla(
+    ticketId: number,
+    actor = "SLA Recovery",
+  ): Promise<ITicketSlaAggregate> {
+    const [ticket, aggregate] = await Promise.all([
+      this.tickets.getById(ticketId),
+      this.loadByTicketId(ticketId),
+    ]);
+    if (!ticket) throw new Error(`Ticket #${ticketId} was not found.`);
+    if (ticket.status !== "Closed") {
+      throw new Error(`Ticket #${ticketId} is not Closed; terminal SLA recovery is not applicable.`);
+    }
+    if (!aggregate) throw new Error(`Ticket #${ticketId} has no persisted SLA.`);
+    const closedAt = ticket.closedAt || aggregate.snapshot.actuals.closedAt;
+    if (!closedAt) throw new Error(`Ticket #${ticketId} is Closed but has no ClosedAt timestamp.`);
+    const resolvedAt = ticket.resolvedAt || aggregate.snapshot.actuals.resolvedAt || closedAt;
+    const calendar = createSlaProjectionCalendar(aggregate.snapshot.calendarSnapshot);
+    let repaired = this.recoveryLifecycle.recordResolved(
+      aggregate,
+      resolvedAt,
+      actor,
+      calendar,
+    );
+    repaired = this.recoveryLifecycle.recordMilestone(
+      repaired,
+      "Closed",
+      closedAt,
+      actor,
+      calendar,
+    );
+    return this.save(repaired);
   }
 
   private async syncTicketPauseStatus(snapshot: ITicketSlaSnapshot): Promise<void> {

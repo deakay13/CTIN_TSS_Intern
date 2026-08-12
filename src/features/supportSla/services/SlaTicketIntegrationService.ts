@@ -5,6 +5,7 @@ import type {
   ITicketSlaEventRepository,
   ITicketSlaRepository,
 } from "../models/ITicketSlaLifecycle";
+import type { ISlaProjectionCalendar } from "../models/ITicketSla";
 import TicketSlaLifecycleService from "./TicketSlaLifecycleService";
 
 /**
@@ -32,9 +33,10 @@ export default class SlaTicketIntegrationService {
     aggregate: ITicketSlaAggregate,
     occurredAt: Date,
     actor: string,
+    calendar?: ISlaProjectionCalendar,
   ): Promise<ITicketSlaAggregate> {
     return this.persist(
-      this.lifecycle.recordFirstResponse(aggregate, occurredAt, actor),
+      this.lifecycle.recordFirstResponse(aggregate, occurredAt, actor, calendar),
     );
   }
 
@@ -42,9 +44,10 @@ export default class SlaTicketIntegrationService {
     aggregate: ITicketSlaAggregate,
     occurredAt: Date,
     actor: string,
+    calendar?: ISlaProjectionCalendar,
   ): Promise<ITicketSlaAggregate> {
     return this.persist(
-      this.lifecycle.recordResolved(aggregate, occurredAt, actor),
+      this.lifecycle.recordResolved(aggregate, occurredAt, actor, calendar),
     );
   }
 

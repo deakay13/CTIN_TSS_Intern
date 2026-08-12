@@ -30,6 +30,19 @@ export class MockPermissionActionRepository implements IPermissionActionReposito
     { id: 23, actionCode: 'mdm.serial.search', title: 'Tra cứu Device theo Serial Number', category: 'MDM' },
     { id: 24, actionCode: 'mdm.serial.replace', title: 'Quản lý lịch sử thay thế Serial Number', category: 'MDM' },
     { id: 25, actionCode: 'mdm.import.execute', title: 'Import master data', category: 'MDM' },
+    { id: 26, actionCode: 'sla.definition.view', title: 'Xem danh mục SLA', category: 'SLA' },
+    { id: 27, actionCode: 'sla.definition.manage', title: 'Quản lý danh mục SLA', category: 'SLA' },
+    { id: 28, actionCode: 'sla.definition.publish', title: 'Phát hành SLA', category: 'SLA' },
+    { id: 29, actionCode: 'sla.calendar.manage', title: 'Quản lý business calendar SLA', category: 'SLA' },
+    { id: 30, actionCode: 'sla.mapping.manage', title: 'Quản lý mapping SLA', category: 'SLA' },
+    { id: 31, actionCode: 'sla.ticket.view', title: 'Xem SLA của Ticket', category: 'SLA' },
+    { id: 32, actionCode: 'sla.ticket.pause.request', title: 'Gửi yêu cầu tạm dừng SLA', category: 'SLA' },
+    { id: 33, actionCode: 'sla.ticket.pause.approve', title: 'Phê duyệt tạm dừng SLA', category: 'SLA' },
+    { id: 34, actionCode: 'sla.ticket.pause.reject', title: 'Từ chối tạm dừng SLA', category: 'SLA' },
+    { id: 35, actionCode: 'sla.ticket.resume', title: 'Tiếp tục SLA', category: 'SLA' },
+    { id: 36, actionCode: 'sla.ticket.recalculate', title: 'Tính lại SLA', category: 'SLA' },
+    { id: 37, actionCode: 'sla.escalation.manage', title: 'Quản lý escalation SLA', category: 'SLA' },
+    { id: 38, actionCode: 'sla.ticket.pause', title: 'Legacy: tạm dừng SLA', category: 'SLA' },
   ];
 
   public async getActions(): Promise<PermissionAction[]> {

@@ -116,29 +116,40 @@ export default class TicketSlaLifecycleService {
     actor: string,
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
-    if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.firstResponseAt) return aggregate;
-    if (occurredAt < aggregate.snapshot.projection.startedAt) {
+    if (!aggregate.snapshot.projection) return aggregate;
+    const responseAt = aggregate.snapshot.actuals.firstResponseAt ||
+      this.eventOccurredAt(aggregate, "FIRST_RESPONSE_RECORDED") ||
+      occurredAt;
+    const hasRecordedResponse = Boolean(
+      aggregate.snapshot.actuals.firstResponseAt &&
+      typeof aggregate.snapshot.actuals.responseMinutesActual === "number" &&
+      this.hasEvent(aggregate, "FIRST_RESPONSE_RECORDED"),
+    );
+    if (hasRecordedResponse) return aggregate;
+    if (responseAt < aggregate.snapshot.projection.startedAt) {
       throw new Error("Thời điểm phản hồi đầu tiên không được trước thời điểm SLA bắt đầu.");
     }
     const responseClock = aggregate.snapshot.projection.clocks.response;
-    const minutes = responseClock
-      ? this.targetElapsedMinutes(aggregate.snapshot, responseClock, occurredAt, calendar)
-      : this.elapsedMinutes(aggregate.snapshot, occurredAt, calendar);
+    const minutes = typeof aggregate.snapshot.actuals.responseMinutesActual === "number"
+      ? aggregate.snapshot.actuals.responseMinutesActual
+      : responseClock
+        ? this.targetElapsedMinutes(aggregate.snapshot, responseClock, responseAt, calendar)
+        : this.elapsedMinutes(aggregate.snapshot, responseAt, calendar);
     const snapshot = {
       ...aggregate.snapshot,
       actuals: {
         ...aggregate.snapshot.actuals,
-        firstResponseAt: occurredAt,
+        firstResponseAt: responseAt,
         responseMinutesActual: minutes,
       },
-      updatedAt: occurredAt,
+      updatedAt: this.latestTimestamp(aggregate.snapshot.updatedAt, responseAt),
     };
     const recorded = this.append(
       aggregate,
       snapshot,
-      this.event(snapshot, "FIRST_RESPONSE_RECORDED", occurredAt, actor, "response"),
+      this.event(snapshot, "FIRST_RESPONSE_RECORDED", responseAt, actor, "response"),
     );
-    return this.evaluate(recorded, occurredAt, actor, calendar);
+    return this.evaluate(recorded, responseAt, actor, calendar);
   }
 
   public recordResolved(
@@ -147,39 +158,51 @@ export default class TicketSlaLifecycleService {
     actor: string,
     calendar?: ISlaProjectionCalendar,
   ): ITicketSlaAggregate {
-    if (!aggregate.snapshot.projection || aggregate.snapshot.actuals.resolvedAt) return aggregate;
-    if (occurredAt < aggregate.snapshot.projection.startedAt) {
+    if (!aggregate.snapshot.projection) return aggregate;
+    const resolvedAt = aggregate.snapshot.actuals.resolvedAt ||
+      this.eventOccurredAt(aggregate, "TICKET_RESOLVED") ||
+      occurredAt;
+    const hasResolutionEvent = this.hasEvent(aggregate, "TICKET_RESOLVED");
+    const hasResolutionOutcome = this.hasEvent(aggregate, "SLA_MET") ||
+      this.hasEvent(aggregate, "SLA_BREACHED");
+    const hasRecordedResolution = Boolean(
+      aggregate.snapshot.actuals.resolvedAt &&
+      typeof aggregate.snapshot.actuals.resolutionMinutesActual === "number" &&
+      hasResolutionEvent &&
+      hasResolutionOutcome,
+    );
+    if (hasRecordedResolution) return aggregate;
+    if (resolvedAt < aggregate.snapshot.projection.startedAt) {
       throw new Error("Thời điểm xử lý không được trước thời điểm SLA bắt đầu.");
     }
+    const resolutionClock = aggregate.snapshot.projection.clocks.resolution;
     const snapshot: ITicketSlaSnapshot = {
       ...aggregate.snapshot,
       actuals: {
         ...aggregate.snapshot.actuals,
-        resolvedAt: occurredAt,
-        resolutionMinutesActual: aggregate.snapshot.projection.clocks.resolution
-          ? this.targetElapsedMinutes(
-            aggregate.snapshot,
-            aggregate.snapshot.projection.clocks.resolution,
-            occurredAt,
-            calendar,
-          )
-          : this.elapsedMinutes(aggregate.snapshot, occurredAt, calendar),
+        resolvedAt,
+        resolutionMinutesActual: typeof aggregate.snapshot.actuals.resolutionMinutesActual === "number"
+          ? aggregate.snapshot.actuals.resolutionMinutesActual
+          : resolutionClock
+            ? this.targetElapsedMinutes(aggregate.snapshot, resolutionClock, resolvedAt, calendar)
+            : this.elapsedMinutes(aggregate.snapshot, resolvedAt, calendar),
       },
-      updatedAt: occurredAt,
+      updatedAt: this.latestTimestamp(aggregate.snapshot.updatedAt, resolvedAt),
     };
     const resolved = this.append(
       aggregate,
       snapshot,
-      this.event(snapshot, "TICKET_RESOLVED", occurredAt, actor, "resolution"),
+      this.event(snapshot, "TICKET_RESOLVED", resolvedAt, actor, "resolution"),
     );
-    const evaluated = this.evaluate(resolved, occurredAt, actor, calendar);
+    const evaluated = this.evaluate(resolved, resolvedAt, actor, calendar);
     const state: TicketSlaLifecycleState = evaluated.snapshot.state === "Breached"
       ? "Breached"
       : "Met";
+    if (hasResolutionOutcome) return evaluated;
     return this.append(
       evaluated,
       evaluated.snapshot,
-      this.event(evaluated.snapshot, state === "Met" ? "SLA_MET" : "SLA_BREACHED", occurredAt, actor, "resolution"),
+      this.event(evaluated.snapshot, state === "Met" ? "SLA_MET" : "SLA_BREACHED", resolvedAt, actor, "resolution"),
     );
   }
 
@@ -202,19 +225,28 @@ export default class TicketSlaLifecycleService {
     if (!snapshot.projection) {
       return this.append(aggregate, { ...snapshot, updatedAt: occurredAt }, this.event(snapshot, eventType, occurredAt, actor, target));
     }
-    if (occurredAt < snapshot.projection.startedAt) {
+    const actualAt = milestone === "Onsite"
+      ? snapshot.actuals.onsiteAt
+      : milestone === "Workaround"
+        ? snapshot.actuals.workaroundAt
+        : milestone === "Closed"
+          ? snapshot.actuals.closedAt
+          : undefined;
+    const milestoneAt = actualAt || this.eventOccurredAt(aggregate, eventType) || occurredAt;
+    if (this.hasEvent(aggregate, eventType) && actualAt) return aggregate;
+    if (milestoneAt < snapshot.projection.startedAt) {
       throw new Error(`Mốc ${milestone} không được trước thời điểm SLA bắt đầu.`);
     }
     const actuals = { ...snapshot.actuals };
-    if (milestone === "Onsite") actuals.onsiteAt = occurredAt;
-    if (milestone === "Workaround") actuals.workaroundAt = occurredAt;
-    if (milestone === "Closed") actuals.closedAt = occurredAt;
+    if (milestone === "Onsite") actuals.onsiteAt = milestoneAt;
+    if (milestone === "Workaround") actuals.workaroundAt = milestoneAt;
+    if (milestone === "Closed") actuals.closedAt = milestoneAt;
     const recorded = this.append(
       aggregate,
-      { ...snapshot, actuals, updatedAt: occurredAt },
-      this.event({ ...snapshot, actuals, updatedAt: occurredAt }, eventType, occurredAt, actor, target),
+      { ...snapshot, actuals, updatedAt: this.latestTimestamp(snapshot.updatedAt, milestoneAt) },
+      this.event({ ...snapshot, actuals, updatedAt: this.latestTimestamp(snapshot.updatedAt, milestoneAt) }, eventType, milestoneAt, actor, target),
     );
-    return this.evaluate(recorded, occurredAt, actor, calendar);
+    return this.evaluate(recorded, milestoneAt, actor, calendar);
   }
 
   public evaluate(
@@ -465,6 +497,24 @@ export default class TicketSlaLifecycleService {
       target,
       state: snapshot.state,
     };
+  }
+
+  private hasEvent(
+    aggregate: ITicketSlaAggregate,
+    type: TicketSlaEventType,
+  ): boolean {
+    return aggregate.events.some((event) => event.type === type);
+  }
+
+  private eventOccurredAt(
+    aggregate: ITicketSlaAggregate,
+    type: TicketSlaEventType,
+  ): Date | undefined {
+    return aggregate.events.find((event) => event.type === type)?.occurredAt;
+  }
+
+  private latestTimestamp(left: Date, right: Date): Date {
+    return left.getTime() >= right.getTime() ? left : right;
   }
 
   private append(

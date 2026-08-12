@@ -140,6 +140,7 @@ export interface ITicketCommandResult<T> {
     | "ConcurrencyConflict"
     | "DuplicateRequest"
     | "CreatedWithWarnings"
+    | "CompletedWithWarnings"
      | "DependencyUnavailable"
     | "NotConfigured"
     | "RequesterRequired"
