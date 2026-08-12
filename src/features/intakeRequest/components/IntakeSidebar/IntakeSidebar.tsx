@@ -8,6 +8,7 @@ import styles from "./IntakeSidebar.module.scss";
 export interface IIntakeSidebarProps {
   activeAlerts: readonly string[];
   activeNotifications?: readonly string[];
+  unrepliedNotifications?: readonly string[];
   requests?: readonly IIntakeRequest[];
   maxVisibleAlerts?: number;
 }
@@ -21,13 +22,8 @@ interface IChannelStat {
 
 export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   activeAlerts,
-  activeNotifications = [
-    "Thông báo: Tổng đài Hotline hỗ trợ 24/7 đang vận hành ổn định.",
-    "Lịch bảo trì: Nâng cấp đường truyền Leased Line Datacenter vào 23:00 hôm nay.",
-    "Quy trình nghiệp vụ: Đã cập nhật biểu mẫu RMA đổi trả thiết bị viễn thông Cisco/Fortinet.",
-    "Tích hợp hệ thống: Kênh MS Teams Bot & Zalo OA đã hoàn tất đồng bộ với bộ phận HTKT.",
-    "Cảnh báo hạ tầng: Nhắc nhở gia hạn chứng thư SSL máy chủ Gateway trước ngày 10/08/2026.",
-  ],
+  activeNotifications = [],
+  unrepliedNotifications = [],
   requests = [],
   maxVisibleAlerts = 2,
 }) => {
@@ -47,6 +43,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
 
   const displayedAlerts = activeAlerts.slice(0, maxVisibleAlerts);
   const displayedNotifications = activeNotifications.slice(0, maxVisibleAlerts);
+  const displayedUnreplied = unrepliedNotifications.slice(0, maxVisibleAlerts);
 
   // Tính toán động tỉ lệ Phân bổ Kênh Tiếp nhận từ dữ liệu danh sách phiếu
   const channelStats: IChannelStat[] = React.useMemo(() => {
@@ -95,6 +92,16 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
       title: "Danh Sách Thông Báo Intake Cần Bổ Sung Thông Tin",
       headerIcon: "Info",
       items: activeNotifications,
+      kind: "notification",
+    });
+  };
+
+  const openUnrepliedModal = () => {
+    setModalConfig({
+      isOpen: true,
+      title: "Danh Sách Thông Báo Chưa Phản Hồi Khách Hàng",
+      headerIcon: "MailAlert",
+      items: unrepliedNotifications,
       kind: "notification",
     });
   };
@@ -179,8 +186,42 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
         </div>
       </div>
 
-      {/* 3. Channel Distribution Card */}
+      {/* 2.5 Unreplied Notifications Card */}
       <div className={styles.sidebarCard}>
+        <div className={styles.cardHeader}>
+          <div className={`${styles.headerIconWrapper} ${styles.redWrapper}`}>
+            <Icon iconName="MailAlert" />
+          </div>
+          <div className={styles.headerTitleRow}>
+            <h3 className={styles.cardTitle}>Thông báo chưa phản hồi khách hàng</h3>
+            <span className={styles.countBadge}>{unrepliedNotifications.length}</span>
+          </div>
+        </div>
+        <div className={styles.cardBody}>
+          {unrepliedNotifications.length > 0 ? (
+            <div className={styles.alertsList}>
+              {displayedUnreplied.map((notif, idx) => (
+                <InlineAlert key={idx} type="error" message={notif} />
+              ))}
+
+              {unrepliedNotifications.length > maxVisibleAlerts && (
+                <button
+                  type="button"
+                  className={styles.toggleAlertsBtn}
+                  onClick={openUnrepliedModal}
+                >
+                  {`Xem tất cả ${unrepliedNotifications.length} thông báo... →`}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className={styles.emptyAlert}>Hiện không có thông báo chưa phản hồi khách hàng nào.</p>
+          )}
+        </div>
+      </div>
+
+      {/* 3. Channel Distribution Card */}
+      <div className={`${styles.sidebarCard} ${styles.stretchCard}`}>
         <div className={styles.cardHeader}>
           <div className={`${styles.headerIconWrapper} ${styles.purpleWrapper}`}>
             <Icon iconName="PieSingle" />

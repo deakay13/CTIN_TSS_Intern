@@ -4,6 +4,7 @@ import type { ISlaProjectOption } from "./ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
+  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
 } from "./ISlaPolicyAdministration";
 import type {
@@ -21,6 +22,7 @@ export interface ISlaAdministrationSnapshot {
   ticketSla: ITicketSlaAggregate;
   ticketSlas?: readonly ITicketSlaAggregate[];
   notificationLogs: readonly ISlaNotificationOutboxRecord[];
+  recipientPermissionSets: readonly ISlaRecipientPermissionSetReference[];
 }
 
 export interface ISlaRecalculationCatalog {
@@ -59,7 +61,10 @@ export interface ISlaAdministrationDataSource {
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   getRecalculationCatalog(): Promise<ISlaRecalculationCatalog>;
-  getNotificationRecipients(): Promise<ISlaRecipientContext>;
+  getNotificationRecipients(
+    ticketId: number,
+    permissionSetIds: readonly number[],
+  ): Promise<ISlaRecipientContext>;
   appendNotificationIfAbsent(
     record: ISlaNotificationOutboxRecord,
   ): Promise<ISlaNotificationOutboxRecord>;

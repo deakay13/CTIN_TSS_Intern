@@ -162,8 +162,13 @@ export {
   type SlaPublishIntent,
   type SlaPolicyLifecycleStatus,
   type ISlaWarningPolicyDefinition,
+  type ISlaRecipientPermissionSetReference,
   type SlaWarningAction,
   type SlaWarningMilestone,
+  type SlaWarningThresholdType,
+  type SlaWarningNotificationChannel,
+  SLA_WARNING_THRESHOLD_TYPES,
+  SLA_WARNING_NOTIFICATION_CHANNELS,
 } from "./models/ISlaPolicyAdministration";
 export type { ISlaMonitoringResult, ISlaTargetMonitoringResult } from "./services/SlaMonitoringService";
 export {

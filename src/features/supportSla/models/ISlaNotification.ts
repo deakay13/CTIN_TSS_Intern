@@ -8,12 +8,8 @@ export const SLA_NOTIFICATION_STATUSES = ["Pending", "Sent", "Failed", "DeadLett
 export type SlaNotificationStatus = (typeof SLA_NOTIFICATION_STATUSES)[number];
 
 export interface ISlaRecipientContext {
-  assignee?: string;
-  teamLead?: string;
-  l1?: readonly string[];
-  l2?: readonly string[];
-  l3?: readonly string[];
-  leadership?: readonly string[];
+  /** Recipient email addresses keyed by ADM PermissionSet SharePoint item ID. */
+  permissionSets: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface ISlaNotificationOutboxRecord {

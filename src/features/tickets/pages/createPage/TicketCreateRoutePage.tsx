@@ -350,7 +350,8 @@ export const TicketCreateRoutePage: React.FC<
             throw new Error(`Phiếu ${code} đã được tạo nhưng chưa thể liên kết với yêu cầu tiếp nhận.${reason} Hãy thử lại; hệ thống sẽ xác minh và dùng lại phiếu đã tạo.`);
           }
         }
-        navigate(`/tickets/${ticket.id}`);
+        const queryParam = intakeContext ? `?autoReplyFromIntake=${intakeContext.id}` : "";
+        navigate(`/tickets/${ticket.id}${queryParam}`);
       }}
     />
   );

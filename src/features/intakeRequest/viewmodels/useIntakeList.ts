@@ -16,6 +16,7 @@ export function useIntakeList(service: IntakeService) {
     criticalCount: 0,
     activeAlerts: [],
     activeNotifications: [],
+    unrepliedNotifications: [],
   });
 
   const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestStatus | "All">("All");

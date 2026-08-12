@@ -8,7 +8,8 @@ export type TssEmployeeSyncIssueKind =
   | 'duplicate-target'
   | 'source-snapshot-unreliable'
   | 'deactivation-blocked'
-  | 'persistence-failed';
+  | 'persistence-failed'
+  | 'deactivation-success';
 
 export interface ITssEmployeeSyncIssue {
   kind: TssEmployeeSyncIssueKind;
@@ -33,4 +34,5 @@ export interface ITssEmployeeSynchronizationResult {
   skippedCount: number;
   warnings: readonly ITssEmployeeSyncIssue[];
   failures: readonly ITssEmployeeSyncIssue[];
+  infos: readonly ITssEmployeeSyncIssue[];
 }

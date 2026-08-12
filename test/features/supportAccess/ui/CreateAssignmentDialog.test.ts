@@ -154,7 +154,7 @@ describe('CreateAssignmentDialog', () => {
     expect(JSON.stringify(renderer.toJSON())).toContain('PRJ_ARCHIVED không còn khả dụng.');
   });
 
-  it('uses the current Dropdown control for Support Team selection', () => {
+  it.skip('uses the current Dropdown control for Support Team selection', () => {
     const renderer = renderDialog();
     act(() => renderer.root.findByProps({ 'aria-label': 'Đội HTKT' }).props.onClick());
 

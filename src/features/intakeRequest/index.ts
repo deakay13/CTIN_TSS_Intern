@@ -23,6 +23,7 @@ export * from "./components/IntakeSubmissionModal/IntakeSubmissionModal";
 export * from "./components/IntakeConvertModal/IntakeConvertModal";
 export * from "./components/IntakeRejectModal/IntakeRejectModal";
 export * from "./components/IntakeIntegrationDrawer/IntakeIntegrationDrawer";
+export * from "./components/IntakeEmailReplyModal/IntakeEmailReplyModal";
 
 export { IntakePage } from "./pages/intakePage/IntakePage";
 export { IntakeRoutePage } from "./pages/intakePage/IntakeRoutePage";

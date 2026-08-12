@@ -48,7 +48,10 @@ implements ISlaTicketAdministrationWorkspace {
     return { policies, mappings };
   }
 
-  public getNotificationRecipients(): Promise<ISlaRecipientContext> {
-    return this.mockDataSource.getNotificationRecipients();
+  public getNotificationRecipients(
+    ticketId: number,
+    permissionSetIds: readonly number[],
+  ): Promise<ISlaRecipientContext> {
+    return this.mockDataSource.getNotificationRecipients(ticketId, permissionSetIds);
   }
 }

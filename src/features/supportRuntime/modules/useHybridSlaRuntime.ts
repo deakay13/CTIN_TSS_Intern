@@ -23,11 +23,15 @@ import {
   TicketSlaRepository,
 } from "@features/supportSla";
 import { SeverityRepository } from "@features/supportCatalog";
+import { SharePointPermissionAssignmentRepository, SharePointPermissionSetRepository } from "@features/supportAccess";
+import { SharePointSupportTeamRepository } from "../../supportOrganization/repositories/SharePointSupportTeamRepository";
+import { SharePointTssEmployeeRepository } from "../../supportOrganization/repositories/SharePointTssEmployeeRepository";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
 import type { ISlaRuntime } from "./useMockSlaRuntime";
 import SharePointSlaTicketAdministrationWorkspace from "./SharePointSlaTicketAdministrationWorkspace";
 import SharePointSlaPolicyCatalog from "./SharePointSlaPolicyCatalog";
 import SharePointSlaTicketReader from "./SharePointSlaTicketReader";
+import SharePointSlaRecipientResolver from "./SharePointSlaRecipientResolver";
 
 /**
  * SLA configuration and Ticket SLA instances are persisted in SharePoint.
@@ -66,6 +70,11 @@ export const useHybridSlaRuntime = (
     () => new SharePointSlaTicketReader(context),
     [context],
   );
+  const recipientResolver = React.useMemo(() => new SharePointSlaRecipientResolver(
+    new SharePointPermissionAssignmentRepository(context),
+    new SharePointSupportTeamRepository(context),
+    new SharePointTssEmployeeRepository(context),
+  ), [context]);
   const ticketSlaWorkspace = React.useMemo(
     () => new SharePointSlaTicketAdministrationWorkspace(
       ticketReader,
@@ -74,8 +83,9 @@ export const useHybridSlaRuntime = (
       policyRepository,
       mappingRepository,
       calendarRepository,
+      recipientResolver,
     ),
-    [calendarRepository, mappingRepository, policyRepository, ticketReader, ticketSlaEventRepository, ticketSlaRepository],
+    [calendarRepository, mappingRepository, policyRepository, recipientResolver, ticketReader, ticketSlaEventRepository, ticketSlaRepository],
   );
   const ticketSlaIntegration = React.useMemo(
     () => new SlaTicketIntegrationService(ticketSlaRepository, ticketSlaEventRepository),
@@ -116,6 +126,15 @@ export const useHybridSlaRuntime = (
       notifications: new SharePointSlaNotificationRepository(context),
       policyHistory,
       severities: new SeverityRepository(context),
+      permissionSets: {
+        list: async () => (await new SharePointPermissionSetRepository(context).getPermissionSets())
+          .map((item) => ({
+            id: Number(item.id),
+            code: item.permissionSetCode,
+            title: item.title,
+          }))
+          .filter((item) => item.id > 0),
+      },
     });
   }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
 

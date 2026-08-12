@@ -18,6 +18,7 @@ export interface IIntakeNotificationSummary {
   criticalCount: number;
   activeAlerts: readonly string[];
   activeNotifications: readonly string[];
+  unrepliedNotifications: readonly string[];
 }
 
 export default class IntakeService {
@@ -57,6 +58,7 @@ export default class IntakeService {
 
     const alertsSet = new Set<string>();
     const notifsSet = new Set<string>();
+    const unrepliedSet = new Set<string>();
 
     all.forEach((item) => {
       // 1. Thông báo cho Intake mới nhận (Chỉ dựa vào Trạng thái New)
@@ -76,6 +78,11 @@ export default class IntakeService {
           notifsSet.add(`[THIẾU THÔNG TIN] Phiếu "${item.subject}" chưa xác định được: ${missing.join(", ")}.`);
         }
       }
+
+      // 3. Thông báo Intake đã Confirmed nhưng chưa gửi Email phản hồi
+      if (item.status === "Confirmed" && !item.isReplied) {
+        unrepliedSet.add(`[CHƯA PHẢN HỒI] Phiếu "${item.subject}" đã tạo Ticket nhưng chưa gửi Email phản hồi cho khách.`);
+      }
     });
 
     return {
@@ -83,6 +90,7 @@ export default class IntakeService {
       criticalCount: criticalItems.length,
       activeAlerts: Array.from(alertsSet),
       activeNotifications: Array.from(notifsSet),
+      unrepliedNotifications: Array.from(unrepliedSet),
     };
   }
 
@@ -108,6 +116,15 @@ export default class IntakeService {
         lastError: error.message || String(error),
       });
       throw error;
+    }
+  }
+
+  public async markIntakeAsReplied(id: number): Promise<void> {
+    try {
+      await this.commandRepo.updateIntake(id, { IsReply: true });
+    } catch (err) {
+      console.error("[IntakeService] Error marking intake as replied:", err);
+      throw err;
     }
   }
 
@@ -266,7 +283,7 @@ export default class IntakeService {
     }
   }
 
-  public async systemPatchIntakeMetadata(id: number, metadata: { suggestedCustomerId?: number; suggestedProjectId?: number; suggestedSerial?: number }): Promise<void> {
+  public async systemPatchIntakeMetadata(id: number, metadata: { suggestedCustomerId?: number; suggestedProjectId?: number; suggestedSerial?: number; suggestedDeviceId?: number }): Promise<void> {
     try {
       const updatePayload: Record<string, unknown> = {};
       if (metadata.suggestedCustomerId !== undefined) {
@@ -277,6 +294,9 @@ export default class IntakeService {
       }
       if (metadata.suggestedSerial !== undefined) {
         updatePayload.SuggestedSerialId = metadata.suggestedSerial;
+      }
+      if (metadata.suggestedDeviceId !== undefined) {
+        updatePayload.SuggestedDeviceIdId = metadata.suggestedDeviceId;
       }
       if (Object.keys(updatePayload).length > 0) {
         await this.commandRepo.updateIntake(id, updatePayload);
