@@ -70,7 +70,7 @@ const createViewModel = (previewResult: IEmailTemplatePreview) => ({
   save: jest.fn(async () => undefined),
   selected: TEMPLATE,
   setSelected: jest.fn(),
-  startDraft: jest.fn(async () => undefined),
+  startDraft: jest.fn(() => true),
   templates: [TEMPLATE],
   updateSelected: jest.fn(),
 });

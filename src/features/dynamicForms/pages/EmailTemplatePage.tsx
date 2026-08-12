@@ -120,7 +120,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         }}
         onStartDraft={(name, templateType, scope) => {
           setPublishAttempted(false);
-          void vm.startDraft(name, templateType, scope);
+          return vm.startDraft(name, templateType, scope);
         }}
         onArchive={() => setArchiveOpen(true)}
         onChange={(changes) => {

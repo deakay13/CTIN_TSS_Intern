@@ -143,7 +143,7 @@ describe("EmailTemplateEditor", () => {
   });
 
   it("starts a selected Email Template type from the Add entry point", () => {
-    const onStartDraft = jest.fn();
+    const onStartDraft = jest.fn(() => true);
     const renderer = create(React.createElement(EmailTemplateEditor, {
       templates: [TEMPLATE],
       selected: TEMPLATE,
@@ -179,6 +179,38 @@ describe("EmailTemplateEditor", () => {
       type: "Default",
       valueKey: undefined,
     });
+    renderer.unmount();
+  });
+
+  it("keeps the Add form open when starting the Draft is rejected", () => {
+    const onStartDraft = jest.fn(() => false);
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [TEMPLATE],
+      selected: TEMPLATE,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft,
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+    const buttons = renderer.root.findAll((node) =>
+      typeof node.props.onClick === "function");
+    act(() => buttons.find((node) => node.props.iconProps?.iconName === "Add")?.props.onClick());
+    const nameField = renderer.root.findAllByType(TextField)
+      .find((field) => field.props.required === true && field.props.maxLength === 255);
+    act(() => nameField?.props.onChange(undefined, "Duplicate identity"));
+    const continueButton = renderer.root.findAll((node) =>
+      node.props.primary === true &&
+      !node.props.iconProps &&
+      typeof node.props.onClick === "function")[0];
+    act(() => continueButton.props.onClick());
+
+    expect(onStartDraft).toHaveBeenCalled();
+    expect(renderer.root.findAll((node) =>
+      node.props.id === "frm-email-start-draft")).toHaveLength(1);
     renderer.unmount();
   });
 

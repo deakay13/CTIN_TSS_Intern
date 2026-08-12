@@ -65,6 +65,33 @@ const tickets: readonly ITicketQueueItem[] = [
 ];
 
 describe("Tickets", () => {
+  it("uses the same technical-support-ticket terminology as the sidebar", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        canCreateTicket: true,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const layout = renderer.root.findByProps({
+      title: "Phiếu hỗ trợ kỹ thuật",
+    });
+    expect(layout.props.title).toBe("Phiếu hỗ trợ kỹ thuật");
+    const actions = create(layout.props.actions);
+    expect(actions.root.findByProps({ label: "Tạo phiếu hỗ trợ kỹ thuật" }))
+      .toBeDefined();
+    expect(renderer.root.findByProps({
+      "aria-label": "Danh sách phiếu hỗ trợ kỹ thuật",
+    })).toBeDefined();
+    actions.unmount();
+    renderer.unmount();
+  });
+
   it("provides a searchable workspace and delegates queue navigation", async () => {
     const onQueueChange = jest.fn();
     const onServerFiltersChange = jest.fn();

@@ -173,11 +173,11 @@ export const useEmailTemplateVM = ({
     }
   }, [runMutation, selected, service, validateSelected]);
 
-  const startDraft = React.useCallback(async (
+  const startDraft = React.useCallback((
     name: string,
     templateType: EmailTemplateType,
     scope: IFormTemplateScope = { type: "Default" },
-  ): Promise<void> => {
+  ): boolean => {
     dismissMutationError();
     setPreview(undefined);
     setFindings([]);
@@ -185,9 +185,11 @@ export const useEmailTemplateVM = ({
     const existing = templates.find((template) =>
       getEmailTemplateKey(template) === requestedKey);
     if (existing) {
-      setSelected(existing);
-      setSavedSignature(getEditableTemplateSignature(existing));
-      return;
+      showMutationError(
+        `Đã có mẫu “${existing.name}” cùng loại và phạm vi áp dụng. ` +
+        "Hãy chọn mẫu hiện có để chỉnh sửa hoặc chọn một phạm vi khác.",
+      );
+      return false;
     }
     setSavedSignature(undefined);
     setSelected({
@@ -199,7 +201,8 @@ export const useEmailTemplateVM = ({
       subject: "",
       body: "",
     });
-  }, [dismissMutationError, templates]);
+    return true;
+  }, [dismissMutationError, showMutationError, templates]);
 
   const publish = React.useCallback(async (): Promise<boolean> => {
     if (selected) {

@@ -58,7 +58,7 @@ describe("useEmailTemplateVM", () => {
     hook.unmount();
   });
 
-  it("selects the existing Email identity instead of creating a Draft that cannot be saved", async () => {
+  it("keeps the current selection and reports a conflict for an existing Email identity", async () => {
     const service = createService();
     const hook = await renderHook(
       () => useEmailTemplateVM({
@@ -74,6 +74,7 @@ describe("useEmailTemplateVM", () => {
     });
 
     expect(hook.getResult().selected).toEqual(PUBLISHED);
+    expect(hook.getResult().mutationError).toContain(PUBLISHED.name);
     hook.unmount();
   });
 
