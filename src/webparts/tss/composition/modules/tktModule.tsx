@@ -145,7 +145,7 @@ export const useTktPageModule = (
         };
       },
       markConverted: (intakeId: number, ticketId: number) =>
-        commandRepo.updateIntake(intakeId, { Status: "Confirmed", ConfirmedTicketIdId: ticketId }),
+        commandRepo.updateIntake(intakeId, { Status: "Confirmed", ConfirmedTicketIdId: ticketId, IsReply: false }),
     };
   }, [context]);
   const loadCreatedTicket = React.useCallback(

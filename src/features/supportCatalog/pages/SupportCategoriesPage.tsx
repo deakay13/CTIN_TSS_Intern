@@ -13,6 +13,7 @@ import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useCategoryForm, EMPTY_DRAFT } from "../viewmodels/useCategoryForm";
 import { useCategoryList } from "../viewmodels/useCategoryList";
 import { CategoryTable } from "../components/CategoryManager/CategoryTable";
@@ -29,6 +30,7 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   const isMobile = useIsMobile(768);
   const vm = { records: categories };
   const listVM = useCategoryList(vm);
+  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
 
   const totalCount = categories.length;
   const activeCount = categories.filter((c) => c.isActive).length;
@@ -56,7 +58,16 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={listVM.filteredCategories} hasManageRole={false} onEdit={() => {}} />
+        <CategoryTable categories={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredCategories.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="khách hàng"
+        />
       </div>
     </PageLayout>
   );
@@ -117,6 +128,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
   };
 
   const listVM = useCategoryList(vm);
+  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
   const formVM = useCategoryForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
     if (saved) addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
@@ -163,7 +175,16 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
           )}
         </div>
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={listVM.filteredCategories} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <CategoryTable categories={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredCategories.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="khách hàng"
+        />
       </div>
 
       <ExcelImportModal isOpen={formVM.isImportModalOpen} onClose={() => formVM.setIsImportModalOpen(false)} entityType="customers" existingKeys={existingCustomerCodes} onImportConfirm={handleImportCategories} />

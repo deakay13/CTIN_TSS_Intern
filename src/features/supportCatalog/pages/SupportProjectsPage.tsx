@@ -15,6 +15,7 @@ import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectForm, EMPTY_DRAFT } from "../viewmodels/useProjectForm";
 import { useProjectList } from "../viewmodels/useProjectList";
 import { ProjectTable } from "../components/ProjectManager/ProjectTable";
@@ -32,6 +33,7 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   const isMobile = useIsMobile(768);
   const vm = { records: projects };
   const listVM = useProjectList(vm, []);
+  const pagination = usePagination<ISupportProject>(listVM.filteredProjects, 10);
 
   const totalCount = projects.length;
   const activeCount = projects.filter((p) => p.isActive).length;
@@ -58,7 +60,16 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
-        <ProjectTable projects={listVM.filteredProjects} hasManageRole={false} onEdit={() => {}} />
+        <ProjectTable projects={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredProjects.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="dự án"
+        />
       </div>
     </PageLayout>
   );
@@ -91,6 +102,7 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
   const listVM = useProjectList(vm, dynamicCategories as any[]);
+  const pagination = usePagination<ISupportProject>(listVM.filteredProjects, 10);
   const formVM = useProjectForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
     if (saved) addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
@@ -128,7 +140,16 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
           {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm dự án mới" onClick={formVM.openAddModal} />}
         </div>
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
-        <ProjectTable projects={listVM.filteredProjects} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <ProjectTable projects={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredProjects.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="dự án"
+        />
       </div>
       <ProjectFormModal
         isOpen={formVM.isModalOpen} onClose={() => formVM.setIsModalOpen(false)} editingId={formVM.editingId}

@@ -105,9 +105,31 @@ export class IntakeODataMapper {
       const rawBody = String(item.BodyOriginal || item.Content || "").trim();
       const cleanBody = this.sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
 
-      const senderNameVal = this.sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
+      const rawSenderName = this.sanitizeText(item.SenderName);
       const senderEmailVal = String(item.SenderEmail || "").trim();
       const senderPhoneVal = String(item.SenderPhone || item.CustomerPhone || item.Phone || "").trim();
+
+      let resolvedSenderName = rawSenderName;
+
+      // 1. Ưu tiên Tên Khách hàng nếu đã có gợi ý/liên kết Khách hàng trong DB
+      if (typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId) {
+        const custObj = item.SuggestedCustomerId as any;
+        const custName = String(custObj.CustomerName || custObj.Title || "").trim();
+        if (custName) {
+          resolvedSenderName = custName;
+        }
+      }
+
+      // 2. Nếu chưa có Khách hàng trong DB hoặc tên đang là địa chỉ Email, cắt lấy phần tên trước chữ @
+      if (!resolvedSenderName || resolvedSenderName.includes("@") || resolvedSenderName.toLowerCase() === senderEmailVal.toLowerCase()) {
+        const targetEmail = senderEmailVal || (rawSenderName.includes("@") ? rawSenderName : "");
+        if (targetEmail.includes("@")) {
+          resolvedSenderName = targetEmail.split("@")[0].trim();
+        } else if (!resolvedSenderName) {
+          resolvedSenderName = "Khách hàng Hotline/Chat";
+        }
+      }
+
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
 
@@ -141,7 +163,7 @@ export class IntakeODataMapper {
         source: sourceVal as import("@features/supportCore").TicketSource,
         sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
         contentHash: item.ContentHash ? String(item.ContentHash) : `gen-${Math.abs(Array.from(subjectVal + rawBody).reduce((hash, char) => (hash << 5) - hash + char.charCodeAt(0), 0) | 0).toString(16)}`,
-        senderName: senderNameVal,
+        senderName: resolvedSenderName,
         senderEmail: senderEmailVal,
         senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
@@ -165,7 +187,7 @@ export class IntakeODataMapper {
         level: levelVal,
         ticketType: item.TicketType ? String(item.TicketType) : undefined,
         note: noteVal,
-        isReplied: item.IsReply === true,
+        isReplied: item.IsReply === true || item.IsReply === "true" || item.IsReply === 1 || String(item.IsReply).toLowerCase() === "yes",
         alerts: computedAlerts.length > 0 ? computedAlerts : [],
         sourceReferenceUrl: refUrlVal,
         attachments: [] as IIntakeAttachment[],

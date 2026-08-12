@@ -1,6 +1,6 @@
 import * as React from "react";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import EditButton from "@core/ui/buttons/EditButton";
+import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
 
@@ -62,10 +62,17 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({ projects, hasManage
 
   if (hasManageRole) {
     columns.push({
-      id: "actions", title: "", width: "80px", align: "center",
+      id: "actions",
+      title: "Thao tác",
+      width: "100px",
+      align: "center",
+      sticky: "right",
       render: (item) => (
-        <div style={{ display: "flex", justifyContent: "center", gap: "8px" }} onClick={(e) => e.stopPropagation()}>
-          <EditButton onClick={() => onEdit(item)} title="Chỉnh sửa thông tin" size="small" />
+        <div style={{ display: "flex", justifyContent: "center" }} onClick={(e) => e.stopPropagation()}>
+          <CatalogOverflowActions
+            actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]}
+            ariaLabel="Thao tác dự án"
+          />
         </div>
       ),
     });

@@ -29,7 +29,7 @@ import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
 import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
-import { AdmHubSkeleton } from "../ui/components/AdmHubSkeleton";
+
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
 import { SharePointPermissionSetRepository } from "../../supportAccess/repositories/SharePointPermissionSetRepository";
@@ -319,41 +319,29 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   if (isAccessLoading) {
     return (
-      <PageLayout
-        title="Quản trị hệ thống"
-        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
-      >
-        <AdmHubSkeleton />
-      </PageLayout>
+      <PageState 
+        kind="loading" 
+        message="Đang kiểm tra phân quyền Quản trị hệ thống..." 
+      />
     );
   }
 
   if (accessError) {
     return (
-      <PageLayout
-        title="Quản trị hệ thống"
-        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
-      >
-        <PageState
-          kind="error"
-          message={accessError}
-          action={{ label: "Thử lại", onClick: reloadAccess }}
-        />
-      </PageLayout>
+      <PageState
+        kind="error"
+        message={accessError}
+        action={{ label: "Thử lại", onClick: reloadAccess }}
+      />
     );
   }
 
   if (!access.hasAnyAccess) {
     return (
-      <PageLayout
-        title="Quản trị hệ thống"
-        description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
-      >
-        <AccessDenied
-          resourceCode="ADM"
-          message="Bạn không có quyền truy cập chức năng Quản trị hệ thống."
-        />
-      </PageLayout>
+      <AccessDenied
+        resourceCode="ADM"
+        message="Bạn không có quyền truy cập chức năng Quản trị hệ thống."
+      />
     );
   }
 
