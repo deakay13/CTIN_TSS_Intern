@@ -214,6 +214,33 @@ describe("EmailTemplateEditor", () => {
     renderer.unmount();
   });
 
+  it("does not present a local unsaved template as a saved Draft", () => {
+    const unsaved: IEmailTemplate = { ...TEMPLATE, id: undefined };
+    const renderer = create(React.createElement(EmailTemplateEditor, {
+      templates: [],
+      selected: unsaved,
+      onTemplates: jest.fn(),
+      onSelect: jest.fn(),
+      onStartDraft: jest.fn(() => true),
+      onArchive: jest.fn(),
+      onChange: jest.fn(),
+      onSave: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+    }));
+
+    const templatePicker = renderer.root.findAllByType(Dropdown)
+      .find((field) => field.props.label === "Tìm hoặc chọn mẫu email");
+    const statusField = renderer.root.findAll((node) =>
+      typeof node.props.className === "string" &&
+      node.props.className.includes("statusField"))[0];
+
+    expect(templatePicker?.props.options[0].text).not.toContain("Bản nháp");
+    expect(statusField.findAll((node) =>
+      node.children.includes("Bản nháp"))).toHaveLength(0);
+    renderer.unmount();
+  });
+
   it("blocks starting a Draft until a valid name is entered", () => {
     const onStartDraft = jest.fn();
     const renderer = create(React.createElement(EmailTemplateEditor, {

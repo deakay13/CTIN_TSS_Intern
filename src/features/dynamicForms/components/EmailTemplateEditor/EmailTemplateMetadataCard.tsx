@@ -104,7 +104,7 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
       getEmailTemplateTypeLabel(template.templateType),
       getFormScopeLabel(template.scope.type),
       template.scope.valueKey || "",
-      getTemplateStatusLabel(template.status),
+      template.id ? getTemplateStatusLabel(template.status) : "",
     ].filter(Boolean).join(" · "),
   }));
   const scopeType = selected?.scope?.type || "Default";
@@ -244,9 +244,11 @@ export const EmailTemplateMetadataCard: React.FC<IEmailTemplateMetadataCardProps
             )}
             <div className={styles.statusField}>
               <span className={styles.fieldLabel}>Trạng thái</span>
-              <span className={getStatusClassName(selected.status)}>
-                {getTemplateStatusLabel(selected.status)}
-              </span>
+              {selected.id && (
+                <span className={getStatusClassName(selected.status)}>
+                  {getTemplateStatusLabel(selected.status)}
+                </span>
+              )}
             </div>
           </div>
 
