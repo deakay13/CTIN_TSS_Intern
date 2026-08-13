@@ -3,6 +3,7 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 
 import type { SlaState } from "@features/supportCore";
 import type { TktStatus } from "../contracts/ITicketContracts";
+import type { TicketSlaRelationState } from "../contracts/ITicketDependencyGateways";
 import { TICKET_PERMISSION_ACTION_CODES, type ITicketRuntimeAccess, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
 
 import type { ITicket } from "../models/ITicket";
@@ -19,6 +20,8 @@ export interface ITicketQueueItem extends ITicket {
   slaElapsedPercent?: number;
   /** SLA configuration could not be resolved for this Ticket; the queue remains available. */
   slaConfigurationError?: string;
+  slaRelationState?: TicketSlaRelationState;
+  slaRelationMessage?: string;
 }
 
 export interface ITicketQueueDataSource {

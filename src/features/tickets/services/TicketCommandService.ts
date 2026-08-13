@@ -205,8 +205,31 @@ export class TicketCommandService implements ITicketCommandService {
       if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
       finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
     } catch (error) {
-      failedSideEffects.push("SLA");
-      console.error("[TKT] Ticket created but SLA initialization failed.", { ticketId: created.id, error });
+      let persistedSla: ITicketReadModel["slaSnapshot"];
+      let verificationError: unknown;
+      if (this.sla.get) {
+        try {
+          persistedSla = await this.sla.get(created.id);
+        } catch (caught) {
+          verificationError = caught;
+        }
+      }
+      if (persistedSla) {
+        finalTicket = { ...created, slaSnapshot: persistedSla };
+        failedSideEffects.push("SLA đã tồn tại nhưng event START chưa được xác nhận");
+      } else if (verificationError) {
+        failedSideEffects.push("không thể xác nhận trạng thái SLA");
+      } else {
+        failedSideEffects.push("chưa khởi tạo SLA");
+      }
+      console.error("[TKT] Ticket created but SLA initialization failed.", {
+        ticketId: created.id,
+        ticketCode: created.ticketCode,
+        phase: "sla.start",
+        persistedSlaFound: Boolean(persistedSla),
+        error,
+        verificationError,
+      });
     }
 
     try {

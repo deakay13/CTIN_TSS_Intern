@@ -87,9 +87,21 @@ export interface ITicketApprovalQuery {
   getPending(ticketId: number): Promise<{ required: boolean; approverIds: readonly string[]; requestedAt?: Date } | undefined>;
 }
 
+export type TicketSlaRelationState = "Linked" | "Missing" | "Invalid" | "Unavailable";
+
+export interface ITicketSlaReadIssue {
+  readonly state: Exclude<TicketSlaRelationState, "Linked">;
+  readonly message: string;
+}
+
+export interface ITicketSlaBatchReadResult {
+  readonly snapshots: ReadonlyMap<number, NonNullable<ITicketReadModel["slaSnapshot"]>>;
+  readonly issues: ReadonlyMap<number, ITicketSlaReadIssue>;
+}
+
 export interface ITicketSlaReadGateway {
   get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
-  getMany?(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>>;
+  getMany?(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult>;
 }
 
 export interface ITicketTechnologyOption {
@@ -189,6 +201,7 @@ export interface ITicketRoutingGateway {
 
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
   resume(ticketId: number, occurredAt: Date): Promise<void>;

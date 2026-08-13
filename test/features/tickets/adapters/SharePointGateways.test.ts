@@ -181,14 +181,15 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           OData__UIVersionString: "4.0",
         }]);
 
-      const snapshots = await slaRead.getMany([101]);
+      const result = await slaRead.getMany([101]);
 
-      expect(snapshots.get(101)).toEqual(expect.objectContaining({
+      expect(result.snapshots.get(101)).toEqual(expect.objectContaining({
         policyCode: "SLA-P2",
         policyRevisionLabel: "3.0",
         policyVersion: 3,
         state: "OnTrack",
       }));
+      expect(result.issues.size).toBe(0);
       const ticketSlaQuery = getAllItems.mock.calls[0][1] as { select?: readonly string[] };
       expect(ticketSlaQuery.select).toContain("PolicyRevisionLabel");
       expect(ticketSlaQuery.select).not.toContain("SLADefinitionId/Status");
@@ -197,6 +198,51 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
         select: ["Id", "SlaCode", "OData__UIVersionString"],
       }));
+    });
+
+    it("chunks SLA reads to at most twenty Ticket IDs", async () => {
+      const slaRead = new SharePointTicketSlaReadGateway(dummyContext);
+      const getAllItems = jest.spyOn(slaRead, "getAllItems")
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+      const ids = Array.from({ length: 25 }, (_, index) => index + 1);
+
+      const result = await slaRead.getMany(ids);
+
+      expect(getAllItems).toHaveBeenCalledTimes(2);
+      expect(result.snapshots.size).toBe(0);
+      expect(result.issues.size).toBe(25);
+      expect(result.issues.get(1)?.state).toBe("Missing");
+      expect(result.issues.get(25)?.state).toBe("Missing");
+      const firstFilter = String((getAllItems.mock.calls[0][1] as { filter?: string }).filter);
+      expect((firstFilter.match(/TicketIdId eq/g) || [])).toHaveLength(20);
+    });
+
+    it("keeps valid snapshots when another SLA row is invalid", async () => {
+      const slaRead = new SharePointTicketSlaReadGateway(dummyContext);
+      jest.spyOn(slaRead, "getAllItems")
+        .mockResolvedValueOnce([
+          { Id: 201, TicketId: { Id: 101 }, SLADefinitionId: { Id: 301 }, PolicyRevisionLabel: "1.0", SlaStatus: "On Track" },
+          { Id: 202, TicketId: { Id: 102 }, SLADefinitionId: { Id: 301 }, PolicyRevisionLabel: "1.0", SlaStatus: "BROKEN" },
+        ])
+        .mockResolvedValueOnce([{ Id: 301, SlaCode: "SLA-P2", OData__UIVersionString: "1.0" }]);
+
+      const result = await slaRead.getMany([101, 102]);
+
+      expect(result.snapshots.get(101)?.state).toBe("OnTrack");
+      expect(result.snapshots.has(102)).toBe(false);
+      expect(result.issues.get(102)?.state).toBe("Invalid");
+    });
+
+    it("returns Unavailable issues instead of rejecting the whole batch", async () => {
+      const slaRead = new SharePointTicketSlaReadGateway(dummyContext);
+      jest.spyOn(slaRead, "getAllItems").mockRejectedValue(new Error("HTTP 503"));
+
+      const result = await slaRead.getMany([101, 102]);
+
+      expect(result.snapshots.size).toBe(0);
+      expect(result.issues.get(101)).toEqual({ state: "Unavailable", message: "HTTP 503" });
+      expect(result.issues.get(102)).toEqual({ state: "Unavailable", message: "HTTP 503" });
     });
   });
 

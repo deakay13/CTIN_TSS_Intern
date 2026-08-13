@@ -280,6 +280,24 @@ describe("TicketCommandService", () => {
     expect(result.warning).toContain("SLA");
     expect(tickets).toHaveLength(1);
     expect(tickets[0].status).toBe("New");
+    expect(result.warning).toContain("chưa khởi tạo SLA");
+  });
+
+  it("re-reads the SLA once after start fails and keeps the warning because START event is uncertain", async () => {
+    const { service, sla } = createService();
+    sla.start = async (ticket) => {
+      sla.states.set(ticket.id, "OnTrack");
+      throw new Error("SLA event write failed.");
+    };
+    const getSpy = jest.spyOn(sla, "get");
+
+    const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-event-uncertain", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.value?.slaSnapshot?.state).toBe("OnTrack");
+    expect(result.warning).toContain("event START chưa được xác nhận");
+    expect(getSpy).toHaveBeenCalledTimes(1);
   });
 
   it("shares one in-flight create for concurrent requests with the same idempotency key", async () => {

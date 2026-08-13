@@ -151,13 +151,30 @@ describe("TicketQueue", () => {
     const renderer = create(
       React.createElement(TicketQueue, {
         isLoading: false,
-        items: [{ ...ticket, slaConfigurationError: "SLA Definition #10 is not Published." }],
+        items: [{ ...ticket, slaRelationState: "Invalid", slaRelationMessage: "SLA Definition #10 is not Published.", slaConfigurationError: "SLA Definition #10 is not Published." }],
         onOpenTicket: jest.fn(),
       }),
     );
 
     expect(renderer.root.findAllByProps({ title: "SLA Definition #10 is not Published." })).toHaveLength(1);
-    expect(renderer.root.findAllByType("span").some((node) => node.children.includes("Cần cấu hình SLA"))).toBe(true);
+    expect(renderer.root.findAllByType("span").some((node) => node.children.includes("Lỗi liên kết SLA"))).toBe(true);
+  });
+
+  it("distinguishes a missing SLA row from an unavailable SLA query", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [
+          { ...ticket, id: 1, slaState: undefined, slaRelationState: "Missing" },
+          { ...ticket, id: 2, slaState: undefined, slaRelationState: "Unavailable", slaRelationMessage: "HTTP 503" },
+        ],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    const labels = renderer.root.findAllByType("span").flatMap((node) => node.children);
+    expect(labels).toContain("Chưa khởi tạo SLA");
+    expect(labels).toContain("Không thể kiểm tra SLA");
   });
 
   it("uses shared semantic states for loading, error, and empty queues", () => {

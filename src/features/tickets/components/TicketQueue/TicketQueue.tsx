@@ -46,8 +46,12 @@ const badgeClassByTone: Record<BadgeTone, string> = {
   closed: styles.badgeClosed,
 };
 
-const getSlaTone = (slaState: string | undefined | null, configurationError?: string): BadgeTone => {
-  if (configurationError) return "danger";
+const getSlaTone = (
+  slaState: string | undefined | null,
+  relationState?: ITicketQueueItem["slaRelationState"],
+  configurationError?: string,
+): BadgeTone => {
+  if (configurationError || relationState === "Invalid" || relationState === "Unavailable") return "danger";
   if (!slaState) return "neutral";
   const normalized = slaState.toLocaleLowerCase("vi");
   if (/(breach|quá hạn|vi phạm)/.test(normalized)) return "danger";
@@ -66,9 +70,15 @@ const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   </span>
 );
 
-const getSlaLabel = (slaState: string | undefined | null, configurationError?: string): string => {
-  if (configurationError) return "Cần cấu hình SLA";
-  if (!slaState) return "Mới tạo";
+const getSlaLabel = (
+  slaState: string | undefined | null,
+  relationState?: ITicketQueueItem["slaRelationState"],
+  configurationError?: string,
+): string => {
+  if (relationState === "Missing") return "Chưa khởi tạo SLA";
+  if (relationState === "Invalid" || configurationError) return "Lỗi liên kết SLA";
+  if (relationState === "Unavailable") return "Không thể kiểm tra SLA";
+  if (!slaState) return "Chưa khởi tạo SLA";
   switch (slaState) {
     case "Breached":
       return "Đã hết hạn";
@@ -195,10 +205,10 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         width: "150px",
         sortAccessor: (ticket) => ticket.slaState || "",
         render: (ticket) => (
-          <span title={ticket.slaConfigurationError}>
+          <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
             <Badge
-              label={getSlaLabel(ticket.slaState, ticket.slaConfigurationError)}
-              tone={getSlaTone(ticket.slaState, ticket.slaConfigurationError)}
+              label={getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
+              tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
               iconName="Clock"
             />
           </span>
@@ -364,10 +374,10 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
             <span className={styles.summary}>{ticket.summary}</span>
             <span className={styles.cardMeta}>
               <span>{ticket.assigneeEmail || "Chưa gán chuyên viên"}</span>
-              <span title={ticket.slaConfigurationError}>
+              <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
                 <Badge
-                  label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaConfigurationError)}`}
-                  tone={getSlaTone(ticket.slaState, ticket.slaConfigurationError)}
+                  label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}`}
+                  tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
                   iconName="Clock"
                 />
               </span>

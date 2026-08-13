@@ -73,6 +73,12 @@ export class MockTicketApprovalQuery implements ITicketApprovalQuery {
 
 export class MockTicketSlaReadGateway implements ITicketSlaReadGateway {
   public async get(_ticketId: number) { return { state: "OnTrack" as const }; }
+  public async getMany(ticketIds: readonly number[]) {
+    return {
+      snapshots: new Map(ticketIds.map((ticketId) => [ticketId, { state: "OnTrack" as const }])),
+      issues: new Map(),
+    };
+  }
 }
 
 export class MockTicketNotificationReadModel implements ITicketNotificationReadModel {
@@ -189,6 +195,10 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
     this.calls.push(`start:${ticket.id}`);
     this.states.set(ticket.id, "OnTrack");
     return this.validateConfiguration(ticket);
+  }
+
+  public async get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]> {
+    return this.states.has(ticketId) ? { state: "OnTrack" } : undefined;
   }
 
   public async signalMilestone(ticketId: number, milestone: string): Promise<void> {
