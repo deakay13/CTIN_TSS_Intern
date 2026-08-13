@@ -29,6 +29,7 @@ describe("IntakeService", () => {
 
     commandRepo = {
       createIntake: jest.fn(),
+      ensureSharePointIntake: jest.fn(),
       updateIntake: jest.fn(),
     };
 
@@ -150,6 +151,24 @@ describe("IntakeService", () => {
     });
   });
 
+  describe("bridge intake ID", () => {
+    it("materializes bridge intake before acknowledging with the SharePoint ID", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({
+        id: 7,
+        recordOrigin: "bridge",
+        sourceMessageId: "telegram:7",
+      } as unknown as IIntakeRequest);
+      commandRepo.ensureSharePointIntake.mockResolvedValue(742);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.acknowledgeRequest(7);
+
+      expect(commandRepo.ensureSharePointIntake).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "InReview" });
+      expect(commandRepo.updateIntake).not.toHaveBeenCalledWith(7, expect.anything());
+    });
+  });
+
   describe("autoConvertIntake", () => {
     it("marks as InReview if fields are missing", async () => {
       queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "" } as unknown as IIntakeRequest);
@@ -206,7 +225,6 @@ describe("IntakeService", () => {
         SenderName: "Name",
         SenderEmail: "",
         Note: "",
-        SeverityIdId: 5,
         SourceReferenceUrl: { Url: "http://test.com", Description: "Reference URL" },
       });
     });

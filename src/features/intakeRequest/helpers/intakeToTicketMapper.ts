@@ -64,6 +64,7 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
     supportProjectId: intake.suggestedProjectRawId,
     deviceId: intake.suggestedDeviceRawId,
     ticketType: intake.ticketType,
+    priority: intake.priorityProposal,
     serial: intake.suggestedSerial || "",
     attachments: attachments.length > 0 ? attachments : undefined,
   };

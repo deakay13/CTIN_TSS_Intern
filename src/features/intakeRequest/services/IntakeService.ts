@@ -36,8 +36,15 @@ export default class IntakeService {
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
     const item = await this.queryRepo.getIntakeById(id);
     if (!item) return undefined;
+    if (item.recordOrigin === "bridge") return item;
     const attachments = await this.attachmentRepo.getAttachmentsForIntake(id);
     return { ...item, attachments: (attachments.length > 0 ? attachments : item.attachments) as readonly import("../models/IIntakeRequest").IIntakeAttachment[] };
+  }
+
+  private async resolveSharePointIntakeId(id: number, knownItem?: IIntakeRequest): Promise<number> {
+    const item = knownItem || await this.queryRepo.getIntakeById(id);
+    if (!item) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+    return item.recordOrigin === "bridge" ? this.commandRepo.ensureSharePointIntake(item) : item.id;
   }
 
   public async getIntakeForConversion(id: number): Promise<IIntakeRequest> {
@@ -96,10 +103,11 @@ export default class IntakeService {
 
   public async acknowledgeRequest(id: number): Promise<void> {
     try {
-      await this.commandRepo.updateIntake(id, { Status: "InReview" });
+      const sharePointId = await this.resolveSharePointIntakeId(id);
+      await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
       this.logRepo.addNotificationLog({
         status: "Success",
-        intakeId: id,
+        intakeId: sharePointId,
         sourceModule: "Intake",
         actionType: "Acknowledge",
         idempotencyKey: `Intake-Acknowledge-${id}`,
@@ -121,7 +129,8 @@ export default class IntakeService {
 
   public async markIntakeAsReplied(id: number): Promise<void> {
     try {
-      await this.commandRepo.updateIntake(id, { IsReply: true });
+      const sharePointId = await this.resolveSharePointIntakeId(id);
+      await this.commandRepo.updateIntake(sharePointId, { IsReply: true });
     } catch (err) {
       console.error("[IntakeService] Error marking intake as replied:", err);
       throw err;
@@ -190,15 +199,16 @@ export default class IntakeService {
       throw new Error("Vui lòng bổ sung đầy đủ Tóm tắt, Mô tả, Kênh tiếp nhận và Tên người yêu cầu trước khi chuyển đổi.");
     }
     try {
+      const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId, intake);
       const updatePayload: Record<string, unknown> = { Status: "Confirmed" };
       if (payload.confirmedTicketId) updatePayload.ConfirmedTicketIdId = payload.confirmedTicketId;
       if (payload.note) updatePayload.Note = payload.note;
       
-      await this.commandRepo.updateIntake(payload.intakeId, updatePayload);
+      await this.commandRepo.updateIntake(sharePointId, updatePayload);
 
       this.logRepo.addNotificationLog({
         status: "Success",
-        intakeId: payload.intakeId,
+        intakeId: sharePointId,
         sourceModule: "Intake",
         actionType: "Convert",
         idempotencyKey: `Intake-Convert-${payload.intakeId}`,
@@ -222,10 +232,11 @@ export default class IntakeService {
     const intake = await this.queryRepo.getIntakeById(payload.intakeId);
     if (intake && (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim())) {
       try {
-        await this.commandRepo.updateIntake(payload.intakeId, { Status: "InReview" });
+        const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId, intake);
+        await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
         this.logRepo.addNotificationLog({
           status: "Success",
-          intakeId: payload.intakeId,
+          intakeId: sharePointId,
           sourceModule: "Intake",
           actionType: "AutoConvertInReview",
           idempotencyKey: `Intake-AutoConvert-${payload.intakeId}`,
@@ -253,17 +264,18 @@ export default class IntakeService {
       throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     }
     try {
+      const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId);
       const updatePayload: Record<string, unknown> = {
         Status: "Rejected",
         RejectionReason: payload.reasonCode,
       };
       if (payload.note) updatePayload.Note = payload.note;
 
-      await this.commandRepo.updateIntake(payload.intakeId, updatePayload);
+      await this.commandRepo.updateIntake(sharePointId, updatePayload);
       
       this.logRepo.addNotificationLog({
         status: "Success",
-        intakeId: payload.intakeId,
+        intakeId: sharePointId,
         sourceModule: "Intake",
         actionType: "Reject",
         idempotencyKey: `Intake-Reject-${payload.intakeId}`,
@@ -285,6 +297,7 @@ export default class IntakeService {
 
   public async systemPatchIntakeMetadata(id: number, metadata: { suggestedCustomerId?: number; suggestedProjectId?: number; suggestedSerial?: number; suggestedDeviceId?: number }): Promise<void> {
     try {
+      const sharePointId = await this.resolveSharePointIntakeId(id);
       const updatePayload: Record<string, unknown> = {};
       if (metadata.suggestedCustomerId !== undefined) {
         updatePayload.SuggestedCustomerIdId = metadata.suggestedCustomerId;
@@ -299,7 +312,7 @@ export default class IntakeService {
         updatePayload.SuggestedDeviceIdId = metadata.suggestedDeviceId;
       }
       if (Object.keys(updatePayload).length > 0) {
-        await this.commandRepo.updateIntake(id, updatePayload);
+        await this.commandRepo.updateIntake(sharePointId, updatePayload);
       }
     } catch (error) {
       console.error(`[IntakeService] systemPatchIntakeMetadata failed for id ${id}:`, error);
@@ -312,6 +325,7 @@ export default class IntakeService {
       throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
     }
     try {
+      const sharePointId = await this.resolveSharePointIntakeId(id);
       const updatePayload: Record<string, unknown> = {
         Subject: payload.subject,
         BodyOriginal: payload.content,
@@ -338,18 +352,18 @@ export default class IntakeService {
         updatePayload.SourceReferenceUrl = null;
       }
 
-      await this.commandRepo.updateIntake(id, updatePayload);
+      await this.commandRepo.updateIntake(sharePointId, updatePayload);
 
       if (payload.deletedAttachmentNames && payload.deletedAttachmentNames.length > 0) {
         const deletePromises = payload.deletedAttachmentNames.map((fileName) =>
-          this.attachmentRepo.deleteIntakeAttachment(id, fileName)
+          this.attachmentRepo.deleteIntakeAttachment(sharePointId, fileName)
         );
         await Promise.allSettled(deletePromises);
       }
 
       if (payload.attachments && payload.attachments.length > 0) {
         const uploadPromises = payload.attachments.map((att) => {
-          if (att.file) return this.attachmentRepo.uploadIntakeAttachment(id, att.file, att.fileName);
+          if (att.file) return this.attachmentRepo.uploadIntakeAttachment(sharePointId, att.file, att.fileName);
           return Promise.resolve();
         });
         await Promise.allSettled(uploadPromises);
@@ -358,7 +372,7 @@ export default class IntakeService {
       this.logRepo.addNotificationLog({
         channel: payload.source,
         status: "Success",
-        intakeId: id,
+        intakeId: sharePointId,
         sourceModule: "Intake",
         actionType: "Update",
         idempotencyKey: `Intake-Update-${id}`,

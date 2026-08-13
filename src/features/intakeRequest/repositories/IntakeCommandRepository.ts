@@ -1,6 +1,6 @@
 import type ListRepository from "@core/repositories/ListRepository";
 import { ENV_TSS_INTAKE_REQUESTS_LIST_TITLE } from "@config/EnvConfig";
-import type { IQuickIntakePayload } from "../models/IIntakeRequest";
+import type { IIntakeRequest, IQuickIntakePayload } from "../models/IIntakeRequest";
 import type { IIntakeCommandRepository } from "../models/IIntakeRepositories";
 
 export class IntakeCommandRepository implements IIntakeCommandRepository {
@@ -45,6 +45,8 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
     if (payload.sourceReferenceUrl?.trim()) {
       payloadToSave.SourceReferenceUrl = { Url: payload.sourceReferenceUrl.trim(), Description: "Reference URL" };
     }
+    // SeverityIdId is intentionally omitted because it is not present in the
+    // live TSS_IntakeRequests SharePoint schema.
     
     try {
       const result = await this.repo.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, payloadToSave);
@@ -59,6 +61,52 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       console.error("[IntakeCommand] Exception writing quick intake to SharePoint:", err);
       throw new Error(`Lỗi lưu danh sách SharePoint [${ENV_TSS_INTAKE_REQUESTS_LIST_TITLE}]: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  public async ensureSharePointIntake(intake: IIntakeRequest): Promise<number> {
+    if (intake.recordOrigin !== "bridge") return intake.id;
+
+    const sourceMessageId = String(intake.sourceMessageId || "").trim();
+    if (sourceMessageId) {
+      const escaped = sourceMessageId.replace(/'/g, "''");
+      const existing = await this.repo.getItems<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
+        filter: `SourceMessageId eq '${escaped}'`,
+        select: ["Id"],
+        top: 1,
+      });
+      const existingId = Number(existing.items?.[0]?.Id || existing.items?.[0]?.ID);
+      if (Number.isSafeInteger(existingId) && existingId > 0) return existingId;
+    }
+
+    const temporaryCode = `INT-${new Date().getFullYear()}-TMP-${String(Date.now()).slice(-8)}`;
+    const fields: Record<string, unknown> = {
+      IntakeCode: temporaryCode,
+      SourceType: intake.source,
+      SenderName: String(intake.senderName || "").trim(),
+      SenderEmail: String(intake.senderEmail || "").trim(),
+      Subject: String(intake.subject || "").trim(),
+      BodyOriginal: String(intake.bodyOriginal || intake.content || "").trim(),
+      ReceivedAt: intake.receivedAt || new Date().toISOString(),
+      Status: intake.status || "New",
+    };
+    if (sourceMessageId) fields.SourceMessageId = sourceMessageId;
+    if (intake.contentHash) fields.ContentHash = intake.contentHash;
+    if (intake.note) fields.Note = intake.note;
+    if (intake.suggestedCustomerRawId) fields.SuggestedCustomerIdId = intake.suggestedCustomerRawId;
+    if (intake.suggestedProjectRawId) fields.SuggestedProjectIdId = intake.suggestedProjectRawId;
+    if (intake.suggestedDeviceRawId) fields.SuggestedDeviceIdId = intake.suggestedDeviceRawId;
+    if (intake.suggestedSerialRawId) fields.SuggestedSerialId = intake.suggestedSerialRawId;
+    if (intake.sourceReferenceUrl) {
+      fields.SourceReferenceUrl = { Url: intake.sourceReferenceUrl, Description: "Reference URL" };
+    }
+
+    const result = await this.repo.addItem<{ Id?: number; ID?: number }>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, fields);
+    const sharePointId = Number(result?.Id || result?.ID);
+    if (!Number.isSafeInteger(sharePointId) || sharePointId <= 0) throw new Error("SharePoint did not return a valid Intake ID");
+    await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, sharePointId, {
+      IntakeCode: `INT-${new Date().getFullYear()}-${sharePointId}`,
+    });
+    return sharePointId;
   }
 
   public async updateIntake(id: number, payload: Partial<Record<string, unknown>>): Promise<void> {

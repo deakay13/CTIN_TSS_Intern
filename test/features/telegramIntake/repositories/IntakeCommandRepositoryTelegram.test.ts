@@ -38,4 +38,51 @@ describe("IntakeCommandRepository Telegram mapping", () => {
       { IntakeCode: "INT-2026-152" },
     );
   });
+
+  it("creates a SharePoint item before updating a bridge intake", async () => {
+    const listRepository = {
+      getItems: jest.fn().mockResolvedValue({ items: [] }),
+      addItem: jest.fn().mockResolvedValue({ Id: 742 }),
+      updateItem: jest.fn().mockResolvedValue(undefined),
+    };
+    const repository = new IntakeCommandRepository(listRepository as any);
+
+    const sharePointId = await repository.ensureSharePointIntake({
+      id: -7,
+      recordOrigin: "bridge",
+      bridgeIntakeId: 7,
+      intakeCode: "INT-2026-7",
+      requestNumber: "INT-2026-7",
+      source: "Chat",
+      sourceType: "Chat",
+      sourceMessageId: "telegram:message-7",
+      contentHash: "sha256:message-7",
+      senderName: "Nguyễn Văn A",
+      senderEmail: "a@example.com",
+      subject: "Lỗi hệ thống",
+      bodyOriginal: "Không đăng nhập được",
+      content: "Không đăng nhập được",
+      receivedAt: "2026-08-13T07:30:00.000Z",
+      status: "New",
+      suggestedCustomerRawId: 79,
+      suggestedProjectRawId: 67,
+      suggestedDeviceRawId: 81,
+      severityId: 4,
+      ticketType: "Incident",
+    });
+
+    expect(sharePointId).toBe(742);
+    expect(listRepository.addItem).toHaveBeenCalledWith("TSS_IntakeRequests", expect.objectContaining({
+      SourceMessageId: "telegram:message-7",
+      SuggestedCustomerIdId: 79,
+      SuggestedProjectIdId: 67,
+      SuggestedDeviceIdId: 81,
+    }));
+    const createPayload = listRepository.addItem.mock.calls[0][1];
+    expect(createPayload).not.toHaveProperty("SenderPhone");
+    expect(createPayload).not.toHaveProperty("TicketType");
+    expect(createPayload).not.toHaveProperty("SeverityIdId");
+    expect(listRepository.updateItem).toHaveBeenCalledWith("TSS_IntakeRequests", 742, { IntakeCode: "INT-2026-742" });
+    expect(listRepository.updateItem).not.toHaveBeenCalledWith("TSS_IntakeRequests", 7, expect.anything());
+  });
 });

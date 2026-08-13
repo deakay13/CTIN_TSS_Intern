@@ -8,7 +8,9 @@
   "main": "lib/index.js",
   "scripts": {
     "clean": "gulp clean",
-    "serve": "gulp clean && gulp serve",
+    "serve": "node scripts/serve.mjs",
+    "serve:spfx": "gulp clean && gulp serve",
+    "serve:bridge": "node server/intakeRequest/bridge/index.mjs",
     "serve:staging": "gulp clean && gulp serve --env staging",
     "build": "cross-env NODE_ENV=production gulp clean && gulp bundle --ship && gulp package-solution --ship",
     "build:staging": "gulp clean && gulp bundle --ship --env staging && gulp package-solution --ship --env staging",

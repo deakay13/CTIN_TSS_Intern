@@ -137,8 +137,9 @@ export const useTktPageModule = (
       load: async (id: number) => {
         const intake = await service.getIntakeForConversion(id);
         if (!intake) return undefined;
+        const sharePointIntakeId = await commandRepo.ensureSharePointIntake(intake);
         return {
-          id: intake.id,
+          id: sharePointIntakeId,
           status: intake.status,
           confirmedTicketId: intake.confirmedTicketId,
           initialValues: mapIntakeToTicketForm(intake),
