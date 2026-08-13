@@ -12,6 +12,16 @@ import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 export type TicketListItem = Record<string, unknown>;
 
+export interface ITicketMappingFailure {
+  readonly ticketIdentifier: string;
+  readonly message: string;
+}
+
+export interface ITicketPartialMappingResult {
+  readonly items: readonly ITicketReadModel[];
+  readonly failures: readonly ITicketMappingFailure[];
+}
+
 const LEGACY_STATUS_READ_ALIASES: Readonly<Record<string, TktStatus>> = {
   "To Do": "New",
   "In Progress": "InProgress",
@@ -191,23 +201,34 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
  * are reported together instead of being exposed one error at a time.
  */
 export function mapSharePointTickets(items: readonly TicketListItem[]): readonly ITicketReadModel[] {
+  const result = mapSharePointTicketsPartially(items);
+
+  if (result.failures.length) {
+    throw new Error(`Ticket mapping audit found ${result.failures.length} invalid record(s): ${result.failures.map((failure) => `${failure.ticketIdentifier}: ${failure.message}`).join(" | ")}`);
+  }
+  return result.items;
+}
+
+/**
+ * Maps a queue batch without allowing one malformed SharePoint item to make
+ * every valid Ticket in the batch unavailable.
+ */
+export function mapSharePointTicketsPartially(items: readonly TicketListItem[]): ITicketPartialMappingResult {
   const tickets: ITicketReadModel[] = [];
-  const failures: string[] = [];
+  const failures: ITicketMappingFailure[] = [];
 
   items.forEach((item, index) => {
     try {
       tickets.push(mapSharePointTicket(item));
     } catch (error) {
-      const ticketId = optionalText(item[TICKET_FIELDS.ticketNumber]) || optionalText(item[TICKET_FIELDS.id]) || `row ${index + 1}`;
-      const message = error instanceof Error ? error.message : String(error);
-      failures.push(`${ticketId}: ${message}`);
+      failures.push({
+        ticketIdentifier: optionalText(item[TICKET_FIELDS.ticketNumber]) || optionalText(item[TICKET_FIELDS.id]) || `row ${index + 1}`,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   });
 
-  if (failures.length) {
-    throw new Error(`Ticket mapping audit found ${failures.length} invalid record(s): ${failures.join(" | ")}`);
-  }
-  return tickets;
+  return { items: tickets, failures };
 }
 
 function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; TeamCode?: string } | undefined {

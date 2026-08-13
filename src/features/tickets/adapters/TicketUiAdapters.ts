@@ -604,6 +604,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       pageSize: page.pageSize,
       hasNextPage: page.hasNextPage,
       continuationToken: page.continuationToken,
+      dataQualityIssueCount: page.dataQualityIssueCount,
     };
   }
 

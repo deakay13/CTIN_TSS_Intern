@@ -301,6 +301,8 @@ export interface ITicketQueryPage {
   readonly pageSize: number;
   readonly hasNextPage: boolean;
   readonly continuationToken?: string;
+  /** Number of malformed SharePoint items skipped while assembling this page. */
+  readonly dataQualityIssueCount?: number;
 }
 
 export interface ITriageTicketCommand extends ITicketCommandMeta {

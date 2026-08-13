@@ -131,6 +131,7 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       counts={vm.counts}
       isCountLoading={vm.isCountLoading}
       countError={vm.countError}
+      dataQualityIssueCount={vm.dataQualityIssueCount}
       currentPage={vm.currentPage}
       pageSize={vm.pageSize}
       hasNextPage={vm.hasNextPage}

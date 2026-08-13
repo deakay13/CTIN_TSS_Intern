@@ -55,6 +55,7 @@ export interface ITicketQueuePage {
   readonly pageSize: number;
   readonly hasNextPage: boolean;
   readonly continuationToken?: string;
+  readonly dataQualityIssueCount?: number;
 }
 
 export interface IUseTicketListVMOptions {
@@ -81,6 +82,7 @@ interface ITicketListState {
   items: readonly ITicketQueueItem[];
   hasNextPage: boolean;
   continuationToken?: string;
+  dataQualityIssueCount?: number;
 }
 
 export interface ITicketListServerFilters {
@@ -147,6 +149,7 @@ export const useTicketListVM = ({
           items: cached.items,
           hasNextPage: cached.hasNextPage,
           continuationToken: cached.continuationToken,
+          dataQualityIssueCount: cached.dataQualityIssueCount,
         });
         return;
       }
@@ -172,6 +175,7 @@ export const useTicketListVM = ({
         items: page.items,
         hasNextPage: page.hasNextPage,
         continuationToken: page.continuationToken,
+        dataQualityIssueCount: page.dataQualityIssueCount,
       });
     } catch (error) {
       if (requestIdRef.current !== requestId) return;
