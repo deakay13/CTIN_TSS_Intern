@@ -29,6 +29,8 @@ export {
   type IEmailTemplateIdentity,
   type IEmailTemplate,
   type IRenderedEmailTemplate,
+  type IRenderedEmailTemplateChoice,
+  type IRenderedEmailTemplateChoiceSet,
   type IRuntimeEmailTemplateContext,
   emailVariableValuesFromTicket,
 } from "./models/emailTemplate";
@@ -77,6 +79,8 @@ export {
   EMAIL_RUNTIME_SCOPE_PRECEDENCE,
   EmailTemplateResolutionError,
   resolveRuntimeEmailTemplate,
+  selectRuntimeEmailTemplateCandidates,
+  type IRuntimeEmailTemplateCandidates,
 } from "./services/policies/runtimeEmailTemplateResolver";
 export {
   default as TemplatePreviewService,

@@ -98,4 +98,38 @@ describe("useProjectForm - Unit Tests", () => {
       undefined
     );
   });
+
+  it("locks the selected Customer for guided creation", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.openAddModalForCustomer({
+        id: 10,
+        code: "KH-010",
+        name: "Khách hàng Mười",
+        isActive: true,
+      });
+      hook.setDraft((current: any) => ({
+        ...current,
+        code: "PRJ-GUIDED",
+        projectName: "Dự án hướng dẫn",
+        customerName: "999",
+        owningRegion: "North",
+        customerServiceStartAt: "01/10/2026",
+        customerServiceEndAt: "31/12/2026",
+      }));
+    });
+
+    expect(hook.creationContext.customerCode).toBe("KH-010");
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ customerName: "10" }),
+      undefined,
+    );
+  });
 });

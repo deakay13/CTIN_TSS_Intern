@@ -1,6 +1,11 @@
 import type { IReportSourceData } from "../../../../src/features/reporting/repositories/interfaces/IReportRepository";
 import ReportDetailReadService from "../../../../src/features/reporting/services/ReportDetailReadService";
-import { query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import {
+  completeDataQuality,
+  emptyQuarantineEvidence,
+  query,
+  resolvedFilter,
+} from "../helpers/reportPhase2Fixtures";
 
 const source: IReportSourceData = {
   tickets: [
@@ -10,32 +15,56 @@ const source: IReportSourceData = {
   ticketSla: [],
   statusActivities: [],
   slaEvents: [],
+  dataQuality: completeDataQuality(100),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 describe("ReportDetailReadService Customer/Project", () => {
-  it("loads RootCause in parallel for the scoped Ticket IDs with the same budget and signal", async () => {
-    const ticketRows = jest.fn().mockResolvedValue([
-      { ticketId: 1, ticketCode: "TKT-1", status: "Assigned", severityCode: "Normal", customerCode: "CUS-A", projectCode: "PRJ-A" },
-      { ticketId: 2, ticketCode: "TKT-2", status: "Assigned", severityCode: "Major", customerCode: "CUS-A", projectCode: "PRJ-A" },
-    ]);
-    const slaRows = jest.fn().mockResolvedValue([
-      { ticketSlaId: 1, ticketId: 1, slaStatus: "Met", responseMinutesActual: 10, resolutionMinutesActual: 20 },
-      { ticketSlaId: 2, ticketId: 2, slaStatus: "Met", responseMinutesActual: 20, resolutionMinutesActual: 40 },
-    ]);
-    const rootCause = { loadByTicketIds: jest.fn().mockResolvedValue([
-      { responseId: 10, ticketId: 1, submittedAt: "2026-07-02T00:00:00.000Z", category: "Network" },
-    ]) };
+  it("merges detail quarantine, removes the whole Ticket relation and returns partial quality", async () => {
+    const ticketRows = jest.fn().mockResolvedValue({
+      value: [
+        { ticketId: 1, ticketCode: "TKT-1", status: "Assigned", severityCode: "Normal", customerCode: "CUS-A", projectCode: "PRJ-A" },
+      ],
+      quarantineEvidence: {
+        ticketIds: [2],
+        reasonCounts: { INVALID_DATE: 1 },
+        listCounts: { TSS_Tickets: 1 },
+      },
+    });
+    const slaRows = jest.fn().mockResolvedValue({
+      value: [
+        { ticketSlaId: 1, ticketId: 1, slaStatus: "Met", responseMinutesActual: 10, resolutionMinutesActual: 20 },
+        { ticketSlaId: 2, ticketId: 2, slaStatus: "Breached", responseMinutesActual: 20, resolutionMinutesActual: 40 },
+      ],
+      quarantineEvidence: emptyQuarantineEvidence(),
+    });
     const service = new ReportDetailReadService({
       loadTicketRows: ticketRows,
       loadSlaRows: slaRows,
-    } as never, { loadSourceData: jest.fn().mockResolvedValue(source) }, rootCause);
-    const controller = new AbortController();
+    } as never, { loadSourceData: jest.fn().mockResolvedValue(source) });
 
-    const rows = await service.loadCustomerProject({ query, resolvedFilter, signal: controller.signal });
+    const result = await service.loadCustomerProject({ query, resolvedFilter });
 
-    expect(rows[0]).toMatchObject({ responseTimeMinutes: 15, resolutionTimeMinutes: 30, topRootCauses: [{ key: "Network", count: 1 }] });
-    expect(rootCause.loadByTicketIds).toHaveBeenCalledWith([1, 2], expect.anything(), controller.signal);
-    expect(rootCause.loadByTicketIds.mock.calls[0][1]).toBe(ticketRows.mock.calls[0][1]);
-    expect(rootCause.loadByTicketIds.mock.calls[0][1]).toBe(slaRows.mock.calls[0][1]);
+    expect(result.rows).toEqual([
+      expect.objectContaining({ ticketVolume: 1, responseTimeMinutes: 10, resolutionTimeMinutes: 20 }),
+    ]);
+    expect(result.dataQuality).toEqual({
+      status: "partial",
+      candidateTicketCount: 100,
+      excludedTicketCount: 1,
+      reasonCounts: { INVALID_DATE: 1 },
+    });
+  });
+
+  it("preserves the quality threshold error and skips detail reads", async () => {
+    const loadTicketRows = jest.fn();
+    const threshold = new Error("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    const service = new ReportDetailReadService({
+      loadTicketRows,
+      loadSlaRows: jest.fn(),
+    } as never, { loadSourceData: jest.fn().mockRejectedValue(threshold) });
+
+    await expect(service.loadCustomerProject({ query, resolvedFilter })).rejects.toBe(threshold);
+    expect(loadTicketRows).not.toHaveBeenCalled();
   });
 });

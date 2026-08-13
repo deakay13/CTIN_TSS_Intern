@@ -6,6 +6,7 @@ import {
   type ReportFilterOptionLoadGroup,
 } from "../domain/models/ReportFilterOptions";
 import type { IReportMetrics } from "../domain/models/ReportMetrics";
+import type { IReportDataQuality } from "../domain/models/ReportDataQuality";
 import type { IReportDateRange, IReportFilter, IReportQuery } from "../domain/models/ReportQuery";
 import ReportDraftFilterPolicy from "../domain/policies/ReportDraftFilterPolicy";
 import type { ReportDashboardLoadResult } from "../services/ReportDashboardService";
@@ -43,6 +44,7 @@ export interface IReportDashboardVM {
   readonly isApplying: boolean;
   readonly isLoadingOptions: boolean;
   readonly metrics?: IReportMetrics;
+  readonly dataQuality?: IReportDataQuality;
   readonly state: "loading" | "empty" | "ready" | "calculating" | "stale" | "error";
   readonly generatedAt?: string;
   readonly progressLabel?: string;
@@ -63,6 +65,7 @@ export interface IReportDashboardVM {
 interface IReportDashboardState {
   readonly displayedQuery: IReportQuery;
   readonly metrics?: IReportMetrics;
+  readonly dataQuality?: IReportDataQuality;
   readonly state: IReportDashboardVM["state"];
   readonly generatedAt?: string;
   readonly progressLabel?: string;
@@ -199,6 +202,7 @@ export const useReportDashboardVM = ({
           displayedQuery: resultQuery,
           state: "ready",
           metrics: result.metrics,
+          dataQuality: result.dataQuality,
           generatedAt,
           canCancel: false,
         });
@@ -208,6 +212,7 @@ export const useReportDashboardVM = ({
           displayedQuery: resultQuery,
           state: "calculating",
           metrics: result.metrics,
+          dataQuality: result.dataQuality,
           generatedAt,
           progressLabel: "Báo cáo đang được tính bởi một người dùng khác.",
           canCancel: false,
@@ -218,6 +223,7 @@ export const useReportDashboardVM = ({
           displayedQuery: resultQuery,
           state: "stale",
           metrics: result.metrics,
+          dataQuality: result.dataQuality,
           generatedAt,
           error: result.error || "Lần tính gần nhất không thành công.",
           canCancel: false,
@@ -258,6 +264,7 @@ export const useReportDashboardVM = ({
         displayedQuery: previous.displayedQuery,
         state: previous.state === "stale" ? "stale" : "ready",
         metrics: previous.metrics,
+        dataQuality: previous.dataQuality,
         generatedAt: previous.generatedAt,
         error: previous.state === "stale" ? previous.error : undefined,
         canCancel: false,
@@ -288,6 +295,7 @@ export const useReportDashboardVM = ({
         displayedQuery: previous.displayedQuery,
         state: "stale",
         metrics: previous.metrics,
+        dataQuality: previous.dataQuality,
         generatedAt: previous.generatedAt,
         error: error instanceof Error ? error.message : "Không thể tải báo cáo.",
         canCancel: false,
@@ -324,6 +332,7 @@ export const useReportDashboardVM = ({
       displayedQuery: previous.displayedQuery,
       state: "loading",
       metrics: previous.metrics,
+      dataQuality: previous.dataQuality,
       generatedAt: previous.generatedAt,
       canCancel: false,
     });
@@ -467,6 +476,7 @@ export const useReportDashboardVM = ({
         displayedQuery: previous.displayedQuery,
         state: "loading",
         metrics: previous.metrics,
+        dataQuality: previous.dataQuality,
         generatedAt: previous.generatedAt,
         canCancel: false,
       });
@@ -505,6 +515,7 @@ export const useReportDashboardVM = ({
       displayedQuery: previous.displayedQuery,
       state: "calculating",
       metrics: previous.metrics,
+      dataQuality: previous.dataQuality,
       generatedAt: previous.generatedAt,
       progressLabel: "Đang chuẩn bị tính báo cáo...",
       canCancel: true,
@@ -519,6 +530,7 @@ export const useReportDashboardVM = ({
             displayedQuery: previous.displayedQuery,
             state: "calculating",
             metrics: previous.metrics,
+            dataQuality: previous.dataQuality,
             generatedAt: previous.generatedAt,
             progressLabel: PROGRESS_LABELS[stage],
             canCancel: true,
@@ -549,6 +561,7 @@ export const useReportDashboardVM = ({
           displayedQuery: previous.displayedQuery,
           state: "stale",
           metrics: previous.metrics,
+          dataQuality: previous.dataQuality,
           generatedAt: previous.generatedAt,
           error: error instanceof Error ? error.message : "Không thể tính báo cáo.",
           canCancel: false,

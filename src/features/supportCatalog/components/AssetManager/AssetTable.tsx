@@ -2,6 +2,7 @@ import * as React from "react";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type IAsset, type AssetStatus } from "../../models/IAsset";
+import { MdmRecordLink } from "../../ui/MdmRecordLink";
 
 const STATUS_LABELS: Record<string, string> = {
   Operating: "Đang hoạt động",
@@ -35,10 +36,22 @@ export interface IAssetTableProps {
   hasManageRole: boolean;
   onEdit: (asset: IAsset) => void;
   onRma: (asset: IAsset) => void;
+  getProjectHref?: (asset: IAsset) => string | undefined;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
 export const AssetTable: React.FC<IAssetTableProps> = ({
-  assets, projectMap, projectNameMap, dynamicVendorOptions, hasManageRole, onEdit, onRma
+  assets,
+  projectMap,
+  projectNameMap,
+  dynamicVendorOptions,
+  hasManageRole,
+  onEdit,
+  onRma,
+  getProjectHref,
+  emptyTitle,
+  emptyDescription,
 }) => {
   const columns: Column<IAsset>[] = [
     {
@@ -62,7 +75,14 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       sortAccessor: (item) => item.projectCode || projectMap.get(item.supportProjectId) || "",
       render: (item) => {
         const code = item.projectCode || projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
-        return code ? <span style={{ fontWeight: 600, color: "#0078d4" }}>{code}</span> : <span style={{ color: "#a19f9d" }}>-</span>;
+        return code ? (
+          <MdmRecordLink
+            to={getProjectHref?.(item)}
+            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode}`}
+          >
+            {code}
+          </MdmRecordLink>
+        ) : <span style={{ color: "#a19f9d" }}>-</span>;
       },
     },
     {
@@ -158,7 +178,10 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   return <DataTable
         items={assets as any[]}
         columns={columns}
-        emptyTitle="Không tìm thấy thiết bị nào"
-        emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."
+        emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"}
+        emptyDescription={
+          emptyDescription ||
+          "Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."
+        }
       />;
 };

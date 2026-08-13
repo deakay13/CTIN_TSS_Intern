@@ -1,5 +1,6 @@
 import * as React from "react";
 import { type SupportRegion } from "@features/supportCore";
+import { type ISupportCategory } from "../models/ISupportCategory";
 
 export interface IProjectFormValues {
   code: string;
@@ -27,6 +28,12 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   status: "Active",
 };
 
+export interface IProjectCreationContext {
+  readonly customerId: number;
+  readonly customerCode: string;
+  readonly customerName: string;
+}
+
 export const useProjectForm = (
   onSave: (draft: any, id?: number) => Promise<any>,
   parseDateFilter: (val?: string) => Date | null,
@@ -44,11 +51,31 @@ export const useProjectForm = (
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+  const [creationContext, setCreationContext] =
+    React.useState<IProjectCreationContext>();
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setCreationContext(undefined);
+  };
 
   const openAddModal = () => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
+    setCreationContext(undefined);
+    setIsModalOpen(true);
+  };
+
+  const openAddModalForCustomer = (customer: ISupportCategory) => {
+    setDraft({ ...EMPTY_DRAFT, customerName: String(customer.id) });
+    setEditingId(undefined);
+    setFormError(undefined);
+    setCreationContext({
+      customerId: customer.id,
+      customerCode: customer.code,
+      customerName: customer.name,
+    });
     setIsModalOpen(true);
   };
 
@@ -95,6 +122,7 @@ export const useProjectForm = (
     });
     setEditingId(project.id);
     setFormError(undefined);
+    setCreationContext(undefined);
     setIsModalOpen(true);
   };
 
@@ -141,16 +169,19 @@ export const useProjectForm = (
     try {
       await onSave({
         ...draft,
+        customerName: creationContext
+          ? String(creationContext.customerId)
+          : draft.customerName,
         customerServiceStartAt: startObj || new Date(),
         customerServiceEndAt: endObj || new Date(),
         isActive: canActivateProject ? draft.isActive : false,
         status: !(canActivateProject ? draft.isActive : false) ? "Inactive" : "Active",
       }, editingId);
-      setIsModalOpen(false);
+      closeModal();
     } catch (err: any) {
       setFormError(err.message || String(err));
     }
   };
 
-  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, openAddModal, openEditModal, handleSave };
+  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomer, openEditModal, handleSave };
 };

@@ -1,9 +1,29 @@
 import * as React from "react";
+import { initializeIcons } from "@fluentui/react";
 import { act, create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 
 import { AssetsPage } from "@features/supportCatalog/pages/AssetsPage";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
+
+initializeIcons(undefined, { disableWarnings: true });
+
+jest.mock("@features/supportCatalog/ui/MdmAccessContext", () => ({
+  useMdmAccess: () => ({
+    isLoading: false,
+    access: { can: () => true, hasAnyAccess: true },
+    reload: jest.fn(),
+  }),
+}));
+
+jest.mock("@core/ui/Modal/Modal", () => {
+  const React = require("react");
+  return {
+    __esModule: true,
+    default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
+      isOpen ? React.createElement("div", { "data-modal": "true" }, children) : null,
+  };
+});
 
 const catalog: jest.Mocked<ISupportCatalogManagement> = {
   listProjects: jest.fn().mockResolvedValue([{ id: 10, code: "HTKT-N-01", customerName: "North", owningRegion: "North", customerServiceStartAt: new Date(), customerServiceEndAt: new Date("2027-01-01"), isActive: true }]),
@@ -14,19 +34,86 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 };
 
 describe("AssetsPage", () => {
-  it("saves an asset only after an explicit support project selection", async () => {
+  it("exposes the add action for an authorized user", async () => {
     let renderer: ReturnType<typeof create>;
-    await act(async () => { renderer = create(React.createElement(MemoryRouter, null, React.createElement(AssetsPage, { catalog }))); });
-    expect(renderer!.root.findByProps({ "data-asset-project": "" }).props.value).toBe("");
-
-    act(() => { renderer!.root.findAllByType("input")[0].props.onChange({ target: { value: "asset-n-02" } }); });
-    act(() => { renderer!.root.findAllByType("input")[1].props.onChange({ target: { value: "sn-n-02" } }); });
-    act(() => { renderer!.root.findByProps({ "data-asset-project": "" }).props.onChange({ target: { value: "10" } }); });
     await act(async () => {
-      renderer!.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
-      await Promise.resolve(); await Promise.resolve();
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          {
+            future: {
+              v7_startTransition: true,
+              v7_relativeSplatPath: true,
+            },
+          },
+          React.createElement(AssetsPage, { catalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(
+      renderer!.root.findByProps({ "aria-label": "Thêm thiết bị mới" }),
+    ).toBeDefined();
+  });
+
+  it("opens a Device form with a locked Project from guided state", async () => {
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          {
+            initialEntries: [{
+              pathname: "/assets",
+              search: "?projectId=10",
+              state: {
+                mdmGuidedCreationIntent: {
+                  kind: "createDeviceForProject",
+                  projectId: 10,
+                },
+              },
+            }],
+            future: { v7_startTransition: true, v7_relativeSplatPath: true },
+          },
+          React.createElement(AssetsPage, { catalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
-    expect(catalog.saveAsset).toHaveBeenCalledWith(expect.objectContaining({ assetCode: "ASSET-N-02", serialNumber: "SN-N-02", supportProjectId: 10 }), undefined);
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Được chọn từ bước trước");
+    expect(JSON.stringify(renderer!.toJSON())).toContain("HTKT-N-01");
+  });
+
+  it("does not open a Device form when the intent and URL Project differ", async () => {
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          {
+            initialEntries: [{
+              pathname: "/assets",
+              search: "?projectId=99",
+              state: {
+                mdmGuidedCreationIntent: {
+                  kind: "createDeviceForProject",
+                  projectId: 10,
+                },
+              },
+            }],
+          },
+          React.createElement(AssetsPage, { catalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(renderer!.root.findAllByProps({ "data-modal": "true" })).toHaveLength(0);
   });
 });

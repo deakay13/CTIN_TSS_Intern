@@ -20,6 +20,10 @@ import ReportFilterOptionService from "../../../../src/features/reporting/servic
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 import ReportRebuildService, { type ReportRebuildProgressStage } from "../../../../src/features/reporting/services/ReportRebuildService";
 import ReportSummarySerializer from "../../../../src/features/reporting/services/ReportSummarySerializer";
+import {
+  completeDataQuality,
+  emptyQuarantineEvidence,
+} from "../helpers/reportDataQualityFixtures";
 
 const NodeAbortController = runInThisContext(
   "AbortController",
@@ -86,12 +90,15 @@ const sourceData: IReportSourceData = {
     eventType: "START",
   }],
   statusActivities: [],
+  dataQuality: completeDataQuality(1),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 const result = {
   generatedAt: "2026-07-31T18:00:00.000Z",
   sourceCounts: { tickets: 1, relatedRows: 2 },
   metrics,
+  dataQuality: completeDataQuality(1),
 };
 
 const summaryRecord = (
@@ -101,7 +108,7 @@ const summaryRecord = (
 ): IReportSummaryRecord => ({
   id: 8,
   etag: '"2"',
-  cacheKey: `REP1:${"a".repeat(64)}`,
+  cacheKey: `REP2:${"a".repeat(64)}`,
   periodKey: "2026-07",
   buildStatus,
   envelope: { schemaVersion: 1, query, result: cachedResult },
@@ -208,7 +215,7 @@ const createService = (
 ) => {
   const queryService = new ReportQueryService();
   jest.spyOn(queryService, "createCacheKey")
-    .mockResolvedValue(`REP1:${"a".repeat(64)}`);
+    .mockResolvedValue(`REP2:${"a".repeat(64)}`);
   const optionService = dependencies?.optionService ?? createOptionService().service;
   return new ReportRebuildService(
     fixture.repository,
@@ -534,7 +541,7 @@ describe("ReportRebuildService", () => {
     });
     expect(fixture.commitReady).toHaveBeenCalledWith({
       recordId: 8,
-      cacheKey: `REP1:${"a".repeat(64)}`,
+      cacheKey: `REP2:${"a".repeat(64)}`,
       periodKey: "2026-07-31",
       etag: '"2"',
       envelope: { schemaVersion: 1, query, result },
@@ -579,7 +586,12 @@ describe("ReportRebuildService", () => {
 
     const rebuildResult = await createService(fixture).rebuild(request());
 
-    expect(rebuildResult).toEqual({ state: "calculating", metrics, record: current });
+    expect(rebuildResult).toEqual({
+      state: "calculating",
+      metrics,
+      dataQuality: result.dataQuality,
+      record: current,
+    });
     expect(fixture.loadSourceData).not.toHaveBeenCalled();
     expect(fixture.commitReady).not.toHaveBeenCalled();
   });
@@ -689,6 +701,7 @@ describe("ReportRebuildService", () => {
     expect(rebuildResult).toEqual({
       state: "failed-stale",
       metrics,
+      dataQuality: result.dataQuality,
       error: "SOURCE_PAGE_FAILED",
       record: previous,
     });
@@ -703,7 +716,12 @@ describe("ReportRebuildService", () => {
 
     const rebuildResult = await createService(fixture).rebuild(request());
 
-    expect(rebuildResult).toEqual({ state: "ready", metrics, record: winner });
+    expect(rebuildResult).toEqual({
+      state: "ready",
+      metrics,
+      dataQuality: result.dataQuality,
+      record: winner,
+    });
     expect(fixture.commitReady).toHaveBeenCalledTimes(1);
     expect(fixture.markFailed).not.toHaveBeenCalled();
   });

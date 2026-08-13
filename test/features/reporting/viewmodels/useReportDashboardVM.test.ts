@@ -15,6 +15,10 @@ import {
   type IReportDashboardServices,
 } from "../../../../src/features/reporting/viewmodels/useReportDashboardVM";
 import { flushPromises, renderHook } from "../../../helpers/renderHook";
+import {
+  completeDataQuality,
+  partialDataQuality,
+} from "../helpers/reportDataQualityFixtures";
 
 class TestAbortSignal {
   public aborted = false;
@@ -65,7 +69,7 @@ const query: IReportQuery = new ReportQueryService().createDefaultQuery(
 const record = (buildStatus: IReportSummaryRecord["buildStatus"]): IReportSummaryRecord => ({
   id: 9,
   etag: '"3"',
-  cacheKey: `REP1:${"a".repeat(64)}`,
+  cacheKey: `REP2:${"a".repeat(64)}`,
   periodKey: "2026-07",
   buildStatus,
   envelope: {
@@ -75,15 +79,22 @@ const record = (buildStatus: IReportSummaryRecord["buildStatus"]): IReportSummar
       generatedAt: "2026-07-31T08:20:00.000Z",
       sourceCounts: { tickets: 15, relatedRows: 22 },
       metrics,
+      dataQuality: completeDataQuality(15),
     },
   },
 });
 
-const ready: ReportDashboardLoadResult = { state: "ready", metrics, record: record("Ready") };
+const ready: ReportDashboardLoadResult = {
+  state: "ready",
+  metrics,
+  dataQuality: completeDataQuality(15),
+  record: record("Ready"),
+};
 
 const readyWithMetrics = (nextMetrics: IReportMetrics): ReportDashboardLoadResult => ({
   state: "ready",
   metrics: nextMetrics,
+  dataQuality: completeDataQuality(15),
   record: {
     ...record("Ready"),
     envelope: {
@@ -188,6 +199,22 @@ describe("useReportDashboardVM", () => {
     expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps evaluated partial quality paired with the visible KPI metrics", async () => {
+    const dataQuality = partialDataQuality();
+    const partialReady: ReportDashboardLoadResult = {
+      state: "ready",
+      metrics,
+      dataQuality,
+      record: record("Ready"),
+    };
+    const hook = await renderDashboardHook(createServices(
+      jest.fn().mockResolvedValue(partialReady),
+      jest.fn().mockResolvedValue(partialReady),
+    ));
+
+    expect(hook.getResult()).toMatchObject({ state: "ready", metrics, dataQuality });
+  });
+
   it("automatically rebuilds the initial ready cache once while retaining cached KPI", async () => {
     const refreshedMetrics: IReportMetrics = { ...metrics, open: 22 };
     let finish!: (result: ReportDashboardLoadResult) => void;
@@ -236,6 +263,7 @@ describe("useReportDashboardVM", () => {
     const calculating: ReportDashboardLoadResult = {
       state: "calculating",
       metrics,
+      dataQuality: completeDataQuality(15),
       record: record("Calculating"),
     };
     const rebuild = jest.fn().mockResolvedValue(ready);
@@ -1189,6 +1217,7 @@ describe("useReportDashboardVM", () => {
     const cancelled: ReportDashboardLoadResult = {
       state: "failed-stale",
       metrics,
+      dataQuality: completeDataQuality(15),
       error: "AbortError",
       record: record("Failed"),
     };
@@ -1279,6 +1308,7 @@ describe("useReportDashboardVM", () => {
     const calculating: ReportDashboardLoadResult = {
       state: "calculating",
       metrics,
+      dataQuality: completeDataQuality(15),
       record: record("Calculating"),
     };
     const hook = await renderDashboardHook(createServices(

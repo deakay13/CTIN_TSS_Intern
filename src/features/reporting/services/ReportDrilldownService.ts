@@ -14,6 +14,7 @@ import type { IReportDetailReadService } from "./interfaces/IReportDetailReadSer
 import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService, { isSupportedUtcIsoInstant } from "./ReportQueryService";
 import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+import type { IReportDataQuality, IReportRowsResult } from "../domain/models/ReportDataQuality";
 
 export type ReportDataScopeProvider = (
   action: "report.kpi.view" | "report.sla_risk.view" | "report.workload.view" | "report.customer_project.view",
@@ -71,13 +72,14 @@ export class ReportDrilldownService {
     options: IReportFilterOptionSnapshot,
     asOfUtc: string,
     signal?: AbortSignal,
-  ): Promise<readonly IReportSlaRiskRow[]> {
+  ): Promise<IReportRowsResult<IReportSlaRiskRow>> {
     const normalizedQuery = this.queryService.normalize(query);
     if (!isSupportedUtcIsoInstant(asOfUtc)) throw new Error("REPORT_DETAIL_REQUEST_INVALID");
     const resolvedFilter = this.optionService.resolve(normalizedQuery.filter, options);
 
     try {
       const rows: IReportSlaRiskRow[] = [];
+      let dataQuality: IReportDataQuality | undefined;
       const seenContinuations = new Set<string>();
       let nextLink: string | undefined;
       do {
@@ -93,12 +95,14 @@ export class ReportDrilldownService {
         });
         this.assertSlaRiskPage(result);
         rows.push(...result.rows);
+        dataQuality = result.dataQuality;
         if (rows.length > REPORT_MAX_TICKETS) throw new Error("REPORT_DETAIL_BUDGET_EXCEEDED");
         nextLink = result.nextLink;
         if (nextLink && seenContinuations.has(nextLink)) throw new Error("REPORT_DETAIL_CONTINUATION_INVALID");
         if (nextLink) seenContinuations.add(nextLink);
       } while (nextLink);
-      return rows;
+      if (!dataQuality) throw new Error("REPORT_DETAIL_QUERY_FAILED");
+      return { rows, dataQuality };
     } catch (error) {
       this.rethrowSafe(error);
     }
@@ -106,6 +110,7 @@ export class ReportDrilldownService {
 
   private rethrowSafe(error: unknown): never {
     if (error instanceof Error && error.name === "AbortError") throw error;
+    if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") throw error;
     console.error("[ReportDrilldownService:Error]", JSON.stringify({
       tag: "ReportDrilldownService:Error",
       timestamp: new Date().toISOString(),

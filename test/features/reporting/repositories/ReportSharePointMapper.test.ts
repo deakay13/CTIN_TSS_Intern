@@ -1,4 +1,5 @@
 import ReportSharePointMapper from "../../../../src/features/reporting/repositories/ReportSharePointMapper";
+import ReportSourceRowValidationError from "../../../../src/features/reporting/repositories/ReportSourceRowValidationError";
 
 describe("ReportSharePointMapper", () => {
   const mapper = new ReportSharePointMapper();
@@ -65,6 +66,48 @@ describe("ReportSharePointMapper", () => {
       Created: "2026-07-01T01:02:03.000Z",
       SeverityId: { Id: 5, SeverityCode: "Major" },
     })).toThrow("TSS_Tickets.TicketType");
+  });
+
+  it("returns safe typed metadata for an identifiable invalid Ticket", () => {
+    try {
+      mapper.mapTicket({
+        Id: 953,
+        TicketCode: null,
+        Status: "Resolved",
+        CustomerId: { Id: 11 },
+        ProjectId: { Id: 21 },
+        TicketType: null,
+        Created: "2026-07-01T01:02:03.000Z",
+        SeverityId: { Id: 4, SeverityCode: "Critical" },
+      });
+      throw new Error("EXPECTED_VALIDATION_ERROR");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReportSourceRowValidationError);
+      expect(error).toMatchObject({
+        code: "REPORT_SOURCE_ROW_INVALID",
+        listCode: "TSS_Tickets",
+        itemId: 953,
+        ticketId: 953,
+        fieldCode: "TicketCode",
+        reason: "REQUIRED_FIELD_MISSING",
+      });
+      expect(JSON.stringify(error)).not.toContain("payload");
+    }
+  });
+
+  it("does not reclassify an unknown mapper exception", () => {
+    const row = { Id: 953 } as Record<string, unknown>;
+    Object.defineProperty(row, "SeverityId", {
+      get: () => { throw new Error("PROGRAMMER_FAILURE"); },
+    });
+
+    try {
+      mapper.mapTicket(row);
+      throw new Error("EXPECTED_PROGRAMMER_FAILURE");
+    } catch (error) {
+      expect(error).not.toBeInstanceOf(ReportSourceRowValidationError);
+      expect(error).toEqual(new Error("PROGRAMMER_FAILURE"));
+    }
   });
 
   it("maps expanded lookup objects and numeric lookup-id fallbacks", () => {

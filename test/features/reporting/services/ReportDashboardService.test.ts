@@ -4,6 +4,7 @@ import type { IReportSummaryRecord } from "../../../../src/features/reporting/do
 import type { IReportRepository } from "../../../../src/features/reporting/repositories/interfaces/IReportRepository";
 import ReportDashboardService from "../../../../src/features/reporting/services/ReportDashboardService";
 import ReportQueryService, { type IReportHashProvider } from "../../../../src/features/reporting/services/ReportQueryService";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 const query: IReportQuery = {
   dateRange: {
@@ -29,7 +30,7 @@ const record = (
 ): IReportSummaryRecord => ({
   id: 8,
   etag: '"2"',
-  cacheKey: `REP1:${"a".repeat(64)}`,
+  cacheKey: `REP2:${"a".repeat(64)}`,
   periodKey: "2026-07",
   buildStatus,
   envelope: { schemaVersion: 1, query, result },
@@ -39,6 +40,7 @@ const previousResult = {
   generatedAt: "2026-07-31T18:01:00.000Z",
   sourceCounts: { tickets: 20, relatedRows: 30 },
   metrics,
+  dataQuality: completeDataQuality(20),
 };
 
 const hashProvider: IReportHashProvider = {
@@ -88,7 +90,7 @@ describe("ReportDashboardService", () => {
       metrics,
     });
 
-    expect(repository.findSummary).toHaveBeenCalledWith(`REP1:${"a".repeat(64)}`, undefined);
+    expect(repository.findSummary).toHaveBeenCalledWith(`REP2:${"a".repeat(64)}`, undefined);
     expect(repository.acquireLease).not.toHaveBeenCalled();
     expect(repository.loadSourceData).not.toHaveBeenCalled();
     expect(repository.commitReady).not.toHaveBeenCalled();
@@ -98,7 +100,12 @@ describe("ReportDashboardService", () => {
   it("returns ready metrics from a validated Ready cache", async () => {
     const result = await createService(record("Ready", previousResult)).load(query);
 
-    expect(result).toEqual({ state: "ready", metrics, record: record("Ready", previousResult) });
+    expect(result).toEqual({
+      state: "ready",
+      metrics,
+      dataQuality: previousResult.dataQuality,
+      record: record("Ready", previousResult),
+    });
   });
 
   it("returns calculating with previous metrics when a rebuild is active", async () => {

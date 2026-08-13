@@ -16,6 +16,8 @@ import {
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import { ReportRuntimeAccessResolver } from "../reporting/ReportRuntimeAccessResolver";
+import { createIntakeEmailReplyRuntime } from
+  "../intake/createIntakeEmailReplyRuntime";
 
 interface IReportDashboardRouteProps {
   readonly context: WebPartContext;
@@ -83,7 +85,12 @@ export const usePlatformPageModule = (
     key: "platform",
     pages: {
       dashboard: <ReportDashboardRoute context={context} currentUser={currentUser} />,
-      intakeRequest: <IntakeRoutePage context={context} />,
+      intakeRequest: (
+        <IntakeRoutePage
+          context={context}
+          emailReplyRuntime={createIntakeEmailReplyRuntime(context, runtime.frm)}
+        />
+      ),
       onCall: (
         <OnCallPage
           rotations={runtime.platform.operationsRuntime.onCallRotations}
@@ -92,5 +99,5 @@ export const usePlatformPageModule = (
       ),
     },
   }),
-  [context, currentUser, runtime.platform.operationsRuntime],
+  [context, currentUser, runtime.frm, runtime.platform.operationsRuntime],
 );

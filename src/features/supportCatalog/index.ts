@@ -34,3 +34,4 @@ export { MdmAccessService, MdmAuthorizationError } from "./services/MdmAccessSer
 export type { IMdmAccessSnapshot, IMdmActionAuthorizer } from "./services/MdmAccessService";
 export { MdmAccessProvider, useMdmAccess } from "./ui/MdmAccessContext";
 export type { IMdmAccessContextValue, IMdmAccessProviderProps } from "./ui/MdmAccessContext";
+export { MdmPageShell } from "./ui/MdmPageShell";

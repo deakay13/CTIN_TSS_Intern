@@ -7,6 +7,7 @@ import type { IReportPrintPayload } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import styles from "./ReportPhase3.module.scss";
+import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 export interface IReportPrintPreviewProps {
   readonly payload: IReportPrintPayload;
@@ -150,6 +151,7 @@ export const ReportPrintPreview: React.FC<IReportPrintPreviewProps> = ({ payload
               <div><dt>Số dòng</dt><dd>{payload.rowCount.toLocaleString("vi-VN")}</dd></div>
             </dl>
           </header>
+          <ReportDataQualityNotice dataQuality={payload.dataset.dataQuality} />
           <section aria-label="Bộ lọc đã áp dụng" className={styles.printFiltersCard}>
             <h2>Bộ lọc đã áp dụng</h2>
             {filters.length === 0 ? <p className={styles.printEmptyFilter}>Không có bộ lọc bổ sung.</p> : (

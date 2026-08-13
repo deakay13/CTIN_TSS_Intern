@@ -1,0 +1,153 @@
+import {
+  REPORT_SOURCE_VALIDATION_REASONS,
+  type IReportDataQuality,
+  type IReportQuarantineEvidence,
+  type ReportSourceValidationReason,
+} from "../models/ReportDataQuality";
+
+const MAX_EXCLUDED_TICKETS = 50;
+const RATIO_PERCENT = 1;
+
+const isReason = (value: string): value is ReportSourceValidationReason =>
+  (REPORT_SOURCE_VALIDATION_REASONS as readonly string[]).indexOf(value) >= 0;
+
+export class ReportSourceQualityPolicy {
+  private readonly candidateTicketIds?: Set<number>;
+  private readonly excludedTicketIds = new Set<number>();
+  private readonly observedFailures = new Set<string>();
+  private readonly reasonCounts: Partial<Record<ReportSourceValidationReason, number>> = {};
+  private readonly listCounts: Record<string, number> = {};
+
+  private constructor(private readonly fixedCandidateTicketCount: number, candidateTicketIds?: Set<number>) {
+    this.candidateTicketIds = candidateTicketIds;
+  }
+
+  public static fromCandidateIds(ticketIds: readonly number[]): ReportSourceQualityPolicy {
+    if (!Array.isArray(ticketIds)) throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    const uniqueIds = new Set<number>();
+    ticketIds.forEach((ticketId) => {
+      this.assertTicketId(ticketId, "REPORT_SOURCE_QUALITY_INPUT_INVALID");
+      uniqueIds.add(ticketId);
+    });
+    return new ReportSourceQualityPolicy(0, uniqueIds);
+  }
+
+  public static fromCandidateCount(candidateTicketCount: number): ReportSourceQualityPolicy {
+    if (!Number.isInteger(candidateTicketCount) || candidateTicketCount < 0) {
+      throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    }
+    return new ReportSourceQualityPolicy(candidateTicketCount);
+  }
+
+  public observeCandidate(ticketId: number): void {
+    ReportSourceQualityPolicy.assertTicketId(ticketId, "REPORT_SOURCE_RELATION_UNATTRIBUTED");
+    if (!this.candidateTicketIds) throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    this.candidateTicketIds.add(ticketId);
+  }
+
+  public candidateIds(): readonly number[] {
+    if (!this.candidateTicketIds) throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    return Array.from(this.candidateTicketIds).sort((left, right) => left - right);
+  }
+
+  public quarantine(
+    ticketId: number,
+    reason: ReportSourceValidationReason,
+    listCode: string,
+    occurrenceKey?: string,
+  ): void {
+    ReportSourceQualityPolicy.assertTicketId(ticketId, "REPORT_SOURCE_RELATION_UNATTRIBUTED");
+    if (!isReason(reason) || typeof listCode !== "string" || listCode.trim().length === 0) {
+      throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    }
+    this.excludedTicketIds.add(ticketId);
+    if (occurrenceKey !== undefined) {
+      if (typeof occurrenceKey !== "string" || occurrenceKey.trim().length === 0) {
+        throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+      }
+      if (this.observedFailures.has(occurrenceKey)) return;
+      this.observedFailures.add(occurrenceKey);
+    }
+    this.reasonCounts[reason] = (this.reasonCounts[reason] ?? 0) + 1;
+    this.listCounts[listCode] = (this.listCounts[listCode] ?? 0) + 1;
+  }
+
+  public merge(evidence: IReportQuarantineEvidence): void {
+    if (!evidence || !Array.isArray(evidence.ticketIds) ||
+      !evidence.reasonCounts || typeof evidence.reasonCounts !== "object" ||
+      !evidence.listCounts || typeof evidence.listCounts !== "object") {
+      throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    }
+    evidence.ticketIds.forEach((ticketId) => {
+      ReportSourceQualityPolicy.assertTicketId(ticketId, "REPORT_SOURCE_RELATION_UNATTRIBUTED");
+      this.excludedTicketIds.add(ticketId);
+    });
+    Object.keys(evidence.reasonCounts).forEach((key) => {
+      if (!isReason(key)) throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+      const value = evidence.reasonCounts[key];
+      if (!Number.isInteger(value) || (value as number) < 0) {
+        throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+      }
+      this.reasonCounts[key] = (this.reasonCounts[key] ?? 0) + (value as number);
+    });
+    Object.keys(evidence.listCounts).forEach((listCode) => {
+      const value = evidence.listCounts[listCode];
+      if (listCode.trim().length === 0 || !Number.isInteger(value) || value < 0) {
+        throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+      }
+      this.listCounts[listCode] = (this.listCounts[listCode] ?? 0) + value;
+    });
+  }
+
+  public isQuarantined(ticketId: number): boolean {
+    return this.excludedTicketIds.has(ticketId);
+  }
+
+  public assertWithinThreshold(): void {
+    const excludedTicketCount = this.excludedTicketIds.size;
+    const absoluteExceeded = excludedTicketCount > MAX_EXCLUDED_TICKETS;
+    const candidateTicketCount = this.getCandidateTicketCount();
+    const ratioExceeded = candidateTicketCount > 0 &&
+      excludedTicketCount * 100 > candidateTicketCount * RATIO_PERCENT;
+    if (absoluteExceeded || ratioExceeded) {
+      throw new Error("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    }
+  }
+
+  public snapshot(): IReportDataQuality {
+    const excludedTicketCount = this.excludedTicketIds.size;
+    return {
+      status: excludedTicketCount > 0 ? "partial" : "complete",
+      candidateTicketCount: this.getCandidateTicketCount(),
+      excludedTicketCount,
+      reasonCounts: { ...this.reasonCounts },
+    };
+  }
+
+  public evidence(): IReportQuarantineEvidence {
+    return {
+      ticketIds: this.sampleTicketIds(Number.MAX_SAFE_INTEGER),
+      reasonCounts: { ...this.reasonCounts },
+      listCounts: { ...this.listCounts },
+    };
+  }
+
+  public sampleTicketIds(limit = 20): readonly number[] {
+    if (!Number.isInteger(limit) || limit < 0) {
+      throw new Error("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    }
+    return Array.from(this.excludedTicketIds)
+      .sort((left, right) => left - right)
+      .slice(0, limit);
+  }
+
+  private static assertTicketId(ticketId: number, code: string): void {
+    if (!Number.isInteger(ticketId) || ticketId <= 0) throw new Error(code);
+  }
+
+  private getCandidateTicketCount(): number {
+    return this.candidateTicketIds?.size ?? this.fixedCandidateTicketCount;
+  }
+}
+
+export default ReportSourceQualityPolicy;

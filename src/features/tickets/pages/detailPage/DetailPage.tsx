@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { RmaCaseOpenForm } from "@features/assets";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
@@ -10,9 +9,8 @@ import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketCont
 import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { IntakeEmailReplyModal } from "@features/intakeRequest";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
+import type { ITicket } from "../../models/ITicket";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
 export interface ITicketDetailPageProps {
@@ -20,6 +18,7 @@ export interface ITicketDetailPageProps {
   dataSource: ITicketDetailDataSource;
   workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
   rmaOpenActions?: IRmaOpenActions;
+  renderExtension?: (ticket: ITicket) => React.ReactNode;
 }
 
 export interface IRmaOpenActions {
@@ -27,24 +26,14 @@ export interface IRmaOpenActions {
   onOpen(ticketId: number, assetId: number, originalSerialNumber: string, vendorCaseReference?: string): Promise<void> | void;
 }
 
-export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSource, workflowActions, rmaOpenActions }) => {
+export const DetailPage: React.FC<ITicketDetailPageProps> = ({
+  ticketId,
+  dataSource,
+  workflowActions,
+  rmaOpenActions,
+  renderExtension,
+}) => {
   const vm = useTicketDetailVM({ ticketId, dataSource });
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [isReplyModalOpen, setIsReplyModalOpen] = React.useState(false);
-  const [replyIntakeId, setReplyIntakeId] = React.useState<number>();
-
-  React.useEffect(() => {
-    const autoReplyParam = searchParams.get("autoReplyFromIntake");
-    if (autoReplyParam) {
-      if (autoReplyParam !== "true") {
-        setReplyIntakeId(Number(autoReplyParam));
-      }
-      setIsReplyModalOpen(true);
-      searchParams.delete("autoReplyFromIntake");
-      setSearchParams(searchParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
 
   if (vm.isLoading && !vm.ticket) return <PageState kind="loading" message="Đang tải phiếu yêu cầu..." />;
   if (vm.error && !vm.ticket) return <PageState action={{ label: "Thử lại", onClick: () => void vm.reload() }} kind="error" message={vm.error} />;
@@ -103,16 +92,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
           ? ((activityId, attachments) => vm.runCommand(async () => workflowActions.onRetryWorklogAttachments!(activityId, attachments)))
           : undefined}
       />
-      <IntakeEmailReplyModal
-        isOpen={isReplyModalOpen}
-        onClose={() => setIsReplyModalOpen(false)}
-        onSuccess={() => navigate("/intake")}
-        intakeId={replyIntakeId}
-        ticketId={vm.ticket.id}
-        ticketCode={vm.ticket.ticketNumber}
-        customerEmail={vm.ticket.requesterEmail}
-        customerName={vm.ticket.requesterName}
-      />
+      {renderExtension?.(vm.ticket)}
     </div>
   );
 };

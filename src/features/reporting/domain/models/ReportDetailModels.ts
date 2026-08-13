@@ -3,6 +3,7 @@ import type { IResolvedReportFilter } from "./ReportFilterOptions";
 import type { IReportMetrics } from "./ReportMetrics";
 import type { IReportQuery } from "./ReportQuery";
 import type { IReportDataScopeQuery } from "../policies/ReportDataScopeQueryPolicy";
+import type { IReportDataQuality } from "./ReportDataQuality";
 
 export type ReportMetricKey = keyof IReportMetrics;
 
@@ -19,6 +20,7 @@ export interface IReportPageRequest {
 export interface IReportPage<T> {
   readonly rows: readonly T[];
   readonly nextLink?: string;
+  readonly dataQuality: IReportDataQuality;
 }
 
 export interface IReportCountedPage<T> extends IReportPage<T> {

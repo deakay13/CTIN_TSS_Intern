@@ -1,0 +1,50 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+}
+
+.retryRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .footer {
+    flex-direction: column-reverse;
+  }
+
+  .footer > button {
+    width: 100%;
+  }
+
+  .retryRow {
+    justify-content: stretch;
+  }
+
+  .retryRow > button {
+    width: 100%;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 1025px) {
+  .footer {
+    flex-wrap: nowrap;
+  }
+}

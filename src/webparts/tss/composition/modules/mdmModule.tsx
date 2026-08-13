@@ -6,6 +6,7 @@ import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import {
   AssetsPage,
+  MdmPageShell,
   MDM_PERMISSION_ACTION_CODES,
   SupportCategoriesPage,
   SupportProjectsPage,
@@ -13,7 +14,6 @@ import {
   useMdmAccess,
   type MdmPermissionActionCode,
 } from "@features/supportCatalog";
-import { SupportImportPage } from "@features/supportImport";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 
@@ -80,7 +80,9 @@ export const useMdmPageModule = (
             resourceCode="MDM_PROJECT"
             message="Bạn không có quyền xem danh mục Dự án hỗ trợ."
           >
-            <SupportProjectsPage catalog={catalog} access={runtime.adm.access} />
+            <MdmPageShell>
+              <SupportProjectsPage catalog={catalog} access={runtime.adm.access} />
+            </MdmPageShell>
           </MdmRouteGate>
         ),
         assets: (
@@ -89,17 +91,19 @@ export const useMdmPageModule = (
             resourceCode="MDM_DEVICE"
             message="Bạn không có quyền xem danh mục Thiết bị."
           >
-            <AssetsPage
-              catalog={catalog}
-              access={runtime.adm.access}
-              rmaCases={runtime.platform.operationsRuntime.rmaCases}
-              rmaEventsByCaseId={
-                runtime.platform.operationsRuntime.rmaEventsByCaseId
-              }
-              onTransitionRma={
-                runtime.platform.operationsRuntime.transitionRma
-              }
-            />
+            <MdmPageShell>
+              <AssetsPage
+                catalog={catalog}
+                access={runtime.adm.access}
+                rmaCases={runtime.platform.operationsRuntime.rmaCases}
+                rmaEventsByCaseId={
+                  runtime.platform.operationsRuntime.rmaEventsByCaseId
+                }
+                onTransitionRma={
+                  runtime.platform.operationsRuntime.transitionRma
+                }
+              />
+            </MdmPageShell>
           </MdmRouteGate>
         ),
         supportCategories: (
@@ -108,29 +112,15 @@ export const useMdmPageModule = (
             resourceCode="MDM_CUSTOMER"
             message="Bạn không có quyền xem danh mục Khách hàng."
           >
-            <SupportCategoriesPage catalog={catalog} access={runtime.adm.access} />
-          </MdmRouteGate>
-        ),
-        importReconciliation: (
-          <MdmRouteGate
-            action={MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE}
-            resourceCode="MDM_IMPORT"
-            message="Bạn không có quyền nhập và đối soát dữ liệu."
-          >
-            <SupportImportPage
-              schemas={runtime.mdm.importSchemas}
-              sources={runtime.mdm.importSources}
-              dataSource={runtime.mdm.supportImportDataSource}
-            />
+            <MdmPageShell>
+              <SupportCategoriesPage catalog={catalog} access={runtime.adm.access} />
+            </MdmPageShell>
           </MdmRouteGate>
         ),
       },
     }),
     [
       catalog,
-      runtime.mdm.importSchemas,
-      runtime.mdm.importSources,
-      runtime.mdm.supportImportDataSource,
       runtime.platform.operationsRuntime,
     ],
   );

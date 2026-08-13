@@ -29,6 +29,7 @@ jest.mock("@fluentui/react", () => {
 import ReportSlaRiskWidget from "../../../../src/features/reporting/components/phase2/ReportSlaRiskWidget";
 import { getReportPhase2LayoutMode } from "../../../../src/features/reporting/components/phase2/ReportPhase2Panel";
 import { ticket } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -72,7 +73,7 @@ describe("ReportSlaRiskWidget", () => {
 
     await act(async () => {
       renderer.update(React.createElement(ReportSlaRiskWidget, {
-        state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" as const }] },
+        state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" as const }], dataQuality: completeDataQuality() },
         layoutMode: "desktop",
         onOpenTicket: jest.fn(),
         onRetry: jest.fn(),
@@ -91,6 +92,7 @@ describe("ReportSlaRiskWidget", () => {
           { ...ticket({ ticketId: 3, ticketType: "Service Request" }), slaStatus: "At Risk" as const },
           { ...ticket({ ticketId: 4, ticketType: undefined }), slaStatus: "At Risk" as const },
         ],
+        dataQuality: completeDataQuality(),
       },
       layoutMode: "desktop",
       onOpenTicket: jest.fn(),
@@ -120,7 +122,7 @@ describe("ReportSlaRiskWidget", () => {
   ] as const)("uses the approved SLA Risk representation at %ipx", (width, layoutMode, expectsTable) => {
     const onOpenTicket = jest.fn();
     const renderer = create(React.createElement(ReportSlaRiskWidget, {
-      state: { kind: "ready", rows: [{ ...ticket({ ticketId: 77, severityCode: "Critical" }), slaStatus: "Breached", remainingMinutes: -10, resolutionDueAt: "2026-08-01T10:00:00.000Z" }] },
+      state: { kind: "ready", rows: [{ ...ticket({ ticketId: 77, severityCode: "Critical" }), slaStatus: "Breached", remainingMinutes: -10, resolutionDueAt: "2026-08-01T10:00:00.000Z" }], dataQuality: completeDataQuality() },
       layoutMode: getReportPhase2LayoutMode(width),
       onOpenTicket,
       onRetry: jest.fn(),
@@ -144,7 +146,7 @@ describe("ReportSlaRiskWidget", () => {
 
   it("renders a safe remaining-time value in the desktop table", () => {
     const renderer = create(React.createElement(ReportSlaRiskWidget, {
-      state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk", remainingMinutes: undefined }] },
+      state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk", remainingMinutes: undefined }], dataQuality: completeDataQuality() },
       layoutMode: "desktop",
       onOpenTicket: jest.fn(),
       onRetry: jest.fn(),
@@ -165,6 +167,7 @@ describe("ReportSlaRiskWidget", () => {
           { ...ticket({ ticketId: 2, severityCode: "Critical", assigneeEmail: "   " }), slaStatus: "At Risk" as const },
           { ...ticket({ ticketId: 3, severityCode: "High", assigneeEmail: "owner@ctin.vn" }), slaStatus: "At Risk" as const },
         ],
+        dataQuality: completeDataQuality(),
       },
       layoutMode: "desktop",
       onOpenTicket: jest.fn(),
@@ -188,7 +191,7 @@ describe("ReportSlaRiskWidget", () => {
 
   it("shows assignee field in a mobile card", () => {
     const renderer = create(React.createElement(ReportSlaRiskWidget, {
-      state: { kind: "ready", rows: [{ ...ticket({ assigneeEmail: " ", ticketType: "Incident" }), slaStatus: "At Risk" as const }] },
+      state: { kind: "ready", rows: [{ ...ticket({ assigneeEmail: " ", ticketType: "Incident" }), slaStatus: "At Risk" as const }], dataQuality: completeDataQuality() },
       layoutMode: "mobile",
       onOpenTicket: jest.fn(),
       onRetry: jest.fn(),
@@ -205,7 +208,7 @@ describe("ReportSlaRiskWidget", () => {
   it("does not steal focus on autonomous ready and focuses after retry reaches ready", async () => {
     const focus = jest.fn();
     const onRetry = jest.fn();
-    const ready = { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" as const }] } as const;
+    const ready = { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" as const }], dataQuality: completeDataQuality() } as const;
     const common = { layoutMode: "mobile" as const, onOpenTicket: jest.fn(), onRetry };
     const renderer = create(React.createElement(ReportSlaRiskWidget, { ...common, state: ready }), {
       createNodeMock: (element) => element.props["data-focus-target"] ? { focus } : {},
@@ -245,7 +248,7 @@ describe("ReportSlaRiskWidget", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
     await act(async () => { renderer.update(React.createElement(ReportSlaRiskWidget, {
       ...common,
-      state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" }] },
+      state: { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" }], dataQuality: completeDataQuality() },
     })); });
     expect(focus).toHaveBeenCalledTimes(1);
   });

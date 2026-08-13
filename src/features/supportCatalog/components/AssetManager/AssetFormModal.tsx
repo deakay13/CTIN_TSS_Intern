@@ -7,6 +7,8 @@ import DropdownField2 from "../FeatureDropdownField2";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { type IAssetFormValues } from "../../viewmodels/useAssetForm";
 import { type AssetStatus } from "../../models/IAsset";
+import { type IAssetCreationContext } from "../../viewmodels/useAssetForm";
+import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
 
 const parseDateFilter = (val?: string): Date | null => {
   if (!val || !val.trim()) return null;
@@ -37,11 +39,12 @@ export interface IAssetFormModalProps {
   techGroupFormOptions: any[];
   vendorFormOptions: any[];
   statusFormOptions: any[];
+  creationContext?: IAssetCreationContext;
 }
 
 export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, projectFormOptions, typeFormOptions, techGroupFormOptions, vendorFormOptions, statusFormOptions
+  isMobile, isTablet, projectFormOptions, typeFormOptions, techGroupFormOptions, vendorFormOptions, statusFormOptions, creationContext
 }) => {
   return (
     <Modal
@@ -84,7 +87,14 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         >
           <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
           <CustomTextField label="Tên Thiết bị" required value={draft.assetName} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
-          <DropdownField2 label="Dự án" className="required-dropdown" searchable value={String(draft.supportProjectId)} options={projectFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, supportProjectId: val ? Number(val) : "" }))} />
+          {creationContext ? (
+            <MdmLockedRelationField
+              label="Dự án"
+              value={`${creationContext.projectCode}${creationContext.projectName ? ` - ${creationContext.projectName}` : ""}`}
+            />
+          ) : (
+            <DropdownField2 label="Dự án" className="required-dropdown" searchable value={String(draft.supportProjectId)} options={projectFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, supportProjectId: val ? Number(val) : "" }))} />
+          )}
           <DropdownField2 label="Loại" className="required-dropdown" searchable value={draft.assetType} options={typeFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, assetType: val }))} />
           <DropdownField2 label="Nhóm công nghệ" searchable value={draft.techGroup} options={techGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, techGroup: val }))} />
           <DropdownField2 label="Hãng" className="required-dropdown" searchable value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />

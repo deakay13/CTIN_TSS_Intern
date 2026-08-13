@@ -29,6 +29,10 @@ import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogR
 import IntakeService from "@features/intakeRequest/services/IntakeService";
 import type { IAsset } from "@features/supportCatalog";
 import type { ITssPageModule } from "../combineTssPageModules";
+import { createIntakeEmailReplyRuntime } from
+  "../intake/createIntakeEmailReplyRuntime";
+import { TicketIntakeEmailReplyExtension } from
+  "../intake/TicketIntakeEmailReplyExtension";
 
 type TktRouteKey = Extract<PlatformRouteKey, "tickets" | "ticketDetail" | "ticketIntake">;
 
@@ -73,6 +77,10 @@ export const useTktPageModule = (
   runtime: TssRuntime,
 ): ITssPageModule<TktRouteKey> => {
   const { mdm, platform } = runtime;
+  const emailReplyRuntime = React.useMemo(
+    () => createIntakeEmailReplyRuntime(context, runtime.frm),
+    [context, runtime.frm],
+  );
   const queueDataSource = platform.ticketQueueAdapter;
   const createDataSource = platform.ticketCreateAdapter;
   const detailDataSource = platform.ticketDetailAdapter;
@@ -325,6 +333,12 @@ export const useTktPageModule = (
           >
             <TicketDetailRoutePage
               dataSource={detailDataSource}
+              renderExtension={(ticket) => (
+                <TicketIntakeEmailReplyExtension
+                  ticket={ticket}
+                  runtime={emailReplyRuntime}
+                />
+              )}
               workflowActionFactory={(ticketId) => ({
                 catalogAdapter: platform.ticketCatalogAdapter,
                 routingAdapter: platform.ticketRoutingAdapter,
@@ -439,6 +453,7 @@ export const useTktPageModule = (
       currentUser.displayName,
       currentUser.email,
       detailDataSource,
+      emailReplyRuntime,
       intakeIntegration,
       loadCreatedTicket,
       mdm.assets,

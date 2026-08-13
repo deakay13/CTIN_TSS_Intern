@@ -23,6 +23,12 @@ const result = {
     new: 1, open: 2, inProgress: 3, waiting: 4, resolved: 5,
     closed: 6, critical: 7, unassigned: 8, atRisk: 9, breached: 10,
   },
+  dataQuality: {
+    status: "partial" as const,
+    candidateTicketCount: 100,
+    excludedTicketCount: 1,
+    reasonCounts: { INVALID_DATE: 1 },
+  },
 };
 
 const record = (
@@ -52,6 +58,7 @@ describe("ReportCacheRecordInterpreter", () => {
     expect(interpreter.interpret(cached, query)).toEqual({
       state,
       metrics: result.metrics,
+      dataQuality: result.dataQuality,
       record: cached,
     });
   });
@@ -84,6 +91,7 @@ describe("ReportCacheRecordInterpreter", () => {
     )).toEqual({
       state: "failed-stale",
       metrics: result.metrics,
+      dataQuality: result.dataQuality,
       error: "SOURCE_PAGE_FAILED",
       record: current,
     });

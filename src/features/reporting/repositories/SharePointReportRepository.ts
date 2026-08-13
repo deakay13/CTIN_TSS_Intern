@@ -33,6 +33,9 @@ import type {
   ReportBuildStatus,
 } from "../domain/models/ReportSummary";
 import ReportSummarySerializer from "../services/ReportSummarySerializer";
+import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
+import { isReportSourceRowValidationError } from "./ReportSourceRowValidationError";
+import { logReportSourceQuality } from "../services/ReportSourceQualityLogger";
 
 const TICKET_SELECT = [
   REPORT_TICKET_FIELDS.id,
@@ -179,6 +182,7 @@ export class SharePointReportRepository
     request: ILoadReportSourceRequest,
   ): Promise<IReportSourceData> {
     this.assertSourceRequest(request);
+    const quality = ReportSourceQualityPolicy.fromCandidateIds([]);
 
     // Build a bounded candidate union before hydrating report facts.  The old
     // query read every Ticket created before the cutoff, then filtered related
@@ -191,13 +195,13 @@ export class SharePointReportRepository
           request.fromInclusiveUtc,
           request.toExclusiveUtc,
           request.dataScope,
-        ), request),
+        ), request, quality),
       this.readTicketPages(
         this.filterQueryBuilder.ticketCurrentSnapshot(
           request.filter,
           request.toExclusiveUtc,
           request.dataScope,
-        ), request),
+        ), request, quality),
       this.readPages(
         REPORT_LISTS.ticketActivities,
         {
@@ -230,13 +234,11 @@ export class SharePointReportRepository
         request.budget, "related", request.signal,
       ),
     ]);
-    const candidateIds = Array.from(new Set([
-      ...periodTickets.map((ticket) => ticket.id),
-      ...snapshotTickets.map((ticket) => ticket.id),
-      ...statusCandidateRows,
-      ...slaCandidateRows,
-    ])).sort((left, right) => left - right);
-    const tickets = await this.readTicketsByIds(candidateIds, request);
+    void periodTickets;
+    void snapshotTickets;
+    statusCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
+    slaCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
+    const tickets = await this.readTicketsByIds(quality.candidateIds(), request, quality);
     const ticketIds = new Set(tickets.map((ticket) => ticket.id));
 
     const ticketSla = await this.readRelatedByTicketIds(
@@ -245,13 +247,13 @@ export class SharePointReportRepository
       [REPORT_TICKET_SLA_FIELDS.ticketId],
       (ids) => this.filterQueryBuilder.ticketSlaByTicketIds(request.filter, ids),
       [{ field: REPORT_TICKET_SLA_FIELDS.id, ascending: true }],
-      (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request,
+      (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request, quality,
     );
     const effectiveTicketIds = request.filter.slaStatuses.length === 0
       ? ticketIds
       : new Set(ticketSla.filter((row) => ticketIds.has(row.ticketId)).map((row) => row.ticketId));
     const effectiveTicketSla = ticketSla.filter((row) => effectiveTicketIds.has(row.ticketId));
-    this.assertOneTicketSlaPerTicket(effectiveTicketSla);
+    this.quarantineDuplicateTicketSla(effectiveTicketSla, quality);
 
     const [slaEvents, statusActivities] = await Promise.all([
       this.readRelatedByTicketIds(
@@ -262,7 +264,7 @@ export class SharePointReportRepository
           { field: REPORT_SLA_EVENT_FIELDS.occurredAt, ascending: true },
           { field: REPORT_SLA_EVENT_FIELDS.id, ascending: true },
         ],
-        (row) => this.mapper.mapSlaEvent(row), Array.from(effectiveTicketIds), request,
+        (row) => this.mapper.mapSlaEvent(row), Array.from(effectiveTicketIds), request, quality,
       ),
       this.readRelatedByTicketIds(
         REPORT_LISTS.ticketActivities, ACTIVITY_SELECT,
@@ -273,21 +275,36 @@ export class SharePointReportRepository
           { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
           { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
         ],
-        (row) => this.mapper.mapStatusActivity(row), Array.from(effectiveTicketIds), request,
+        (row) => this.mapper.mapStatusActivity(row), Array.from(effectiveTicketIds), request, quality,
       ),
     ]);
 
+    try {
+      quality.assertWithinThreshold();
+    } catch (error) {
+      if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") {
+        logReportSourceQuality(quality.snapshot(), quality.evidence(), "thresholdExceeded");
+      }
+      throw error;
+    }
+
+    const includedTicketIds = new Set(Array.from(effectiveTicketIds)
+      .filter((ticketId) => !quality.isQuarantined(ticketId)));
+
     return {
-      tickets: tickets.filter((row) => effectiveTicketIds.has(row.id)),
-      ticketSla: effectiveTicketSla,
-      slaEvents: slaEvents.filter((row) => effectiveTicketIds.has(row.ticketId)),
-      statusActivities: statusActivities.filter((row) => effectiveTicketIds.has(row.ticketId)),
+      tickets: tickets.filter((row) => includedTicketIds.has(row.id)),
+      ticketSla: effectiveTicketSla.filter((row) => includedTicketIds.has(row.ticketId)),
+      slaEvents: slaEvents.filter((row) => includedTicketIds.has(row.ticketId)),
+      statusActivities: statusActivities.filter((row) => includedTicketIds.has(row.ticketId)),
+      dataQuality: quality.snapshot(),
+      quarantineEvidence: quality.evidence(),
     };
   }
 
   private async readTicketPages(
     filter: string,
     request: ILoadReportSourceRequest,
+    quality: ReportSourceQualityPolicy,
   ): Promise<IReportSourceData["tickets"]> {
     return this.readPages(
       REPORT_LISTS.tickets,
@@ -307,33 +324,23 @@ export class SharePointReportRepository
           { field: REPORT_TICKET_FIELDS.id, ascending: true },
         ],
       },
-      (row) => {
-        try {
-          return this.mapper.mapTicket(row);
-        } catch (error) {
-          console.error(
-            "[TSS_REPORT_TICKET_ROW_MAP_ERROR]",
-            JSON.stringify({
-              error: error instanceof Error ? error.message : String(error),
-              row,
-            }, null, 2),
-          );
-          throw error;
-        }
-      },
+      (row) => this.mapper.mapTicket(row),
       request.budget,
       "tickets",
       request.signal,
+      quality,
+      (row) => this.requireRawTicketId(row.Id),
     );
   }
 
   private async readTicketsByIds(
     ids: readonly number[], request: ILoadReportSourceRequest,
+    quality: ReportSourceQualityPolicy,
   ): Promise<IReportSourceData["tickets"]> {
     const rows: IReportSourceData["tickets"][number][] = [];
     for (const pageIds of this.chunkIds(ids)) {
       rows.push(...await this.readTicketPages(
-        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request));
+        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request, quality));
     }
     return rows;
   }
@@ -345,6 +352,7 @@ export class SharePointReportRepository
     map: (row: Record<string, unknown>) => T,
     ticketIds: readonly number[],
     request: ILoadReportSourceRequest,
+    quality: ReportSourceQualityPolicy,
   ): Promise<T[]> {
     const rows: T[] = [];
     for (const ids of this.chunkIds(ticketIds)) {
@@ -355,6 +363,7 @@ export class SharePointReportRepository
         request.budget,
         "related",
         request.signal,
+        quality,
       ));
     }
     return rows;
@@ -379,7 +388,7 @@ export class SharePointReportRepository
       ? (lookup as { Id?: unknown }).Id
       : row[`${field}Id`];
     if (!Number.isInteger(id) || (id as number) <= 0) {
-      throw new Error("REPORT_SOURCE_ROW_INVALID");
+      throw new Error("REPORT_SOURCE_RELATION_UNATTRIBUTED");
     }
     return id as number;
   }
@@ -449,6 +458,8 @@ export class SharePointReportRepository
     budget: IReportWorkBudgetPort,
     budgetKind: "tickets" | "related",
     signal?: AbortSignal,
+    quality?: ReportSourceQualityPolicy,
+    observeCandidate?: (row: Record<string, unknown>) => number,
   ): Promise<T[]> {
     budget.assertActive();
     let page = await this.getItems<Record<string, unknown>>(
@@ -466,8 +477,23 @@ export class SharePointReportRepository
       } else {
         budget.consumeRelated(page.items.length);
       }
-      const mappedPage = page.items.map(map);
-      mapped.push(...mappedPage);
+      page.items.forEach((row) => {
+        if (observeCandidate) quality?.observeCandidate(observeCandidate(row));
+        try {
+          mapped.push(map(row));
+        } catch (error) {
+          if (!quality || !isReportSourceRowValidationError(error)) throw error;
+          if (error.ticketId === undefined) {
+            throw new Error("REPORT_SOURCE_RELATION_UNATTRIBUTED");
+          }
+          quality.quarantine(
+            error.ticketId,
+            error.reason,
+            error.listCode,
+            `${error.listCode}:${error.itemId ?? "unknown"}:${error.fieldCode}:${error.reason}`,
+          );
+        }
+      });
       budget.assertActive();
       if (!page.nextLink) {
         break;
@@ -635,16 +661,24 @@ export class SharePointReportRepository
     return time;
   }
 
-  private assertOneTicketSlaPerTicket(
+  private quarantineDuplicateTicketSla(
     rows: ReadonlyArray<{ readonly ticketId: number }>,
+    quality: ReportSourceQualityPolicy,
   ): void {
     const ticketIds = new Set<number>();
     rows.forEach((row) => {
       if (ticketIds.has(row.ticketId)) {
-        throw new Error("REPORT_TICKET_SLA_DUPLICATE");
+        quality.quarantine(row.ticketId, "DUPLICATE_RELATION", REPORT_LISTS.ticketSla);
       }
       ticketIds.add(row.ticketId);
     });
+  }
+
+  private requireRawTicketId(value: unknown): number {
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+      throw new Error("REPORT_SOURCE_RELATION_UNATTRIBUTED");
+    }
+    return value;
   }
 
   private escapeODataText(value: string): string {

@@ -108,6 +108,17 @@ export interface IRenderedEmailTemplate {
   findings: readonly import("./frmFinding").IFrmFinding[];
 }
 
+export interface IRenderedEmailTemplateChoice extends IRenderedEmailTemplate {
+  readonly key: string;
+  readonly name: string;
+}
+
+export interface IRenderedEmailTemplateChoiceSet {
+  readonly choices: readonly IRenderedEmailTemplateChoice[];
+  readonly recommendedKey?: string;
+  readonly isAmbiguous: boolean;
+}
+
 export const emailVariableValuesFromTicket = (
   ticket: {
     ticketCode: string;

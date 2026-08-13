@@ -5,11 +5,12 @@ import type { IReportFilterOptionSnapshot } from "../domain/models/ReportFilterO
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import type ReportWorkloadService from "../services/ReportWorkloadService";
 import ReportQueryService from "../services/ReportQueryService";
+import type { IReportDataQuality } from "../domain/models/ReportDataQuality";
 
 export type IReportWorkloadState =
   | { readonly kind: "idle" | "loading" }
   | { readonly kind: "empty" }
-  | { readonly kind: "ready"; readonly rows: readonly IReportWorkloadRow[] }
+  | { readonly kind: "ready"; readonly rows: readonly IReportWorkloadRow[]; readonly dataQuality: IReportDataQuality }
   | { readonly kind: "error"; readonly message: string };
 
 export interface IUseReportWorkloadVMOptions {
@@ -49,9 +50,11 @@ export const useReportWorkloadVM = ({
     controllerRef.current = controller;
     if (mountedRef.current) setState({ kind: "loading" });
     try {
-      const rows = await context.service.load(context.query, context.options, controller.signal);
+      const result = await context.service.load(context.query, context.options, controller.signal);
       if (generation !== generationRef.current || controller.signal.aborted || !mountedRef.current) return;
-      setState(rows.length === 0 ? { kind: "empty" } : { kind: "ready", rows });
+      setState(result.rows.length === 0
+        ? { kind: "empty" }
+        : { kind: "ready", rows: result.rows, dataQuality: result.dataQuality });
     } catch (error) {
       if (generation === generationRef.current && !controller.signal.aborted && !isAbort(error) && mountedRef.current) {
         setState({ kind: "error", message: "REPORT_WORKLOAD_QUERY_FAILED" });

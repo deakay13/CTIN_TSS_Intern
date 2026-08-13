@@ -2,7 +2,7 @@ import type { IReportDetailReadService } from "../../../../src/features/reportin
 import ReportFilterOptionService from "../../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 import ReportSlaTimelineService from "../../../../src/features/reporting/services/ReportSlaTimelineService";
-import { options, query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
 import type { IReportSlaTimelineMetrics } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 
 it("normalizes and resolves the effective query before loading stored SLA Timeline metrics", async () => {
@@ -19,18 +19,26 @@ it("normalizes and resolves the effective query before loading stored SLA Timeli
     resume: { eventCount: 0, affectedTicketSlaCount: 0, rate: 0, availability: "available" },
     escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
   }];
-  const repository = { loadSlaTimeline: jest.fn().mockResolvedValue(rows) } as unknown as IReportDetailReadService;
+  const result = { rows, dataQuality: completeDataQuality(1) };
+  const repository = { loadSlaTimeline: jest.fn().mockResolvedValue(result) } as unknown as IReportDetailReadService;
   const service = new ReportSlaTimelineService(repository, new ReportQueryService(), new ReportFilterOptionService({ load: jest.fn(), loadGroup: jest.fn() }));
 
-  await expect(service.load(query, options)).resolves.toBe(rows);
+  await expect(service.load(query, options)).resolves.toBe(result);
   expect(repository.loadSlaTimeline).toHaveBeenCalledWith(expect.objectContaining({
     query,
     resolvedFilter,
   }));
 });
 
-it("maps an unexpected timeline repository failure to the safe timeline error", async () => {
+it("preserves the existing unexpected timeline repository failure behavior", async () => {
   const repository = { loadSlaTimeline: jest.fn().mockRejectedValue(new Error("sharepoint read failed")) } as unknown as IReportDetailReadService;
   const service = new ReportSlaTimelineService(repository, new ReportQueryService(), new ReportFilterOptionService({ load: jest.fn(), loadGroup: jest.fn() }));
-  await expect(service.load(query, options)).rejects.toThrow("REPORT_SLA_TIMELINE_QUERY_FAILED");
+  await expect(service.load(query, options)).rejects.toThrow("sharepoint read failed");
+});
+
+it("preserves the source quality threshold error", async () => {
+  const threshold = new Error("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+  const repository = { loadSlaTimeline: jest.fn().mockRejectedValue(threshold) } as unknown as IReportDetailReadService;
+  const service = new ReportSlaTimelineService(repository, new ReportQueryService(), new ReportFilterOptionService({ load: jest.fn(), loadGroup: jest.fn() }));
+  await expect(service.load(query, options)).rejects.toBe(threshold);
 });

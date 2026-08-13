@@ -4,6 +4,8 @@ import type {
   IReportQuery,
 } from "../domain/models/ReportQuery";
 
+export const REPORT_CACHE_KEY_ALGORITHM_VERSION = 2;
+
 export interface IReportHashProvider {
   sha256Hex(value: string): Promise<string>;
 }
@@ -80,7 +82,7 @@ export class ReportQueryService {
   public async createCacheKey(
     query: IReportQuery,
     hashProvider: IReportHashProvider = new BrowserSha256HashProvider(),
-    schemaVersion = 1,
+    schemaVersion = REPORT_CACHE_KEY_ALGORITHM_VERSION,
     scopeFingerprint = "all",
   ): Promise<string> {
     if (!Number.isInteger(schemaVersion) || schemaVersion <= 0 || !hashProvider ||
