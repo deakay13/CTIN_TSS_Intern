@@ -47,6 +47,13 @@ export {
   type ITicketActionCommand,
   type IMilestoneCommand,
   type IWorklogCommand,
+  type ICorrectWorklogCommand,
+  type IRetryWorklogAttachmentsCommand,
+  type IWorklogLink,
+  type IWorklogAttachmentInput,
+  type ITicketWorklogInput,
+  type ITicketActivityWriteResult,
+  type TicketActivityPersistenceState,
   type IResolveTicketCommand as ICanonicalResolveTicketCommand,
   type ITicketActor,
   type ITicketCommandMeta,
@@ -91,11 +98,13 @@ export type {
   ITicketCatalogGateway,
   ITicketParticipantGateway,
   ITicketActivityQuery,
+  ITicketActivityRecord,
   ITicketApprovalQuery,
   ITicketSlaReadGateway,
   IAuthorizedTicketQueryGateway,
   ITicketNotificationReadModel,
   ITicketAttachmentGateway,
+  ITicketActivityAttachmentGateway,
 } from "./contracts/ITicketDependencyGateways";
 export {
   canTransitionTktStatus,
@@ -158,6 +167,7 @@ export {
   SharePointTicketSlaGateway,
   SharePointTicketNotificationGateway,
   SharePointTicketAttachmentGateway,
+  SharePointTicketActivityAttachmentGateway,
 } from "./adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
 export { default as TicketRuntimeAccessResolver } from "./adapters/sharepointAdapter/TicketRuntimeAccessResolver";
 export {

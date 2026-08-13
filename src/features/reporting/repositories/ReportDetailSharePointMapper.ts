@@ -71,10 +71,25 @@ export class ReportDetailSharePointMapper {
   }
 
   public mapWorklog(row: Record<string, unknown>): IReportWorklogRecord {
-    return {
+    const result: {
+      ticketId: number;
+      durationMinutes?: number;
+      id?: number;
+      activityType?: "Worklog" | "WorklogCorrection";
+      occurredAt?: string;
+      correctionOfActivityId?: number;
+    } = {
       ticketId: this.positiveId(this.record(row.TicketId).Id),
       durationMinutes: this.optionalWorklogDuration(row.DurationMinutes),
     };
+    if (row.Id !== undefined && row.Id !== null) result.id = this.positiveId(row.Id);
+    const activityType = this.optionalWorklogActivityType(row.ActivityType);
+    if (activityType) result.activityType = activityType;
+    const occurredAt = this.optionalInstant(row.OccurredAt);
+    if (occurredAt) result.occurredAt = occurredAt;
+    const correctionOfActivityId = this.correctionOfActivityId(row.NewValueJson);
+    if (correctionOfActivityId !== undefined) result.correctionOfActivityId = correctionOfActivityId;
+    return result;
   }
 
   public mapTicketSlaReference(row: Record<string, unknown>): IReportTicketSlaReference {
@@ -92,7 +107,9 @@ export class ReportDetailSharePointMapper {
       slaDefinitionId: this.positiveId(row.Id),
       slaCode: this.requiredText(row.SlaCode),
       currentRevisionLabel: this.requiredText(row.OData__UIVersionString),
-      severityKey: this.optionalText(this.record(row.SeverityId).Level) ?? "UNKNOWN",
+      severityKey: this.optionalText(this.record(row.SeverityId).Level)
+        ?? this.optionalText(this.record(row.SeverityId).SeverityCode)
+        ?? "UNKNOWN",
     };
   }
 
@@ -175,6 +192,24 @@ export class ReportDetailSharePointMapper {
   private optionalWorklogDuration(value: unknown): number | undefined {
     if (value === undefined || value === null) return undefined;
     return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  }
+
+  private optionalWorklogActivityType(value: unknown): "Worklog" | "WorklogCorrection" | undefined {
+    if (value === "Worklog" || value === "WorklogCorrection") return value;
+    if (value === undefined || value === null) return undefined;
+    this.fail();
+  }
+
+  private correctionOfActivityId(value: unknown): number | undefined {
+    if (value === undefined || value === null || value === "") return undefined;
+    let parsed: unknown = value;
+    if (typeof value === "string") {
+      try { parsed = JSON.parse(value); } catch { return undefined; }
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+    const candidate = (parsed as Record<string, unknown>).correctionOfActivityId;
+    if (candidate === undefined || candidate === null) return undefined;
+    return this.positiveId(candidate);
   }
 
   private positiveSeverityLevel(value: unknown): number {

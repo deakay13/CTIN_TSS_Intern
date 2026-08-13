@@ -49,7 +49,21 @@ export class MockTicketParticipantGateway implements ITicketParticipantGateway {
 }
 
 export class MockTicketActivityQuery implements ITicketActivityQuery {
-  public readonly items: Array<{ id?: number; ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string }> = [];
+  public readonly items: Array<{
+    id?: number;
+    ticketId: number;
+    type: string;
+    actorId: string;
+    occurredAt: Date;
+    content?: string;
+    durationMinutes?: number;
+    previousValueJson?: string;
+    newValueJson?: string;
+    links?: readonly import("../../contracts/ITicketContracts").IWorklogLink[];
+    persistenceState?: import("../../contracts/ITicketContracts").TicketActivityPersistenceState;
+    correctionOfActivityId?: number;
+    correctionReason?: string;
+  }> = [];
   public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
 }
 
@@ -67,7 +81,22 @@ export class MockTicketNotificationReadModel implements ITicketNotificationReadM
 }
 
 export class MockTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
-  public async get(actor: ITicketActor, ticket: ITicketReadModel) { return { canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"), canWork: ticket.status === "InProgress", canWait: ticket.status === "InProgress", canResolve: ticket.status === "InProgress", canApprove: ticket.status === "PendingApproval", canReject: ticket.status === "PendingApproval", canClose: ticket.status === "Resolved", canReopen: ticket.status === "Closed", canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled", canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled" }; }
+  public async get(actor: ITicketActor, ticket: ITicketReadModel) {
+    return {
+      canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"),
+      canWork: ticket.status === "InProgress",
+      canWait: ticket.status === "InProgress",
+      canResolve: ticket.status === "InProgress",
+      canWorklog: ticket.status === "InProgress",
+      canApprove: ticket.status === "PendingApproval",
+      canReject: ticket.status === "PendingApproval",
+      canClose: ticket.status === "Resolved",
+      canReopen: ticket.status === "Closed",
+      canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled",
+      canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled",
+      canCorrectWorklog: actor.roles.includes("TeamLead"),
+    };
+  }
 }
 
 export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {

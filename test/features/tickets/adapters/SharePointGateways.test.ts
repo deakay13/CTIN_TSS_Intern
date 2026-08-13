@@ -1,6 +1,7 @@
 import {
   SharePointTicketCatalogGateway,
   SharePointTicketActivityQuery,
+  SharePointTicketActivityAttachmentGateway,
   SharePointTicketSlaReadGateway,
   SharePointTicketWorkflowCapabilities,
 } from "../../../../src/features/tickets";
@@ -132,6 +133,26 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       const logs = await activityQuery.list(0);
 
       expect(logs).toEqual([]);
+    });
+  });
+
+  describe("SharePointTicketActivityAttachmentGateway", () => {
+    it("uses the Activity item as the native attachment owner", async () => {
+      const gateway = new SharePointTicketActivityAttachmentGateway(dummyContext);
+      const list = jest.fn().mockResolvedValue([]);
+      const upload = jest.fn().mockResolvedValue({
+        fileName: "evidence.pdf",
+        serverRelativeUrl: "/evidence.pdf",
+        absoluteUrl: "https://ctin.example/evidence.pdf",
+      });
+      (gateway as any).getAttachments = list;
+      (gateway as any).uploadAttachment = upload;
+
+      await gateway.list(42);
+      await gateway.upload(42, "evidence.pdf", new ArrayBuffer(1));
+
+      expect(list).toHaveBeenCalledWith("TSS_TicketActivities", 42);
+      expect(upload).toHaveBeenCalledWith("TSS_TicketActivities", 42, "evidence.pdf", expect.any(ArrayBuffer));
     });
   });
 

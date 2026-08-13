@@ -3,7 +3,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
-import type { TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketTechnologyOption, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
@@ -85,7 +85,7 @@ export interface ITicketActionPanelProps {
   onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
-  onWorklog?(ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
+  onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<void> | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
@@ -616,7 +616,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         <TicketWorklogForm
           onBack={handleBack}
           onError={setError}
-          onSubmit={(ticketId, content, durationMinutes, expectedVersion) => onWorklog(ticketId, content, durationMinutes, expectedVersion)}
+          onSubmit={(ticketId, input, expectedVersion) => onWorklog(ticketId, input, expectedVersion)}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           ticket={ticket}
         />

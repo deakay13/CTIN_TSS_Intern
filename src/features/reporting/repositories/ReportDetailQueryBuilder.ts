@@ -74,7 +74,7 @@ export class ReportDetailQueryBuilder {
     );
     if (!tickets) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
     return [
-      `${REPORT_DETAIL_ACTIVITY_FIELDS.activityType} eq 'Worklog'`,
+      this.textGroup(REPORT_DETAIL_ACTIVITY_FIELDS.activityType, ["Worklog", "WorklogCorrection"]) as string,
       `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} ge '${fromInclusiveUtc}'`,
       `${REPORT_DETAIL_ACTIVITY_FIELDS.occurredAt} lt '${toExclusiveUtc}'`,
       tickets,

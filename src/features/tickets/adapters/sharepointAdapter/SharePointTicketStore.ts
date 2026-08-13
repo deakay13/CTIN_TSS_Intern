@@ -5,17 +5,22 @@ import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketQueryInput, ITicketReadModel, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketActivityWriteResult, TicketActivityPersistenceState } from "../../contracts/ITicketContracts";
+import type { ITicketActivityRecord } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketCommandStore } from "../../services/TicketCommandService";
 import { mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { SharePointTicketActivityQuery } from "./SharePointTicketActivityQuery";
 
 export default class SharePointTicketStore extends ListRepository implements ITicketCommandStore {
   private readonly participants: SharePointTicketParticipantRepository;
+  private readonly activityQuery: SharePointTicketActivityQuery;
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
+    this.activityQuery = new SharePointTicketActivityQuery(context);
   }
 
   public async getById(id: number): Promise<ITicketReadModel | undefined> {
@@ -146,11 +151,12 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return filters.length ? filters.join(" and ") : undefined;
   }
 
-  public async appendActivity(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string }): Promise<void> {
-    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) {
-      throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
-    }
-    await this.addItem(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
+  public async appendActivity(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string; linksJson?: string; idempotencyKey?: string; persistenceState?: TicketActivityPersistenceState }): Promise<ITicketActivityWriteResult> {
+    const listTitle = this.activityListTitle();
+    const idempotencyKey = activity.idempotencyKey || `legacy:${activity.ticketId}:${activity.type}:${activity.occurredAt.getTime()}`;
+    const existing = await this.findActivityByIdempotencyKey(idempotencyKey);
+    if (existing) return existing;
+    const payload = {
       TicketIdId: activity.ticketId,
       ActivityType: this.activityType(activity.type),
       OccurredAt: activity.occurredAt.toISOString(),
@@ -158,7 +164,42 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       DurationMinutes: activity.durationMinutes,
       PreviousValueJson: activity.previousValueJson,
       NewValueJson: activity.newValueJson,
-    });
+      IdempotencyKey: idempotencyKey,
+      LinksJson: activity.linksJson,
+      PersistenceState: activity.persistenceState || "Completed",
+    };
+    let item: { Id?: unknown };
+    try {
+      item = await this.addActivityItemWithoutRetry(listTitle, payload);
+    } catch (error) {
+      const reconciled = await this.findActivityByIdempotencyKey(idempotencyKey);
+      if (reconciled) return reconciled;
+      throw error;
+    }
+    const id = this.toNumber(item.Id);
+    if (!id) {
+      const reconciled = await this.findActivityByIdempotencyKey(idempotencyKey);
+      if (reconciled) return reconciled;
+      throw new Error("SharePoint did not return the new Ticket Activity item id.");
+    }
+    return {
+      id,
+      idempotencyKey,
+      persistenceState: activity.persistenceState || "Completed",
+    };
+  }
+
+  public async updateActivityPersistenceState(activityId: number, state: TicketActivityPersistenceState): Promise<void> {
+    await this.updateItem(this.activityListTitle(), activityId, { PersistenceState: state });
+  }
+
+  public async getActivity(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined> {
+    const records = await this.activityQuery.list(ticketId, 1, 200);
+    return records.find((record) => record.id === activityId);
+  }
+
+  public async listActivities(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
+    return this.activityQuery.list(ticketId, 1, 200);
   }
 
   private listTitle(): string {
@@ -222,12 +263,56 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     }
   }
 
-  private activityType(type: string): "Worklog" | "Assign" | "Status" | "Escalate" | "Approval" {
+  private activityType(type: string): "Worklog" | "WorklogCorrection" | "Assign" | "Status" | "Escalate" | "Approval" {
     if (type === "Worklog") return "Worklog";
+    if (type === "WorklogCorrection") return "WorklogCorrection";
     if (type === "Assign") return "Assign";
     if (type === "Escalated" || type === "Escalate") return "Escalate";
     if (type === "Approval" || type === "Approve" || type === "RejectApproval" || type === "Reject") return "Approval";
     return "Status";
+  }
+
+  private activityListTitle(): string {
+    if (!ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE) {
+      throw new Error("TSS_TICKET_ACTIVITIES_LIST_TITLE is not configured.");
+    }
+    return ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE;
+  }
+
+  private async findActivityByIdempotencyKey(idempotencyKey: string): Promise<ITicketActivityWriteResult | undefined> {
+    const result = await this.getItems<{ Id?: unknown; PersistenceState?: TicketActivityPersistenceState }>(this.activityListTitle(), {
+      filter: `IdempotencyKey eq '${idempotencyKey.replace(/'/g, "''")}'`,
+      select: ["Id", "PersistenceState", "IdempotencyKey"],
+      top: 2,
+    });
+    if (result.items.length > 1) throw new Error(`More than one Ticket Activity exists with IdempotencyKey '${idempotencyKey}'.`);
+    const id = this.toNumber(result.items[0]?.Id);
+    return id
+      ? { id, idempotencyKey, persistenceState: result.items[0]?.PersistenceState || "Completed" }
+      : undefined;
+  }
+
+  private async addActivityItemWithoutRetry(listTitle: string, payload: Record<string, unknown>): Promise<{ Id?: unknown }> {
+    const entityTypeName = await this.ensureListItemEntityType(listTitle);
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemsEndpoint(listTitle),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+        },
+        body: JSON.stringify({ __metadata: { type: entityTypeName }, ...payload }),
+      },
+      { maxRetries: 0 },
+    );
+    const responseText = await response.text();
+    if (!response.ok) throw new Error(`Không thể tạo Ticket Activity. Mã lỗi ${response.status}. ${responseText}`);
+    if (!responseText.trim()) return {};
+    const parsed = JSON.parse(responseText);
+    return (parsed?.d ?? parsed) as { Id?: unknown };
   }
 
   private async updateWithEtag(id: number, payload: Record<string, unknown>, etag: string): Promise<void> {

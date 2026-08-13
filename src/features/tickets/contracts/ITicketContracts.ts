@@ -118,10 +118,48 @@ export interface ITicketActionCommand extends ITicketCommandMeta {
   readonly formResponseId?: number;
 }
 
-export interface IWorklogCommand extends ITicketCommandMeta {
-  readonly ticketId: number;
+export interface IWorklogLink {
+  readonly url: string;
+  readonly label?: string;
+}
+
+export type TicketActivityPersistenceState = "Pending" | "Completed";
+
+export interface ITicketActivityWriteResult {
+  readonly id: number;
+  readonly idempotencyKey: string;
+  readonly persistenceState: TicketActivityPersistenceState;
+}
+
+export interface IWorklogAttachmentInput {
+  readonly name: string;
+  readonly file: Blob | ArrayBuffer;
+  readonly size?: number;
+  readonly contentType?: string;
+}
+
+export interface ITicketWorklogInput {
   readonly content: string;
   readonly durationMinutes: number;
+  readonly links?: readonly IWorklogLink[];
+  readonly attachments?: readonly IWorklogAttachmentInput[];
+  readonly idempotencyKey?: string;
+}
+
+export interface IWorklogCommand extends ITicketCommandMeta, ITicketWorklogInput {
+  readonly ticketId: number;
+}
+
+export interface ICorrectWorklogCommand extends ITicketCommandMeta, ITicketWorklogInput {
+  readonly ticketId: number;
+  readonly sourceActivityId: number;
+  readonly correctionReason: string;
+}
+
+export interface IRetryWorklogAttachmentsCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly activityId: number;
+  readonly attachments: readonly IWorklogAttachmentInput[];
 }
 
 export interface IMilestoneCommand extends ITicketCommandMeta {
@@ -254,6 +292,7 @@ export interface ITicketWorkflowCapabilities {
   readonly canCancel: boolean;
   readonly canEscalate: boolean;
   readonly canUpdateResolutionContent: boolean;
+  readonly canCorrectWorklog?: boolean;
 }
 
 export interface ITicketQueryPage {
@@ -286,6 +325,8 @@ export interface ITicketCommandService {
   rejectResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   close(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   recordWorklog(command: IWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  correctWorklog(command: ICorrectWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  retryWorklogAttachments(command: IRetryWorklogAttachmentsCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   recordMilestone(command: IMilestoneCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   reopen(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   escalate(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

@@ -17,6 +17,7 @@ import {
   SharePointTicketNotificationGateway,
   SharePointTicketSlaGateway,
   SharePointTicketAttachmentGateway,
+  SharePointTicketActivityAttachmentGateway,
 } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
 import {
   SharePointSupportTeamRepository,
@@ -77,6 +78,10 @@ export const useSharePointTssRuntime = (
   );
   const attachmentGateway = React.useMemo(
     () => new SharePointTicketAttachmentGateway(context),
+    [context],
+  );
+  const activityAttachmentGateway = React.useMemo(
+    () => new SharePointTicketActivityAttachmentGateway(context),
     [context],
   );
   const ticketRoutingGateway = React.useMemo(
@@ -186,8 +191,9 @@ export const useSharePointTssRuntime = (
       closureFormGateway,
       undefined,
       new TicketNumberService(sharePointTicketStore),
+      activityAttachmentGateway,
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),
@@ -249,6 +255,7 @@ export const useSharePointTssRuntime = (
       access: ticketRuntimeAccess,
       accessGateway: ticketAccessGateway,
       activityQuery,
+      activityAttachmentGateway,
       slaReadGateway,
       capabilitiesGateway,
       closureFormGateway,
@@ -264,6 +271,7 @@ export const useSharePointTssRuntime = (
       ticketRuntimeAccess,
       ticketAccessGateway,
       activityQuery,
+      activityAttachmentGateway,
       slaReadGateway,
       capabilitiesGateway,
       closureFormGateway,

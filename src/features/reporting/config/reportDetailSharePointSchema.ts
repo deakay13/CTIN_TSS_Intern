@@ -51,6 +51,8 @@ export const REPORT_DETAIL_SLA_DEFINITION_FIELDS = {
 } as const;
 
 // These internal names are confirmed by the existing REP-0 source schema.
+// WorklogCorrection rows reuse PreviousValueJson/NewValueJson for immutable
+// correction-chain metadata; no new lookup is required by the reporting path.
 export const REPORT_DETAIL_ACTIVITY_FIELDS = {
   id: "Id",
   ticket: "TicketId",

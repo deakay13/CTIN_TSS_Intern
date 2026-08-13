@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { ITicketResolutionContent, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketResolutionContent, ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketRuntimeAccess } from "../../contracts/TicketAuthorization";
 import type { ITicketTriageSelection } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
@@ -108,8 +108,8 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
           }
         : undefined,
       onWorklog: actionPanelProps.onWorklog
-        ? async (ticketId: number | string, content: string, durationMinutes: number, expectedVersion?: string) => {
-            await actionPanelProps.onWorklog!(ticketId, content, durationMinutes, expectedVersion);
+        ? async (ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string) => {
+            await actionPanelProps.onWorklog!(ticketId, input, expectedVersion);
             void vm.reload();
           }
         : undefined,

@@ -9,6 +9,7 @@ import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type {
   ITicketCommandResult,
   ITicketCommandService,
+  ITicketWorklogInput,
   TktWaitingReason,
 } from "@features/tickets/contracts/ITicketContracts";
 import {
@@ -106,6 +107,12 @@ export const useTktPageModule = (
     },
     recordWorklog: async (input: Parameters<ITicketCommandService["recordWorklog"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordWorklog(input));
+    },
+    correctWorklog: async (input: Parameters<ITicketCommandService["correctWorklog"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.correctWorklog(input));
+    },
+    retryWorklogAttachments: async (input: Parameters<ITicketCommandService["retryWorklogAttachments"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.retryWorklogAttachments(input));
     },
     updateResolutionContent: async (input: Parameters<ITicketCommandService["updateResolutionContent"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.updateResolutionContent(input));
@@ -256,12 +263,11 @@ export const useTktPageModule = (
                     reason,
                   });
                 },
-                onWorklog: async (ticketId, content, durationMinutes, expectedVersion) => {
+                onWorklog: async (ticketId, input: ITicketWorklogInput, expectedVersion) => {
                   await ticketCommands.recordWorklog({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
-                    content,
-                    durationMinutes,
+                    ...input,
                   });
                 },
                 onMilestone: async (ticketId, milestone: TicketManualMilestone, expectedVersion) => {
@@ -387,11 +393,23 @@ export const useTktPageModule = (
                 ...commandMeta(`tkt-cancel-${ticketId}-${Date.now()}`, expectedVersion),
                 reason,
               }),
-              onWorklog: async (content, durationMinutes, expectedVersion) => ticketCommands.recordWorklog({
+              onWorklog: async (input: ITicketWorklogInput, expectedVersion) => ticketCommands.recordWorklog({
                 ticketId,
                 ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
-                content,
-                durationMinutes,
+                ...input,
+              }),
+              onCorrectWorklog: async (sourceActivityId, input, reason) => ticketCommands.correctWorklog({
+                ticketId,
+                sourceActivityId,
+                ...commandMeta(`tkt-worklog-correction-${ticketId}-${sourceActivityId}-${Date.now()}`),
+                correctionReason: reason,
+                ...input,
+              }),
+              onRetryWorklogAttachments: async (activityId, attachments) => ticketCommands.retryWorklogAttachments({
+                ticketId,
+                activityId,
+                attachments,
+                ...commandMeta(`tkt-worklog-attachment-retry-${ticketId}-${activityId}-${Date.now()}`),
               }),
               onMilestone: async (milestone: TicketManualMilestone, expectedVersion) => ticketCommands.recordMilestone({
                 ticketId,

@@ -36,6 +36,21 @@ describe("ReportDetailSharePointMapper", () => {
     expect(mapper.mapSlaDetail(sourceRow())).toEqual(expect.objectContaining({ ticketId: 1, resolutionDueAt: "2026-08-01T01:30:00.000Z" }));
     expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: 30 })).toEqual({ ticketId: 1, durationMinutes: 30 });
     expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: "invalid" })).toEqual({ ticketId: 1, durationMinutes: undefined });
+    expect(mapper.mapWorklog({
+      Id: 12,
+      TicketId: { Id: 1 },
+      ActivityType: "WorklogCorrection",
+      DurationMinutes: 25,
+      OccurredAt: "2026-07-12T10:00:00.000Z",
+      NewValueJson: JSON.stringify({ correctionOfActivityId: 10 }),
+    })).toEqual({
+      ticketId: 1,
+      durationMinutes: 25,
+      id: 12,
+      activityType: "WorklogCorrection",
+      occurredAt: "2026-07-12T10:00:00.000Z",
+      correctionOfActivityId: 10,
+    });
     expect(mapper.mapTicketSlaReference({
       Id: 1001,
       TicketId: { Id: 1 },

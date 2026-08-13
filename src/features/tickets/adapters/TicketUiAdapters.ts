@@ -11,6 +11,7 @@ import type {
 import type {
   ITicketCatalogGateway,
   ITicketActivityQuery,
+  ITicketActivityAttachmentGateway,
   ITicketSlaReadGateway,
   ITicketSeverityOption,
   ITicketPriorityOption,
@@ -95,6 +96,7 @@ export interface ITicketUiRuntime {
   readonly access?: ITicketRuntimeAccess;
   readonly accessGateway?: ITicketAccessGateway;
   readonly activityQuery?: ITicketActivityQuery;
+  readonly activityAttachmentGateway?: ITicketActivityAttachmentGateway;
   readonly slaReadGateway?: ITicketSlaReadGateway;
   readonly capabilitiesGateway?: ITicketWorkflowCapabilitiesGateway;
   readonly attachmentGateway?: ITicketAttachmentGateway;
@@ -660,17 +662,51 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
       return [];
     }
     const records = await this.runtime.activityQuery.list(ticketId);
+    const attachmentsByActivityId = new Map<number, readonly ISharePointAttachment[]>();
+    if (this.runtime.activityAttachmentGateway) {
+      const attachmentRecords = records.filter((record) =>
+        (record.type === "Worklog" || record.type === "WorklogCorrection") && record.id,
+      );
+      for (let index = 0; index < attachmentRecords.length; index += 6) {
+        const batch = attachmentRecords.slice(index, index + 6);
+        const loaded = await Promise.all(batch.map(async (record) => {
+          try {
+            return {
+              id: record.id as number,
+              attachments: await this.runtime.activityAttachmentGateway!.list(record.id as number),
+            };
+          } catch (error) {
+            console.warn("[TKT] Worklog attachment list failed; timeline remains available.", { activityId: record.id, error });
+            return { id: record.id as number, attachments: [] as readonly ISharePointAttachment[] };
+          }
+        }));
+        loaded.forEach((item) => attachmentsByActivityId.set(item.id, item.attachments));
+      }
+    }
     return records.map((record) => ({
+      id: record.id,
       ticketId,
       type: this.mapActivityType(record.type),
+      activityType: record.type,
       actor: {
         email: record.actorId,
         displayName: record.actorId,
       },
       occurredAt: record.occurredAt instanceof Date ? record.occurredAt : new Date(record.occurredAt),
+      links: record.links,
+      attachments: record.id ? attachmentsByActivityId.get(record.id) : undefined,
+      persistenceState: record.persistenceState,
+      correctionOfActivityId: record.correctionOfActivityId,
+      correctionReason: record.correctionReason,
       changes: {
         content: record.content,
         durationMinutes: record.durationMinutes,
+        activityType: record.type,
+        links: record.links,
+        attachments: record.id ? attachmentsByActivityId.get(record.id) : undefined,
+        persistenceState: record.persistenceState,
+        correctionOfActivityId: record.correctionOfActivityId,
+        correctionReason: record.correctionReason,
         previousValue: parseActivityJson(record.previousValueJson),
         newValue: parseActivityJson(record.newValueJson),
       },
@@ -765,6 +801,7 @@ export async function getWorkflowCapabilities(
     canWorklog: false,
     canMilestone: false,
     canUpdateResolutionContent: false,
+    canCorrectWorklog: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -787,5 +824,6 @@ export async function getWorkflowCapabilities(
     canWorklog: Boolean(caps.canWorklog),
     canMilestone: Boolean(caps.canMilestone),
     canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
+    canCorrectWorklog: Boolean(caps.canCorrectWorklog),
   } as ITicketWorkflowCapabilities;
 }

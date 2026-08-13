@@ -3,12 +3,16 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
+import type { ITicketWorklogInput, IWorklogLink, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
 import styles from "./TicketActionPanel.module.scss";
+
+const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
 
 export interface ITicketWorklogFormProps {
   ticket: ITicket;
   onBack(): void;
-  onSubmit(ticketId: number, content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
+  onSubmit(ticketId: number, input: ITicketWorklogInput, expectedVersion?: string): Promise<void> | void;
   onSuccess(message: string): void;
   onError(message: string): void;
 }
@@ -22,8 +26,24 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
 }) => {
   const [content, setContent] = React.useState("");
   const [duration, setDuration] = React.useState("");
+  const [linkUrl, setLinkUrl] = React.useState("");
+  const [linkLabel, setLinkLabel] = React.useState("");
+  const [links, setLinks] = React.useState<readonly IWorklogLink[]>([]);
+  const [attachments, setAttachments] = React.useState<readonly IWorklogAttachmentInput[]>([]);
   const [validationError, setValidationError] = React.useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const addLink = (): void => {
+    const url = linkUrl.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      setValidationError("Liên kết Worklog phải bắt đầu bằng http:// hoặc https://.");
+      return;
+    }
+    setLinks((current) => [...current, { url, label: linkLabel.trim() || undefined }]);
+    setLinkUrl("");
+    setLinkLabel("");
+    setValidationError(undefined);
+  };
 
   const handleSubmit = async (): Promise<void> => {
     const durationMinutes = Number(duration);
@@ -39,7 +59,13 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
     setValidationError(undefined);
     setIsSubmitting(true);
     try {
-      await onSubmit(ticket.id, content.trim(), durationMinutes, ticket.version);
+      await onSubmit(ticket.id, {
+        content: content.trim(),
+        durationMinutes,
+        links,
+        attachments,
+        idempotencyKey: `worklog:${ticket.id}:${Date.now()}`,
+      }, ticket.version);
       onSuccess("Đã ghi nhận nhật ký xử lý.");
     } catch (error) {
       onError(toTicketUserMessage(error, "Không thể ghi nhận nhật ký xử lý."));
@@ -64,6 +90,45 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
           rows={5}
           value={content}
         />
+      </div>
+      <div className={styles.fieldBlock}>
+        <label className={styles.fieldLabel} htmlFor="ticket-worklog-file">Tệp đính kèm</label>
+        <input
+          accept=".7z,.csv,.doc,.docx,.gif,.jpg,.jpeg,.log,.pdf,.png,.ppt,.pptx,.txt,.xls,.xlsx,.zip"
+          disabled={isSubmitting}
+          id="ticket-worklog-file"
+          multiple
+          onChange={(event) => {
+            const selectedFiles = Array.from(event.target.files || []);
+            const invalid = selectedFiles.filter((file) => !WORKLOG_ATTACHMENT_NAME.test(file.name) || file.size > WORKLOG_MAX_ATTACHMENT_BYTES);
+            const selected = selectedFiles.filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES).map((file) => ({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            }));
+            if (invalid.length > 0) setValidationError(`${invalid.length} tệp không hợp lệ (tên, loại hoặc kích thước tối đa 10 MB).`);
+            setAttachments((current) => [...current, ...selected]);
+            event.currentTarget.value = "";
+          }}
+          type="file"
+        />
+        {attachments.length > 0 && <ul aria-label="Tệp Worklog đã chọn" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          {attachments.map((attachment, index) => <li key={`${attachment.name}-${attachment.size || 0}-${index}`}>
+            {attachment.name} ({attachment.size || 0} bytes) <button type="button" disabled={isSubmitting} onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Bỏ</button>
+          </li>)}
+        </ul>}
+      </div>
+      <div className={styles.fieldBlock}>
+        <label className={styles.fieldLabel} htmlFor="ticket-worklog-link">Liên kết tham chiếu</label>
+        <div style={{ display: "grid", gap: 8 }}>
+          <input className={styles.textInput} disabled={isSubmitting} id="ticket-worklog-link" onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." value={linkUrl} />
+          <input className={styles.textInput} disabled={isSubmitting} aria-label="Nhãn liên kết Worklog" onChange={(event) => setLinkLabel(event.target.value)} placeholder="Nhãn liên kết (không bắt buộc)" value={linkLabel} />
+          <ActionButton disabled={isSubmitting || !linkUrl.trim()} iconName="Link" label="Thêm liên kết" onClick={addLink} size="small" variant="ghost" />
+        </div>
+        {links.length > 0 && <ul aria-label="Liên kết Worklog đã chọn" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+          {links.map((link, index) => <li key={`${link.url}-${index}`}><a href={link.url} rel="noreferrer" target="_blank">{link.label || link.url}</a> <button type="button" disabled={isSubmitting} onClick={() => setLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Bỏ</button></li>)}
+        </ul>}
       </div>
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel} htmlFor="ticket-worklog-duration">

@@ -1,4 +1,10 @@
-import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
+import type {
+  ITicketActor,
+  ITicketReadModel,
+  IWorklogLink,
+  TicketActivityPersistenceState,
+  TicketPriority,
+} from "./ITicketContracts";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess, TicketPermissionActionCode } from "./TicketAuthorization";
 import type { ISharePointAttachment } from "@core/models";
 
@@ -40,22 +46,33 @@ export interface ITicketParticipantGateway {
   deactivate(participantId: number): Promise<void>;
 }
 
+export interface ITicketActivityRecord {
+  readonly id?: number;
+  readonly type: string;
+  readonly actorId: string;
+  readonly occurredAt: Date;
+  readonly content?: string;
+  readonly durationMinutes?: number;
+  readonly previousValueJson?: string;
+  readonly newValueJson?: string;
+  readonly links?: readonly IWorklogLink[];
+  readonly persistenceState?: TicketActivityPersistenceState;
+  readonly correctionOfActivityId?: number;
+  readonly correctionReason?: string;
+}
+
 export interface ITicketActivityQuery {
-  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly {
-    id?: number;
-    type: string;
-    actorId: string;
-    occurredAt: Date;
-    content?: string;
-    durationMinutes?: number;
-    previousValueJson?: string;
-    newValueJson?: string;
-  }[]>;
+  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly ITicketActivityRecord[]>;
 }
 
 export interface ITicketAttachmentGateway {
   list(ticketId: number): Promise<readonly ISharePointAttachment[]>;
   upload(ticketId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
+}
+
+export interface ITicketActivityAttachmentGateway {
+  list(activityId: number): Promise<readonly ISharePointAttachment[]>;
+  upload(activityId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
 }
 
 export interface ITicketApprovalQuery {
