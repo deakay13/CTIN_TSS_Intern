@@ -9,15 +9,21 @@ và trả `intakeCode` cho bot.
 
 1. Tạo `server/intakeRequest/bridge/.env.local` từ `.env.example`.
    Mặc định dùng `TSS_INTAKE_STORAGE=file`, không cần Entra ID.
-2. Chạy TSS (SPFx + bridge):
+2. Mở terminal thứ nhất và chạy bot/bridge:
+
+   ```powershell
+   npm run bot
+   ```
+
+   Bridge lắng nghe tại `http://127.0.0.1:3301` mặc định.
+
+3. Mở terminal thứ hai và chạy TSS:
 
    ```powershell
    npm run serve
    ```
 
-   Bridge lắng nghe tại `http://127.0.0.1:3301` mặc định.
-
-3. Trong `C:\Quyen_CTIN\TMS\tms-phase2\.env.local`, đặt cùng API key:
+4. Trong `C:\Quyen_CTIN\TMS\tms-phase2\.env.local`, đặt cùng API key:
 
    ```text
    TSS_INTAKE_API_URL=http://127.0.0.1:3301/api/intake/telegram
@@ -25,7 +31,7 @@ và trả `intakeCode` cho bot.
    TSS_INTAKE_API_TIMEOUT_MS=10000
    ```
 
-4. Chạy TMS bằng `npm run dev`. Không cần chạy một Telegram server thứ hai trong TSS.
+5. Chạy TMS bằng `npm run dev`. Không cần chạy một Telegram server thứ hai trong TSS.
 
 File mặc định là `server/intakeRequest/bridge/data/intake-requests.local.json`.
 File có hậu tố `.local.json` nên không được Git theo dõi và vẫn còn sau khi restart.
