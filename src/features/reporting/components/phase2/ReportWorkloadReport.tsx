@@ -15,6 +15,7 @@ import { ReportWorkloadChart } from "./charts/ReportWorkloadChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination, type IPaginationResult } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
+import ReportDataQualityNotice from "../ReportDataQualityNotice";
 import { ViewButton } from "@core/ui";
 
 export interface IReportWorkloadReportProps {
@@ -99,6 +100,7 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
 
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
+      <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
       <section aria-labelledby="report-workload-teams">
         <h3 className={styles.subHeading} id="report-workload-teams">Đội hỗ trợ</h3>
         {renderRows(teams, teamPagination)}

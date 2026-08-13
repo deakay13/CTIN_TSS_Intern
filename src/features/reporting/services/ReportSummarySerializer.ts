@@ -6,6 +6,10 @@ import type {
 import type { IReportMetrics } from "../domain/models/ReportMetrics";
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import ReportQueryService, { isSupportedUtcIsoInstant } from "./ReportQueryService";
+import {
+  createNotEvaluatedReportDataQuality,
+  readReportDataQuality,
+} from "../domain/models/ReportDataQuality";
 
 export interface IReportSummaryDeserializeContext {
   readonly expectedQuery: IReportQuery;
@@ -81,6 +85,9 @@ export class ReportSummarySerializer {
         relatedRows: value.sourceCounts.relatedRows,
       },
       metrics: metrics as IReportMetrics,
+      dataQuality: value.dataQuality === undefined
+        ? createNotEvaluatedReportDataQuality()
+        : readReportDataQuality(value.dataQuality),
     };
   }
 

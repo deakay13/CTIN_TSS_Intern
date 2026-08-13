@@ -17,6 +17,7 @@ import { EmptyState } from "@core";
 import { CompactPagination } from "../CompactPagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import styles from "./ReportPhase2.module.scss";
+import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
 
@@ -167,6 +168,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
 
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
+      <ReportDataQualityNotice compact dataQuality={state.page.dataQuality} />
       {layoutMode === "mobile" ? (
         <ul aria-label="Danh sách phiếu" className={styles.cardList}>{state.page.rows.map((row: IReportDrilldownRow) => (
           <DrilldownCard key={row.ticketId} onOpenTicket={onOpenTicket} row={row} />

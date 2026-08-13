@@ -1,0 +1,82 @@
+import ReportSourceQualityPolicy from "../../../../src/features/reporting/domain/policies/ReportSourceQualityPolicy";
+
+describe("ReportSourceQualityPolicy", () => {
+  it.each([
+    { candidates: 100, excluded: [1], exceeded: false },
+    { candidates: 99, excluded: [1], exceeded: true },
+    { candidates: 5000, excluded: Array.from({ length: 50 }, (_value, index) => index + 1), exceeded: false },
+    { candidates: 5100, excluded: Array.from({ length: 51 }, (_value, index) => index + 1), exceeded: true },
+    { candidates: 0, excluded: [], exceeded: false },
+  ])("applies the exact ratio and absolute boundaries", ({ candidates, excluded, exceeded }) => {
+    const collector = ReportSourceQualityPolicy.fromCandidateCount(candidates);
+    excluded.forEach((ticketId) => {
+      collector.quarantine(ticketId, "REQUIRED_FIELD_MISSING", "TSS_Tickets");
+    });
+
+    const assertion = () => collector.assertWithinThreshold();
+    if (exceeded) expect(assertion).toThrow("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    else expect(assertion).not.toThrow();
+  });
+
+  it("counts one excluded ticket once while retaining every reason occurrence", () => {
+    const collector = ReportSourceQualityPolicy.fromCandidateCount(100);
+    collector.quarantine(953, "REQUIRED_FIELD_MISSING", "TSS_Tickets");
+    collector.quarantine(953, "INVALID_DATE", "TSS_TicketActivities");
+
+    expect(collector.snapshot()).toEqual({
+      status: "partial",
+      candidateTicketCount: 100,
+      excludedTicketCount: 1,
+      reasonCounts: { REQUIRED_FIELD_MISSING: 1, INVALID_DATE: 1 },
+    });
+    expect(collector.evidence()).toEqual({
+      ticketIds: [953],
+      reasonCounts: { REQUIRED_FIELD_MISSING: 1, INVALID_DATE: 1 },
+      listCounts: { TSS_Tickets: 1, TSS_TicketActivities: 1 },
+    });
+  });
+
+  it("merges evidence with unique Ticket IDs and caps sorted samples", () => {
+    const collector = ReportSourceQualityPolicy.fromCandidateCount(100);
+    collector.merge({
+      ticketIds: [22, 5, 22],
+      reasonCounts: { INVALID_DATE: 2 },
+      listCounts: { TSS_TicketActivities: 2 },
+    });
+
+    expect(collector.snapshot()).toMatchObject({
+      status: "partial",
+      candidateTicketCount: 100,
+      excludedTicketCount: 2,
+      reasonCounts: { INVALID_DATE: 2 },
+    });
+    expect(collector.sampleTicketIds(1)).toEqual([5]);
+  });
+
+  it("observes unique candidate IDs during a repository read", () => {
+    const collector = ReportSourceQualityPolicy.fromCandidateIds([]);
+    collector.observeCandidate(2);
+    collector.observeCandidate(1);
+    collector.observeCandidate(2);
+
+    expect(collector.candidateIds()).toEqual([1, 2]);
+    expect(collector.snapshot()).toMatchObject({ candidateTicketCount: 2 });
+  });
+
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects malformed candidate count %p",
+    (count) => {
+      expect(() => ReportSourceQualityPolicy.fromCandidateCount(count))
+        .toThrow("REPORT_SOURCE_QUALITY_INPUT_INVALID");
+    },
+  );
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "fails closed for unattributable Ticket ID %p",
+    (ticketId) => {
+      const collector = ReportSourceQualityPolicy.fromCandidateCount(100);
+      expect(() => collector.quarantine(ticketId, "INVALID_LOOKUP", "TSS_TicketSLA"))
+        .toThrow("REPORT_SOURCE_RELATION_UNATTRIBUTED");
+    },
+  );
+});

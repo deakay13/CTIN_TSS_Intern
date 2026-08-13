@@ -1,4 +1,5 @@
 import ReportDetailSharePointMapper from "../../../../src/features/reporting/repositories/ReportDetailSharePointMapper";
+import ReportSourceRowValidationError from "../../../../src/features/reporting/repositories/ReportSourceRowValidationError";
 
 const sourceRow = () => ({
   Id: 1,
@@ -35,7 +36,8 @@ describe("ReportDetailSharePointMapper", () => {
     })).toEqual(expect.objectContaining({ severityLevel: 1 }));
     expect(mapper.mapSlaDetail(sourceRow())).toEqual(expect.objectContaining({ ticketId: 1, resolutionDueAt: "2026-08-01T01:30:00.000Z" }));
     expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: 30 })).toEqual({ ticketId: 1, durationMinutes: 30 });
-    expect(mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: "invalid" })).toEqual({ ticketId: 1, durationMinutes: undefined });
+    expect(() => mapper.mapWorklog({ TicketId: { Id: 1 }, DurationMinutes: "invalid" }))
+      .toThrow(ReportSourceRowValidationError);
     expect(mapper.mapTicketSlaReference({
       Id: 1001,
       TicketId: { Id: 1 },
@@ -43,7 +45,7 @@ describe("ReportDetailSharePointMapper", () => {
       PolicyRevisionLabel: "2.0",
       Created: "2026-07-01T00:00:00.000Z",
     })).toEqual({ ticketSlaId: 1001, ticketId: 1, slaDefinitionId: 201, policyRevisionLabel: "2.0", startedAt: "2026-07-01T00:00:00.000Z" });
-    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "3.0", SeverityId: { Id: 51, SeverityCode: "Critical" } }))
+    expect(mapper.mapSlaDefinitionVersion({ Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "3.0", SeverityId: { Id: 51, Level: "Critical" } }))
       .toEqual({ slaDefinitionId: 201, slaCode: "SLA-01", currentRevisionLabel: "3.0", severityKey: "Critical" });
     expect(mapper.mapSlaTimelineEvent({
       Id: 5,
@@ -71,7 +73,28 @@ describe("ReportDetailSharePointMapper", () => {
 
   it("rejects malformed source values with a public error", () => {
     expect(() => new ReportDetailSharePointMapper().mapDrilldown({ Id: 0 }))
-      .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+      .toThrow(ReportSourceRowValidationError);
+  });
+
+  it("adds safe item and parent identity to a related-row validation error", () => {
+    try {
+      new ReportDetailSharePointMapper().mapSlaDetail({
+        ...sourceRow(),
+        Id: 1001,
+        TicketId: { Id: 953 },
+        SlaStatus: "Unsupported",
+      });
+      throw new Error("EXPECTED_VALIDATION_ERROR");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ReportSourceRowValidationError);
+      expect(error).toMatchObject({
+        listCode: "TSS_TicketSLA",
+        itemId: 1001,
+        ticketId: 953,
+        fieldCode: "SlaStatus",
+        reason: "UNSUPPORTED_CHOICE",
+      });
+    }
   });
 
   it.each([0, -1, 1.5, Number.POSITIVE_INFINITY, Number.NaN])(
@@ -87,7 +110,7 @@ describe("ReportDetailSharePointMapper", () => {
 
       rows.forEach((row) => {
         expect(() => mapper.mapDrilldown(row))
-          .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+          .toThrow(ReportSourceRowValidationError);
       });
     },
   );
@@ -98,11 +121,11 @@ describe("ReportDetailSharePointMapper", () => {
       const mapper = new ReportDetailSharePointMapper();
 
       expect(() => mapper.mapSlaDetail({ ...sourceRow(), Id: invalidId }))
-        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+        .toThrow(ReportSourceRowValidationError);
       expect(() => mapper.mapSlaDetail({ ...sourceRow(), TicketId: { Id: invalidId } }))
-        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+        .toThrow(ReportSourceRowValidationError);
       expect(() => mapper.mapWorklog({ TicketId: { Id: invalidId }, DurationMinutes: 1 }))
-        .toThrow("REPORT_DETAIL_SOURCE_INVALID");
+        .toThrow(ReportSourceRowValidationError);
     },
   );
 

@@ -26,6 +26,14 @@ import ReportQueryService from "./ReportQueryService";
 import type { IReportRepository, IReportSourceData } from "../repositories/interfaces/IReportRepository";
 import type { IReportDetailRepository, IReportSlaRiskDetailRepository } from "../repositories/interfaces/IReportDetailRepository";
 import type { IReportDetailReadService } from "./interfaces/IReportDetailReadService";
+import type {
+  IReportDataQuality,
+  IReportQuarantineEvidence,
+  IReportRowsResult,
+} from "../domain/models/ReportDataQuality";
+import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
+import { logReportSourceQuality } from "./ReportSourceQualityLogger";
+import type { IReportDetailRepositoryResult } from "../repositories/interfaces/IReportDetailRepository";
 
 type ISourceRepository = Pick<IReportRepository, "loadSourceData">;
 
@@ -72,26 +80,35 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       cutoff,
       buildStartedAt,
     );
+    const requestedIds = population.kind === "CustomerProject"
+      ? ids
+      : ids.slice(offset, offset + page.pageSize);
+    const hydration = await this.hydrateDrilldownRows(
+      requestedIds,
+      cutoff,
+      budget,
+      request.signal,
+    );
+    const quality = this.finalizeQuality(source, [hydration.quarantineEvidence]);
+    const validRows = hydration.value
+      .filter((row) => !quality.excludedTicketIds.has(row.ticketId));
     const exactRows = population.kind === "CustomerProject"
-      ? (await this.hydrateDrilldownRows(ids, cutoff, budget, request.signal))
-        .filter((row) => this.matchesCustomerProject(row, population))
+      ? validRows.filter((row) => this.matchesCustomerProject(row, population))
       : undefined;
-    const total = exactRows?.length ?? ids.length;
     const result = exactRows
       ? exactRows.slice(offset, offset + page.pageSize)
-      : await this.hydrateDrilldownRows(
-        ids.slice(offset, offset + page.pageSize),
-        cutoff,
-        budget,
-        request.signal,
-      );
-    const nextOffset = offset + result.length;
+      : validRows;
+    const total = exactRows?.length ?? ids.filter((id) => !quality.excludedTicketIds.has(id)).length;
+    const nextOffset = exactRows
+      ? offset + result.length
+      : Math.min(offset + page.pageSize, ids.length);
     return {
       rows: result,
       totalItems: total,
-      nextLink: nextOffset < total
+      nextLink: nextOffset < (exactRows ? total : ids.length)
         ? this.continuationPolicy.create(key, population, nextOffset)
         : undefined,
+      dataQuality: quality.dataQuality,
     };
   }
 
@@ -122,13 +139,20 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         return status === "At Risk" || status === "Breached";
       })
       .sort((left, right) => left - right);
-    const [ticketRows, slaRows] = await Promise.all([
+    const [ticketResult, slaResult] = await Promise.all([
       this.dataRepository.loadSlaRiskTicketRows(riskIds, budget, request.signal),
       this.dataRepository.loadSlaRows(riskIds, budget, request.signal),
     ]);
+    const quality = this.finalizeQuality(source, [
+      ticketResult.quarantineEvidence,
+      slaResult.quarantineEvidence,
+    ]);
+    const validRiskIds = riskIds.filter((id) => !quality.excludedTicketIds.has(id));
+    const ticketRows = ticketResult.value;
+    const slaRows = slaResult.value;
     const ticketsById = new Map(ticketRows.map((row) => [row.ticketId, row]));
     const slaByTicketId = new Map(slaRows.map((row) => [row.ticketId, row]));
-    const results = riskIds.map((id) => {
+    const results = validRiskIds.map((id) => {
       const ticket = ticketsById.get(id);
       const sla = slaByTicketId.get(id);
       const slaStatus = cutoff.slaStatusByTicketId.get(id);
@@ -150,10 +174,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       nextLink: nextOffset < results.length
         ? this.continuationPolicy.create(key, "SlaRisk", nextOffset)
         : undefined,
+      dataQuality: quality.dataQuality,
     };
   }
 
-  public async loadCustomerProject(request: IReportDetailContext): Promise<readonly IReportCustomerProjectMetrics[]> {
+  public async loadCustomerProject(request: IReportDetailContext): Promise<IReportRowsResult<IReportCustomerProjectMetrics>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const budget = new ReportWorkBudget(undefined, request.signal);
     const source = await this.loadSource(
@@ -165,18 +190,30 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
-    if (ticketIds.length === 0) return [];
-    const [ticketRows, slaRows] = await Promise.all([
+    if (ticketIds.length === 0) {
+      const quality = this.finalizeQuality(source, []);
+      return { rows: [], dataQuality: quality.dataQuality };
+    }
+    const [ticketResult, slaResult] = await Promise.all([
       this.dataRepository.loadTicketRows(ticketIds, budget, request.signal),
       this.dataRepository.loadSlaRows(ticketIds, budget, request.signal),
     ]);
+    const quality = this.finalizeQuality(source, [
+      ticketResult.quarantineEvidence,
+      slaResult.quarantineEvidence,
+    ]);
+    const ticketRows = ticketResult.value;
+    const slaRows = slaResult.value.filter((row) => !quality.excludedTicketIds.has(row.ticketId));
+    const includedTickets = source.tickets.filter((ticket) => !quality.excludedTicketIds.has(ticket.id));
     const ticketRowsById = this.indexUnique(ticketRows, (row) => row.ticketId);
     const slaRowsByTicketId = this.indexUnique(slaRows, (row) => row.ticketId);
-    this.assertExactKeys(ticketRowsById, ticketIds);
-    this.assertSubsetKeys(slaRowsByTicketId, ticketIds);
+    const includedTicketIds = includedTickets.map((ticket) => ticket.id);
+    this.assertExactKeys(ticketRowsById, includedTicketIds);
+    this.assertSubsetKeys(slaRowsByTicketId, includedTicketIds);
 
-    return this.customerSlaPolicy.customerProject({
-      tickets: source.tickets.map((ticket) => {
+    return {
+      rows: this.customerSlaPolicy.customerProject({
+        tickets: includedTickets.map((ticket) => {
         const row = ticketRowsById.get(ticket.id);
         if (!row) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
         return {
@@ -188,17 +225,19 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
           ticketType: ticket.ticketType,
           severityKey: ticket.severityCode,
         };
+        }),
+        ticketSla: slaRows.map((row) => ({
+          ticketId: row.ticketId,
+          status: row.slaStatus,
+          responseTimeMinutes: row.responseMinutesActual,
+          resolutionTimeMinutes: row.resolutionMinutesActual,
+        })),
       }),
-      ticketSla: slaRows.map((row) => ({
-        ticketId: row.ticketId,
-        status: row.slaStatus,
-        responseTimeMinutes: row.responseMinutesActual,
-        resolutionTimeMinutes: row.resolutionMinutesActual,
-      })),
-    });
+      dataQuality: quality.dataQuality,
+    };
   }
 
-  public async loadSlaTimeline(request: IReportDetailContext): Promise<readonly IReportSlaTimelineMetrics[]> {
+  public async loadSlaTimeline(request: IReportDetailContext): Promise<IReportRowsResult<IReportSlaTimelineMetrics>> {
     const normalizedQuery = this.queryService.normalize(request.query);
     const budget = new ReportWorkBudget(undefined, request.signal);
     const source = await this.loadSource(
@@ -210,8 +249,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       request.dataScope,
     );
     const ticketIds = source.tickets.map((ticket) => ticket.id).sort((left, right) => left - right);
-    if (ticketIds.length === 0) return [];
-    const timeline = await this.dataRepository.loadSlaTimelineSource({
+    if (ticketIds.length === 0) {
+      const quality = this.finalizeQuality(source, []);
+      return { rows: [], dataQuality: quality.dataQuality };
+    }
+    const timelineResult = await this.dataRepository.loadSlaTimelineSource({
       ticketIds,
       fromInclusiveUtc: normalizedQuery.dateRange.fromInclusive,
       toExclusiveUtc: normalizedQuery.dateRange.toExclusive,
@@ -220,7 +262,10 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     });
 
 
-    const ticketsById = this.indexUnique(source.tickets, (ticket) => ticket.id);
+    const quality = this.finalizeQuality(source, [timelineResult.quarantineEvidence]);
+    const timeline = timelineResult.value;
+    const includedTickets = source.tickets.filter((ticket) => !quality.excludedTicketIds.has(ticket.id));
+    const ticketsById = this.indexUnique(includedTickets, (ticket) => ticket.id);
     const ticketSlaById = this.indexUnique(timeline.ticketSla, (row) => row.ticketSlaId);
     const ticketSlaByTicketId = this.indexUnique(timeline.ticketSla, (row) => row.ticketId);
     const definitionsById = this.indexUnique(timeline.slaDefinitions, (row) => row.slaDefinitionId);
@@ -277,7 +322,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     });
 
 
-    return result;
+    return { rows: result, dataQuality: quality.dataQuality };
 
   }
 
@@ -315,6 +360,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
       });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
+      if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") throw error;
       // eslint-disable-next-line no-console
       console.error("[TSS_REPORT_DETAIL_READ_ERROR]", error);
       if (error instanceof Error && /REPORT_(TICKET_BUDGET_EXCEEDED|RELATED_BUDGET_EXCEEDED|TIMEOUT)/.test(error.message)) {
@@ -370,10 +416,11 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
     cutoff: ReturnType<ReportStateReconstructor["reconstructCutoffState"]>,
     budget: ReportWorkBudget,
     signal?: AbortSignal,
-  ): Promise<IReportDrilldownRow[]> {
-    const rows = await this.dataRepository.loadTicketRows(ids, budget, signal);
-    const rowById = new Map(rows.map((row) => [row.ticketId, row]));
-    return ids.map((id) => {
+  ): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>> {
+    const result = await this.dataRepository.loadTicketRows(ids, budget, signal);
+    const rowById = new Map(result.value.map((row) => [row.ticketId, row]));
+    const invalidIds = new Set(result.quarantineEvidence.ticketIds);
+    const rows = ids.filter((id) => !invalidIds.has(id)).map((id) => {
       const row = rowById.get(id);
       if (!row) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
       return {
@@ -382,6 +429,23 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
         slaStatus: cutoff.slaStatusByTicketId.get(id),
       };
     }).sort((left, right) => left.ticketId - right.ticketId);
+    return { value: rows, quarantineEvidence: result.quarantineEvidence };
+  }
+
+  private finalizeQuality(
+    source: IReportSourceData,
+    detailEvidence: readonly IReportQuarantineEvidence[],
+  ): { readonly dataQuality: IReportDataQuality; readonly excludedTicketIds: ReadonlySet<number> } {
+    const quality = ReportSourceQualityPolicy.fromCandidateCount(source.dataQuality.candidateTicketCount);
+    quality.merge(source.quarantineEvidence);
+    detailEvidence.forEach((evidence) => quality.merge(evidence));
+    quality.assertWithinThreshold();
+    const dataQuality = quality.snapshot();
+    const evidence = quality.evidence();
+    if (dataQuality.status === "partial") {
+      logReportSourceQuality(dataQuality, evidence, "partial");
+    }
+    return { dataQuality, excludedTicketIds: new Set(evidence.ticketIds) };
   }
 
   private validatePage(page: IReportPageRequest): IReportPageRequest {

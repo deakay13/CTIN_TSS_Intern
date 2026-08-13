@@ -11,6 +11,10 @@ import type {
   IReportSummaryEnvelope,
   IReportSummaryRecord,
 } from "../../domain/models/ReportSummary";
+import type {
+  IReportDataQuality,
+  IReportQuarantineEvidence,
+} from "../../domain/models/ReportDataQuality";
 
 export interface IAcquireReportLeaseRequest {
   readonly cacheKey: string;
@@ -68,6 +72,9 @@ export interface IReportSourceData {
   readonly ticketSla: readonly IReportTicketSlaFact[];
   readonly slaEvents: readonly IReportSlaEventFact[];
   readonly statusActivities: readonly IReportStatusActivityFact[];
+  readonly dataQuality: IReportDataQuality;
+  /** Internal evidence used by detail services. Never serialize or expose to React. */
+  readonly quarantineEvidence: IReportQuarantineEvidence;
 }
 
 export interface IReportRepository {

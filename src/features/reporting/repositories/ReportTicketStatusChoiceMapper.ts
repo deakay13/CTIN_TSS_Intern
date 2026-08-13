@@ -73,7 +73,6 @@ export const mapSharePointTicketStatus = (value: unknown): ReportTicketStatus | 
   if (VALID_DOMAIN_STATUSES.indexOf(raw as ReportTicketStatus) >= 0) {
     return raw as ReportTicketStatus;
   }
-  console.warn(`[TSS_UNKNOWN_TICKET_STATUS] Unknown ticket status '${raw}'.`);
   return undefined;
 };
 

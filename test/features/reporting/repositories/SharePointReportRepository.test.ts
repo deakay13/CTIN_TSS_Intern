@@ -64,6 +64,12 @@ const summaryEnvelope = {
       atRisk: 9,
       breached: 10,
     },
+    dataQuality: {
+      status: "complete" as const,
+      candidateTicketCount: 10,
+      excludedTicketCount: 0,
+      reasonCounts: {},
+    },
   },
 };
 
@@ -211,6 +217,13 @@ describe("SharePointReportRepository", () => {
       ticketSla: [expect.objectContaining({ id: 1, currentStatus: "On Track" })],
       slaEvents: [expect.objectContaining({ id: 3, eventType: "START" })],
       statusActivities: [expect.objectContaining({ id: 4, newStatus: "Assigned" })],
+      dataQuality: {
+        status: "complete",
+        candidateTicketCount: 1,
+        excludedTicketCount: 0,
+        reasonCounts: {},
+      },
+      quarantineEvidence: { ticketIds: [], reasonCounts: {}, listCounts: {} },
     });
 
     expect(getItems).toHaveBeenNthCalledWith(1, "TSS_Tickets", {
@@ -650,7 +663,7 @@ describe("SharePointReportRepository", () => {
     );
   });
 
-  it("rejects duplicate TicketSLA rows for the same Ticket relation", async () => {
+  it("quarantines duplicate TicketSLA rows and applies the quality threshold", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
@@ -668,11 +681,83 @@ describe("SharePointReportRepository", () => {
     );
 
     await expect(repository.loadSourceData(sourceRequest()))
-      .rejects.toThrow("REPORT_TICKET_SLA_DUPLICATE");
-    expect(getItems.mock.calls.map(([listTitle]) => listTitle)).toEqual([
-      "TSS_Tickets",
-      "TSS_TicketSLA",
-    ]);
+      .rejects.toThrow("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    expect(getItems.mock.calls.some(([listTitle]) => listTitle === "TSS_TicketSLA"))
+      .toBe(true);
+  });
+
+  it("returns partial data after excluding one invalid Ticket from 100 candidates", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const tickets = [
+      ...pageRows(1, 99, ticketRow),
+      { ...ticketRow(953), TicketCode: null },
+    ];
+    jest.spyOn(repository, "getItems").mockImplementation(async (listTitle: string, options?: IListQueryOptions) => {
+      if (listTitle === "TSS_Tickets") {
+        const matches = Array.from((options?.filter ?? "").matchAll(/\bId eq (\d+)/g));
+        const requestedIds = new Set(matches.map((match) => Number(match[1])));
+        return { items: requestedIds.size === 0 ? tickets : tickets.filter((row) => requestedIds.has(row.Id)) };
+      }
+      return { items: [] };
+    });
+
+    const result = await repository.loadSourceData(sourceRequest());
+
+    expect(result.tickets).toHaveLength(99);
+    expect(result.tickets.some((ticket) => ticket.id === 953)).toBe(false);
+    expect(result.dataQuality).toEqual({
+      status: "partial",
+      candidateTicketCount: 100,
+      excludedTicketCount: 1,
+      reasonCounts: { REQUIRED_FIELD_MISSING: 1 },
+    });
+    expect(result.quarantineEvidence.ticketIds).toEqual([953]);
+  });
+
+  it("removes the Ticket and every mapped relation when a related row is invalid", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const tickets = pageRows(1, 100, ticketRow);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string, options?: IListQueryOptions) => {
+        if (listTitle === "TSS_Tickets") return { items: tickets };
+        if (listTitle === "TSS_TicketSLA") return { items: [{ ...ticketSlaRow(501), TicketIdId: 100 }] };
+        if (listTitle === "TSS_TicketSLAEvents") {
+          const isFullRead = options?.select?.indexOf("EventType") !== -1;
+          return { items: isFullRead ? [{ ...slaEventRow(601), TicketIdId: 100, TicketSLAIdId: 501 }] : [] };
+        }
+        const isFullRead = options?.select?.indexOf("NewValueJson") !== -1;
+        return {
+          items: isFullRead
+            ? [{ ...activityRow(701), TicketIdId: 100, OccurredAt: "not-a-date" }]
+            : [],
+        };
+      },
+    );
+
+    const result = await repository.loadSourceData(sourceRequest());
+
+    expect(result.tickets.some((ticket) => ticket.id === 100)).toBe(false);
+    expect(result.ticketSla).toEqual([]);
+    expect(result.slaEvents).toEqual([]);
+    expect(result.statusActivities).toEqual([]);
+    expect(result.dataQuality).toMatchObject({ status: "partial", excludedTicketCount: 1 });
+  });
+
+  it("fails closed when an invalid related row has no attributable Ticket", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const tickets = pageRows(1, 100, ticketRow);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string, options?: IListQueryOptions) => {
+        if (listTitle === "TSS_Tickets") return { items: tickets };
+        if (listTitle === "TSS_TicketActivities" && options?.select?.indexOf("NewValueJson") !== -1) {
+          return { items: [{ ...activityRow(701), TicketIdId: undefined, OccurredAt: "not-a-date" }] };
+        }
+        return { items: [] };
+      },
+    );
+
+    await expect(repository.loadSourceData(sourceRequest()))
+      .rejects.toThrow("REPORT_SOURCE_RELATION_UNATTRIBUTED");
   });
 
   it("ignores duplicate TicketSLA rows outside the effective Ticket population", async () => {

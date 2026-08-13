@@ -15,6 +15,10 @@ import type {
 import type { IReportQuery } from "../domain/models/ReportQuery";
 import ReportSummarySerializer from "../services/ReportSummarySerializer";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
+import ReportSourceRowValidationError, {
+  isReportSourceRowValidationError,
+} from "./ReportSourceRowValidationError";
+import type { ReportSourceValidationReason } from "../domain/models/ReportDataQuality";
 
 const SLA_STATUSES: readonly ReportSlaStatus[] = [
   "Not Started",
@@ -49,81 +53,84 @@ const UTC_ISO_INSTANT_PATTERN =
 
 export class ReportSharePointMapper {
   public mapTicket(row: Record<string, unknown>): IReportTicketFact {
-    const severity = this.requiredRecord(
-      row.SeverityId,
-      "TSS_Tickets.SeverityId",
-    );
-    const closedAt = this.optionalIsoDate(
-      row.ClosedAt,
-      "TSS_Tickets.ClosedAt",
-    );
-    const resolvedAt = this.optionalIsoDate(
-      row.ResolvedAt,
-      "TSS_Tickets.ResolvedAt",
-    );
+    const ticketId = this.rawPositiveId(row.Id);
+    return this.withRowIdentity(row, ticketId, () => {
+      const severity = this.requiredRecord(
+        row.SeverityId,
+        "TSS_Tickets.SeverityId",
+      );
+      const closedAt = this.optionalIsoDate(
+        row.ClosedAt,
+        "TSS_Tickets.ClosedAt",
+      );
+      const resolvedAt = this.optionalIsoDate(
+        row.ResolvedAt,
+        "TSS_Tickets.ResolvedAt",
+      );
 
-    const assignee = row.PrimaryAssignee;
-    const primaryAssigneeEmail =
-      assignee === undefined || assignee === null
-        ? undefined
-        : this.requiredString(
-          this.requiredRecord(
-            assignee,
-            "TSS_Tickets.PrimaryAssignee",
-          ).EMail,
-          "TSS_Tickets.PrimaryAssignee.EMail",
-        );
+      const assignee = row.PrimaryAssignee;
+      const primaryAssigneeEmail =
+        assignee === undefined || assignee === null
+          ? undefined
+          : this.requiredString(
+            this.requiredRecord(
+              assignee,
+              "TSS_Tickets.PrimaryAssignee",
+            ).EMail,
+            "TSS_Tickets.PrimaryAssignee.EMail",
+          );
 
-    return {
-      id: this.requiredNumber(row.Id, "TSS_Tickets.Id"),
-      ticketCode: this.requiredString(
-        row.TicketCode,
-        "TSS_Tickets.TicketCode",
-      ),
-      createdAt: this.requiredIsoDate(
-        row.Created,
-        "TSS_Tickets.Created",
-      ),
-      resolvedAt,
-      closedAt,
-      currentStatus: this.requiredTicketStatus(
-        row.Status,
-        "TSS_Tickets.Status",
-      ),
-      customerId: this.requiredLookupId(
-        row,
-        "CustomerId",
-        "TSS_Tickets",
-      ),
-      projectId: this.requiredLookupId(
-        row,
-        "ProjectId",
-        "TSS_Tickets",
-      ),
-      assignedTeamId: this.optionalLookupId(
-        row,
-        "AssignedTeamId",
-        "TSS_Tickets",
-      ),
-      ticketType: this.requiredChoice(
-        row.TicketType,
-        TICKET_TYPES,
-        "TSS_Tickets.TicketType",
-      ),
-      severityCode: this.optionalString(severity.SeverityCode) ?? "UNKNOWN",
-      primaryAssigneeId: this.optionalLookupId(
-        row,
-        "PrimaryAssignee",
-        "TSS_Tickets",
-      ),
-      primaryAssigneeEmail,
-    };
+      return {
+        id: this.requiredNumber(row.Id, "TSS_Tickets.Id"),
+        ticketCode: this.requiredString(
+          row.TicketCode,
+          "TSS_Tickets.TicketCode",
+        ),
+        createdAt: this.requiredIsoDate(
+          row.Created,
+          "TSS_Tickets.Created",
+        ),
+        resolvedAt,
+        closedAt,
+        currentStatus: this.requiredTicketStatus(
+          row.Status,
+          "TSS_Tickets.Status",
+        ),
+        customerId: this.requiredLookupId(
+          row,
+          "CustomerId",
+          "TSS_Tickets",
+        ),
+        projectId: this.requiredLookupId(
+          row,
+          "ProjectId",
+          "TSS_Tickets",
+        ),
+        assignedTeamId: this.optionalLookupId(
+          row,
+          "AssignedTeamId",
+          "TSS_Tickets",
+        ),
+        ticketType: this.requiredChoice(
+          row.TicketType,
+          TICKET_TYPES,
+          "TSS_Tickets.TicketType",
+        ),
+        severityCode: this.optionalString(severity.SeverityCode) ?? "UNKNOWN",
+        primaryAssigneeId: this.optionalLookupId(
+          row,
+          "PrimaryAssignee",
+          "TSS_Tickets",
+        ),
+        primaryAssigneeEmail,
+      };
+    });
   }
 
   public mapTicketSla(
     row: Record<string, unknown>,
   ): IReportTicketSlaFact {
-    return {
+    return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => ({
       id: this.requiredNumber(row.Id, "TSS_TicketSLA.Id"),
       ticketId: this.requiredLookupId(
         row,
@@ -135,69 +142,73 @@ export class ReportSharePointMapper {
         SLA_STATUSES,
         "TSS_TicketSLA.SlaStatus",
       ),
-    };
+    }));
   }
 
   public mapSlaEvent(
     row: Record<string, unknown>,
   ): IReportSlaEventFact {
-    this.requiredLookupId(
-      row,
-      "TicketSLAId",
-      "TSS_TicketSLAEvents",
-    );
-    return {
-      id: this.requiredNumber(row.Id, "TSS_TicketSLAEvents.Id"),
-      ticketId: this.requiredLookupId(
+    return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => {
+      this.requiredLookupId(
         row,
-        "TicketId",
+        "TicketSLAId",
         "TSS_TicketSLAEvents",
-      ),
-      occurredAt: this.requiredIsoDate(
-        row.OccurredAt,
-        "TSS_TicketSLAEvents.OccurredAt",
-      ),
-      eventType: this.requiredChoice(
-        row.EventType,
-        SLA_EVENT_TYPES,
-        "TSS_TicketSLAEvents.EventType",
-      ),
-    };
+      );
+      return {
+        id: this.requiredNumber(row.Id, "TSS_TicketSLAEvents.Id"),
+        ticketId: this.requiredLookupId(
+          row,
+          "TicketId",
+          "TSS_TicketSLAEvents",
+        ),
+        occurredAt: this.requiredIsoDate(
+          row.OccurredAt,
+          "TSS_TicketSLAEvents.OccurredAt",
+        ),
+        eventType: this.requiredChoice(
+          row.EventType,
+          SLA_EVENT_TYPES,
+          "TSS_TicketSLAEvents.EventType",
+        ),
+      };
+    });
   }
 
   public mapStatusActivity(
     row: Record<string, unknown>,
   ): IReportStatusActivityFact {
-    this.requiredChoice(
-      row.ActivityType,
-      ["Status"],
-      "TSS_TicketActivities.ActivityType",
-    );
-    const previous = this.parseStatusJson(
-      row.PreviousValueJson,
-      "PreviousValueJson",
-    );
-    const next = this.parseStatusJson(
-      row.NewValueJson,
-      "NewValueJson",
-    );
-    return {
-      id: this.requiredNumber(
-        row.Id,
-        "TSS_TicketActivities.Id",
-      ),
-      ticketId: this.requiredLookupId(
-        row,
-        "TicketId",
-        "TSS_TicketActivities",
-      ),
-      occurredAt: this.requiredIsoDate(
-        row.OccurredAt,
-        "TSS_TicketActivities.OccurredAt",
-      ),
-      previousStatus: previous,
-      newStatus: next,
-    };
+    return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => {
+      this.requiredChoice(
+        row.ActivityType,
+        ["Status"],
+        "TSS_TicketActivities.ActivityType",
+      );
+      const previous = this.parseStatusJson(
+        row.PreviousValueJson,
+        "PreviousValueJson",
+      );
+      const next = this.parseStatusJson(
+        row.NewValueJson,
+        "NewValueJson",
+      );
+      return {
+        id: this.requiredNumber(
+          row.Id,
+          "TSS_TicketActivities.Id",
+        ),
+        ticketId: this.requiredLookupId(
+          row,
+          "TicketId",
+          "TSS_TicketActivities",
+        ),
+        occurredAt: this.requiredIsoDate(
+          row.OccurredAt,
+          "TSS_TicketActivities.OccurredAt",
+        ),
+        previousStatus: previous,
+        newStatus: next,
+      };
+    });
   }
 
   public mapSummary(
@@ -305,8 +316,8 @@ export class ReportSharePointMapper {
       if (field === "PreviousValueJson") {
         return "New";
       }
-      console.error(`[TSS_PARSE_STATUS_JSON_ERROR] ${context}`, { value, error });
-      throw new Error(`${context} is invalid.`);
+      if (isReportSourceRowValidationError(error)) throw error;
+      throw error;
     }
   }
 
@@ -318,12 +329,12 @@ export class ReportSharePointMapper {
   ): number {
     const expanded = row[field];
     if (this.isRecord(expanded)) {
-      return this.requiredNumber(
+      return this.requiredLookupNumber(
         expanded.Id,
         `${list}.${field}`,
       );
     }
-    return this.requiredNumber(
+    return this.requiredLookupNumber(
       row[`${field}Id`],
       `${list}.${field}`,
     );
@@ -343,24 +354,23 @@ export class ReportSharePointMapper {
       return undefined;
     }
     if (this.isRecord(expanded)) {
-      return this.requiredNumber(expanded.Id, `${list}.${field}`);
+      return this.requiredLookupNumber(expanded.Id, `${list}.${field}`);
     }
     if (expanded !== undefined && expanded !== null) {
-      throw new Error(`${list}.${field} is required.`);
+      this.failField(`${list}.${field}`, "INVALID_LOOKUP", "required");
     }
-    return this.requiredNumber(fallback, `${list}.${field}`);
+    return this.requiredLookupNumber(fallback, `${list}.${field}`);
   }
 
   private requiredIsoDate(value: unknown, field: string): string {
-    if (
-      typeof value !== "string" ||
-      !UTC_ISO_INSTANT_PATTERN.test(value)
-    ) {
-      throw new Error(`${field} is invalid.`);
+    if (value === undefined || value === null || value === "") {
+      this.failField(field, "REQUIRED_FIELD_MISSING", "invalid");
     }
+    if (typeof value !== "string") this.failField(field, "INVALID_FIELD_TYPE", "invalid");
+    if (!UTC_ISO_INSTANT_PATTERN.test(value)) this.failField(field, "INVALID_DATE", "invalid");
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) {
-      throw new Error(`${field} is invalid.`);
+      this.failField(field, "INVALID_DATE", "invalid");
     }
     return date.toISOString();
   }
@@ -375,20 +385,28 @@ export class ReportSharePointMapper {
   }
 
   private requiredNumber(value: unknown, field: string): number {
-    if (
-      typeof value !== "number" ||
-      !Number.isInteger(value) ||
-      value <= 0
-    ) {
-      throw new Error(`${field} is required.`);
+    if (value === undefined || value === null) {
+      this.failField(field, "REQUIRED_FIELD_MISSING", "required");
+    }
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+      this.failField(field, "INVALID_FIELD_TYPE", "required");
+    }
+    return value;
+  }
+
+  private requiredLookupNumber(value: unknown, field: string): number {
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+      this.failField(field, "INVALID_LOOKUP", "required");
     }
     return value;
   }
 
   private requiredString(value: unknown, field: string): string {
-    if (typeof value !== "string" || value.trim().length === 0) {
-      throw new Error(`${field} is required.`);
+    if (value === undefined || value === null || value === "") {
+      this.failField(field, "REQUIRED_FIELD_MISSING", "required");
     }
+    if (typeof value !== "string") this.failField(field, "INVALID_FIELD_TYPE", "required");
+    if (value.trim().length === 0) this.failField(field, "REQUIRED_FIELD_MISSING", "required");
     return value;
   }
 
@@ -403,12 +421,11 @@ export class ReportSharePointMapper {
     choices: readonly T[],
     field: string,
   ): T {
-    if (
-      typeof value !== "string" ||
-      choices.indexOf(value as T) < 0
-    ) {
-      throw new Error(`${field} is invalid.`);
+    if (value === undefined || value === null || value === "") {
+      this.failField(field, "REQUIRED_FIELD_MISSING", "invalid");
     }
+    if (typeof value !== "string") this.failField(field, "INVALID_FIELD_TYPE", "invalid");
+    if (choices.indexOf(value as T) < 0) this.failField(field, "UNSUPPORTED_CHOICE", "invalid");
     return value as T;
   }
 
@@ -418,11 +435,12 @@ export class ReportSharePointMapper {
   ): ReportTicketStatus {
     const status = mapSharePointTicketStatus(value);
     if (!status) {
-      console.error(
-        "[TSS_INVALID_TICKET_STATUS]",
-        JSON.stringify({ field, rawValue: value, valueType: typeof value }, null, 2),
-      );
-      throw new Error(`${field} is invalid.`);
+      const reason = value === undefined || value === null || value === ""
+        ? "REQUIRED_FIELD_MISSING"
+        : typeof value === "string"
+          ? "UNSUPPORTED_CHOICE"
+          : "INVALID_FIELD_TYPE";
+      this.failField(field, reason, "invalid");
     }
     return status;
   }
@@ -432,9 +450,49 @@ export class ReportSharePointMapper {
     field: string,
   ): Record<string, unknown> {
     if (!this.isRecord(value)) {
-      throw new Error(`${field} is required.`);
+      this.failField(field, "INVALID_LOOKUP", "required");
     }
     return value;
+  }
+
+  private withRowIdentity<T>(
+    row: Record<string, unknown>,
+    ticketId: number | undefined,
+    map: () => T,
+  ): T {
+    try {
+      return map();
+    } catch (error) {
+      if (!isReportSourceRowValidationError(error)) throw error;
+      throw error.withIdentity(this.rawPositiveId(row.Id), ticketId);
+    }
+  }
+
+  private rawLookupId(row: Record<string, unknown>, field: string): number | undefined {
+    const expanded = row[field];
+    return this.isRecord(expanded)
+      ? this.rawPositiveId(expanded.Id)
+      : this.rawPositiveId(row[`${field}Id`]);
+  }
+
+  private rawPositiveId(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isInteger(value) && value > 0
+      ? value
+      : undefined;
+  }
+
+  private failField(
+    field: string,
+    reason: ReportSourceValidationReason,
+    summaryFailure: "required" | "invalid",
+  ): never {
+    const separator = field.indexOf(".");
+    const listCode = separator > 0 ? field.slice(0, separator) : "REP";
+    if (listCode === "TSS_ReportSummary") {
+      throw new Error(`${field} is ${summaryFailure}.`);
+    }
+    const fieldCode = separator > 0 ? field.slice(separator + 1) : field;
+    throw new ReportSourceRowValidationError(listCode, fieldCode, reason);
   }
 
   private isRecord(

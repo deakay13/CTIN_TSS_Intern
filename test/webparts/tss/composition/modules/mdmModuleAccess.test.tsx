@@ -1,13 +1,19 @@
 import * as React from "react";
+import { initializeIcons } from "@fluentui/react";
 import { create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 
 import { renderHook } from "../../../../helpers/renderHook";
 
+initializeIcons(undefined, { disableWarnings: true });
+
 const mockUseMdmAccess = jest.fn();
 
 jest.mock("@features/supportCatalog", () => ({
   AssetsPage: () => <div>Trang Thiết bị</div>,
+  MdmPageShell: ({ children }: { children: React.ReactNode }) => (
+    <section data-mdm-shell="true">{children}</section>
+  ),
   SupportCategoriesPage: () => <div>Trang Khách hàng</div>,
   SupportProjectsPage: () => <div>Trang Dự án</div>,
   SharePointSupportCatalogManagement: jest.fn(),
@@ -16,21 +22,17 @@ jest.mock("@features/supportCatalog", () => ({
     MDM_CUSTOMER_VIEW: "mdm.customer.view",
     MDM_PROJECT_VIEW: "mdm.project.view",
     MDM_DEVICE_VIEW: "mdm.device.view",
-    MDM_IMPORT_EXECUTE: "mdm.import.execute",
   },
-}));
-
-jest.mock("@features/supportImport", () => ({
-  SupportImportPage: () => <div>Trang Nhập dữ liệu</div>,
 }));
 
 import {
   MdmRouteGate,
   useMdmPageModule,
 } from "../../../../../src/webparts/tss/composition/modules/mdmModule";
+import { MdmPageShell } from "@features/supportCatalog";
 
 const renderGate = (action = "mdm.project.view") => create(
-  <MemoryRouter>
+  <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
     <MdmRouteGate
       action={action as never}
       resourceCode="MDM_TEST"
@@ -113,9 +115,6 @@ describe("useMdmPageModule route authorization mapping", () => {
       adm: { access: {} },
       mdm: {
         supportCatalog: {},
-        importSchemas: [],
-        importSources: [],
-        supportImportDataSource: {},
       },
       platform: {
         operationsRuntime: {
@@ -135,7 +134,18 @@ describe("useMdmPageModule route authorization mapping", () => {
     expect((pages.supportProjects as React.ReactElement).props.action).toBe("mdm.project.view");
     expect((pages.assets as React.ReactElement).props.action).toBe("mdm.device.view");
     expect((pages.supportCategories as React.ReactElement).props.action).toBe("mdm.customer.view");
-    expect((pages.importReconciliation as React.ReactElement).props.action).toBe("mdm.import.execute");
+    expect(
+      Object.prototype.hasOwnProperty.call(pages, "importReconciliation"),
+    ).toBe(false);
+
+    const gates = [
+      pages.supportCategories,
+      pages.supportProjects,
+      pages.assets,
+    ] as React.ReactElement[];
+    gates.forEach((gate) => {
+      expect((gate.props.children as React.ReactElement).type).toBe(MdmPageShell);
+    });
 
     hook.unmount();
   });

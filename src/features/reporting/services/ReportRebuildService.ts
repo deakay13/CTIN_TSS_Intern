@@ -12,13 +12,14 @@ import ReportCacheRecordInterpreter, {
   type ReportDashboardLoadResult,
 } from "./ReportCacheRecordInterpreter";
 import ReportFilterOptionService from "./ReportFilterOptionService";
-import ReportQueryService from "./ReportQueryService";
+import ReportQueryService, { REPORT_CACHE_KEY_ALGORITHM_VERSION } from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
 import ReportWorkBudget from "../domain/policies/ReportWorkBudget";
 import type { IReportRuntimeAccess } from "./ReportServiceBundle";
 import ReportDataScopeQueryPolicy, {
   type IReportDataScopeQuery,
 } from "../domain/policies/ReportDataScopeQueryPolicy";
+import { logReportSourceQuality } from "./ReportSourceQualityLogger";
 
 export type ReportRebuildProgressStage =
   | "validate-query"
@@ -113,7 +114,7 @@ export class ReportRebuildService {
     const cacheKey = await this.queryService.createCacheKey(
       query,
       undefined,
-      1,
+      REPORT_CACHE_KEY_ALGORITHM_VERSION,
       authorizedScope?.scopeFingerprint || this.runtimeAccess?.snapshot.decisions[action].scope.fingerprint,
     );
     const periodKey = this.createPeriodKey(query.dateRange.toExclusive);
@@ -180,7 +181,11 @@ export class ReportRebuildService {
             source.statusActivities.length,
         },
         metrics,
+        dataQuality: source.dataQuality,
       };
+      if (source.dataQuality.status === "partial") {
+        logReportSourceQuality(source.dataQuality, source.quarantineEvidence, "partial");
+      }
       const envelope: IReportSummaryEnvelope = {
         schemaVersion: 1,
         query,

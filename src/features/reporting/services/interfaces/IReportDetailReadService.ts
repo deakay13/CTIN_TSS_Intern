@@ -11,6 +11,7 @@ import type {
   ReportDrilldownPopulation,
 } from "../../domain/models/ReportDetailModels";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
+import type { IReportRowsResult } from "../../domain/models/ReportDataQuality";
 
 export interface IReportWorkloadContext extends IReportDetailContext {
   readonly groupOptions?: Pick<IReportFilterOptionSnapshot, "teams" | "assignees">;
@@ -26,7 +27,7 @@ export interface IReportDetailReadService {
     readonly asOfUtc: string;
     readonly page: IReportPageRequest;
   }): Promise<IReportPage<IReportSlaRiskRow>>;
-  loadWorkload(request: IReportWorkloadContext): Promise<readonly IReportWorkloadRow[]>;
-  loadCustomerProject(request: IReportDetailContext): Promise<readonly IReportCustomerProjectMetrics[]>;
-  loadSlaTimeline(request: IReportDetailContext): Promise<readonly IReportSlaTimelineMetrics[]>;
+  loadWorkload(request: IReportWorkloadContext): Promise<IReportRowsResult<IReportWorkloadRow>>;
+  loadCustomerProject(request: IReportDetailContext): Promise<IReportRowsResult<IReportCustomerProjectMetrics>>;
+  loadSlaTimeline(request: IReportDetailContext): Promise<IReportRowsResult<IReportSlaTimelineMetrics>>;
 }

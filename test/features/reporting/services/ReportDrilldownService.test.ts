@@ -7,13 +7,16 @@ import type { IReportDetailReadService } from "../../../../src/features/reportin
 import ReportDrilldownService from "../../../../src/features/reporting/services/ReportDrilldownService";
 import ReportFilterOptionService from "../../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
-import { options, query, resolvedFilter, ticket } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query, resolvedFilter, ticket } from "../helpers/reportPhase2Fixtures";
 
-const page = (rows: readonly IReportDrilldownRow[] = [ticket()]): IReportPage<IReportDrilldownRow> => ({ rows });
+const page = (rows: readonly IReportDrilldownRow[] = [ticket()]): IReportPage<IReportDrilldownRow> => ({
+  rows,
+  dataQuality: completeDataQuality(rows.length),
+});
 
 const createRepository = (): jest.Mocked<IReportDetailReadService> => ({
   loadDrilldown: jest.fn().mockResolvedValue(page()),
-  loadSlaRisk: jest.fn().mockResolvedValue({ rows: [] }),
+  loadSlaRisk: jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() }),
   loadWorkload: jest.fn(),
   loadCustomerProject: jest.fn(),
   loadSlaTimeline: jest.fn(),
@@ -76,13 +79,13 @@ describe("ReportDrilldownService", () => {
     const risk: IReportSlaRiskRow = {
       ...ticket(), slaStatus: "At Risk", resolutionDueAt: "2026-07-31T10:00:00.000Z", remainingMinutes: 30,
     };
-    repository.loadSlaRisk.mockResolvedValue({ rows: [risk] });
+    repository.loadSlaRisk.mockResolvedValue({ rows: [risk], dataQuality: completeDataQuality(1) });
 
     await expect(createService(repository).loadSlaRisk(
       query,
       options,
       query.dateRange.toExclusive,
-    )).resolves.toEqual([risk]);
+    )).resolves.toEqual({ rows: [risk], dataQuality: completeDataQuality(1) });
     expect(repository.loadSlaRisk).toHaveBeenCalledWith(expect.objectContaining({
       query, resolvedFilter, asOfUtc: query.dateRange.toExclusive, page: { pageSize: 200 },
     }));
@@ -93,14 +96,14 @@ describe("ReportDrilldownService", () => {
     const first = { ...ticket({ ticketId: 1 }), slaStatus: "At Risk" as const };
     const second = { ...ticket({ ticketId: 2 }), slaStatus: "Breached" as const };
     repository.loadSlaRisk
-      .mockResolvedValueOnce({ rows: [first], nextLink: "opaque" })
-      .mockResolvedValueOnce({ rows: [second] });
+      .mockResolvedValueOnce({ rows: [first], nextLink: "opaque", dataQuality: completeDataQuality(2) })
+      .mockResolvedValueOnce({ rows: [second], dataQuality: completeDataQuality(2) });
 
     await expect(createService(repository).loadSlaRisk(
       query,
       options,
       query.dateRange.toExclusive,
-    )).resolves.toEqual([first, second]);
+    )).resolves.toEqual({ rows: [first, second], dataQuality: completeDataQuality(2) });
     expect(repository.loadSlaRisk).toHaveBeenNthCalledWith(2, expect.objectContaining({
       page: { pageSize: 200, nextLink: "opaque" },
     }));
@@ -109,7 +112,7 @@ describe("ReportDrilldownService", () => {
   it("does not expose partial SLA risk rows when a continuation page fails", async () => {
     const repository = createRepository();
     repository.loadSlaRisk
-      .mockResolvedValueOnce({ rows: [{ ...ticket(), slaStatus: "At Risk" }], nextLink: "opaque" })
+      .mockResolvedValueOnce({ rows: [{ ...ticket(), slaStatus: "At Risk" }], nextLink: "opaque", dataQuality: completeDataQuality(1) })
       .mockRejectedValueOnce(new Error("tenant detail"));
 
     await expect(createService(repository).loadSlaRisk(

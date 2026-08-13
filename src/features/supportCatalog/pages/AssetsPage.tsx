@@ -12,6 +12,15 @@ import type { IAssetRmaCase, IAssetRmaEvent, AssetRmaStatus } from "../../assets
 import { RmaCasePanel } from "../../assets";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { AssetCatalogManager } from "../components/AssetCatalogManager";
+import { MdmContextFilter } from "../ui/MdmContextFilter";
+import { MdmRecordLink } from "../ui/MdmRecordLink";
+import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
+import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
+import { useMdmGuidedCreationIntent } from "../viewmodels/useMdmGuidedCreationIntent";
+import {
+  buildProjectPath,
+  type IMdmListContextFilter,
+} from "../navigation/mdmNavigation";
 
 import type { ISupportAccess } from "@features/supportAccess";
 
@@ -70,12 +79,34 @@ const useResponsiveLayout = () => {
   return { isMobile, isTablet, isDesktop };
 };
 
+interface IAssetNavigationProps {
+  readonly contextFilter: IMdmListContextFilter;
+  readonly hasContext: boolean;
+  readonly onClearContext: () => void;
+  readonly canViewProjects: boolean;
+  readonly canCreateDevices: boolean;
+  readonly guidedIntent?: import("../navigation/mdmGuidedCreation").MdmGuidedCreationIntent;
+  clearGuidedIntent(): void;
+}
+
 const ReadOnlyAssets: React.FC<{
   assets: readonly IAsset[];
   rmaCases?: readonly IAssetRmaCase[];
   rmaEventsByCaseId?: Readonly<Record<number, readonly IAssetRmaEvent[]>>;
   onTransitionRma?(rmaCaseId: number, status: AssetRmaStatus, replacementSerialNumber?: string): Promise<void> | void;
-}> = ({ assets, rmaCases = [], rmaEventsByCaseId = {}, onTransitionRma }) => {
+} & IAssetNavigationProps> = ({
+  assets,
+  rmaCases = [],
+  rmaEventsByCaseId = {},
+  onTransitionRma,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  canViewProjects,
+  canCreateDevices: _canCreateDevices,
+  guidedIntent: _guidedIntent,
+  clearGuidedIntent: _clearGuidedIntent,
+}) => {
   const { isMobile, isTablet } = useResponsiveLayout();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
@@ -99,8 +130,19 @@ const ReadOnlyAssets: React.FC<{
   const replacedCount = assets.filter((a) => a.status === "Replaced" || a.status === "Returned").length;
   const retiredCount = assets.filter((a) => a.status === "Retired").length;
 
+  const contextAssets = React.useMemo(
+    () =>
+      assets.filter(
+        (asset) =>
+          !contextFilter.invalid &&
+          (!contextFilter.projectId ||
+            asset.supportProjectId === contextFilter.projectId),
+      ),
+    [assets, contextFilter.invalid, contextFilter.projectId],
+  );
+
   const filteredAssets = React.useMemo(() => {
-    return assets.filter((asset) => {
+    return contextAssets.filter((asset) => {
       const term = searchTerm.trim();
       const matchSearch =
         !term ||
@@ -127,9 +169,19 @@ const ReadOnlyAssets: React.FC<{
 
       return matchSearch && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [assets, searchTerm, selectedStatus, startDate, endDate]);
+  }, [contextAssets, searchTerm, selectedStatus, startDate, endDate]);
 
-  const pagination = usePagination<IAsset>(filteredAssets, 10);
+  const pagination = usePagination<IAsset>(filteredAssets, 10, [
+    contextFilter.projectId,
+    contextFilter.invalid,
+  ]);
+  const contextProjectCode = contextFilter.projectId
+    ? contextAssets[0]?.projectCode
+    : undefined;
+  const contextMessage = `Đang xem Thiết bị của Dự án ${
+    contextProjectCode ||
+    (contextFilter.projectId ? `#${contextFilter.projectId}` : "")
+  }`;
 
   // Exact column titles & 12 fields mapping matching TSS_Devices
   const columns: Column<IAsset>[] = [
@@ -156,11 +208,21 @@ const ReadOnlyAssets: React.FC<{
       title: "Mã hợp đồng",
       width: "160px",
       sortAccessor: (item) => item.projectCode || String(item.supportProjectId || ""),
-      render: (item) => (
-        <span style={{ fontWeight: 600, color: "#0078d4" }}>
-          {item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "-")}
-        </span>
-      ),
+      render: (item) => {
+        const projectLabel = item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "-");
+        return item.supportProjectId ? (
+          <MdmRecordLink
+            to={
+              canViewProjects
+                ? buildProjectPath(item.supportProjectId)
+                : undefined
+            }
+            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode}`}
+          >
+            {projectLabel}
+          </MdmRecordLink>
+        ) : <span style={{ color: "#a19f9d" }}>-</span>;
+      },
     },
     {
       id: "projectName",
@@ -305,6 +367,14 @@ const ReadOnlyAssets: React.FC<{
           overflow: "hidden",
         }}
       >
+        {hasContext && (
+          <MdmContextFilter
+            message={contextMessage}
+            invalid={contextFilter.invalid}
+            hasMatches={contextAssets.length > 0}
+            onClear={onClearContext}
+          />
+        )}
         <div
           style={{
             display: "flex",
@@ -424,8 +494,16 @@ const ReadOnlyAssets: React.FC<{
         <DataTable
           items={pagination.paginatedItems}
           columns={columns}
-          emptyTitle="Không tìm thấy thiết bị nào"
-          emptyDescription="Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."
+          emptyTitle={
+            hasContext && contextAssets.length === 0
+              ? "Không tìm thấy thiết bị theo liên kết"
+              : "Không tìm thấy thiết bị nào"
+          }
+          emptyDescription={
+            hasContext && contextAssets.length === 0
+              ? "Không có Thiết bị phù hợp trong phạm vi dữ liệu của bạn."
+              : "Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."
+          }
         />
         <PaginationControls
           currentPage={pagination.currentPage}
@@ -465,12 +543,43 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
   onTransitionRma,
   catalog,
   access,
-}) => (
-  <PageLayout title="Thiết bị & Tài sản" description="Danh mục thiết bị và tài sản">
-    {catalog ? (
-      <AssetCatalogManager catalog={catalog} access={access} />
-    ) : (
-      <ReadOnlyAssets assets={assets} rmaCases={rmaCases} rmaEventsByCaseId={rmaEventsByCaseId} onTransitionRma={onTransitionRma} />
-    )}
-  </PageLayout>
-);
+}) => {
+  const query = useMdmContextQuery();
+  const { pendingIntent, clearPendingIntent } = useMdmGuidedCreationIntent();
+  const { canViewProjects, canCreateDevices } = useMdmDestinationAccessVM();
+  React.useEffect(() => {
+    if (!catalog && pendingIntent) clearPendingIntent();
+  }, [catalog, clearPendingIntent, pendingIntent]);
+  const navigationProps: IAssetNavigationProps = {
+    contextFilter: {
+      projectId: query.projectId,
+      invalid: query.invalidProjectId,
+    },
+    hasContext: Boolean(query.projectId) || query.invalidProjectId,
+    onClearContext: () => query.clear("projectId"),
+    canViewProjects,
+    canCreateDevices,
+    guidedIntent: pendingIntent,
+    clearGuidedIntent: clearPendingIntent,
+  };
+
+  return (
+    <PageLayout title="Thiết bị & Tài sản" description="Danh mục thiết bị và tài sản">
+      {catalog ? (
+        <AssetCatalogManager
+          catalog={catalog}
+          access={access}
+          {...navigationProps}
+        />
+      ) : (
+        <ReadOnlyAssets
+          assets={assets}
+          rmaCases={rmaCases}
+          rmaEventsByCaseId={rmaEventsByCaseId}
+          onTransitionRma={onTransitionRma}
+          {...navigationProps}
+        />
+      )}
+    </PageLayout>
+  );
+};

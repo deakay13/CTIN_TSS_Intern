@@ -23,6 +23,9 @@ import type {
 } from "../domain/models/ReportDetailModels";
 import type { IReportDetailRepository, IReportSlaRiskDetailRepository, IReportSlaRiskTicketRow } from "./interfaces/IReportDetailRepository";
 import type { IReportWorkBudgetPort } from "./interfaces/IReportRepository";
+import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
+import { isReportSourceRowValidationError } from "./ReportSourceRowValidationError";
+import type { IReportDetailRepositoryResult } from "./interfaces/IReportDetailRepository";
 
 const TICKET_SELECT = [
   REPORT_DETAIL_TICKET_FIELDS.id,
@@ -114,34 +117,34 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportDrilldownRow[]> {
+  public async loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>> {
     const rows = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
       select: TICKET_SELECT,
       expand: TICKET_EXPAND,
       filter: (pageIds) => this.queryBuilder.ticketIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_TICKET_FIELDS.id, ascending: true }],
     }, signal);
-    return rows.map((row) => this.mapper.mapDrilldown(row));
+    return this.mapResult(ids, rows, (row) => this.mapper.mapDrilldown(row));
   }
 
-  public async loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportSlaRiskTicketRow[]> {
+  public async loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>> {
     const rows = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
       select: SLA_RISK_TICKET_SELECT,
       expand: TICKET_EXPAND,
       filter: (pageIds) => this.queryBuilder.ticketIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_TICKET_FIELDS.id, ascending: true }],
     }, signal);
-    return rows.map((row) => this.mapper.mapSlaRiskTicket(row));
+    return this.mapResult(ids, rows, (row) => this.mapper.mapSlaRiskTicket(row));
   }
 
-  public async loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportTicketSlaDetail[]> {
+  public async loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>> {
     const rows = await this.readRowsByTicketIds(ids, budget, "related", REPORT_DETAIL_LISTS.ticketSla, {
       select: SLA_SELECT,
       expand: [REPORT_DETAIL_SLA_FIELDS.ticket],
       filter: (pageIds) => this.queryBuilder.ticketSlaIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_SLA_FIELDS.ticket, ascending: true }],
     }, signal);
-    return rows.map((row) => this.mapper.mapSlaDetail(row));
+    return this.mapResult(ids, rows, (row) => this.mapper.mapSlaDetail(row));
   }
 
   public async loadWorklogs(request: {
@@ -150,8 +153,8 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<readonly IReportWorklogRecord[]> {
-    const results: IReportWorklogRecord[] = [];
+  }): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>> {
+    const rawRows: Record<string, unknown>[] = [];
     for (const idsPage of this.chunks(request.ticketIds)) {
       const rows = await this.readAllPages(REPORT_DETAIL_LISTS.ticketActivities, {
         select: WORKLOG_SELECT,
@@ -167,9 +170,9 @@ export class SharePointReportDetailRepository extends ListRepository implements 
         ],
         top: REPORT_DETAIL_PAGE_SIZE,
       }, request.budget, "related", request.signal);
-      rows.forEach((row) => results.push(this.mapper.mapWorklog(row)));
+      rawRows.push(...rows);
     }
-    return results;
+    return this.mapResult(request.ticketIds, rawRows, (row) => this.mapper.mapWorklog(row));
   }
 
   public async loadSlaTimelineSource(request: {
@@ -178,9 +181,12 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportSlaTimelineSourceData> {
+  }): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>> {
     if (request.ticketIds.length === 0) {
-      return { events: [], ticketSla: [], slaDefinitions: [], escalations: [] };
+      return {
+        value: { events: [], ticketSla: [], slaDefinitions: [], escalations: [] },
+        quarantineEvidence: { ticketIds: [], reasonCounts: {}, listCounts: {} },
+      };
     }
 
     const ticketSlaRows = await this.readRowsByTicketIds(
@@ -200,7 +206,8 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       },
       request.signal,
     );
-    const ticketSla = ticketSlaRows.map((row) => this.mapper.mapTicketSlaReference(row));
+    const quality = ReportSourceQualityPolicy.fromCandidateCount(new Set(request.ticketIds).size);
+    const ticketSla = this.mapRows(ticketSlaRows, (row) => this.mapper.mapTicketSlaReference(row), quality);
     const definitionIds = Array.from(new Set(ticketSla.map((row) => row.slaDefinitionId)));
     const definitionRows = await this.readRowsByIds(
       definitionIds,
@@ -253,12 +260,90 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       request.signal,
     );
 
+    const slaDefinitions = this.mapDefinitionRows(definitionRows, ticketSla, quality);
+    const events = this.mapRows(eventRows, (row) => this.mapper.mapSlaTimelineEvent(row), quality);
+    const escalations = this.mapRows(escalationRows, (row) => this.mapper.mapEscalation(row), quality);
+    const includedTicketSla = ticketSla.filter((row) => !quality.isQuarantined(row.ticketId));
+    const includedDefinitionIds = new Set(includedTicketSla.map((row) => row.slaDefinitionId));
     return {
-      ticketSla,
-      slaDefinitions: definitionRows.map((row) => this.mapper.mapSlaDefinitionVersion(row)),
-      events: eventRows.map((row) => this.mapper.mapSlaTimelineEvent(row)),
-      escalations: escalationRows.map((row) => this.mapper.mapEscalation(row)),
+      value: {
+        ticketSla: includedTicketSla,
+        slaDefinitions: slaDefinitions.filter((row) => includedDefinitionIds.has(row.slaDefinitionId)),
+        events: events.filter((row) => !quality.isQuarantined(row.ticketId)),
+        escalations: escalations.filter((row) => !quality.isQuarantined(row.ticketId)),
+      },
+      quarantineEvidence: quality.evidence(),
     };
+  }
+
+  private mapResult<T>(
+    candidateIds: readonly number[],
+    rows: readonly Record<string, unknown>[],
+    map: (row: Record<string, unknown>) => T,
+  ): IReportDetailRepositoryResult<readonly T[]> {
+    const quality = ReportSourceQualityPolicy.fromCandidateCount(new Set(candidateIds).size);
+    const value = this.mapRows(rows, map, quality)
+      .filter((row) => !quality.isQuarantined(this.ticketIdOf(row)));
+    return { value, quarantineEvidence: quality.evidence() };
+  }
+
+  private mapRows<T>(
+    rows: readonly Record<string, unknown>[],
+    map: (row: Record<string, unknown>) => T,
+    quality: ReportSourceQualityPolicy,
+  ): T[] {
+    const mapped: T[] = [];
+    rows.forEach((row) => {
+      try {
+        mapped.push(map(row));
+      } catch (error) {
+        if (!isReportSourceRowValidationError(error)) throw error;
+        if (error.ticketId === undefined) throw new Error("REPORT_SOURCE_RELATION_UNATTRIBUTED");
+        quality.quarantine(
+          error.ticketId,
+          error.reason,
+          error.listCode,
+          `${error.listCode}:${error.itemId ?? "unknown"}:${error.fieldCode}:${error.reason}`,
+        );
+      }
+    });
+    return mapped;
+  }
+
+  private mapDefinitionRows(
+    rows: readonly Record<string, unknown>[],
+    ticketSla: readonly IReportSlaTimelineSourceData["ticketSla"][number][],
+    quality: ReportSourceQualityPolicy,
+  ): IReportSlaTimelineSourceData["slaDefinitions"][number][] {
+    const mapped: IReportSlaTimelineSourceData["slaDefinitions"][number][] = [];
+    rows.forEach((row) => {
+      try {
+        mapped.push(this.mapper.mapSlaDefinitionVersion(row));
+      } catch (error) {
+        if (!isReportSourceRowValidationError(error)) throw error;
+        const definitionId = error.itemId;
+        const owners = definitionId === undefined
+          ? []
+          : ticketSla.filter((reference) => reference.slaDefinitionId === definitionId);
+        if (owners.length === 0) throw new Error("REPORT_SOURCE_RELATION_UNATTRIBUTED");
+        owners.forEach((owner) => quality.quarantine(
+          owner.ticketId,
+          error.reason,
+          error.listCode,
+          `${error.listCode}:${definitionId}:${error.fieldCode}:${error.reason}`,
+        ));
+      }
+    });
+    return mapped;
+  }
+
+  private ticketIdOf(value: unknown): number {
+    if (typeof value !== "object" || value === null) throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+    const ticketId = (value as { readonly ticketId?: unknown }).ticketId;
+    if (typeof ticketId !== "number" || !Number.isInteger(ticketId) || ticketId <= 0) {
+      throw new Error("REPORT_DETAIL_SOURCE_INVALID");
+    }
+    return ticketId;
   }
 
   private async readRowsByTicketIds(

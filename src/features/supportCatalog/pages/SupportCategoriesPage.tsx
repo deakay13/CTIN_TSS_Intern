@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import ActionButton from "@core/ui/buttons/ActionButton";
@@ -12,6 +13,15 @@ import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import { MdmContextFilter } from "../ui/MdmContextFilter";
+import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
+import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
+import {
+  buildProjectsByCustomerPath,
+  type IMdmListContextFilter,
+} from "../navigation/mdmNavigation";
+import { buildCreateProjectForCustomerNavigation } from "../navigation/mdmGuidedCreation";
+import { MdmNextStepPrompt } from "../ui/MdmNextStepPrompt";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useCategoryForm, EMPTY_DRAFT } from "../viewmodels/useCategoryForm";
@@ -26,11 +36,34 @@ export interface ISupportCategoriesPageProps {
   access?: ISupportAccess;
 }
 
-const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> = ({ categories }) => {
+interface ICategoryNavigationProps {
+  readonly contextFilter: IMdmListContextFilter;
+  readonly hasContext: boolean;
+  readonly onClearContext: () => void;
+  readonly getProjectsHref?: (
+    category: ISupportCategory,
+  ) => string | undefined;
+  readonly canCreateProjects: boolean;
+}
+
+const ReadOnlyCategories: React.FC<
+  { categories: readonly ISupportCategory[] } & ICategoryNavigationProps
+> = ({
+  categories,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  getProjectsHref,
+  canCreateProjects: _canCreateProjects,
+}) => {
   const isMobile = useIsMobile(768);
   const vm = { records: categories };
-  const listVM = useCategoryList(vm);
-  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
+  const listVM = useCategoryList(vm, contextFilter);
+  const pagination = usePagination<ISupportCategory>(
+    listVM.filteredCategories,
+    10,
+    [contextFilter.customerCode, contextFilter.invalid],
+  );
 
   const totalCount = categories.length;
   const activeCount = categories.filter((c) => c.isActive).length;
@@ -57,8 +90,31 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        {hasContext && (
+          <MdmContextFilter
+            message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
+            invalid={contextFilter.invalid}
+            hasMatches={listVM.contextMatchCount > 0}
+            onClear={onClearContext}
+          />
+        )}
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
+        <CategoryTable
+          categories={pagination.paginatedItems}
+          hasManageRole={false}
+          onEdit={() => {}}
+          getProjectsHref={getProjectsHref}
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy khách hàng theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Khách hàng không tồn tại trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
@@ -73,7 +129,18 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   );
 };
 
-const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
+const ManagedCategories: React.FC<
+  { catalog: ISupportCatalogManagement; access?: ISupportAccess } &
+    ICategoryNavigationProps
+> = ({
+  catalog,
+  access,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  getProjectsHref,
+  canCreateProjects,
+}) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
   const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
@@ -105,6 +172,8 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
   }, [vm.records]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
+  const [nextCustomer, setNextCustomer] = React.useState<ISupportCategory>();
+  const navigate = useNavigate();
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
@@ -128,13 +197,27 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
     }
   };
 
-  const listVM = useCategoryList(vm);
-  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
+  const listVM = useCategoryList(vm, contextFilter);
+  const pagination = usePagination<ISupportCategory>(
+    listVM.filteredCategories,
+    10,
+    [contextFilter.customerCode, contextFilter.invalid],
+  );
   const formVM = useCategoryForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
-    if (saved) addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
+    if (saved) {
+      addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
+      if (!id && saved.isActive && canCreateProjects) setNextCustomer(saved);
+    }
     return saved;
   }, existingCustomerCodes);
+
+  const continueToProject = React.useCallback(() => {
+    if (!nextCustomer) return;
+    const target = buildCreateProjectForCustomerNavigation(nextCustomer.code);
+    setNextCustomer(undefined);
+    if (target) navigate(target.path, { state: target.state });
+  }, [navigate, nextCustomer]);
 
   useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
@@ -166,6 +249,15 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        {nextCustomer && (
+          <MdmNextStepPrompt
+            step={1}
+            recordLabel={`Khách hàng ${nextCustomer.code} đã được tạo.`}
+            actionLabel="Tạo Dự án"
+            onContinue={continueToProject}
+            onDismiss={() => setNextCustomer(undefined)}
+          />
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
           {hasManageRole && (
@@ -175,8 +267,31 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
             </div>
           )}
         </div>
+        {hasContext && (
+          <MdmContextFilter
+            message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
+            invalid={contextFilter.invalid}
+            hasMatches={listVM.contextMatchCount > 0}
+            onClear={onClearContext}
+          />
+        )}
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <CategoryTable
+          categories={pagination.paginatedItems}
+          hasManageRole={hasManageRole}
+          onEdit={formVM.openEditModal}
+          getProjectsHref={getProjectsHref}
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy khách hàng theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Khách hàng không tồn tại trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
@@ -200,7 +315,34 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
   );
 };
 
-export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({ categories, catalog, access }) => {
-  if (catalog) return <ManagedCategories catalog={catalog} access={access} />;
-  return <ReadOnlyCategories categories={categories || []} />;
+export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({
+  categories,
+  catalog,
+  access,
+}) => {
+  const query = useMdmContextQuery();
+  const { canViewProjects, canCreateProjects } = useMdmDestinationAccessVM();
+  const navigationProps: ICategoryNavigationProps = {
+    contextFilter: {
+      customerCode: query.customerCode,
+      invalid: query.invalidCustomerCode,
+    },
+    hasContext: Boolean(query.customerCode) || query.invalidCustomerCode,
+    onClearContext: () => query.clear("customerCode"),
+    getProjectsHref: canViewProjects
+      ? (category) => buildProjectsByCustomerPath(category.code)
+      : undefined,
+    canCreateProjects,
+  };
+
+  if (catalog) {
+    return (
+      <ManagedCategories
+        catalog={catalog}
+        access={access}
+        {...navigationProps}
+      />
+    );
+  }
+  return <ReadOnlyCategories categories={categories || []} {...navigationProps} />;
 };

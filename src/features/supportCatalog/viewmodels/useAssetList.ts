@@ -3,6 +3,7 @@ import { useDebounce } from "@core/hooks";
 import { type IAsset } from "../models/IAsset";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
+import type { IMdmListContextFilter } from "../navigation/mdmNavigation";
 
 export const normalizeSearchText = (str?: string): string => {
   if (!str) return "";
@@ -31,10 +32,10 @@ export const useAssetList = (
   catalog: any,
   vm: any,
   projects: readonly ISupportProject[],
-  categories: readonly ISupportCategory[]
+  categories: readonly ISupportCategory[],
+  context: IMdmListContextFilter = {},
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
-  const [selectedProject, setSelectedProject] = React.useState("");
   const [selectedType, setSelectedType] = React.useState("");
   const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
   const [selectedVendor, setSelectedVendor] = React.useState("");
@@ -65,8 +66,18 @@ export const useAssetList = (
     return map;
   }, [projects]);
 
+  const contextAssets = React.useMemo(
+    () =>
+      vm.records.filter(
+        (asset: IAsset) =>
+          !context.invalid &&
+          (!context.projectId || asset.supportProjectId === context.projectId),
+      ),
+    [vm.records, context.invalid, context.projectId],
+  );
+
   const filteredAssets = React.useMemo(() => {
-    return vm.records.filter((asset: IAsset) => {
+    return contextAssets.filter((asset: IAsset) => {
       const term = debouncedSearchTerm.trim();
       const pName = projectNameMap.get(asset.supportProjectId) || "";
       const pCode = projectMap.get(asset.supportProjectId) || "";
@@ -102,17 +113,19 @@ export const useAssetList = (
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
       return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [vm.records, debouncedSearchTerm, selectedProject, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
+  }, [contextAssets, debouncedSearchTerm, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
     if (!term || term.length < 3) return null;
-    return vm.records.find((a: any) => a.serialNumber.toLowerCase() === term);
-  }, [vm.records, debouncedSearchTerm]);
+    return contextAssets.find(
+      (asset: IAsset) =>
+        !!asset.serialNumber && asset.serialNumber.toLowerCase() === term,
+    );
+  }, [contextAssets, debouncedSearchTerm]);
 
   return {
     searchTerm, setSearchTerm,
-    selectedProject, setSelectedProject,
     selectedType, setSelectedType,
     selectedTechGroup, setSelectedTechGroup,
     selectedVendor, setSelectedVendor,
@@ -122,6 +135,10 @@ export const useAssetList = (
     filteredAssets,
     exactSnLookupAsset,
     projectMap,
-    projectNameMap
+    projectNameMap,
+    contextMatchCount: contextAssets.length,
+    contextProjectCode: context.projectId
+      ? contextAssets[0]?.projectCode || projectMap.get(context.projectId)
+      : undefined,
   };
 };

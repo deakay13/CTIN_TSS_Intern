@@ -25,6 +25,7 @@ import type ReportCustomerProjectService from "../services/ReportCustomerProject
 import type ReportFilterOptionService from "../services/ReportFilterOptionService";
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
 import type ReportWorkloadService from "../services/ReportWorkloadService";
+import type { IReportDataQuality, IReportRowsResult } from "../domain/models/ReportDataQuality";
 
 export interface IReportExportDatasetAdapterServices {
   readonly dashboard: Pick<ReportDashboardService, "load">;
@@ -138,9 +139,14 @@ const dimensionsOrNull = (values: readonly IReportDimensionCount[]): string | nu
 const frozenDataset = (
   columns: readonly IReportExportColumn[],
   rows: readonly MutableExportRow[],
+  dataQuality: IReportDataQuality,
 ): IReportExportDataset => Object.freeze({
   columns: Object.freeze(columns.map((column) => Object.freeze({ ...column }))),
   rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
+  dataQuality: Object.freeze({
+    ...dataQuality,
+    reasonCounts: Object.freeze({ ...dataQuality.reasonCounts }),
+  }),
 });
 
 export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
@@ -246,11 +252,11 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
     return frozenDataset(DASHBOARD_COLUMNS, DASHBOARD_METRICS.map(({ key, label }) => ({
       metric: label,
       value: numberOrNull(result.metrics[key]),
-    })));
+    })), result.dataQuality);
   }
 
-  private workloadDataset(rows: readonly IReportWorkloadRow[]): IReportExportDataset {
-    return frozenDataset(WORKLOAD_COLUMNS, rows.map((row) => ({
+  private workloadDataset(result: IReportRowsResult<IReportWorkloadRow>): IReportExportDataset {
+    return frozenDataset(WORKLOAD_COLUMNS, result.rows.map((row) => ({
       groupKind: stringOrNull(row.groupKind),
       groupKey: stringOrNull(row.groupKey),
       groupLabel: stringOrNull(row.groupLabel),
@@ -262,11 +268,11 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       worklogDurationMinutes: row.worklogDuration?.kind === "minutes"
         ? numberOrNull(row.worklogDuration.value)
         : null,
-    })));
+    })), result.dataQuality);
   }
 
-  private customerDataset(rows: readonly IReportCustomerProjectMetrics[]): IReportExportDataset {
-    return frozenDataset(CUSTOMER_COLUMNS, rows.map((row) => ({
+  private customerDataset(result: IReportRowsResult<IReportCustomerProjectMetrics>): IReportExportDataset {
+    return frozenDataset(CUSTOMER_COLUMNS, result.rows.map((row) => ({
       grain: stringOrNull(row.grain),
       customerCode: stringOrNull(row.customerCode),
       projectCode: stringOrNull(row.projectCode),
@@ -278,11 +284,11 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       resolutionTimeMinutes: numberOrNull(row.resolutionTimeMinutes),
       topTicketTypes: dimensionsOrNull(row.topTicketTypes),
       topRootCauses: dimensionsOrNull(row.topRootCauses),
-    })));
+    })), result.dataQuality);
   }
 
-  private slaDataset(rows: readonly IReportSlaTimelineMetrics[]): IReportExportDataset {
-    return frozenDataset(SLA_COLUMNS, rows.map((row) => ({
+  private slaDataset(result: IReportRowsResult<IReportSlaTimelineMetrics>): IReportExportDataset {
+    return frozenDataset(SLA_COLUMNS, result.rows.map((row) => ({
       day: stringOrNull(row.day),
       severityKey: stringOrNull(row.severityKey),
       slaDefinitionKey: stringOrNull(row.slaDefinitionKey),
@@ -302,7 +308,7 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       escalationEventCount: numberOrNull(row.escalation.eventCount),
       escalationAffectedTicketSlaCount: numberOrNull(row.escalation.affectedTicketSlaCount),
       escalationRate: row.escalation.availability === "available" ? numberOrNull(row.escalation.rate) : null,
-    })));
+    })), result.dataQuality);
   }
 
   private deletePrepared(request: ExportDatasetRequest): void {

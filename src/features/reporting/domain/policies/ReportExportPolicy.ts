@@ -2,6 +2,7 @@ import type {
   IReportExportColumn,
   IReportExportDataset,
 } from "../models/ReportExport";
+import { readReportDataQuality } from "../models/ReportDataQuality";
 
 export class ReportExportPolicy {
   public project(dataset: IReportExportDataset): IReportExportDataset {
@@ -25,6 +26,7 @@ export class ReportExportPolicy {
     return {
       columns,
       rows: dataset.rows.map((row) => this.projectRow(row, columns.map((column) => column.key), keys)),
+      dataQuality: readReportDataQuality(dataset.dataQuality),
     };
   }
 

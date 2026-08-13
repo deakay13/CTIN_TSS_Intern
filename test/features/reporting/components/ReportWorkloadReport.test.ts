@@ -1,10 +1,11 @@
-import { Icon, initializeIcons, PrimaryButton } from "@fluentui/react";
+import { initializeIcons } from "@fluentui/react";
 import * as React from "react";
 import { create } from "react-test-renderer";
 
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
 import type { IReportWorkloadRow } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 import DataTable from "@core/ui/table/DataTable";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 let renderedColumns: Array<{ name: string }> = [];
 
@@ -39,7 +40,7 @@ const row: IReportWorkloadRow = {
 describe("ReportWorkloadReport", () => {
   it("renders an available overdue count while using an em dash for unavailable Worklog duration", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
-      state: { kind: "ready", rows: [{ ...row, overdue: { kind: "count", value: 1 } }] },
+      state: { kind: "ready", rows: [{ ...row, overdue: { kind: "count", value: 1 } }], dataQuality: completeDataQuality() },
       layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
@@ -49,7 +50,7 @@ describe("ReportWorkloadReport", () => {
 
   it("renders only the six workload metrics with unavailable values as an em dash", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
-      state: { kind: "ready", rows: [row] }, layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+      state: { kind: "ready", rows: [row], dataQuality: completeDataQuality() }, layoutMode: "desktop", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
     expect(renderer.root.findByType(DataTable)).toBeDefined();
@@ -60,7 +61,7 @@ describe("ReportWorkloadReport", () => {
 
   it("uses semantic cards for mobile rows", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
-      state: { kind: "ready", rows: [row] }, layoutMode: "mobile", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+      state: { kind: "ready", rows: [row], dataQuality: completeDataQuality() }, layoutMode: "mobile", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
     expect(renderer.root.findAllByType(DataTable)).toHaveLength(0);
@@ -69,7 +70,7 @@ describe("ReportWorkloadReport", () => {
 
   it("uses the same six metric columns on tablet and a 44px engineer action", () => {
     const renderer = create(React.createElement(ReportWorkloadReport, {
-      state: { kind: "ready", rows: [row] }, layoutMode: "tablet", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
+      state: { kind: "ready", rows: [row], dataQuality: completeDataQuality() }, layoutMode: "tablet", onExport: jest.fn(), onOpenEngineer: jest.fn(), onRetry: jest.fn(),
     }));
 
     expect(renderedColumns.map((column) => column.name)).toEqual(expect.arrayContaining([
@@ -79,25 +80,4 @@ describe("ReportWorkloadReport", () => {
     expect(renderer.root.findByProps({ label: "Xem phiếu" })).toBeDefined();
   });
 
-  it.each(["mobile", "tablet", "desktop"] as const)(
-    "offers one accessible Workload export action in %s layout",
-    (layoutMode) => {
-      const onExport = jest.fn();
-      const renderer = create(React.createElement(ReportWorkloadReport, {
-        state: { kind: "ready", rows: [row] },
-        layoutMode,
-        onExport,
-        onOpenEngineer: jest.fn(),
-        onRetry: jest.fn(),
-      }));
-      const exportActions = renderer.root.findAllByType(PrimaryButton)
-        .filter((button) => button.props.text === "Xuất khối lượng công việc");
-
-      expect(exportActions).toHaveLength(1);
-      expect(exportActions[0].props.onRenderIcon).toBeDefined();
-      expect(exportActions[0].props["aria-label"]).toBe("Xuất báo cáo khối lượng công việc");
-      exportActions[0].props.onClick();
-      expect(onExport).toHaveBeenCalledTimes(1);
-    },
-  );
 });

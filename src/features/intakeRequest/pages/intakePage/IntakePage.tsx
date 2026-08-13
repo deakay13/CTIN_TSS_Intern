@@ -27,15 +27,29 @@ import type {
 } from "../../models/IIntakeRequest";
 import { useIntakeVM } from "../../viewmodels/useIntakeVM";
 import { useIntakeAccess } from "../../components/IntakeAccessContext";
+import type { IIntakeEmailReplyRuntime } from
+  "../../contracts/IIntakeEmailReply";
+import { createIntakeEmailReplyContext } from
+  "../../helpers/intakeEmailReplyContext";
 
 import styles from "./IntakePage.module.scss";
 
 export interface IIntakePageProps {
   context?: WebPartContext;
   dataSource?: unknown;
+  emailReplyRuntime?: IIntakeEmailReplyRuntime;
 }
 
-export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
+const unavailableEmailReplyRuntime: IIntakeEmailReplyRuntime = {
+  status: "error",
+  error: "Chức năng phản hồi email chưa được cấu hình.",
+  retry: () => undefined,
+};
+
+export const IntakePage: React.FC<IIntakePageProps> = ({
+  context,
+  emailReplyRuntime = unavailableEmailReplyRuntime,
+}) => {
   const navigate = useNavigate();
   const vm = useIntakeVM({ context });
   const { access } = useIntakeAccess();
@@ -221,17 +235,11 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeEmailReplyModal
         isOpen={vm.isReplyOpen}
         onClose={vm.closeReplyModal}
-        context={context}
-        intakeId={vm.targetReplyItem?.id}
-        ticketId={vm.targetReplyItem?.confirmedTicketId ? Number(vm.targetReplyItem.confirmedTicketId) : undefined}
-        ticketCode={vm.targetReplyItem?.convertedTicketId ? String(vm.targetReplyItem.convertedTicketId) : undefined}
-        customerEmail={vm.targetReplyItem?.senderEmail}
-        customerName={vm.targetReplyItem?.senderName}
-        onSuccess={() => {
-          if (vm.targetReplyItem?.id) {
-            void vm.markAsReplied(vm.targetReplyItem.id);
-          }
-        }}
+        context={vm.targetReplyItem
+          ? createIntakeEmailReplyContext(vm.targetReplyItem)
+          : undefined}
+        runtime={emailReplyRuntime}
+        onSent={() => void vm.refresh()}
       />
 
       <IntakeSubmissionModal
