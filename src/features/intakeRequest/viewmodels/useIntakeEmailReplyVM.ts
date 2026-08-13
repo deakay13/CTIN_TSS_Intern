@@ -1,0 +1,275 @@
+import * as React from "react";
+
+import type {
+  IIntakeEmailReplyContext,
+  IIntakeEmailReplyRuntime,
+  IIntakeEmailTemplateChoice,
+} from "../contracts/IIntakeEmailReply";
+
+export interface IUseIntakeEmailReplyVMOptions {
+  readonly isOpen: boolean;
+  readonly context?: IIntakeEmailReplyContext;
+  readonly runtime: IIntakeEmailReplyRuntime;
+  readonly onSent?: () => void;
+}
+
+export interface IIntakeEmailReplyFieldErrors {
+  readonly selectedTemplateKey?: string;
+  readonly recipientEmail?: string;
+  readonly subject?: string;
+  readonly body?: string;
+}
+
+const isValidRecipientList = (value: string): boolean => {
+  const addresses = value
+    .split(/[,;]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return addresses.length > 0 && addresses.every((address) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address));
+};
+
+const getErrorMessage = (error: unknown, fallback: string): string =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+export const useIntakeEmailReplyVM = ({
+  isOpen,
+  context,
+  runtime,
+  onSent,
+}: IUseIntakeEmailReplyVMOptions) => {
+  const [choices, setChoices] = React.useState<readonly IIntakeEmailTemplateChoice[]>([]);
+  const [selectedTemplateKey, setSelectedTemplateKey] = React.useState<string>();
+  const [recipientEmail, setRecipientEmailState] = React.useState("");
+  const [recipientName, setRecipientName] = React.useState("");
+  const [subject, setSubjectState] = React.useState("");
+  const [body, setBodyState] = React.useState("");
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [isSending, setIsSending] = React.useState(false);
+  const [isSendLocked, setIsSendLocked] = React.useState(false);
+  const [error, setError] = React.useState<string>();
+  const [warning, setWarning] = React.useState<string>();
+  const [success, setSuccess] = React.useState<string>();
+  const [canRetry, setCanRetry] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<IIntakeEmailReplyFieldErrors>({});
+  const [loadAttempt, setLoadAttempt] = React.useState(0);
+
+  const contextKey = context ? JSON.stringify(context) : "";
+
+  React.useEffect(() => {
+    setChoices([]);
+    setSelectedTemplateKey(undefined);
+    setRecipientEmailState(context?.recipientEmail || "");
+    setRecipientName(context?.recipientName || "");
+    setSubjectState("");
+    setBodyState("");
+    setIsSending(false);
+    setIsSendLocked(false);
+    setError(undefined);
+    setWarning(undefined);
+    setSuccess(undefined);
+    setCanRetry(false);
+    setFieldErrors({});
+
+    if (!isOpen) {
+      setIsLoading(false);
+      return undefined;
+    }
+    if (!context) {
+      setIsLoading(false);
+      setError("Không có dữ liệu yêu cầu để chuẩn bị email phản hồi.");
+      return undefined;
+    }
+    if (runtime.status === "loading") {
+      setIsLoading(true);
+      return undefined;
+    }
+    if (runtime.status === "error") {
+      setIsLoading(false);
+      setError(runtime.error || "Không thể kết nối chức năng mẫu email FRM.");
+      setCanRetry(true);
+      return undefined;
+    }
+    if (!runtime.service) {
+      setIsLoading(false);
+      setError("Chức năng phản hồi email chưa sẵn sàng.");
+      return undefined;
+    }
+
+    let disposed = false;
+    const controller = new AbortController();
+    setIsLoading(true);
+    void runtime.service.prepare(context, controller.signal)
+      .then((result) => {
+        if (disposed) return;
+        setChoices(result.choices);
+        setWarning(result.warning);
+        if (!result.choices.length) {
+          setError("Không có mẫu email đã phát hành phù hợp.");
+          setCanRetry(true);
+          return;
+        }
+        if (!result.recommendedKey) return;
+        const recommended = result.choices.find((choice) =>
+          choice.key === result.recommendedKey);
+        if (!recommended) {
+          setError("Không thể xác định mẫu email được khuyến nghị.");
+          setCanRetry(true);
+          return;
+        }
+        setSelectedTemplateKey(recommended.key);
+        setSubjectState(recommended.subject);
+        setBodyState(recommended.body);
+      })
+      .catch((reason) => {
+        if (disposed || controller.signal.aborted) return;
+        setError(getErrorMessage(reason, "Không thể tải mẫu email phù hợp."));
+        setCanRetry(true);
+      })
+      .finally(() => {
+        if (!disposed) setIsLoading(false);
+      });
+
+    return () => {
+      disposed = true;
+      controller.abort();
+    };
+  }, [contextKey, isOpen, loadAttempt, runtime.error, runtime.service, runtime.status]);
+
+  const selectTemplate = React.useCallback((key: string) => {
+    const selected = choices.find((choice) => choice.key === key);
+    setSelectedTemplateKey(selected?.key);
+    setSubjectState(selected?.subject || "");
+    setBodyState(selected?.body || "");
+    setWarning(undefined);
+    setError(undefined);
+    setCanRetry(false);
+    setFieldErrors((current) => ({
+      ...current,
+      selectedTemplateKey: undefined,
+      subject: undefined,
+      body: undefined,
+    }));
+  }, [choices]);
+
+  const setRecipientEmail = React.useCallback((value: string) => {
+    setRecipientEmailState(value);
+    setFieldErrors((current) => ({ ...current, recipientEmail: undefined }));
+  }, []);
+
+  const setSubject = React.useCallback((value: string) => {
+    setSubjectState(value);
+    setFieldErrors((current) => ({ ...current, subject: undefined }));
+  }, []);
+
+  const setBody = React.useCallback((value: string) => {
+    setBodyState(value);
+    setFieldErrors((current) => ({ ...current, body: undefined }));
+  }, []);
+
+  const validate = React.useCallback((): boolean => {
+    const nextErrors: IIntakeEmailReplyFieldErrors = {
+      selectedTemplateKey: !selectedTemplateKey ? "Vui lòng chọn mẫu email." : undefined,
+      recipientEmail: !isValidRecipientList(recipientEmail) ? "Địa chỉ email người nhận không hợp lệ." : undefined,
+      subject: !subject.trim() ? "Vui lòng nhập tiêu đề email." : undefined,
+      body: !body.trim() ? "Vui lòng nhập nội dung email." : undefined,
+    };
+
+    setFieldErrors(nextErrors);
+    if (
+      nextErrors.selectedTemplateKey ||
+      nextErrors.recipientEmail ||
+      nextErrors.subject ||
+      nextErrors.body
+    ) {
+      setError("Vui lòng kiểm tra các trường thông tin email.");
+      return false;
+    }
+    return true;
+  }, [body, recipientEmail, selectedTemplateKey, subject]);
+
+  const send = React.useCallback(async (): Promise<void> => {
+    if (isSending || isSendLocked || !context || !runtime.service || !validate()) return;
+    setIsSending(true);
+    setError(undefined);
+    setCanRetry(false);
+    setSuccess(undefined);
+    try {
+      const result = await runtime.service.send({
+        context,
+        selectedTemplateKey: selectedTemplateKey!,
+        recipientEmail,
+        recipientName,
+        subject,
+        body,
+      });
+      setIsSendLocked(true);
+      setSuccess("Email phản hồi đã được gửi thành công.");
+      setWarning(result.status === "sent_with_tracking_error"
+        ? result.warning
+        : undefined);
+      if (result.status === "sent") onSent?.();
+    } catch (reason) {
+      setError(getErrorMessage(reason, "Không thể gửi email phản hồi."));
+    } finally {
+      setIsSending(false);
+    }
+  }, [
+    body,
+    context,
+    isSendLocked,
+    isSending,
+    onSent,
+    recipientEmail,
+    recipientName,
+    runtime.service,
+    selectedTemplateKey,
+    subject,
+    validate,
+  ]);
+
+  const retry = React.useCallback(() => {
+    if (runtime.status === "error") {
+      runtime.retry();
+      return;
+    }
+    setCanRetry(false);
+    setLoadAttempt((current) => current + 1);
+  }, [runtime]);
+
+  const canSend = Boolean(
+    runtime.status === "ready"
+    && runtime.service
+    && selectedTemplateKey
+    && recipientEmail.trim()
+    && subject.trim()
+    && body.trim()
+    && !isLoading
+    && !isSending
+    && !isSendLocked,
+  );
+
+  return {
+    choices,
+    selectedTemplateKey,
+    recipientEmail,
+    recipientName,
+    subject,
+    body,
+    isLoading,
+    isSending,
+    isSendLocked,
+    canSend,
+    error,
+    warning,
+    success,
+    canRetry,
+    fieldErrors,
+    setRecipientEmail,
+    setSubject,
+    setBody,
+    selectTemplate,
+    retry,
+    send,
+  };
+};

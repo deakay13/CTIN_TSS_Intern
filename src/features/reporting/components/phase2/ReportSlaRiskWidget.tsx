@@ -20,6 +20,7 @@ import styles from "./ReportPhase2.module.scss";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
+import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 export interface IReportSlaRiskWidgetProps {
   readonly state: IReportSlaRiskState;
@@ -173,6 +174,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
 
   return (
     <div data-layout={layoutMode === "mobile" ? "phase2-mobile" : "phase2-desktop"}>
+      <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
       <div aria-label="Tóm tắt nguy cơ vi phạm SLA" className={styles.slaRiskSummary} role="group">
         <div aria-label={`Đã vi phạm SLA: ${summary.breached}`} className={`${styles.slaRiskSummaryCard} ${styles.slaRiskSummaryBreached}`} data-sla-risk-summary="breached" data-summary-count={summary.breached}>
           <span className={styles.slaRiskSummaryValue}>{summary.breached}</span>

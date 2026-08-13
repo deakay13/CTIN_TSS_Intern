@@ -36,8 +36,10 @@ export interface IIntakeRequest {
   suggestedDeviceRawId?: number; // Numeric ID for mapping
   suggestedCustomerId?: number | string; // SuggestedCustomerId (Lookup, Indexed)
   suggestedCustomerRawId?: number; // Numeric ID for mapping
+  suggestedCustomerCode?: string; // Verified CustomerCode from expanded lookup
   suggestedProjectId?: number | string; // SuggestedProjectId (Lookup, Indexed)
   suggestedProjectRawId?: number; // Numeric ID for mapping
+  suggestedProjectCode?: string; // Verified ProjectCode from expanded lookup
   ticketType?: string; // TicketType (Choice, Indexed)
   sourceReferenceUrl?: string; // Link đến bài viết/chat
   contentHash?: string; // ContentHash (Text, Indexed)

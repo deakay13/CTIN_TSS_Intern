@@ -10,15 +10,14 @@ describe("TSS routes", () => {
 
     expect(routeKeys).toEqual([
       "dashboard",
+      "intakeRequest",
       "tickets",
       "ticketIntake",
-      "onCall",
+      "supportCategories",
       "supportProjects",
       "assets",
-      "supportCategories",
       "slaPolicies",
       "admHub",
-      "importReconciliation",
     ]);
     expect(routeKeys).toContain("ticketIntake");
     expect(routeKeys).toContain("admHub");
@@ -40,9 +39,9 @@ describe("TSS routes", () => {
         module.routes.map((route) => route.key),
       ]),
     ).toEqual([
-      ["platform", ["dashboard", "tickets", "ticketDetail", "ticketIntake", "onCall"]],
+      ["platform", ["dashboard", "intakeRequest", "tickets", "ticketDetail", "ticketIntake", "onCall"]],
       ["adm", ["admHub"]],
-      ["mdm", ["supportProjects", "assets", "supportCategories", "importReconciliation"]],
+      ["mdm", ["supportProjects", "assets", "supportCategories"]],
       ["sla", ["slaPolicies"]],
       ["frm", []],
     ]);

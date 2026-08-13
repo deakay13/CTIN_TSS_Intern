@@ -3,18 +3,38 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
+import { MdmRecordLink } from "../../ui/MdmRecordLink";
 
 export interface IProjectTableProps {
   projects: readonly ISupportProject[];
   hasManageRole: boolean;
   onEdit: (project: ISupportProject) => void;
+  getAssetsHref?: (project: ISupportProject) => string | undefined;
+  getCustomerHref?: (project: ISupportProject) => string | undefined;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
-export const ProjectTable: React.FC<IProjectTableProps> = ({ projects, hasManageRole, onEdit }) => {
+export const ProjectTable: React.FC<IProjectTableProps> = ({
+  projects,
+  hasManageRole,
+  onEdit,
+  getAssetsHref,
+  getCustomerHref,
+  emptyTitle,
+  emptyDescription,
+}) => {
   const columns: Column<ISupportProject>[] = [
     {
       id: "code", title: "Mã Dự án", width: "140px", sortAccessor: (item) => item.code,
-      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.code}</span>,
+      render: (item) => (
+        <MdmRecordLink
+          to={getAssetsHref?.(item)}
+          ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}
+        >
+          {item.code}
+        </MdmRecordLink>
+      ),
     },
     {
       id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
@@ -22,7 +42,14 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({ projects, hasManage
     },
     {
       id: "customerName", title: "Khách hàng", width: "180px", sortAccessor: (item) => item.customerName,
-      render: (item) => item.customerName,
+      render: (item) => (
+        <MdmRecordLink
+          to={getCustomerHref?.(item)}
+          ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}
+        >
+          {item.customerName}
+        </MdmRecordLink>
+      ),
     },
     {
       id: "owningRegion", title: "Khu vực", width: "140px", sortAccessor: (item) => item.owningRegion,
@@ -82,8 +109,11 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({ projects, hasManage
     <DataTable
       items={projects as ISupportProject[]}
       columns={columns}
-      emptyTitle="Không tìm thấy dự án nào"
-      emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+      emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
+      emptyDescription={
+        emptyDescription ||
+        "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+      }
     />
   );
 };

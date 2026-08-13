@@ -5,7 +5,7 @@ import ReportQueryService from "../../../../src/features/reporting/services/Repo
 import type ReportWorkloadService from "../../../../src/features/reporting/services/ReportWorkloadService";
 import { useReportWorkloadVM } from "../../../../src/features/reporting/viewmodels/useReportWorkloadVM";
 import { renderHook } from "../../../helpers/renderHook";
-import { options } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options } from "../helpers/reportPhase2Fixtures";
 
 class TestAbortSignal {
   public aborted = false;
@@ -30,19 +30,26 @@ const row: IReportWorkloadRow = {
 
 describe("useReportWorkloadVM", () => {
   it("loads independently and opens an engineer drill-down with the unchanged query", async () => {
-    const service: jest.Mocked<Pick<ReportWorkloadService, "load">> = { load: jest.fn().mockResolvedValue([row]) };
+    const dataQuality = completeDataQuality(1);
+    const service: jest.Mocked<Pick<ReportWorkloadService, "load">> = {
+      load: jest.fn().mockResolvedValue({ rows: [row], dataQuality }),
+    };
     const onOpenEngineer = jest.fn();
     const hook = await renderHook(useReportWorkloadVM, { service, query, options, onOpenEngineer });
 
     await act(async () => { await hook.getResult().load(); });
     hook.getResult().openEngineer(row);
 
-    expect(hook.getResult().state).toEqual({ kind: "ready", rows: [row] });
-    expect(onOpenEngineer).toHaveBeenCalledWith(query, { kind: "WorkloadEngineer", assigneeEmail: "engineer@ctin.vn" });
+    expect(hook.getResult().state).toEqual({ kind: "ready", rows: [row], dataQuality });
+    expect(onOpenEngineer).toHaveBeenCalledWith(query, {
+      kind: "WorkloadEngineer",
+      assigneeEmail: "engineer@ctin.vn",
+      assigneeName: "Nguyễn Văn A",
+    });
   });
 
   it("aborts and ignores a stale generation when the applied query changes", async () => {
-    let completeFirst!: (value: readonly IReportWorkloadRow[]) => void;
+    let completeFirst!: (value: { rows: readonly IReportWorkloadRow[]; dataQuality: ReturnType<typeof completeDataQuality> }) => void;
     const signals: AbortSignal[] = [];
     let callCount = 0;
     const service: jest.Mocked<Pick<ReportWorkloadService, "load">> = {
@@ -58,7 +65,7 @@ describe("useReportWorkloadVM", () => {
 
     await act(async () => { await hook.rerender({ service, query: changedQuery, options, onOpenEngineer: jest.fn() }); });
     expect(signals[0].aborted).toBe(true);
-    await act(async () => { completeFirst([row]); });
+    await act(async () => { completeFirst({ rows: [row], dataQuality: completeDataQuality(1) }); });
     expect(hook.getResult().state.kind).toBe("loading");
     hook.unmount();
   });
@@ -67,7 +74,7 @@ describe("useReportWorkloadVM", () => {
     let unmountSignal: AbortSignal | undefined;
     const service: jest.Mocked<Pick<ReportWorkloadService, "load">> = {
       load: jest.fn()
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce({ rows: [], dataQuality: completeDataQuality() })
         .mockRejectedValueOnce(new Error("tenant secret"))
         .mockImplementationOnce((_query, _options, signal) => {
           unmountSignal = signal;

@@ -2,16 +2,17 @@ import type { IReportDetailReadService } from "../../../../src/features/reportin
 import ReportFilterOptionService from "../../../../src/features/reporting/services/ReportFilterOptionService";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 import ReportWorkloadService from "../../../../src/features/reporting/services/ReportWorkloadService";
-import { options, query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
 
 const rows = [{
   groupKind: "Engineer" as const, groupKey: "engineer@ctin.vn", groupLabel: "Nguyễn Văn A",
   assigned: 1, inProgress: 1, waiting: 0, overdue: { kind: "unavailable" as const },
   closed: 0, worklogDuration: { kind: "minutes" as const, value: 30 },
 }];
+const result = { rows, dataQuality: completeDataQuality(1) };
 
 const createRepository = (): jest.Mocked<IReportDetailReadService> => ({
-  loadDrilldown: jest.fn(), loadSlaRisk: jest.fn(), loadWorkload: jest.fn().mockResolvedValue(rows),
+  loadDrilldown: jest.fn(), loadSlaRisk: jest.fn(), loadWorkload: jest.fn().mockResolvedValue(result),
   loadCustomerProject: jest.fn(), loadSlaTimeline: jest.fn(),
 });
 
@@ -27,7 +28,7 @@ describe("ReportWorkloadService", () => {
     await expect(service.load({
       ...query,
       filter: { ...query.filter, assigneeEmails: [" ENGINEER@CTIN.VN "] },
-    }, options)).resolves.toEqual(rows);
+    }, options)).resolves.toEqual(result);
     expect(repository.loadWorkload).toHaveBeenCalledWith(expect.objectContaining({
       query: expect.objectContaining({ filter: expect.objectContaining({ assigneeEmails: ["engineer@ctin.vn"] }) }),
       resolvedFilter: { ...resolvedFilter, assigneeIds: [41] },
@@ -42,6 +43,10 @@ describe("ReportWorkloadService", () => {
 
     repository.loadWorkload.mockRejectedValueOnce(new Error("REPORT_SLA_HISTORY_MISSING"));
     await expect(service.load(query, options)).rejects.toThrow("REPORT_WORKLOAD_QUERY_FAILED");
+
+    const threshold = new Error("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    repository.loadWorkload.mockRejectedValueOnce(threshold);
+    await expect(service.load(query, options)).rejects.toBe(threshold);
   });
 
   it("maps query normalization and option-resolution failures to the same safe error", async () => {

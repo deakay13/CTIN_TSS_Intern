@@ -4,7 +4,10 @@ import type { IReportRepository } from "../repositories/interfaces/IReportReposi
 import ReportCacheRecordInterpreter, {
   type ReportDashboardLoadResult,
 } from "./ReportCacheRecordInterpreter";
-import ReportQueryService, { type IReportHashProvider } from "./ReportQueryService";
+import ReportQueryService, {
+  REPORT_CACHE_KEY_ALGORITHM_VERSION,
+  type IReportHashProvider,
+} from "./ReportQueryService";
 import ReportSummarySerializer from "./ReportSummarySerializer";
 import type { IReportRuntimeAccess } from "./ReportServiceBundle";
 
@@ -32,7 +35,7 @@ export class ReportDashboardService {
     const cacheKey = await this.queryService.createCacheKey(
       normalizedQuery,
       this.hashProvider,
-      1,
+      REPORT_CACHE_KEY_ALGORITHM_VERSION,
       this.runtimeAccess?.snapshot.decisions[action].scope.fingerprint,
     );
 

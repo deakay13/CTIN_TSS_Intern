@@ -4,18 +4,36 @@ import EditButton from "@core/ui/buttons/EditButton";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { formatRegionDisplay } from "@features/supportCore";
+import { MdmRecordLink } from "../../ui/MdmRecordLink";
 
 export interface ICategoryTableProps {
   categories: readonly ISupportCategory[];
   hasManageRole: boolean;
   onEdit: (category: ISupportCategory) => void;
+  getProjectsHref?: (category: ISupportCategory) => string | undefined;
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
-export const CategoryTable: React.FC<ICategoryTableProps> = ({ categories, hasManageRole, onEdit }) => {
+export const CategoryTable: React.FC<ICategoryTableProps> = ({
+  categories,
+  hasManageRole,
+  onEdit,
+  getProjectsHref,
+  emptyTitle,
+  emptyDescription,
+}) => {
   const columns: Column<ISupportCategory>[] = [
     {
       id: "code", title: "Mã Khách hàng", width: "150px", sortAccessor: (item) => item.code,
-      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.code}</span>,
+      render: (item) => (
+        <MdmRecordLink
+          to={getProjectsHref?.(item)}
+          ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}
+        >
+          {item.code}
+        </MdmRecordLink>
+      ),
     },
     {
       id: "name", title: "Tên Khách hàng", width: "220px", sortAccessor: (item) => item.name,
@@ -62,8 +80,11 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({ categories, hasMa
     <DataTable
       items={categories as ISupportCategory[]}
       columns={columns}
-      emptyTitle="Không tìm thấy khách hàng nào"
-      emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+      emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
+      emptyDescription={
+        emptyDescription ||
+        "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+      }
     />
   );
 };

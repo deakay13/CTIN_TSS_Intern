@@ -26,6 +26,19 @@ const readyEnvelope = {
   },
 };
 
+const normalizedReadyEnvelope = {
+  ...readyEnvelope,
+  result: {
+    ...readyEnvelope.result,
+    dataQuality: {
+      status: "notEvaluated" as const,
+      candidateTicketCount: 0,
+      excludedTicketCount: 0,
+      reasonCounts: {},
+    },
+  },
+};
+
 describe("ReportSummarySerializer", () => {
   it("parses a valid Ready envelope", () => {
     const result = new ReportSummarySerializer().deserialize(JSON.stringify(readyEnvelope), {
@@ -33,7 +46,7 @@ describe("ReportSummarySerializer", () => {
       buildStatus: "Ready",
     });
 
-    expect(result).toEqual({ ok: true, value: readyEnvelope });
+    expect(result).toEqual({ ok: true, value: normalizedReadyEnvelope });
   });
 
   it("accepts a calculating seed envelope with no result", () => {
@@ -68,7 +81,45 @@ describe("ReportSummarySerializer", () => {
       buildStatus,
     });
 
-    expect(result).toEqual({ ok: true, value: readyEnvelope });
+    expect(result).toEqual({ ok: true, value: normalizedReadyEnvelope });
+  });
+
+  it("round-trips evaluated partial quality without repository-only evidence", () => {
+    const envelope = {
+      ...readyEnvelope,
+      result: {
+        ...readyEnvelope.result,
+        dataQuality: {
+          status: "partial",
+          candidateTicketCount: 100,
+          excludedTicketCount: 1,
+          reasonCounts: { INVALID_DATE: 1 },
+        },
+      },
+    };
+
+    const serializer = new ReportSummarySerializer();
+    const serialized = JSON.stringify(envelope);
+    expect(serialized).not.toContain("ticketIds");
+    expect(serialized).not.toContain("sampleTicketIds");
+    expect(serialized).not.toContain("listCounts");
+    expect(serializer.deserialize(serialized, { expectedQuery: query, buildStatus: "Ready" }))
+      .toEqual({ ok: true, value: envelope });
+  });
+
+  it.each([
+    { status: "partial", candidateTicketCount: 100, excludedTicketCount: 0, reasonCounts: {} },
+    { status: "complete", candidateTicketCount: 100, excludedTicketCount: 1, reasonCounts: { INVALID_DATE: 1 } },
+    { status: "partial", candidateTicketCount: 100, excludedTicketCount: 1, reasonCounts: { UNKNOWN: 1 } },
+  ])("rejects malformed quality metadata", (dataQuality) => {
+    const serialized = JSON.stringify({
+      ...readyEnvelope,
+      result: { ...readyEnvelope.result, dataQuality },
+    });
+    expect(new ReportSummarySerializer().deserialize(serialized, {
+      expectedQuery: query,
+      buildStatus: "Ready",
+    })).toMatchObject({ ok: false, code: "CACHE_INVALID" });
   });
 
   it("returns CACHE_INVALID for an impossible generatedAt instant", () => {

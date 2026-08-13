@@ -174,8 +174,14 @@ export class IntakeODataMapper {
         status: this.normalizeStatus(item.Status),
         suggestedCustomerId: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId ? `${(item.SuggestedCustomerId as any).CustomerCode || ""}${(item.SuggestedCustomerId as any).CustomerName ? ` - ${(item.SuggestedCustomerId as any).CustomerName}` : ""}`.trim() || (item.SuggestedCustomerId as any).Title : (parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId)),
         suggestedCustomerRawId: parseIdVal(item.SuggestedCustomerIdId) as number | undefined,
+        suggestedCustomerCode: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId
+          ? String((item.SuggestedCustomerId as Record<string, unknown>).CustomerCode || "").trim() || undefined
+          : undefined,
         suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId)),
         suggestedProjectRawId: parseIdVal(item.SuggestedProjectIdId) as number | undefined,
+        suggestedProjectCode: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId
+          ? String((item.SuggestedProjectId as Record<string, unknown>).ProjectCode || "").trim() || undefined
+          : undefined,
         suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId)),
         suggestedDeviceRawId: parseIdVal(item.SuggestedDeviceIdId) as number | undefined,
         suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).SerialNumberNormalized || ""}`.trim() || String((item.SuggestedSerial as any).Id || "") : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined),

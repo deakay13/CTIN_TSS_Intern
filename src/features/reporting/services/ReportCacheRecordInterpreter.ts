@@ -5,21 +5,25 @@ import type {
   IReportSummaryRecord,
 } from "../domain/models/ReportSummary";
 import ReportSummarySerializer from "./ReportSummarySerializer";
+import type { IReportDataQuality } from "../domain/models/ReportDataQuality";
 
 export type ReportDashboardLoadResult =
   | {
     readonly state: "ready";
     readonly metrics: IReportMetrics;
+    readonly dataQuality: IReportDataQuality;
     readonly record: IReportSummaryRecord;
   }
   | {
     readonly state: "calculating";
     readonly metrics?: IReportMetrics;
+    readonly dataQuality?: IReportDataQuality;
     readonly record: IReportSummaryRecord;
   }
   | {
     readonly state: "failed-stale";
     readonly metrics: IReportMetrics;
+    readonly dataQuality: IReportDataQuality;
     readonly error?: string;
     readonly record: IReportSummaryRecord;
   }
@@ -55,7 +59,7 @@ export class ReportCacheRecordInterpreter {
     const result = parsed.result;
     if (record.buildStatus === "Ready") {
       return result
-        ? { state: "ready", metrics: result.metrics, record }
+        ? { state: "ready", metrics: result.metrics, dataQuality: result.dataQuality, record }
         : { state: "invalid", error: "CACHE_INVALID", record };
     }
     if (record.buildStatus === "Calculating") {
@@ -64,15 +68,15 @@ export class ReportCacheRecordInterpreter {
         Date.parse(record.buildLeaseUntil) <= nowMs;
       if (isLeaseExpired) {
         return result
-          ? { state: "failed-stale", metrics: result.metrics, error: "REPORT_LEASE_EXPIRED", record }
+          ? { state: "failed-stale", metrics: result.metrics, dataQuality: result.dataQuality, error: "REPORT_LEASE_EXPIRED", record }
           : { state: "empty", error: "REPORT_LEASE_EXPIRED", record };
       }
       return result
-        ? { state: "calculating", metrics: result.metrics, record }
+        ? { state: "calculating", metrics: result.metrics, dataQuality: result.dataQuality, record }
         : { state: "calculating", record };
     }
     return result
-      ? { state: "failed-stale", metrics: result.metrics, record }
+      ? { state: "failed-stale", metrics: result.metrics, dataQuality: result.dataQuality, record }
       : { state: "empty", error: "REPORT_REBUILD_FAILED", record };
   }
 
@@ -108,6 +112,7 @@ export class ReportCacheRecordInterpreter {
       return {
         state: "failed-stale",
         metrics: stale.metrics,
+        dataQuality: stale.dataQuality,
         error,
         record: current ?? leased,
       };

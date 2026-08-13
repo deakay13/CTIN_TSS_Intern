@@ -9,6 +9,8 @@ import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { parseDateFilter } from "../../helpers/utils";
 import { type IProjectFormValues } from "../../viewmodels/useProjectForm";
 import { type ISupportCategory } from "../../models/ISupportCategory";
+import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
+import { type IProjectCreationContext } from "../../viewmodels/useProjectForm";
 
 export interface IProjectFormModalProps {
   isOpen: boolean;
@@ -27,11 +29,12 @@ export interface IProjectFormModalProps {
   dynamicCategories: readonly ISupportCategory[];
   dynamicSlaOptions: any[];
   dynamicSupportTeamOptions: any[];
+  creationContext?: IProjectCreationContext;
 }
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, canActivateProject, regionOptions, dynamicCategories, dynamicSlaOptions, dynamicSupportTeamOptions
+  isMobile, isTablet, canActivateProject, regionOptions, dynamicCategories, dynamicSlaOptions, dynamicSupportTeamOptions, creationContext
 }) => {
   // Requirement 1: Filter active customers only
   const activeCustomerOptions = React.useMemo(() => {
@@ -88,15 +91,22 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           <CustomTextField label="Mã dự án" required value={draft.code} placeholder="VD: PRJ-2026-001" onChange={(val) => setDraft((c) => ({ ...c, code: val }))} disabled={!!editingId} />
           <CustomTextField label="Tên dự án" value={draft.projectName} placeholder="VD: Bảo trì hạ tầng đài Hà Nội 2026" onChange={(val) => setDraft((c) => ({ ...c, projectName: val }))} />
           
-          <FeatureDropdownField2
-            label="Khách hàng"
-            required
-            searchable
-            placeholder="Chọn khách hàng..."
-            value={draft.customerName}
-            options={activeCustomerOptions}
-            onChange={(val) => setDraft((c) => ({ ...c, customerName: val || "" }))}
-          />
+          {creationContext ? (
+            <MdmLockedRelationField
+              label="Khách hàng"
+              value={`${creationContext.customerCode} - ${creationContext.customerName}`}
+            />
+          ) : (
+            <FeatureDropdownField2
+              label="Khách hàng"
+              required
+              searchable
+              placeholder="Chọn khách hàng..."
+              value={draft.customerName}
+              options={activeCustomerOptions}
+              onChange={(val) => setDraft((c) => ({ ...c, customerName: val || "" }))}
+            />
+          )}
           
           <FeatureDropdownField2
             label="Khu vực"

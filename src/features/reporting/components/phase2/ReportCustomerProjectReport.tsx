@@ -11,6 +11,7 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
 import { ViewButton } from "@core/ui";
+import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 const renderDimensionBadges = (values: readonly { readonly key: string; readonly count: number }[]): React.ReactNode => {
   if (!values || values.length === 0) return REPORT_UNAVAILABLE_DISPLAY;
@@ -88,6 +89,7 @@ export const ReportCustomerProjectReport: React.FC<{
   if (layoutMode === "mobile") {
     return (
       <div>
+        <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
         {renderCharts()}
         <ul className={styles.cardList}>
           {pagination.paginatedItems.map((row) => (
@@ -110,6 +112,7 @@ export const ReportCustomerProjectReport: React.FC<{
 
   return (
     <div className={styles.tableRegion} role="region" aria-label="Chỉ số khách hàng và dự án">
+      <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
       {renderCharts()}
       <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
       <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />

@@ -65,7 +65,10 @@ export class ReportExcelStyleBuilder {
     const metaRow = worksheet.getRow(2);
     metaRow.height = 18;
     const metaCell = metaRow.getCell(1);
-    metaCell.value = `Thời gian xuất báo cáo: ${timeStamp} | Hệ thống CTIN-TSS`;
+    const qualityNote = projected.dataQuality.status === "partial"
+      ? ` | Dữ liệu một phần: đã loại ${projected.dataQuality.excludedTicketCount} phiếu có dữ liệu không hợp lệ`
+      : "";
+    metaCell.value = `Thời gian xuất báo cáo: ${timeStamp} | Hệ thống CTIN-TSS${qualityNote}`;
     metaCell.font = { name: "Segoe UI", size: 9, italic: true, color: { argb: "FF595959" } };
 
     // Dòng 3: Blank spacing row

@@ -5,24 +5,30 @@ import type {
   IReportWorklogRecord,
 } from "../../domain/models/ReportDetailModels";
 import type { IReportWorkBudgetPort } from "./IReportRepository";
+import type { IReportQuarantineEvidence } from "../../domain/models/ReportDataQuality";
+
+export interface IReportDetailRepositoryResult<T> {
+  readonly value: T;
+  readonly quarantineEvidence: IReportQuarantineEvidence;
+}
 
 export interface IReportDetailRepository {
-  loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportDrilldownRow[]>;
-  loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportTicketSlaDetail[]>;
+  loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>>;
+  loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>>;
   loadWorklogs(request: {
     readonly ticketIds: readonly number[];
     readonly fromInclusiveUtc: string;
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<readonly IReportWorklogRecord[]>;
+  }): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>>;
   loadSlaTimelineSource(request: {
     readonly ticketIds: readonly number[];
     readonly fromInclusiveUtc: string;
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportSlaTimelineSourceData>;
+  }): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>>;
 }
 
 export interface IReportSlaRiskTicketRow extends IReportDrilldownRow {
@@ -30,5 +36,5 @@ export interface IReportSlaRiskTicketRow extends IReportDrilldownRow {
 }
 
 export interface IReportSlaRiskDetailRepository {
-  loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<readonly IReportSlaRiskTicketRow[]>;
+  loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>>;
 }

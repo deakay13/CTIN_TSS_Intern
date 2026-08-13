@@ -13,6 +13,23 @@ import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import { MdmContextFilter } from "../ui/MdmContextFilter";
+import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
+import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
+import {
+  buildAssetsByProjectPath,
+  buildCustomerPath,
+  type IMdmListContextFilter,
+} from "../navigation/mdmNavigation";
+import {
+  buildCreateDeviceForProjectNavigation,
+  type MdmGuidedCreationIntent,
+} from "../navigation/mdmGuidedCreation";
+import { resolveProjectCustomer } from "../helpers/projectCustomerResolver";
+import { useMdmGuidedCreationIntent } from "../viewmodels/useMdmGuidedCreationIntent";
+import { MdmNextStepPrompt } from "../ui/MdmNextStepPrompt";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { useNavigate } from "react-router-dom";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectForm, EMPTY_DRAFT } from "../viewmodels/useProjectForm";
@@ -28,11 +45,51 @@ export interface ISupportProjectsPageProps {
   access?: ISupportAccess;
 }
 
-const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ projects }) => {
+interface IProjectNavigationProps {
+  readonly contextFilter: IMdmListContextFilter;
+  readonly hasContext: boolean;
+  readonly onClearContext: () => void;
+  readonly canViewAssets: boolean;
+  readonly canViewCustomers: boolean;
+  readonly canCreateProjects: boolean;
+  readonly canCreateDevices: boolean;
+  readonly guidedIntent?: MdmGuidedCreationIntent;
+  clearGuidedIntent(): void;
+}
+
+const ReadOnlyProjects: React.FC<
+  { projects: readonly ISupportProject[] } & IProjectNavigationProps
+> = ({
+  projects,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  canViewAssets,
+  canCreateProjects: _canCreateProjects,
+  canCreateDevices: _canCreateDevices,
+  guidedIntent: _guidedIntent,
+  clearGuidedIntent: _clearGuidedIntent,
+}) => {
   const isMobile = useIsMobile(768);
   const vm = { records: projects };
-  const listVM = useProjectList(vm, []);
-  const pagination = usePagination<ISupportProject>(listVM.filteredProjects, 10);
+  const listVM = useProjectList(vm, [], contextFilter);
+  const pagination = usePagination<ISupportProject>(
+    listVM.filteredProjects,
+    10,
+    [
+      contextFilter.customerCode,
+      contextFilter.projectId,
+      contextFilter.invalid,
+    ],
+  );
+  const contextProjectLabel =
+    listVM.contextProjectCode || `#${contextFilter.projectId || ""}`;
+  const contextMessage =
+    contextFilter.customerCode && contextFilter.projectId
+      ? `Đang xem Dự án ${contextProjectLabel} của Khách hàng ${contextFilter.customerCode}`
+      : contextFilter.customerCode
+      ? `Đang xem Dự án của Khách hàng ${contextFilter.customerCode}`
+      : `Đang xem Dự án ${contextProjectLabel}`;
 
   const totalCount = projects.length;
   const activeCount = projects.filter((p) => p.isActive).length;
@@ -61,8 +118,35 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
         </div>
+        {hasContext && (
+          <MdmContextFilter
+            message={contextMessage}
+            invalid={contextFilter.invalid}
+            hasMatches={listVM.contextMatchCount > 0}
+            onClear={onClearContext}
+          />
+        )}
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
-        <ProjectTable projects={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
+        <ProjectTable
+          projects={pagination.paginatedItems}
+          hasManageRole={false}
+          onEdit={() => {}}
+          getAssetsHref={
+            canViewAssets
+              ? (project) => buildAssetsByProjectPath(project.id)
+              : undefined
+          }
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy dự án theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không có Dự án phù hợp trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
@@ -77,7 +161,22 @@ const ReadOnlyProjects: React.FC<{ projects: readonly ISupportProject[] }> = ({ 
   );
 };
 
-const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: ISupportAccess }> = ({ catalog, access }) => {
+const ManagedProjects: React.FC<
+  { catalog: ISupportCatalogManagement; access?: ISupportAccess } &
+    IProjectNavigationProps
+> = ({
+  catalog,
+  access,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  canViewAssets,
+  canViewCustomers,
+  canCreateProjects,
+  canCreateDevices,
+  guidedIntent,
+  clearGuidedIntent,
+}) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
   const service = React.useMemo(() => new SupportProjectService(catalog), [catalog]);
@@ -87,29 +186,107 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
   const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
   const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
+  const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(true);
+  const [categoriesError, setCategoriesError] = React.useState<string>();
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
 
+  const loadCategories = React.useCallback(async () => {
+    setIsCategoriesLoading(true);
+    setCategoriesError(undefined);
+    try {
+      setDynamicCategories((await catalog.listCategories()) || []);
+    } catch {
+      setCategoriesError("Không thể tải danh sách Khách hàng để tạo Dự án.");
+    } finally {
+      setIsCategoriesLoading(false);
+    }
+  }, [catalog]);
+
   React.useEffect(() => {
     let mounted = true;
-    catalog.listCategories().then(c => { if (mounted) setDynamicCategories(c || []); }).catch(() => {});
+    loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getSlaOptions === "function") (catalog as any).getSlaOptions().then((o: any) => { if (mounted && o?.length) setDynamicSlaOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getSupportTeamOptions === "function") (catalog as any).getSupportTeamOptions().then((o: any) => { if (mounted && o?.length) setDynamicSupportTeamOptions(o); }).catch(() => {});
     return () => { mounted = false; };
-  }, [catalog]);
+  }, [catalog, loadCategories]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
+  const [nextProject, setNextProject] = React.useState<ISupportProject>();
+  const navigate = useNavigate();
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-  const listVM = useProjectList(vm, dynamicCategories as any[]);
-  const pagination = usePagination<ISupportProject>(listVM.filteredProjects, 10);
+  const listVM = useProjectList(vm, dynamicCategories, contextFilter);
+  const pagination = usePagination<ISupportProject>(
+    listVM.filteredProjects,
+    10,
+    [
+      contextFilter.customerCode,
+      contextFilter.projectId,
+      contextFilter.invalid,
+    ],
+  );
+  const contextProjectLabel =
+    listVM.contextProjectCode || `#${contextFilter.projectId || ""}`;
+  const contextMessage =
+    contextFilter.customerCode && contextFilter.projectId
+      ? `Đang xem Dự án ${contextProjectLabel} của Khách hàng ${contextFilter.customerCode}`
+      : contextFilter.customerCode
+      ? `Đang xem Dự án của Khách hàng ${contextFilter.customerCode}`
+      : `Đang xem Dự án ${contextProjectLabel}`;
   const formVM = useProjectForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
-    if (saved) addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
+    if (saved) {
+      addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
+      if (!id && canCreateDevices && saved.id) setNextProject(saved);
+    }
     return saved;
   }, parseDateFilter, formatDateDisplay, dynamicSlaOptions, dynamicSupportTeamOptions, dynamicCategories as any[], true, setDynamicSlaOptions, setDynamicSupportTeamOptions, catalog);
+
+  React.useEffect(() => {
+    if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
+    if (!canCreateProjects) {
+      clearGuidedIntent();
+      return;
+    }
+    if (isCategoriesLoading || categoriesError) return;
+    const normalizedCode = guidedIntent.customerCode.trim().toLowerCase();
+    if (
+      contextFilter.invalid ||
+      contextFilter.customerCode?.trim().toLowerCase() !== normalizedCode
+    ) {
+      addToast("warning", "Không thể tạo Dự án", "Liên kết tạo Dự án không còn hợp lệ.");
+      clearGuidedIntent();
+      return;
+    }
+    const matches = dynamicCategories.filter(
+      (customer) =>
+        customer.isActive === true &&
+        customer.code.trim().toLowerCase() === normalizedCode,
+    );
+    if (matches.length === 1) formVM.openAddModalForCustomer(matches[0]);
+    else addToast("warning", "Không thể tạo Dự án", "Không tìm thấy Khách hàng phù hợp trong phạm vi dữ liệu của bạn.");
+    clearGuidedIntent();
+  }, [
+    canCreateProjects,
+    categoriesError,
+    clearGuidedIntent,
+    contextFilter.customerCode,
+    contextFilter.invalid,
+    dynamicCategories,
+    formVM.openAddModalForCustomer,
+    guidedIntent,
+    isCategoriesLoading,
+  ]);
+
+  const continueToDevice = React.useCallback(() => {
+    if (!nextProject) return;
+    const target = buildCreateDeviceForProjectNavigation(nextProject.id);
+    setNextProject(undefined);
+    if (target) navigate(target.path, { state: target.state });
+  }, [navigate, nextProject]);
 
   useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
@@ -181,6 +358,21 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        {categoriesError && guidedIntent?.kind === "createProjectForCustomer" && (
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+            <InlineAlert type="error" message={categoriesError} />
+            <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={loadCategories} />
+          </div>
+        )}
+        {nextProject && (
+          <MdmNextStepPrompt
+            step={2}
+            recordLabel={`Dự án ${nextProject.code} đã được tạo.`}
+            actionLabel="Tạo thiết bị"
+            onContinue={continueToDevice}
+            onDismiss={() => setNextProject(undefined)}
+          />
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
           {hasManageRole && (
@@ -190,8 +382,46 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
             </div>
           )}
         </div>
+        {hasContext && (
+          <MdmContextFilter
+            message={contextMessage}
+            invalid={contextFilter.invalid}
+            hasMatches={listVM.contextMatchCount > 0}
+            onClear={onClearContext}
+          />
+        )}
         <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
-        <ProjectTable projects={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <ProjectTable
+          projects={pagination.paginatedItems}
+          hasManageRole={hasManageRole}
+          onEdit={formVM.openEditModal}
+          getAssetsHref={
+            canViewAssets
+              ? (project) => buildAssetsByProjectPath(project.id)
+              : undefined
+          }
+          getCustomerHref={
+            canViewCustomers
+              ? (project) => {
+                  const customer = resolveProjectCustomer(
+                    project,
+                    dynamicCategories,
+                  );
+                  return customer ? buildCustomerPath(customer.code) : undefined;
+                }
+              : undefined
+          }
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy dự án theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không có Dự án phù hợp trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
@@ -203,10 +433,10 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
         />
       </div>
       <ProjectFormModal
-        isOpen={formVM.isModalOpen} onClose={() => formVM.setIsModalOpen(false)} editingId={formVM.editingId}
+        isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet} canActivateProject={true}
-        regionOptions={regionOptions} dynamicCategories={dynamicCategories} dynamicSlaOptions={dynamicSlaOptions} dynamicSupportTeamOptions={dynamicSupportTeamOptions}
+        regionOptions={regionOptions} dynamicCategories={dynamicCategories} dynamicSlaOptions={dynamicSlaOptions} dynamicSupportTeamOptions={dynamicSupportTeamOptions} creationContext={formVM.creationContext}
       />
       <ExcelImportModal
         isOpen={formVM.isImportModalOpen}
@@ -220,7 +450,46 @@ const ManagedProjects: React.FC<{ catalog: ISupportCatalogManagement, access?: I
   );
 };
 
-export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({ projects, catalog, access }) => {
-  if (catalog) return <ManagedProjects catalog={catalog} access={access} />;
-  return <ReadOnlyProjects projects={projects || []} />;
+export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({
+  projects,
+  catalog,
+  access,
+}) => {
+  const query = useMdmContextQuery();
+  const { pendingIntent, clearPendingIntent } = useMdmGuidedCreationIntent();
+  const {
+    canViewDevices,
+    canViewCustomers,
+    canCreateProjects,
+    canCreateDevices,
+  } = useMdmDestinationAccessVM();
+  React.useEffect(() => {
+    if (!catalog && pendingIntent) clearPendingIntent();
+  }, [catalog, clearPendingIntent, pendingIntent]);
+  const navigationProps: IProjectNavigationProps = {
+    contextFilter: {
+      customerCode: query.customerCode,
+      projectId: query.projectId,
+      invalid: query.invalidCustomerCode || query.invalidProjectId,
+    },
+    hasContext:
+      Boolean(query.customerCode) ||
+      Boolean(query.projectId) ||
+      query.invalidCustomerCode ||
+      query.invalidProjectId,
+    onClearContext: () => query.clear("customerCode", "projectId"),
+    canViewAssets: canViewDevices,
+    canViewCustomers,
+    canCreateProjects,
+    canCreateDevices,
+    guidedIntent: pendingIntent,
+    clearGuidedIntent: clearPendingIntent,
+  };
+
+  if (catalog) {
+    return (
+      <ManagedProjects catalog={catalog} access={access} {...navigationProps} />
+    );
+  }
+  return <ReadOnlyProjects projects={projects || []} {...navigationProps} />;
 };

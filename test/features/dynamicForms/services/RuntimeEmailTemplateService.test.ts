@@ -34,6 +34,70 @@ const context = {
 };
 
 describe("RuntimeEmailTemplateService", () => {
+  it("prepares every eligible Published choice and recommends the highest-ranked template", async () => {
+    const service = new RuntimeEmailTemplateService(
+      new InMemoryEmailTemplateRepository([
+        published({
+          id: 1,
+          name: "Mẫu mặc định",
+          subject: "Default {{TicketNumber}}",
+        }),
+        published({
+          id: 2,
+          name: "Mẫu dự án",
+          scope: { type: "Project", valueKey: "PROJECT-01" },
+          subject: "Project {{TicketNumber}}",
+        }),
+        published({
+          id: 3,
+          name: "Mẫu khách hàng",
+          scope: { type: "Customer", valueKey: "CUS-01" },
+          subject: "Customer {{TicketNumber}}",
+        }),
+        published({
+          id: 4,
+          name: "Mẫu nháp",
+          status: "Draft",
+        }),
+        published({
+          id: 5,
+          name: "Mẫu dự án khác",
+          scope: { type: "Project", valueKey: "PROJECT-02" },
+        }),
+      ]),
+    );
+
+    const result = await service.prepareChoices(context);
+
+    expect(result.recommendedKey).toBe(result.choices[0].key);
+    expect(result.isAmbiguous).toBe(false);
+    expect(result.choices.map((choice) => choice.scope.type)).toEqual([
+      "Customer",
+      "Project",
+      "Default",
+    ]);
+    expect(result.choices[0]).toEqual(expect.objectContaining({
+      key: "EMAIL_TEMPLATE_ID::3",
+      name: "Mẫu khách hàng",
+      subject: "Customer TKT-0001",
+    }));
+  });
+
+  it("returns manual choices without a recommendation when top templates are ambiguous", async () => {
+    const service = new RuntimeEmailTemplateService(
+      new InMemoryEmailTemplateRepository([
+        published({ id: 10, name: "Mẫu A" }),
+        published({ id: 11, name: "Mẫu B", subject: "B {{TicketNumber}}" }),
+      ]),
+    );
+
+    const result = await service.prepareChoices(context);
+
+    expect(result.recommendedKey).toBeUndefined();
+    expect(result.isAmbiguous).toBe(true);
+    expect(result.choices.map((choice) => choice.name)).toEqual(["Mẫu A", "Mẫu B"]);
+  });
+
   it("uses the most specific Published scope and renders whitelisted variables", async () => {
     const service = new RuntimeEmailTemplateService(
       new InMemoryEmailTemplateRepository([

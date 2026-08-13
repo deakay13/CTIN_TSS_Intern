@@ -1,5 +1,6 @@
 import type { IReportQuery } from "./ReportQuery";
 import type { ReportType } from "./ReportSavedView";
+import type { IReportDataQuality } from "./ReportDataQuality";
 
 export const REPORT_EXPORT_FORMATS = ["xlsx", "print"] as const;
 
@@ -15,6 +16,7 @@ export type ReportExportCell = string | number | boolean | null;
 export interface IReportExportDataset {
   readonly columns: readonly IReportExportColumn[];
   readonly rows: readonly Readonly<Record<string, ReportExportCell>>[];
+  readonly dataQuality: IReportDataQuality;
 }
 
 export interface IReportExportArtifact {

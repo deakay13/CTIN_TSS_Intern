@@ -58,7 +58,7 @@ describe("ReportQueryService", () => {
     });
   });
 
-  it("creates the same REP1 cache key for equivalent normalized queries", async () => {
+  it("creates the same REP2 cache key for equivalent normalized queries", async () => {
     const service = new ReportQueryService();
     const equivalentQuery: IReportQuery = {
       ...baseQuery,
@@ -66,7 +66,7 @@ describe("ReportQueryService", () => {
     };
     const normalizedQuery = service.normalize(equivalentQuery);
     const canonicalExpected = JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       query: {
         dateRange: baseQuery.dateRange,
         scopeFingerprint: "all",
@@ -82,11 +82,11 @@ describe("ReportQueryService", () => {
     };
 
     await expect(service.createCacheKey(normalizedQuery, hashProvider)).resolves.toBe(
-      `REP1:${"a".repeat(64)}`,
+      `REP2:${"a".repeat(64)}`,
     );
     expect(canonicalCalls[0]).toBe(canonicalExpected);
     await expect(service.createCacheKey(equivalentQuery, hashProvider)).resolves.toBe(
-      `REP1:${"a".repeat(64)}`,
+      `REP2:${"a".repeat(64)}`,
     );
     expect(canonicalCalls[1]).toBe(canonicalExpected);
   });
@@ -110,12 +110,12 @@ describe("ReportQueryService", () => {
       ...baseQuery,
       filter: { ...emptyFilter, regionKeys: ["North"] },
     }, hashProvider);
-    const differentSchema = await service.createCacheKey(baseQuery, hashProvider, 2);
+    const differentSchema = await service.createCacheKey(baseQuery, hashProvider, 3);
 
     expect(differentRange).not.toBe(original);
     expect(differentFilter).not.toBe(original);
     expect(differentSchema).not.toBe(original);
-    expect(differentSchema.indexOf("REP2:")).toBe(0);
+    expect(differentSchema.indexOf("REP3:")).toBe(0);
   });
 
   it("rejects an invalid range before a cache key can reach SharePoint", async () => {

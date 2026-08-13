@@ -6,7 +6,12 @@ import SharePointReportDetailRepository from "../../../../src/features/reporting
 import ReportDetailReadService from "../../../../src/features/reporting/services/ReportDetailReadService";
 import ReportWorkloadReadService from "../../../../src/features/reporting/services/ReportWorkloadReadService";
 import ReportWorkBudget from "../../../../src/features/reporting/domain/policies/ReportWorkBudget";
-import { query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import {
+  completeDataQuality,
+  emptyQuarantineEvidence,
+  query,
+  resolvedFilter,
+} from "../helpers/reportPhase2Fixtures";
 
 jest.mock("@core/repositories/ListRepository", () => {
   const BaseListRepository = jest.requireActual(
@@ -57,6 +62,8 @@ const riskSource = (count: number): IReportSourceData => ({
     occurredAt: "2026-07-02T00:00:00.000Z",
     eventType: "WARN" as const,
   }]).reduce((all, events) => all.concat(events), []),
+  dataQuality: completeDataQuality(count),
+  quarantineEvidence: emptyQuarantineEvidence(),
 });
 
 const source: IReportSourceData = {
@@ -74,6 +81,8 @@ const source: IReportSourceData = {
     { id: 4, ticketId: 3, occurredAt: "2026-07-01T00:00:00.000Z", eventType: "START" },
     { id: 5, ticketId: 3, occurredAt: "2026-07-02T00:00:00.000Z", eventType: "WARN" },
   ],
+  dataQuality: completeDataQuality(3),
+  quarantineEvidence: emptyQuarantineEvidence(),
 };
 
 const ticketRow = (id: number, overrides: Record<string, unknown> = {}) => ({
@@ -126,19 +135,20 @@ describe("SharePointReportDetailRepository", () => {
     const repository = new SharePointReportDetailRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
 
-    const rows = await repository.loadTicketRows([1], new ReportWorkBudget());
+    const result = await repository.loadTicketRows([1], new ReportWorkBudget());
 
-    expect(rows).toEqual([expect.objectContaining({ ticketId: 1, ticketCode: "TKT-1" })]);
-    expect(rows[0]).not.toHaveProperty("Id");
+    expect(result.value).toEqual([expect.objectContaining({ ticketId: 1, ticketCode: "TKT-1" })]);
+    expect(result.value[0]).not.toHaveProperty("Id");
+    expect(result.quarantineEvidence).toEqual(emptyQuarantineEvidence());
   });
 
   it("loads a dedicated SLA Risk ticket projection with numeric Severity Level", async () => {
     const repository = new SharePointReportDetailRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
 
-    const rows = await repository.loadSlaRiskTicketRows([1], new ReportWorkBudget());
+    const result = await repository.loadSlaRiskTicketRows([1], new ReportWorkBudget());
 
-    expect(rows).toEqual([expect.objectContaining({ ticketId: 1, severityLevel: 3 })]);
+    expect(result.value).toEqual([expect.objectContaining({ ticketId: 1, severityLevel: 3 })]);
     const options = getItems.mock.calls[0][1] as IListQueryOptions;
     expect(options.select).toContain("SeverityId/Level");
     expect(options.expand).toContain("SeverityId");
@@ -270,7 +280,7 @@ describe("SharePointReportDetailRepository", () => {
     });
     const getAllItems = jest.spyOn(repository, "getAllItems");
 
-    const rows = await repository.loadWorkload({
+    const result = await repository.loadWorkload({
       query,
       resolvedFilter,
       groupOptions: { teams: [], assignees: [] },
@@ -291,7 +301,7 @@ describe("SharePointReportDetailRepository", () => {
     ]);
     expect(getItemsByUrl).toHaveBeenCalledWith("opaque-worklog-next", undefined);
     expect(getAllItems).not.toHaveBeenCalled();
-    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({
+    expect(result.rows).toEqual(expect.arrayContaining([expect.objectContaining({
       groupKind: "Engineer", worklogDuration: { kind: "minutes", value: 30 },
     })]));
   });
@@ -349,10 +359,10 @@ describe("SharePointReportDetailRepository", () => {
         ] },
     );
 
-    const rows = await repository.loadCustomerProject({ query, resolvedFilter });
+    const result = await repository.loadCustomerProject({ query, resolvedFilter });
 
     expect(loadSourceData).toHaveBeenCalledWith(expect.objectContaining({ filter: resolvedFilter }));
-    expect(rows).toEqual([expect.objectContaining({
+    expect(result.rows).toEqual([expect.objectContaining({
       grain: "CustomerProject",
       customerCode: "CUS-A",
       projectCode: "PRJ-A",
@@ -379,8 +389,8 @@ describe("SharePointReportDetailRepository", () => {
           { Id: 1002, TicketId: { Id: 2 }, SLADefinitionId: { Id: 202 }, PolicyRevisionLabel: "3.0", Created: "2026-07-01T00:00:00.000Z" },
         ] };
         if (listTitle === "TSS_SLADefinitions") return { items: [
-          { Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "4.0", SeverityId: { Id: 51, SeverityCode: "Critical" } },
-          { Id: 202, SlaCode: "SLA-02", OData__UIVersionString: "5.0", SeverityId: { Id: 52, SeverityCode: "Major" } },
+          { Id: 201, SlaCode: "SLA-01", OData__UIVersionString: "4.0", SeverityId: { Id: 51, Level: "Critical" } },
+          { Id: 202, SlaCode: "SLA-02", OData__UIVersionString: "5.0", SeverityId: { Id: 52, Level: "Major" } },
         ] };
         if (listTitle === "TSS_TicketSLAEvents") return { items: [
           { Id: 1, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, EventType: "WARN", OccurredAt: "2026-07-02T00:00:00.000Z" },
@@ -394,9 +404,9 @@ describe("SharePointReportDetailRepository", () => {
       },
     );
 
-    const rows = await repository.loadSlaTimeline({ query, resolvedFilter });
+    const result = await repository.loadSlaTimeline({ query, resolvedFilter });
 
-    expect(rows).toEqual(expect.arrayContaining([
+    expect(result.rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ day: "2026-07-03", severityKey: "Critical", slaDefinitionKey: "SLA-01@2.0", breach: expect.objectContaining({ eventCount: 1 }) }),
       expect.objectContaining({ day: "2026-07-04", severityKey: "Major", slaDefinitionKey: "SLA-02@3.0", pause: expect.objectContaining({ eventCount: 1 }) }),
     ]));
@@ -405,7 +415,7 @@ describe("SharePointReportDetailRepository", () => {
       select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "PolicyRevisionLabel", "Created"],
       expand: ["TicketId", "SLADefinitionId"],
     });
-    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCode", "OData__UIVersionString", "SeverityId/SeverityCode"]);
+    expect(callsByList.get("TSS_SLADefinitions")?.select).toEqual(["Id", "SlaCode", "OData__UIVersionString", "SeverityId/Level"]);
     expect(callsByList.get("TSS_TicketSLAEvents")?.filter).toContain("EventType eq 'WARN'");
     expect(callsByList.get("TSS_NotificationLogs")?.filter).toContain("SourceModule eq 'SLA'");
     getItems.mock.calls.forEach((call) => {

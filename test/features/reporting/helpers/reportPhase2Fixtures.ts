@@ -6,6 +6,11 @@ import type {
   IResolvedReportFilter,
 } from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
 import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
+export {
+  completeDataQuality,
+  emptyQuarantineEvidence,
+  partialDataQuality,
+} from "./reportDataQualityFixtures";
 
 export const query = new ReportQueryService().createDefaultQuery(
   new Date("2026-08-01T10:00:00.000Z"),

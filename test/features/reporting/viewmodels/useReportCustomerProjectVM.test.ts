@@ -2,7 +2,7 @@ import { act } from "react-test-renderer";
 import type { IReportCustomerProjectMetrics } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 import { useReportCustomerProjectVM } from "../../../../src/features/reporting/viewmodels/useReportCustomerProjectVM";
 import { renderHook } from "../../../helpers/renderHook";
-import { options, query } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query } from "../helpers/reportPhase2Fixtures";
 
 class TestAbortSignal {
   public aborted = false;
@@ -21,23 +21,24 @@ if (typeof globalThis.AbortController === "undefined") {
 const row: IReportCustomerProjectMetrics = { grain: "Customer", customerCode: "CUS-A", ticketVolume: 1, slaMetCount: 1, slaBreachedCount: 0, slaNotConfiguredCount: 0, topTicketTypes: [], topRootCauses: [] };
 
 it("ignores the stale Customer/Project generation and accepts the newer query result", async () => {
-  let resolveFirst!: (rows: readonly IReportCustomerProjectMetrics[]) => void;
-  let resolveSecond!: (rows: readonly IReportCustomerProjectMetrics[]) => void;
+  let resolveFirst!: (value: { rows: readonly IReportCustomerProjectMetrics[]; dataQuality: ReturnType<typeof completeDataQuality> }) => void;
+  let resolveSecond!: (value: { rows: readonly IReportCustomerProjectMetrics[]; dataQuality: ReturnType<typeof completeDataQuality> }) => void;
   const signals: AbortSignal[] = [];
   let calls = 0;
   const service = { load: jest.fn((_query: unknown, _options: unknown, signal: AbortSignal) => {
     signals.push(signal);
     calls += 1;
-    return new Promise<readonly IReportCustomerProjectMetrics[]>((resolve) => { if (calls === 1) resolveFirst = resolve; else resolveSecond = resolve; });
+    return new Promise<{ rows: readonly IReportCustomerProjectMetrics[]; dataQuality: ReturnType<typeof completeDataQuality> }>((resolve) => { if (calls === 1) resolveFirst = resolve; else resolveSecond = resolve; });
   }) };
   const hook = await renderHook(useReportCustomerProjectVM, { service, query, options });
   const changedQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
   await act(async () => { await hook.rerender({ service, query: changedQuery, options }); });
   expect(signals[0].aborted).toBe(true);
-  await act(async () => { resolveFirst([row]); });
+  await act(async () => { resolveFirst({ rows: [row], dataQuality: completeDataQuality(1) }); });
   expect(hook.getResult().state.kind).toBe("loading");
-  await act(async () => { resolveSecond([row]); });
-  expect(hook.getResult().state).toEqual({ kind: "ready", rows: [row] });
+  const dataQuality = completeDataQuality(1);
+  await act(async () => { resolveSecond({ rows: [row], dataQuality }); });
+  expect(hook.getResult().state).toEqual({ kind: "ready", rows: [row], dataQuality });
   hook.unmount();
 });
 

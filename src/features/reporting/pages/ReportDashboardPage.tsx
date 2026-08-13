@@ -13,6 +13,7 @@ import ReportEmptyState from "../components/ReportEmptyState";
 import ReportFilterPanel from "../components/ReportFilterPanel";
 import ReportKpiGrid from "../components/ReportKpiGrid";
 import ReportKpiGridSkeleton from "../components/ReportKpiGridSkeleton";
+import ReportDataQualityNotice from "../components/ReportDataQualityNotice";
 import ReportRebuildAction from "../components/ReportRebuildAction";
 import ReportBackToTopButton from "../components/ReportBackToTopButton";
 import ReportPhase2Panel, {
@@ -99,6 +100,9 @@ const errorMessage = (error: string | undefined): string => {
   }
   if (error === "REPORT_REBUILD_FAILED") {
     return "Không thể tính báo cáo. Vui lòng thử lại.";
+  }
+  if (error === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") {
+    return "Số phiếu có dữ liệu không hợp lệ vượt giới hạn an toàn. Vui lòng thử lại hoặc liên hệ quản trị hệ thống.";
   }
   if (error === "CACHE_INVALID") {
     return "Dữ liệu báo cáo đã lưu không hợp lệ. Vui lòng tính báo cáo.";
@@ -246,6 +250,8 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       {vm.state === "loading" && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
+
+      {vm.metrics && <ReportDataQualityNotice dataQuality={vm.dataQuality} />}
 
       {vm.metrics && canViewKpi && <ReportKpiGrid metrics={vm.metrics} onMetricSelect={onMetricSelect} />}
 

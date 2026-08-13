@@ -1,5 +1,6 @@
 import * as React from "react";
 import { type AssetStatus } from "../models/IAsset";
+import { type ISupportProject } from "../models/ISupportProject";
 
 export interface IAssetFormValues {
   assetCode: string;
@@ -31,17 +32,43 @@ export const EMPTY_DRAFT: IAssetFormValues = {
   status: "Operating",
 };
 
+export interface IAssetCreationContext {
+  readonly projectId: number;
+  readonly projectCode: string;
+  readonly projectName?: string;
+}
+
 export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) => {
   const [draft, setDraft] = React.useState<IAssetFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
+  const [creationContext, setCreationContext] =
+    React.useState<IAssetCreationContext>();
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setCreationContext(undefined);
+  };
 
   const openAddModal = () => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
+    setCreationContext(undefined);
+    setIsModalOpen(true);
+  };
+
+  const openAddModalForProject = (project: ISupportProject) => {
+    setDraft({ ...EMPTY_DRAFT, supportProjectId: project.id });
+    setEditingId(undefined);
+    setFormError(undefined);
+    setCreationContext({
+      projectId: project.id,
+      projectCode: project.code,
+      projectName: project.projectName,
+    });
     setIsModalOpen(true);
   };
 
@@ -62,6 +89,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     });
     setEditingId(item.id);
     setFormError(undefined);
+    setCreationContext(undefined);
     setIsModalOpen(true);
   };
 
@@ -90,13 +118,15 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
       await onSave(
         {
           ...draft,
-          supportProjectId: Number(draft.supportProjectId),
+          supportProjectId: creationContext
+            ? creationContext.projectId
+            : Number(draft.supportProjectId),
           warrantyStartAt: draft.warrantyStartAt ? new Date(draft.warrantyStartAt).toISOString() : undefined,
           warrantyEndAt: draft.warrantyEndAt ? new Date(draft.warrantyEndAt).toISOString() : undefined,
         },
         editingId
       );
-      setIsModalOpen(false);
+      closeModal();
     } catch (err: any) {
       setFormError(err.message || "Lỗi khi lưu thông tin thiết bị.");
     }
@@ -112,7 +142,10 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     setIsModalOpen,
     isImportModalOpen,
     setIsImportModalOpen,
+    creationContext,
+    closeModal,
     openAddModal,
+    openAddModalForProject,
     openEditModal,
     handleSave,
   };

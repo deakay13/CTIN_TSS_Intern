@@ -13,6 +13,7 @@ import type ReportDrilldownService from "../services/ReportDrilldownService";
 import ReportQueryService from "../services/ReportQueryService";
 import ReportExcelStyleBuilder from "../services/ReportExcelStyleBuilder";
 import type * as ExcelJSModule from "exceljs";
+import type { IReportDataQuality } from "../domain/models/ReportDataQuality";
 
 const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
 
@@ -24,7 +25,7 @@ export type IReportDrilldownState =
 
 export type IReportSlaRiskState =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly rows: readonly IReportSlaRiskRow[] }
+  | { readonly kind: "ready"; readonly rows: readonly IReportSlaRiskRow[]; readonly dataQuality: IReportDataQuality }
   | { readonly kind: "empty" | "error"; readonly message?: string };
 
 export interface IReportDrilldownServices {
@@ -148,14 +149,16 @@ export const useReportDrilldownVM = ({
     slaControllerRef.current = controller;
     if (mountedRef.current) setSlaRiskState({ kind: "loading" });
     try {
-      const rows = await context.services.drilldown.loadSlaRisk(
+      const result = await context.services.drilldown.loadSlaRisk(
         context.query,
         context.options,
         context.asOfUtc,
         controller.signal,
       );
       if (generation !== slaGenerationRef.current || contextRevision !== contextRevisionRef.current || controller.signal.aborted || !mountedRef.current) return;
-      setSlaRiskState(rows.length === 0 ? { kind: "empty" } : { kind: "ready", rows });
+      setSlaRiskState(result.rows.length === 0
+        ? { kind: "empty" }
+        : { kind: "ready", rows: result.rows, dataQuality: result.dataQuality });
     } catch (error) {
       if (generation === slaGenerationRef.current && !controller.signal.aborted && !isAbort(error) && mountedRef.current) {
         console.error("[useReportDrilldownVM:SlaRiskError]", JSON.stringify({
@@ -248,6 +251,7 @@ export const useReportDrilldownVM = ({
             : "",
           ticketType: row.ticketType || "Chưa phân loại",
         })),
+        dataQuality: currentSlaState.dataQuality,
       };
 
       const styleBuilder = new ReportExcelStyleBuilder();

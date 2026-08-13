@@ -6,7 +6,12 @@ import type {
 } from "../../../../src/features/reporting/domain/models/ReportFacts";
 import type { IReportSourceData } from "../../../../src/features/reporting/repositories/interfaces/IReportRepository";
 import ReportWorkloadReadService from "../../../../src/features/reporting/services/ReportWorkloadReadService";
-import { query, resolvedFilter } from "../helpers/reportPhase2Fixtures";
+import {
+  completeDataQuality,
+  emptyQuarantineEvidence,
+  query,
+  resolvedFilter,
+} from "../helpers/reportPhase2Fixtures";
 
 const cutoff = "2026-08-01T00:00:00.000Z";
 
@@ -54,6 +59,8 @@ const source = (overrides: Partial<IReportSourceData> = {}): IReportSourceData =
   ticketSla: [ticketSla()],
   slaEvents: [slaEvent()],
   statusActivities: [],
+  dataQuality: completeDataQuality(1),
+  quarantineEvidence: emptyQuarantineEvidence(),
   ...overrides,
 });
 
@@ -79,12 +86,12 @@ describe("ReportWorkloadReadService", () => {
       tickets: [ticket({ currentStatus: "Closed" })],
       statusActivities: [statusActivity()],
     }));
-    const loadWorklogs = jest.fn().mockResolvedValue([]);
+    const loadWorklogs = jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() });
     const service = new ReportWorkloadReadService({ loadWorklogs }, { loadSourceData });
 
-    const rows = await service.loadWorkload(request);
+    const result = await service.loadWorkload(request);
 
-    expect(rows).toEqual(expect.arrayContaining([
+    expect(result.rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ groupKind: "SupportTeam", groupLabel: "Đội L1", overdue: { kind: "count", value: 1 } }),
       expect.objectContaining({ groupKind: "Engineer", groupLabel: "Nguyễn Văn A", overdue: { kind: "count", value: 1 } }),
     ]));
@@ -100,17 +107,17 @@ describe("ReportWorkloadReadService", () => {
   it("uses stable identifiers when an option snapshot has no matching label and does not log raw Workload data", async () => {
     const consoleLog = jest.spyOn(console, "log").mockImplementation();
     const service = new ReportWorkloadReadService(
-      { loadWorklogs: jest.fn().mockResolvedValue([]) },
+      { loadWorklogs: jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() }) },
       { loadSourceData: jest.fn().mockResolvedValue(source()) },
     );
 
     try {
-      const rows = await service.loadWorkload({
+      const result = await service.loadWorkload({
         ...request,
         groupOptions: { teams: [], assignees: [] },
       });
 
-      expect(rows).toEqual(expect.arrayContaining([
+      expect(result.rows).toEqual(expect.arrayContaining([
         expect.objectContaining({ groupKind: "SupportTeam", groupLabel: "31" }),
         expect.objectContaining({ groupKind: "Engineer", groupLabel: "engineer@ctin.vn" }),
       ]));
@@ -134,25 +141,25 @@ describe("ReportWorkloadReadService", () => {
     ],
   ] as const)("does not count overdue when %s", async (_caseName, reportSource) => {
     const service = new ReportWorkloadReadService(
-      { loadWorklogs: jest.fn().mockResolvedValue([]) },
+      { loadWorklogs: jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() }) },
       { loadSourceData: jest.fn().mockResolvedValue(reportSource) },
     );
 
-    const rows = await service.loadWorkload(request);
+    const result = await service.loadWorkload(request);
 
-    expect(rows).toEqual(expect.arrayContaining([
+    expect(result.rows).toEqual(expect.arrayContaining([
       expect.objectContaining({ overdue: { kind: "count", value: 0 } }),
     ]));
   });
 
   it("fails safely when a Ticket SLA has no reconstructable history at cutoff", async () => {
-    const loadWorklogs = jest.fn().mockResolvedValue([]);
+    const loadWorklogs = jest.fn().mockResolvedValue({ value: [], quarantineEvidence: emptyQuarantineEvidence() });
     const service = new ReportWorkloadReadService(
       { loadWorklogs },
       { loadSourceData: jest.fn().mockResolvedValue(source({ slaEvents: [] })) },
     );
 
     await expect(service.loadWorkload(request)).rejects.toThrow("REPORT_SLA_HISTORY_MISSING");
-    expect(loadWorklogs).not.toHaveBeenCalled();
+    expect(loadWorklogs).toHaveBeenCalledTimes(1);
   });
 });

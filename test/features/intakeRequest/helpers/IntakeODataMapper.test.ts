@@ -36,8 +36,10 @@ describe("IntakeODataMapper", () => {
     expect(result.level).toBe("Critical");
     expect(result.suggestedCustomerId).toBe("CUST-EVN - Tập đoàn EVN");
     expect(result.suggestedCustomerRawId).toBe(15);
+    expect(result.suggestedCustomerCode).toBe("CUST-EVN");
     expect(result.suggestedProjectId).toBe("PROJ-EVN - Dự án Hỗ trợ CNTT EVN");
     expect(result.suggestedProjectRawId).toBe(20);
+    expect(result.suggestedProjectCode).toBe("PROJ-EVN");
     expect(result.isReplied).toBe(true);
   });
 

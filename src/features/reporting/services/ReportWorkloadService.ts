@@ -5,6 +5,7 @@ import type { IReportDetailReadService } from "./interfaces/IReportDetailReadSer
 import ReportFilterOptionService from "./ReportFilterOptionService";
 import ReportQueryService from "./ReportQueryService";
 import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
+import type { IReportRowsResult } from "../domain/models/ReportDataQuality";
 
 export class ReportWorkloadService {
   public constructor(
@@ -19,7 +20,7 @@ export class ReportWorkloadService {
     options: IReportFilterOptionSnapshot,
     signal?: AbortSignal,
     authorizedDataScope?: IReportDataScopeQuery,
-  ): Promise<readonly IReportWorkloadRow[]> {
+  ): Promise<IReportRowsResult<IReportWorkloadRow>> {
     try {
       const normalizedQuery = this.queryService.normalize(query);
       const resolvedFilter = this.optionService.resolve(normalizedQuery.filter, options);
@@ -37,6 +38,7 @@ export class ReportWorkloadService {
       });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
+      if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") throw error;
       throw new Error("REPORT_WORKLOAD_QUERY_FAILED");
     }
   }

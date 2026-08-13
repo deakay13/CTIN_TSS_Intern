@@ -35,7 +35,7 @@ import {
   type IReportDrilldownServices,
 } from "../../../../src/features/reporting/viewmodels/useReportDrilldownVM";
 import { renderHook } from "../../../helpers/renderHook";
-import { options, query, ticket } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query, ticket } from "../helpers/reportPhase2Fixtures";
 
 class TestAbortSignal {
   public aborted = false;
@@ -66,8 +66,8 @@ if (typeof globalThis.AbortController === "undefined") {
   });
 }
 
-const firstPage = (): IReportPage<IReportDrilldownRow> => ({ rows: [ticket()], nextLink: "next-page" });
-const secondPage = (): IReportPage<IReportDrilldownRow> => ({ rows: [ticket({ ticketId: 2, ticketCode: "TKT-0002" })] });
+const firstPage = (): IReportPage<IReportDrilldownRow> => ({ rows: [ticket()], nextLink: "next-page", dataQuality: completeDataQuality(2) });
+const secondPage = (): IReportPage<IReportDrilldownRow> => ({ rows: [ticket({ ticketId: 2, ticketCode: "TKT-0002" })], dataQuality: completeDataQuality(2) });
 const nextQuery = {
   ...query,
   dateRange: { ...query.dateRange, fromInclusive: "2026-06-29T17:00:00.000Z" },
@@ -77,7 +77,7 @@ const nextOptions = { ...options, customers: [...options.customers] };
 const createServices = (): IReportDrilldownServices => ({
   drilldown: {
     loadPage: jest.fn().mockResolvedValue(firstPage()),
-    loadSlaRisk: jest.fn().mockResolvedValue([]),
+    loadSlaRisk: jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() }),
   } as unknown as ReportDrilldownService,
 });
 
@@ -150,11 +150,11 @@ describe("useReportDrilldownVM", () => {
 
   it("closes immediately and ignores old drill-down and SLA responses after query/options change", async () => {
     let finishOldPage!: (page: IReportPage<IReportDrilldownRow>) => void;
-    let finishOldSla!: (rows: readonly IReportDrilldownRow[]) => void;
+    let finishOldSla!: (value: { rows: readonly IReportDrilldownRow[]; dataQuality: ReturnType<typeof completeDataQuality> }) => void;
     let oldPageSignal: AbortSignal | undefined;
     let oldSlaSignal: AbortSignal | undefined;
     const oldPage = new Promise<IReportPage<IReportDrilldownRow>>((resolve) => { finishOldPage = resolve; });
-    const oldSla = new Promise<readonly IReportDrilldownRow[]>((resolve) => { finishOldSla = resolve; });
+    const oldSla = new Promise<{ rows: readonly IReportDrilldownRow[]; dataQuality: ReturnType<typeof completeDataQuality> }>((resolve) => { finishOldSla = resolve; });
     const services = createServices();
     (services.drilldown.loadPage as jest.Mock).mockImplementation((request: { readonly signal?: AbortSignal }) => {
       oldPageSignal = request.signal;
@@ -165,7 +165,7 @@ describe("useReportDrilldownVM", () => {
         oldSlaSignal = signal;
         return oldSla;
       })
-      .mockResolvedValueOnce([ticket({ ticketId: 20 })]);
+      .mockResolvedValueOnce({ rows: [ticket({ ticketId: 20 })], dataQuality: completeDataQuality(1) });
     const hook = await renderDrilldownHook(services);
 
     let opening!: Promise<void>;
@@ -186,13 +186,13 @@ describe("useReportDrilldownVM", () => {
 
     await act(async () => {
       finishOldPage(firstPage());
-      finishOldSla([ticket({ ticketId: 99 })]);
+      finishOldSla({ rows: [ticket({ ticketId: 99 })], dataQuality: completeDataQuality(1) });
       await opening;
     });
 
     expect(hook.getResult().state).toEqual({ kind: "closed" });
     expect(hook.getResult().slaRiskState).toMatchObject({
-      kind: "ready", rows: [ticket({ ticketId: 20 })],
+      kind: "ready", rows: [ticket({ ticketId: 20 })], dataQuality: completeDataQuality(1),
     });
   });
 
@@ -273,7 +273,7 @@ describe("useReportDrilldownVM", () => {
     const loadSlaRisk = services.drilldown.loadSlaRisk as jest.Mock;
     loadSlaRisk
       .mockRejectedValueOnce(new Error("REPORT_DETAIL_QUERY_FAILED"))
-      .mockResolvedValueOnce([ticket({ ticketId: 30 })]);
+      .mockResolvedValueOnce({ rows: [ticket({ ticketId: 30 })], dataQuality: completeDataQuality(1) });
     const hook = await renderDrilldownHook(services);
 
     expect(hook.getResult()).toMatchObject({
@@ -284,22 +284,30 @@ describe("useReportDrilldownVM", () => {
 
     expect(hook.getResult()).toMatchObject({
       state: { kind: "closed" },
-      slaRiskState: { kind: "ready", rows: [ticket({ ticketId: 30 })] },
+      slaRiskState: { kind: "ready", rows: [ticket({ ticketId: 30 })], dataQuality: completeDataQuality(1) },
     });
   });
 
   it("exports SLA Risk with TicketType and without a nonexistent RootCause field", async () => {
     const services = createServices();
-    (services.drilldown.loadSlaRisk as jest.Mock).mockResolvedValue([{
-      ...ticket({ ticketId: 30, ticketType: "Incident" }),
-      slaStatus: "At Risk",
-      remainingMinutes: 15,
-    }]);
+    (services.drilldown.loadSlaRisk as jest.Mock).mockResolvedValue({
+      rows: [{
+        ...ticket({ ticketId: 30, ticketType: "Incident" }),
+        slaStatus: "At Risk",
+        remainingMinutes: 15,
+      }],
+      dataQuality: completeDataQuality(1),
+    });
     const createObjectURL = jest.fn(() => "blob:sla-risk");
     const revokeObjectURL = jest.fn();
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectURL });
-    const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const link = document.createElement("a");
+    const click = jest.fn();
+    Object.defineProperty(link, "click", { configurable: true, value: click });
+    const createElement = jest.spyOn(document, "createElement").mockImplementation(((tagName: string) => {
+      return tagName === "a" ? link : document.createElementNS("http://www.w3.org/1999/xhtml", tagName);
+    }) as typeof document.createElement);
     mockApplyStyles.mockClear();
 
     const hook = await renderDrilldownHook(services);
@@ -325,18 +333,18 @@ describe("useReportDrilldownVM", () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:sla-risk");
     expect(click).toHaveBeenCalledTimes(1);
-    click.mockRestore();
+    createElement.mockRestore();
   });
 
   it("keeps the independently-loaded SLA risk state ready while a drill-down fails", async () => {
     const services = createServices();
-    (services.drilldown.loadSlaRisk as jest.Mock).mockResolvedValue([ticket({ ticketId: 3 })]);
+    (services.drilldown.loadSlaRisk as jest.Mock).mockResolvedValue({ rows: [ticket({ ticketId: 3 })], dataQuality: completeDataQuality(1) });
     (services.drilldown.loadPage as jest.Mock).mockRejectedValue(new Error("REPORT_DETAIL_QUERY_FAILED"));
     const hook = await renderDrilldownHook(services);
 
     await act(async () => { await hook.getResult().open({ kind: "Metric", metric: "open" }); });
 
-    expect(hook.getResult().slaRiskState).toMatchObject({ kind: "ready", rows: [ticket({ ticketId: 3 })] });
+    expect(hook.getResult().slaRiskState).toMatchObject({ kind: "ready", rows: [ticket({ ticketId: 3 })], dataQuality: completeDataQuality(1) });
     expect(hook.getResult().state).toMatchObject({ kind: "error", message: "REPORT_DETAIL_QUERY_FAILED" });
   });
 });

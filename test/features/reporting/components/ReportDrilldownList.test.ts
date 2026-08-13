@@ -21,6 +21,7 @@ jest.mock("@core/ui/table/DataTable", () => {
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
 import DataTable from "@core/ui/table/DataTable";
 import { ticket } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -41,13 +42,12 @@ describe("ReportDrilldownList", () => {
   it("opens the selected ticket by its ID from the desktop table", () => {
     const onOpenTicket = jest.fn();
     const renderer = create(React.createElement(ReportDrilldownList, {
-      state: { kind: "ready", population: { kind: "Metric", metric: "breached" }, page: { rows: [ticket({ ticketId: 42 })] } },
+      state: { kind: "ready", population: { kind: "Metric", metric: "breached" }, page: { rows: [ticket({ ticketId: 42 })], dataQuality: completeDataQuality() } },
       layoutMode: "desktop",
       onOpenTicket,
       onNext: jest.fn(),
       onPrevious: jest.fn(),
       onRetry: jest.fn(),
-      onClose: jest.fn(),
     }));
     const openButton = renderer.root.findAllByType(PrimaryButton)
       .find((button) => button.props.text === "Mở phiếu")!;
@@ -61,13 +61,12 @@ describe("ReportDrilldownList", () => {
 
   it("uses semantic cards instead of table columns in mobile mode", () => {
     const renderer = create(React.createElement(ReportDrilldownList, {
-      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()] } },
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()], dataQuality: completeDataQuality() } },
       layoutMode: "mobile",
       onOpenTicket: jest.fn(),
       onNext: jest.fn(),
       onPrevious: jest.fn(),
       onRetry: jest.fn(),
-      onClose: jest.fn(),
     }));
 
     expect(renderer.root.findAllByType(DataTable)).toHaveLength(0);
@@ -79,9 +78,9 @@ describe("ReportDrilldownList", () => {
 
   it("shows an em dash when a ticket has no SLA status", () => {
     const renderer = create(React.createElement(ReportDrilldownList, {
-      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket({ slaStatus: undefined })] } },
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket({ slaStatus: undefined })], dataQuality: completeDataQuality() } },
       layoutMode: "desktop",
-      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(), onClose: jest.fn(),
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(),
     }));
 
     expect(JSON.stringify(renderer.toJSON())).toContain("—");
@@ -91,14 +90,13 @@ describe("ReportDrilldownList", () => {
   it("keeps the horizontal table region keyboard reachable and disables Previous on page one", () => {
     const onPrevious = jest.fn();
     const renderer = create(React.createElement(ReportDrilldownList, {
-      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()], nextLink: "opaque-next" } },
+      state: { kind: "ready", population: { kind: "Metric", metric: "open" }, page: { rows: [ticket()], nextLink: "opaque-next", dataQuality: completeDataQuality() } },
       layoutMode: "tablet",
       canPrevious: false,
       onOpenTicket: jest.fn(),
       onNext: jest.fn(),
       onPrevious,
       onRetry: jest.fn(),
-      onClose: jest.fn(),
     }));
     const previous = renderer.root.findByProps({ "aria-label": "Trang trước" });
     const table = renderer.root.findByProps({ "data-report-region": "drilldown-table" });
@@ -121,7 +119,7 @@ describe("ReportDrilldownList", () => {
     const population = { kind: "Metric", metric: "open" } as const;
     const common = {
       layoutMode: "mobile" as const,
-      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry, onClose: jest.fn(),
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry,
     };
     const renderer = create(React.createElement(ReportDrilldownList, {
       ...common,
@@ -137,7 +135,7 @@ describe("ReportDrilldownList", () => {
     expect(focus).not.toHaveBeenCalled();
     act(() => { renderer.update(React.createElement(ReportDrilldownList, {
       ...common,
-      state: { kind: "ready", population, page: { rows: [ticket()] } },
+      state: { kind: "ready", population, page: { rows: [ticket()], dataQuality: completeDataQuality() } },
     })); });
 
     expect(renderer.root.findByProps({ "data-focus-target": "drilldown-mobile" }).props.tabIndex).toBe(-1);
@@ -150,16 +148,15 @@ describe("ReportDrilldownList", () => {
     const population = { kind: "Metric", metric: "open" } as const;
     const common = {
       layoutMode: "desktop" as const,
-      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(), onClose: jest.fn(),
+      onOpenTicket: jest.fn(), onNext: jest.fn(), onPrevious: jest.fn(), onRetry: jest.fn(),
     };
     const initialState = transition === "open"
       ? { kind: "closed" as const }
       : transition === "next"
-        ? { kind: "ready" as const, population, page: { rows: [ticket()], nextLink: "opaque-next" } }
+        ? { kind: "ready" as const, population, page: { rows: [ticket()], nextLink: "opaque-next", dataQuality: completeDataQuality() } }
         : { kind: "error" as const, population, message: "REPORT_DETAIL_QUERY_FAILED" };
     const renderer = create(React.createElement(ReportDrilldownList, {
       ...common,
-      focusRequestVersion: 0,
       state: initialState,
     }), {
       createNodeMock: (element) => element.props["data-focus-target"] === "drilldown-empty" ? { focus } : {},
@@ -173,13 +170,11 @@ describe("ReportDrilldownList", () => {
     }
     act(() => { renderer.update(React.createElement(ReportDrilldownList, {
       ...common,
-      focusRequestVersion: transition === "open" ? 1 : 0,
       state: { kind: "loading", population },
     })); });
     expect(focus).not.toHaveBeenCalled();
     act(() => { renderer.update(React.createElement(ReportDrilldownList, {
       ...common,
-      focusRequestVersion: transition === "open" ? 1 : 0,
       state: { kind: "empty", population },
     })); });
 
@@ -187,8 +182,7 @@ describe("ReportDrilldownList", () => {
     expect(focus).toHaveBeenCalledTimes(1);
     act(() => { renderer.update(React.createElement(ReportDrilldownList, {
       ...common,
-      focusRequestVersion: transition === "open" ? 1 : 0,
-      state: { kind: "ready", population, page: { rows: [ticket()] } },
+      state: { kind: "ready", population, page: { rows: [ticket()], dataQuality: completeDataQuality() } },
     })); });
     expect(focus).toHaveBeenCalledTimes(1);
   });

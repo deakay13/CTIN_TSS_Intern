@@ -23,10 +23,36 @@ import { RmaReplacementModal } from "./AssetManager/RmaReplacementModal";
 import DataTable from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DateField from "@core/ui/DateField/DateField";
+import { MdmContextFilter } from "../ui/MdmContextFilter";
+import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
+import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
-export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement; access?: any }> = ({ catalog, access }) => {
+export interface IAssetCatalogManagerProps {
+  readonly catalog: ISupportCatalogManagement;
+  readonly access?: any;
+  readonly contextFilter?: IMdmListContextFilter;
+  readonly hasContext?: boolean;
+  readonly onClearContext?: () => void;
+  readonly canViewProjects?: boolean;
+  readonly canCreateDevices?: boolean;
+  readonly guidedIntent?: MdmGuidedCreationIntent;
+  clearGuidedIntent?(): void;
+}
+
+export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+  catalog,
+  access,
+  contextFilter = {},
+  hasContext = false,
+  onClearContext = () => undefined,
+  canViewProjects = false,
+  canCreateDevices = false,
+  guidedIntent,
+  clearGuidedIntent = () => undefined,
+}) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
   const { access: mdmAccess } = useMdmAccess();
@@ -41,21 +67,35 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   const vm = useCatalogEditorVM(editor);
 
   const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
+  const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
+  const [projectsError, setProjectsError] = React.useState<string>();
   const [categories, setCategories] = React.useState<readonly ISupportCategory[]>([]);
   const [dynamicDeviceTypes, setDynamicDeviceTypes] = React.useState<readonly string[]>(["Switch", "Router", "Firewall", "Server"]);
   const [dynamicTechGroups, setDynamicTechGroups] = React.useState<readonly string[]>(["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"]);
   const [dynamicStatuses, setDynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
 
+  const loadProjects = React.useCallback(async () => {
+    setIsProjectsLoading(true);
+    setProjectsError(undefined);
+    try {
+      setProjects((await catalog.listProjects()) || []);
+    } catch {
+      setProjectsError("Không thể tải danh sách Dự án để tạo Thiết bị.");
+    } finally {
+      setIsProjectsLoading(false);
+    }
+  }, [catalog]);
+
   React.useEffect(() => {
     let isMounted = true;
-    catalog.listProjects().then(p => { if (isMounted) setProjects(p || []); }).catch(() => {});
+    loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
     catalog.listCategories().then(c => { if (isMounted) setCategories(c || []); }).catch(() => {});
     if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getDeviceTypeChoices === "function") (catalog as any).getDeviceTypeChoices().then((o: any) => { if (isMounted && o?.length) setDynamicDeviceTypes(o); }).catch(() => {});
     if (typeof (catalog as any).getDeviceTechGroupChoices === "function") (catalog as any).getDeviceTechGroupChoices().then((o: any) => { if (isMounted && o?.length) setDynamicTechGroups(o); }).catch(() => {});
     return () => { isMounted = false; };
-  }, [catalog]);
+  }, [catalog, loadProjects]);
 
   const formVM = useAssetForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
@@ -64,8 +104,47 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
     }
   });
 
-  const listVM = useAssetList(catalog, vm, projects, categories);
-  const pagination = usePagination<IAsset>(listVM.filteredAssets, 10);
+  React.useEffect(() => {
+    if (!guidedIntent || guidedIntent.kind !== "createDeviceForProject") return;
+    if (!canCreateDevices) {
+      clearGuidedIntent();
+      return;
+    }
+    if (isProjectsLoading || projectsError) return;
+    if (
+      contextFilter.invalid ||
+      contextFilter.projectId !== guidedIntent.projectId
+    ) {
+      addToast("warning", "Không thể tạo Thiết bị", "Liên kết tạo Thiết bị không còn hợp lệ.");
+      clearGuidedIntent();
+      return;
+    }
+    const project = projects.find((item) => item.id === guidedIntent.projectId);
+    if (project) formVM.openAddModalForProject(project);
+    else addToast("warning", "Không thể tạo Thiết bị", "Không tìm thấy Dự án phù hợp trong phạm vi dữ liệu của bạn.");
+    clearGuidedIntent();
+  }, [
+    canCreateDevices,
+    clearGuidedIntent,
+    contextFilter.invalid,
+    contextFilter.projectId,
+    formVM.openAddModalForProject,
+    guidedIntent,
+    isProjectsLoading,
+    projects,
+    projectsError,
+  ]);
+
+  const listVM = useAssetList(catalog, vm, projects, categories, contextFilter);
+  const pagination = usePagination<IAsset>(
+    listVM.filteredAssets,
+    10,
+    [contextFilter.projectId, contextFilter.invalid],
+  );
+  const contextMessage = `Đang xem Thiết bị của Dự án ${
+    listVM.contextProjectCode ||
+    (contextFilter.projectId ? `#${contextFilter.projectId}` : "")
+  }`;
   const rmaVM = useRmaReplacement(catalog, vm, addToast);
 
   const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
@@ -185,6 +264,12 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
       </div>
 
       <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        {projectsError && guidedIntent?.kind === "createDeviceForProject" && (
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+            <InlineAlert type="error" message={projectsError} />
+            <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={loadProjects} />
+          </div>
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
           {hasManageRole && (
@@ -194,6 +279,15 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
             </div>
           )}
         </div>
+
+        {hasContext && (
+          <MdmContextFilter
+            message={contextMessage}
+            invalid={contextFilter.invalid}
+            hasMatches={listVM.contextMatchCount > 0}
+            onClear={onClearContext}
+          />
+        )}
 
         <AssetFilterBar
           isMobile={isMobile}
@@ -207,7 +301,30 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
         />
 
-        <AssetTable assets={pagination.paginatedItems} projectMap={listVM.projectMap} projectNameMap={listVM.projectNameMap} dynamicVendorOptions={dynamicVendorOptions} hasManageRole={hasManageRole} onEdit={handleEdit} onRma={rmaVM.openRmaModal} />
+        <AssetTable
+          assets={pagination.paginatedItems}
+          projectMap={listVM.projectMap}
+          projectNameMap={listVM.projectNameMap}
+          dynamicVendorOptions={dynamicVendorOptions}
+          hasManageRole={hasManageRole}
+          onEdit={handleEdit}
+          onRma={rmaVM.openRmaModal}
+          getProjectHref={
+            canViewProjects
+              ? (asset) => buildProjectPath(asset.supportProjectId)
+              : undefined
+          }
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy thiết bị theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không có Thiết bị phù hợp trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
@@ -220,11 +337,11 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
       </div>
 
       <AssetFormModal
-        isOpen={formVM.isModalOpen} onClose={() => formVM.setIsModalOpen(false)} editingId={formVM.editingId}
+        isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
         projectFormOptions={projectFormOptions} typeFormOptions={typeFormOptions} techGroupFormOptions={techGroupFormOptions}
-        vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions}
+        vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
       />
 
       <RmaReplacementModal

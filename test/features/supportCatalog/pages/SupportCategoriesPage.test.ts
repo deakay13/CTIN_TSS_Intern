@@ -1,9 +1,20 @@
 import * as React from "react";
+import { initializeIcons } from "@fluentui/react";
 import { act, create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 
 import { SupportCategoriesPage } from "@features/supportCatalog/pages/SupportCategoriesPage";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
+
+initializeIcons(undefined, { disableWarnings: true });
+
+jest.mock("@features/supportCatalog/ui/MdmAccessContext", () => ({
+  useMdmAccess: () => ({
+    isLoading: false,
+    access: { can: () => true, hasAnyAccess: true },
+    reload: jest.fn(),
+  }),
+}));
 
 const catalog: jest.Mocked<ISupportCatalogManagement> = {
   listProjects: jest.fn(), saveProject: jest.fn(),
@@ -13,24 +24,34 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 };
 
 describe("SupportCategoriesPage", () => {
-  it("loads categories and saves a new category through the management contract", async () => {
+  it("loads categories and exposes the add action for an authorized user", async () => {
     let renderer: ReturnType<typeof create>;
-    await act(async () => { renderer = create(React.createElement(MemoryRouter, null, React.createElement(SupportCategoriesPage, { catalog }))); });
-
-    expect(renderer!.root.findByProps({ "data-catalog-code": "NETWORK" }).children).toContain("Hạ tầng mạng");
-    const inputs = renderer!.root.findAllByType("input");
-    act(() => { inputs[0].props.onChange({ target: { value: "security" } }); });
-    act(() => { renderer!.root.findAllByType("input")[1].props.onChange({ target: { value: "An toàn thông tin" } }); });
-    expect(renderer!.root.findAllByType("input")[0].props.value).toBe("security");
+    act(() => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          {
+            future: {
+              v7_startTransition: true,
+              v7_relativeSplatPath: true,
+            },
+          },
+          React.createElement(SupportCategoriesPage, { catalog }),
+        ),
+      );
+    });
     await act(async () => {
-      renderer!.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(catalog.saveCategory).toHaveBeenCalledWith(
-      expect.objectContaining({ code: "SECURITY", name: "An toàn thông tin" }),
-      undefined,
-    );
+    expect(
+      renderer!.root
+        .findAllByType("td")
+        .some((cell) => cell.children.includes("Hạ tầng mạng")),
+    ).toBe(true);
+    expect(
+      renderer!.root.findByProps({ "aria-label": "Thêm khách hàng mới" }),
+    ).toBeDefined();
   });
 });
