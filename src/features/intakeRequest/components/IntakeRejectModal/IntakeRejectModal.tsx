@@ -1,15 +1,13 @@
 import * as React from "react";
-
+import { Icon } from "@fluentui/react";
 import ActionButton from "@core/ui/buttons/ActionButton";
-import CustomTextField from "@core/ui/fields/CustomTextField";
 import DropdownField from "@core/ui/fields/DropdownField";
 import Textarea from "@core/ui/fields/Textarea";
 import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
 import Modal from "@core/ui/Modal/Modal";
+import { SearchableDropdown, type SearchableOption } from "@core/ui/SearchableDropdown/SearchableDropdown";
 import type { IDropdownOption } from "@core/models";
-
 import type { IIntakeRejectPayload, IIntakeRequest } from "../../models/IIntakeRequest";
-import styles from "./IntakeRejectModal.module.scss";
 
 export interface IIntakeRejectModalProps {
   isOpen: boolean;
@@ -19,182 +17,201 @@ export interface IIntakeRejectModalProps {
   onReject(payload: IIntakeRejectPayload): Promise<void>;
 }
 
-const ACTION_TYPE_OPTIONS: IDropdownOption[] = [
-  { value: "Duplicate", label: "Đánh dấu phiếu Trùng lặp (Duplicate)" },
-  { value: "Reject", label: "Từ chối yêu cầu (Spam / Sai quy trình)" },
+const REJECT_REASONS: IDropdownOption[] = [
+  { value: "SpamQuangCao", label: "Email rác / Quảng cáo không liên quan" },
+  { value: "SaiBoPhan", label: "Nội dung không thuộc phạm vi hỗ trợ của CTIN TSS" },
+  { value: "KhachHangHuy", label: "Khách hàng thông báo tự xử lý / Yêu cầu hủy" },
+  { value: "SaiThongTin", label: "Thông tin liên hệ hoặc thiết bị không chính xác" },
+  { value: "Khac", label: "Lý do khác (Diễn giải chi tiết bên dưới)" },
 ];
 
-const COMMON_REASONS: IDropdownOption[] = [
-  { value: "TrungLap", label: "Yêu cầu bị gửi trùng từ cùng một khách hàng" },
-  { value: "SpamQuangCao", label: "Tin nhắn rác / Email quảng cáo không liên quan" },
-  { value: "SaiBoPhan", label: "Nội dung thuộc phạm vi hỗ trợ của đơn vị khác" },
-  { value: "KhachHangHuy", label: "Khách hàng thông báo tự khôi phục / Hủy yêu cầu" },
-  { value: "Khac", label: "Lý do khác (Nhập chi tiết ở ghi chú)" },
+const DUPLICATE_REASONS: IDropdownOption[] = [
+  { value: "CungKhachHang", label: "Yêu cầu bị gửi trùng lặp từ cùng một khách hàng" },
+  { value: "CungThietBi", label: "Sự cố bị ghi nhận trùng trên cùng một thiết bị/tài sản" },
+  { value: "KenhKieuChong", label: "Gửi trùng từ nhiều kênh tiếp nhận (Email + Hotline)" },
 ];
 
 export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
-  isOpen,
-  onClose,
-  item,
-  allRequests = [],
-  onReject,
+  isOpen, onClose, item, allRequests = [], onReject,
 }) => {
-  const [actionType, setActionType] = React.useState<"Duplicate" | "Reject">("Duplicate");
-  const [selectedReasonOption, setSelectedReasonOption] = React.useState("TrungLap");
-  const [masterTicketNumber, setMasterTicketNumber] = React.useState("");
-  const [customReason, setCustomReason] = React.useState("");
-
+  const [actionType, setActionType] = React.useState<"Reject" | "Duplicate">("Reject");
+  const [selectedReason, setSelectedReason] = React.useState("SpamQuangCao");
+  const [masterIntakeCode, setMasterIntakeCode] = React.useState("");
+  const [customNote, setCustomNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string>();
 
-  const masterTicketOptions: IDropdownOption[] = React.useMemo(() => {
-    return allRequests
-      .filter((r) => r.id !== item?.id)
-      .map((r) => ({
-        value: r.requestNumber,
-        label: `${r.requestNumber} - ${r.subject.slice(0, 45)}... (${r.senderName})`,
-      }));
-  }, [allRequests, item]);
-
   React.useEffect(() => {
-    if (masterTicketOptions.length > 0 && !masterTicketNumber) {
-      setMasterTicketNumber(masterTicketOptions[0].value);
+    if (isOpen) {
+      setActionType("Reject");
+      setSelectedReason("SpamQuangCao");
+      setMasterIntakeCode("");
+      setCustomNote("");
+      setErrorMsg(undefined);
     }
-  }, [masterTicketOptions, masterTicketNumber]);
+  }, [isOpen]);
 
   if (!item) return null;
+
+  const validMasterOptions: SearchableOption[] = allRequests
+    .filter((req) => req.id !== item.id && req.status !== "Rejected" && req.status !== "Duplicate")
+    .map((req) => ({
+      value: req.intakeCode || req.requestNumber || String(req.id),
+      label: `${req.intakeCode || req.requestNumber} - ${req.subject}`,
+      subtitle: req.senderName ? `Người gửi: ${req.senderName}` : undefined,
+    }));
+
+  const handleActionTypeChange = (type: "Reject" | "Duplicate") => {
+    setActionType(type);
+    setSelectedReason(type === "Reject" ? "SpamQuangCao" : "CungKhachHang");
+    setErrorMsg(undefined);
+  };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setErrorMsg(undefined);
 
-    if (selectedReasonOption === "Khac" && !customReason.trim()) {
-      setErrorMsg("Vui lòng nhập chi tiết lý do từ chối / lý do khác.");
+    if (actionType === "Reject" && selectedReason === "Khac" && !customNote.trim()) {
+      setErrorMsg("Vui lòng nhập diễn giải chi tiết cho lý do từ chối.");
       return;
     }
 
-    if (customReason.trim().length > 500) {
-      setErrorMsg("Lý do ghi nhận thêm không được vượt quá 500 ký tự.");
-      return;
-    }
-
-    let finalReason = customReason.trim();
-    if (!finalReason) {
-      const matchOpt = COMMON_REASONS.find((o) => o.value === selectedReasonOption);
-      finalReason = matchOpt ? matchOpt.label : "Từ chối tiếp nhận";
-    }
-
-    if (selectedReasonOption === "Khac" && finalReason.length < 5) {
-      setErrorMsg("Lý do chi tiết phải có tối thiểu 5 ký tự.");
-      return;
-    }
-
-    if (actionType === "Duplicate" && !masterTicketNumber) {
-      setErrorMsg("Vui lòng chọn hoặc nhập mã Phiếu gốc bị trùng lặp.");
+    if (actionType === "Duplicate" && !masterIntakeCode && validMasterOptions.length > 0) {
+      setErrorMsg("Vui lòng chọn Yêu cầu gốc bị trùng lặp.");
       return;
     }
 
     setIsSubmitting(true);
     try {
+      const reasonList = actionType === "Reject" ? REJECT_REASONS : DUPLICATE_REASONS;
+      const foundObj = reasonList.find((r) => r.value === selectedReason);
+      const reasonTitle = foundObj ? foundObj.label : selectedReason;
+
+      const fullReasonText = actionType === "Duplicate" && masterIntakeCode
+        ? `${reasonTitle} (Phiếu gốc: ${masterIntakeCode})`
+        : reasonTitle;
+
       await onReject({
         intakeId: item.id,
         type: actionType,
-        reason: finalReason,
-        masterTicketNumber: actionType === "Duplicate" ? masterTicketNumber : undefined,
+        reasonCode: selectedReason,
+        reason: fullReasonText,
+        note: customNote.trim() || undefined,
+        masterTicketNumber: actionType === "Duplicate" ? masterIntakeCode : undefined,
       });
-
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Thao tác thất bại.");
+      setErrorMsg(err instanceof Error ? err.message : "Xử lý từ chối / trùng lặp thất bại.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const footer = (
-    <div className={styles.modalFooter}>
-      <ActionButton
-        iconName="Cancel"
-        label="Hủy bỏ"
-        variant="ghost"
-        onClick={onClose}
-        disabled={isSubmitting}
-      />
-      <ActionButton
-        iconName={actionType === "Duplicate" ? "Copy" : "Delete"}
-        label={isSubmitting ? "Đang xử lý..." : actionType === "Duplicate" ? "Xác nhận Trùng lặp" : "Xác nhận Từ chối"}
-        variant="full"
-        onClick={() => void handleSubmit()}
-        disabled={isSubmitting}
-      />
-    </div>
-  );
-
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Từ Chối Yêu Cầu ${item.requestNumber}`}
-      headerIcon="Delete"
+      title={`Xử lý Từ chối / Trùng lặp — ${item.intakeCode || item.requestNumber}`}
+      headerIcon="Cancel"
       size="medium"
-      footer={footer}
+      closeOnOverlayClick={false}
+      footer={
+        <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+          <ActionButton label="Hủy bỏ" variant="ghost" iconName="Cancel" onClick={onClose} disabled={isSubmitting} />
+          <ActionButton
+            label={actionType === "Reject" ? "Xác nhận Từ chối" : "Báo Trùng lặp"}
+            variant="full"
+            iconName={actionType === "Reject" ? "Blocked" : "Copy"}
+            onClick={() => void handleSubmit()}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+          />
+        </div>
+      }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className={styles.formBody}>
-        {errorMsg && (
-          <div className={styles.alertRow}>
-            <InlineAlert type="error" message={errorMsg} />
-          </div>
-        )}
+      <form onSubmit={(e) => void handleSubmit(e)} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {errorMsg && <InlineAlert type="error" message={errorMsg} />}
 
-        <div className={styles.itemTargetInfo}>
-          <span>Yêu cầu đang xử lý: <strong>{item.subject}</strong></span>
-          <span className={styles.senderSub}>Người gửi: {item.senderName} ({item.source})</span>
+        {/* Action Type Selector Cards */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div
+            onClick={() => handleActionTypeChange("Reject")}
+            style={{
+              padding: "12px 14px", borderRadius: "6px", cursor: "pointer", transition: "all 0.2s",
+              border: actionType === "Reject" ? "2px solid #a80000" : "1px solid #e1dfdd",
+              backgroundColor: actionType === "Reject" ? "#fdf2f2" : "#faf9f8",
+              display: "flex", alignItems: "center", gap: "10px",
+            }}
+          >
+            <Icon iconName="Blocked" style={{ fontSize: 20, color: actionType === "Reject" ? "#a80000" : "#605e5c" }} />
+            <div>
+              <div style={{ fontWeight: 600, fontSize: "13px", color: actionType === "Reject" ? "#a80000" : "#323130" }}>Từ chối Yêu cầu</div>
+              <div style={{ fontSize: "11px", color: "#605e5c" }}>Yêu cầu rác, sai bộ phận hoặc khách hủy</div>
+            </div>
+          </div>
+
+          <div
+            onClick={() => handleActionTypeChange("Duplicate")}
+            style={{
+              padding: "12px 14px", borderRadius: "6px", cursor: "pointer", transition: "all 0.2s",
+              border: actionType === "Duplicate" ? "2px solid #0078d4" : "1px solid #e1dfdd",
+              backgroundColor: actionType === "Duplicate" ? "#eff6fc" : "#faf9f8",
+              display: "flex", alignItems: "center", gap: "10px",
+            }}
+          >
+            <Icon iconName="Copy" style={{ fontSize: 20, color: actionType === "Duplicate" ? "#0078d4" : "#605e5c" }} />
+            <div>
+              <div style={{ fontWeight: 600, fontSize: "13px", color: actionType === "Duplicate" ? "#0078d4" : "#323130" }}>Đánh dấu Trùng lặp</div>
+              <div style={{ fontSize: "11px", color: "#605e5c" }}>Bị gửi lặp lại từ phiếu đã có</div>
+            </div>
+          </div>
         </div>
 
+        {/* Dynamic Warning Alert */}
+        <InlineAlert
+          type={actionType === "Reject" ? "warning" : "info"}
+          message={
+            actionType === "Reject"
+              ? "Yêu cầu sau khi từ chối sẽ được đóng và không tạo phiếu hỗ trợ (Ticket)."
+              : "Yêu cầu bị trùng sẽ được lưu tham chiếu đến phiếu gốc và chuyển trạng thái sang Trùng lặp."
+          }
+        />
+
+        {/* Reason Dropdown */}
         <DropdownField
-          label="Loại thao tác xử lý"
-          value={actionType}
-          options={ACTION_TYPE_OPTIONS}
-          onChange={(val) => setActionType((val as "Duplicate" | "Reject") || "Duplicate")}
+          label={actionType === "Reject" ? "Lý do từ chối" : "Lý do báo trùng lặp"}
+          options={actionType === "Reject" ? REJECT_REASONS : DUPLICATE_REASONS}
+          value={selectedReason}
+          onChange={(v) => setSelectedReason(v || (actionType === "Reject" ? "SpamQuangCao" : "CungKhachHang"))}
           required
         />
 
+        {/* Master Ticket SearchableDropdown from Core UI */}
         {actionType === "Duplicate" && (
-          <div className={styles.duplicateSection}>
-            {masterTicketOptions.length > 0 ? (
-              <DropdownField
-                label="Chọn Yêu cầu gốc bị trùng lặp"
-                value={masterTicketNumber}
-                options={masterTicketOptions}
-                onChange={(val) => setMasterTicketNumber(String(val || ""))}
-                required
-              />
-            ) : (
-              <CustomTextField
-                label="Nhập Mã Yêu cầu / Ticket gốc bị trùng"
-                value={masterTicketNumber}
-                onChange={(val: string) => setMasterTicketNumber(val)}
-                placeholder="Ví dụ: INT-2026-001"
-                required
-              />
-            )}
-          </div>
+          <SearchableDropdown
+            label="Chọn Yêu cầu gốc bị trùng lặp"
+            options={validMasterOptions}
+            value={masterIntakeCode || null}
+            onChange={(val) => setMasterIntakeCode(val || "")}
+            placeholder="-- Nhập mã hoặc tiêu đề để tìm phiếu gốc --"
+            noOptionsText="Không tìm thấy phiếu yêu cầu gốc phù hợp"
+            required
+          />
         )}
 
-        <DropdownField
-          label="Lý do phổ biến"
-          value={selectedReasonOption}
-          options={COMMON_REASONS}
-          onChange={(val) => setSelectedReasonOption(String(val || ""))}
-        />
-
-        <Textarea
-          label="Ghi chú chi tiết lý do"
-          value={customReason}
-          onChange={(val: string) => setCustomReason(val)}
-          placeholder="Nhập bổ sung lý do cụ thể (nếu chọn 'Lý do khác')..."
-          rows={3}
-        />
+        {/* Detailed Note */}
+        <div>
+          <Textarea
+            label="Diễn giải chi tiết / Ghi chú bổ sung"
+            value={customNote}
+            onChange={setCustomNote}
+            rows={3}
+            placeholder={actionType === "Reject" ? "Nhập thêm thông tin lý do giải thích cho khách hàng..." : "Ghi chú thêm về thông tin trùng lặp..."}
+          />
+          <div style={{ textAlign: "right", fontSize: "11px", color: "#8a8886", marginTop: "2px" }}>
+            {customNote.length}/500 ký tự
+          </div>
+        </div>
       </form>
     </Modal>
   );

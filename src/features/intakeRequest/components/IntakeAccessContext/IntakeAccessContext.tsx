@@ -77,7 +77,6 @@ export const IntakeRouteGuard: React.FC<{ children: React.ReactNode }> = ({ chil
   if (isLoading) {
     return <PageState kind="loading" message="Đang kiểm tra quyền truy cập Intake..." />;
   }
-
   if (error) {
     return (
       <PageState

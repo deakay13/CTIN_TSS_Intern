@@ -59,7 +59,10 @@ export function isRegionMatch(dataRegion?: string | null, filterRegion?: string 
 
   if (normFilter === "ALL") return true;
 
-
+  // Items with Nationwide, ALL, or unassigned scope apply to all specific region filters
+  if (normData === "NATIONWIDE" || normData === "ALL" || !normData) {
+    return true;
+  }
 
   // Filtering by "Toàn quốc" specifically matches items with Nationwide scope or unassigned
   if (normFilter === "NATIONWIDE") {

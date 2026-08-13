@@ -19,12 +19,12 @@ export interface ICatalogExcelTemplate {
 }
 
 export const CUSTOMER_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
-  { headerName: "Mã Khách hàng", key: "code", required: true, sampleValue: "KH-VNPT", description: "Mã duy nhất của khách hàng" },
-  { headerName: "Tên Khách hàng", key: "name", required: true, sampleValue: "Tập đoàn Viễn thông VNPT", description: "Tên đầy đủ khách hàng" },
-  { headerName: "Số điện thoại", key: "phone", required: false, sampleValue: "0901234567", description: "Số điện thoại liên hệ" },
-  { headerName: "Email", key: "email", required: false, sampleValue: "contact@vnpt.vn", description: "Email liên hệ" },
+  { headerName: "Mã Khách hàng", key: "code", required: true, sampleValue: "KH-EVN", description: "Mã duy nhất của khách hàng (VD: KH-EVN, EVN, VIETTEL)" },
+  { headerName: "Tên Khách hàng", key: "name", required: true, sampleValue: "Tập đoàn Điện lực Việt Nam (EVN)", description: "Tên hiển thị đầy đủ của Khách hàng" },
+  { headerName: "Số điện thoại", key: "phone", required: false, sampleValue: "0901234567", description: "Số điện thoại liên hệ dùng để tự động map Khách hàng, Dự án, Thiết bị" },
+  { headerName: "Email", key: "email", required: false, sampleValue: "contact@evn.com.vn", description: "Email hoặc Domain (VD: evn.com.vn) dùng để tự động map Khách hàng, Dự án, Thiết bị" },
   { headerName: "Khu vực", key: "region", required: true, sampleValue: "Toàn quốc", description: "Toàn quốc, Miền Bắc, Miền Trung, Miền Nam", options: ["Toàn quốc", "Miền Bắc", "Miền Trung", "Miền Nam"] },
-  { headerName: "Nhóm dịch vụ", key: "serviceGroup", required: true, sampleValue: "Warranty", description: "Tên nhóm kỹ thuật phụ trách", options: ["Warranty", "Post-project", "Support"] },
+  { headerName: "Nhóm dịch vụ", key: "serviceGroup", required: true, sampleValue: "Bảo hành", description: "Bảo hành, Sau dự án, Hỗ trợ", options: ["Bảo hành", "Sau dự án", "Hỗ trợ"] },
   { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Hoạt động", description: "Hoạt động HOẶC Không hoạt động", options: ["Hoạt động", "Không hoạt động"] },
 ];
 
@@ -135,20 +135,16 @@ export default class CatalogExcelTemplateService {
       };
     });
 
-    // Add Data Validations after populating the actual rows
+    // Add Data Validations after populating the actual rows (hỗ trợ vừa chọn vừa nhập trong Excel)
     template.columns.forEach((col, index) => {
       const options = dynamicOptions?.[col.key] || col.options;
-      const isStrict = !!col.options; // Nếu có options tĩnh thì là bắt buộc
       if (options && options.length > 0) {
         for (let i = 2; i <= 1000; i++) {
           worksheet.getCell(i, index + 1).dataValidation = {
             type: 'list',
-            allowBlank: !col.required,
+            allowBlank: true,
             formulae: [`"${options.join(',')}"`],
-            showErrorMessage: isStrict,
-            errorStyle: isStrict ? 'stop' : undefined,
-            errorTitle: isStrict ? 'Lỗi dữ liệu' : undefined,
-            error: isStrict ? 'Vui lòng chọn một giá trị trong danh sách.' : undefined,
+            showErrorMessage: false,
           };
         }
       }
@@ -204,7 +200,7 @@ export default class CatalogExcelTemplateService {
           item.phone || "",
           item.email || "",
           item.region || "Toàn quốc",
-          item.serviceGroup || "Warranty",
+          item.serviceGroup || "Bảo hành",
           item.isActive ? "Hoạt động" : "Không hoạt động",
         ];
       } else if (entityType === "projects") {

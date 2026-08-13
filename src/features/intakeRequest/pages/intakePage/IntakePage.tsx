@@ -221,6 +221,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({ context }) => {
       <IntakeEmailReplyModal
         isOpen={vm.isReplyOpen}
         onClose={vm.closeReplyModal}
+        context={context}
         intakeId={vm.targetReplyItem?.id}
         ticketId={vm.targetReplyItem?.confirmedTicketId ? Number(vm.targetReplyItem.confirmedTicketId) : undefined}
         ticketCode={vm.targetReplyItem?.convertedTicketId ? String(vm.targetReplyItem.convertedTicketId) : undefined}

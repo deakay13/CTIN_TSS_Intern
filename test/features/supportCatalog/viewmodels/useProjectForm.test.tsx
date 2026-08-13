@@ -1,0 +1,101 @@
+import { act, create } from "react-test-renderer";
+import * as React from "react";
+import { useProjectForm } from "../../../../src/features/supportCatalog/viewmodels/useProjectForm";
+import { parseDateFilter, formatDateDisplay } from "../../../../src/features/supportCatalog/helpers/utils";
+
+describe("useProjectForm - Unit Tests", () => {
+  let onSaveMock: jest.Mock;
+
+  beforeEach(() => {
+    onSaveMock = jest.fn().mockResolvedValue({});
+  });
+
+  function TestHook({ callback }: { callback: (hookResult: any) => void }): JSX.Element | null {
+    const result = useProjectForm(
+      onSaveMock,
+      parseDateFilter,
+      formatDateDisplay,
+      [{ value: "1", label: "SLA Vàng" }],
+      [{ value: "2", label: "Team NOC" }],
+      [{ id: 10, code: "CUST-10", name: "VNPT" }],
+      true,
+      jest.fn(),
+      jest.fn(),
+      {}
+    );
+    callback(result);
+    return null;
+  }
+
+  it("validates mandatory fields on handleSave when creating a project", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(hook.formError).toBe("Vui lòng nhập Mã dự án.");
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it("validates date range Start Date < End Date", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.setDraft({
+        code: "PRJ-001",
+        projectName: "Test Project",
+        customerName: "10",
+        owningRegion: "North",
+        customerServiceStartAt: "25/12/2026",
+        customerServiceEndAt: "01/12/2026",
+        slaPolicy: "1",
+        supportTeam: "2",
+        isActive: true,
+        status: "Active",
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(hook.formError).toBe("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it("calls onSave with formatted dates when draft is valid", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.setDraft({
+        code: "PRJ-VALID",
+        projectName: "Valid Project",
+        customerName: "10",
+        owningRegion: "North",
+        customerServiceStartAt: "01/10/2026",
+        customerServiceEndAt: "31/12/2026",
+        slaPolicy: "1",
+        supportTeam: "2",
+        isActive: true,
+        status: "Active",
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(hook.formError).toBeUndefined();
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: "PRJ-VALID",
+        isActive: true,
+      }),
+      undefined
+    );
+  });
+});

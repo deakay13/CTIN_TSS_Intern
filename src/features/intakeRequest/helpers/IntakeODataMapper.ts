@@ -105,10 +105,33 @@ export class IntakeODataMapper {
       const rawBody = String(item.BodyOriginal || item.Content || "").trim();
       const cleanBody = this.sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
 
-      const senderNameVal = this.sanitizeText(item.SenderName) || "Khách hàng Hotline/Chat";
+      const rawSenderName = this.sanitizeText(item.SenderName);
       const senderEmailVal = String(item.SenderEmail || "").trim();
       const senderPhoneVal = String(item.SenderPhone || item.CustomerPhone || item.Phone || "").trim();
+
+      let resolvedSenderName = rawSenderName;
+
+      // 1. Ưu tiên Tên Khách hàng nếu đã có gợi ý/liên kết Khách hàng trong DB
+      if (typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId) {
+        const custObj = item.SuggestedCustomerId as any;
+        const custName = String(custObj.CustomerName || custObj.Title || "").trim();
+        if (custName) {
+          resolvedSenderName = custName;
+        }
+      }
+
+      // 2. Nếu chưa có Khách hàng trong DB hoặc tên đang là địa chỉ Email, cắt lấy phần tên trước chữ @
+      if (!resolvedSenderName || resolvedSenderName.includes("@") || resolvedSenderName.toLowerCase() === senderEmailVal.toLowerCase()) {
+        const targetEmail = senderEmailVal || (rawSenderName.includes("@") ? rawSenderName : "");
+        if (targetEmail.includes("@")) {
+          resolvedSenderName = targetEmail.split("@")[0].trim();
+        } else if (!resolvedSenderName) {
+          resolvedSenderName = "Khách hàng Hotline/Chat";
+        }
+      }
+
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
+      const explanationVal = item.RejectExplanation ? this.sanitizeText(item.RejectExplanation) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
       let botAnalysis: Record<string, any> | undefined;
       try {
@@ -146,7 +169,7 @@ export class IntakeODataMapper {
         source: sourceVal as import("@features/supportCore").TicketSource,
         sourceMessageId: item.SourceMessageId ? String(item.SourceMessageId) : undefined,
         contentHash: item.ContentHash ? String(item.ContentHash) : `gen-${Math.abs(Array.from(subjectVal + rawBody).reduce((hash, char) => (hash << 5) - hash + char.charCodeAt(0), 0) | 0).toString(16)}`,
-        senderName: senderNameVal,
+        senderName: resolvedSenderName,
         senderEmail: senderEmailVal,
         senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
@@ -165,6 +188,7 @@ export class IntakeODataMapper {
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
         rejectionReason: rejectVal,
+        rejectExplanation: explanationVal,
         severityId: parseIdVal(item.SeverityIdId || item.SeverityId)
           || (sevLookupObj?.Id ? parseIdVal(sevLookupObj.Id) : undefined)
           || parseIdVal(botAnalysis?.severityId),
@@ -173,7 +197,7 @@ export class IntakeODataMapper {
         ticketType: item.TicketType ? String(item.TicketType) : (botAnalysis?.ticketType || undefined),
         priorityProposal: botAnalysis?.priorityProposal ? String(botAnalysis.priorityProposal) : undefined,
         note: noteVal,
-        isReplied: item.IsReply === true,
+        isReplied: item.IsReply === true || item.IsReply === "true" || item.IsReply === 1 || String(item.IsReply).toLowerCase() === "yes",
         alerts: computedAlerts.length > 0 ? computedAlerts : [],
         sourceReferenceUrl: refUrlVal,
         attachments: [] as IIntakeAttachment[],

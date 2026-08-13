@@ -688,6 +688,31 @@ describe("useReportDashboardVM", () => {
     }));
   });
 
+  it("rebuilds an applied year-to-date range through the current instant", async () => {
+    const services = createServices();
+    const hook = await renderDashboardHook(services);
+    const yearToDateRange = {
+      fromInclusive: "2025-12-31T17:00:00.000Z",
+      toExclusive: "2026-08-12T10:12:00.000Z",
+      timeZone: "Asia/Ho_Chi_Minh" as const,
+    };
+    (services.rebuild.rebuild as jest.Mock).mockClear();
+
+    act(() => {
+      hook.getResult().updateDraftDateRange(yearToDateRange);
+    });
+    await act(async () => { await hook.getResult().apply(); });
+    await act(async () => { await hook.getResult().rebuild(); });
+
+    expect(Date.parse(yearToDateRange.toExclusive)).toBeLessThanOrEqual(
+      Date.parse("2026-08-12T10:12:00.000Z"),
+    );
+    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
+    expect(services.rebuild.rebuild).toHaveBeenCalledWith(expect.objectContaining({
+      query: expect.objectContaining({ dateRange: yearToDateRange }),
+    }));
+  });
+
   it("does not commit or load a draft rejected by option resolution", async () => {
     const services = createServices();
     const resolve = services.filterOptions.resolve as jest.Mock;

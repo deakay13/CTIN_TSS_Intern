@@ -85,7 +85,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
       <FormTemplateDesigner
         template={vm.template}
         fields={vm.fields}
-        findings={vm.templateFindings}
+        findings={vm.publishFindings}
         isSaving={vm.isSaving}
         isDirty={vm.isDirty}
         canReopenAsDraft={vm.canReopenAsDraft}

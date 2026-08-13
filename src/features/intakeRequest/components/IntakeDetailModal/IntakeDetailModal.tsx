@@ -191,19 +191,19 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Icon iconName="NumberField" style={{ fontSize: 14, color: "#0078d4" }} /> MÃ PHIẾU:
             </span>
-            <span className={styles.metaValue}><strong>{item.intakeCode || item.requestNumber || `INTAKE-${item.id}`}</strong></span>
+            <span className={styles.metaValue}>{item.intakeCode || item.requestNumber || `INTAKE-${item.id}`}</span>
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Icon iconName="PlugConnected" style={{ fontSize: 14, color: "#0078d4" }} /> KÊNH TIẾP NHẬN:
             </span>
-            <span className={styles.metaValue}><strong>{item.source}</strong></span>
+            <span className={styles.metaValue}>{item.source}</span>
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Icon iconName="SkypeCircleCheck" style={{ fontSize: 14, color: "#0078d4" }} /> TRẠNG THÁI:
             </span>
-            <span className={styles.metaValue}><strong>{item.status}</strong></span>
+            <span className={styles.metaValue}>{item.status}</span>
           </div>
           <div className={`${styles.metaItem} ${styles.metaItemFull}`}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>

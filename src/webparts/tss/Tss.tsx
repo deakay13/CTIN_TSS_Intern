@@ -242,11 +242,6 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
         <ListPreferenceProvider>
           <ErrorBoundary>
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-              <AdmAccessProvider
-                service={admAccessService}
-                userEmail={userEmail}
-                isSiteAdminFallback={isSiteAdmin}
-              >
                 <MdmAccessProvider
                   service={mdmAccessService}
                   userEmail={userEmail}
@@ -268,7 +263,15 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                             path={buildRoutePath(route)}
                             element={
                               <Layout route={route} routes={routeCatalog}>
-                              {route.key === "admHub" ? <AdmRouteGuard>{element}</AdmRouteGuard> : 
+                              {route.key === "admHub" ? (
+                                <AdmAccessProvider
+                                  service={admAccessService}
+                                  userEmail={userEmail}
+                                  isSiteAdminFallback={isSiteAdmin}
+                                >
+                                  <AdmRouteGuard>{element}</AdmRouteGuard>
+                                </AdmAccessProvider>
+                              ) : 
                                route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
                             </Layout>
                             }
@@ -284,7 +287,6 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
                     />
                   </IntakeAccessProvider>
                 </MdmAccessProvider>
-              </AdmAccessProvider>
             </HashRouter>
           </ErrorBoundary>
         </ListPreferenceProvider>

@@ -13,6 +13,7 @@ import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useCategoryForm, EMPTY_DRAFT } from "../viewmodels/useCategoryForm";
 import { useCategoryList } from "../viewmodels/useCategoryList";
 import { CategoryTable } from "../components/CategoryManager/CategoryTable";
@@ -29,13 +30,14 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
   const isMobile = useIsMobile(768);
   const vm = { records: categories };
   const listVM = useCategoryList(vm);
+  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
 
   const totalCount = categories.length;
   const activeCount = categories.filter((c) => c.isActive).length;
   const inactiveCount = categories.filter((c) => !c.isActive).length;
 
   const regionOptions = [{ value: "", label: "Tất cả" }, { value: "Toàn quốc", label: "Toàn quốc" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const serviceGroupOptions = [{ value: "", label: "Tất cả" }, { value: "Warranty", label: "Warranty" }, { value: "Post-project", label: "Post-project" }, { value: "Support", label: "Support" }];
+  const serviceGroupOptions = [{ value: "", label: "Tất cả" }, { value: "Bảo hành", label: "Bảo hành" }, { value: "Sau dự án", label: "Sau dự án" }, { value: "Hỗ trợ", label: "Hỗ trợ" }];
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Hoạt động" }, { value: "inactive", label: "Không hoạt động" }];
 
   return (
@@ -56,7 +58,16 @@ const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategory[] }> 
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={listVM.filteredCategories} hasManageRole={false} onEdit={() => {}} />
+        <CategoryTable categories={pagination.paginatedItems} hasManageRole={false} onEdit={() => {}} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredCategories.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="khách hàng"
+        />
       </div>
     </PageLayout>
   );
@@ -69,7 +80,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
   const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
   const vm = useCatalogEditorVM(editor);
 
-  const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(["Warranty", "Post-project", "Support"]);
+  const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(["Bảo hành", "Sau dự án", "Hỗ trợ"]);
   const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
 
   const { access: mdmAccess } = useMdmAccess();
@@ -103,7 +114,7 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
       try {
         const saved = await vm.save({
           code: row.code || "", name: row.name || "", phone: row.phone || row.customerPhone || "", email: row.email || row.customerEmail || "",
-          region: row.region || "Toàn quốc", serviceGroup: row.serviceGroup || "Warranty", isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
+          region: row.region || "Toàn quốc", serviceGroup: row.serviceGroup || "Bảo hành", isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
         });
         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu khách hàng.");
         successCount++;
@@ -112,11 +123,13 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
       }
     }
     await vm.reload();
-    if (errorsList.length > 0) addToast("warning", "Kết quả Import Khách hàng", `Đã nhập thành công ${successCount}/${validRows.length} Khách hàng. Chi tiết lỗi: ${errorsList.join("; ")}`);
-    else addToast("success", "Import thành công", `Đã nhập thành công ${successCount} Khách hàng vào hệ thống!`);
+    if (successCount > 0) {
+      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi hợp lệ vào hệ thống!`);
+    }
   };
 
   const listVM = useCategoryList(vm);
+  const pagination = usePagination<ISupportCategory>(listVM.filteredCategories, 10);
   const formVM = useCategoryForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
     if (saved) addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
@@ -163,7 +176,16 @@ const ManagedCategories: React.FC<{ catalog: ISupportCatalogManagement, access?:
           )}
         </div>
         <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
-        <CategoryTable categories={listVM.filteredCategories} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <CategoryTable categories={pagination.paginatedItems} hasManageRole={hasManageRole} onEdit={formVM.openEditModal} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredCategories.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="khách hàng"
+        />
       </div>
 
       <ExcelImportModal isOpen={formVM.isImportModalOpen} onClose={() => formVM.setIsImportModalOpen(false)} entityType="customers" existingKeys={existingCustomerCodes} onImportConfirm={handleImportCategories} />

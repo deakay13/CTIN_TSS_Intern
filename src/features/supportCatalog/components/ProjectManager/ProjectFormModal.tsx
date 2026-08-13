@@ -3,8 +3,7 @@ import Modal from "@core/ui/Modal/Modal";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import DateField from "@core/ui/DateField/DateField";
-import FeatureDropdownField from "../FeatureDropdownField";
-import FeatureDropdownFieldWithSearch from "../FeatureDropdownFieldWithSearch";
+import FeatureDropdownField2 from "../FeatureDropdownField2";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { parseDateFilter } from "../../helpers/utils";
@@ -34,6 +33,26 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, canActivateProject, regionOptions, dynamicCategories, dynamicSlaOptions, dynamicSupportTeamOptions
 }) => {
+  // Requirement 1: Filter active customers only
+  const activeCustomerOptions = React.useMemo(() => {
+    return dynamicCategories
+      .filter((c) => c.isActive !== false)
+      .map((c) => ({ value: String(c.id), label: `${c.code} - ${c.name}` }));
+  }, [dynamicCategories]);
+
+  // Requirement: Must meet 3 conditions to activate project
+  const isCustomerValid = !!draft.customerName;
+  const isSlaValid = !!draft.slaPolicy;
+  const isSupportTeamValid = !!draft.supportTeam;
+  const meet3ActivationConditions = isCustomerValid && isSlaValid && isSupportTeamValid;
+
+  // Auto uncheck if 3 conditions are not met
+  React.useEffect(() => {
+    if (!meet3ActivationConditions && draft.isActive) {
+      setDraft((c) => ({ ...c, isActive: false }));
+    }
+  }, [meet3ActivationConditions, draft.isActive, setDraft]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -69,22 +88,24 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           <CustomTextField label="Mã dự án" required value={draft.code} placeholder="VD: PRJ-2026-001" onChange={(val) => setDraft((c) => ({ ...c, code: val }))} disabled={!!editingId} />
           <CustomTextField label="Tên dự án" value={draft.projectName} placeholder="VD: Bảo trì hạ tầng đài Hà Nội 2026" onChange={(val) => setDraft((c) => ({ ...c, projectName: val }))} />
           
-          <FeatureDropdownFieldWithSearch
+          <FeatureDropdownField2
             label="Khách hàng"
             required
             searchable
+            placeholder="Chọn khách hàng..."
             value={draft.customerName}
-            options={[{ value: "", label: "Chọn khách hàng..." }, ...dynamicCategories.map((c) => ({ value: String(c.id), label: `${c.code} - ${c.name}` }))]}
-            onChange={(val) => setDraft((c) => ({ ...c, customerName: val }))}
+            options={activeCustomerOptions}
+            onChange={(val) => setDraft((c) => ({ ...c, customerName: val || "" }))}
           />
           
-          <FeatureDropdownField
+          <FeatureDropdownField2
             label="Khu vực"
             required
             searchable
+            placeholder="Chọn khu vực..."
             value={draft.owningRegion}
-            options={[{ value: "", label: "Chọn khu vực..." }, ...regionOptions.slice(1)]}
-            onChange={(val) => setDraft((c) => ({ ...c, owningRegion: val as any }))}
+            options={regionOptions.slice(1)}
+            onChange={(val) => setDraft((c) => ({ ...c, owningRegion: (val || "") as any }))}
           />
 
           <DateField
@@ -103,22 +124,24 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
           />
 
-          <FeatureDropdownField
+          <FeatureDropdownField2
             label="Quy định SLA"
-            required={!editingId}
+            required={draft.isActive}
             searchable
+            placeholder="Chọn loại SLA..."
             value={draft.slaPolicy}
-            options={[{ value: "", label: "Chọn loại SLA..." }, ...dynamicSlaOptions]}
-            onChange={(val) => setDraft((c) => ({ ...c, slaPolicy: val }))}
+            options={dynamicSlaOptions}
+            onChange={(val) => setDraft((c) => ({ ...c, slaPolicy: val || "" }))}
           />
 
-          <FeatureDropdownField
+          <FeatureDropdownField2
             label="Nhóm hỗ trợ"
-            required={!editingId}
+            required={draft.isActive}
             searchable
+            placeholder="Chọn nhóm hỗ trợ..."
             value={draft.supportTeam}
-            options={[{ value: "", label: "Chọn nhóm hỗ trợ..." }, ...dynamicSupportTeamOptions]}
-            onChange={(val) => setDraft((c) => ({ ...c, supportTeam: val }))}
+            options={dynamicSupportTeamOptions}
+            onChange={(val) => setDraft((c) => ({ ...c, supportTeam: val || "" }))}
           />
         </div>
 
@@ -126,14 +149,30 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           <div style={{ marginTop: "16px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <CustomCheckbox
-                checked={draft.isActive}
-                onChange={(_, checked) => setDraft((c) => ({ ...c, isActive: !!checked }))}
+                disabled={!meet3ActivationConditions}
+                checked={meet3ActivationConditions && draft.isActive}
+                onChange={(_, checked) => {
+                  if (meet3ActivationConditions) {
+                    setDraft((c) => ({ ...c, isActive: !!checked }));
+                  }
+                }}
               />
-              <span style={{ fontSize: "14px", fontWeight: 600 }}>{draft.isActive ? "Dự án đang Áp dụng" : "Dự án Ngưng áp dụng"}</span>
+              <span style={{ fontSize: "14px", fontWeight: 600, color: meet3ActivationConditions ? "#323130" : "#a19f9d" }}>
+                Kích hoạt dự án
+              </span>
             </div>
-            {!draft.isActive && (
+            
+            {!meet3ActivationConditions ? (
               <div style={{ fontSize: "12px", color: "#a80000", marginTop: "4px", marginLeft: "28px" }}>
-                Khi ngưng áp dụng, các ticket sẽ không thể chọn dự án này nữa.
+                Cần thỏa mãn đủ 3 điều kiện để kích hoạt: Khách hàng (đang hoạt động), Quy định SLA (đã ban hành) và Nhóm hỗ trợ (đang hoạt động).
+              </div>
+            ) : draft.isActive ? (
+              <div style={{ fontSize: "12px", color: "#107c41", marginTop: "4px", marginLeft: "28px" }}>
+                Dự án đã đạt đủ 3 điều kiện và đang ở trạng thái Áp dụng (cho phép tiếp nhận ticket và yêu cầu).
+              </div>
+            ) : (
+              <div style={{ fontSize: "12px", color: "#605e5c", marginTop: "4px", marginLeft: "28px" }}>
+                Đã đủ 3 điều kiện. Tích chọn để kích hoạt dự án vào trạng thái Áp dụng.
               </div>
             )}
           </div>

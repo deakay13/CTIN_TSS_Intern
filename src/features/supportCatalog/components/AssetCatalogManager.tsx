@@ -2,7 +2,7 @@ import * as React from "react";
 import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
-import { PaginationControls } from "@core/ui/pagination";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { type ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
@@ -65,6 +65,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   });
 
   const listVM = useAssetList(catalog, vm, projects, categories);
+  const pagination = usePagination<IAsset>(listVM.filteredAssets, 10);
   const rmaVM = useRmaReplacement(catalog, vm, addToast);
 
   const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
@@ -85,6 +86,68 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
   const projectFormOptions = [{ value: "", label: "Chọn dự án" }, ...projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }))];
 
+  const existingAssetSerials = React.useMemo(() => {
+    const set = new Set<string>();
+    vm.records.forEach((r) => { if (r.serialNumber) set.add(r.serialNumber.toLowerCase()); });
+    return set;
+  }, [vm.records]);
+
+  const projectCodeSet = React.useMemo(() => {
+    const set = new Set<string>();
+    projects.forEach((p) => {
+      if (p.code) set.add(p.code.toLowerCase());
+      if (p.projectName) set.add(p.projectName.toLowerCase());
+    });
+    return set;
+  }, [projects]);
+
+  const handleImportAssets = async (validRows: any[]) => {
+    let successCount = 0; const errorsList: string[] = [];
+    for (const row of validRows) {
+      try {
+        let supportProjectId: number | undefined = undefined;
+        if (row.projectCode || row.projectName) {
+          const target = String(row.projectCode || row.projectName).trim().toLowerCase();
+          const foundProj = projects.find(
+            (p) =>
+              String(p.id) === target ||
+              (p.code && p.code.trim().toLowerCase() === target) ||
+              (p.projectName && p.projectName.trim().toLowerCase() === target)
+          );
+          if (foundProj) {
+            supportProjectId = Number(foundProj.id);
+          }
+        }
+
+        const startDate = row.warrantyStartAt ? new Date(row.warrantyStartAt) : undefined;
+        const endDate = row.warrantyEndAt ? new Date(row.warrantyEndAt) : undefined;
+
+        const saved = await vm.save({
+          assetCode: row.assetCode || row.serialNumber || `AST-${Date.now()}`,
+          assetName: row.assetName || row.deviceType || row.serialNumber || "",
+          serialNumber: row.serialNumber || "",
+          assetType: row.assetType || row.deviceType || "Switch",
+          techGroup: row.techGroup || "Mạng & Viễn thông",
+          vendorName: row.vendorName || row.vendor || "Cisco",
+          partNumber: row.partNumber || "PN-GENERIC",
+          installationLocation: row.installationLocation || "",
+          supportProjectId: supportProjectId || (projects.length > 0 ? Number(projects[0].id) : undefined),
+          warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
+          warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
+          status: row.status || "Operating",
+        });
+        if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu thiết bị.");
+        successCount++;
+      } catch (err: any) {
+        errorsList.push(`Thiết bị "${row.serialNumber || row.assetCode}": ${err.message || String(err)}`);
+      }
+    }
+    await vm.reload();
+    if (successCount > 0) {
+      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi thiết bị vào hệ thống!`);
+    }
+  };
+
   const handleEdit = (asset: IAsset) => {
     let matchedVendor = asset.vendorName || "";
     if ((!matchedVendor || matchedVendor.startsWith("Hãng #")) && asset.vendorId && dynamicVendorOptions.length > 0) {
@@ -102,7 +165,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ THIẾT BỊ</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
@@ -121,7 +184,7 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
         </div>
       </div>
 
-      <div style={{ background: "#fff", padding: "20px", borderRadius: "8px", border: "1px solid #e1dfdd", width: "100%", marginTop: "16px" }}>
+      <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
           <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
           {hasManageRole && (
@@ -144,7 +207,16 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
         />
 
-        <AssetTable assets={listVM.filteredAssets} projectMap={listVM.projectMap} projectNameMap={listVM.projectNameMap} dynamicVendorOptions={dynamicVendorOptions} hasManageRole={hasManageRole} onEdit={handleEdit} onRma={rmaVM.openRmaModal} />
+        <AssetTable assets={pagination.paginatedItems} projectMap={listVM.projectMap} projectNameMap={listVM.projectNameMap} dynamicVendorOptions={dynamicVendorOptions} hasManageRole={hasManageRole} onEdit={handleEdit} onRma={rmaVM.openRmaModal} />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredAssets.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+          unit="thiết bị"
+        />
       </div>
 
       <AssetFormModal
@@ -161,6 +233,15 @@ export const AssetCatalogManager: React.FC<{ catalog: ISupportCatalogManagement;
         rmaCaseNo={rmaVM.rmaCaseNo} setRmaCaseNo={rmaVM.setRmaCaseNo} ticketId={rmaVM.ticketId} setTicketId={rmaVM.setTicketId}
         ticketOptions={rmaVM.ticketOptions} note={rmaVM.note} setNote={rmaVM.setNote} rmaError={rmaVM.rmaError} rmaSaving={rmaVM.rmaSaving}
         onSubmit={rmaVM.handleRmaSubmit} isMobile={isMobile}
+      />
+
+      <ExcelImportModal
+        isOpen={formVM.isImportModalOpen}
+        onClose={() => formVM.setIsImportModalOpen(false)}
+        entityType="assets"
+        existingKeys={existingAssetSerials}
+        referencedKeys={projectCodeSet}
+        onImportConfirm={handleImportAssets}
       />
     </>
   );

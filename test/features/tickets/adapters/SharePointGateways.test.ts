@@ -48,6 +48,29 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(Array.isArray(projects)).toBe(true);
     });
 
+    it("uses the SharePoint customer item Id as CustomerId and keeps CustomerCode as metadata", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValue([{
+        Id: 52,
+        CustomerCode: "CTIN-HN",
+        CustomerName: "CTIN Hà Nội",
+        IsActive: true,
+      }]);
+
+      await expect(catalog.getCustomers()).resolves.toEqual([{
+        id: 52,
+        code: "CTIN-HN",
+        name: "CTIN Hà Nội",
+        isActive: true,
+      }]);
+      expect(getAllItems).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+        }),
+      );
+    });
+
     it("loads projects stored with the verified legacy active status for the selected customer", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValue([

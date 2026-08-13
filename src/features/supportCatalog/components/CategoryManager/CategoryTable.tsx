@@ -35,7 +35,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({ categories, hasMa
     },
     {
       id: "serviceGroup", title: "Nhóm dịch vụ", width: "180px", sortAccessor: (item) => item.serviceGroup || "",
-      render: (item) => item.serviceGroup || "Warranty",
+      render: (item) => item.serviceGroup || "Bảo hành",
     },
     {
       id: "isActive", title: "Trạng thái", width: "140px", sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),

@@ -28,24 +28,9 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   maxVisibleAlerts = 2,
 }) => {
   const [modalConfig, setModalConfig] = React.useState<{
-    isOpen: boolean;
-    title: string;
-    headerIcon: string;
-    items: readonly string[];
-    kind: "alert" | "notification";
-  }>({
-    isOpen: false,
-    title: "",
-    headerIcon: "Info",
-    items: [],
-    kind: "notification",
-  });
+    isOpen: boolean; title: string; headerIcon: string; items: readonly string[]; kind: "alert" | "notification";
+  }>({ isOpen: false, title: "", headerIcon: "Info", items: [], kind: "notification" });
 
-  const displayedAlerts = activeAlerts.slice(0, maxVisibleAlerts);
-  const displayedNotifications = activeNotifications.slice(0, maxVisibleAlerts);
-  const displayedUnreplied = unrepliedNotifications.slice(0, maxVisibleAlerts);
-
-  // Tính toán động tỉ lệ Phân bổ Kênh Tiếp nhận từ dữ liệu danh sách phiếu
   const channelStats: IChannelStat[] = React.useMemo(() => {
     if (!requests || requests.length === 0) {
       return [
@@ -57,170 +42,58 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
         { name: "Portal", count: 0, percentage: 0, color: "#ea580c" },
       ];
     }
-
     const total = requests.length;
-    const emailCount = requests.filter((r) => r.source === "Email").length;
-    const hotlineCount = requests.filter((r) => r.source === "Hotline" || r.source === "Phone").length;
-    const teamsCount = requests.filter((r) => r.source === "Teams").length;
-    const zaloCount = requests.filter((r) => r.source === "Zalo").length;
-    const chatCount = requests.filter((r) => r.source === "Chat").length;
-    const portalCount = requests.filter((r) => r.source === "Portal").length;
-
+    const countBy = (src: string) => requests.filter((r) => r.source === src || (src === "Hotline" && r.source === "Phone")).length;
     return [
-      { name: "Email", count: emailCount, percentage: Math.round((emailCount / total) * 100) || 0, color: "#2563eb" },
-      { name: "Hotline", count: hotlineCount, percentage: Math.round((hotlineCount / total) * 100) || 0, color: "#dc2626" },
-      { name: "MS Teams", count: teamsCount, percentage: Math.round((teamsCount / total) * 100) || 0, color: "#6264a7" },
-      { name: "Zalo", count: zaloCount, percentage: Math.round((zaloCount / total) * 100) || 0, color: "#0068ff" },
-      { name: "Live Chat", count: chatCount, percentage: Math.round((chatCount / total) * 100) || 0, color: "#059669" },
-      { name: "Portal", count: portalCount, percentage: Math.round((portalCount / total) * 100) || 0, color: "#ea580c" },
+      { name: "Email", count: countBy("Email"), percentage: Math.round((countBy("Email") / total) * 100) || 0, color: "#2563eb" },
+      { name: "Hotline", count: countBy("Hotline"), percentage: Math.round((countBy("Hotline") / total) * 100) || 0, color: "#dc2626" },
+      { name: "MS Teams", count: countBy("Teams"), percentage: Math.round((countBy("Teams") / total) * 100) || 0, color: "#6264a7" },
+      { name: "Zalo", count: countBy("Zalo"), percentage: Math.round((countBy("Zalo") / total) * 100) || 0, color: "#0068ff" },
+      { name: "Live Chat", count: countBy("Chat"), percentage: Math.round((countBy("Chat") / total) * 100) || 0, color: "#059669" },
+      { name: "Portal", count: countBy("Portal"), percentage: Math.round((countBy("Portal") / total) * 100) || 0, color: "#ea580c" },
     ];
   }, [requests]);
 
-  const openAlertsModal = () => {
-    setModalConfig({
-      isOpen: true,
-      title: "Danh Sách Thông Báo Cho Intake Mới Nhận",
-      headerIcon: "ErrorBadge",
-      items: activeAlerts,
-      kind: "alert",
-    });
-  };
-
-  const openNotificationsModal = () => {
-    setModalConfig({
-      isOpen: true,
-      title: "Danh Sách Thông Báo Intake Cần Bổ Sung Thông Tin",
-      headerIcon: "Info",
-      items: activeNotifications,
-      kind: "notification",
-    });
-  };
-
-  const openUnrepliedModal = () => {
-    setModalConfig({
-      isOpen: true,
-      title: "Danh Sách Thông Báo Chưa Phản Hồi Khách Hàng",
-      headerIcon: "MailAlert",
-      items: unrepliedNotifications,
-      kind: "notification",
-    });
+  const renderSection = (title: string, icon: string, items: readonly string[], kind: "alert" | "notification", emptyText: string, alertType: "warning" | "info" | "error" = "warning") => {
+    const displayed = items.slice(0, maxVisibleAlerts);
+    return (
+      <div className={styles.sidebarCard}>
+        <div className={styles.cardHeader}>
+          <div className={`${styles.headerIconWrapper} ${alertType === "error" ? styles.redWrapper : alertType === "info" ? styles.blueWrapper : styles.orangeWrapper}`}>
+            <Icon iconName={icon} />
+          </div>
+          <div className={styles.headerTitleRow}>
+            <h3 className={styles.cardTitle}>{title}</h3>
+            <span className={styles.countBadge}>{items.length}</span>
+          </div>
+        </div>
+        <div className={styles.cardBody}>
+          {items.length > 0 ? (
+            <div className={styles.alertsList}>
+              {displayed.map((msg, idx) => (
+                <InlineAlert key={idx} type={alertType} message={msg} />
+              ))}
+              {items.length > maxVisibleAlerts && (
+                <button type="button" className={styles.toggleAlertsBtn} onClick={() => setModalConfig({ isOpen: true, title: `Tất cả ${title}`, headerIcon: icon, items, kind })}>
+                  {`Xem tất cả ${items.length} thông báo... →`}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className={styles.emptyAlert}>{emptyText}</p>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
     <div className={styles.sidebarContainer}>
-      {/* 1. Critical Escalation Card */}
-      <div className={styles.sidebarCard}>
-        <div className={styles.cardHeader}>
-          <div className={`${styles.headerIconWrapper} ${styles.redWrapper}`}>
-            <Icon iconName="ErrorBadge" />
-          </div>
-          <div className={styles.headerTitleRow}>
-            <h3 className={styles.cardTitle}>Thông báo cho Intake mới nhận</h3>
-            {activeAlerts.length > 0 && (
-              <span className={styles.countBadge}>{activeAlerts.length}</span>
-            )}
-          </div>
-        </div>
+      {renderSection("Cảnh báo Ưu tiên Khẩn cấp", "Warning", activeAlerts, "alert", "Hiện không có cảnh báo ưu tiên khẩn cấp nào.", "warning")}
+      {renderSection("Thông báo Intake chờ bổ sung", "Ringer", activeNotifications, "notification", "Hiện không có thông báo Intake cần bổ sung thông tin nào.", "info")}
+      {renderSection("Thông báo chưa phản hồi khách hàng", "MailAlert", unrepliedNotifications, "notification", "Hiện không có thông báo chưa phản hồi khách hàng nào.", "error")}
 
-        <div className={styles.cardBody}>
-          {activeAlerts.length > 0 ? (
-            <div className={styles.alertsList}>
-              {displayedAlerts.map((alert, idx) => {
-                const isCritical = alert.toLowerCase().includes("khẩn cấp") || alert.toLowerCase().includes("sự cố");
-                return (
-                  <InlineAlert
-                    key={idx}
-                    type={isCritical ? "error" : "warning"}
-                    message={alert}
-                  />
-                );
-              })}
-
-              {activeAlerts.length > maxVisibleAlerts && (
-                <button
-                  type="button"
-                  className={styles.toggleAlertsBtn}
-                  onClick={openAlertsModal}
-                >
-                  {`Xem tất cả ${activeAlerts.length} thông báo... →`}
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className={styles.emptyAlert}>Hiện không có thông báo cho Intake mới nhận nào.</p>
-          )}
-        </div>
-      </div>
-
-      {/* 2. System / Informational Notifications Card */}
-      <div className={styles.sidebarCard}>
-        <div className={styles.cardHeader}>
-          <div className={`${styles.headerIconWrapper} ${styles.blueWrapper}`}>
-            <Icon iconName="Info" />
-          </div>
-          <div className={styles.headerTitleRow}>
-            <h3 className={styles.cardTitle}>Thông báo Intake cần bổ sung thông tin</h3>
-            <span className={styles.blueCountBadge}>{activeNotifications.length}</span>
-          </div>
-        </div>
-        <div className={styles.cardBody}>
-          {activeNotifications.length > 0 ? (
-            <div className={styles.alertsList}>
-              {displayedNotifications.map((notif, idx) => (
-                <InlineAlert key={idx} type="info" message={notif} />
-              ))}
-
-              {activeNotifications.length > maxVisibleAlerts && (
-                <button
-                  type="button"
-                  className={styles.toggleAlertsBtn}
-                  onClick={openNotificationsModal}
-                >
-                  {`Xem tất cả ${activeNotifications.length} thông báo... →`}
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className={styles.emptyAlert}>Hiện không có thông báo Intake cần bổ sung thông tin nào.</p>
-          )}
-        </div>
-      </div>
-
-      {/* 2.5 Unreplied Notifications Card */}
-      <div className={styles.sidebarCard}>
-        <div className={styles.cardHeader}>
-          <div className={`${styles.headerIconWrapper} ${styles.redWrapper}`}>
-            <Icon iconName="MailAlert" />
-          </div>
-          <div className={styles.headerTitleRow}>
-            <h3 className={styles.cardTitle}>Thông báo chưa phản hồi khách hàng</h3>
-            <span className={styles.countBadge}>{unrepliedNotifications.length}</span>
-          </div>
-        </div>
-        <div className={styles.cardBody}>
-          {unrepliedNotifications.length > 0 ? (
-            <div className={styles.alertsList}>
-              {displayedUnreplied.map((notif, idx) => (
-                <InlineAlert key={idx} type="error" message={notif} />
-              ))}
-
-              {unrepliedNotifications.length > maxVisibleAlerts && (
-                <button
-                  type="button"
-                  className={styles.toggleAlertsBtn}
-                  onClick={openUnrepliedModal}
-                >
-                  {`Xem tất cả ${unrepliedNotifications.length} thông báo... →`}
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className={styles.emptyAlert}>Hiện không có thông báo chưa phản hồi khách hàng nào.</p>
-          )}
-        </div>
-      </div>
-
-      {/* 3. Channel Distribution Card */}
+      {/* Phân bổ Kênh */}
       <div className={`${styles.sidebarCard} ${styles.stretchCard}`}>
         <div className={styles.cardHeader}>
           <div className={`${styles.headerIconWrapper} ${styles.purpleWrapper}`}>
@@ -237,10 +110,7 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
                   <span className={styles.statCount}>{stat.count} ({stat.percentage}%)</span>
                 </div>
                 <div className={styles.progressBarBg}>
-                  <div
-                    className={styles.progressBarFill}
-                    style={{ width: `${stat.percentage}%`, backgroundColor: stat.color }}
-                  />
+                  <div className={styles.progressBarFill} style={{ width: `${stat.percentage}%`, backgroundColor: stat.color }} />
                 </div>
               </div>
             ))}
@@ -248,7 +118,6 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
         </div>
       </div>
 
-      {/* Popup Modal Xem Tất Cả Thông Báo Có Phân Trang & Tìm Kiếm */}
       <IntakeNotificationsModal
         isOpen={modalConfig.isOpen}
         onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}

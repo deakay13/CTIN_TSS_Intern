@@ -226,33 +226,56 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
+  min-width: 0;
+  width: 100%;
 }
 
 .presetChip {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  appearance: none;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
   border-radius: 9999px;
-  color: #475569;
+  color: #334155;
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 18px;
-  padding: 4px 12px;
-  transition: all 150ms ease;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  touch-action: manipulation;
+  transition: background-color 150ms ease, border-color 150ms ease,
+    box-shadow 150ms ease, color 150ms ease, transform 150ms ease;
 
   &:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0f172a;
+    background: #f8fafc;
+    border-color: #0078d4;
+    box-shadow: 0 1px 2px rgba(0, 120, 212, 0.16);
+    color: #005a9e;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 
   &.activePreset {
-    background: #dbeafe;
-    border-color: #93c5fd;
-    color: #1e40af;
-    font-weight: 600;
+    background: #0078d4;
+    border-color: #0078d4;
+    box-shadow: 0 1px 2px rgba(0, 120, 212, 0.24);
+    color: #ffffff;
+
+    &:hover {
+      background: #005a9e;
+      border-color: #005a9e;
+      color: #ffffff;
+    }
   }
 }
 
@@ -754,6 +777,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .quickPresetsBar {
+    align-items: stretch;
+  }
+
+  .presetChip {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 44px;
+    min-width: 0;
+  }
+
   .filterActions {
     align-items: stretch;
     flex-direction: column;
@@ -775,7 +808,8 @@
     scroll-behavior: auto;
   }
 
-  .kpiAction {
+  .kpiAction,
+  .presetChip {
     transition: none;
   }
 }
