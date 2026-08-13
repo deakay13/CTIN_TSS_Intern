@@ -29,12 +29,19 @@ jest.mock("@core/ui/table/DataTable", () => {
     ),
   };
 });
+jest.mock("@core/ui/pagination", () => {
+  const ReactRenderer = require("react");
+  return {
+    PaginationControls: (props: any) => ReactRenderer.createElement(
+      "pagination-controls",
+      { ...props, "data-component": "pagination-controls" },
+    ),
+  };
+});
 
 import { TicketQueue } from "@features/tickets/components/TicketQueue/TicketQueue";
 import { getTicketStatusPresentation } from "@features/tickets/components/ticketStatusPresentation";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
-import * as fs from "fs";
-import * as path from "path";
 
 const ticket: ITicketQueueItem = {
   id: 1,
@@ -49,11 +56,40 @@ const ticket: ITicketQueueItem = {
 };
 
 describe("TicketQueue", () => {
-  it("keeps pagination responsive at mobile, tablet, and desktop breakpoints", () => {
-    const stylesheet = fs.readFileSync(path.resolve(__dirname, "../../../../src/features/tickets/components/TicketQueue/TicketQueuePagination.module.scss"), "utf8");
-    expect(stylesheet).toMatch(/max-width:\s*768px/);
-    expect(stylesheet).toMatch(/min-width:\s*769px/);
-    expect(stylesheet).toMatch(/max-width:\s*1024px/);
+  it("uses the shared core cursor pagination contract", () => {
+    const onNextPage = jest.fn();
+    const onPreviousPage = jest.fn();
+    const onPageSizeChange = jest.fn();
+    const renderer = create(React.createElement(TicketQueue, {
+      currentPage: 2,
+      hasNextPage: true,
+      isLoading: false,
+      items: [ticket],
+      onNextPage,
+      onOpenTicket: jest.fn(),
+      onPageSizeChange,
+      onPreviousPage,
+      pageSize: 10,
+      totalItems: 511,
+    }));
+    const pagination = renderer.root.findByProps({ "data-component": "pagination-controls" });
+
+    expect(pagination.props).toEqual(expect.objectContaining({
+      mode: "cursor",
+      canNext: true,
+      canPrevious: true,
+      currentPage: 2,
+      pageItemCount: 1,
+      pageSize: 10,
+      totalItems: 511,
+      unit: "phiếu",
+    }));
+    pagination.props.onNext();
+    pagination.props.onPrevious();
+    pagination.props.onPageSizeChange(20);
+    expect(onNextPage).toHaveBeenCalledTimes(1);
+    expect(onPreviousPage).toHaveBeenCalledTimes(1);
+    expect(onPageSizeChange).toHaveBeenCalledWith(20);
   });
   it("renders exactly the server page without slicing it again", () => {
     const items = Array.from({ length: 12 }, (_, index) => ({

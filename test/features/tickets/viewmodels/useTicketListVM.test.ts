@@ -147,6 +147,8 @@ describe("useTicketListVM", () => {
     const dataSource = createDataSource(tickets);
     const hook = await renderHook(() => useTicketListVM({ access: createAccess(), dataSource }), {});
 
+    await act(async () => { hook.getResult().setPageSize(20); await flushPromises(); });
+
     for (let page = 2; page <= 6; page += 1) {
       await act(async () => { await hook.getResult().goToNextPage(); await flushPromises(); });
     }

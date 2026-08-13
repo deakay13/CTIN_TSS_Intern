@@ -5,13 +5,13 @@ import { ContextualMenuItemType, DirectionalHint } from "@fluentui/react/lib/Con
 
 import { useIsMobile } from "@core/hooks";
 import { PageState } from "@core/ui/page/PageState";
+import { PaginationControls } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel } from "../TicketActionPanel/TicketStatusAction";
 import { getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
-import { TicketQueuePagination } from "./TicketQueuePagination";
 import styles from "./TicketQueue.module.scss";
 
 export interface ITicketQueueProps {
@@ -324,16 +324,19 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           items={[...items]}
           onRowClick={onOpenTicket}
         />
-        <TicketQueuePagination
-          currentItemCount={items.length}
+        <PaginationControls
+          mode="cursor"
+          canNext={hasNextPage}
+          canPrevious={currentPage > 1}
+          pageItemCount={items.length}
           currentPage={currentPage}
-          hasNextPage={hasNextPage}
-          onNextPage={onNextPage}
-          onPreviousPage={onPreviousPage}
+          onNext={onNextPage}
+          onPrevious={onPreviousPage}
           onPageSizeChange={onPageSizeChange}
           pageSize={pageSize}
           pageSizeOptions={[10, 20, 50]}
           totalItems={totalItems ?? items.length}
+          unit="phiếu"
         />
       </div>
     );
@@ -372,16 +375,19 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           </button>
         ))}
       </div>
-      <TicketQueuePagination
-        currentItemCount={items.length}
+      <PaginationControls
+        mode="cursor"
+        canNext={hasNextPage}
+        canPrevious={currentPage > 1}
+        pageItemCount={items.length}
         currentPage={currentPage}
-        hasNextPage={hasNextPage}
-        onNextPage={onNextPage}
-        onPreviousPage={onPreviousPage}
+        onNext={onNextPage}
+        onPrevious={onPreviousPage}
         onPageSizeChange={onPageSizeChange}
         pageSize={pageSize}
         pageSizeOptions={[10, 20, 50]}
         totalItems={totalItems ?? items.length}
+        unit="phiếu"
       />
     </div>
   );

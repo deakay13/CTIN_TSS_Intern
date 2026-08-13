@@ -27,15 +27,9 @@ const MAX_PAGE_SIZE = 100;
 const COUNT_PAGE_SIZE = 500;
 const COUNT_CACHE_TTL_MS = 60_000;
 const SLA_CURSOR_PREFIX = "tkt-sla-risk:";
-const QUEUE_CURSOR_PREFIX = "tkt-ticket-page:";
 
 interface ISlaRiskCursor {
   readonly phase: number;
-  readonly nextLink?: string;
-  readonly pendingTicketIds: readonly number[];
-}
-
-interface ITicketQueueCursor {
   readonly nextLink?: string;
   readonly pendingTicketIds: readonly number[];
 }
@@ -194,75 +188,38 @@ implements IAuthorizedTicketQueryGateway {
     if (input.slaState === "Risk" || input.slaState === "AtRisk" || input.slaState === "Breached" || input.slaState === "OnTrack") {
       return this.loadSlaRiskPage(authorizationFilter, input, page, pageSize, startedAt);
     }
-    let cursor = input.continuationToken
-      ? this.decodeQueueCursor(input.continuationToken)
-      : { pendingTicketIds: [] };
-    const selected: ITicketReadModel[] = [];
-    const failures: ITicketMappingFailure[] = [];
-    const visitedLinks = new Set<string>();
-    let requestCount = 0;
-
-    if (cursor.pendingTicketIds.length > 0) {
-      const pending = await this.loadReadableTicketsByIds(cursor.pendingTicketIds, authorizationFilter, input);
-      const remainingSlots = pageSize - selected.length;
-      selected.push(...pending.slice(0, remainingSlots));
-      cursor = {
-        nextLink: cursor.nextLink,
-        pendingTicketIds: pending.slice(remainingSlots).map((ticket) => ticket.id),
-      };
+    const result = input.continuationToken
+      ? await this.getItemsByUrl<TicketListItem>(input.continuationToken)
+      : await this.getItems<TicketListItem>(this.listTitle(), {
+          select: [...this.queueSelect()],
+          expand: [...this.queueExpand()],
+          filter,
+          orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
+          top: pageSize,
+        });
+    if (input.continuationToken && result.nextLink === input.continuationToken) {
+      throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
     }
+    const mapped = mapSharePointTicketsPartially(result.items);
 
-    let shouldLoadInitialPage = !input.continuationToken;
-    while (selected.length < pageSize && (shouldLoadInitialPage || cursor.nextLink)) {
-      const currentLink = cursor.nextLink;
-      const result = shouldLoadInitialPage
-        ? await this.getItems<TicketListItem>(this.listTitle(), {
-            select: [...this.queueSelect()],
-            expand: [...this.queueExpand()],
-            filter,
-            orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
-            top: MAX_PAGE_SIZE,
-          })
-        : await this.getItemsByUrl<TicketListItem>(currentLink!);
-      requestCount += 1;
-      shouldLoadInitialPage = false;
-      if (currentLink && result.nextLink === currentLink) throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
-      if (result.nextLink) {
-        if (visitedLinks.has(result.nextLink)) throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
-        visitedLinks.add(result.nextLink);
-      }
-
-      const mapped = mapSharePointTicketsPartially(result.items);
-      failures.push(...mapped.failures);
-      const remainingSlots = pageSize - selected.length;
-      selected.push(...mapped.items.slice(0, remainingSlots));
-      cursor = {
-        nextLink: result.nextLink,
-        pendingTicketIds: mapped.items.slice(remainingSlots).map((ticket) => ticket.id),
-      };
-      if (cursor.pendingTicketIds.length > 0) break;
-    }
-
-    this.logDataQualityIssues("queue", failures);
-    const hasNextPage = cursor.pendingTicketIds.length > 0 || Boolean(cursor.nextLink);
+    this.logDataQualityIssues("queue", mapped.failures);
+    const hasNextPage = Boolean(result.nextLink);
     console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "queue",
       cacheHit: false,
-      sharePointRequestCount: requestCount,
+      sharePointRequestCount: 1,
       scopeBranches: 1,
-      renderedItemCount: selected.length,
-      skippedInvalidItemCount: failures.length,
+      renderedItemCount: mapped.items.length,
+      skippedInvalidItemCount: mapped.failures.length,
     }));
     return {
-      items: selected,
+      items: mapped.items,
       page,
       pageSize,
       hasNextPage,
-      continuationToken: hasNextPage
-        ? cursor.pendingTicketIds.length > 0 ? this.encodeQueueCursor(cursor) : cursor.nextLink
-        : undefined,
-      dataQualityIssueCount: failures.length || undefined,
+      continuationToken: result.nextLink,
+      dataQualityIssueCount: mapped.failures.length || undefined,
     };
   }
 
@@ -391,27 +348,6 @@ implements IAuthorizedTicketQueryGateway {
 
   private encodeSlaCursor(cursor: ISlaRiskCursor): string {
     return `${SLA_CURSOR_PREFIX}${encodeURIComponent(JSON.stringify(cursor))}`;
-  }
-
-  private encodeQueueCursor(cursor: ITicketQueueCursor): string {
-    return `${QUEUE_CURSOR_PREFIX}${encodeURIComponent(JSON.stringify(cursor))}`;
-  }
-
-  private decodeQueueCursor(value: string): ITicketQueueCursor {
-    if (!value.startsWith(QUEUE_CURSOR_PREFIX)) {
-      return { nextLink: value, pendingTicketIds: [] };
-    }
-    try {
-      const parsed = JSON.parse(decodeURIComponent(value.slice(QUEUE_CURSOR_PREFIX.length))) as Partial<ITicketQueueCursor>;
-      return {
-        nextLink: typeof parsed.nextLink === "string" && parsed.nextLink ? parsed.nextLink : undefined,
-        pendingTicketIds: Array.isArray(parsed.pendingTicketIds)
-          ? parsed.pendingTicketIds.filter((id): id is number => Number.isInteger(id) && id > 0)
-          : [],
-      };
-    } catch {
-      throw new Error("TKT_QUERY_CONTINUATION_INVALID");
-    }
   }
 
   private logDataQualityIssues(projection: string, failures: readonly ITicketMappingFailure[]): void {
