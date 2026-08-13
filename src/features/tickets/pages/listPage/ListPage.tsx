@@ -109,8 +109,9 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
         : undefined,
       onWorklog: actionPanelProps.onWorklog
         ? async (ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string) => {
-            await actionPanelProps.onWorklog!(ticketId, input, expectedVersion);
+            const warning = await actionPanelProps.onWorklog!(ticketId, input, expectedVersion);
             void vm.reload();
+            return warning;
           }
         : undefined,
       onMilestone: actionPanelProps.onMilestone

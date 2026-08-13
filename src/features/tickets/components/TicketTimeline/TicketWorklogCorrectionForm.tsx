@@ -11,13 +11,15 @@ const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|
 export interface ITicketWorklogCorrectionFormProps {
   initialContent: string;
   initialDurationMinutes: number;
+  initialLinks?: readonly IWorklogLink[];
   onCancel(): void;
-  onSubmit(input: ITicketWorklogInput, reason: string): Promise<void> | void;
+  onSubmit(input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
 }
 
 export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormProps> = ({
   initialContent,
   initialDurationMinutes,
+  initialLinks = [],
   onCancel,
   onSubmit,
 }) => {
@@ -26,10 +28,11 @@ export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormP
   const [reason, setReason] = React.useState("");
   const [linkUrl, setLinkUrl] = React.useState("");
   const [linkLabel, setLinkLabel] = React.useState("");
-  const [links, setLinks] = React.useState<readonly IWorklogLink[]>([]);
+  const [links, setLinks] = React.useState<readonly IWorklogLink[]>(initialLinks);
   const [attachments, setAttachments] = React.useState<readonly IWorklogAttachmentInput[]>([]);
   const [error, setError] = React.useState<string>();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const idempotencyKeyRef = React.useRef(`worklog-correction:${Date.now()}`);
 
   const submit = async (): Promise<void> => {
     const durationMinutes = Number(duration);
@@ -40,13 +43,14 @@ export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormP
     setError(undefined);
     setIsSubmitting(true);
     try {
-      await onSubmit({
+      const warning = await onSubmit({
         content: content.trim(),
         durationMinutes,
         links,
         attachments,
-        idempotencyKey: `worklog-correction:${Date.now()}`,
+        idempotencyKey: idempotencyKeyRef.current,
       }, reason.trim());
+      if (warning) setError(warning);
     } catch (submitError) {
       setError(toTicketUserMessage(submitError, "Không thể correction Worklog."));
     } finally {
@@ -93,7 +97,7 @@ export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormP
         <div style={{ display: "grid", gap: 8 }}>
           <input className={styles.textInput} disabled={isSubmitting} id="ticket-worklog-correction-link" onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." value={linkUrl} />
           <input className={styles.textInput} disabled={isSubmitting} aria-label="Nhãn liên kết correction" onChange={(event) => setLinkLabel(event.target.value)} placeholder="Nhãn liên kết (không bắt buộc)" value={linkLabel} />
-          <ActionButton disabled={isSubmitting || !linkUrl.trim()} iconName="Link" label="Thêm" onClick={() => { if (/^https?:\/\//i.test(linkUrl.trim())) { setLinks((current) => [...current, { url: linkUrl.trim(), label: linkLabel.trim() || undefined }]); setLinkUrl(""); setLinkLabel(""); setError(undefined); } else setError("Liên kết phải bắt đầu bằng http:// hoặc https://."); }} size="small" variant="ghost" />
+          <ActionButton disabled={isSubmitting || !linkUrl.trim()} iconName="Link" label="Thêm" onClick={() => { if (isAllowedWorklogUrl(linkUrl.trim())) { setLinks((current) => [...current, { url: linkUrl.trim(), label: linkLabel.trim() || undefined }]); setLinkUrl(""); setLinkLabel(""); setError(undefined); } else setError("Liên kết phải là địa chỉ http:// hoặc https:// hợp lệ."); }} size="small" variant="ghost" />
         </div>
         {links.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{links.map((link, index) => <li key={`${link.url}-${index}`}><a href={link.url} rel="noreferrer" target="_blank">{link.url}</a></li>)}</ul>}
       </div>
@@ -105,3 +109,12 @@ export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormP
     </div>
   );
 };
+
+function isAllowedWorklogUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}

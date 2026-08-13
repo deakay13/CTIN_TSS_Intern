@@ -186,15 +186,35 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       id,
       idempotencyKey,
       persistenceState: activity.persistenceState || "Completed",
+      version: this.itemEtag(item),
     };
   }
 
-  public async updateActivityPersistenceState(activityId: number, state: TicketActivityPersistenceState): Promise<void> {
-    await this.updateItem(this.activityListTitle(), activityId, { PersistenceState: state });
+  public async updateActivityPersistenceState(activityId: number, state: TicketActivityPersistenceState, expectedVersion?: string): Promise<void> {
+    const current = await this.getItemById<Record<string, unknown>>(this.activityListTitle(), activityId, {
+      select: ["Id", "PersistenceState", "OData__UIVersionString"],
+    });
+    if (!current) throw new Error(`Ticket Activity #${activityId} was not found.`);
+    if (current.PersistenceState === state) return;
+    // Native attachment changes can advance the item ETag after Activity create,
+    // therefore the freshly read ETag is authoritative for this state transition.
+    const version = this.itemEtag(current) || expectedVersion;
+    if (!version) throw new Error(`ConcurrencyConflict: Activity #${activityId} has no SharePoint ETag.`);
+    try {
+      await this.updateActivityWithEtag(activityId, { PersistenceState: state }, version);
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("ConcurrencyConflict")) throw error;
+      const reloaded = await this.getItemById<Record<string, unknown>>(this.activityListTitle(), activityId, {
+        select: ["Id", "PersistenceState"],
+      });
+      if (reloaded?.PersistenceState === state) return;
+      throw error;
+    }
   }
 
   public async getActivity(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined> {
-    const records = await this.activityQuery.list(ticketId, 1, 200);
+    if (this.activityQuery.getById) return this.activityQuery.getById(ticketId, activityId);
+    const records = await this.activityQuery.list(ticketId);
     return records.find((record) => record.id === activityId);
   }
 
@@ -280,15 +300,15 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   private async findActivityByIdempotencyKey(idempotencyKey: string): Promise<ITicketActivityWriteResult | undefined> {
-    const result = await this.getItems<{ Id?: unknown; PersistenceState?: TicketActivityPersistenceState }>(this.activityListTitle(), {
+    const result = await this.getItems<{ Id?: unknown; PersistenceState?: TicketActivityPersistenceState; __metadata?: { etag?: string }; OData__UIVersionString?: string }>(this.activityListTitle(), {
       filter: `IdempotencyKey eq '${idempotencyKey.replace(/'/g, "''")}'`,
-      select: ["Id", "PersistenceState", "IdempotencyKey"],
+      select: ["Id", "PersistenceState", "IdempotencyKey", "OData__UIVersionString"],
       top: 2,
     });
     if (result.items.length > 1) throw new Error(`More than one Ticket Activity exists with IdempotencyKey '${idempotencyKey}'.`);
     const id = this.toNumber(result.items[0]?.Id);
     return id
-      ? { id, idempotencyKey, persistenceState: result.items[0]?.PersistenceState || "Completed" }
+      ? { id, idempotencyKey, persistenceState: result.items[0]?.PersistenceState || "Completed", version: this.itemEtag(result.items[0]) }
       : undefined;
   }
 
@@ -334,6 +354,38 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     );
     if (response.status === 412) throw new Error("ConcurrencyConflict: ticket has changed.");
     if (!response.ok) throw new Error(`Ticket update failed with status ${response.status}.`);
+  }
+
+  private async updateActivityWithEtag(id: number, payload: Record<string, unknown>, etag: string): Promise<void> {
+    const entityType = await this.ensureListItemEntityType(this.activityListTitle());
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemEndpoint(this.activityListTitle(), id),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+          "IF-MATCH": etag,
+          "X-HTTP-Method": "MERGE",
+        },
+        body: JSON.stringify({ __metadata: { type: entityType }, ...payload }),
+      },
+      { maxRetries: 0 },
+    );
+    if (response.status === 412) throw new Error("ConcurrencyConflict: Ticket Activity has changed.");
+    if (!response.ok) throw new Error(`Ticket Activity update failed with status ${response.status}.`);
+  }
+
+  private itemEtag(item: Record<string, unknown> | undefined): string | undefined {
+    if (!item) return undefined;
+    const direct = item["@odata.etag"];
+    if (typeof direct === "string" && direct.trim()) return direct;
+    const metadata = item.__metadata as { etag?: unknown } | undefined;
+    if (typeof metadata?.etag === "string" && metadata.etag.trim()) return metadata.etag;
+    const version = item.OData__UIVersionString;
+    return typeof version === "string" && version.trim() ? version : undefined;
   }
 
 }

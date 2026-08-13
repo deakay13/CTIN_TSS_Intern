@@ -52,7 +52,7 @@ export interface ITicketCommandStore {
     content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string;
     linksJson?: string; idempotencyKey?: string; persistenceState?: TicketActivityPersistenceState;
   }): Promise<ITicketActivityWriteResult>;
-  updateActivityPersistenceState?(activityId: number, state: TicketActivityPersistenceState): Promise<void>;
+  updateActivityPersistenceState?(activityId: number, state: TicketActivityPersistenceState, expectedVersion?: string): Promise<void>;
   getActivity?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
   listActivities?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
 }
@@ -464,7 +464,7 @@ export class TicketCommandService implements ITicketCommandService {
       const uploadWarning = await this.completeActivityAttachments(activity, validAttachments);
       if (uploadWarning) warnings.push(uploadWarning);
     } else if (activity.persistenceState === "Pending") {
-      try { await this.markActivityCompleted(activity.id); } catch (error) {
+      try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
         warnings.push("Worklog đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
         console.error("[TKT] Worklog persistence state update failed.", { activityId: activity.id, error });
       }
@@ -505,11 +505,35 @@ export class TicketCommandService implements ITicketCommandService {
     const warnings: string[] = [];
     if ((command.attachments || []).length !== validAttachments.length) warnings.push("Một hoặc nhiều tệp đính kèm không hợp lệ đã được bỏ qua.");
     if ((command.links || []).length !== normalizedLinks.length) warnings.push("Một hoặc nhiều liên kết không hợp lệ đã được bỏ qua.");
+    let sourceAttachments: readonly { fileName: string; length?: number }[] = [];
+    if (this.activityAttachments && source.id) {
+      try {
+        sourceAttachments = (await this.activityAttachments.list(source.id)).map((attachment) => ({
+          fileName: attachment.fileName,
+          length: attachment.length,
+        }));
+      } catch (error) {
+        warnings.push("Không thể đọc danh sách attachment cũ để đưa vào audit correction.");
+        console.error("[TKT] Worklog correction source attachment audit failed.", {
+          activityId: source.id,
+          error,
+        });
+      }
+    }
 
     const correctionPayload = JSON.stringify({
       schemaVersion: 1,
       correctionOfActivityId: command.sourceActivityId,
       correctionReason: command.correctionReason.trim(),
+      activityType: "WorklogCorrection",
+      content: command.content.trim(),
+      durationMinutes: command.durationMinutes,
+      links: normalizedLinks,
+      attachments: validAttachments.map((attachment) => ({
+        fileName: attachment.name.trim(),
+        length: attachment.size,
+        contentType: attachment.contentType,
+      })),
     });
     const activity = await this.appendActivity(
       current.id,
@@ -521,6 +545,7 @@ export class TicketCommandService implements ITicketCommandService {
         content: source.content,
         durationMinutes: source.durationMinutes,
         links: source.links,
+        attachments: sourceAttachments,
       }),
       correctionPayload,
       command.content.trim(),
@@ -533,7 +558,7 @@ export class TicketCommandService implements ITicketCommandService {
       const uploadWarning = await this.completeActivityAttachments(activity, validAttachments);
       if (uploadWarning) warnings.push(uploadWarning);
     } else if (activity.persistenceState === "Pending") {
-      try { await this.markActivityCompleted(activity.id); } catch (error) {
+      try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
         warnings.push("Correction đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
         console.error("[TKT] Correction persistence state update failed.", { activityId: activity.id, error });
       }
@@ -863,7 +888,16 @@ export class TicketCommandService implements ITicketCommandService {
     return (links || [])
       .filter((link): link is IWorklogLink => Boolean(link && typeof link.url === "string"))
       .map((link) => ({ url: link.url.trim(), label: typeof link.label === "string" ? link.label.trim() || undefined : undefined }))
-      .filter((link) => /^https?:\/\//i.test(link.url));
+      .filter((link) => this.isAllowedWorklogUrl(link.url));
+  }
+
+  private isAllowedWorklogUrl(value: string): boolean {
+    try {
+      const parsed = new URL(value);
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
   }
 
   private validWorklogAttachments(attachments?: readonly IWorklogAttachmentInput[]): readonly IWorklogAttachmentInput[] {
@@ -911,7 +945,7 @@ export class TicketCommandService implements ITicketCommandService {
         await this.activityAttachments.upload(activity.id, attachment.name.trim(), attachment.file);
         existingNames.add(attachment.name.trim().toLowerCase());
       }
-      await this.markActivityCompleted(activity.id);
+      await this.markActivityCompleted(activity.id, activity.version);
       return undefined;
     } catch (error) {
       console.error("[TKT] Worklog activity created but attachment upload failed.", {
@@ -922,9 +956,9 @@ export class TicketCommandService implements ITicketCommandService {
     }
   }
 
-  private async markActivityCompleted(activityId: number): Promise<void> {
+  private async markActivityCompleted(activityId: number, expectedVersion?: string): Promise<void> {
     if (this.store.updateActivityPersistenceState) {
-      await this.store.updateActivityPersistenceState(activityId, "Completed");
+      await this.store.updateActivityPersistenceState(activityId, "Completed", expectedVersion);
     }
   }
 

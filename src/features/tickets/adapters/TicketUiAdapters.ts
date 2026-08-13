@@ -10,6 +10,7 @@ import type {
 } from "../contracts/ITicketContracts";
 import type {
   ITicketCatalogGateway,
+  ITicketActivityRecord,
   ITicketActivityQuery,
   ITicketActivityAttachmentGateway,
   ITicketSlaReadGateway,
@@ -662,7 +663,9 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     if (!this.runtime.activityQuery) {
       return [];
     }
-    const records = await this.runtime.activityQuery.list(ticketId);
+    const records = this.runtime.activityQuery.listPage
+      ? await this.loadAllActivityPages(ticketId)
+      : await this.runtime.activityQuery.list(ticketId);
     const attachmentsByActivityId = new Map<number, readonly ISharePointAttachment[]>();
     if (this.runtime.activityAttachmentGateway) {
       const attachmentRecords = records.filter((record) =>
@@ -712,6 +715,23 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
         newValue: parseActivityJson(record.newValueJson),
       },
     }));
+  }
+
+  private async loadAllActivityPages(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
+    if (!this.runtime.activityQuery?.listPage) return [];
+    const records: ITicketActivityRecord[] = [];
+    const visited = new Set<string>();
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.runtime.activityQuery.listPage(ticketId, 200, continuationToken);
+      records.push(...page.items);
+      if (page.continuationToken) {
+        if (visited.has(page.continuationToken)) throw new Error("Ticket activity continuation repeated.");
+        visited.add(page.continuationToken);
+      }
+      continuationToken = page.continuationToken;
+    } while (continuationToken);
+    return records;
   }
 
   public async loadFormResponse(

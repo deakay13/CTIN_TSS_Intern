@@ -25,8 +25,22 @@ export class SharePointTicketActivityAttachmentGateway
     fileContent: Blob | ArrayBuffer,
   ): Promise<ISharePointAttachment> {
     this.validateActivityId(activityId);
-    if (!fileName.trim()) throw new Error("Worklog attachment filename is required.");
-    return this.uploadAttachment(this.requiredListTitle(), activityId, fileName.trim(), fileContent);
+    const normalizedName = fileName.trim();
+    if (!normalizedName) throw new Error("Worklog attachment filename is required.");
+    const listTitle = this.requiredListTitle();
+    const existing = (await this.getAttachments(listTitle, activityId))
+      .find((item) => item.fileName.toLowerCase() === normalizedName.toLowerCase());
+    if (existing) return existing;
+    try {
+      return await this.uploadAttachment(listTitle, activityId, normalizedName, fileContent);
+    } catch (error) {
+      // Two retries can race after the initial list call. If the other request
+      // created the native attachment, treat this request as idempotent success.
+      const reconciled = (await this.getAttachments(listTitle, activityId))
+        .find((item) => item.fileName.toLowerCase() === normalizedName.toLowerCase());
+      if (reconciled) return reconciled;
+      throw error;
+    }
   }
 
   private validateActivityId(activityId: number): void {

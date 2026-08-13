@@ -56,13 +56,14 @@ export const TicketAccessGate: React.FC<ITicketAccessGateProps> = ({ access, loa
   return <>{children}</>;
 };
 
-const assertTicketCommand = <T,>(result: ITicketCommandResult<T>): void => {
+const assertTicketCommand = <T,>(result: ITicketCommandResult<T>): string | undefined => {
   if (!result.ok) {
     const technicalMessage = result.message || result.code || "Ticket command failed.";
     // Preserve the domain reason until the UI boundary maps it once. Mapping
     // here would turn unknown technical messages into a generic error too early.
     throw new Error(technicalMessage);
   }
+  return result.warning;
 };
 
 /** Owner: TKT. Composes only Ticket List, Create and Detail routes. */
@@ -105,14 +106,14 @@ export const useTktPageModule = (
     cancel: async (input: Parameters<ITicketCommandService["cancel"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.cancel(input));
     },
-    recordWorklog: async (input: Parameters<ITicketCommandService["recordWorklog"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.recordWorklog(input));
+    recordWorklog: async (input: Parameters<ITicketCommandService["recordWorklog"]>[0]): Promise<string | undefined> => {
+      return assertTicketCommand(await rawTicketCommands.recordWorklog(input));
     },
-    correctWorklog: async (input: Parameters<ITicketCommandService["correctWorklog"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.correctWorklog(input));
+    correctWorklog: async (input: Parameters<ITicketCommandService["correctWorklog"]>[0]): Promise<string | undefined> => {
+      return assertTicketCommand(await rawTicketCommands.correctWorklog(input));
     },
-    retryWorklogAttachments: async (input: Parameters<ITicketCommandService["retryWorklogAttachments"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.retryWorklogAttachments(input));
+    retryWorklogAttachments: async (input: Parameters<ITicketCommandService["retryWorklogAttachments"]>[0]): Promise<string | undefined> => {
+      return assertTicketCommand(await rawTicketCommands.retryWorklogAttachments(input));
     },
     updateResolutionContent: async (input: Parameters<ITicketCommandService["updateResolutionContent"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.updateResolutionContent(input));
@@ -264,7 +265,7 @@ export const useTktPageModule = (
                   });
                 },
                 onWorklog: async (ticketId, input: ITicketWorklogInput, expectedVersion) => {
-                  await ticketCommands.recordWorklog({
+                  return ticketCommands.recordWorklog({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-worklog-${ticketId}-${Date.now()}`, expectedVersion),
                     ...input,

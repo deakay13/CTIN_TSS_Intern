@@ -85,7 +85,7 @@ export interface ITicketActionPanelProps {
   onReopen?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(ticketId: number | string, reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
-  onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<void> | void;
+  onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
@@ -130,6 +130,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [currentWizardStep, setCurrentWizardStep] = React.useState<1 | 2>(1);
   const [error, setError] = React.useState<string | undefined>();
   const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
+  const [warningMessage, setWarningMessage] = React.useState<string | undefined>();
   const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
   const [isStatusSubmitting, setIsStatusSubmitting] = React.useState(false);
   const statusSubmissionRef = React.useRef(false);
@@ -226,6 +227,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setCurrentWizardStep(initialAction === "assign" ? 2 : 1);
     setError(undefined);
     setSuccessMessage(undefined);
+    setWarningMessage(undefined);
     setCloseAfterSuccess(false);
     setIsStatusSubmitting(false);
     statusSubmissionRef.current = false;
@@ -328,6 +330,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const handleBack = (): void => {
     setError(undefined);
     setSuccessMessage(undefined);
+    setWarningMessage(undefined);
     if (initialAction === "menu") {
       setActiveAction("menu");
       return;
@@ -403,6 +406,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         </div>
       )}
       {successMessage && <InlineAlert type="success" message={successMessage} />}
+      {warningMessage && <InlineAlert type="warning" message={warningMessage} />}
 
       {/* Stepper điều hướng Phân loại → Phân bổ nhân sự */}
       {(activeAction === "triage" || activeAction === "assign") && (
@@ -616,8 +620,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         <TicketWorklogForm
           onBack={handleBack}
           onError={setError}
-          onSubmit={(ticketId, input, expectedVersion) => onWorklog(ticketId, input, expectedVersion)}
-          onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
+          onSubmit={(ticketId, input, expectedVersion) => {
+            setWarningMessage(undefined);
+            return onWorklog(ticketId, input, expectedVersion);
+          }}
+          onSuccess={(msg) => { setSuccessMessage(msg); setCloseAfterSuccess(true); }}
+          onWarning={(msg) => { setWarningMessage(msg); setError(undefined); }}
           ticket={ticket}
         />
       )}

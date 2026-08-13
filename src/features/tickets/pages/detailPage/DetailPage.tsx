@@ -72,7 +72,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         onReopen={workflowActions.onReopen && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onReopen!(reason, expectedVersion || vm.ticket?.version); }))}
         onCancel={workflowActions.onCancel && ((reason, expectedVersion) => vm.runCommand(async () => { await workflowActions.onCancel!(reason, expectedVersion || vm.ticket?.version); }))}
         onEscalate={workflowActions.onEscalate && ((reason, expectedVersion, formResponseId) => vm.runCommand(async () => { await workflowActions.onEscalate!(reason, expectedVersion || vm.ticket?.version, formResponseId); }))}
-        onWorklog={workflowActions.onWorklog && ((input: ITicketWorklogInput, expectedVersion) => vm.runCommand(async () => { await workflowActions.onWorklog!(input, expectedVersion || vm.ticket?.version); }))}
+        onWorklog={workflowActions.onWorklog && ((input: ITicketWorklogInput, expectedVersion) => vm.runCommand(async () => workflowActions.onWorklog!(input, expectedVersion || vm.ticket?.version)))}
         onUpdateResolutionContent={workflowActions.onUpdateResolutionContent && ((content, expectedVersion) => vm.runCommand(async () => { await workflowActions.onUpdateResolutionContent!(content, expectedVersion || vm.ticket?.version); }))}
         onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
         onResolve={workflowActions.onResolve && ((content, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
@@ -97,10 +97,10 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({ ticketId, dataSou
         formResponseId={vm.ticket.closureFormResponseId}
         onRetryFormResponse={() => void vm.reload()}
         onCorrectWorklog={workflowActions?.onCorrectWorklog
-          ? ((sourceActivityId, input, reason) => vm.runCommand(async () => { await workflowActions.onCorrectWorklog!(sourceActivityId, input, reason); }))
+          ? ((sourceActivityId, input, reason) => vm.runCommand(async () => workflowActions.onCorrectWorklog!(sourceActivityId, input, reason)))
           : undefined}
         onRetryWorklogAttachments={workflowActions?.onRetryWorklogAttachments
-          ? ((activityId, attachments) => vm.runCommand(async () => { await workflowActions.onRetryWorklogAttachments!(activityId, attachments); }))
+          ? ((activityId, attachments) => vm.runCommand(async () => workflowActions.onRetryWorklogAttachments!(activityId, attachments)))
           : undefined}
       />
       <IntakeEmailReplyModal

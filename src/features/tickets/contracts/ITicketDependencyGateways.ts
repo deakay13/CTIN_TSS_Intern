@@ -59,10 +59,18 @@ export interface ITicketActivityRecord {
   readonly persistenceState?: TicketActivityPersistenceState;
   readonly correctionOfActivityId?: number;
   readonly correctionReason?: string;
+  readonly version?: string;
+}
+
+export interface ITicketActivityPage {
+  readonly items: readonly ITicketActivityRecord[];
+  readonly continuationToken?: string;
 }
 
 export interface ITicketActivityQuery {
   list(ticketId: number, page?: number, pageSize?: number): Promise<readonly ITicketActivityRecord[]>;
+  listPage?(ticketId: number, pageSize?: number, continuationToken?: string): Promise<ITicketActivityPage>;
+  getById?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
 }
 
 export interface ITicketAttachmentGateway {

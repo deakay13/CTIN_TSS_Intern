@@ -12,8 +12,9 @@ const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|
 export interface ITicketWorklogFormProps {
   ticket: ITicket;
   onBack(): void;
-  onSubmit(ticketId: number, input: ITicketWorklogInput, expectedVersion?: string): Promise<void> | void;
+  onSubmit(ticketId: number, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onSuccess(message: string): void;
+  onWarning(message: string): void;
   onError(message: string): void;
 }
 
@@ -22,6 +23,7 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
   onBack,
   onSubmit,
   onSuccess,
+  onWarning,
   onError,
 }) => {
   const [content, setContent] = React.useState("");
@@ -32,10 +34,11 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
   const [attachments, setAttachments] = React.useState<readonly IWorklogAttachmentInput[]>([]);
   const [validationError, setValidationError] = React.useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const idempotencyKeyRef = React.useRef(`worklog:${ticket.id}:${Date.now()}`);
 
   const addLink = (): void => {
     const url = linkUrl.trim();
-    if (!/^https?:\/\//i.test(url)) {
+    if (!isAllowedWorklogUrl(url)) {
       setValidationError("Liên kết Worklog phải bắt đầu bằng http:// hoặc https://.");
       return;
     }
@@ -59,14 +62,15 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
     setValidationError(undefined);
     setIsSubmitting(true);
     try {
-      await onSubmit(ticket.id, {
+      const warning = await onSubmit(ticket.id, {
         content: content.trim(),
         durationMinutes,
         links,
         attachments,
-        idempotencyKey: `worklog:${ticket.id}:${Date.now()}`,
+        idempotencyKey: idempotencyKeyRef.current,
       }, ticket.version);
-      onSuccess("Đã ghi nhận nhật ký xử lý.");
+      if (warning) onWarning(`Đã ghi nhận nhật ký xử lý. ${warning}`);
+      else onSuccess("Đã ghi nhận nhật ký xử lý.");
     } catch (error) {
       onError(toTicketUserMessage(error, "Không thể ghi nhận nhật ký xử lý."));
     } finally {
@@ -160,3 +164,12 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
     </div>
   );
 };
+
+function isAllowedWorklogUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}

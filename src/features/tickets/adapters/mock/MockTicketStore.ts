@@ -53,7 +53,7 @@ export default class MockTicketStore implements ITicketCommandStore {
     return { id: record.id, idempotencyKey, persistenceState: record.persistenceState };
   }
 
-  public async updateActivityPersistenceState(activityId: number, state: TicketActivityPersistenceState): Promise<void> {
+  public async updateActivityPersistenceState(activityId: number, state: TicketActivityPersistenceState, _expectedVersion?: string): Promise<void> {
     const activity = this.activities.find((item) => item.id === activityId);
     if (!activity) throw new Error(`Activity #${activityId} was not found.`);
     activity.persistenceState = state;

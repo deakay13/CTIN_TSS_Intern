@@ -45,9 +45,9 @@ export interface ITicketWorkflowActionsProps {
   onReopen?(reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
-  onWorklog?(input: ITicketWorklogInput, expectedVersion?: string): Promise<void> | void;
-  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<void> | void;
-  onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<void> | void;
+  onWorklog?(input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
+  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
+  onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<string | void> | string | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }

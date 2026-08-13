@@ -6,6 +6,7 @@ import type { ITicketEvent } from "../../models/ITicketEvent";
 import type { ITicketStoredFormResponse, TicketDynamicFormValue } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketWorklogInput, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
 import { TicketWorklogCorrectionForm } from "./TicketWorklogCorrectionForm";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "./TicketTimeline.module.scss";
 
 const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -56,8 +57,8 @@ export interface ITicketTimelineProps {
   formResponseError?: string;
   onRetryFormResponse?(): void;
   canCorrectWorklog?: boolean;
-  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<void> | void;
-  onRetryWorklogAttachments?(activityId: number, attachments: readonly IWorklogAttachmentInput[]): Promise<void> | void;
+  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
+  onRetryWorklogAttachments?(activityId: number, attachments: readonly IWorklogAttachmentInput[]): Promise<string | void> | string | void;
 }
 
 const eventDetail = (event: ITicketEvent): string | undefined => {
@@ -142,25 +143,30 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
 
 const TimelineWorklogActions: React.FC<{
   event: ITicketEvent;
-  onCorrectWorklog?: (sourceActivityId: number, input: ITicketWorklogInput, reason: string) => Promise<void> | void;
-  onRetryWorklogAttachments?: (activityId: number, attachments: readonly IWorklogAttachmentInput[]) => Promise<void> | void;
+  onCorrectWorklog?: (sourceActivityId: number, input: ITicketWorklogInput, reason: string) => Promise<string | void> | string | void;
+  onRetryWorklogAttachments?: (activityId: number, attachments: readonly IWorklogAttachmentInput[]) => Promise<string | void> | string | void;
 }> = ({ event, onCorrectWorklog, onRetryWorklogAttachments }) => {
   const [isEditing, setIsEditing] = React.useState(false);
   const [isRetrying, setIsRetrying] = React.useState(false);
+  const [actionError, setActionError] = React.useState<string>();
+  const [actionNotice, setActionNotice] = React.useState<string>();
   const content = typeof event.changes.content === "string" ? event.changes.content : "";
   const duration = typeof event.changes.durationMinutes === "number" ? event.changes.durationMinutes : 0;
   if (isEditing && onCorrectWorklog) {
     return <TicketWorklogCorrectionForm
       initialContent={content}
       initialDurationMinutes={duration}
+      initialLinks={event.links}
       onCancel={() => setIsEditing(false)}
       onSubmit={async (input, reason) => {
-        await onCorrectWorklog(event.id as number, input, reason);
+        const warning = await onCorrectWorklog(event.id as number, input, reason);
+        setActionNotice(warning || "Đã lưu correction Worklog.");
         setIsEditing(false);
+        return warning;
       }}
     />;
   }
-  return <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+  return <div className={styles.worklogActions}>
     {onCorrectWorklog && <ActionButton iconName="Edit" label="Correction" onClick={() => setIsEditing(true)} size="small" variant="ghost" />}
     {event.persistenceState === "Pending" && onRetryWorklogAttachments && <>
       <input
@@ -169,18 +175,36 @@ const TimelineWorklogActions: React.FC<{
         disabled={isRetrying}
         multiple
         onChange={async (inputEvent) => {
-          const files = Array.from(inputEvent.target.files || [])
+          const selectedFiles = Array.from(inputEvent.target.files || []);
+          const files = selectedFiles
             .filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES)
             .map((file) => ({ name: file.name, file, size: file.size, contentType: file.type }));
           inputEvent.currentTarget.value = "";
-          if (!files.length) return;
+          setActionError(undefined);
+          setActionNotice(undefined);
+          if (!files.length) {
+            setActionError("Không có tệp hợp lệ để tải lại. Kích thước tối đa là 10 MB.");
+            return;
+          }
+          if (files.length !== selectedFiles.length) {
+            setActionNotice(`${selectedFiles.length - files.length} tệp không hợp lệ đã được bỏ qua.`);
+          }
           setIsRetrying(true);
-          try { await onRetryWorklogAttachments(event.id as number, files); } finally { setIsRetrying(false); }
+          try {
+            const warning = await onRetryWorklogAttachments(event.id as number, files);
+            setActionNotice(warning || "Đã tải lại attachment Worklog.");
+          } catch (error) {
+            setActionError(toTicketUserMessage(error, "Không thể tải lại attachment Worklog."));
+          } finally {
+            setIsRetrying(false);
+          }
         }}
         type="file"
       />
       {isRetrying && <span role="status">Đang tải lại attachment...</span>}
     </>}
+    {actionNotice && <p className={styles.worklogNotice} role="status">{actionNotice}</p>}
+    {actionError && <p className={styles.worklogError} role="alert">{actionError}</p>}
   </div>;
 };
 

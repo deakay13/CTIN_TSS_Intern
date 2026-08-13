@@ -129,6 +129,7 @@ export interface ITicketActivityWriteResult {
   readonly id: number;
   readonly idempotencyKey: string;
   readonly persistenceState: TicketActivityPersistenceState;
+  readonly version?: string;
 }
 
 export interface IWorklogAttachmentInput {
