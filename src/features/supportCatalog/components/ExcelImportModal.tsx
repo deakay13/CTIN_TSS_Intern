@@ -6,7 +6,7 @@ import Modal from "@core/ui/Modal/Modal";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import DataTable, { Column } from "@core/ui/table/DataTable";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
-
+import { InlineAlert } from "@core/ui/InlineAlert";
 import CatalogExcelTemplateService, { type CatalogImportEntityType } from "../services/CatalogExcelTemplateService";
 import CatalogExcelValidatorService, { type ICatalogImportRowResult, type ICatalogImportValidationSummary } from "../services/CatalogExcelValidatorService";
 
@@ -131,9 +131,20 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
     setIsSubmitting(true);
     try {
       await onImportConfirm(validData);
-      handleClose();
-    } catch (err) {
-      setImportResult(err instanceof Error ? err.message : "Đã xảy ra lỗi trong quá trình nhập dữ liệu.");
+      if (validationSummary.invalidRows > 0) {
+        const remainingInvalidRows = validationSummary.rows.filter((r) => !r.isValid);
+        setValidationSummary({
+          entityType,
+          totalRows: remainingInvalidRows.length,
+          validRows: 0,
+          invalidRows: remainingInvalidRows.length,
+          rows: remainingInvalidRows,
+        });
+      } else {
+        handleClose();
+      }
+    } catch (err: any) {
+      console.error("Import error:", err);
     } finally {
       setIsSubmitting(false);
     }
@@ -334,25 +345,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         )}
       </div>
 
-      {importResult && (
-        <div
-          style={{
-            padding: "12px 16px",
-            marginBottom: "16px",
-            borderRadius: "6px",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            backgroundColor: importResult.includes("thành công") ? "#dff6dd" : "#fde7e9",
-            border: `1px solid ${importResult.includes("thành công") ? "#107c41" : "#a80000"}`,
-            color: importResult.includes("thành công") ? "#107c41" : "#a80000",
-            fontWeight: 600,
-          }}
-        >
-          <Icon iconName={importResult.includes("thành công") ? "CheckMark" : "ErrorBadge"} />
-          <span>{importResult}</span>
-        </div>
-      )}
+
 
       {isParsing && (
         <div style={{ padding: "24px", textAlign: "center", color: "#0078d4", fontWeight: 500 }}>

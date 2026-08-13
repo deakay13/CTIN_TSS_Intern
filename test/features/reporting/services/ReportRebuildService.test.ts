@@ -446,6 +446,44 @@ describe("ReportRebuildService", () => {
     expectRepositoryUntouched(fixture);
   });
 
+  it("allows a cutoff equal to the rebuild start instant", async () => {
+    const fixture = createRepository();
+    const options = createOptionService();
+    const cutoff = "2026-08-12T10:12:00.000Z";
+    const currentQuery: IReportQuery = {
+      dateRange: {
+        fromInclusive: "2025-12-31T17:00:00.000Z",
+        toExclusive: cutoff,
+        timeZone: "Asia/Ho_Chi_Minh",
+      },
+      filter: query.filter,
+    };
+    const readyResult = {
+      ...result,
+      generatedAt: cutoff,
+    };
+    fixture.commitReady.mockResolvedValue(summaryRecord("Ready", readyResult, {
+      envelope: {
+        schemaVersion: 1,
+        query: currentQuery,
+        result: readyResult,
+      },
+      etag: '"3"',
+    }));
+
+    const service = createService(fixture, {
+      now: () => new Date(cutoff),
+      optionService: options.service,
+    });
+
+    await expect(service.rebuild(request({ query: currentQuery }))).resolves.toMatchObject({ state: "ready" });
+
+    expect(fixture.loadSourceData).toHaveBeenCalledWith(expect.objectContaining({
+      toExclusiveUtc: cutoff,
+      buildStartedAtUtc: cutoff,
+    }));
+  });
+
   it("reports the exact rebuild progress order and commits a validated result", async () => {
     const fixture = createRepository();
     const progressStages: ReportRebuildProgressStage[] = [];

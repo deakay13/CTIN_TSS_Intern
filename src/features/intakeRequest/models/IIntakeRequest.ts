@@ -60,6 +60,7 @@ export interface IIntakeRequest {
   confirmedTicketId?: number | string; // Link tới ticket sau khi convert
   convertedTicketId?: string | number; // Link tới ticket sau khi convert
   rejectionReason?: string; // Lý do từ chối
+  rejectExplanation?: string; // Diễn giải chi tiết khi từ chối / báo trùng lặp (Cột RejectExplanation trên SharePoint)
   note?: string; // Ghi chú thêm
   
   isReplied?: boolean; // Cờ đánh dấu đã gửi email phản hồi

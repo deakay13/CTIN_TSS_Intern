@@ -150,60 +150,84 @@ interface IQuickPresetOption {
   getRange(): IReportDateRange;
 }
 
-const getQuickPresets = (): readonly IQuickPresetOption[] => {
+const getCurrentHcmDate = (): {
+  readonly now: Date;
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+} => {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const timeZone = "Asia/Ho_Chi_Minh";
+  const localNow = new Date(now.getTime() + UTC_PLUS_SEVEN_MS);
+  return {
+    now,
+    year: localNow.getUTCFullYear(),
+    month: localNow.getUTCMonth(),
+    day: localNow.getUTCDate(),
+  };
+};
+
+const hcmDayStart = (year: number, month: number, day = 1): Date =>
+  new Date(Date.UTC(year, month, day) - UTC_PLUS_SEVEN_MS);
+
+const getQuickPresets = (): readonly IQuickPresetOption[] => {
+  const timeZone: IReportDateRange["timeZone"] = "Asia/Ho_Chi_Minh";
 
   return [
     {
       key: "thisMonth",
       label: "Tháng này",
       getRange: () => {
-        const from = new Date(Date.UTC(year, month, 1) - UTC_PLUS_SEVEN_MS);
-        const to = new Date(Date.UTC(year, month + 1, 1) - UTC_PLUS_SEVEN_MS);
-        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+        const { now, year, month } = getCurrentHcmDate();
+        return {
+          fromInclusive: hcmDayStart(year, month).toISOString(),
+          toExclusive: now.toISOString(),
+          timeZone,
+        };
       },
     },
     {
       key: "lastMonth",
       label: "Tháng trước",
       getRange: () => {
-        const from = new Date(Date.UTC(year, month - 1, 1) - UTC_PLUS_SEVEN_MS);
-        const to = new Date(Date.UTC(year, month, 1) - UTC_PLUS_SEVEN_MS);
-        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+        const { year, month } = getCurrentHcmDate();
+        return {
+          fromInclusive: hcmDayStart(year, month - 1).toISOString(),
+          toExclusive: hcmDayStart(year, month).toISOString(),
+          timeZone,
+        };
       },
     },
     {
       key: "thisQuarter",
       label: "Quý này",
       getRange: () => {
+        const { now, year, month } = getCurrentHcmDate();
         const quarterStartMonth = Math.floor(month / 3) * 3;
-        const from = new Date(Date.UTC(year, quarterStartMonth, 1) - UTC_PLUS_SEVEN_MS);
-        const to = new Date(Date.UTC(year, quarterStartMonth + 3, 1) - UTC_PLUS_SEVEN_MS);
-        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+        return {
+          fromInclusive: hcmDayStart(year, quarterStartMonth).toISOString(),
+          toExclusive: now.toISOString(),
+          timeZone,
+        };
       },
     },
     {
       key: "thisYear",
-      label: "Năm nay",
+      label: "Từ đầu năm",
       getRange: () => {
-        const from = new Date(Date.UTC(year, 0, 1) - UTC_PLUS_SEVEN_MS);
-        const to = new Date(Date.UTC(year + 1, 0, 1) - UTC_PLUS_SEVEN_MS);
-        return { fromInclusive: from.toISOString(), toExclusive: to.toISOString(), timeZone };
+        const { now, year } = getCurrentHcmDate();
+        return {
+          fromInclusive: hcmDayStart(year, 0).toISOString(),
+          toExclusive: now.toISOString(),
+          timeZone,
+        };
       },
     },
     {
       key: "last30Days",
       label: "30 ngày qua",
       getRange: () => {
-        const localNow = new Date(now.getTime() + UTC_PLUS_SEVEN_MS);
-        const currentDayStartLocal = new Date(Date.UTC(
-          localNow.getUTCFullYear(),
-          localNow.getUTCMonth(),
-          localNow.getUTCDate(),
-        ));
+        const { now, year, month, day } = getCurrentHcmDate();
+        const currentDayStartLocal = new Date(Date.UTC(year, month, day));
         const firstIncludedDayStartLocal = new Date(currentDayStartLocal.getTime());
         firstIncludedDayStartLocal.setUTCDate(firstIncludedDayStartLocal.getUTCDate() - 29);
         return {
@@ -392,6 +416,7 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
                   key={preset.key}
                   type="button"
                   className={`${styles.presetChip} ${isActive ? styles.activePreset : ""}`}
+                  aria-pressed={isActive}
                   onClick={() => applyPreset(preset)}
                 >
                   {preset.label}

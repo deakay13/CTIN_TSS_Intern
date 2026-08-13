@@ -132,8 +132,15 @@ export default class IntakeService {
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
     if (!payload.reason.trim()) throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     try {
-      const updatePayload: Record<string, unknown> = { Status: "Rejected", RejectionReason: payload.reasonCode };
+      const statusVal = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
+      const updatePayload: Record<string, unknown> = {
+        Status: statusVal,
+        RejectionReason: payload.reason,
+        RejectExplanation: payload.note || payload.reason,
+      };
       if (payload.note) updatePayload.Note = payload.note;
+      if (payload.masterTicketNumber) updatePayload.MasterTicketNumber = payload.masterTicketNumber;
+
       await this.commandRepo.updateIntake(payload.intakeId, updatePayload);
       this.logRepo.addNotificationLog({ status: "Success", intakeId: payload.intakeId, sourceModule: "Intake", actionType: "Reject", idempotencyKey: `Intake-Reject-${payload.intakeId}`, entityKey: `Intake-${payload.intakeId}` });
     } catch (error: any) {

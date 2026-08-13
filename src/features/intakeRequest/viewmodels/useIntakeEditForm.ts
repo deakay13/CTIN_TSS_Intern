@@ -40,10 +40,22 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
   const [initialMappingDone, setInitialMappingDone] = React.useState(false);
 
   const lastItemIdRef = React.useRef<number | undefined>(undefined);
+  const lastAutoNameRef = React.useRef<string>("");
 
   const isMatch = (a?: string | number, b?: string | number): boolean => {
     if (a === undefined || a === null || b === undefined || b === null) return false;
     return String(a).toLowerCase().trim() === String(b).toLowerCase().trim();
+  };
+
+  const formatNameFromEmailUsername = (emailStr: string): string => {
+    if (!emailStr) return "";
+    const username = emailStr.split("@")[0].trim();
+    if (!username) return "";
+
+    const words = username.replace(/[._-]/g, " ").split(/\s+/);
+    return words
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(" ");
   };
 
   React.useEffect(() => {
@@ -83,6 +95,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
         setDeletedAttachmentNames([]);
         setNewAttachments([]);
         setErrorMsg(undefined);
+        lastAutoNameRef.current = item.senderName || "";
       }
     }
   }, [isOpen, item]);
@@ -115,13 +128,182 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     }
   }, [isOpen, item, customerOptions, projectOptions, assetOptions, initialMappingDone]);
 
+  const handleCustomerChange = (custKey: string) => {
+    setSelectedCustomerKey(custKey);
+    if (!custKey) return;
+
+    const foundCust = customerOptions.find((c) => c.value === custKey || c.code === custKey || isMatch(c.id, custKey));
+    if (foundCust) {
+      if (foundCust.email && (!senderEmail || !senderEmail.includes("@"))) {
+        setSenderEmail(foundCust.email);
+      }
+      if (foundCust.phone && !senderPhone) {
+        setSenderPhone(foundCust.phone);
+      }
+      const cName = foundCust.name || foundCust.label;
+      if (!senderName || senderName === lastAutoNameRef.current) {
+        setSenderName(cName);
+        lastAutoNameRef.current = cName;
+      }
+    }
+  };
+
+  const mapFromEmail = (emailStr: string) => {
+    const trimmed = emailStr.trim().toLowerCase();
+    // STRICT CHECK: Only trigger mapping when an '@' sign is present!
+    if (!trimmed || !trimmed.includes("@")) return;
+
+    const parts = trimmed.split("@");
+    const domain = parts[1]?.trim();
+    if (!domain) return;
+
+    let matchedCust = customerOptions.find(
+      (c) => c.email && c.email.trim().toLowerCase() === trimmed
+    );
+    if (!matchedCust && domain) {
+      matchedCust = customerOptions.find(
+        (c) => c.email && c.email.trim().toLowerCase().endsWith(`@${domain}`)
+      );
+    }
+    if (!matchedCust && domain) {
+      const domainName = domain.split(".")[0];
+      if (domainName && domainName.length >= 2) {
+        matchedCust = customerOptions.find(
+          (c) =>
+            (c.code && c.code.toLowerCase() === domainName) ||
+            (c.name && c.name.toLowerCase().includes(domainName))
+        );
+      }
+    }
+
+    if (matchedCust) {
+      setSelectedCustomerKey(matchedCust.value);
+      if (matchedCust.phone && !senderPhone) {
+        setSenderPhone(matchedCust.phone);
+      }
+      const cName = matchedCust.name || matchedCust.label;
+      if (!senderName || senderName === lastAutoNameRef.current) {
+        setSenderName(cName);
+        lastAutoNameRef.current = cName;
+      }
+
+      const custProj = projectOptions.find(
+        (p) =>
+          isMatch(p.customerId, matchedCust?.id) ||
+          isMatch(p.customerCode, matchedCust?.code) ||
+          isMatch(p.customerName, matchedCust?.name)
+      );
+      if (custProj) {
+        setSelectedProjectKey(custProj.value);
+
+        const projAsset = assetOptions.find(
+          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
+        );
+        if (projAsset) {
+          setSelectedDeviceKey(projAsset.value);
+          if (projAsset.serial) {
+            setSerial(projAsset.serial);
+          }
+        }
+      }
+    } else {
+      // Email does NOT match database -> map username before @ (e.g. khang -> Khang)
+      const formattedName = formatNameFromEmailUsername(trimmed);
+      if (formattedName && (!senderName || senderName === lastAutoNameRef.current)) {
+        setSenderName(formattedName);
+        lastAutoNameRef.current = formattedName;
+      }
+    }
+  };
+
+  const mapFromPhone = (phoneStr: string) => {
+    const cleaned = phoneStr.replace(/\D/g, "");
+    if (!cleaned || cleaned.length < 8) return;
+
+    const matchedCust = customerOptions.find((c) => {
+      if (!c.phone) return false;
+      const custCleaned = c.phone.replace(/\D/g, "");
+      return custCleaned === cleaned || (custCleaned.length >= 8 && (custCleaned.endsWith(cleaned) || cleaned.endsWith(custCleaned)));
+    });
+
+    if (matchedCust) {
+      setSelectedCustomerKey(matchedCust.value);
+      if (matchedCust.email && (!senderEmail || !senderEmail.includes("@"))) {
+        setSenderEmail(matchedCust.email);
+      }
+      const cName = matchedCust.name || matchedCust.label;
+      if (!senderName || senderName === lastAutoNameRef.current) {
+        setSenderName(cName);
+        lastAutoNameRef.current = cName;
+      }
+
+      const custProj = projectOptions.find(
+        (p) =>
+          isMatch(p.customerId, matchedCust?.id) ||
+          isMatch(p.customerCode, matchedCust?.code) ||
+          isMatch(p.customerName, matchedCust?.name)
+      );
+      if (custProj) {
+        setSelectedProjectKey(custProj.value);
+
+        const projAsset = assetOptions.find(
+          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
+        );
+        if (projAsset) {
+          setSelectedDeviceKey(projAsset.value);
+          if (projAsset.serial) {
+            setSerial(projAsset.serial);
+          }
+        }
+      }
+    }
+  };
+
+  const normalizeEmailWithDomain = (emailInput: string): string => {
+    const trimmed = emailInput.trim();
+    if (!trimmed) return "";
+    if (trimmed.includes("@")) return trimmed;
+
+    const foundCust = customerOptions.find((c) => c.value === selectedCustomerKey);
+    let targetDomain = "ctin.vn";
+    if (foundCust?.email && foundCust.email.includes("@")) {
+      targetDomain = foundCust.email.split("@")[1].trim();
+    }
+    return `${trimmed}@${targetDomain}`;
+  };
+
+  const handleSenderEmailChange = (val: string) => {
+    setSenderEmail(val);
+    if (val && val.includes("@")) {
+      mapFromEmail(val);
+    }
+  };
+
+  const handleSenderEmailBlur = () => {
+    if (senderEmail) {
+      const normalized = normalizeEmailWithDomain(senderEmail);
+      setSenderEmail(normalized);
+      mapFromEmail(normalized);
+    }
+  };
+
+  const handleSenderPhoneChange = (val: string) => {
+    setSenderPhone(val);
+    mapFromPhone(val);
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!item) return;
     setErrorMsg(undefined);
 
+    const finalEmail = normalizeEmailWithDomain(senderEmail);
+    if (finalEmail !== senderEmail) {
+      setSenderEmail(finalEmail);
+    }
+
     if (!senderName.trim()) { setErrorMsg("Vui lòng nhập Họ tên người gửi."); return; }
-    if (!senderEmail.trim() || !senderEmail.includes("@")) { setErrorMsg("Vui lòng nhập Email người gửi hợp lệ."); return; }
+    if (!finalEmail || !finalEmail.includes("@")) { setErrorMsg("Vui lòng nhập Email người gửi hợp lệ."); return; }
     if (!subject.trim()) { setErrorMsg("Vui lòng nhập Tiêu đề yêu cầu."); return; }
     if (!content.trim()) { setErrorMsg("Vui lòng nhập Nội dung chi tiết."); return; }
 
@@ -131,7 +313,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
         intakeId: item.id,
         source,
         senderName: senderName.trim(),
-        senderEmail: senderEmail.trim(),
+        senderEmail: finalEmail,
         senderPhone: senderPhone.trim() || undefined,
         subject: subject.trim(),
         content: content.trim(),
@@ -155,13 +337,13 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
   return {
     source, setSource,
     senderName, setSenderName,
-    senderEmail, setSenderEmail,
-    senderPhone, setSenderPhone,
+    senderEmail, setSenderEmail: handleSenderEmailChange, handleSenderEmailBlur,
+    senderPhone, setSenderPhone: handleSenderPhoneChange,
     subject, setSubject,
     content, setContent,
     sourceReferenceUrl, setSourceReferenceUrl,
     note, setNote,
-    selectedCustomerKey, setSelectedCustomerKey,
+    selectedCustomerKey, setSelectedCustomerKey: handleCustomerChange,
     customerOptions,
     selectedProjectKey, setSelectedProjectKey,
     projectOptions,

@@ -235,8 +235,8 @@ export default class CatalogExcelValidatorService {
           }
         }
       } else if (entityType === "assets") {
-        if (data.serialNumber && !/^[A-Z0-9_-]{3,50}$/i.test(data.serialNumber.trim())) {
-          errors.push(`Cột 'Serial Number': Số Serial "${data.serialNumber}" không hợp lệ (chỉ được chứa chữ cái, chữ số, dấu gạch ngang từ 3 đến 50 ký tự).`);
+        if (data.serialNumber && !/^[A-Z0-9_\-\/\.\:\#\s]{2,100}$/i.test(data.serialNumber.trim())) {
+          errors.push(`Cột 'Serial Number': Số Serial "${data.serialNumber}" không hợp lệ (chỉ được chứa từ 2 đến 100 ký tự).`);
         }
         if (data.projectCode && referencedKeys && referencedKeys.size > 0) {
           const target = data.projectCode.trim().toLowerCase();

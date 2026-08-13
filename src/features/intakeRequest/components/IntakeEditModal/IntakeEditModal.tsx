@@ -6,6 +6,7 @@ import Textarea from "@core/ui/fields/Textarea";
 import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
 import Modal from "@core/ui/Modal/Modal";
 import FeatureDropdownField2 from "@features/supportCatalog/components/FeatureDropdownField2";
+import type { IDropdownOption } from "@core/models";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IIntakeUpdatePayload, IIntakeRequest } from "../../models/IIntakeRequest";
 import { useIntakeEditForm } from "../../viewmodels/useIntakeEditForm";
@@ -28,6 +29,16 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
 
   const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
   const ALLOWED_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|pdf|doc|docx|xls|xlsx|txt|zip|rar)$/i;
+
+  const serialOptions = React.useMemo<IDropdownOption[]>(() => {
+    const list: IDropdownOption[] = [];
+    form.assetOptions.forEach((a) => {
+      if (a.serial && !list.some((s) => s.value === a.serial)) {
+        list.push({ value: a.serial, label: a.name ? `${a.serial} (${a.name})` : a.serial });
+      }
+    });
+    return list;
+  }, [form.assetOptions]);
 
   const handleProcessFiles = (files: File[]) => {
     const validFiles: { fileName: string; fileUrl: string; isImage?: boolean; file?: File }[] = [];
@@ -70,13 +81,13 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
     }
   };
 
-  const handleRemoveExistingAttachment = (attName: string) => {
-    form.setExistingAttachments((prev) => prev.filter((a) => a.fileName !== attName));
-    form.setDeletedAttachmentNames((prev) => [...prev, attName]);
-  };
-
   const handleRemoveNewAttachment = (index: number) => {
     form.setNewAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleRemoveExistingAttachment = (fileName: string) => {
+    form.setDeletedAttachmentNames((prev) => [...prev, fileName]);
+    form.setExistingAttachments((prev) => prev.filter((a) => a.fileName !== fileName));
   };
 
   if (!item) return null;
@@ -87,7 +98,7 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
       onClose={onClose}
       title={`Bổ sung thông tin Yêu cầu ${item.intakeCode || item.requestNumber || `#${item.id}`}`}
       headerIcon="Edit"
-      size="fullscreen"
+      size="large"
       closeOnOverlayClick={false}
       footer={
         <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
@@ -99,23 +110,58 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
       <form onSubmit={(e) => void form.handleSubmit(e)} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
         {form.errorMsg && <InlineAlert type="error" message={form.errorMsg} />}
 
-        {/* Khách hàng - Dự án - Thiết bị - Serial */}
+        {/* Hàng 1: Người gửi - Email - SĐT (Đưa lên đầu) */}
         <div className={styles.rowThreeCols}>
-          <FeatureDropdownField2 label="Khách hàng" placeholder="-- Chọn Khách hàng --" options={form.customerOptions} value={form.selectedCustomerKey} onChange={(v) => form.setSelectedCustomerKey(v || "")} />
-          <FeatureDropdownField2 label="Dự án" placeholder="-- Chọn Dự án --" options={form.projectOptions} value={form.selectedProjectKey} onChange={(v) => form.setSelectedProjectKey(v || "")} />
-          <FeatureDropdownField2 label="Thiết bị" placeholder="-- Chọn Thiết bị --" options={form.assetOptions} value={form.selectedDeviceKey} onChange={(v) => form.setSelectedDeviceKey(v || "")} />
-          <CustomTextField label="Số Serial" value={form.serial} onChange={form.setSerial} placeholder="Nhập số Serial..." />
-        </div>
-
-        {/* Người gửi - Email - SĐT */}
-        <div className={styles.rowThreeCols}>
-          <CustomTextField label="Họ và tên người gửi *" value={form.senderName} onChange={form.setSenderName} required />
-          <CustomTextField label="Email người gửi *" value={form.senderEmail} onChange={form.setSenderEmail} required />
+          <CustomTextField label="Họ và tên người gửi" value={form.senderName} onChange={form.setSenderName} required />
+          <CustomTextField label="Email người gửi" value={form.senderEmail} onChange={form.setSenderEmail} required />
           <CustomTextField label="Số điện thoại" value={form.senderPhone} onChange={form.setSenderPhone} placeholder="Nhập số điện thoại..." />
         </div>
 
-        <CustomTextField label="Tiêu đề yêu cầu tiếp nhận *" value={form.subject} onChange={form.setSubject} required />
-        <Textarea label="Nội dung chi tiết *" value={form.content} onChange={form.setContent} rows={4} required />
+        {/* Hàng 2: Khách hàng - Dự án - Thiết bị - Serial */}
+        <div className={styles.rowThreeCols}>
+          <FeatureDropdownField2
+            label="Khách hàng"
+            searchable={true}
+            placeholder="Chọn KH..."
+            options={form.customerOptions}
+            value={form.selectedCustomerKey}
+            onChange={(v) => form.setSelectedCustomerKey(v || "")}
+          />
+          <FeatureDropdownField2
+            label="Dự án"
+            searchable={true}
+            placeholder={form.selectedCustomerKey ? "Chọn Dự án..." : "Chọn KH trước..."}
+            options={form.projectOptions}
+            value={form.selectedProjectKey}
+            onChange={(v) => form.setSelectedProjectKey(v || "")}
+          />
+          <FeatureDropdownField2
+            label="Thiết bị"
+            searchable={true}
+            placeholder={form.selectedProjectKey ? "Chọn Thiết bị..." : "Chọn DA trước..."}
+            options={form.assetOptions}
+            value={form.selectedDeviceKey}
+            onChange={(v) => {
+              form.setSelectedDeviceKey(v || "");
+              if (v) {
+                const found = form.assetOptions.find((a) => a.value === v);
+                if (found && found.serial) form.setSerial(found.serial);
+              }
+            }}
+          />
+          <FeatureDropdownField2
+            label="Số Serial"
+            searchable={true}
+            allowFreeForm={true}
+            placeholder="Nhập Serial..."
+            options={serialOptions}
+            value={form.serial}
+            onChange={(v) => form.setSerial(v || "")}
+          />
+        </div>
+
+        <CustomTextField label="Tiêu đề yêu cầu tiếp nhận" value={form.subject} onChange={form.setSubject} required />
+        <Textarea label="Nội dung chi tiết" value={form.content} onChange={form.setContent} rows={4} required />
         <Textarea label="Ghi chú nội bộ" value={form.note} onChange={form.setNote} rows={2} placeholder="Thêm ghi chú..." />
 
         {/* Drag & Drop File Upload Zone */}
@@ -178,9 +224,11 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
                   </a>
                   <Icon
                     iconName="Cancel"
-                    style={{ fontSize: "12px", color: "#ef4444", cursor: "pointer", marginLeft: "4px" }}
-                    title="Xóa tệp này"
-                    onClick={() => handleRemoveExistingAttachment(att.fileName)}
+                    style={{ fontSize: "12px", color: "#8a8886", cursor: "pointer", marginLeft: "4px" }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveExistingAttachment(att.fileName);
+                    }}
                   />
                 </div>
               ))}
@@ -188,60 +236,33 @@ export const IntakeEditModal: React.FC<IIntakeEditModalProps> = (props) => {
           </div>
         )}
 
-        {/* Danh sách tệp đính kèm MỚI */}
+        {/* Danh sách tệp mới đính kèm thêm */}
         {form.newAttachments.length > 0 && (
           <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 600, color: "#605e5c" }}>
-              Tệp bổ sung mới ({form.newAttachments.length}):
+            <span style={{ fontSize: "12px", fontWeight: 600, color: "#0078d4" }}>
+              Tệp mới đính kèm thêm ({form.newAttachments.length}):
             </span>
-
-            {form.newAttachments.some((att) => att.isImage) && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                {form.newAttachments
-                  .filter((att) => att.isImage)
-                  .map((att, idx) => {
-                    const realIdx = form.newAttachments.findIndex((a) => a === att);
-                    return (
-                      <div
-                        key={realIdx}
-                        style={{ position: "relative", width: "84px", height: "84px", borderRadius: "8px", overflow: "hidden", border: "1px solid #bfdbfe", background: "#000", cursor: "pointer" }}
-                        onClick={() => form.setPreviewImage(att.fileUrl)}
-                      >
-                        <img src={att.fileUrl} alt={att.fileName} style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.9 }} />
-                        <div style={{ position: "absolute", top: "4px", right: "4px", background: "rgba(239, 68, 68, 0.9)", borderRadius: "50%", width: "20px", height: "20px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 5 }} onClick={(e) => { e.stopPropagation(); handleRemoveNewAttachment(realIdx); }}>
-                          <Icon iconName="Cancel" style={{ color: "#fff", fontSize: "10px" }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-
-            {form.newAttachments.some((att) => !att.isImage) && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                {form.newAttachments
-                  .filter((att) => !att.isImage)
-                  .map((att, idx) => {
-                    const realIdx = form.newAttachments.findIndex((a) => a === att);
-                    return (
-                      <div key={realIdx} style={{ display: "flex", alignItems: "center", gap: "6px", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "6px", padding: "6px 10px", fontSize: "12px", color: "#1e40af" }}>
-                        <Icon iconName="Attach" style={{ fontSize: "14px", color: "#2563eb" }} />
-                        <span style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{att.fileName}</span>
-                        <Icon iconName="Cancel" style={{ fontSize: "12px", color: "#ef4444", cursor: "pointer", marginLeft: "4px" }} onClick={(e) => { e.stopPropagation(); handleRemoveNewAttachment(realIdx); }} />
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {form.newAttachments.map((att, idx) => (
+                <div key={idx} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#eff6fc", border: "1px solid #0078d4", borderRadius: "6px", padding: "4px 8px", fontSize: "12px" }}>
+                  <Icon iconName={att.isImage ? "FileImage" : "Attach"} style={{ fontSize: "14px", color: "#0078d4" }} />
+                  <span style={{ color: "#0078d4", maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {att.fileName}
+                  </span>
+                  <Icon
+                    iconName="Cancel"
+                    style={{ fontSize: "12px", color: "#0078d4", cursor: "pointer", marginLeft: "4px" }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveNewAttachment(idx);
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </form>
-
-      <Modal isOpen={!!form.previewImage} onClose={() => form.setPreviewImage(null)} title="Xem trước hình ảnh" size="large">
-        <div style={{ display: "flex", justifyContent: "center", padding: "8px" }}>
-          {form.previewImage && <img src={form.previewImage} alt="Preview" style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain" }} />}
-        </div>
-      </Modal>
     </Modal>
   );
 };
