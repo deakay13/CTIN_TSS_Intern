@@ -326,13 +326,20 @@ describe("useReportDashboardVM", () => {
       await flushPromises();
     });
 
-    expect(rebuild).not.toHaveBeenCalled();
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(rebuild).toHaveBeenCalledWith(expect.objectContaining({
+      query: expect.objectContaining({
+        filter: expect.objectContaining({ customerCodes: ["CUS-A"] }),
+      }),
+    }));
     expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-A"]);
   });
 
-  it("keeps draft filters separate until Apply loads the selected cache without rebuilding", async () => {
+  it("rebuilds once with the selected filter when Apply changes the query", async () => {
     const services = createServices();
     const hook = await renderDashboardHook(services);
+    (services.dashboard.load as jest.Mock).mockClear();
+    (services.rebuild.rebuild as jest.Mock).mockClear();
 
     act(() => {
       hook.getResult().updateDraftFilter({
@@ -346,15 +353,32 @@ describe("useReportDashboardVM", () => {
 
     await act(async () => { await hook.getResult().apply(); });
 
-    expect(services.dashboard.load).toHaveBeenLastCalledWith(
-      expect.objectContaining({
+    expect(services.dashboard.load).not.toHaveBeenCalled();
+    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
+    expect(services.rebuild.rebuild).toHaveBeenCalledWith(expect.objectContaining({
+      query: expect.objectContaining({
         filter: expect.objectContaining({ customerCodes: ["CUS-A"] }),
       }),
-      expect.any(AbortSignal),
-    );
+    }));
     expect(hook.getResult().appliedQuery.filter.customerCodes).toEqual(["CUS-A"]);
     expect(hook.getResult().displayedQuery.filter.customerCodes).toEqual(["CUS-A"]);
-    expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload or rebuild when Apply keeps the normalized query unchanged", async () => {
+    const services = createServices();
+    const hook = await renderDashboardHook(services);
+    (services.dashboard.load as jest.Mock).mockClear();
+    (services.rebuild.rebuild as jest.Mock).mockClear();
+
+    await act(async () => { await hook.getResult().apply(); });
+
+    expect(services.dashboard.load).not.toHaveBeenCalled();
+    expect(services.rebuild.rebuild).not.toHaveBeenCalled();
+    expect(hook.getResult()).toMatchObject({
+      appliedQuery: query,
+      displayedQuery: query,
+      state: "ready",
+    });
   });
 
   it("keeps draft dates separate until Apply loads the selected period", async () => {
@@ -370,14 +394,17 @@ describe("useReportDashboardVM", () => {
 
     expect(hook.getResult().draftQuery.dateRange).toEqual(dateRange);
     expect(hook.getResult().appliedQuery.dateRange).toEqual(query.dateRange);
+    (services.dashboard.load as jest.Mock).mockClear();
+    (services.rebuild.rebuild as jest.Mock).mockClear();
 
     await act(async () => { await hook.getResult().apply(); });
 
-    expect(services.dashboard.load).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dateRange }),
-      expect.any(AbortSignal),
-    );
+    expect(services.dashboard.load).not.toHaveBeenCalled();
     expect(services.rebuild.rebuild).toHaveBeenCalledTimes(1);
+    expect(services.rebuild.rebuild).toHaveBeenCalledWith(expect.objectContaining({
+      query: expect.objectContaining({ dateRange }),
+    }));
+    expect(hook.getResult().displayedQuery.dateRange).toEqual(dateRange);
   });
 
   it("restores one sanitized query into draft, applied and displayed state", async () => {
@@ -707,7 +734,6 @@ describe("useReportDashboardVM", () => {
       });
     });
     await act(async () => { await hook.getResult().apply(); });
-    await act(async () => { await hook.getResult().rebuild(); });
 
     expect(services.rebuild.rebuild).toHaveBeenCalledWith(expect.objectContaining({
       query: expect.objectContaining({
@@ -730,7 +756,6 @@ describe("useReportDashboardVM", () => {
       hook.getResult().updateDraftDateRange(yearToDateRange);
     });
     await act(async () => { await hook.getResult().apply(); });
-    await act(async () => { await hook.getResult().rebuild(); });
 
     expect(Date.parse(yearToDateRange.toExclusive)).toBeLessThanOrEqual(
       Date.parse("2026-08-12T10:12:00.000Z"),
@@ -765,12 +790,12 @@ describe("useReportDashboardVM", () => {
     });
   });
 
-  it("keeps KPI query A displayed after Apply B fails, then moves display affinity on reload B success", async () => {
-    const load = jest.fn()
+  it("keeps KPI query A displayed after Apply B rebuild fails, then moves display affinity on reload B success", async () => {
+    const load = jest.fn().mockResolvedValue(ready);
+    const rebuild = jest.fn()
       .mockResolvedValueOnce(ready)
-      .mockRejectedValueOnce(new Error("REPORT_CACHE_RELOAD_MISSING"))
-      .mockResolvedValueOnce(ready);
-    const services = createServices(load);
+      .mockRejectedValueOnce(new Error("REPORT_CACHE_RELOAD_MISSING"));
+    const services = createServices(load, rebuild);
     const hook = await renderDashboardHook(services);
 
     act(() => {
@@ -803,13 +828,10 @@ describe("useReportDashboardVM", () => {
 
   it("moves display affinity to applied query B when rebuild B supplies current metrics", async () => {
     const metricsB: IReportMetrics = { ...metrics, closed: 206 };
-    const load = jest.fn()
-      .mockResolvedValueOnce(ready)
-      .mockRejectedValueOnce(new Error("REPORT_CACHE_RELOAD_MISSING"));
     const rebuild = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockResolvedValue(readyWithMetrics(metricsB));
-    const hook = await renderDashboardHook(createServices(load, rebuild));
+    const hook = await renderDashboardHook(createServices(undefined, rebuild));
 
     act(() => {
       hook.getResult().updateDraftFilter({
@@ -818,10 +840,6 @@ describe("useReportDashboardVM", () => {
       });
     });
     await act(async () => { await hook.getResult().apply(); });
-
-    expect(hook.getResult().displayedQuery.filter.customerCodes).toEqual([]);
-
-    await act(async () => { await hook.getResult().rebuild(); });
 
     expect(hook.getResult()).toMatchObject({ state: "ready", metrics: metricsB });
     expect(hook.getResult().displayedQuery.filter.customerCodes).toEqual(["CUS-B"]);
@@ -867,16 +885,14 @@ describe("useReportDashboardVM", () => {
     expect(hook.getResult().draftQuery.filter.assigneeEmails).toEqual([]);
   });
 
-  it("does not let an older Apply completion overwrite a newer Apply", async () => {
+  it("does not let an older Apply rebuild overwrite a newer Apply", async () => {
     let finishA!: (value: ReportDashboardLoadResult) => void;
-    let finishB!: (value: ReportDashboardLoadResult) => void;
     const pendingA = new Promise<ReportDashboardLoadResult>((resolve) => { finishA = resolve; });
-    const pendingB = new Promise<ReportDashboardLoadResult>((resolve) => { finishB = resolve; });
-    const load = jest.fn()
+    const rebuild = jest.fn()
       .mockResolvedValueOnce(ready)
       .mockReturnValueOnce(pendingA)
-      .mockReturnValueOnce(pendingB);
-    const hook = await renderDashboardHook(createServices(load));
+      .mockResolvedValueOnce(ready);
+    const hook = await renderDashboardHook(createServices(undefined, rebuild));
 
     let applyA!: Promise<void>;
     let applyB!: Promise<void>;
@@ -903,10 +919,7 @@ describe("useReportDashboardVM", () => {
       await Promise.resolve();
     });
 
-    await act(async () => {
-      finishB(ready);
-      await applyB;
-    });
+    await act(async () => { await applyB; });
     await act(async () => {
       finishA(ready);
       await applyA;
@@ -925,14 +938,12 @@ describe("useReportDashboardVM", () => {
     });
     const rebuild = jest.fn()
       .mockResolvedValueOnce(ready)
-      .mockImplementation((request) => {
+      .mockImplementationOnce((request) => {
         rebuildRequest = request;
         return pendingRebuild;
-      });
-    const load = jest.fn()
-      .mockResolvedValueOnce(ready)
+      })
       .mockResolvedValueOnce(readyWithMetrics(metricsB));
-    const hook = await renderDashboardHook(createServices(load, rebuild));
+    const hook = await renderDashboardHook(createServices(undefined, rebuild));
 
     let rebuildOperation!: Promise<void>;
     await act(async () => {

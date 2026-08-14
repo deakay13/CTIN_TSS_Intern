@@ -6,6 +6,7 @@ import DataTable, { Column } from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField from "../components/FeatureDropdownFieldWithSearch";
 import DateField from "@core/ui/DateField/DateField";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { IAssetRmaCase, IAssetRmaEvent, AssetRmaStatus } from "../../assets";
@@ -388,7 +389,8 @@ const ReadOnlyAssets: React.FC<{
             boxSizing: "border-box",
           }}
         >
-          <div style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+          <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
+            <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
             <SearchBox
               value={searchTerm}
               onChange={setSearchTerm}
@@ -494,6 +496,7 @@ const ReadOnlyAssets: React.FC<{
         <DataTable
           items={pagination.paginatedItems}
           columns={columns}
+          scrollMode="page"
           emptyTitle={
             hasContext && contextAssets.length === 0
               ? "Không tìm thấy thiết bị theo liên kết"

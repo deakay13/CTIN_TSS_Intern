@@ -109,6 +109,19 @@ const EMPTY_OPTION_SNAPSHOT: IReportFilterOptionSnapshot = Object.freeze({
 });
 const EMPTY_OPTION_ERRORS: Readonly<Record<string, string | undefined>> = Object.freeze({});
 const DRAFT_FILTER_POLICY = new ReportDraftFilterPolicy();
+const REPORT_FILTER_FIELDS: readonly (keyof IReportFilter)[] = [
+  "regionKeys", "customerCodes", "projectCodes", "teamKeys", "assigneeEmails",
+  "ticketTypeKeys", "severityKeys", "statusKeys", "slaStatusKeys",
+];
+
+const hasSameValues = (left: readonly string[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every((value, index) => value === right[index]);
+
+const isSameReportQuery = (left: IReportQuery, right: IReportQuery): boolean =>
+  left.dateRange.fromInclusive === right.dateRange.fromInclusive &&
+  left.dateRange.toExclusive === right.dateRange.toExclusive &&
+  left.dateRange.timeZone === right.dateRange.timeZone &&
+  REPORT_FILTER_FIELDS.every((field) => hasSameValues(left.filter[field], right.filter[field]));
 
 const createOptionErrors = (
   groups: readonly ReportFilterOptionLoadGroup[],
@@ -184,6 +197,7 @@ export const useReportDashboardVM = ({
   const optionGenerationRef = React.useRef(0);
   const autoInitializationStartedRef = React.useRef(false);
   const mountedRef = React.useRef(true);
+  const rebuildRef = React.useRef<() => Promise<void>>();
 
   const setState = React.useCallback((next: IReportDashboardState): void => {
     stateRef.current = next;
@@ -429,13 +443,11 @@ export const useReportDashboardVM = ({
     if (mountedRef.current) setDraftQuery(nextQuery);
   }, []);
 
-  const applyQuery = React.useCallback(async (candidate: IReportQuery): Promise<void> => {
+  const applyQuery = React.useCallback(async (
+    candidate: IReportQuery,
+    rebuildAfterApply: boolean,
+  ): Promise<void> => {
     const normalized = servicesRef.current.query.normalize(candidate);
-    const regionBacOption = optionsRef.current?.regions.find(
-      (r) => r.key === "Bắc" || r.label === "Bắc" || candidate.filter.regionKeys.indexOf(r.key) !== -1,
-    );
-
-
 
     try {
       if (!optionsRef.current) {
@@ -450,6 +462,12 @@ export const useReportDashboardVM = ({
       if (activeState !== "loading" && activeState !== "calculating") {
         handleLoadError(error, stateRef.current);
       }
+      return;
+    }
+
+    if (rebuildAfterApply && isSameReportQuery(normalized, appliedQueryRef.current)) {
+      draftQueryRef.current = normalized;
+      if (mountedRef.current) setDraftQuery(normalized);
       return;
     }
 
@@ -468,6 +486,11 @@ export const useReportDashboardVM = ({
       }
       if (!canLoadData) {
         setState({ displayedQuery: normalized, state: "empty", canCancel: false });
+        return;
+      }
+      if (rebuildAfterApply) {
+        restoreAfterCancel(previous);
+        await rebuildRef.current!();
         return;
       }
       controller = createController();
@@ -493,13 +516,22 @@ export const useReportDashboardVM = ({
       }
       if (generation === loadGenerationRef.current && mountedRef.current) setIsApplying(false);
     }
-  }, [applyResult, canLoadData, clearController, createController, handleLoadError, invalidateRebuild, setState]);
+  }, [
+    applyResult,
+    canLoadData,
+    clearController,
+    createController,
+    handleLoadError,
+    invalidateRebuild,
+    restoreAfterCancel,
+    setState,
+  ]);
 
   const apply = React.useCallback((): Promise<void> =>
-    applyQuery(draftQueryRef.current), [applyQuery]);
+    applyQuery(draftQueryRef.current, true), [applyQuery]);
 
   const restoreAndApply = React.useCallback((query: IReportQuery): Promise<void> =>
-    applyQuery(query), [applyQuery]);
+    applyQuery(query, false), [applyQuery]);
 
   const rebuild = React.useCallback(async (): Promise<void> => {
     if (!canLoadData) return;
@@ -579,6 +611,8 @@ export const useReportDashboardVM = ({
       clearController(controller);
     }
   }, [applyResult, canLoadData, clearController, createController, restoreAfterCancel, setState]);
+
+  rebuildRef.current = rebuild;
 
   const retryInitialLoad = React.useCallback(async (): Promise<void> => {
     const initialQuery = appliedQueryRef.current;

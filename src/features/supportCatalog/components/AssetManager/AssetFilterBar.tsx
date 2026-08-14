@@ -2,6 +2,7 @@ import * as React from "react";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField2 from "../FeatureDropdownField2";
 import DateField from "@core/ui/DateField/DateField";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 
 export interface IAssetFilterBarProps {
   isMobile: boolean;
@@ -25,6 +26,7 @@ export interface IAssetFilterBarProps {
   setEndDate: (val: string) => void;
   STATUS_LABELS: Record<string, string>;
   onClearAll: () => void;
+  actionButtons?: React.ReactNode;
 }
 
 export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
@@ -32,7 +34,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
   selectedTechGroup, setSelectedTechGroup, techGroupOptions,
   selectedVendor, setSelectedVendor, vendorOptions,
   selectedStatus, setSelectedStatus, statusOptions,
-  startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll
+  startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, actionButtons
 }) => {
   const hasActiveFilters = !!searchTerm.trim() || !!selectedType || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
 
@@ -41,12 +43,13 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
       <div
         style={{
           display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap",
-          gap: "8px", marginBottom: "16px", width: "100%", boxSizing: "border-box",
+          gap: "12px", marginBottom: "16px", width: "100%", boxSizing: "border-box",
           alignItems: isMobile ? "stretch" : "flex-end", overflow: "visible",
           position: "relative", zIndex: 999,
         }}
       >
-        <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
+        <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 260px", minWidth: isMobile ? "100%" : "220px" }}>
+          <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã/Tên thiết bị, S/N, P/N, Vị trí, Hãng, Mã/Tên dự án" />
         </div>
         {typeOptions.length > 1 && (
@@ -73,6 +76,21 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         <div style={{ flex: isMobile ? "1 1 100%" : "0 0 125px", minWidth: isMobile ? "100%" : "125px" }}>
           <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
         </div>
+
+        {actionButtons && (
+          <div
+            style={{
+              marginLeft: isMobile ? "0" : "auto",
+              display: "flex",
+              gap: "8px",
+              width: isMobile ? "100%" : "auto",
+              justifyContent: isMobile ? "stretch" : "flex-end",
+              marginTop: isMobile ? "8px" : "0",
+            }}
+          >
+            {actionButtons}
+          </div>
+        )}
       </div>
 
       {hasActiveFilters && (

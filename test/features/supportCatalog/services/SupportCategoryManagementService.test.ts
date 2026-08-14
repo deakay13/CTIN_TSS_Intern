@@ -55,6 +55,40 @@ describe("SupportCategoryManagementService (TSS_Customers Validation)", () => {
       .rejects.toThrow('Mã Khách hàng "KH-VNPT" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!');
   });
 
+  it("rejects a duplicate email without saving", async () => {
+    const catalog = mockCatalog([
+      { id: 1, code: "KH-A", name: "Khách hàng A", email: "minhnv@ctin.vn", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: true },
+    ]);
+    const service = new SupportCategoryManagementService(catalog);
+
+    await expect(service.save({
+      code: "KH-B",
+      name: "Khách hàng B",
+      email: " MINHNV@CTIN.VN ",
+      region: "Toàn quốc",
+      serviceGroup: "Hỗ trợ",
+      isActive: true,
+    })).rejects.toThrow('Email "MINHNV@CTIN.VN" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.');
+
+    expect(catalog.saveCategory).not.toHaveBeenCalled();
+  });
+
+  it("allows a customer to retain its own email when editing", async () => {
+    const catalog = mockCatalog([
+      { id: 1, code: "KH-A", name: "Khách hàng A", email: "minhnv@ctin.vn", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: true },
+    ]);
+    const service = new SupportCategoryManagementService(catalog);
+
+    await expect(service.save({
+      code: "KH-A",
+      name: "Khách hàng A",
+      email: " MINHNV@CTIN.VN ",
+      region: "Toàn quốc",
+      serviceGroup: "Hỗ trợ",
+      isActive: true,
+    }, 1)).resolves.toMatchObject({ email: "MINHNV@CTIN.VN" });
+  });
+
   it("saves successfully when all data fields are valid", async () => {
     const service = new SupportCategoryManagementService(mockCatalog());
     const result = await service.save({

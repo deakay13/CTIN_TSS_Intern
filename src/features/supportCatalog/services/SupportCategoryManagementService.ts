@@ -7,6 +7,7 @@ export default class SupportCategoryManagementService {
   public async save(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
+    const email = draft.email ? draft.email.trim() : undefined;
 
     if (!code) {
       throw new Error("Vui lòng nhập Mã Khách hàng.");
@@ -31,6 +32,11 @@ export default class SupportCategoryManagementService {
     if (categories.some((category) => category.id !== id && category.code.toLowerCase() === code.toLowerCase())) {
       throw new Error(`Mã Khách hàng "${code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
+    if (email && categories.some((category) =>
+      category.id !== id && category.email?.trim().toLowerCase() === email.toLowerCase(),
+    )) {
+      throw new Error(`Email "${email}" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.`);
+    }
 
     const isActive = id === undefined ? (draft.isActive !== undefined ? draft.isActive : true) : draft.isActive;
 
@@ -40,7 +46,7 @@ export default class SupportCategoryManagementService {
         code,
         name,
         phone: draft.phone ? draft.phone.trim() : undefined,
-        email: draft.email ? draft.email.trim() : undefined,
+        email,
         region: draft.region.trim(),
         serviceGroup: draft.serviceGroup.trim(),
         isActive,

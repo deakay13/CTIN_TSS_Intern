@@ -178,6 +178,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   return <DataTable
         items={assets as any[]}
         columns={columns}
+        scrollMode="page"
         emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"}
         emptyDescription={
           emptyDescription ||

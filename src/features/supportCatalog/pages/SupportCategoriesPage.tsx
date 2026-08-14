@@ -89,7 +89,7 @@ const ReadOnlyCategories: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {hasContext && (
           <MdmContextFilter
             message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
@@ -248,7 +248,7 @@ const ManagedCategories: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {nextCustomer && (
           <MdmNextStepPrompt
             step={1}
@@ -258,15 +258,6 @@ const ManagedCategories: React.FC<
             onDismiss={() => setNextCustomer(undefined)}
           />
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
-          {hasManageRole && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" onClick={() => formVM.setIsImportModalOpen(true)} />
-              <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />
-            </div>
-          )}
-        </div>
         {hasContext && (
           <MdmContextFilter
             message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
@@ -275,7 +266,34 @@ const ManagedCategories: React.FC<
             onClear={onClearContext}
           />
         )}
-        <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
+        <CategoryFilterBar
+          isMobile={isMobile}
+          {...listVM}
+          regionOptions={regionOptions}
+          serviceGroupOptions={serviceGroupOptions}
+          statusOptions={statusOptions}
+          actionButtons={
+            hasManageRole ? (
+              <>
+                <style>{`
+                  .excel-import-btn {
+                    background-color: #f0fdf4 !important;
+                    color: #107c41 !important;
+                    border: 1px solid #107c41 !important;
+                    font-weight: 600 !important;
+                  }
+                  .excel-import-btn:hover {
+                    background-color: #dcfce7 !important;
+                    color: #15803d !important;
+                    border-color: #15803d !important;
+                  }
+                `}</style>
+                <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" className="excel-import-btn" onClick={() => formVM.setIsImportModalOpen(true)} />
+                <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />
+              </>
+            ) : undefined
+          }
+        />
         <CategoryTable
           categories={pagination.paginatedItems}
           hasManageRole={hasManageRole}

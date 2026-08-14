@@ -2,6 +2,7 @@ import * as React from "react";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { formatRegionDisplay } from "@features/supportCore";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 
 export interface ICategoryFilterBarProps {
   isMobile: boolean;
@@ -16,26 +17,69 @@ export interface ICategoryFilterBarProps {
   selectedStatus: string;
   setSelectedStatus: (val: string) => void;
   statusOptions: any[];
+  actionButtons?: React.ReactNode;
 }
 
 export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
-  isMobile, searchTerm, setSearchTerm, selectedRegion, setSelectedRegion, regionOptions, selectedServiceGroup, setSelectedServiceGroup, serviceGroupOptions, selectedStatus, setSelectedStatus, statusOptions
+  isMobile,
+  searchTerm,
+  setSearchTerm,
+  selectedRegion,
+  setSelectedRegion,
+  regionOptions,
+  selectedServiceGroup,
+  setSelectedServiceGroup,
+  serviceGroupOptions,
+  selectedStatus,
+  setSelectedStatus,
+  statusOptions,
+  actionButtons,
 }) => {
   return (
     <>
-      <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: isMobile ? "wrap" : "nowrap", gap: "8px", marginBottom: "16px", alignItems: isMobile ? "stretch" : "flex-end", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflowX: "auto" }}>
-        <div style={{ flex: isMobile ? "1 1 100%" : "1 1 200px", minWidth: isMobile ? "100%" : "200px" }}>
-          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã khách hàng và tên khách hàng" />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: isMobile ? "column" : "row",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "16px",
+          alignItems: isMobile ? "stretch" : "flex-end",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 260px", minWidth: isMobile ? "100%" : "220px" }}>
+          <label className={formControlStyles.fieldLabel}>
+            Tìm kiếm
+          </label>
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã hoặc tên khách hàng..." />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
           <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "140px" }}>
           <FeatureDropdownField searchable label="Nhóm dịch vụ" value={selectedServiceGroup} options={serviceGroupOptions} onChange={setSelectedServiceGroup} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
           <FeatureDropdownField searchable label="Trạng thái" value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
+
+        {actionButtons && (
+          <div
+            style={{
+              marginLeft: isMobile ? "0" : "auto",
+              display: "flex",
+              gap: "8px",
+              width: isMobile ? "100%" : "auto",
+              justifyContent: isMobile ? "stretch" : "flex-end",
+              marginTop: isMobile ? "8px" : "0",
+            }}
+          >
+            {actionButtons}
+          </div>
+        )}
       </div>
 
       {(!!searchTerm.trim() || !!selectedRegion || !!selectedServiceGroup || selectedStatus !== "all") && (
@@ -53,6 +97,13 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
               Khu vực: <strong>{formatRegionDisplay(selectedRegion as any)}</strong>
               <button onClick={() => setSelectedRegion("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa khu vực">✕</button>
+            </span>
+          )}
+
+          {selectedServiceGroup && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+              Nhóm dịch vụ: <strong>{selectedServiceGroup}</strong>
+              <button onClick={() => setSelectedServiceGroup("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa nhóm dịch vụ">✕</button>
             </span>
           )}
 
@@ -74,3 +125,4 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
     </>
   );
 };
+

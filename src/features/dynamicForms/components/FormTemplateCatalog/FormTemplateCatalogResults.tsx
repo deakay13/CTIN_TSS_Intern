@@ -182,14 +182,14 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
         <thead>
           <tr>
             <ColumnHeader field="templateCode" label="Mã biểu mẫu" width="15%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="name" label="Tên biểu mẫu" width="17%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="action" label="Giai đoạn xử lý" width="13%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="scope" label="Phạm vi" width="14%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="version" label="Phiên bản" width="7%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="priority" label="Độ ưu tiên" width="7%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="name" label="Tên biểu mẫu" width="16%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="action" label="Giai đoạn xử lý" width="12%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="scope" label="Phạm vi" width="13%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="version" label="Phiên bản" width="6%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <ColumnHeader field="priority" label="Độ ưu tiên" width="6%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
             <ColumnHeader field="effectiveFrom" label="Thời gian hiệu lực" width="13%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <ColumnHeader field="status" label="Trạng thái" width="8%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
-            <th scope="col" style={{ width: "6%", textAlign: "center" }}>Thao tác</th>
+            <ColumnHeader field="status" label="Trạng thái" width="12%" sortField={sortField} sortDirection={sortDirection} onSort={onSort} />
+            <th scope="col" style={{ width: "7%", textAlign: "center" }}>Thao tác</th>
           </tr>
         </thead>
         <tbody>
