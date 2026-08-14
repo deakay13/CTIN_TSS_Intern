@@ -193,14 +193,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const techGroupFormOptions = uniqueTechGroups.map(g => ({ value: g, label: g }));
   const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueVendors.map(v => ({ value: v, label: v }))];
   
-  const vendorFormOpts = [
-    { value: "", label: "Chọn Hãng sản xuất" },
-    ...normalizeVendorOptions(dynamicVendorOptions, [...uniqueVendors, "Cisco", "Juniper"]),
-  ];
+  const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, [...uniqueVendors, "Cisco", "Juniper"]);
 
   const statusOptions = [{ value: "all", label: "Tất cả" }, ...dynamicStatuses.map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }))];
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
-  const projectFormOptions = [{ value: "", label: "Chọn dự án" }, ...projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }))];
+  const projectFormOptions = projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }));
 
   const existingAssetSerials = React.useMemo(() => {
     const set = new Set<string>();
