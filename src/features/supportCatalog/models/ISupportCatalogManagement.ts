@@ -16,6 +16,7 @@ export interface ISupportCatalogManagement {
   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
   listDeviceReplacements?(): Promise<readonly IDeviceReplacement[]>;
   saveDeviceReplacement?(draft: IDeviceReplacementDraft): Promise<IDeviceReplacement>;
+  getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;
   getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
 }
 

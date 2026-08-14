@@ -1,19 +1,19 @@
 
 require("./EmailVariablePicker.module.css");
 const styles = {
-  variablePickerCard: 'variablePickerCard_70ac25d4',
-  variablePickerHeader: 'variablePickerHeader_70ac25d4',
-  copyFeedback: 'copyFeedback_70ac25d4',
-  variableGroups: 'variableGroups_70ac25d4',
-  variableGroup: 'variableGroup_70ac25d4',
-  groupTitle: 'groupTitle_70ac25d4',
-  groupHint: 'groupHint_70ac25d4',
-  chipList: 'chipList_70ac25d4',
-  chipItem: 'chipItem_70ac25d4',
-  chipItemBody: 'chipItemBody_70ac25d4',
-  chipToken: 'chipToken_70ac25d4',
-  variableDescription: 'variableDescription_70ac25d4',
-  chipCopyButton: 'chipCopyButton_70ac25d4'
+  variablePickerCard: 'variablePickerCard_e6c1537e',
+  variablePickerHeader: 'variablePickerHeader_e6c1537e',
+  copyFeedback: 'copyFeedback_e6c1537e',
+  variableGroups: 'variableGroups_e6c1537e',
+  variableGroup: 'variableGroup_e6c1537e',
+  groupTitle: 'groupTitle_e6c1537e',
+  groupHint: 'groupHint_e6c1537e',
+  chipList: 'chipList_e6c1537e',
+  chipItem: 'chipItem_e6c1537e',
+  chipItemBody: 'chipItemBody_e6c1537e',
+  chipToken: 'chipToken_e6c1537e',
+  variableDescription: 'variableDescription_e6c1537e',
+  chipCopyButton: 'chipCopyButton_e6c1537e'
 };
 
 export default styles;

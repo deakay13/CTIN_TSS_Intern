@@ -71,4 +71,49 @@ describe("SupportCategoryRepository - Unit Tests", () => {
     expect(category.code).toBe("CUST-NEW");
     expect(repository.addItem).toHaveBeenCalled();
   });
+
+  it("translates a SharePoint CustomerEmail duplicate response", async () => {
+    jest.spyOn(repository, "addItem").mockRejectedValue(
+      new Error("Mã lỗi 500. SPDuplicateValuesFoundException CustomerEmail"),
+    );
+
+    await expect(repository.create({
+      code: "CUST-NEW",
+      name: "Khách hàng Mới",
+      email: "minhnv@ctin.vn",
+      region: "Toàn quốc",
+      serviceGroup: "Hỗ trợ",
+      isActive: true,
+    })).rejects.toThrow('Email "minhnv@ctin.vn" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.');
+  });
+
+  it("translates a duplicate email response when updating", async () => {
+    jest.spyOn(repository, "updateItem").mockRejectedValue(
+      new Error("Mã lỗi 500. SPDuplicateValuesFoundException CustomerEmail"),
+    );
+
+    await expect(repository.update(12, {
+      code: "CUST-NEW",
+      name: "Khách hàng Mới",
+      email: "minhnv@ctin.vn",
+      region: "Toàn quốc",
+      serviceGroup: "Hỗ trợ",
+      isActive: true,
+    })).rejects.toThrow('Email "minhnv@ctin.vn" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.');
+  });
+
+  it("preserves an unrelated SharePoint write error", async () => {
+    jest.spyOn(repository, "addItem").mockRejectedValue(
+      new Error("Mã lỗi 403. Access denied"),
+    );
+
+    await expect(repository.create({
+      code: "CUST-NEW",
+      name: "Khách hàng Mới",
+      email: "new@ctin.vn",
+      region: "Toàn quốc",
+      serviceGroup: "Hỗ trợ",
+      isActive: true,
+    })).rejects.toThrow("Mã lỗi 403. Access denied");
+  });
 });

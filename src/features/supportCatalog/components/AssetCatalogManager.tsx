@@ -30,6 +30,42 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 
 const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
+export type VendorOption = {
+  value: string;
+  label: string;
+  id?: number;
+  vendorName?: string;
+  vendorCode?: string;
+};
+
+export const normalizeVendorOptions = (
+  options: readonly Partial<VendorOption>[],
+  fallbackNames: readonly string[],
+): VendorOption[] => {
+  const normalize = (items: readonly Partial<VendorOption>[]): VendorOption[] => {
+    const seen = new Set<string>();
+    const normalized: VendorOption[] = [];
+
+    items.forEach((option) => {
+      const value = String(option.value || "").trim();
+      const label = String(option.label || option.vendorName || value).trim();
+      if (!value || !label) return;
+
+      const key = value.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      normalized.push({ ...option, value, label });
+    });
+
+    return normalized;
+  };
+
+  const normalized = normalize(options);
+  return normalized.length > 0
+    ? normalized
+    : normalize(fallbackNames.map((name) => ({ value: name, label: name })));
+};
+
 export interface IAssetCatalogManagerProps {
   readonly catalog: ISupportCatalogManagement;
   readonly access?: any;
@@ -73,7 +109,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const [dynamicDeviceTypes, setDynamicDeviceTypes] = React.useState<readonly string[]>(["Switch", "Router", "Firewall", "Server"]);
   const [dynamicTechGroups, setDynamicTechGroups] = React.useState<readonly string[]>(["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"]);
   const [dynamicStatuses, setDynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
-  const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
 
   const loadProjects = React.useCallback(async () => {
     setIsProjectsLoading(true);
@@ -91,7 +127,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     let isMounted = true;
     loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
     catalog.listCategories().then(c => { if (isMounted) setCategories(c || []); }).catch(() => {});
-    if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
+    if (catalog.getVendorOptions) catalog.getVendorOptions().then((o) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getDeviceTypeChoices === "function") (catalog as any).getDeviceTypeChoices().then((o: any) => { if (isMounted && o?.length) setDynamicDeviceTypes(o); }).catch(() => {});
     if (typeof (catalog as any).getDeviceTechGroupChoices === "function") (catalog as any).getDeviceTechGroupChoices().then((o: any) => { if (isMounted && o?.length) setDynamicTechGroups(o); }).catch(() => {});
     return () => { isMounted = false; };
@@ -157,13 +193,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const techGroupFormOptions = uniqueTechGroups.map(g => ({ value: g, label: g }));
   const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueVendors.map(v => ({ value: v, label: v }))];
   
-  let vendorFormOpts = [...dynamicVendorOptions];
-  if (!vendorFormOpts.length) vendorFormOpts = Array.from(new Set([...uniqueVendors, "Cisco", "Juniper"])).map(v => ({ value: v, label: v }));
-  vendorFormOpts = [{ value: "", label: "Chọn Hãng sản xuất" }, ...vendorFormOpts];
+  const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, [...uniqueVendors, "Cisco", "Juniper"]);
 
   const statusOptions = [{ value: "all", label: "Tất cả" }, ...dynamicStatuses.map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }))];
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
-  const projectFormOptions = [{ value: "", label: "Chọn dự án" }, ...projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }))];
+  const projectFormOptions = projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }));
 
   const existingAssetSerials = React.useMemo(() => {
     const set = new Set<string>();
@@ -263,22 +297,13 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         </div>
       </div>
 
-      <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {projectsError && guidedIntent?.kind === "createDeviceForProject" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={projectsError} />
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={loadProjects} />
           </div>
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Thiết bị & Tài sản kỹ thuật</h3>
-          {hasManageRole && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" onClick={() => formVM.setIsImportModalOpen(true)} />
-              <ActionButton variant="full" iconName="Add" label="Thêm thiết bị mới" onClick={formVM.openAddModal} />
-            </div>
-          )}
-        </div>
 
         {hasContext && (
           <MdmContextFilter
@@ -299,6 +324,38 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
           STATUS_LABELS={STATUS_LABELS}
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
+          actionButtons={
+            hasManageRole ? (
+              <>
+                <style>{`
+                  .excel-import-btn {
+                    background-color: #f0fdf4 !important;
+                    color: #107c41 !important;
+                    border: 1px solid #107c41 !important;
+                    font-weight: 600 !important;
+                  }
+                  .excel-import-btn:hover {
+                    background-color: #dcfce7 !important;
+                    color: #15803d !important;
+                    border-color: #15803d !important;
+                  }
+                `}</style>
+                <ActionButton
+                  variant="ghost"
+                  iconName="ExcelDocument"
+                  label="Import Excel"
+                  className="excel-import-btn"
+                  onClick={() => formVM.setIsImportModalOpen(true)}
+                />
+                <ActionButton
+                  variant="full"
+                  iconName="Add"
+                  label="Thêm thiết bị mới"
+                  onClick={formVM.openAddModal}
+                />
+              </>
+            ) : undefined
+          }
         />
 
         <AssetTable

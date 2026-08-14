@@ -18,6 +18,7 @@ export interface SidebarItem {
   iconFilled: string;
   path: string;
   resourceCode?: string;
+  activePaths?: string[];
   children?: SidebarSubItem[];
 }
 
@@ -27,6 +28,7 @@ const sidebarItems: readonly SidebarItem[] = getNavigableRoutes().map((route) =>
   icon: route.icon,
   iconFilled: route.icon,
   path: route.path,
+  activePaths: route.activePaths,
 }));
 
 
@@ -250,6 +252,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (item.path === "/") {
       return currentPath === "/";
     }
+
+    if (item.activePaths?.some((p) => currentPath === p || currentPath.startsWith(p + "/"))) {
+      return true;
+    }
+
     // For other items, match exact or starts with
     return currentPath === item.path || currentPath.startsWith(item.path + "/");
   };

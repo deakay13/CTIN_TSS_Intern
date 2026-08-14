@@ -25,6 +25,7 @@
   border: 1px solid $frm-color-border-neutral;
   border-radius: $frm-border-radius-md;
   box-shadow: $frm-shadow-card;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   min-width: 0;

@@ -55,6 +55,7 @@ export const FRM_APP_ROUTES: readonly ITssRouteMeta<FrmRouteKey>[] =
     navigationOrder:
       FRM_ROUTE_PRESENTATION[definition.key].navigationOrder,
     showInNavigation: definition.navigable,
+    activePaths: definition.key === "frmTemplates" ? ["/admin/email-templates"] : undefined,
   }));
 
 const APP_ROUTE_MODULES = [

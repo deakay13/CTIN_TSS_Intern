@@ -72,7 +72,12 @@ export default class SupportCategoryRepository extends ListRepository {
       [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Bảo hành",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
     };
-    const created = await this.addItem<ICategoryItem>(this.getConfiguredListTitle(), payload);
+    let created: ICategoryItem;
+    try {
+      created = await this.addItem<ICategoryItem>(this.getConfiguredListTitle(), payload);
+    } catch (error) {
+      this.rethrowCustomerEmailDuplicate(error, draft.email);
+    }
     const itemId = typeof created.Id === "number" ? created.Id : Number(created.Id);
     const fullCat = !isNaN(itemId) && itemId > 0 ? await this.getById(itemId) : undefined;
     return fullCat || this.mapCategory(created);
@@ -94,7 +99,11 @@ export default class SupportCategoryRepository extends ListRepository {
       [CATEGORY_FIELDS.serviceGroup]: draft.serviceGroup || "Bảo hành",
       [CATEGORY_FIELDS.isActive]: draft.isActive,
     };
-    await this.updateItem(this.getConfiguredListTitle(), id, payload);
+    try {
+      await this.updateItem(this.getConfiguredListTitle(), id, payload);
+    } catch (error) {
+      this.rethrowCustomerEmailDuplicate(error, draft.email);
+    }
     const updated = await this.getById(id);
     return updated || { id, ...draft };
   }
@@ -104,6 +113,14 @@ export default class SupportCategoryRepository extends ListRepository {
       throw new Error("TSS_CUSTOMERS_LIST_TITLE is not configured.");
     }
     return ENV_TSS_CUSTOMERS_LIST_TITLE;
+  }
+
+  private rethrowCustomerEmailDuplicate(error: unknown, email?: string): never {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/SPDuplicateValuesFoundException/i.test(message) && /CustomerEmail/i.test(message)) {
+      throw new Error(`Email "${email || "đã nhập"}" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.`);
+    }
+    throw error;
   }
 
   private mapCategory(item: ICategoryItem): ISupportCategory {

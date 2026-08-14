@@ -8,6 +8,7 @@ export interface ITssRouteMeta<TKey extends string = string> {
   description: string;
   navigationOrder: number;
   showInNavigation?: boolean;
+  activePaths?: string[];
 }
 
 export interface ITssRouteModule<TKey extends string = string> {

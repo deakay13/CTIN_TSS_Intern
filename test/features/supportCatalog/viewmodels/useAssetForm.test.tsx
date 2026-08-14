@@ -1,12 +1,46 @@
 import { act, create } from "react-test-renderer";
 import * as React from "react";
-import { useAssetForm } from "../../../../src/features/supportCatalog/viewmodels/useAssetForm";
+import { parseAssetFormDate, useAssetForm } from "../../../../src/features/supportCatalog/viewmodels/useAssetForm";
 
 describe("useAssetForm - Unit Tests", () => {
   let onSaveMock: jest.Mock;
 
   beforeEach(() => {
     onSaveMock = jest.fn().mockResolvedValue({});
+  });
+
+  it("parses the date format emitted by DateField", () => {
+    expect(parseAssetFormDate("14/08/2026")?.toISOString()).toBe("2026-08-14T00:00:00.000Z");
+    expect(parseAssetFormDate("30/08/2026")?.toISOString()).toBe("2026-08-30T00:00:00.000Z");
+  });
+
+  it("shows a validation message instead of throwing for an invalid date", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.setDraft({
+        assetCode: "AST-INVALID-DATE",
+        assetName: "Thiết bị kiểm tra ngày",
+        assetType: "Switch",
+        techGroup: "Network",
+        serialNumber: "SN-INVALID-DATE",
+        vendorName: "Cisco",
+        partNumber: "PN-INVALID-DATE",
+        installationLocation: "",
+        warrantyStartAt: "31/02/2026",
+        warrantyEndAt: "30/08/2026",
+        supportProjectId: 10,
+        status: "Operating",
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(hook.formError).toBe("Ngày bảo hành không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
+    expect(onSaveMock).not.toHaveBeenCalled();
   });
 
   function TestHook({ callback }: { callback: (hookResult: any) => void }): JSX.Element | null {
@@ -61,6 +95,44 @@ describe("useAssetForm - Unit Tests", () => {
       }),
       undefined
     );
+  });
+
+  it("saves DateField values as ISO dates", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.setDraft({
+        assetCode: "AST-DISPLAY-DATE",
+        assetName: "Thiết bị định dạng ngày",
+        assetType: "Switch",
+        techGroup: "Network",
+        serialNumber: "SN-DISPLAY-DATE",
+        vendorName: "Cisco",
+        partNumber: "PN-DISPLAY-DATE",
+        installationLocation: "",
+        warrantyStartAt: "14/08/2026",
+        warrantyEndAt: "30/08/2026",
+        supportProjectId: 10,
+        status: "Operating",
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        warrantyStartAt: expect.any(Date),
+        warrantyEndAt: expect.any(Date),
+      }),
+      undefined,
+    );
+
+    const savedDraft = onSaveMock.mock.calls[0][0];
+    expect(savedDraft.warrantyStartAt.toISOString()).toBe("2026-08-14T00:00:00.000Z");
+    expect(savedDraft.warrantyEndAt.toISOString()).toBe("2026-08-30T00:00:00.000Z");
   });
 
   it("locks the selected Project for guided creation", async () => {
