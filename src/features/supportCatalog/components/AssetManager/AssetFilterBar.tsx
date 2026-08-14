@@ -50,30 +50,30 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
       >
         <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 260px", minWidth: isMobile ? "100%" : "220px" }}>
           <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
-          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã/Tên thiết bị, S/N, P/N, Vị trí, Hãng, Mã/Tên dự án" />
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
         </div>
         {typeOptions.length > 1 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <DropdownField2 label="Loại" searchable value={selectedType} options={typeOptions} onChange={setSelectedType} />
           </div>
         )}
         {techGroupOptions.length > 1 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <DropdownField2 label="Nhóm công nghệ" searchable value={selectedTechGroup} options={techGroupOptions} onChange={setSelectedTechGroup} />
           </div>
         )}
         {vendorOptions.length > 1 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>
         )}
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
           <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 125px", minWidth: isMobile ? "100%" : "125px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
           <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 125px", minWidth: isMobile ? "100%" : "125px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
           <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
         </div>
 
