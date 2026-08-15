@@ -2,6 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import ViewButton from "@core/ui/buttons/ViewButton";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
 import styles from "./IntakeList.module.scss";
 
 export interface IIntakeCardItemProps {
@@ -23,6 +24,7 @@ export const SEVERITY_CONFIG: Record<string, { label: string; bg: string; color:
 
 export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDetail }) => {
   const iconName = SOURCE_ICON_MAP[item.source] || "Message";
+  const displayNote = getIntakeNoteDisplay(item.note);
   const val = String(item.level || item.severityCode || "").trim();
   let severityInfo = SEVERITY_CONFIG.Medium;
   if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
@@ -112,9 +114,9 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             </div>
           )}
 
-          {item.note && (
+          {displayNote && (
             <div className={styles.noteBox}>
-              <strong>Ghi chú:</strong> {String(item.note).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim()}
+              <strong>Ghi chú:</strong> {displayNote}
             </div>
           )}
         </div>
