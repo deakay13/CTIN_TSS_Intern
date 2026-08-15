@@ -176,10 +176,6 @@ const ManagedProjects: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
-  const service = React.useMemo(() => new SupportProjectService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
-
   const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
   const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
@@ -188,6 +184,13 @@ const ManagedProjects: React.FC<
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
+  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const service = React.useMemo(
+    () => new SupportProjectService(catalog, mdmAccess),
+    [catalog, mdmAccess],
+  );
+  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const vm = useCatalogEditorVM(editor);
 
   const loadCategories = React.useCallback(async () => {
     setIsCategoriesLoading(true);
@@ -310,7 +313,7 @@ const ManagedProjects: React.FC<
     let successCount = 0; const errorsList: string[] = [];
     for (const row of validRows) {
       try {
-        const saved = await vm.save({
+        const saved = await service.import({
           code: row.code || "",
           projectName: row.name || row.projectName || row.code || "",
           customerName: row.customerCode || row.customerName || "",
@@ -384,7 +387,7 @@ const ManagedProjects: React.FC<
           regionOptions={regionOptions}
           statusOptions={statusOptions}
           actionButtons={
-            hasManageRole ? (
+            hasManageRole || canImport ? (
               <>
                 <style>{`
                   .excel-import-btn {
@@ -399,19 +402,19 @@ const ManagedProjects: React.FC<
                     border-color: #15803d !important;
                   }
                 `}</style>
-                <ActionButton
+                {canImport && <ActionButton
                   variant="ghost"
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
                   onClick={() => formVM.setIsImportModalOpen(true)}
-                />
-                <ActionButton
+                />}
+                {hasManageRole && <ActionButton
                   variant="full"
                   iconName="Add"
                   label="Thêm dự án mới"
                   onClick={formVM.openAddModal}
-                />
+                />}
               </>
             ) : undefined
           }

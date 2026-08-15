@@ -26,4 +26,10 @@ export interface IReportSavedViewRepository {
     draft: Omit<IReportSavedViewDraft, "query"> & { readonly filterJson: string },
     signal?: AbortSignal,
   ): Promise<IReportSavedView>;
+  delete(
+    id: number,
+    etag: string,
+    ownerEmail: string,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }

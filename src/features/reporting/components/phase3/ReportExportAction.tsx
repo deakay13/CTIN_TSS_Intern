@@ -58,6 +58,7 @@ export const ReportExportAction: React.FC<IReportExportActionProps> = ({
       aria-label={compact ? "Tùy chọn xuất báo cáo" : undefined}
       aria-labelledby={compact ? undefined : "report-export-title"}
       className={`${styles.exportSection} ${compact ? styles.compactSection : ""}`}
+      data-layout-mode={layoutMode}
     >
       <Stack
         data-responsive-actions="header"

@@ -1,7 +1,7 @@
 import * as React from "react";
 import * as renderer from "react-test-renderer";
 import { ReportWorkloadChart } from "../../../../src/features/reporting/components/phase2/charts/ReportWorkloadChart";
-import { MessageBar } from "@fluentui/react";
+import { EmptyState } from "@core/ui";
 import type { IReportWorkloadRow } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
 
 jest.mock("react-apexcharts", () => {
@@ -29,7 +29,7 @@ describe("ReportWorkloadChart", () => {
     const tree = renderer.create(<ReportWorkloadChart rows={[]} />);
     const root = tree.root;
     
-    expect(root.findAllByType(MessageBar)).toHaveLength(1);
+    expect(root.findAllByType(EmptyState)).toHaveLength(1);
     expect(root.findAllByProps({ type: "bar" }).filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart")).toHaveLength(0);
   });
 
@@ -42,7 +42,7 @@ describe("ReportWorkloadChart", () => {
     const tree = renderer.create(<ReportWorkloadChart rows={rows} />);
     const root = tree.root;
     
-    expect(root.findAllByType(MessageBar)).toHaveLength(0);
+    expect(root.findAllByType(EmptyState)).toHaveLength(0);
     
     const charts = root.findAllByProps({ type: "bar" }).filter((node: renderer.ReactTestInstance) => (node.type as string) === "apex-chart");
     expect(charts).toHaveLength(1);

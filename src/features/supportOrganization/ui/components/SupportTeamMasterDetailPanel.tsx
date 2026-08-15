@@ -674,9 +674,27 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             width: auto !important;
           }
         }
-        @media (min-width: 1025px) {
+        @media (min-width: 1025px) and (max-width: 1366px) {
           .support-team-master {
-            width: 360px !important;
+            width: 390px !important;
+            flex-shrink: 0 !important;
+          }
+          .support-team-detail {
+            flex: 1 !important;
+          }
+        }
+        @media (min-width: 1367px) and (max-width: 1600px) {
+          .support-team-master {
+            width: 430px !important;
+            flex-shrink: 0 !important;
+          }
+          .support-team-detail {
+            flex: 1 !important;
+          }
+        }
+        @media (min-width: 1601px) {
+          .support-team-master {
+            width: 470px !important;
             flex-shrink: 0 !important;
           }
           .support-team-detail {

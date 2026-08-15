@@ -93,12 +93,14 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const isTablet = useIsMobile(1024) && !isMobile;
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
+  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const canReplaceSerial = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_SERIAL_REPLACE);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-  const service = React.useMemo(() => new AssetService(catalog), [catalog]);
+  const service = React.useMemo(() => new AssetService(catalog, mdmAccess), [catalog, mdmAccess]);
   const editor = React.useMemo(() => ({ list: () => catalog.listAssets(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
   const vm = useCatalogEditorVM(editor);
 
@@ -181,7 +183,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     listVM.contextProjectCode ||
     (contextFilter.projectId ? `#${contextFilter.projectId}` : "")
   }`;
-  const rmaVM = useRmaReplacement(catalog, vm, addToast);
+  const rmaVM = useRmaReplacement(catalog, vm, addToast, (draft, id) => service.replaceSerial(draft, id));
 
   const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
   const uniqueTechGroups = Array.from(new Set(dynamicTechGroups.concat(vm.records.map(a => a.techGroup).filter(Boolean) as string[])));
@@ -235,7 +237,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         const startDate = row.warrantyStartAt ? new Date(row.warrantyStartAt) : undefined;
         const endDate = row.warrantyEndAt ? new Date(row.warrantyEndAt) : undefined;
 
-        const saved = await vm.save({
+        const saved = await service.import({
           assetCode: row.assetCode || row.serialNumber || `AST-${Date.now()}`,
           assetName: row.assetName || row.deviceType || row.serialNumber || "",
           serialNumber: row.serialNumber || "",
@@ -325,7 +327,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           STATUS_LABELS={STATUS_LABELS}
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
           actionButtons={
-            hasManageRole ? (
+            hasManageRole || canImport ? (
               <>
                 <style>{`
                   .excel-import-btn {
@@ -340,19 +342,19 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                     border-color: #15803d !important;
                   }
                 `}</style>
-                <ActionButton
+                {canImport && <ActionButton
                   variant="ghost"
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
                   onClick={() => formVM.setIsImportModalOpen(true)}
-                />
-                <ActionButton
+                />}
+                {hasManageRole && <ActionButton
                   variant="full"
                   iconName="Add"
                   label="Thêm thiết bị mới"
                   onClick={formVM.openAddModal}
-                />
+                />}
               </>
             ) : undefined
           }
@@ -364,6 +366,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           projectNameMap={listVM.projectNameMap}
           dynamicVendorOptions={dynamicVendorOptions}
           hasManageRole={hasManageRole}
+          canReplaceSerial={canReplaceSerial}
           onEdit={handleEdit}
           onRma={rmaVM.openRmaModal}
           getProjectHref={

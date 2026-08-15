@@ -1,10 +1,30 @@
 import { ASSET_STATUSES, type IAsset } from "../models/IAsset";
 import type { IAssetDraft, ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import type { IMdmActionAuthorizer } from "./MdmAccessService";
 
 export default class AssetService {
-  public constructor(private readonly catalog: ISupportCatalogManagement) {}
+  public constructor(
+    private readonly catalog: ISupportCatalogManagement,
+    private readonly authorizer: IMdmActionAuthorizer,
+  ) {}
 
   public async save(draft: IAssetDraft, id?: number): Promise<IAsset> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
+    return this.saveValidated(draft, id);
+  }
+
+  public async import(draft: IAssetDraft): Promise<IAsset> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+    return this.saveValidated(draft);
+  }
+
+  public async replaceSerial(draft: IAssetDraft, id: number): Promise<IAsset> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_SERIAL_REPLACE);
+    return this.saveValidated(draft, id);
+  }
+
+  private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
     const asset = this.normalize(draft);
     const projects = await this.catalog.listProjects();
     if (!projects.some((project) => project.id === asset.supportProjectId)) {

@@ -210,7 +210,12 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     return employeeVM.employees.map((emp) => ({
       name: emp.displayName || emp.employeeId,
       key: emp.email || emp.upn || emp.employeeId,
-      title: emp.departmentName ? `Đơn vị: ${emp.departmentName}` : emp.region ? `Khu vực: ${emp.region}` : 'Nhân sự TSS',
+      title: emp.jobTitle && !emp.jobTitle.startsWith('TK')
+        ? emp.jobTitle
+        : emp.region
+        ? `Khu vực: ${emp.region}`
+        : '',
+      imageUrl: (emp.email || emp.upn) ? `/_layouts/15/userphoto.aspx?size=M&accountname=${encodeURIComponent(emp.email || emp.upn)}` : undefined,
     }));
   }, [employeeVM.employees]);
 
@@ -314,8 +319,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     
     if (selectedTab === "rbac" && access.canManageRoles) {
       void reloadTeamSuggestions();
+      if (!employeeVM.employees || employeeVM.employees.length === 0) {
+        void employeeVM.loadEmployees().then(() =>
+          setRefreshTrigger((previous) => previous + 1)
+        );
+      }
     }
-  }, [access, assignmentVM, selectedTab]);
+  }, [access, assignmentVM, employeeVM, selectedTab]);
 
   if (isAccessLoading) {
     return (
@@ -460,7 +470,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
               <AdmTabHeader
                 title="Quản lý & Tra cứu Phân quyền RBAC"
                 subtitle="Quản lý danh sách gán phân quyền cho User, M365 Group, Support Team và kiểm tra ma trận hiệu lực."
-                badgeText="Hệ thống RBAC v2"
+                badgeText="Hệ thống RBAC"
                 iconName="Permissions"
                 actionText="Quản lý Tập quyền"
                 actionIconName="Shield"
@@ -476,10 +486,16 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 resolvePrincipalName={resolvePrincipalName}
                 onViewScope={handleOpenDataScopePreview}
                 onEdit={(item) => {
+                  if (!employeeVM.employees || employeeVM.employees.length === 0) {
+                    void employeeVM.loadEmployees().then(() => setRefreshTrigger((prev) => prev + 1));
+                  }
                   assignmentVM.openEditDialog(item);
                   setRefreshTrigger((prev) => prev + 1);
                 }}
                 onOpenCreateDialog={() => {
+                  if (!employeeVM.employees || employeeVM.employees.length === 0) {
+                    void employeeVM.loadEmployees().then(() => setRefreshTrigger((prev) => prev + 1));
+                  }
                   assignmentVM.openCreateDialog();
                   setRefreshTrigger((prev) => prev + 1);
                 }}

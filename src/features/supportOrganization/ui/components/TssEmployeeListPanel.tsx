@@ -231,17 +231,14 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
       {
         id: 'employeeId',
         title: 'Mã NV',
-        width: '90px',
+        width: '110px',
         render: (item: ITssEmployee) => (
           <span
             style={{
-              fontFamily: 'Segoe UI, monospace',
-              fontWeight: 600,
-              fontSize: '12px',
+              fontSize: '13px',
               color: '#334155',
-              backgroundColor: '#f1f5f9',
-              padding: '2px 7px',
-              borderRadius: '4px',
+              fontFamily: 'monospace',
+              whiteSpace: 'nowrap',
             }}
           >
             {item.employeeId}
@@ -251,11 +248,14 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
       {
         id: 'employeeName',
         title: 'Họ và tên',
-        width: '180px',
+        width: '200px',
         render: (item: ITssEmployee) => (
-          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', lineHeight: '1.3' }}>
-            {item.displayName || '---'}
-          </span>
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <Icon iconName="ContactList" style={{ color: '#0078d4', fontSize: '14px', flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px', lineHeight: '1.3' }}>
+              {item.displayName || '---'}
+            </span>
+          </Stack>
         ),
       },
       {

@@ -67,6 +67,8 @@ export class ReportSharePointMapper {
         row.ResolvedAt,
         "TSS_Tickets.ResolvedAt",
       );
+      const customer = this.isRecord(row.CustomerId) ? row.CustomerId : undefined;
+      const project = this.isRecord(row.ProjectId) ? row.ProjectId : undefined;
 
       const assignee = row.PrimaryAssignee;
       const primaryAssigneeEmail =
@@ -101,11 +103,13 @@ export class ReportSharePointMapper {
           "CustomerId",
           "TSS_Tickets",
         ),
+        customerCode: customer ? this.optionalString(customer.CustomerCode) : undefined,
         projectId: this.requiredLookupId(
           row,
           "ProjectId",
           "TSS_Tickets",
         ),
+        projectCode: project ? this.optionalString(project.ProjectCode) : undefined,
         assignedTeamId: this.optionalLookupId(
           row,
           "AssignedTeamId",
@@ -117,6 +121,9 @@ export class ReportSharePointMapper {
           "TSS_Tickets.TicketType",
         ),
         severityCode: this.optionalString(severity.SeverityCode) ?? "UNKNOWN",
+        ...(this.optionalPositiveNumber(severity.Level) === undefined
+          ? {}
+          : { severityLevel: this.optionalPositiveNumber(severity.Level) }),
         primaryAssigneeId: this.optionalLookupId(
           row,
           "PrimaryAssignee",
@@ -130,19 +137,26 @@ export class ReportSharePointMapper {
   public mapTicketSla(
     row: Record<string, unknown>,
   ): IReportTicketSlaFact {
-    return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => ({
-      id: this.requiredNumber(row.Id, "TSS_TicketSLA.Id"),
-      ticketId: this.requiredLookupId(
-        row,
-        "TicketId",
-        "TSS_TicketSLA",
-      ),
-      currentStatus: this.requiredChoice(
-        row.SlaStatus,
-        SLA_STATUSES,
-        "TSS_TicketSLA.SlaStatus",
-      ),
-    }));
+    return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => {
+      const resolutionDueAt = this.optionalIsoDate(
+        row.ResolutionDueAt,
+        "TSS_TicketSLA.ResolutionDueAt",
+      );
+      return {
+        id: this.requiredNumber(row.Id, "TSS_TicketSLA.Id"),
+        ticketId: this.requiredLookupId(
+          row,
+          "TicketId",
+          "TSS_TicketSLA",
+        ),
+        currentStatus: this.requiredChoice(
+          row.SlaStatus,
+          SLA_STATUSES,
+          "TSS_TicketSLA.SlaStatus",
+        ),
+        ...(resolutionDueAt ? { resolutionDueAt } : {}),
+      };
+    });
   }
 
   public mapSlaEvent(
@@ -453,6 +467,12 @@ export class ReportSharePointMapper {
       this.failField(field, "INVALID_LOOKUP", "required");
     }
     return value;
+  }
+
+  private optionalPositiveNumber(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isInteger(value) && value > 0
+      ? value
+      : undefined;
   }
 
   private withRowIdentity<T>(

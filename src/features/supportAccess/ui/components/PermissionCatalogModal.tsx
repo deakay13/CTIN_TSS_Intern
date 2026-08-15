@@ -519,6 +519,41 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
       footer={modalFooter}
     >
       <Stack tokens={{ childrenGap: 12 }}>
+        <style>{`
+          .adm-dropdown-callout,
+          .adm-dropdown-callout *,
+          .adm-dropdown-callout [data-is-scrollable="true"],
+          .adm-dropdown-callout .ms-Dropdown-items {
+            scrollbar-width: thin !important;
+            scrollbar-color: #cbd5e1 transparent !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar,
+          .adm-dropdown-callout *::-webkit-scrollbar {
+            width: 6px !important;
+            height: 6px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-button,
+          .adm-dropdown-callout *::-webkit-scrollbar-button {
+            display: none !important;
+            height: 0 !important;
+            width: 0 !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-track,
+          .adm-dropdown-callout *::-webkit-scrollbar-track {
+            background: transparent !important;
+            border-radius: 4px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb {
+            background: #cbd5e1 !important;
+            border-radius: 4px !important;
+            transition: background 0.2s ease !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb:hover,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb:hover {
+            background: #0078d4 !important;
+          }
+        `}</style>
         {!isMobile && (
           <Text style={{ fontSize: "13px", color: "#64748b", display: "block" }}>
             Khai báo và quản lý các Tập quyền / Vai trò hệ thống và Danh mục Mã Hành động hạt nhân.
@@ -853,6 +888,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                       selectedKey={inferCategoryFromActionCode(actionCode)}
                       options={CATEGORY_OPTIONS}
                       disabled={true}
+                      calloutProps={{ className: "adm-dropdown-callout" }}
                       onRenderOption={renderCategoryOption}
                       onRenderTitle={renderCategoryTitle}
                       styles={{
@@ -896,6 +932,7 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
                     placeholder="Lọc theo Module"
                     selectedKey={actionCategoryFilter}
                     options={[{ key: "ALL", text: "Tất cả phân loại" }, ...CATEGORY_OPTIONS]}
+                    calloutProps={{ className: "adm-dropdown-callout" }}
                     onChange={(_, opt) => opt && setActionCategoryFilter(opt.key as string)}
                     onRenderOption={renderCategoryOption}
                     onRenderTitle={renderCategoryTitle}

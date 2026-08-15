@@ -112,6 +112,17 @@ export const useReportDrilldownVM = ({
     const context = contextRef.current;
     const contextRevision = contextRevisionRef.current;
     const generation = ++generationRef.current;
+    const startTime = typeof performance !== "undefined" ? performance.now() : Date.now();
+
+    // eslint-disable-next-line no-console
+    console.info("[TSS_USE_REPORT_DRILLDOWN_VM_LOAD_START]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      population,
+      token,
+      pageSize: context.pageSize,
+      queryDateRange: context.query.dateRange,
+    }, null, 2));
+
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -129,11 +140,46 @@ export const useReportDrilldownVM = ({
         signal: controller.signal,
       });
       if (generation !== generationRef.current || contextRevision !== contextRevisionRef.current || controller.signal.aborted) return;
+      const durationMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime);
+
+      // eslint-disable-next-line no-console
+      console.info("[TSS_USE_REPORT_DRILLDOWN_VM_LOAD_SUCCESS]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        durationMs,
+        population,
+        returnedRowsCount: page.rows.length,
+        totalItems: page.totalItems,
+        hasNextLink: Boolean(page.nextLink),
+        dataQualityStatus: page.dataQuality?.status,
+        firstTicketSample: page.rows[0] ? {
+          ticketId: page.rows[0].ticketId,
+          ticketCode: page.rows[0].ticketCode,
+          customerCode: page.rows[0].customerCode,
+          projectCode: page.rows[0].projectCode,
+          status: page.rows[0].status,
+          slaStatus: page.rows[0].slaStatus,
+        } : null,
+      }, null, 2));
+
       publishState(page.rows.length === 0
         ? { kind: "empty", population }
         : { kind: "ready", population, page });
     } catch (error) {
       if (generation !== generationRef.current || controller.signal.aborted || isAbort(error)) return;
+      const durationMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime);
+
+      // eslint-disable-next-line no-console
+      console.error("[TSS_USE_REPORT_DRILLDOWN_VM_LOAD_ERROR]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        durationMs,
+        population,
+        error: error instanceof Error ? {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        } : String(error),
+      }, null, 2));
+
       publishState({ kind: "error", population, message: safeMessage(error) });
     } finally {
       if (controllerRef.current === controller) controllerRef.current = undefined;

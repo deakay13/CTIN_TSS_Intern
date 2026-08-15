@@ -198,6 +198,41 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
       modalProps={{ isBlocking: true }}
     >
       <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: '8px' }}>
+        <style>{`
+          .adm-dropdown-callout,
+          .adm-dropdown-callout *,
+          .adm-dropdown-callout [data-is-scrollable="true"],
+          .adm-dropdown-callout .ms-Dropdown-items {
+            scrollbar-width: thin !important;
+            scrollbar-color: #cbd5e1 transparent !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar,
+          .adm-dropdown-callout *::-webkit-scrollbar {
+            width: 6px !important;
+            height: 6px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-button,
+          .adm-dropdown-callout *::-webkit-scrollbar-button {
+            display: none !important;
+            height: 0 !important;
+            width: 0 !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-track,
+          .adm-dropdown-callout *::-webkit-scrollbar-track {
+            background: transparent !important;
+            border-radius: 4px !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb {
+            background: #cbd5e1 !important;
+            border-radius: 4px !important;
+            transition: background 0.2s ease !important;
+          }
+          .adm-dropdown-callout::-webkit-scrollbar-thumb:hover,
+          .adm-dropdown-callout *::-webkit-scrollbar-thumb:hover {
+            background: #0078d4 !important;
+          }
+        `}</style>
         {errorMsg && <MessageBar messageBarType={MessageBarType.error}>{errorMsg}</MessageBar>}
 
         <Dropdown
@@ -206,6 +241,7 @@ export const DataScopeFormDialog: React.FC<IDataScopeFormDialogProps> = ({
           required
           selectedKey={scopeType}
           options={SCOPE_TYPE_OPTIONS}
+          calloutProps={{ className: "adm-dropdown-callout" }}
           styles={FORM_DROPDOWN_STYLES}
           onChange={(_, opt) => {
             if (!opt) return;

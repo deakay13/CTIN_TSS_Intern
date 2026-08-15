@@ -6,7 +6,7 @@ import type { IReportSavedView } from "../../../../src/features/reporting/domain
 import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
 import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
 
-import { CustomTextField } from "../../../../src/core";
+import { CustomTextField, EditButton, ViewButton } from "../../../../src/core";
 
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
@@ -43,6 +43,8 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   open: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   cancelEdit: jest.fn(),
+  viewSummary: null,
+  closeViewSummary: jest.fn(),
   ...overrides,
 });
 
@@ -51,22 +53,23 @@ const renderPanel = (vm = createVM(), viewportWidth?: number): ReactTestRenderer
 );
 
 describe("ReportSavedViewsPanel", () => {
-  it("shows Create, owner-only Edit, permission-gated Share, and Open", () => {
+  it("shows Create, owner-only Edit, and Open actions", () => {
     const renderer = renderPanel();
-    const buttons = renderer.root.findAllByType(DefaultButton).concat(renderer.root.findAllByType(PrimaryButton));
-    const texts = buttons.map((button) => button.props.text);
+    const primaryButtons = renderer.root.findAllByType(PrimaryButton);
+    const viewButtons = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Mở bộ lọc");
+    const editButtons = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Sửa bộ lọc");
 
-    expect(texts).toEqual(expect.arrayContaining(["Tạo bộ lọc", "Sửa", "Chia sẻ", "Mở"]));
-    expect(texts.filter((text) => text === "Sửa")).toHaveLength(1);
+    expect(primaryButtons.some((btn) => btn.props.text === "Tạo bộ lọc")).toBe(true);
+    expect(viewButtons).toHaveLength(2);
+    expect(editButtons).toHaveLength(1);
   });
 
   it("hides sharing controls when the current access cannot share", () => {
-    const renderer = renderPanel(createVM({ canShare: false }));
-    const texts = renderer.root.findAllByType(DefaultButton)
-      .concat(renderer.root.findAllByType(PrimaryButton))
-      .map((button) => button.props.text);
+    const renderer = renderPanel(createVM({ canShare: false, isFormOpen: true }));
+    const dropdowns = renderer.root.findAllByType(Dropdown);
+    const sharingDropdown = dropdowns.find((d) => d.props.label === "Phạm vi chia sẻ");
 
-    expect(texts).not.toContain("Chia sẻ");
+    expect(sharingDropdown).toBeUndefined();
   });
 
   it("submits the native required form once without a button click handler", () => {

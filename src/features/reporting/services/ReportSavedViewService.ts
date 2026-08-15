@@ -101,6 +101,21 @@ export class ReportSavedViewService {
     }
   }
 
+  public async delete(
+    access: IReportSavedViewAccess,
+    view: IReportSavedView,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    try {
+      await this.assertAllowed?.("report.saved_view.manage");
+      this.policy.assertCanDelete(view, access.principalEmail);
+      this.throwIfAborted(signal);
+      await this.repository.delete(view.id, view.etag, access.principalEmail, signal);
+    } catch (error) {
+      this.rethrowSafe(error, "SAVED_VIEW_WRITE_FAILED");
+    }
+  }
+
   public restore(view: IReportSavedView, options: IReportFilterOptionSnapshot): IReportQuery {
     try {
       if (this.canManage && !this.canManage()) throw new Error("FORBIDDEN");

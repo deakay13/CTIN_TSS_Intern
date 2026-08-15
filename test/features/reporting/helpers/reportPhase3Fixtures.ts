@@ -1,3 +1,4 @@
+import { createNotEvaluatedReportDataQuality } from "../../../../src/features/reporting/domain/models/ReportDataQuality";
 import type {
   IReportExportDataset,
   IReportExportRequest,
@@ -37,10 +38,11 @@ export const dataset: IReportExportDataset = {
     { key: "value", label: "Giá trị" },
   ],
   rows: [{ metric: "Open", value: 4 }],
+  dataQuality: createNotEvaluatedReportDataQuality(),
 };
 
 export const request: IReportExportRequest = {
   reportType: "Dashboard",
   query,
-  format: "csv",
+  format: "xlsx",
 };

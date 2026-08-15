@@ -1,10 +1,25 @@
 import type { ISupportCatalogManagement, ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
 import type { ISupportCategory } from "../models/ISupportCategory";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import type { IMdmActionAuthorizer } from "./MdmAccessService";
 
 export default class SupportCategoryManagementService {
-  public constructor(private readonly catalog: ISupportCatalogManagement) {}
+  public constructor(
+    private readonly catalog: ISupportCatalogManagement,
+    private readonly authorizer: IMdmActionAuthorizer,
+  ) {}
 
   public async save(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+    return this.saveValidated(draft, id);
+  }
+
+  public async import(draft: ISupportCategoryDraft): Promise<ISupportCategory> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+    return this.saveValidated(draft);
+  }
+
+  private async saveValidated(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
     const email = draft.email ? draft.email.trim() : undefined;

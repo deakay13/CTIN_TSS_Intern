@@ -31,10 +31,15 @@ it("ignores the stale SLA Timeline generation and accepts the newer empty result
     return new Promise<{ rows: readonly IReportSlaTimelineMetrics[]; dataQuality: ReturnType<typeof completeDataQuality> }>((resolve) => { if (calls === 1) resolveFirst = resolve; else resolveSecond = resolve; });
   }) };
   const hook = await renderHook(useReportSlaTimelineVM, { service, query, options });
+  expect(service.load).not.toHaveBeenCalled();
+  expect(hook.getResult().state).toEqual({ kind: "idle" });
+  await act(async () => { void hook.getResult().load(); await Promise.resolve(); });
   const changedQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
   await act(async () => { await hook.rerender({ service, query: changedQuery, options }); });
   expect(signals[0].aborted).toBe(true);
   await act(async () => { resolveFirst({ rows: [row], dataQuality: completeDataQuality(1) }); });
+  expect(hook.getResult().state.kind).toBe("idle");
+  await act(async () => { void hook.getResult().load(); await Promise.resolve(); });
   expect(hook.getResult().state.kind).toBe("loading");
   await act(async () => { resolveSecond({ rows: [], dataQuality: completeDataQuality() }); });
   expect(hook.getResult().state).toEqual({ kind: "empty" });
@@ -45,7 +50,8 @@ it("keeps SLA Timeline abort, stale, error, retry, and unmount state independent
   let signal: AbortSignal | undefined;
   const service = { load: jest.fn().mockRejectedValueOnce(new Error("tenant")).mockImplementationOnce((_q: unknown, _o: unknown, next: AbortSignal) => { signal = next; return new Promise(() => undefined); }) };
   const hook = await renderHook(useReportSlaTimelineVM, { service, query, options });
-  await act(async () => { await Promise.resolve(); });
+  expect(service.load).not.toHaveBeenCalled();
+  await act(async () => { void hook.getResult().load(); await Promise.resolve(); });
   expect(hook.getResult().state).toMatchObject({ kind: "error", message: "REPORT_SLA_TIMELINE_QUERY_FAILED" });
   await act(async () => { void hook.getResult().retry(); await Promise.resolve(); });
   hook.unmount();
