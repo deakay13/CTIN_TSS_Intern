@@ -22,5 +22,12 @@
 .responseFields > div { background: #f8fafc; border: 1px solid #e1dfdd; border-radius: 8px; min-width: 0; padding: 12px; }
 .responseFields dt { color: #616161; font-size: 12px; font-weight: 600; }
 .responseFields dd { color: #242424; margin: 4px 0 0; overflow-wrap: anywhere; }
+.worklogActions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; min-width: 0; }
+.worklogActions input[type="file"] { max-width: 100%; }
+.worklogNotice, .worklogError { flex-basis: 100%; margin: 0; padding: 8px 10px; }
+.worklogNotice { background: #fff8e1; border-left: 3px solid #c19c00; color: #605e5c; }
+.worklogError { background: #fde7e9; border-left: 3px solid #d13438; color: #a4262c; }
+@media (min-width: 769px) and (max-width: 1024px) { .section { padding: 18px; } .worklogActions { align-items: flex-start; } }
 @media (max-width: 768px) { .section { padding: 16px; } .section header { gap: 8px; } }
+@media (max-width: 768px) { .worklogActions { align-items: stretch; flex-direction: column; } .worklogActions input[type="file"] { width: 100%; } }
 @media (max-width: 768px) { .responseError { align-items: stretch; flex-direction: column; } .responseFields { grid-template-columns: 1fr; } }

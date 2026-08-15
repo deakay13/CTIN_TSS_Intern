@@ -7,6 +7,9 @@ import styles from "./TicketDetailSummary.module.scss";
 export interface ITicketDetailSummaryProps { ticket: ITicket; }
 
 const getSlaDetail = (ticket: ITicket): string => {
+  if (ticket.slaRelationState === "Missing") return "Chưa khởi tạo SLA";
+  if (ticket.slaRelationState === "Invalid") return "Lỗi liên kết SLA";
+  if (ticket.slaRelationState === "Unavailable") return "Không thể kiểm tra SLA";
   const dueAt = ticket.sla?.clocks.resolution?.dueAt;
   if (dueAt) return `Hết hạn ${dueAt.toLocaleString("vi-VN")}`;
   return ticket.slaSnapshot?.policyCode || ticket.sla?.policy.code || "Chưa áp dụng";
@@ -135,6 +138,7 @@ interface ISlaMilestoneRow {
 }
 
 const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
+  if (ticket.slaRelationState && ticket.slaRelationState !== "Linked") return null;
   const snapshot = ticket.slaSnapshot;
   if (!snapshot) return null;
   const rows: readonly ISlaMilestoneRow[] = [

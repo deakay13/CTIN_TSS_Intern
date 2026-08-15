@@ -19,6 +19,10 @@ export interface IReportWorkloadTicketSla {
 export interface IReportWorklogDuration {
   readonly ticketId: number;
   readonly durationMinutes?: number;
+  readonly id?: number;
+  readonly activityType?: "Worklog" | "WorklogCorrection";
+  readonly occurredAt?: string;
+  readonly correctionOfActivityId?: number;
 }
 
 export interface IReportWorkloadInput {
@@ -77,7 +81,7 @@ export class ReportWorkloadPolicy {
     });
 
     const worklogsByTicketId = new Map<number, IReportWorklogDuration[]>();
-    input.worklogs.forEach((worklog) => {
+    this.selectEffectiveWorklogs(input.worklogs).forEach((worklog) => {
       if (!ticketsById.has(worklog.ticketId)) return;
       const values = worklogsByTicketId.get(worklog.ticketId) ?? [];
       values.push(worklog);
@@ -101,6 +105,64 @@ export class ReportWorkloadPolicy {
       .sort((left, right) => left.groupKind === right.groupKind
         ? left.groupKey.localeCompare(right.groupKey)
         : left.groupKind === "SupportTeam" ? -1 : 1);
+  }
+
+  /**
+   * A correction is an immutable activity that supersedes its source activity.
+   * Keep one effective row per correction chain; when several corrections exist,
+   * the newest OccurredAt wins and Id is the deterministic tie-breaker.
+   */
+  private selectEffectiveWorklogs(worklogs: readonly IReportWorklogDuration[]): readonly IReportWorklogDuration[] {
+    const byTicket = new Map<number, IReportWorklogDuration[]>();
+    worklogs.forEach((worklog) => {
+      const rows = byTicket.get(worklog.ticketId) ?? [];
+      rows.push(worklog);
+      byTicket.set(worklog.ticketId, rows);
+    });
+
+    const effective: IReportWorklogDuration[] = [];
+    byTicket.forEach((rows) => {
+      const children = new Map<number, IReportWorklogDuration[]>();
+      rows.forEach((row) => {
+        if (row.activityType !== "WorklogCorrection" || row.correctionOfActivityId === undefined) return;
+        const descendants = children.get(row.correctionOfActivityId) ?? [];
+        descendants.push(row);
+        children.set(row.correctionOfActivityId, descendants);
+      });
+      const consumed = new Set<number>();
+      const consumeTree = (row: IReportWorklogDuration): void => {
+        if (row.id === undefined || consumed.has(row.id)) return;
+        consumed.add(row.id);
+        (children.get(row.id) ?? []).forEach(consumeTree);
+      };
+
+      rows.filter((row) => row.activityType !== "WorklogCorrection").forEach((root) => {
+        let current = root;
+        if (root.id !== undefined) consumed.add(root.id);
+        while (current.id !== undefined) {
+          const candidates = children.get(current.id) ?? [];
+          const next = candidates.slice().sort((left, right) => this.compareActivityOrder(left, right)).pop();
+          if (!next || next.id === undefined || consumed.has(next.id)) break;
+          candidates.filter((candidate) => candidate !== next).forEach(consumeTree);
+          consumed.add(next.id);
+          current = next;
+        }
+        effective.push(current);
+      });
+
+      // A malformed/orphan correction should still be visible once rather than
+      // silently dropping its duration.
+      rows.filter((row) => row.activityType === "WorklogCorrection" && (row.id === undefined || !consumed.has(row.id)))
+        .forEach((row) => effective.push(row));
+    });
+    return effective;
+  }
+
+  private compareActivityOrder(left: IReportWorklogDuration, right: IReportWorklogDuration): number {
+    const leftTime = left.occurredAt ? Date.parse(left.occurredAt) : Number.NEGATIVE_INFINITY;
+    const rightTime = right.occurredAt ? Date.parse(right.occurredAt) : Number.NEGATIVE_INFINITY;
+    if (leftTime !== rightTime) return leftTime - rightTime;
+    return (left.id ?? 0) - (right.id ?? 0);
   }
 
   private addGroup(

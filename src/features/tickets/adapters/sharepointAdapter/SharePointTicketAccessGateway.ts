@@ -93,6 +93,10 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     return this.runtimeAccessResolver.resolve(email);
   }
 
+  public async refreshRuntimeAccess(email: string): Promise<ITicketRuntimeAccess> {
+    return this.runtimeAccessResolver.refresh(email);
+  }
+
   public async canCreate(actor: ITicketActor, resource?: ITicketReadModel): Promise<boolean> {
     return this.canPerform(actor, resource, "ticket.create");
   }

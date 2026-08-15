@@ -335,6 +335,91 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketQueueAdapter", () => {
+    it("uses the operational SLA state even when the Ticket snapshot is stale", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {
+          getTeamQueue: jest.fn().mockResolvedValue({
+            items: [{ ...sampleReadModel, slaSnapshot: { state: "OnTrack", policyCode: "SLA-HIST" } }],
+            page: 1,
+            pageSize: 20,
+            hasNextPage: false,
+          }),
+        } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn(),
+          getMany: jest.fn().mockResolvedValue({
+            snapshots: new Map([[100, { state: "Breached", policyCode: "SLA-LIVE" }]]),
+            issues: new Map(),
+          }),
+        },
+      };
+
+      const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+      expect(runtime.slaReadGateway?.getMany).toHaveBeenCalledWith([100]);
+      expect(queue.items[0].slaState).toBe("Breached");
+      expect(queue.items[0].slaRelationState).toBe("Linked");
+      expect(queue.items[0].slaSnapshot?.policyCode).toBe("SLA-HIST");
+    });
+
+    it("does not expose a stale snapshot state when the operational SLA row is missing", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {
+          getTeamQueue: jest.fn().mockResolvedValue({
+            items: [{ ...sampleReadModel, slaSnapshot: { state: "AtRisk", policyCode: "SLA-HIST" } }],
+            page: 1,
+            pageSize: 20,
+            hasNextPage: false,
+          }),
+        } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn(),
+          getMany: jest.fn().mockResolvedValue({
+            snapshots: new Map(),
+            issues: new Map([[100, { state: "Missing", message: "No SLA row" }]]),
+          }),
+        },
+      };
+
+      const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+      expect(queue.items[0].slaState).toBeUndefined();
+      expect(queue.items[0].slaRelationState).toBe("Missing");
+      expect(queue.items[0].slaRelationMessage).toBe("No SLA row");
+    });
+
+    it("isolates an invalid SLA row to the affected Ticket", async () => {
+      const second = { ...sampleReadModel, id: 101, ticketCode: "TKT-2026-00101" };
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {
+          getTeamQueue: jest.fn().mockResolvedValue({ items: [sampleReadModel, second], page: 1, pageSize: 20, hasNextPage: false }),
+        } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn(),
+          getMany: jest.fn().mockResolvedValue({
+            snapshots: new Map([[101, { state: "OnTrack" }]]),
+            issues: new Map([[100, { state: "Invalid", message: "Definition missing" }]]),
+          }),
+        },
+      };
+
+      const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
+
+      expect(queue.items).toHaveLength(2);
+      expect(queue.items[0].slaRelationState).toBe("Invalid");
+      expect(queue.items[1].slaRelationState).toBe("Linked");
+      expect(queue.items[1].slaState).toBe("OnTrack");
+    });
+
     it("passes query parameters to queryService getTeamQueue or getMyTickets", async () => {
       let passedInput: ITicketQueryInput | undefined;
       let passedTeamId: number | undefined;
@@ -407,6 +492,7 @@ describe("TicketUiAdapters", () => {
 
         expect(queue.items).toHaveLength(1);
         expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+        expect(queue.items[0].slaRelationState).toBe("Invalid");
         expect(errorSpy).toHaveBeenCalledWith(
           "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
         );
@@ -434,7 +520,9 @@ describe("TicketUiAdapters", () => {
         const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
 
         expect(queue.items).toHaveLength(1);
-        expect(queue.items[0].slaConfigurationError).toBe("Invalid SLA lookup query");
+        expect(queue.items[0].slaConfigurationError).toBeUndefined();
+        expect(queue.items[0].slaRelationState).toBe("Unavailable");
+        expect(queue.items[0].slaRelationMessage).toBe("Invalid SLA lookup query");
       } finally {
         errorSpy.mockRestore();
       }
@@ -442,6 +530,29 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketDetailAdapter Activity Query", () => {
+    it("uses the same operational SLA precedence as the queue", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {
+          getDetail: jest.fn().mockResolvedValue({
+            ...sampleReadModel,
+            slaSnapshot: { state: "OnTrack", policyCode: "SLA-HIST" },
+          }),
+        } as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        slaReadGateway: {
+          get: jest.fn().mockResolvedValue({ state: "Breached", policyCode: "SLA-LIVE" }),
+        },
+      };
+
+      const ticket = await new TicketDetailAdapter(runtime).loadTicket(100);
+
+      expect(ticket?.slaRelationState).toBe("Linked");
+      expect(ticket?.slaSnapshot?.state).toBe("Breached");
+      expect(ticket?.slaSnapshot?.policyCode).toBe("SLA-HIST");
+    });
+
     it("loads activity records from ITicketActivityQuery and maps to ITicketEvent", async () => {
       const mockActivityQuery = {
         list: jest.fn().mockResolvedValue([

@@ -3,3 +3,4 @@ export { SharePointTicketMasterDataGateway } from "./SharePointTicketMasterDataG
 export { SharePointTicketNotificationGateway } from "./SharePointTicketNotificationGateway";
 export { SharePointTicketSlaGateway } from "./SharePointTicketSlaGateway";
 export { SharePointTicketAttachmentGateway } from "./SharePointTicketAttachmentGateway";
+export { SharePointTicketActivityAttachmentGateway } from "./SharePointTicketActivityAttachmentGateway";

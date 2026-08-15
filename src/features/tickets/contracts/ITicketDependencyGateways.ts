@@ -1,4 +1,10 @@
-import type { ITicketActor, ITicketReadModel, TicketPriority } from "./ITicketContracts";
+import type {
+  ITicketActor,
+  ITicketReadModel,
+  IWorklogLink,
+  TicketActivityPersistenceState,
+  TicketPriority,
+} from "./ITicketContracts";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess, TicketPermissionActionCode } from "./TicketAuthorization";
 import type { ISharePointAttachment } from "@core/models";
 
@@ -40,17 +46,31 @@ export interface ITicketParticipantGateway {
   deactivate(participantId: number): Promise<void>;
 }
 
+export interface ITicketActivityRecord {
+  readonly id?: number;
+  readonly type: string;
+  readonly actorId: string;
+  readonly occurredAt: Date;
+  readonly content?: string;
+  readonly durationMinutes?: number;
+  readonly previousValueJson?: string;
+  readonly newValueJson?: string;
+  readonly links?: readonly IWorklogLink[];
+  readonly persistenceState?: TicketActivityPersistenceState;
+  readonly correctionOfActivityId?: number;
+  readonly correctionReason?: string;
+  readonly version?: string;
+}
+
+export interface ITicketActivityPage {
+  readonly items: readonly ITicketActivityRecord[];
+  readonly continuationToken?: string;
+}
+
 export interface ITicketActivityQuery {
-  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly {
-    id?: number;
-    type: string;
-    actorId: string;
-    occurredAt: Date;
-    content?: string;
-    durationMinutes?: number;
-    previousValueJson?: string;
-    newValueJson?: string;
-  }[]>;
+  list(ticketId: number, page?: number, pageSize?: number): Promise<readonly ITicketActivityRecord[]>;
+  listPage?(ticketId: number, pageSize?: number, continuationToken?: string): Promise<ITicketActivityPage>;
+  getById?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
 }
 
 export interface ITicketAttachmentGateway {
@@ -58,13 +78,30 @@ export interface ITicketAttachmentGateway {
   upload(ticketId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
 }
 
+export interface ITicketActivityAttachmentGateway {
+  list(activityId: number): Promise<readonly ISharePointAttachment[]>;
+  upload(activityId: number, fileName: string, fileContent: Blob | ArrayBuffer): Promise<ISharePointAttachment>;
+}
+
 export interface ITicketApprovalQuery {
   getPending(ticketId: number): Promise<{ required: boolean; approverIds: readonly string[]; requestedAt?: Date } | undefined>;
 }
 
+export type TicketSlaRelationState = "Linked" | "Missing" | "Invalid" | "Unavailable";
+
+export interface ITicketSlaReadIssue {
+  readonly state: Exclude<TicketSlaRelationState, "Linked">;
+  readonly message: string;
+}
+
+export interface ITicketSlaBatchReadResult {
+  readonly snapshots: ReadonlyMap<number, NonNullable<ITicketReadModel["slaSnapshot"]>>;
+  readonly issues: ReadonlyMap<number, ITicketSlaReadIssue>;
+}
+
 export interface ITicketSlaReadGateway {
   get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
-  getMany?(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>>;
+  getMany?(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult>;
 }
 
 export interface ITicketTechnologyOption {
@@ -154,6 +191,7 @@ export interface ITicketAccessGateway {
   ): Promise<readonly Readonly<Record<TicketPermissionActionCode, boolean>>[]>;
   canReadMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly boolean[]>;
   getRuntimeAccess?(email: string): Promise<ITicketRuntimeAccess>;
+  refreshRuntimeAccess?(email: string): Promise<ITicketRuntimeAccess>;
 }
 
 export interface ITicketRoutingGateway {
@@ -164,6 +202,7 @@ export interface ITicketRoutingGateway {
 
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
   resume(ticketId: number, occurredAt: Date): Promise<void>;

@@ -317,6 +317,7 @@ describe("SharePointReportDetailRepository", () => {
     expect(options).toMatchObject({ top: 200 });
     expect(options.select).toEqual(expect.arrayContaining(["DurationMinutes", "OccurredAt"]));
     expect(options.filter).toContain("ActivityType eq 'Worklog'");
+    expect(options.filter).toContain("ActivityType eq 'WorklogCorrection'");
     expect(options.filter).toContain(`OccurredAt ge '${query.dateRange.fromInclusive}'`);
     expect(options.filter).toContain(`OccurredAt lt '${query.dateRange.toExclusive}'`);
     expect(options.filter).not.toContain(" ne ");

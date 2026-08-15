@@ -137,6 +137,19 @@ describe("ReportWorkloadPolicy", () => {
     expect(negative[0]).toMatchObject({ worklogDuration: { kind: "unavailable" } });
   });
 
+  it("counts only the newest duration in an immutable Worklog correction chain", () => {
+    const rows = new ReportWorkloadPolicy().calculate(input({
+      tickets: [ticket()],
+      worklogs: [
+        { ticketId: 1, id: 10, activityType: "Worklog", occurredAt: "2026-07-10T10:00:00.000Z", durationMinutes: 60 },
+        { ticketId: 1, id: 11, activityType: "WorklogCorrection", correctionOfActivityId: 10, occurredAt: "2026-07-11T10:00:00.000Z", durationMinutes: 40 },
+        { ticketId: 1, id: 12, activityType: "WorklogCorrection", correctionOfActivityId: 11, occurredAt: "2026-07-12T10:00:00.000Z", durationMinutes: 30 },
+      ],
+    }));
+
+    expect(rows[0]).toMatchObject({ worklogDuration: { kind: "minutes", value: 30 } });
+  });
+
   it("counts each Ticket once per stable team and normalized engineer group", () => {
     const rows = new ReportWorkloadPolicy().calculate(input({
       tickets: [

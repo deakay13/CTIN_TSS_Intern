@@ -1,15 +1,18 @@
 
 require("./TicketTimeline.module.css");
 const styles = {
-  section: 'section_f9fa790f',
-  eyebrow: 'eyebrow_f9fa790f',
-  timeline: 'timeline_f9fa790f',
-  dot: 'dot_f9fa790f',
-  empty: 'empty_f9fa790f',
-  responseError: 'responseError_f9fa790f',
-  responseSnapshot: 'responseSnapshot_f9fa790f',
-  responseMeta: 'responseMeta_f9fa790f',
-  responseFields: 'responseFields_f9fa790f'
+  section: 'section_3dc41a73',
+  eyebrow: 'eyebrow_3dc41a73',
+  timeline: 'timeline_3dc41a73',
+  dot: 'dot_3dc41a73',
+  empty: 'empty_3dc41a73',
+  responseError: 'responseError_3dc41a73',
+  responseSnapshot: 'responseSnapshot_3dc41a73',
+  responseMeta: 'responseMeta_3dc41a73',
+  responseFields: 'responseFields_3dc41a73',
+  worklogActions: 'worklogActions_3dc41a73',
+  worklogNotice: 'worklogNotice_3dc41a73',
+  worklogError: 'worklogError_3dc41a73'
 };
 
 export default styles;

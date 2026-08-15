@@ -49,7 +49,21 @@ export class MockTicketParticipantGateway implements ITicketParticipantGateway {
 }
 
 export class MockTicketActivityQuery implements ITicketActivityQuery {
-  public readonly items: Array<{ id?: number; ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string }> = [];
+  public readonly items: Array<{
+    id?: number;
+    ticketId: number;
+    type: string;
+    actorId: string;
+    occurredAt: Date;
+    content?: string;
+    durationMinutes?: number;
+    previousValueJson?: string;
+    newValueJson?: string;
+    links?: readonly import("../../contracts/ITicketContracts").IWorklogLink[];
+    persistenceState?: import("../../contracts/ITicketContracts").TicketActivityPersistenceState;
+    correctionOfActivityId?: number;
+    correctionReason?: string;
+  }> = [];
   public async list(ticketId: number) { return this.items.filter((item) => item.ticketId === ticketId); }
 }
 
@@ -59,6 +73,12 @@ export class MockTicketApprovalQuery implements ITicketApprovalQuery {
 
 export class MockTicketSlaReadGateway implements ITicketSlaReadGateway {
   public async get(_ticketId: number) { return { state: "OnTrack" as const }; }
+  public async getMany(ticketIds: readonly number[]) {
+    return {
+      snapshots: new Map(ticketIds.map((ticketId) => [ticketId, { state: "OnTrack" as const }])),
+      issues: new Map(),
+    };
+  }
 }
 
 export class MockTicketNotificationReadModel implements ITicketNotificationReadModel {
@@ -67,7 +87,22 @@ export class MockTicketNotificationReadModel implements ITicketNotificationReadM
 }
 
 export class MockTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
-  public async get(actor: ITicketActor, ticket: ITicketReadModel) { return { canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"), canWork: ticket.status === "InProgress", canWait: ticket.status === "InProgress", canResolve: ticket.status === "InProgress", canApprove: ticket.status === "PendingApproval", canReject: ticket.status === "PendingApproval", canClose: ticket.status === "Resolved", canReopen: ticket.status === "Closed", canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled", canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled" }; }
+  public async get(actor: ITicketActor, ticket: ITicketReadModel) {
+    return {
+      canAssign: actor.roles.includes("Agent") || actor.roles.includes("TeamLead"),
+      canWork: ticket.status === "InProgress",
+      canWait: ticket.status === "InProgress",
+      canResolve: ticket.status === "InProgress",
+      canWorklog: ticket.status === "InProgress",
+      canApprove: ticket.status === "PendingApproval",
+      canReject: ticket.status === "PendingApproval",
+      canClose: ticket.status === "Resolved",
+      canReopen: ticket.status === "Closed",
+      canCancel: ticket.status !== "Closed" && ticket.status !== "Cancelled",
+      canEscalate: ticket.status !== "Closed" && ticket.status !== "Cancelled",
+      canCorrectWorklog: actor.roles.includes("TeamLead"),
+    };
+  }
 }
 
 export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
@@ -160,6 +195,10 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
     this.calls.push(`start:${ticket.id}`);
     this.states.set(ticket.id, "OnTrack");
     return this.validateConfiguration(ticket);
+  }
+
+  public async get(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]> {
+    return this.states.has(ticketId) ? { state: "OnTrack" } : undefined;
   }
 
   public async signalMilestone(ticketId: number, milestone: string): Promise<void> {

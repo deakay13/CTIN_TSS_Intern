@@ -10,7 +10,7 @@ import {
   MockTicketSlaGateway,
   MockTicketClosureFormGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
-import type { ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import type { ITicketActivityAttachmentGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 const actor = { userId: "user-1", email: "user1@example.com", roles: ["Agent"] };
 
@@ -280,6 +280,24 @@ describe("TicketCommandService", () => {
     expect(result.warning).toContain("SLA");
     expect(tickets).toHaveLength(1);
     expect(tickets[0].status).toBe("New");
+    expect(result.warning).toContain("chưa khởi tạo SLA");
+  });
+
+  it("re-reads the SLA once after start fails and keeps the warning because START event is uncertain", async () => {
+    const { service, sla } = createService();
+    sla.start = async (ticket) => {
+      sla.states.set(ticket.id, "OnTrack");
+      throw new Error("SLA event write failed.");
+    };
+    const getSpy = jest.spyOn(sla, "get");
+
+    const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-event-uncertain", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.value?.slaSnapshot?.state).toBe("OnTrack");
+    expect(result.warning).toContain("event START chưa được xác nhận");
+    expect(getSpy).toHaveBeenCalledTimes(1);
   });
 
   it("shares one in-flight create for concurrent requests with the same idempotency key", async () => {
@@ -381,6 +399,124 @@ describe("TicketCommandService", () => {
     expect(closed).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
     expect((await store.getById(inProgress.id))?.status).toBe("Closed");
     expect(store.activities.some((item) => item.type === "Close")).toBe(true);
+  });
+
+  it("persists Worklog links and uploads files against the Activity item", async () => {
+    const store = new MockTicketStore();
+    const activityAttachments: ITicketActivityAttachmentGateway = {
+      list: jest.fn().mockResolvedValue([]),
+      upload: jest.fn().mockResolvedValue({ fileName: "evidence.pdf", serverRelativeUrl: "/evidence.pdf", absoluteUrl: "https://tenant/evidence.pdf" }),
+    };
+    const sla = new MockTicketSlaGateway();
+    const service = new TicketCommandService(
+      store,
+      new MockTicketAccessGateway(),
+      new MockTicketMasterDataGateway(),
+      sla,
+      new MockTicketNotificationGateway(),
+      new MockTicketRoutingGateway(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      activityAttachments,
+    );
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const result = await service.recordWorklog({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "worklog-1",
+      idempotencyKey: "worklog-key-1",
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      content: "Collected logs",
+      durationMinutes: 30,
+      links: [{ url: "https://example.test/runbook", label: "Runbook" }],
+      attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1, contentType: "application/pdf" }],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.code).toBeUndefined();
+    expect(store.activities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "Worklog", durationMinutes: 30, linksJson: JSON.stringify([{ url: "https://example.test/runbook", label: "Runbook" }]), persistenceState: "Completed" }),
+    ]));
+    expect(activityAttachments.upload).toHaveBeenCalledWith(expect.any(Number), "evidence.pdf", expect.any(ArrayBuffer));
+  });
+
+  it("keeps the Worklog and returns a warning when an attachment is invalid", async () => {
+    const { service, store } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-invalid-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const result = await service.recordWorklog({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "worklog-invalid",
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      content: "Saved without file",
+      durationMinutes: 10,
+      attachments: [{ name: "malware.exe", file: new ArrayBuffer(1), size: 1 }],
+    });
+    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
+    expect(result.warning).toContain("không hợp lệ");
+    expect(store.activities).toEqual(expect.arrayContaining([expect.objectContaining({ type: "Worklog", content: "Saved without file" })]));
+  });
+
+  it("keeps the Worklog and warns when a link is not http(s)", async () => {
+    const { service, store } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-invalid-link-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const result = await service.recordWorklog({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "worklog-invalid-link",
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      content: "Saved without invalid link",
+      durationMinutes: 10,
+      links: [{ url: "javascript:alert(1)", label: "unsafe" }],
+    });
+    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
+    expect(store.activities).toEqual(expect.arrayContaining([expect.objectContaining({ type: "Worklog", linksJson: "[]" })]));
+  });
+
+  it("creates an immutable correction and rejects correction without permission", async () => {
+    const { service, store, access } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "worklog-correction-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const worklog = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "worklog-original", ticketId: created.value!.id, expectedVersion: created.value!.version, content: "Original", durationMinutes: 60 });
+    const source = store.activities.find((item) => item.type === "Worklog");
+    expect(source).toBeDefined();
+
+    const deniedAccess = jest.spyOn(access, "canPerform").mockImplementation(async (_actor, _ticket, action) => action !== "ticket.worklog.correct");
+    const denied = await service.correctWorklog({ actor, occurredAt: new Date(), correlationId: "correction-denied", ticketId: created.value!.id, sourceActivityId: source!.id, content: "Corrected", durationMinutes: 30, correctionReason: "Typo", });
+    expect(denied.code).toBe("Forbidden");
+    deniedAccess.mockRestore();
+
+    const corrected = await service.correctWorklog({ actor, occurredAt: new Date(), correlationId: "correction-allowed", ticketId: created.value!.id, sourceActivityId: source!.id, content: "Corrected", durationMinutes: 30, correctionReason: "Typo" });
+    expect(corrected.ok).toBe(true);
+    const worklogActivities = store.activities.filter((item) => item.type === "Worklog" || item.type === "WorklogCorrection");
+    expect(worklogActivities).toHaveLength(2);
+    expect(worklogActivities[0].content).toBe("Original");
+    expect(worklogActivities[1]).toEqual(expect.objectContaining({ type: "WorklogCorrection", durationMinutes: 30 }));
+    expect(JSON.parse(worklogActivities[1].newValueJson || "{}")).toEqual(expect.objectContaining({ correctionOfActivityId: source!.id, correctionReason: "Typo" }));
+    expect(worklog.ok).toBe(true);
+  });
+
+  it("retries pending Worklog attachments without creating a second Activity", async () => {
+    const store = new MockTicketStore();
+    const activityAttachments: ITicketActivityAttachmentGateway = {
+      list: jest.fn().mockResolvedValue([]),
+      upload: jest.fn().mockRejectedValueOnce(new Error("temporary upload failure")).mockResolvedValue({ fileName: "evidence.pdf", serverRelativeUrl: "/evidence.pdf", absoluteUrl: "https://tenant/evidence.pdf" }),
+    };
+    const service = new TicketCommandService(store, new MockTicketAccessGateway(), new MockTicketMasterDataGateway(), new MockTicketSlaGateway(), new MockTicketNotificationGateway(), new MockTicketRoutingGateway(), undefined, undefined, undefined, undefined, activityAttachments);
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "retry-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const first = await service.recordWorklog({ actor, occurredAt: new Date(), correlationId: "retry-worklog", ticketId: created.value!.id, expectedVersion: created.value!.version, content: "Pending file", durationMinutes: 5, idempotencyKey: "retry-worklog-key", attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1 }] });
+    expect(first.code).toBe("CompletedWithWarnings");
+    const activityId = store.activities.find((item) => item.type === "Worklog")!.id;
+    const retry = await service.retryWorklogAttachments({ actor, occurredAt: new Date(), correlationId: "retry-file", ticketId: created.value!.id, activityId, attachments: [{ name: "evidence.pdf", file: new ArrayBuffer(1), size: 1 }] });
+    expect(retry.ok).toBe(true);
+    const worklog = store.activities.find((item) => item.id === activityId);
+    expect(worklog).toBeDefined();
+    expect(store.activities.filter((item) => item.type === "Worklog")).toHaveLength(1);
+    expect(worklog!.persistenceState).toBe("Completed");
   });
 });
 

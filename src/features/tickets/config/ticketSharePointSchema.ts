@@ -67,6 +67,26 @@ export const TICKET_EVENT_FIELDS = {
   previousValueJson: "PreviousValueJson",
   newValueJson: "NewValueJson",
   actorEmail: "ActorEmail",
+  idempotencyKey: "IdempotencyKey",
+  linksJson: "LinksJson",
+  persistenceState: "PersistenceState",
+} as const;
+
+/**
+ * Deploy-time contract for the durable Worklog extension. This is intentionally
+ * metadata only: the SPFx runtime must not mutate SharePoint schema implicitly.
+ * Run the approved migration/backfill before enabling these fields in production.
+ */
+export const TICKET_ACTIVITY_SCHEMA_MIGRATION = {
+  listTitle: "TSS_TicketActivities",
+  nativeAttachments: true,
+  fields: {
+    idempotencyKey: { internalName: "IdempotencyKey", type: "Text", required: true, unique: true, indexed: true, legacyValue: "legacy:<Id>" },
+    linksJson: { internalName: "LinksJson", type: "NotePlainText", required: false, indexed: false },
+    persistenceState: { internalName: "PersistenceState", type: "Choice", choices: ["Pending", "Completed"] as const, required: true, indexed: true, legacyValue: "Completed" },
+  },
+  activityTypeChoices: ["WorklogCorrection"] as const,
+  rbacAction: "ticket.worklog.correct",
 } as const;
 
 export const TICKET_SLA_FIELDS = {

@@ -18,7 +18,7 @@ import {
   TICKET_PERMISSION_ACTION_CODES,
   hasAllTicketRegionScope,
 } from "../../contracts/TicketAuthorization";
-import { mapSharePointTicket, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
+import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 
@@ -108,7 +108,20 @@ implements IAuthorizedTicketQueryGateway {
     const filter = businessFilter ? `(${authorizationFilter}) and (${businessFilter})` : authorizationFilter;
     const rows: Array<Record<string, unknown>> = [];
     const visited = new Set<string>();
-    const countSelect = [TICKET_FIELDS.id, TICKET_FIELDS.status, TICKET_FIELDS.requesterEmail, `${TICKET_FIELDS.primaryAssignee}/EMail`];
+    const countSelect = [
+      TICKET_FIELDS.id,
+      TICKET_FIELDS.ticketNumber,
+      TICKET_FIELDS.subject,
+      TICKET_FIELDS.source,
+      TICKET_FIELDS.status,
+      TICKET_FIELDS.waitingReason,
+      TICKET_FIELDS.approvalStatus,
+      TICKET_FIELDS.customerLookupId,
+      TICKET_FIELDS.projectLookupId,
+      TICKET_FIELDS.requesterEmail,
+      `${TICKET_FIELDS.primaryAssignee}/EMail`,
+      TICKET_FIELDS.createdAt,
+    ];
     let page = await this.getItems<Record<string, unknown>>(this.listTitle(), {
       select: countSelect,
       expand: [TICKET_FIELDS.primaryAssignee],
@@ -124,14 +137,17 @@ implements IAuthorizedTicketQueryGateway {
       page = await this.getItemsByUrl<Record<string, unknown>>(page.nextLink);
       requestCount += 1;
     }
-    const riskByTicket = await this.loadRiskStates(rows.map((row) => Number(row[TICKET_FIELDS.id])));
+    const countValidation = this.validateCountRows(rows);
+    this.logDataQualityIssues("counts", countValidation.failures);
+    const validRows = countValidation.items;
+    const riskByTicket = await this.loadRiskStates(validRows.map((row) => Number(row[TICKET_FIELDS.id])));
     const effectiveRows = input.slaState
-      ? rows.filter((row) => {
+      ? validRows.filter((row) => {
           const state = riskByTicket.get(Number(row[TICKET_FIELDS.id]));
           if (input.slaState === "Risk") return state === "AtRisk" || state === "Breached";
           return state === input.slaState;
         })
-      : rows;
+      : validRows;
     const email = actor.email.trim().toLowerCase();
     const statusOf = (row: Record<string, unknown>): string => String(row[TICKET_FIELDS.status] || "");
     const result: ITicketQueueCountResult = {
@@ -175,30 +191,35 @@ implements IAuthorizedTicketQueryGateway {
     const result = input.continuationToken
       ? await this.getItemsByUrl<TicketListItem>(input.continuationToken)
       : await this.getItems<TicketListItem>(this.listTitle(), {
-        select: [...this.queueSelect()],
-        expand: [...this.queueExpand()],
-        filter,
-        orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
-        top: pageSize,
-      });
-    const items = result.items.map(mapSharePointTicket);
+          select: [...this.queueSelect()],
+          expand: [...this.queueExpand()],
+          filter,
+          orderBy: [{ field: TICKET_FIELDS.id, ascending: false }],
+          top: pageSize,
+        });
     if (input.continuationToken && result.nextLink === input.continuationToken) {
       throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
     }
+    const mapped = mapSharePointTicketsPartially(result.items);
+
+    this.logDataQualityIssues("queue", mapped.failures);
+    const hasNextPage = Boolean(result.nextLink);
     console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "queue",
       cacheHit: false,
       sharePointRequestCount: 1,
       scopeBranches: 1,
-      renderedItemCount: items.length,
+      renderedItemCount: mapped.items.length,
+      skippedInvalidItemCount: mapped.failures.length,
     }));
     return {
-      items,
+      items: mapped.items,
       page,
       pageSize,
-      hasNextPage: Boolean(result.nextLink),
+      hasNextPage,
       continuationToken: result.nextLink,
+      dataQualityIssueCount: mapped.failures.length || undefined,
     };
   }
 
@@ -318,13 +339,65 @@ implements IAuthorizedTicketQueryGateway {
         filter: clauses.map((clause) => `(${clause})`).join(" and "),
         top: batch.length,
       });
-      result.items.map(mapSharePointTicket).forEach((ticket) => byId.set(ticket.id, ticket));
+      const mapped = mapSharePointTicketsPartially(result.items);
+      this.logDataQualityIssues("sla-risk-queue", mapped.failures);
+      mapped.items.forEach((ticket) => byId.set(ticket.id, ticket));
     }
     return ticketIds.map((id) => byId.get(id)).filter((ticket): ticket is ITicketReadModel => Boolean(ticket));
   }
 
   private encodeSlaCursor(cursor: ISlaRiskCursor): string {
     return `${SLA_CURSOR_PREFIX}${encodeURIComponent(JSON.stringify(cursor))}`;
+  }
+
+  private logDataQualityIssues(projection: string, failures: readonly ITicketMappingFailure[]): void {
+    if (!failures.length) return;
+    console.warn("[TKT_DATA_QUALITY]", JSON.stringify({
+      projection,
+      invalidItemCount: failures.length,
+      issues: failures.slice(0, 20),
+      truncated: failures.length > 20,
+    }));
+  }
+
+  private validateCountRows(rows: readonly TicketListItem[]): {
+    readonly items: readonly TicketListItem[];
+    readonly failures: readonly ITicketMappingFailure[];
+  } {
+    const requiredProjection = [
+      TICKET_FIELDS.id,
+      TICKET_FIELDS.ticketNumber,
+      TICKET_FIELDS.subject,
+      TICKET_FIELDS.source,
+      TICKET_FIELDS.status,
+      TICKET_FIELDS.waitingReason,
+      TICKET_FIELDS.approvalStatus,
+      TICKET_FIELDS.customerLookupId,
+      TICKET_FIELDS.projectLookupId,
+      TICKET_FIELDS.createdAt,
+    ];
+    const valid: TicketListItem[] = [];
+    const failures: ITicketMappingFailure[] = [];
+
+    rows.forEach((row, index) => {
+      // SharePoint returns every selected key, including null values. Some
+      // isolated adapters/tests provide a deliberately smaller projection;
+      // preserve that compatibility while enforcing the real list contract.
+      if (!requiredProjection.every((field) => Object.prototype.hasOwnProperty.call(row, field))) {
+        valid.push(row);
+        return;
+      }
+      const mapped = mapSharePointTicketsPartially([row]);
+      if (mapped.failures.length) {
+        failures.push(...mapped.failures.map((failure) => ({
+          ...failure,
+          ticketIdentifier: failure.ticketIdentifier || `row ${index + 1}`,
+        })));
+      } else {
+        valid.push(row);
+      }
+    });
+    return { items: valid, failures };
   }
 
   private decodeSlaCursor(value: string): ISlaRiskCursor {

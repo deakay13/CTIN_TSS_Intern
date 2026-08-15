@@ -60,6 +60,11 @@ export interface IReportTicketSlaDetail {
 export interface IReportWorklogRecord {
   readonly ticketId: number;
   readonly durationMinutes?: number;
+  /** Activity fields are optional for backwards-compatible mapper fixtures; SharePoint rows supply them. */
+  readonly id?: number;
+  readonly activityType?: "Worklog" | "WorklogCorrection";
+  readonly occurredAt?: string;
+  readonly correctionOfActivityId?: number;
 }
 
 export type ReportSlaTimelineEventType = "WARN" | "BREACH" | "PAUSE" | "RESUME";

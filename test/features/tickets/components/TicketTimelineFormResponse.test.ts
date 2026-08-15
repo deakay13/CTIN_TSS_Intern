@@ -67,4 +67,22 @@ describe("TicketTimeline historical FRM response", () => {
     expect(output).toContain("Bằng chứng");
     expect(output).toContain("Snapshot cũ");
   });
+
+  it("only exposes Worklog correction when the capability is granted", () => {
+    const event = {
+      ticketId: 71,
+      id: 17,
+      type: "StatusChanged" as const,
+      activityType: "Worklog",
+      actor: { email: "engineer@ctin.vn", displayName: "Engineer" },
+      occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+      changes: { content: "Collected logs", durationMinutes: 30 },
+    };
+    const denied = create(React.createElement(TicketTimeline, { events: [event], canCorrectWorklog: false, onCorrectWorklog: jest.fn() }));
+    expect(JSON.stringify(denied.toJSON())).not.toContain("Correction");
+    denied.unmount();
+    const allowed = create(React.createElement(TicketTimeline, { events: [event], canCorrectWorklog: true, onCorrectWorklog: jest.fn() }));
+    expect(JSON.stringify(allowed.toJSON())).toContain("Correction");
+    allowed.unmount();
+  });
 });

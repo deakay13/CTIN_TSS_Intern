@@ -46,4 +46,14 @@ describe("FRM production dependency isolation", () => {
       expect(source).toMatch(new RegExp(`${capability}: Boolean\\([^\\n]+${capability}\\) && frmReady`));
     });
   });
+
+  it("composes SharePoint FRM with RBAC authorization rather than temporary authorization", () => {
+    const source = fs.readFileSync(
+      path.join(ROOT, "src/features/supportRuntime/modules/useSharePointFrmRuntime.ts"),
+      "utf8",
+    );
+    expect(source).toContain('import FrmRbacAuthorizationPort from "./FrmRbacAuthorizationPort"');
+    expect(source).toContain("new FrmRbacAuthorizationPort(context)");
+    expect(source).not.toContain("TemporaryFrmAuthorizationPort");
+  });
 });
