@@ -21,13 +21,16 @@ function createClosureGateway(valid = true): ITicketWorkflowFormGateway {
   return gateway;
 }
 
-function createService(closureForm: ITicketWorkflowFormGateway) {
+function createService(
+  closureForm: ITicketWorkflowFormGateway,
+  access = new MockTicketAccessGateway(),
+) {
   const store = new MockTicketStore();
   const sla = new MockTicketSlaGateway();
   const notifications = new MockTicketNotificationGateway();
   const service = new TicketCommandService(
     store,
-    new MockTicketAccessGateway(),
+    access,
     new MockTicketMasterDataGateway(),
     sla as unknown as ITicketSlaGateway,
     notifications,
@@ -35,7 +38,7 @@ function createService(closureForm: ITicketWorkflowFormGateway) {
     undefined,
     closureForm,
   );
-  return { service, store, notifications };
+  return { service, store, notifications, sla, access };
 }
 
 async function createInProgressTicket(service: TicketCommandService, store: MockTicketStore) {
@@ -59,6 +62,34 @@ async function createInProgressTicket(service: TicketCommandService, store: Mock
 }
 
 describe("TicketCommandService closure form contract", () => {
+  it("authorizes TKT before FRM and creates no side effect when TKT denies", async () => {
+    const closureForm = createClosureGateway();
+    const validate = jest.spyOn(closureForm, "validate");
+    const access = new MockTicketAccessGateway();
+    const { service, store, sla } = createService(closureForm, access);
+    const ticketId = await createInProgressTicket(service, store);
+    access.deniedUsers.add(actor.userId);
+    const update = jest.spyOn(store, "update");
+    const signalMilestone = jest.spyOn(sla, "signalMilestone");
+
+    const result = await service.resolve({
+      actor,
+      occurredAt: new Date(),
+      correlationId: "resolve-tkt-denied",
+      ticketId,
+      expectedVersion: "2",
+      resolution: "Fixed",
+      closureFormResponseId: 55,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "Forbidden" });
+    expect(access.actionCalls).toContain("ticket.resolve");
+    expect(validate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(signalMilestone).not.toHaveBeenCalled();
+    expect(await store.getById(ticketId)).toMatchObject({ status: "InProgress" });
+  });
+
   it("updates partial resolution content without changing status and records before/after activity", async () => {
     const { service, store } = createService(createClosureGateway());
     const ticketId = await createInProgressTicket(service, store);

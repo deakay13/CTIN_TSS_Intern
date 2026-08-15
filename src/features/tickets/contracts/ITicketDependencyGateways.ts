@@ -191,6 +191,7 @@ export interface ITicketAccessGateway {
   ): Promise<readonly Readonly<Record<TicketPermissionActionCode, boolean>>[]>;
   canReadMany?(actor: ITicketActor, tickets: readonly ITicketReadModel[]): Promise<readonly boolean[]>;
   getRuntimeAccess?(email: string): Promise<ITicketRuntimeAccess>;
+  refreshRuntimeAccess?(email: string): Promise<ITicketRuntimeAccess>;
 }
 
 export interface ITicketRoutingGateway {

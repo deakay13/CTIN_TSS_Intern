@@ -18,6 +18,27 @@ describe('AuthorizationPolicy & Resource Matcher', () => {
     expect(policy.isResourceAllowed({ id: 2 }, { ...emptyScope(), all: true }, 'user@ctin.vn')).toBe(true);
   });
 
+  it('denies by default when no Data Scope matches the resource', () => {
+    expect(policy.isResourceAllowed({ id: 1 }, emptyScope(), 'user@ctin.vn')).toBe(false);
+  });
+
+  it.each([
+    ['All', { ...emptyScope(), all: true }, { id: 1 }, true],
+    ['Region', { ...emptyScope(), keyedScopes: { Region: ['MB'] } }, { id: 1, regionKey: 'MN' }, false],
+    ['Team', { ...emptyScope(), keyedScopes: { Team: ['TEAM_A'] } }, { id: 1, assignedTeamKey: 'TEAM_B' }, false],
+    ['Project', { ...emptyScope(), keyedScopes: { Project: ['P01'] } }, { id: 1, projectKey: 'P02' }, false],
+    ['Customer', { ...emptyScope(), keyedScopes: { Customer: ['C01'] } }, { id: 1, customerKey: 'C02' }, false],
+    ['Own', { ...emptyScope(), dynamicScopes: ['Own'] }, { id: 1, createdByEmail: 'other@ctin.vn' }, false],
+    ['Assigned', { ...emptyScope(), dynamicScopes: ['Assigned'] }, { id: 1, primaryAssigneeEmail: 'other@ctin.vn' }, false],
+    ['Participating', { ...emptyScope(), dynamicScopes: ['Participating'] }, { id: 1, participantEmails: ['other@ctin.vn'] }, false],
+  ] as const)('evaluates %s independently and fails closed on a non-match', (_name, scope, resource, expected) => {
+    expect(policy.isResourceAllowed(
+      resource as Parameters<AuthorizationPolicy['isResourceAllowed']>[0],
+      scope as EffectiveDataScopeExpression,
+      'user@ctin.vn',
+    )).toBe(expected);
+  });
+
   it.each([
     ['Region', { regionKey: 'MB' }, { Region: ['mb'] }],
     ['Team', { assignedTeamKey: 'TEAM_A' }, { Team: ['team_a'] }],
