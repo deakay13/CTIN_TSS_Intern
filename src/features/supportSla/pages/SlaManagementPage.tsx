@@ -48,7 +48,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
     return (
       <section className={styles.workspace} aria-label="Quản trị SLA">
         <div className={styles.stateSurface}>
-          <PageState kind="loading" message="Đang tải dữ liệu SLA..." />
+          <PageState kind="loading" message="Đang kiểm tra quyền truy cập SLA..." />
         </div>
       </section>
     );

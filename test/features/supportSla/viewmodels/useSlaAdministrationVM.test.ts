@@ -155,7 +155,10 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
   });
 
   it("evaluates an idempotent notification outbox and exposes delivery state", async () => {
-    const dataSource = new MockSlaAdministrationDataSource();
+    const dataSource = new MockSlaAdministrationDataSource(
+      undefined,
+      () => new Date("2026-07-30T00:00:00.000Z"),
+    );
     const hook = await renderHook(
       (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
         useSlaAdministrationVM(props.actor, props.dataSource),

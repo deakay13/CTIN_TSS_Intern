@@ -244,8 +244,8 @@ export class SharePointReportRepository
         request.budget, "related", request.signal, quality, undefined, shouldLogTrace,
       ),
     ]);
-    void periodTickets;
-    void snapshotTickets;
+    periodTickets.forEach((ticket) => quality.observeCandidate(ticket.id));
+    snapshotTickets.forEach((ticket) => quality.observeCandidate(ticket.id));
     statusCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
     slaCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
     const tickets = await this.readTicketsByIds(quality.candidateIds(), request, quality, shouldLogTrace);

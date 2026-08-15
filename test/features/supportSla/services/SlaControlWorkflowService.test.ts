@@ -185,7 +185,7 @@ describe("SlaControlWorkflowService", () => {
     })).toThrow("không có yêu cầu tạm dừng đã được phê duyệt");
   });
 
-  it("freezes remaining time while paused and restores the pre-pause risk state after resume", () => {
+  it("freezes remaining time while paused and recalculates the risk state after resume", () => {
     const service = new SlaControlWorkflowService();
     const lifecycle = new TicketSlaLifecycleService();
     const requested = service.requestPause(aggregate(), {
@@ -212,12 +212,12 @@ describe("SlaControlWorkflowService", () => {
     );
 
     expect(pausedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "OnTrack",
+      state: "AtRisk",
       remainingMinutes: 8,
     }));
-    expect(resumed.snapshot.state).toBe("OnTrack");
+    expect(resumed.snapshot.state).toBe("AtRisk");
     expect(resumedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "OnTrack",
+      state: "AtRisk",
       remainingMinutes: 8,
     }));
     expect(responded.snapshot.actuals.responseMinutesActual).toBe(32);
