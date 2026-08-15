@@ -22,10 +22,13 @@ export interface IReportTicketFact {
   readonly closedAt?: string;
   readonly currentStatus: ReportTicketStatus;
   readonly customerId: number;
+  readonly customerCode?: string;
   readonly projectId: number;
+  readonly projectCode?: string;
   readonly assignedTeamId?: number;
   readonly ticketType: ReportTicketType;
   readonly severityCode: string;
+  readonly severityLevel?: number;
   readonly primaryAssigneeId?: number;
   readonly primaryAssigneeEmail?: string;
 }
@@ -34,6 +37,7 @@ export interface IReportTicketSlaFact {
   readonly id: number;
   readonly ticketId: number;
   readonly currentStatus: ReportSlaStatus;
+  readonly resolutionDueAt?: string;
 }
 
 export interface IReportStatusActivityFact {

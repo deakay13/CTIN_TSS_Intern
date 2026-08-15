@@ -46,31 +46,38 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [isSearching, setIsSearching] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  // Filter out any legacy dummy placeholder options like { value: "", label: "Chọn Hãng..." }
+  const sanitizedOptions = useMemo(() => {
+    return options.filter((opt) => !(opt.value === "" && opt.label.trim().toLowerCase().startsWith("chọn ")));
+  }, [options]);
+
   const selectedOption = useMemo(
-    () => options.find((option) => option.value === value && !option.disabled),
-    [options, value]
+    () => sanitizedOptions.find((option) => option.value === value && option.value !== "" && !option.disabled),
+    [sanitizedOptions, value]
   );
 
   const displayVal = useMemo(() => {
-    if (isOpen) return searchTerm;
+    if (isSearching) return searchTerm;
     return selectedOption?.label || value || "";
-  }, [isOpen, searchTerm, selectedOption, value]);
+  }, [isSearching, searchTerm, selectedOption, value]);
 
   const filteredOptions = useMemo(() => {
-    if (!searchable || !searchTerm.trim()) return options;
+    if (!searchable || !isSearching || !searchTerm.trim()) return sanitizedOptions;
     const lowerSearch = removeVietnameseTones(searchTerm.trim().toLowerCase());
 
-    return options.filter((opt) => {
+    return sanitizedOptions.filter((opt) => {
       if (opt.disabled && opt.value.startsWith("header_")) return false;
       return removeVietnameseTones(opt.label.toLowerCase()).includes(lowerSearch);
     });
-  }, [options, searchable, searchTerm]);
+  }, [sanitizedOptions, searchable, isSearching, searchTerm]);
 
   useEffect(() => {
     // Sync search term with selected value when closed
     if (!isOpen) {
+      setIsSearching(false);
       setSearchTerm(selectedOption?.label || value || "");
     }
   }, [isOpen, selectedOption, value]);
@@ -99,12 +106,14 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
     if (option.disabled) return;
     onChange(option.value);
     setSearchTerm(option.label);
+    setIsSearching(false);
     setIsOpen(false);
   };
 
   const handleToggle = () => {
     if (disabled) return;
     if (!isOpen) {
+      setIsSearching(false);
       setSearchTerm(selectedOption?.label || value || "");
     }
     setIsOpen((prev) => !prev);
@@ -113,6 +122,8 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement | HTMLInputElement>) => {
     if (event.key === "Escape") {
       setIsOpen(false);
+      setIsSearching(false);
+      setSearchTerm(selectedOption?.label || value || "");
       return;
     }
     if (!searchable && (event.key === "Enter" || event.key === " ")) {
@@ -138,21 +149,23 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
               onChange={(e) => {
                 const newTerm = e.target.value;
                 setSearchTerm(newTerm);
+                setIsSearching(true);
                 if (!isOpen) setIsOpen(true);
                 if (allowFreeForm) {
                   onChange(newTerm);
                 }
               }}
-              onFocus={() => {
-                if (!disabled && !isOpen) {
-                  setIsOpen(true);
-                  setSearchTerm(selectedOption?.label || value || "");
+              onFocus={(e) => {
+                if (!disabled) {
+                  if (!isOpen) setIsOpen(true);
+                  setIsSearching(false);
+                  e.currentTarget.select();
                 }
               }}
               onClick={() => {
                 if (!disabled && !isOpen) {
                   setIsOpen(true);
-                  setSearchTerm(selectedOption?.label || value || "");
+                  setIsSearching(false);
                 }
               }}
               disabled={disabled}
@@ -164,10 +177,10 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
               style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", cursor: "pointer" }}
               onClick={(e) => {
                 e.stopPropagation();
-                if (!isOpen) {
-                  setSearchTerm(selectedOption?.label || value || "");
+                if (!disabled) {
+                  setIsSearching(false);
+                  setIsOpen(!isOpen);
                 }
-                setIsOpen(!isOpen);
               }}
             />
           </div>
@@ -199,8 +212,11 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
             target={containerRef.current}
             onDismiss={() => {
               setIsOpen(false);
+              setIsSearching(false);
               if (allowFreeForm && searchTerm) {
                 onChange(searchTerm);
+              } else {
+                setSearchTerm(selectedOption?.label || value || "");
               }
             }}
             directionalHint={DirectionalHint.bottomLeftEdge}

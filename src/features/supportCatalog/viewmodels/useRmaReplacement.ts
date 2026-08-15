@@ -1,5 +1,6 @@
 import * as React from "react";
 import { type IAsset } from "../models/IAsset";
+import type { IAssetDraft } from "../models/ISupportCatalogManagement";
 
 export interface IRmaReplacementRecord {
   id: number;
@@ -16,7 +17,8 @@ export interface IRmaReplacementRecord {
 export const useRmaReplacement = (
   catalog: any,
   vm: any,
-  addToast: (type: any, title: string, message: string) => void
+  addToast: (type: any, title: string, message: string) => void,
+  replaceSerial: (draft: IAssetDraft, id: number) => Promise<IAsset>,
 ) => {
   const [isRmaModalOpen, setIsRmaModalOpen] = React.useState<boolean>(false);
   const [rmaTargetAsset, setRmaTargetAsset] = React.useState<IAsset | null>(null);
@@ -121,7 +123,7 @@ export const useRmaReplacement = (
     setRmaSaving(true);
     
     try {
-      const updated = await vm.save(
+      const updated = await replaceSerial(
         { ...rmaTargetAsset, serialNumber: newSerial.trim(), status: "Replaced" },
         rmaTargetAsset.id
       );

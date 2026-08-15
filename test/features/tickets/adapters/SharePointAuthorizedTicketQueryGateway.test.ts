@@ -103,12 +103,13 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
       CustomerId: { Id: 11, CustomerCode: "CTIN" }, CustomerIdId: 11,
       ProjectId: { Id: 21, ProjectCode: "PRJ" }, ProjectIdId: 21, Created: "2026-08-10T01:00:00.000Z",
     };
-    jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [row], nextLink: "next-1" } as any);
+    const getItems = jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [row], nextLink: "next-1" } as any);
     const getByUrl = jest.spyOn(gateway, "getItemsByUrl").mockResolvedValue({ items: [{ ...row, Id: 200, TicketCode: "TKT-00200" }], nextLink: undefined } as any);
 
     const first = await gateway.listReadablePage(actor, { pageSize: 1 });
     const second = await gateway.listReadablePage(actor, { pageSize: 1, continuationToken: first.continuationToken });
     expect(first.continuationToken).toBe("next-1");
+    expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({ top: 1 }));
     expect(second.items[0].id).toBe(200);
     expect(getByUrl).toHaveBeenCalledWith("next-1");
 

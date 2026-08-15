@@ -12,7 +12,7 @@ import type {
 import type ReportSavedViewService from "../services/ReportSavedViewService";
 
 export interface IReportSavedViewsServices {
-  readonly savedViews: Pick<ReportSavedViewService, "list" | "create" | "update" | "restore">;
+  readonly savedViews: Pick<ReportSavedViewService, "list" | "create" | "update" | "restore" | "delete">;
 }
 
 export interface IReportSavedViewFormDraft {
@@ -48,6 +48,7 @@ export interface IReportSavedViewsVM {
   open(view: IReportSavedView): Promise<void>;
   reload(): Promise<void>;
   cancelEdit(): void;
+  deleteView(view: IReportSavedView): Promise<void>;
   readonly viewSummary: IReportSavedView | null;
   closeViewSummary(): void;
 }
@@ -309,6 +310,31 @@ export const useReportSavedViewsVM = ({
     }
   }, []);
 
+  const deleteView = React.useCallback(async (view: IReportSavedView): Promise<void> => {
+    if (isSaving || !servicesRef.current?.savedViews?.delete) return;
+    if (mountedRef.current) {
+      setIsSaving(true);
+      setActionError(undefined);
+    }
+    try {
+      await servicesRef.current.savedViews.delete(accessRef.current, view);
+      if (!mountedRef.current) return;
+      setViews((prev) => {
+        const next = prev.filter((v) => v.id !== view.id);
+        if (next.length === 0) setState("empty");
+        return next;
+      });
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(safeErrorMessage(err, "Không thể xóa bộ lọc đã lưu. Vui lòng thử lại."));
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsSaving(false);
+      }
+    }
+  }, [isSaving]);
+
   const accessLoadKey = createAccessLoadKey(access);
   const savedViewsService = services.savedViews;
 
@@ -376,6 +402,7 @@ export const useReportSavedViewsVM = ({
     open,
     reload,
     cancelEdit,
+    deleteView,
     viewSummary,
     closeViewSummary,
   };

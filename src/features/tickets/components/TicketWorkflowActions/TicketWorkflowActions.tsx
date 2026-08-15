@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import type { ITicketResolutionContent, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketResolutionContent, ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
@@ -45,7 +45,9 @@ export interface ITicketWorkflowActionsProps {
   onReopen?(reason: string, expectedVersion?: string): Promise<void> | void;
   onCancel?(reason: string, expectedVersion?: string): Promise<void> | void;
   onEscalate?(reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
-  onWorklog?(content: string, durationMinutes: number, expectedVersion?: string): Promise<void> | void;
+  onWorklog?(input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
+  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
+  onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<string | void> | string | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
@@ -209,7 +211,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         onReopen={onReopen ? (_: number | string, reason: string, expectedVersion?: string) => onReopen(reason, expectedVersion) : undefined}
         onCancel={onCancel ? (_: number | string, reason: string, expectedVersion?: string) => onCancel(reason, expectedVersion) : undefined}
         onEscalate={onEscalate ? (_: number | string, reason: string, expectedVersion?: string, formResponseId?: number) => onEscalate(reason, expectedVersion, formResponseId) : undefined}
-        onWorklog={onWorklog ? (_: number | string, content: string, durationMinutes: number, expectedVersion?: string) => onWorklog(content, durationMinutes, expectedVersion) : undefined}
+        onWorklog={onWorklog ? (_: number | string, input: ITicketWorklogInput, expectedVersion?: string) => onWorklog(input, expectedVersion) : undefined}
         onMilestone={onMilestone ? (_: number | string, milestone: TicketManualMilestone, expectedVersion?: string) => onMilestone(milestone, expectedVersion) : undefined}
         onChangeStatus={onChangeStatus ? (_: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string) => onChangeStatus(status, note, waitingReason, expectedVersion) : undefined}
         onResolve={onResolve ? (_: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number) => onResolve(content, expectedVersion, closureFormResponseId) : undefined}

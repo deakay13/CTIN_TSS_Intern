@@ -39,6 +39,14 @@ export default class TicketRuntimeAccessResolver {
     return request;
   }
 
+  /** Drops the cached snapshot so assignment or membership revocation is visible after an explicit refresh. */
+  public async refresh(userEmail: string): Promise<ITicketRuntimeAccess> {
+    const normalizedEmail = userEmail.trim().toLowerCase();
+    if (!normalizedEmail) throw new Error("TKT_RBAC_ACTOR_REQUIRED");
+    this.snapshots.delete(normalizedEmail);
+    return this.resolve(normalizedEmail);
+  }
+
   private async resolveSnapshot(userEmail: string): Promise<ITicketRuntimeAccess> {
     const user: IPermissionPreviewUser = {
       id: userEmail,

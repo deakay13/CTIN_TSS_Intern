@@ -9,7 +9,7 @@ import { ReportSlaTimelineChart } from "./charts/ReportSlaTimelineChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
-import { DropdownField } from "@core/ui";
+import { DropdownField, EmptyState } from "@core/ui";
 import ReportSectionHeader from "./ReportSectionHeader";
 import { buildSlaTimelineGroups } from "./charts/ReportChartData";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
@@ -43,7 +43,7 @@ const renderSeverityBadge = (value: string): React.ReactNode => {
   return <span className={badgeClass}>{text}</span>;
 };
 
-export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onRetry }) => {
+export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimelineState; readonly layoutMode: ReportPhase2LayoutMode; readonly isExporting?: boolean; onExport?(): void; onLoad?(): void; onRetry(): void }> = ({ state, layoutMode, isExporting, onExport, onLoad, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
   
@@ -91,7 +91,18 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
 
   if (state.kind === "loading") return <>{renderHeader()}<ProgressIndicator label="Đang tải diễn biến SLA" /></>;
   if (state.kind === "error") return <>{renderHeader()}<MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar></>;
-  if (state.kind !== "ready") return <>{renderHeader()}<MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar></>;
+  if (state.kind === "idle") return <>{renderHeader()}<MessageBar actions={onLoad ? <DefaultButton className={styles.workloadAction} onClick={onLoad} text="Tải báo cáo" /> : undefined}>Chưa tải dữ liệu.</MessageBar></>;
+  if (state.kind !== "ready") return (
+    <>
+      {renderHeader()}
+      <EmptyState
+        compact
+        iconName="TimelineDelivery"
+        title="Không có dữ liệu diễn biến SLA"
+        description="Không có sự kiện SLA nào phát sinh theo ngày trong phạm vi đã chọn."
+      />
+    </>
+  );
 
   const columns: Column<IReportSlaTimelineMetrics>[] = [
     { id: "day", title: "Ngày", width: "100px", render: (row) => row.day },

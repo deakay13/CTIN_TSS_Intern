@@ -1,5 +1,7 @@
 import type {
   ITicketAccessGateway,
+  ITicketActivityAttachmentGateway,
+  ITicketActivityRecord,
   ITicketMasterDataGateway,
   ITicketNotificationGateway,
   ITicketRoutingGateway,
@@ -17,7 +19,13 @@ import type {
   IUpdateTicketResolutionContentCommand,
   ITicketResolutionContent,
   ITicketCommandMeta,
+  ICorrectWorklogCommand,
   IWorklogCommand,
+  IRetryWorklogAttachmentsCommand,
+  IWorklogAttachmentInput,
+  IWorklogLink,
+  ITicketActivityWriteResult,
+  TicketActivityPersistenceState,
   ITicketCommandResult,
   ITicketCommandService,
   ITicketReadModel,
@@ -42,7 +50,11 @@ export interface ITicketCommandStore {
   appendActivity?(activity: {
     ticketId: number; type: string; actorId: string; occurredAt: Date;
     content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string;
-  }): Promise<void>;
+    linksJson?: string; idempotencyKey?: string; persistenceState?: TicketActivityPersistenceState;
+  }): Promise<ITicketActivityWriteResult>;
+  updateActivityPersistenceState?(activityId: number, state: TicketActivityPersistenceState, expectedVersion?: string): Promise<void>;
+  getActivity?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
+  listActivities?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
 }
 
 export class TicketCommandService implements ITicketCommandService {
@@ -57,6 +69,7 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly closureForm?: ITicketWorkflowFormGateway,
     private readonly intake?: IIntakeTicketSourceGateway,
     private readonly numberService?: TicketNumberService,
+    private readonly activityAttachments?: ITicketActivityAttachmentGateway,
   ) {
     this.routing = typeof routingOrNow === "function" ? undefined : routingOrNow;
     this.now = typeof routingOrNow === "function" ? routingOrNow : now;
@@ -192,8 +205,31 @@ export class TicketCommandService implements ITicketCommandService {
       if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
       finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
     } catch (error) {
-      failedSideEffects.push("SLA");
-      console.error("[TKT] Ticket created but SLA initialization failed.", { ticketId: created.id, error });
+      let persistedSla: ITicketReadModel["slaSnapshot"];
+      let verificationError: unknown;
+      if (this.sla.get) {
+        try {
+          persistedSla = await this.sla.get(created.id);
+        } catch (caught) {
+          verificationError = caught;
+        }
+      }
+      if (persistedSla) {
+        finalTicket = { ...created, slaSnapshot: persistedSla };
+        failedSideEffects.push("SLA đã tồn tại nhưng event START chưa được xác nhận");
+      } else if (verificationError) {
+        failedSideEffects.push("không thể xác nhận trạng thái SLA");
+      } else {
+        failedSideEffects.push("chưa khởi tạo SLA");
+      }
+      console.error("[TKT] Ticket created but SLA initialization failed.", {
+        ticketId: created.id,
+        ticketCode: created.ticketCode,
+        phase: "sla.start",
+        persistedSlaFound: Boolean(persistedSla),
+        error,
+        verificationError,
+      });
     }
 
     try {
@@ -419,12 +455,163 @@ export class TicketCommandService implements ITicketCommandService {
   public async recordWorklog(command: IWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    if (!command.content.trim() || command.durationMinutes < 0) return this.failure("ValidationFailed", "Worklog content and duration are required.");
+    if (!command.content.trim() || !Number.isFinite(command.durationMinutes) || command.durationMinutes < 0) return this.failure("ValidationFailed", "Worklog content and duration are required.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) return this.failure("Forbidden", "Actor cannot add worklog.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    await this.appendActivity(current.id, "Worklog", command, undefined, undefined, command.content.trim(), command.durationMinutes);
-    await this.notify(current.id, "Worklog", command.actor.userId);
-    return { ok: true, value: current };
+
+    const normalizedLinks = this.normalizeWorklogLinks(command.links);
+    const validAttachments = this.validWorklogAttachments(command.attachments);
+    const invalidAttachmentCount = (command.attachments || []).length - validAttachments.length;
+    const warnings: string[] = [];
+    if (invalidAttachmentCount > 0) {
+      warnings.push(`${invalidAttachmentCount} tệp đính kèm không hợp lệ đã được bỏ qua.`);
+    }
+    if ((command.links || []).length !== normalizedLinks.length) {
+      warnings.push("Một hoặc nhiều liên kết không hợp lệ đã được bỏ qua.");
+    }
+
+    const activity = await this.appendActivity(
+      current.id,
+      "Worklog",
+      command,
+      undefined,
+      undefined,
+      command.content.trim(),
+      command.durationMinutes,
+      JSON.stringify(normalizedLinks),
+      command.idempotencyKey || `worklog:${current.id}:${command.correlationId}`,
+      validAttachments.length > 0 ? "Pending" : "Completed",
+    );
+
+    if (validAttachments.length > 0) {
+      const uploadWarning = await this.completeActivityAttachments(activity, validAttachments);
+      if (uploadWarning) warnings.push(uploadWarning);
+    } else if (activity.persistenceState === "Pending") {
+      try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
+        warnings.push("Worklog đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
+        console.error("[TKT] Worklog persistence state update failed.", { activityId: activity.id, error });
+      }
+    }
+
+    try {
+      await this.notify(current.id, "Worklog", command.actor.userId);
+    } catch (error) {
+      warnings.push("Thông báo Worklog chưa được tạo.");
+      console.error("[TKT] Worklog activity committed but notification enqueue failed.", {
+        ticketId: current.id,
+        correlationId: command.correlationId,
+        error,
+      });
+    }
+
+    return warnings.length > 0
+      ? { ok: true, value: current, code: "CompletedWithWarnings", warning: warnings.join(" ") }
+      : { ok: true, value: current };
+  }
+
+  public async correctWorklog(command: ICorrectWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (!command.content.trim() || !Number.isFinite(command.durationMinutes) || command.durationMinutes < 0 || !command.correctionReason.trim()) {
+      return this.failure("ValidationFailed", "Nội dung, thời lượng và lý do correction là bắt buộc.");
+    }
+    if (!(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.worklogCorrect))) {
+      return this.failure("Forbidden", "Actor cannot correct a Worklog.");
+    }
+    const source = await this.getActivity(current.id, command.sourceActivityId);
+    if (!source) return this.failure("NotFound", `Worklog #${command.sourceActivityId} was not found.`);
+    if (source.type !== "Worklog" && source.type !== "WorklogCorrection") {
+      return this.failure("ValidationFailed", "Only a Worklog activity can be corrected.");
+    }
+    const normalizedLinks = this.normalizeWorklogLinks(command.links);
+    const validAttachments = this.validWorklogAttachments(command.attachments);
+    const warnings: string[] = [];
+    if ((command.attachments || []).length !== validAttachments.length) warnings.push("Một hoặc nhiều tệp đính kèm không hợp lệ đã được bỏ qua.");
+    if ((command.links || []).length !== normalizedLinks.length) warnings.push("Một hoặc nhiều liên kết không hợp lệ đã được bỏ qua.");
+    let sourceAttachments: readonly { fileName: string; length?: number }[] = [];
+    if (this.activityAttachments && source.id) {
+      try {
+        sourceAttachments = (await this.activityAttachments.list(source.id)).map((attachment) => ({
+          fileName: attachment.fileName,
+          length: attachment.length,
+        }));
+      } catch (error) {
+        warnings.push("Không thể đọc danh sách attachment cũ để đưa vào audit correction.");
+        console.error("[TKT] Worklog correction source attachment audit failed.", {
+          activityId: source.id,
+          error,
+        });
+      }
+    }
+
+    const correctionPayload = JSON.stringify({
+      schemaVersion: 1,
+      correctionOfActivityId: command.sourceActivityId,
+      correctionReason: command.correctionReason.trim(),
+      activityType: "WorklogCorrection",
+      content: command.content.trim(),
+      durationMinutes: command.durationMinutes,
+      links: normalizedLinks,
+      attachments: validAttachments.map((attachment) => ({
+        fileName: attachment.name.trim(),
+        length: attachment.size,
+        contentType: attachment.contentType,
+      })),
+    });
+    const activity = await this.appendActivity(
+      current.id,
+      "WorklogCorrection",
+      command,
+      JSON.stringify({
+        activityId: source.id,
+        type: source.type,
+        content: source.content,
+        durationMinutes: source.durationMinutes,
+        links: source.links,
+        attachments: sourceAttachments,
+      }),
+      correctionPayload,
+      command.content.trim(),
+      command.durationMinutes,
+      JSON.stringify(normalizedLinks),
+      command.idempotencyKey || `worklog-correction:${current.id}:${command.sourceActivityId}:${command.correlationId}`,
+      validAttachments.length > 0 ? "Pending" : "Completed",
+    );
+    if (validAttachments.length > 0) {
+      const uploadWarning = await this.completeActivityAttachments(activity, validAttachments);
+      if (uploadWarning) warnings.push(uploadWarning);
+    } else if (activity.persistenceState === "Pending") {
+      try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
+        warnings.push("Correction đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
+        console.error("[TKT] Correction persistence state update failed.", { activityId: activity.id, error });
+      }
+    }
+    return warnings.length > 0
+      ? { ok: true, value: current, code: "CompletedWithWarnings", warning: warnings.join(" ") }
+      : { ok: true, value: current };
+  }
+
+  public async retryWorklogAttachments(command: IRetryWorklogAttachmentsCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if (!(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.worklogAdd))) {
+      return this.failure("Forbidden", "Actor cannot retry Worklog attachments.");
+    }
+    const activity = await this.getActivity(current.id, command.activityId);
+    if (!activity) return this.failure("NotFound", `Worklog #${command.activityId} was not found.`);
+    if (activity.type !== "Worklog" && activity.type !== "WorklogCorrection") {
+      return this.failure("ValidationFailed", "Only a Worklog activity can receive attachments.");
+    }
+    const validAttachments = this.validWorklogAttachments(command.attachments);
+    if (!validAttachments.length) return this.failure("ValidationFailed", "At least one valid attachment is required for retry.");
+    const warning = await this.completeActivityAttachments({
+      id: command.activityId,
+      idempotencyKey: `retry:${command.activityId}`,
+      persistenceState: "Pending",
+    }, validAttachments);
+    return warning
+      ? { ok: true, value: current, code: "CompletedWithWarnings", warning }
+      : { ok: true, value: current };
   }
 
   public async updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -690,19 +877,112 @@ export class TicketCommandService implements ITicketCommandService {
   private async appendActivity(
     ticketId: number,
     type: string,
-    command: { actor: { userId: string }; occurredAt: Date },
-    previous?: ITicketReadModel,
-    next?: ITicketReadModel,
+    command: { actor: { userId: string }; occurredAt: Date; correlationId?: string },
+    previous?: ITicketReadModel | string,
+    next?: ITicketReadModel | string,
     content?: string,
     durationMinutes?: number,
-  ): Promise<void> {
+    linksJson?: string,
+    idempotencyKey?: string,
+    persistenceState: TicketActivityPersistenceState = "Completed",
+  ): Promise<ITicketActivityWriteResult> {
     if (!this.store.appendActivity) throw new Error("Ticket activity repository is not configured.");
-    await this.store.appendActivity({
+    return this.store.appendActivity({
       ticketId, type, actorId: command.actor.userId, occurredAt: command.occurredAt,
       content, durationMinutes,
-      previousValueJson: previous ? JSON.stringify(previous) : undefined,
-      newValueJson: next ? JSON.stringify(next) : undefined,
+      previousValueJson: previous ? typeof previous === "string" ? previous : JSON.stringify(previous) : undefined,
+      newValueJson: next ? typeof next === "string" ? next : JSON.stringify(next) : undefined,
+      linksJson,
+      idempotencyKey: idempotencyKey || `activity:${ticketId}:${type}:${command.correlationId || command.occurredAt.getTime()}`,
+      persistenceState,
     });
+  }
+
+  private async getActivity(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined> {
+    if (this.store.getActivity) return this.store.getActivity(ticketId, activityId);
+    if (this.store.listActivities) {
+      const records = await this.store.listActivities(ticketId);
+      return records.find((record) => record.id === activityId);
+    }
+    return undefined;
+  }
+
+  private normalizeWorklogLinks(links?: readonly IWorklogLink[]): readonly IWorklogLink[] {
+    return (links || [])
+      .filter((link): link is IWorklogLink => Boolean(link && typeof link.url === "string"))
+      .map((link) => ({ url: link.url.trim(), label: typeof link.label === "string" ? link.label.trim() || undefined : undefined }))
+      .filter((link) => this.isAllowedWorklogUrl(link.url));
+  }
+
+  private isAllowedWorklogUrl(value: string): boolean {
+    try {
+      const parsed = new URL(value);
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  private validWorklogAttachments(attachments?: readonly IWorklogAttachmentInput[]): readonly IWorklogAttachmentInput[] {
+    const maxBytes = 10 * 1024 * 1024;
+    const allowedExtensions = /\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
+    const allowedMimeTypes = new Set([
+      "application/pdf", "application/zip", "application/x-7z-compressed", "text/csv", "text/plain", "text/log",
+      "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "image/gif", "image/jpeg", "image/png",
+    ]);
+    return (attachments || []).filter((attachment): attachment is IWorklogAttachmentInput => {
+      if (!attachment || typeof attachment.name !== "string" || !attachment.file) return false;
+      const name = attachment.name.trim();
+      const intrinsicSize = attachment.file instanceof ArrayBuffer
+        ? attachment.file.byteLength
+        : typeof Blob !== "undefined" && attachment.file instanceof Blob
+          ? attachment.file.size
+          : undefined;
+      const size = attachment.size
+        ?? intrinsicSize;
+      const contentType = attachment.contentType?.trim().toLowerCase();
+      return Boolean(name)
+        && name.length <= 255
+        && !/[\\/]/.test(name)
+        && allowedExtensions.test(name)
+        && size <= maxBytes
+        && (!contentType || allowedMimeTypes.has(contentType));
+    });
+  }
+
+  private async completeActivityAttachments(
+    activity: ITicketActivityWriteResult,
+    attachments: readonly IWorklogAttachmentInput[],
+  ): Promise<string | undefined> {
+    if (!this.activityAttachments) {
+      return "Bộ lưu attachment của Worklog chưa được cấu hình; Worklog đang chờ tải tệp.";
+    }
+    try {
+      const existing = await this.activityAttachments.list(activity.id);
+      const existingNames = new Set(existing.map((item) => item.fileName.toLowerCase()));
+      for (const attachment of attachments) {
+        if (existingNames.has(attachment.name.trim().toLowerCase())) continue;
+        await this.activityAttachments.upload(activity.id, attachment.name.trim(), attachment.file);
+        existingNames.add(attachment.name.trim().toLowerCase());
+      }
+      await this.markActivityCompleted(activity.id, activity.version);
+      return undefined;
+    } catch (error) {
+      console.error("[TKT] Worklog activity created but attachment upload failed.", {
+        activityId: activity.id,
+        error,
+      });
+      return `Worklog đã lưu nhưng tải attachment chưa hoàn tất: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+
+  private async markActivityCompleted(activityId: number, expectedVersion?: string): Promise<void> {
+    if (this.store.updateActivityPersistenceState) {
+      await this.store.updateActivityPersistenceState(activityId, "Completed", expectedVersion);
+    }
   }
 
   private async isActionAllowed(actor: import("../contracts/ITicketContracts").ITicketActor, ticket: ITicketReadModel | ITicketAuthorizationResource | undefined, actionCode: TicketPermissionActionCode): Promise<boolean> {

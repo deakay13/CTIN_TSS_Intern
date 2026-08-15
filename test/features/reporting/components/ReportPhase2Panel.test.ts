@@ -8,7 +8,7 @@ import ReportCustomerProjectReport from "../../../../src/features/reporting/comp
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
 import ReportSlaTimelineReport from "../../../../src/features/reporting/components/phase2/ReportSlaTimelineReport";
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
-import { options, query } from "../helpers/reportPhase2Fixtures";
+import { completeDataQuality, options, query } from "../helpers/reportPhase2Fixtures";
 
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
@@ -110,12 +110,82 @@ describe("ReportPhase2Panel", () => {
       onOpenTicket: jest.fn(),
       viewportWidth: 1025,
     }));
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      renderer.root.findByType(ReportCustomerProjectReport).props.onLoad();
+      renderer.root.findByType(ReportSlaTimelineReport).props.onLoad();
+      await Promise.resolve();
+    });
 
     expect(renderer.root.findByProps({ "data-report-region": "customer-project" })).toBeDefined();
     expect(renderer.root.findByProps({ "data-report-region": "sla-timeline" })).toBeDefined();
     expect(textContent(renderer.toJSON())).toContain("Không thể tải báo cáo khách hàng và dự án.");
     expect(textContent(renderer.toJSON())).toContain("Không thể tải diễn biến SLA.");
+  });
+
+  it("defers Customer/Project and SLA Timeline requests until their load actions", async () => {
+    const customerProjectLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
+    const slaTimelineLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
+    const renderer = create(React.createElement(ReportPhase2Panel, {
+      query,
+      options,
+      services: { ...services, customerProject: { load: customerProjectLoad }, slaTimeline: { load: slaTimelineLoad } },
+      onOpenTicket: jest.fn(),
+      viewportWidth: 1025,
+    }));
+
+    expect(customerProjectLoad).not.toHaveBeenCalled();
+    expect(slaTimelineLoad).not.toHaveBeenCalled();
+    await act(async () => {
+      renderer.root.findByType(ReportCustomerProjectReport).props.onLoad();
+      renderer.root.findByType(ReportSlaTimelineReport).props.onLoad();
+      await Promise.resolve();
+    });
+    expect(customerProjectLoad).toHaveBeenCalledTimes(1);
+    expect(slaTimelineLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads each deferred report once when its section approaches the viewport", async () => {
+    const customerProjectLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
+    const slaTimelineLoad = jest.fn().mockResolvedValue({ rows: [], dataQuality: completeDataQuality() });
+    const observers: Array<{ readonly callback: (entries: Array<{ readonly isIntersecting: boolean }>) => void; observe: jest.Mock; disconnect: jest.Mock }> = [];
+    const previousObserver = (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
+    class TestIntersectionObserver {
+      public readonly observe = jest.fn();
+      public readonly disconnect = jest.fn();
+      public constructor(public readonly callback: (entries: Array<{ readonly isIntersecting: boolean }>) => void) {
+        observers.push(this);
+      }
+    }
+    Object.assign(globalThis, { IntersectionObserver: TestIntersectionObserver });
+
+    try {
+      await act(async () => {
+        create(React.createElement(ReportPhase2Panel, {
+          query,
+          options,
+          services: { ...services, customerProject: { load: customerProjectLoad }, slaTimeline: { load: slaTimelineLoad } },
+          onOpenTicket: jest.fn(),
+          viewportWidth: 1025,
+        }), {
+          createNodeMock: (element) => ({ region: element.props["data-report-region"] }),
+        });
+      });
+
+      expect(observers).toHaveLength(2);
+      await act(async () => {
+        observers.forEach((observer) => {
+          observer.callback([{ isIntersecting: true }]);
+          observer.callback([{ isIntersecting: true }]);
+        });
+        await Promise.resolve();
+      });
+      expect(customerProjectLoad).toHaveBeenCalledTimes(1);
+      expect(slaTimelineLoad).toHaveBeenCalledTimes(1);
+      observers.forEach((observer) => expect(observer.disconnect).toHaveBeenCalled());
+    } finally {
+      if (previousObserver === undefined) delete (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
+      else Object.assign(globalThis, { IntersectionObserver: previousObserver });
+    }
   });
 
   it("requests the typed Workload, Customer and SLA exports with the exact current query", () => {

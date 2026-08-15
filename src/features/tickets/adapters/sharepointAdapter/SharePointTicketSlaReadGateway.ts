@@ -3,7 +3,13 @@ import { ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL, ENV_TSS_TI
 import ListRepository from "@core/repositories/ListRepository";
 
 import type { ITicketReadModel } from "../../contracts/ITicketContracts";
-import type { ITicketSlaReadGateway } from "../../contracts/ITicketDependencyGateways";
+import type {
+  ITicketSlaBatchReadResult,
+  ITicketSlaReadGateway,
+  ITicketSlaReadIssue,
+} from "../../contracts/ITicketDependencyGateways";
+
+const SLA_READ_BATCH_SIZE = 20;
 
 export class SharePointTicketSlaReadGateway extends ListRepository implements ITicketSlaReadGateway {
   private readonly ticketRequests = new Map<number, Promise<ITicketReadModel["slaSnapshot"]>>();
@@ -26,34 +32,76 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     }
   }
 
-  public async getMany(ticketIds: readonly number[]): Promise<ReadonlyMap<number, ITicketReadModel["slaSnapshot"]>> {
+  public async getMany(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult> {
     const ids = Array.from(new Set(ticketIds.filter((id) => Number.isInteger(id) && id > 0)));
-    const result = new Map<number, ITicketReadModel["slaSnapshot"]>();
+    const snapshots = new Map<number, NonNullable<ITicketReadModel["slaSnapshot"]>>();
+    const issues = new Map<number, ITicketSlaReadIssue>();
     if (!ENV_TSS_TICKET_SLA_LIST_TITLE) throw new Error("TSS_TICKET_SLA_LIST_TITLE is not configured.");
-    for (let offset = 0; offset < ids.length; offset += 50) {
-      const batch = ids.slice(offset, offset + 50);
-      const items = await this.getAllItems<any>(ENV_TSS_TICKET_SLA_LIST_TITLE, {
-        select: [...this.selectFields()],
-        expand: ["TicketId", "SLADefinitionId"],
-        filter: `(${batch.map((ticketId) => `TicketIdId eq ${ticketId}`).join(" or ")})`,
-        top: 50,
-      });
-      const byTicket = new Map<number, any>();
+    for (let offset = 0; offset < ids.length; offset += SLA_READ_BATCH_SIZE) {
+      const batch = ids.slice(offset, offset + SLA_READ_BATCH_SIZE);
+      let items: any[];
+      try {
+        items = await this.getAllItems<any>(ENV_TSS_TICKET_SLA_LIST_TITLE, {
+          select: [...this.selectFields()],
+          expand: ["TicketId", "SLADefinitionId"],
+          filter: `(${batch.map((ticketId) => `TicketIdId eq ${ticketId}`).join(" or ")})`,
+          top: SLA_READ_BATCH_SIZE * 2,
+        });
+      } catch (error) {
+        const message = this.errorMessage(error);
+        batch.forEach((ticketId) => issues.set(ticketId, { state: "Unavailable", message }));
+        continue;
+      }
+      const byTicket = new Map<number, any[]>();
       items.forEach((item) => {
         const ticketId = Number(item.TicketId?.Id || item.TicketIdId);
         if (!batch.includes(ticketId)) return;
-        if (byTicket.has(ticketId)) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
-        byTicket.set(ticketId, item);
+        const rows = byTicket.get(ticketId) || [];
+        rows.push(item);
+        byTicket.set(ticketId, rows);
       });
-      const definitions = await this.loadDefinitions(Array.from(byTicket.values()).map((item) => this.definitionId(item)));
-      byTicket.forEach((item, ticketId) => {
-        const definitionId = this.definitionId(item);
-        const definition = definitions.get(definitionId);
-        if (!definition) throw new Error(`SLA Definition #${definitionId} was not found for Ticket #${ticketId}.`);
-        result.set(ticketId, this.mapSnapshot(ticketId, item, definition));
+      const candidates = new Map<number, any>();
+      byTicket.forEach((rows, ticketId) => {
+        if (rows.length > 1) {
+          issues.set(ticketId, {
+            state: "Invalid",
+            message: `Ticket #${ticketId} has more than one TSS_TicketSLA row.`,
+          });
+          return;
+        }
+        candidates.set(ticketId, rows[0]);
+      });
+      let definitions: ReadonlyMap<number, any>;
+      try {
+        definitions = await this.loadDefinitions(Array.from(candidates.values()).reduce<number[]>((result, item) => {
+          try { result.push(this.definitionId(item)); } catch { /* mapped per Ticket below */ }
+          return result;
+        }, []));
+      } catch (error) {
+        const message = this.errorMessage(error);
+        candidates.forEach((_item, ticketId) => issues.set(ticketId, { state: "Unavailable", message }));
+        continue;
+      }
+      candidates.forEach((item, ticketId) => {
+        try {
+          const definitionId = this.definitionId(item);
+          const definition = definitions.get(definitionId);
+          if (!definition) throw new Error(`SLA Definition #${definitionId} was not found for Ticket #${ticketId}.`);
+          snapshots.set(ticketId, this.mapSnapshot(ticketId, item, definition));
+        } catch (error) {
+          issues.set(ticketId, { state: "Invalid", message: this.errorMessage(error) });
+        }
+      });
+      batch.forEach((ticketId) => {
+        if (!snapshots.has(ticketId) && !issues.has(ticketId)) {
+          issues.set(ticketId, {
+            state: "Missing",
+            message: `Ticket #${ticketId} has no TSS_TicketSLA row.`,
+          });
+        }
       });
     }
-    return result;
+    return { snapshots, issues };
   }
 
   private async load(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]> {
@@ -174,5 +222,9 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
   private compatibilityVersion(revisionLabel: string): number | undefined {
     const major = Number.parseInt(revisionLabel.split(".")[0], 10);
     return Number.isInteger(major) && major > 0 ? major : undefined;
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 }

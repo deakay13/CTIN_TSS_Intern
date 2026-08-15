@@ -13,6 +13,7 @@ import type {
   TktApprovalStatus,
   TktWaitingReason,
 } from "../contracts/ITicketContracts";
+import type { TicketSlaRelationState } from "../contracts/ITicketDependencyGateways";
 import type { ISharePointAttachment } from "@core/models";
 
 export interface ITicket {
@@ -51,6 +52,8 @@ export interface ITicket {
   projectSnapshot?: ITicketProjectSnapshot;
   deviceSnapshot?: ITicketDeviceSnapshot;
   slaSnapshot?: ITicketSlaSnapshot;
+  slaRelationState?: TicketSlaRelationState;
+  slaRelationMessage?: string;
   firstResponseAt?: Date;
   onsiteAt?: Date;
   workaroundAt?: Date;

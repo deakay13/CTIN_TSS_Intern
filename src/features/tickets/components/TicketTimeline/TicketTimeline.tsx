@@ -4,7 +4,13 @@ import { ActionButton } from "@core/ui/buttons";
 
 import type { ITicketEvent } from "../../models/ITicketEvent";
 import type { ITicketStoredFormResponse, TicketDynamicFormValue } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketWorklogInput, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
+import { TicketWorklogCorrectionForm } from "./TicketWorklogCorrectionForm";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "./TicketTimeline.module.scss";
+
+const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
 
 const EVENT_LABELS: Readonly<Record<string, string>> = {
   Created: "Đã khởi tạo",
@@ -18,6 +24,8 @@ const EVENT_LABELS: Readonly<Record<string, string>> = {
 };
 
 const eventLabel = (event: ITicketEvent): string => {
+  if (event.activityType === "Worklog") return "Nhật ký xử lý";
+  if (event.activityType === "WorklogCorrection") return "Correction Worklog";
   const content = event.changes.content;
   if (event.type === "StatusChanged" && typeof content === "string" && /^Created by\s+/i.test(content)) {
     return EVENT_LABELS.Created;
@@ -48,10 +56,14 @@ export interface ITicketTimelineProps {
   formResponse?: ITicketStoredFormResponse;
   formResponseError?: string;
   onRetryFormResponse?(): void;
+  canCorrectWorklog?: boolean;
+  onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
+  onRetryWorklogAttachments?(activityId: number, attachments: readonly IWorklogAttachmentInput[]): Promise<string | void> | string | void;
 }
 
 const eventDetail = (event: ITicketEvent): string | undefined => {
   const values = Object.entries(event.changes)
+    .filter(([key]) => !["activityType", "links", "attachments", "persistenceState", "correctionOfActivityId", "correctionReason", "previousValue", "newValue"].includes(key))
     .filter(([, value]) => typeof value === "string" || typeof value === "number" || typeof value === "boolean")
     .slice(0, 3)
     .map(([key, value]) => `${CHANGE_LABELS[key] || key}: ${formatChangeValue(key, value as string | number | boolean)}`);
@@ -64,6 +76,9 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
   formResponse,
   formResponseError,
   onRetryFormResponse,
+  canCorrectWorklog = false,
+  onCorrectWorklog,
+  onRetryWorklogAttachments,
 }) => (
   <>
   <section className={styles.section} aria-labelledby="ticket-activity-title">
@@ -73,9 +88,19 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
     ) : (
       <ol className={styles.timeline}>
         {events.map((event, index) => (
-          <li key={`${event.ticketId}-${event.type}-${event.occurredAt.toISOString()}-${index}`}>
+          <li key={`${event.ticketId}-${event.id || event.type}-${event.occurredAt.toISOString()}-${index}`}>
             <span className={styles.dot}><Icon aria-hidden="true" iconName="CircleFill" /></span>
-            <div><strong>{eventLabel(event)}</strong><span>{event.actor.displayName}</span>{eventDetail(event) && <p>{eventDetail(event)}</p>}<time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time></div>
+            <div>
+              <strong>{eventLabel(event)}</strong>
+              <span>{event.actor.displayName}</span>
+              {eventDetail(event) && <p>{eventDetail(event)}</p>}
+              {event.persistenceState === "Pending" && <p role="status">Attachment đang chờ hoàn tất.</p>}
+              {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
+              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.links.map((link, linkIndex) => <li key={`${link.url}-${linkIndex}`}><a href={link.url} rel="noreferrer" target="_blank">{link.label || link.url}</a></li>)}</ul>}
+              {event.attachments && event.attachments.length > 0 && <ul aria-label="Tệp của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.attachments.map((attachment) => <li key={attachment.uniqueId || attachment.serverRelativeUrl}><a href={attachment.absoluteUrl} rel="noreferrer" target="_blank">{attachment.fileName}</a></li>)}</ul>}
+              <time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time>
+              {event.id && (canCorrectWorklog || onRetryWorklogAttachments) && (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") && <TimelineWorklogActions event={event} onCorrectWorklog={canCorrectWorklog ? onCorrectWorklog : undefined} onRetryWorklogAttachments={onRetryWorklogAttachments} />}
+            </div>
           </li>
         ))}
       </ol>
@@ -111,10 +136,77 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
           </dl>
         </div>
       )}
-    </section>
+  </section>
   )}
   </>
 );
+
+const TimelineWorklogActions: React.FC<{
+  event: ITicketEvent;
+  onCorrectWorklog?: (sourceActivityId: number, input: ITicketWorklogInput, reason: string) => Promise<string | void> | string | void;
+  onRetryWorklogAttachments?: (activityId: number, attachments: readonly IWorklogAttachmentInput[]) => Promise<string | void> | string | void;
+}> = ({ event, onCorrectWorklog, onRetryWorklogAttachments }) => {
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [isRetrying, setIsRetrying] = React.useState(false);
+  const [actionError, setActionError] = React.useState<string>();
+  const [actionNotice, setActionNotice] = React.useState<string>();
+  const content = typeof event.changes.content === "string" ? event.changes.content : "";
+  const duration = typeof event.changes.durationMinutes === "number" ? event.changes.durationMinutes : 0;
+  if (isEditing && onCorrectWorklog) {
+    return <TicketWorklogCorrectionForm
+      initialContent={content}
+      initialDurationMinutes={duration}
+      initialLinks={event.links}
+      onCancel={() => setIsEditing(false)}
+      onSubmit={async (input, reason) => {
+        const warning = await onCorrectWorklog(event.id as number, input, reason);
+        setActionNotice(warning || "Đã lưu correction Worklog.");
+        setIsEditing(false);
+        return warning;
+      }}
+    />;
+  }
+  return <div className={styles.worklogActions}>
+    {onCorrectWorklog && <ActionButton iconName="Edit" label="Correction" onClick={() => setIsEditing(true)} size="small" variant="ghost" />}
+    {event.persistenceState === "Pending" && onRetryWorklogAttachments && <>
+      <input
+        accept=".7z,.csv,.doc,.docx,.gif,.jpg,.jpeg,.log,.pdf,.png,.ppt,.pptx,.txt,.xls,.xlsx,.zip"
+        aria-label="Chọn lại attachment Worklog"
+        disabled={isRetrying}
+        multiple
+        onChange={async (inputEvent) => {
+          const selectedFiles = Array.from(inputEvent.target.files || []);
+          const files = selectedFiles
+            .filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES)
+            .map((file) => ({ name: file.name, file, size: file.size, contentType: file.type }));
+          inputEvent.currentTarget.value = "";
+          setActionError(undefined);
+          setActionNotice(undefined);
+          if (!files.length) {
+            setActionError("Không có tệp hợp lệ để tải lại. Kích thước tối đa là 10 MB.");
+            return;
+          }
+          if (files.length !== selectedFiles.length) {
+            setActionNotice(`${selectedFiles.length - files.length} tệp không hợp lệ đã được bỏ qua.`);
+          }
+          setIsRetrying(true);
+          try {
+            const warning = await onRetryWorklogAttachments(event.id as number, files);
+            setActionNotice(warning || "Đã tải lại attachment Worklog.");
+          } catch (error) {
+            setActionError(toTicketUserMessage(error, "Không thể tải lại attachment Worklog."));
+          } finally {
+            setIsRetrying(false);
+          }
+        }}
+        type="file"
+      />
+      {isRetrying && <span role="status">Đang tải lại attachment...</span>}
+    </>}
+    {actionNotice && <p className={styles.worklogNotice} role="status">{actionNotice}</p>}
+    {actionError && <p className={styles.worklogError} role="alert">{actionError}</p>}
+  </div>;
+};
 
 function formatFormValue(value: TicketDynamicFormValue | undefined): string {
   if (Array.isArray(value)) return value.join(", ");

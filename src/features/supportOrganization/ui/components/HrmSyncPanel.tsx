@@ -369,9 +369,12 @@ export const HrmSyncPanel: React.FC<IHrmSyncPanelProps> = ({
         maxWidth: 150,
         isResizable: true,
         onRender: (item: IHrmEmployeeSnapshot) => (
-          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
-            {item.displayName}
-          </span>
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <Icon iconName="ContactList" style={{ color: '#0078d4', fontSize: '14px', flexShrink: 0 }} />
+            <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
+              {item.displayName}
+            </span>
+          </Stack>
         ),
       },
       {

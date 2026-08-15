@@ -52,6 +52,7 @@ export const REPORT_TICKET_SLA_FIELDS = {
   id: "Id",
   ticketId: "TicketId",
   slaStatus: "SlaStatus",
+  resolutionDueAt: "ResolutionDueAt",
 } as const;
 
 export const REPORT_SLA_EVENT_FIELDS = {

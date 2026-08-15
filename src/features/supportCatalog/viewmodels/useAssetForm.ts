@@ -38,6 +38,27 @@ export interface IAssetCreationContext {
   readonly projectName?: string;
 }
 
+export const parseAssetFormDate = (value: string): Date | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+
+  const displayMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+  if (displayMatch) {
+    const [, dayText, monthText, yearText] = displayMatch;
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) {
+      return date;
+    }
+    return undefined;
+  }
+
+  const date = new Date(trimmed);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+};
+
 export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) => {
   const [draft, setDraft] = React.useState<IAssetFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
@@ -105,13 +126,15 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     if (!draft.partNumber.trim()) { setFormError("Vui lòng nhập Part Number."); return; }
     if (!draft.serialNumber.trim()) { setFormError("Vui lòng nhập Số Serial."); return; }
 
-    if (draft.warrantyStartAt && draft.warrantyEndAt) {
-      const start = new Date(draft.warrantyStartAt);
-      const end = new Date(draft.warrantyEndAt);
-      if (start > end) {
-        setFormError("Thời hạn Bảo hành: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
-        return;
-      }
+    const warrantyStartAt = draft.warrantyStartAt ? parseAssetFormDate(draft.warrantyStartAt) : undefined;
+    const warrantyEndAt = draft.warrantyEndAt ? parseAssetFormDate(draft.warrantyEndAt) : undefined;
+    if ((draft.warrantyStartAt && !warrantyStartAt) || (draft.warrantyEndAt && !warrantyEndAt)) {
+      setFormError("Ngày bảo hành không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
+      return;
+    }
+    if (warrantyStartAt && warrantyEndAt && warrantyStartAt > warrantyEndAt) {
+      setFormError("Thời hạn Bảo hành: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+      return;
     }
 
     try {
@@ -121,8 +144,8 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
           supportProjectId: creationContext
             ? creationContext.projectId
             : Number(draft.supportProjectId),
-          warrantyStartAt: draft.warrantyStartAt ? new Date(draft.warrantyStartAt).toISOString() : undefined,
-          warrantyEndAt: draft.warrantyEndAt ? new Date(draft.warrantyEndAt).toISOString() : undefined,
+          warrantyStartAt,
+          warrantyEndAt,
         },
         editingId
       );

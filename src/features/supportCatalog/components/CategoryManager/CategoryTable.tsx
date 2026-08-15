@@ -1,6 +1,5 @@
 import * as React from "react";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import EditButton from "@core/ui/buttons/EditButton";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { formatRegionDisplay } from "@features/supportCore";
@@ -80,6 +79,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
     <DataTable
       items={categories as ISupportCategory[]}
       columns={columns}
+      scrollMode="page"
       emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
       emptyDescription={
         emptyDescription ||

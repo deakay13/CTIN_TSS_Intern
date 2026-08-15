@@ -31,10 +31,18 @@
   margin-bottom: 20px;
 }
 
-.header h1,
-.header p {
-  margin-bottom: 0;
+.header h1 {
+  color: #323130;
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 4px;
   margin-top: 0;
+}
+
+.header p {
+  color: #605e5c;
+  font-size: 13px;
+  margin: 0;
 }
 
 .toolbar {
@@ -136,6 +144,7 @@
   display: inline-block;
   font-weight: 600;
   padding: 2px 8px;
+  white-space: nowrap;
 }
 
 .statusDraft {
@@ -172,6 +181,7 @@
   border: 1px solid #edebe9;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 20px rgba(15, 23, 42, 0.03);
+  box-sizing: border-box;
   min-width: 0;
   padding: 16px;
 }

@@ -80,11 +80,12 @@ export const useTicketDetailVM = ({
   }, [reload]);
 
   const runCommand = React.useCallback(
-    async (command: () => Promise<void>): Promise<void> => {
+    async <T,>(command: () => Promise<T>): Promise<T> => {
       setState((current) => ({ ...current, isRunningCommand: true, error: undefined }));
       try {
-        await command();
+        const result = await command();
         await reload();
+        return result;
       } catch (error) {
         const commandError = toTicketUserMessage(error, "Không thể thực hiện thao tác.");
         await reload();

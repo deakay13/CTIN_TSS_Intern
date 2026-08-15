@@ -1,6 +1,8 @@
 import SupportProjectService from "@features/supportCatalog/services/SupportProjectService";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
 
+const allowAllAuthorizer = { require: jest.fn() };
+
 const mockCatalog = (existingProjects: any[] = []): jest.Mocked<ISupportCatalogManagement> => ({
   listProjects: jest.fn().mockResolvedValue(existingProjects),
   saveProject: jest.fn().mockImplementation(async (draft, id) => ({ ...draft, id: id ?? 200 })),
@@ -15,7 +17,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   const validEnd = new Date("2026-12-31");
 
   it("throws error when code is empty", async () => {
-    const service = new SupportProjectService(mockCatalog());
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({
       code: "  ",
       projectName: "Dự án VNPT",
@@ -28,7 +30,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   });
 
   it("throws error when code has invalid format or length < 3", async () => {
-    const service = new SupportProjectService(mockCatalog());
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({
       code: "DA",
       projectName: "Dự án VNPT",
@@ -41,7 +43,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   });
 
   it("throws error when customerName is empty", async () => {
-    const service = new SupportProjectService(mockCatalog());
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({
       code: "DA-VNPT-2026",
       projectName: "Dự án VNPT",
@@ -54,7 +56,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   });
 
   it("throws error when customerServiceEndAt is before customerServiceStartAt", async () => {
-    const service = new SupportProjectService(mockCatalog());
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({
       code: "DA-VNPT-2026",
       projectName: "Dự án VNPT",
@@ -68,7 +70,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
 
   it("throws error when code is duplicate (case-insensitive)", async () => {
     const existing = [{ id: 10, code: "DA-VNPT-2026", projectName: "Dự án VNPT", customerName: "VNPT", owningRegion: "North", customerServiceStartAt: validStart, customerServiceEndAt: validEnd, isActive: true }];
-    const service = new SupportProjectService(mockCatalog(existing));
+    const service = new SupportProjectService(mockCatalog(existing), allowAllAuthorizer);
 
     await expect(service.save({
       code: "da-vnpt-2026",
@@ -86,7 +88,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
     catalog.listCategories.mockResolvedValue([
       { id: 1, code: "KH-VNPT", name: "VNPT Inactive", region: "North", serviceGroup: "Warranty", isActive: false },
     ]);
-    const service = new SupportProjectService(catalog);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
 
     await expect(service.save({
       code: "DA-VNPT-2026",
@@ -100,7 +102,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   });
 
   it("saves project successfully when all fields are valid", async () => {
-    const service = new SupportProjectService(mockCatalog());
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     const result = await service.save({
       code: " da-mobifone-2026 ",
       projectName: " Dự án Bảo trì Mobifone ",

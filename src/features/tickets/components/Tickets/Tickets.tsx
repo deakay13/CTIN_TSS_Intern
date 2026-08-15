@@ -31,6 +31,7 @@ export interface ITicketsProps {
   counts?: ITicketQueueCounts;
   isCountLoading?: boolean;
   countError?: string;
+  dataQualityIssueCount?: number;
   canCreateTicket?: boolean;
   lastRefreshedAt?: Date;
   actionPanelProps?: Omit<ITicketActionPanelProps, "isOpen" | "onClose" | "ticket" | "onNavigateToDetail">;
@@ -66,6 +67,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
   counts,
   isCountLoading = false,
   countError,
+  dataQualityIssueCount,
   canCreateTicket = true,
   lastRefreshedAt,
   actionPanelProps,
@@ -415,6 +417,12 @@ export const Tickets: React.FC<ITicketsProps> = ({
         <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />
 
         {quickActionError && <InlineAlert type="error" message={quickActionError} />}
+        {Boolean(dataQualityIssueCount) && (
+          <InlineAlert
+            type="warning"
+            message={`Đã bỏ qua ${dataQualityIssueCount} phiếu có dữ liệu SharePoint không hợp lệ. Các phiếu hợp lệ vẫn được hiển thị.`}
+          />
+        )}
 
         <div aria-labelledby={`${queue}-tab`} id="ticket-queue-panel" role="tabpanel">
           <TicketQueue

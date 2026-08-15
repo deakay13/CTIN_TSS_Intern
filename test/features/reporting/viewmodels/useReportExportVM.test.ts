@@ -1,6 +1,7 @@
 import * as React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
+import { createNotEvaluatedReportDataQuality } from "../../../../src/features/reporting/domain/models/ReportDataQuality";
 import type {
   IReportExportArtifact,
   IReportExportRequest,
@@ -44,12 +45,12 @@ if (typeof globalThis.AbortController === "undefined") {
 }
 
 const query = new ReportQueryService().createDefaultQuery(new Date("2026-08-01T10:00:00.000Z"));
-const request: IReportExportRequest = { reportType: "Dashboard", query, format: "csv" };
+const request: IReportExportRequest = { reportType: "Dashboard", query, format: "xlsx" };
 const artifact: IReportExportArtifact = {
-  fileName: "rep-dashboard-20260801.csv", mimeType: "text/csv;charset=utf-8", bytes: new Uint8Array([1]),
+  fileName: "rep-dashboard-20260801.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes: new Uint8Array([1]),
 };
 const printPayload: IReportPrintPayload = {
-  dataset: { columns: [], rows: [] },
+  dataset: { columns: [], rows: [], dataQuality: createNotEvaluatedReportDataQuality() },
   generatedAtIso: "2026-08-01T10:00:00.000Z",
   query,
   reportType: "Dashboard",

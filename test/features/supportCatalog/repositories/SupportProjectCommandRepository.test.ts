@@ -1,0 +1,124 @@
+import { SupportProjectCommandRepository } from "../../../../src/features/supportCatalog/repositories/SupportProjectCommandRepository";
+
+describe("SupportProjectCommandRepository", () => {
+  const draft = {
+    code: "PRJ-42",
+    projectName: "Dự án 42",
+    customerName: "9",
+    owningRegion: "Central" as const,
+    customerServiceStartAt: new Date("2026-01-03T00:00:00.000Z"),
+    customerServiceEndAt: new Date("2027-05-27T00:00:00.000Z"),
+    slaPolicy: "SLA-03",
+    supportTeam: "Network Support Nam (T003)",
+    isActive: true,
+    status: "Active",
+  };
+
+  const setup = () => {
+    const repo = {
+      updateItem: jest.fn().mockResolvedValue(undefined),
+      getItemById: jest.fn()
+        .mockResolvedValueOnce({
+          Id: 42,
+          ProjectCode: "PRJ-42",
+          CustomerIdId: 9,
+          SlaDefinitionIdId: 3,
+          SupportTeamIdId: 7,
+        })
+        .mockResolvedValueOnce({
+          Id: 42,
+          ProjectCode: "PRJ-42",
+          ProjectName: "Dự án 42",
+          CustomerId: { Id: 9, CustomerName: "Đạt INTERN", CustomerCode: "DAT" },
+          SlaDefinitionId: { Id: 3, Title: "SLA-03" },
+          SupportTeamId: { Id: 7, TeamName: "Network Support Nam (T003)" },
+          Region: "Trung",
+          ServiceStartDate: "2026-01-03T00:00:00.000Z",
+          ServiceEndDate: "2027-05-27T00:00:00.000Z",
+          Status: "Active",
+        }),
+      getAllItems: jest.fn((listTitle: string) => {
+        if (listTitle.includes("Customers")) {
+          return Promise.resolve([{ Id: 9, CustomerCode: "DAT", CustomerName: "Đạt INTERN" }]);
+        }
+        if (listTitle.includes("SLA")) {
+          return Promise.resolve([{ Id: 3, Title: "SLA-03" }]);
+        }
+        return Promise.resolve([{ Id: 7, TeamName: "Network Support Nam (T003)" }]);
+      }),
+    };
+
+    return { repo, commandRepository: new SupportProjectCommandRepository(repo as any) };
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("logs JSON diagnostics with the full table projection after an update", async () => {
+    const { commandRepository } = setup();
+    const consoleSpy = jest.spyOn(console, "info").mockImplementation();
+
+    const saved = await commandRepository.update(42, draft);
+
+    expect(saved).toEqual(expect.objectContaining({
+      customerName: "Đạt INTERN",
+      slaPolicy: "SLA-03",
+      supportTeam: "Network Support Nam (T003)",
+    }));
+
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[SupportProjectUpdateDiagnostics]",
+      expect.any(String),
+    );
+
+    const [, serialized] = consoleSpy.mock.calls[0];
+    expect(JSON.parse(serialized)).toEqual(expect.objectContaining({
+      projectId: 42,
+      formDraft: expect.objectContaining({ customerName: "9" }),
+      sharePointPayload: expect.objectContaining({ CustomerIdId: 9 }),
+      readBackRaw: expect.objectContaining({ CustomerIdId: 9 }),
+      tableRow: expect.objectContaining({ customerName: "Đạt INTERN" }),
+      mismatches: expect.arrayContaining([
+        expect.objectContaining({ field: "customerName" }),
+      ]),
+    }));
+
+  });
+
+  it("logs no mismatches when the post-save readback already has the table projection", async () => {
+    const { repo, commandRepository } = setup();
+    const fullProject = {
+      Id: 42,
+      ProjectCode: "PRJ-42",
+      ProjectName: "Dự án 42",
+      CustomerId: { Id: 9, CustomerName: "Đạt INTERN", CustomerCode: "DAT" },
+      SlaDefinitionId: { Id: 3, Title: "SLA-03" },
+      SupportTeamId: { Id: 7, TeamName: "Network Support Nam (T003)" },
+      Region: "Trung",
+      ServiceStartDate: "2026-01-03T00:00:00.000Z",
+      ServiceEndDate: "2027-05-27T00:00:00.000Z",
+      Status: "Active",
+    };
+    repo.getItemById.mockReset().mockResolvedValue(fullProject);
+    const consoleSpy = jest.spyOn(console, "info").mockImplementation();
+
+    await commandRepository.update(42, draft);
+
+    const [, serialized] = consoleSpy.mock.calls[0];
+    expect(JSON.parse(serialized).mismatches).toEqual([]);
+
+  });
+
+  it("returns the default readback when the full projection cannot be loaded", async () => {
+    const { repo, commandRepository } = setup();
+    repo.getItemById.mockReset()
+      .mockResolvedValueOnce({ Id: 42, ProjectCode: "PRJ-42", CustomerIdId: 9 })
+      .mockRejectedValueOnce(new Error("projection unavailable"));
+    jest.spyOn(console, "warn").mockImplementation();
+
+    await expect(commandRepository.update(42, draft)).resolves.toEqual(
+      expect.objectContaining({ customerName: "Khách hàng #9" }),
+    );
+  });
+});

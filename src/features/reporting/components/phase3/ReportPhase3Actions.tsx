@@ -1,6 +1,6 @@
 import { DefaultButton, PrimaryButton } from "@fluentui/react";
 import * as React from "react";
-import { SidePanel } from "../../../../core/ui";
+import { SidePanel } from "@core";
 
 import type { IReportExportArtifact } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
@@ -11,6 +11,7 @@ import type { IReportRuntimeAccess } from "../../services/ReportServiceBundle";
 import { useReportExportVM } from "../../viewmodels/useReportExportVM";
 import { useReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportExportAction from "./ReportExportAction";
+import { ReportSavedViewSummaryModal } from "./ReportSavedViewSummaryModal";
 import ReportSavedViewsPanel from "./ReportSavedViewsPanel";
 import styles from "./ReportPhase3.module.scss";
 
@@ -92,13 +93,17 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
     onRestore(query);
     setActivePanel(null);
   }, [onRestore]);
+  const savedViewsServices = React.useMemo(
+    () => ({ savedViews: services.savedViews }),
+    [services.savedViews]
+  );
   const savedViews = useReportSavedViewsVM({
     access,
     onRestore: handleRestore,
     options,
     query: savedViewsQuery,
     reportType,
-    services: { savedViews: services.savedViews },
+    services: savedViewsServices,
   });
   const can = capabilities?.can || (() => true);
   const canExportReport = canExport !== false && can(actionForReportType(reportType));
@@ -151,6 +156,8 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
           <ReportExportRegion autoPrepareToken={autoPrepareToken} compact={compact} exportQuery={exportQuery} onDownload={onDownload} onExportBusyChange={onExportBusyChange} options={options} reportType={reportType} services={services} viewportWidth={viewportWidth} />
         </SidePanel>
       )}
+
+      <ReportSavedViewSummaryModal view={savedViews.viewSummary} onClose={savedViews.closeViewSummary} />
     </section>
   );
 };

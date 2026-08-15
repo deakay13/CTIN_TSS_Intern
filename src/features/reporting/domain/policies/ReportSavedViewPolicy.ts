@@ -32,6 +32,15 @@ export class ReportSavedViewPolicy {
     }
   }
 
+  public assertCanDelete(view: IReportSavedView, principalEmail: string): void {
+    const ownerEmail = this.normalizeEmail(view && view.ownerEmail);
+    const normalizedPrincipalEmail = this.normalizeEmail(principalEmail);
+    if (ownerEmail.length === 0 || normalizedPrincipalEmail.length === 0 ||
+      ownerEmail !== normalizedPrincipalEmail) {
+      this.throwForbidden();
+    }
+  }
+
   public assertNameAvailable(viewName: string, existing: IReportSavedView | undefined): void {
     if (existing && existing.viewName.trim() === viewName) {
       throw new Error("SAVED_VIEW_NAME_EXISTS");

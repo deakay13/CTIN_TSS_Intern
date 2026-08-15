@@ -8,10 +8,16 @@ import type { ISupportCatalogManagement } from "@features/supportCatalog/models/
 
 initializeIcons(undefined, { disableWarnings: true });
 
+const mockAllowedActions = new Set<string>();
+const mockAccess = {
+  can: (actionCode: string) => mockAllowedActions.has(actionCode),
+  hasAnyAccess: true,
+};
+
 jest.mock("@features/supportCatalog/ui/MdmAccessContext", () => ({
   useMdmAccess: () => ({
     isLoading: false,
-    access: { can: () => true, hasAnyAccess: true },
+    access: mockAccess,
     reload: jest.fn(),
   }),
 }));
@@ -24,7 +30,10 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 };
 
 describe("SupportCategoriesPage", () => {
+  beforeEach(() => mockAllowedActions.clear());
+
   it("loads categories and exposes the add action for an authorized user", async () => {
+    mockAllowedActions.add("mdm.customer.manage");
     let renderer: ReturnType<typeof create>;
     act(() => {
       renderer = create(
@@ -53,5 +62,18 @@ describe("SupportCategoriesPage", () => {
     expect(
       renderer!.root.findByProps({ "aria-label": "Thêm khách hàng mới" }),
     ).toBeDefined();
+  });
+
+  it("shows Import Excel only when the separate import action is granted", async () => {
+    mockAllowedActions.add("mdm.import.execute");
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(MemoryRouter, null, React.createElement(SupportCategoriesPage, { catalog })));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(renderer!.root.findByProps({ "aria-label": "Import Excel" })).toBeDefined();
+    expect(renderer!.root.findAllByProps({ "aria-label": "Thêm khách hàng mới" })).toHaveLength(0);
   });
 });

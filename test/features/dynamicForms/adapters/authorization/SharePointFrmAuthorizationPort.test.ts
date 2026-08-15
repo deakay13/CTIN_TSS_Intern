@@ -52,6 +52,26 @@ describe("FrmRbacAuthorizationPort", () => {
     jest.restoreAllMocks();
   });
 
+  it.each(Object.entries(FRM_PERMISSION_TO_ACTION_CODE))(
+    "does not let %s imply any other FRM permission",
+    async (grantedPermission, grantedAction) => {
+      const dependencies = createDependencies(Object.fromEntries(
+        FRM_PERMISSION_ACTION_CODES.map((actionCode) => [
+          actionCode,
+          evaluation(actionCode === grantedAction ? "granted" : "denied"),
+        ]),
+      ));
+      const port = new FrmRbacAuthorizationPort({} as any, dependencies);
+
+      await port.load("isolated@ctin.vn");
+
+      Object.keys(FRM_PERMISSION_TO_ACTION_CODE).forEach((permission) => {
+        expect(port.can(permission as keyof typeof FRM_PERMISSION_TO_ACTION_CODE))
+          .toBe(permission === grantedPermission);
+      });
+    },
+  );
+
   it("maps explicit FRM action grants from the shared RBAC evaluator", async () => {
     const dependencies = createDependencies(
       Object.fromEntries(FRM_PERMISSION_ACTION_CODES.map((actionCode) => [
@@ -185,5 +205,26 @@ describe("FrmRbacAuthorizationPort", () => {
     expect(port.canAccessScope!("ViewTemplates", { type: "Project", valueKey: "PRJ-02" })).toBe(false);
     expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-01" })).toBe(true);
     expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-02" })).toBe(false);
+  });
+
+  it.each([
+    [{ ticketType: "Incident" }, { ticketType: "ServiceRequest" }],
+    [{ severity: "Critical" }, { severity: "Low" }],
+    [{ status: "InProgress" }, { status: "Closed" }],
+  ])("does not reinterpret Ticket resolver fields as standalone FRM Data Scope", async (allowedContext, otherContext) => {
+    const dependencies = createDependencies({
+      [FRM_PERMISSION_TO_ACTION_CODE.ViewTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.ManageTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.PublishTemplates]: evaluation("denied"),
+      [FRM_PERMISSION_TO_ACTION_CODE.UseRuntimeForms]: evaluation("granted", [], {
+        all: false,
+        keyedScopes: { Customer: ["CUS-01"] },
+      }),
+    });
+    const port = new FrmRbacAuthorizationPort({} as any, dependencies);
+    await port.load("runtime@ctin.vn");
+
+    expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-01", ...allowedContext })).toBe(true);
+    expect(port.canAccessRuntimeContext!("UseRuntimeForms", { customerKey: "CUS-01", ...otherContext })).toBe(true);
   });
 });

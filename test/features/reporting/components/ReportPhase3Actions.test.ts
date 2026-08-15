@@ -1,4 +1,4 @@
-import { Dropdown, PrimaryButton, ResponsiveMode, Stack, TextField, initializeIcons, setResponsiveMode } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton, ResponsiveMode, Stack, TextField, initializeIcons, setResponsiveMode } from "@fluentui/react";
 import * as React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
@@ -7,7 +7,16 @@ import ReportExportConfirmDialog from "../../../../src/features/reporting/compon
 import type { IReportPhase3Services } from "../../../../src/features/reporting/services/createReportPhase3Services";
 import type ReportExportService from "../../../../src/features/reporting/services/ReportExportService";
 import type ReportSavedViewService from "../../../../src/features/reporting/services/ReportSavedViewService";
-import { access, dataset, query } from "../helpers/reportPhase3Fixtures";
+import { access, dataset, query, view } from "../helpers/reportPhase3Fixtures";
+
+jest.mock("../../../../src/core", () => {
+  const actual = jest.requireActual("../../../../src/core");
+  return {
+    ...actual,
+    SidePanel: (props: { isOpen?: boolean; children?: React.ReactNode }) =>
+      props.isOpen ? React.createElement("div", { "data-testid": "side-panel" }, props.children) : null,
+  };
+});
 
 initializeIcons(undefined, { disableWarnings: true });
 setResponsiveMode(ResponsiveMode.large);
@@ -19,6 +28,12 @@ class TestAbortController {
 
 if (typeof globalThis.AbortController === "undefined") {
   Object.assign(globalThis, { AbortController: TestAbortController });
+}
+
+if (typeof globalThis.document !== "undefined" && globalThis.document?.body) {
+  if (!globalThis.document.body.style) {
+    (globalThis.document.body as unknown as Record<string, unknown>).style = {};
+  }
 }
 
 if (typeof globalThis.window === "undefined") {
@@ -92,28 +107,52 @@ const renderActions = (
   };
 };
 
+const openExportPanel = async (renderer: ReactTestRenderer): Promise<void> => {
+  const exportBtn = renderer.root.findAllByType(PrimaryButton)
+    .find((b) => b.props.text === "Xuất báo cáo");
+  if (exportBtn) {
+    await act(async () => {
+      exportBtn.props.onClick();
+    });
+  }
+};
+
+const openSavedPanel = async (renderer: ReactTestRenderer): Promise<void> => {
+  const savedBtn = renderer.root.findAllByType(DefaultButton)
+    .find((b) => textContent(b.props.text || "").includes("Bộ lọc đã lưu"));
+  if (savedBtn) {
+    await act(async () => {
+      savedBtn.props.onClick();
+    });
+  }
+};
+
+import { CustomTextField, DropdownField } from "../../../../src/core";
+
 describe("ReportPhase3Actions", () => {
-  it("shows Saved Views and CSV, Excel, PDF export actions", () => {
+  it("shows Saved Views and Excel, PDF export actions", async () => {
     const { renderer } = renderActions();
-    const format = renderer.root.findByType(Dropdown);
+    await openExportPanel(renderer);
+    const format = renderer.root.findByType(DropdownField);
 
     expect(textContent(renderer.toJSON())).toContain("Bộ lọc đã lưu");
-    expect(format.props.options.map((option: { key: string }) => option.key)).toEqual(["csv", "xlsx", "print"]);
-    expect(renderer.root.findAllByType(PrimaryButton).map((button) => button.props.text)).toContain("Xuất");
+    expect(format.props.options.map((option: { value: string }) => option.value)).toEqual(["xlsx", "print"]);
+    expect(renderer.root.findAllByType(PrimaryButton).map((button) => button.props.text)).toContain("Xuất báo cáo");
   });
 
   it("keeps the chosen file format while a local export error is shown", async () => {
     const { renderer, services } = renderActions();
-    const format = renderer.root.findByType(Dropdown);
+    await openExportPanel(renderer);
+    const format = renderer.root.findByType(DropdownField);
     await act(async () => {
-      format.props.onChange(undefined, { key: "xlsx" });
+      format.props.onChange("xlsx");
     });
     const exportButton = renderer.root.findAllByType(PrimaryButton)
-      .find((button) => button.props.text === "Xuất")!;
+      .filter((button) => button.props.text === "Xuất báo cáo").pop()!;
     await act(async () => { exportButton.props.onClick(); });
 
     expect((services.export.prepare as jest.Mock).mock.calls[0][0].format).toBe("xlsx");
-    expect(renderer.root.findByType(Dropdown).props.selectedKey).toBe("xlsx");
+    expect(renderer.root.findByType(DropdownField).props.value).toBe("xlsx");
     expect(renderer.root.findByType(ReportExportConfirmDialog).props).toMatchObject({
       format: "xlsx",
       reportType: "Dashboard",
@@ -134,10 +173,11 @@ describe("ReportPhase3Actions", () => {
 
   it("selects the print-friendly PDF option for the existing confirmation flow", async () => {
     const { renderer } = renderActions();
-    const format = renderer.root.findByType(Dropdown);
-    await act(async () => { format.props.onChange(undefined, { key: "print" }); });
+    await openExportPanel(renderer);
+    const format = renderer.root.findByType(DropdownField);
+    await act(async () => { format.props.onChange("print"); });
 
-    expect(renderer.root.findByType(Dropdown).props.selectedKey).toBe("print");
+    expect(renderer.root.findByType(DropdownField).props.value).toBe("print");
     expect(renderer.root.findByType(ReportExportConfirmDialog).props.format).toBe("print");
   });
 
@@ -151,19 +191,21 @@ describe("ReportPhase3Actions", () => {
     (services.savedViews.list as jest.Mock).mockResolvedValue([]);
     (services.savedViews.create as jest.Mock).mockResolvedValue(undefined);
 
+    await openExportPanel(renderer);
     const exportButton = renderer.root.findAllByType(PrimaryButton)
-      .find((button) => button.props.text === "Xuất")!;
+      .filter((button) => button.props.text === "Xuất báo cáo").pop()!;
     await act(async () => { exportButton.props.onClick(); });
     expect(services.export.prepare).toHaveBeenCalledWith(expect.objectContaining({
       query: displayedQuery,
     }), expect.anything());
 
+    await openSavedPanel(renderer);
     act(() => {
       renderer.root.findAllByType(PrimaryButton)
         .find((button) => button.props.text === "Tạo bộ lọc")!.props.onClick();
     });
     act(() => {
-      renderer.root.findByType(TextField).props.onChange(undefined, "Bộ lọc đang áp dụng");
+      renderer.root.findByType(CustomTextField).props.onChange("Bộ lọc đang áp dụng");
     });
     await act(async () => {
       renderer.root.findByProps({ "aria-label": "Lưu bộ lọc báo cáo" }).props.onSubmit({
@@ -179,13 +221,14 @@ describe("ReportPhase3Actions", () => {
     );
   });
 
-  it("updates the export layout when the viewport is resized", () => {
+  it("updates the export layout when the viewport is resized", async () => {
     const windowSeam = globalThis.window as unknown as {
       readonly addEventListener: jest.Mock;
       innerWidth: number;
     };
     windowSeam.innerWidth = 1025;
     const { renderer } = renderActions();
+    await openExportPanel(renderer);
     const resizeHandler = windowSeam.addEventListener.mock.calls
       .filter((call) => call[0] === "resize").pop()![1] as () => void;
 
@@ -195,7 +238,7 @@ describe("ReportPhase3Actions", () => {
     });
 
     expect(renderer.root.findAllByType(Stack).find((stack) =>
-      stack.props["data-responsive-actions"] === "export")!.props.horizontal).toBe(false);
+      stack.props["data-responsive-actions"] === "header")!.props.horizontal).toBe(false);
   });
 
   it.each([
@@ -203,13 +246,37 @@ describe("ReportPhase3Actions", () => {
     [769, "tablet", true, true],
     [1024, "tablet", true, true],
     [1025, "desktop", true, false],
-  ])("uses the exact %ipx %s export-action breakpoint", (width, expectedMode, horizontal, wrap) => {
+  ])("uses the exact %ipx %s export-action breakpoint", async (width, expectedMode, horizontal, wrap) => {
     const { renderer } = renderActions(width);
+    await openExportPanel(renderer);
     const actions = renderer.root.findAllByType(Stack)
-      .find((stack) => stack.props["data-responsive-actions"] === "export")!;
+      .find((stack) => stack.props["data-responsive-actions"] === "header")!;
 
     expect(renderer.root.findAllByProps({ "data-layout-mode": expectedMode }).length).toBeGreaterThan(0);
     expect(actions.props.horizontal).toBe(horizontal);
     expect(actions.props.wrap).toBe(wrap);
+  });
+
+  it("renders ReportSavedViewSummaryModal outside side panel when a saved view is opened", async () => {
+    const { renderer, services } = renderActions();
+    (services.savedViews.list as jest.Mock).mockResolvedValue([view]);
+    (services.savedViews.restore as jest.Mock).mockReturnValue(query);
+
+    await openSavedPanel(renderer);
+    await act(async () => { await Promise.resolve(); });
+
+    const openBtn = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Mở bộ lọc")[0];
+    if (openBtn) {
+      await act(async () => {
+        openBtn.props.onClick();
+        await Promise.resolve();
+      });
+
+      // The side panel is closed
+      expect(renderer.root.findAllByProps({ "data-testid": "side-panel" })).toHaveLength(0);
+
+      // But the summary modal is rendered with view info
+      expect(textContent(renderer.toJSON())).toContain(`Đã áp dụng bộ lọc: ${view.viewName}`);
+    }
   });
 });

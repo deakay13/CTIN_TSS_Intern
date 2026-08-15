@@ -34,6 +34,7 @@ export interface IAssetTableProps {
   projectNameMap: Map<string | number, string>;
   dynamicVendorOptions: any[];
   hasManageRole: boolean;
+  canReplaceSerial: boolean;
   onEdit: (asset: IAsset) => void;
   onRma: (asset: IAsset) => void;
   getProjectHref?: (asset: IAsset) => string | undefined;
@@ -47,6 +48,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   projectNameMap,
   dynamicVendorOptions,
   hasManageRole,
+  canReplaceSerial,
   onEdit,
   onRma,
   getProjectHref,
@@ -155,7 +157,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         );
       },
     },
-    ...(hasManageRole ? [{
+    ...(hasManageRole || canReplaceSerial ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -165,8 +167,8 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
             actions={[
-              { key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) },
-              { key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) },
+              ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
+              ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
             ]}
             ariaLabel="Thao tác"
           />
@@ -178,6 +180,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   return <DataTable
         items={assets as any[]}
         columns={columns}
+        scrollMode="page"
         emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"}
         emptyDescription={
           emptyDescription ||

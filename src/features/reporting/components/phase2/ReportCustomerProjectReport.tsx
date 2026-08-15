@@ -10,7 +10,7 @@ import { buildCustomerProjectBreachRanking } from "./charts/ReportChartData";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
-import { ViewButton } from "@core/ui";
+import { EmptyState, ViewButton } from "@core/ui";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 const renderDimensionBadges = (values: readonly { readonly key: string; readonly count: number }[]): React.ReactNode => {
@@ -39,14 +39,23 @@ export const ReportCustomerProjectReport: React.FC<{
   readonly isExporting?: boolean;
   onDrilldown?(row: IReportCustomerProjectMetrics): void;
   onExport?(): void;
+  onLoad?(): void;
   onRetry(): void;
-}> = ({ state, layoutMode, isExporting, onDrilldown, onExport, onRetry }) => {
+}> = ({ state, layoutMode, isExporting, onDrilldown, onExport, onLoad, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
 
   if (state.kind === "loading") return <ProgressIndicator label="Đang tải báo cáo khách hàng và dự án" />;
   if (state.kind === "error") return <MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải báo cáo khách hàng và dự án.</MessageBar>;
-  if (state.kind !== "ready") return <MessageBar>{state.kind === "empty" ? "Không có dữ liệu." : "Chưa tải dữ liệu."}</MessageBar>;
+  if (state.kind === "idle") return <MessageBar actions={onLoad ? <DefaultButton className={styles.workloadAction} onClick={onLoad} text="Tải báo cáo" /> : undefined}>Chưa tải dữ liệu.</MessageBar>;
+  if (state.kind !== "ready") return (
+    <EmptyState
+      compact
+      iconName="CityNext"
+      title="Không có dữ liệu khách hàng & dự án"
+      description="Không có thông tin phiếu theo khách hàng hoặc dự án trong bộ lọc hiện tại."
+    />
+  );
 
   const columns: Column<IReportCustomerProjectMetrics>[] = [
     { id: "customer", title: "Khách hàng", width: "100px", render: (row) => (
@@ -67,7 +76,37 @@ export const ReportCustomerProjectReport: React.FC<{
     { id: "resolution", title: "Giải quyết trung bình (phút)", width: "160px", render: (row) => row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes },
     { id: "ticketType", title: "Loại phiếu", width: "160px", render: (row) => renderDimensionBadges(row.topTicketTypes) },
     { id: "rootCause", title: "Nguyên nhân gốc", width: "170px", render: (row) => renderDimensionBadges(row.topRootCauses) },
-    ...(onDrilldown ? [{ id: "drilldown", title: "Chi tiết", width: "140px", sticky: "right", render: (row: IReportCustomerProjectMetrics) => <ViewButton variant="full" label="Xem phiếu" onClick={() => onDrilldown(row)} aria-label={`Xem phiếu ${rowLabel(row)}`} /> } as Column<IReportCustomerProjectMetrics>] : []),
+    ...(onDrilldown ? [{
+      id: "drilldown",
+      title: "Chi tiết",
+      width: "140px",
+      sticky: "right",
+      render: (row: IReportCustomerProjectMetrics) => (
+        <ViewButton
+          variant="full"
+          label="Xem phiếu"
+          onClick={() => {
+            // eslint-disable-next-line no-console
+            console.info("[TSS_REP_UI_CLICK_VIEW_TICKETS]", JSON.stringify({
+              timestamp: new Date().toISOString(),
+              grain: row.grain,
+              customerCode: row.customerCode,
+              customerName: row.customerName,
+              projectCode: row.projectCode,
+              projectName: row.projectName,
+              ticketVolume: row.ticketVolume,
+              slaMetCount: row.slaMetCount,
+              slaBreachedCount: row.slaBreachedCount,
+              slaNotConfiguredCount: row.slaNotConfiguredCount,
+              topTicketTypes: row.topTicketTypes,
+              topRootCauses: row.topRootCauses,
+            }, null, 2));
+            onDrilldown(row);
+          }}
+          aria-label={`Xem phiếu ${rowLabel(row)}`}
+        />
+      ),
+    } as Column<IReportCustomerProjectMetrics>] : []),
   ];
 
   const renderCharts = () => {

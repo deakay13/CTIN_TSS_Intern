@@ -131,6 +131,31 @@ describe("SharePointReportDetailRepository", () => {
     jest.restoreAllMocks();
   });
 
+  it("emits JSON detail fetch diagnostics for hydrated ticket rows", async () => {
+    const repository = new SharePointReportDetailRepository({} as never);
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1), ticketRow(2)] });
+
+    const result = await repository.loadTicketRows([1, 2], new ReportWorkBudget());
+
+    expect(result.value).toHaveLength(2);
+    const payloads = info.mock.calls
+      .filter(([tag]) => tag === "[TSS_REP_DETAIL_FETCH_TRACE]")
+      .map(([, payload]) => JSON.parse(String(payload)));
+    expect(payloads).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        listTitle: "TSS_Tickets",
+        kind: "tickets",
+        pageCount: 1,
+        rawRowCount: 2,
+        mappedRowCount: 2,
+        top: 2,
+        durationMs: expect.any(Number),
+      }),
+    ]));
+    expect(JSON.stringify(payloads)).not.toContain("engineer@ctin.vn");
+  });
+
   it("maps SharePoint ticket rows to typed detail records at the repository boundary", async () => {
     const repository = new SharePointReportDetailRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [ticketRow(1)] });
@@ -292,6 +317,7 @@ describe("SharePointReportDetailRepository", () => {
     expect(options).toMatchObject({ top: 200 });
     expect(options.select).toEqual(expect.arrayContaining(["DurationMinutes", "OccurredAt"]));
     expect(options.filter).toContain("ActivityType eq 'Worklog'");
+    expect(options.filter).toContain("ActivityType eq 'WorklogCorrection'");
     expect(options.filter).toContain(`OccurredAt ge '${query.dateRange.fromInclusive}'`);
     expect(options.filter).toContain(`OccurredAt lt '${query.dateRange.toExclusive}'`);
     expect(options.filter).not.toContain(" ne ");

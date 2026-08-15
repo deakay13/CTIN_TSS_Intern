@@ -9,11 +9,15 @@ export const REPORT_SOURCE_VALIDATION_REASONS = [
 
 export type ReportSourceValidationReason = typeof REPORT_SOURCE_VALIDATION_REASONS[number];
 export type ReportDataQualityStatus = "complete" | "partial" | "notEvaluated";
+export type ReportDataQualitySeverity = "none" | "moderate" | "significant";
 
 export interface IReportDataQuality {
   readonly status: ReportDataQualityStatus;
   readonly candidateTicketCount: number;
   readonly excludedTicketCount: number;
+  readonly validTicketCount: number;
+  readonly excludedRatioPercent: number;
+  readonly severity: ReportDataQualitySeverity;
   readonly reasonCounts: Readonly<Partial<Record<ReportSourceValidationReason, number>>>;
 }
 
@@ -33,6 +37,9 @@ export const createNotEvaluatedReportDataQuality = (): IReportDataQuality => ({
   status: "notEvaluated",
   candidateTicketCount: 0,
   excludedTicketCount: 0,
+  validTicketCount: 0,
+  excludedRatioPercent: 0,
+  severity: "none",
   reasonCounts: {},
 });
 
@@ -73,5 +80,22 @@ export const readReportDataQuality = (value: unknown): IReportDataQuality => {
     (status === "partial" && excluded === 0)) {
     throw new Error("REPORT_DATA_QUALITY_INVALID");
   }
-  return { status, candidateTicketCount: candidates, excludedTicketCount: excluded, reasonCounts };
+
+  const validTicketCount = Math.max(0, candidates - excluded);
+  const excludedRatioPercent = candidates > 0
+    ? Math.round((excluded / candidates) * 1000) / 10
+    : 0;
+  const severity: ReportDataQualitySeverity = (status === "complete" || excluded === 0)
+    ? "none"
+    : (excludedRatioPercent >= 5 || excluded > 50 ? "significant" : "moderate");
+
+  return {
+    status,
+    candidateTicketCount: candidates,
+    excludedTicketCount: excluded,
+    validTicketCount,
+    excludedRatioPercent,
+    severity,
+    reasonCounts,
+  };
 };

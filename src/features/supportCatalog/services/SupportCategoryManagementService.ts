@@ -1,12 +1,28 @@
 import type { ISupportCatalogManagement, ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
 import type { ISupportCategory } from "../models/ISupportCategory";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import type { IMdmActionAuthorizer } from "./MdmAccessService";
 
 export default class SupportCategoryManagementService {
-  public constructor(private readonly catalog: ISupportCatalogManagement) {}
+  public constructor(
+    private readonly catalog: ISupportCatalogManagement,
+    private readonly authorizer: IMdmActionAuthorizer,
+  ) {}
 
   public async save(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+    return this.saveValidated(draft, id);
+  }
+
+  public async import(draft: ISupportCategoryDraft): Promise<ISupportCategory> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+    return this.saveValidated(draft);
+  }
+
+  private async saveValidated(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
+    const email = draft.email ? draft.email.trim() : undefined;
 
     if (!code) {
       throw new Error("Vui lòng nhập Mã Khách hàng.");
@@ -31,6 +47,11 @@ export default class SupportCategoryManagementService {
     if (categories.some((category) => category.id !== id && category.code.toLowerCase() === code.toLowerCase())) {
       throw new Error(`Mã Khách hàng "${code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
+    if (email && categories.some((category) =>
+      category.id !== id && category.email?.trim().toLowerCase() === email.toLowerCase(),
+    )) {
+      throw new Error(`Email "${email}" đã được sử dụng cho một khách hàng khác. Vui lòng nhập email khác.`);
+    }
 
     const isActive = id === undefined ? (draft.isActive !== undefined ? draft.isActive : true) : draft.isActive;
 
@@ -40,7 +61,7 @@ export default class SupportCategoryManagementService {
         code,
         name,
         phone: draft.phone ? draft.phone.trim() : undefined,
-        email: draft.email ? draft.email.trim() : undefined,
+        email,
         region: draft.region.trim(),
         serviceGroup: draft.serviceGroup.trim(),
         isActive,

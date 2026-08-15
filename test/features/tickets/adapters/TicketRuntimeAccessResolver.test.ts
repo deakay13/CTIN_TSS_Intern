@@ -14,6 +14,77 @@ const scope: EffectiveDataScopeExpression = {
 };
 
 describe("TicketRuntimeAccessResolver", () => {
+  it.each(TICKET_PERMISSION_ACTION_CODE_LIST)("keeps %s independent from every other TKT action", async (grantedAction) => {
+    const evaluateActions = jest.fn(async () => Object.fromEntries(
+      TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {
+        decision: action === grantedAction ? "granted" : "denied",
+        effectiveScope: scope,
+        sources: [],
+        issues: [],
+      }]),
+    ));
+    const resolver = new TicketRuntimeAccessResolver(
+      { evaluateActions } as never,
+      { getActiveTeamsForUser: jest.fn(async () => []) },
+    );
+
+    const access = await resolver.resolve(`${grantedAction}@example.com`);
+
+    expect(access.canAction(grantedAction)).toBe(true);
+    TICKET_PERMISSION_ACTION_CODE_LIST
+      .filter((action) => action !== grantedAction)
+      .forEach((action) => expect(access.canAction(action)).toBe(false));
+  });
+
+  it("fails closed only the action whose evaluation contains a scope issue", async () => {
+    const evaluateActions = jest.fn(async () => Object.fromEntries(
+      TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {
+        decision: "granted",
+        effectiveScope: {
+          ...scope,
+          issues: action === "ticket.close" ? [{ assignmentId: 1, code: "INVALID_JSON", message: "Invalid" }] : [],
+        },
+        sources: [],
+        issues: action === "ticket.close" ? [{ assignmentId: 1, code: "INVALID_JSON", message: "Invalid" }] : [],
+      }]),
+    ));
+    const resolver = new TicketRuntimeAccessResolver(
+      { evaluateActions } as never,
+      { getActiveTeamsForUser: jest.fn(async () => []) },
+    );
+
+    const access = await resolver.resolve("agent@example.com");
+
+    expect(access.canAction("ticket.read")).toBe(true);
+    expect(access.canAction("ticket.close")).toBe(false);
+  });
+
+  it("drops revoked permissions after an explicit snapshot refresh", async () => {
+    let granted = true;
+    const evaluateActions = jest.fn(async () => Object.fromEntries(
+      TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {
+        decision: granted && action === "ticket.read" ? "granted" : "denied",
+        effectiveScope: scope,
+        sources: [],
+        issues: [],
+      }]),
+    ));
+    const resolver = new TicketRuntimeAccessResolver(
+      { evaluateActions } as never,
+      { getActiveTeamsForUser: jest.fn(async () => []) },
+    );
+
+    const beforeRevocation = await resolver.resolve("viewer@example.com");
+    granted = false;
+    const cached = await resolver.resolve("viewer@example.com");
+    const afterRefresh = await resolver.refresh("viewer@example.com");
+
+    expect(beforeRevocation.canAction("ticket.read")).toBe(true);
+    expect(cached.canAction("ticket.read")).toBe(true);
+    expect(afterRefresh.canAction("ticket.read")).toBe(false);
+    expect(afterRefresh.snapshot.resolvedAt).toBeGreaterThanOrEqual(beforeRevocation.snapshot.resolvedAt);
+    expect(evaluateActions).toHaveBeenCalledTimes(2);
+  });
   it("normalizes the principal, evaluates the complete catalog once, and reuses the snapshot", async () => {
     const evaluateActions = jest.fn(async (_context: unknown, _actions: readonly string[]) => Object.fromEntries(
       TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {

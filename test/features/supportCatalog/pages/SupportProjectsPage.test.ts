@@ -8,10 +8,12 @@ import type { ISupportCatalogManagement } from "@features/supportCatalog/models/
 
 initializeIcons(undefined, { disableWarnings: true });
 
+const mockAccess = { can: () => true, hasAnyAccess: true };
+
 jest.mock("@features/supportCatalog/ui/MdmAccessContext", () => ({
   useMdmAccess: () => ({
     isLoading: false,
-    access: { can: () => true, hasAnyAccess: true },
+    access: mockAccess,
     reload: jest.fn(),
   }),
 }));

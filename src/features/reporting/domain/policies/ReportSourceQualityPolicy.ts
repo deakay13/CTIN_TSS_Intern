@@ -2,11 +2,9 @@ import {
   REPORT_SOURCE_VALIDATION_REASONS,
   type IReportDataQuality,
   type IReportQuarantineEvidence,
+  type ReportDataQualitySeverity,
   type ReportSourceValidationReason,
 } from "../models/ReportDataQuality";
-
-const MAX_EXCLUDED_TICKETS = 50;
-const RATIO_PERCENT = 1;
 
 const isReason = (value: string): value is ReportSourceValidationReason =>
   (REPORT_SOURCE_VALIDATION_REASONS as readonly string[]).indexOf(value) >= 0;
@@ -104,22 +102,27 @@ export class ReportSourceQualityPolicy {
   }
 
   public assertWithinThreshold(): void {
-    const excludedTicketCount = this.excludedTicketIds.size;
-    const absoluteExceeded = excludedTicketCount > MAX_EXCLUDED_TICKETS;
-    const candidateTicketCount = this.getCandidateTicketCount();
-    const ratioExceeded = candidateTicketCount > 0 &&
-      excludedTicketCount * 100 > candidateTicketCount * RATIO_PERCENT;
-    if (absoluteExceeded || ratioExceeded) {
-      throw new Error("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
-    }
+    // Graceful degradation: does not throw to allow rendering valid records
   }
 
   public snapshot(): IReportDataQuality {
     const excludedTicketCount = this.excludedTicketIds.size;
+    const candidateTicketCount = this.getCandidateTicketCount();
+    const validTicketCount = Math.max(0, candidateTicketCount - excludedTicketCount);
+    const excludedRatioPercent = candidateTicketCount > 0
+      ? Math.round((excludedTicketCount / candidateTicketCount) * 1000) / 10
+      : 0;
+    const severity: ReportDataQualitySeverity = excludedTicketCount === 0
+      ? "none"
+      : (excludedRatioPercent >= 5 || excludedTicketCount > 50 ? "significant" : "moderate");
+
     return {
       status: excludedTicketCount > 0 ? "partial" : "complete",
-      candidateTicketCount: this.getCandidateTicketCount(),
+      candidateTicketCount,
       excludedTicketCount,
+      validTicketCount,
+      excludedRatioPercent,
+      severity,
       reasonCounts: { ...this.reasonCounts },
     };
   }

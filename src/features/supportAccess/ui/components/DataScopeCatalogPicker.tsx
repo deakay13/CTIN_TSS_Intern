@@ -301,10 +301,23 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
           border: 1px solid #cbd5e1 !important;
           min-width: 380px !important;
         }
+        .adm-data-scope-catalog-picker-callout,
+        .adm-data-scope-catalog-picker-callout *,
+        .adm-data-scope-catalog-picker-callout [data-is-scrollable="true"],
+        .adm-data-scope-catalog-picker-callout .ms-Suggestions-container {
+          scrollbar-width: thin !important;
+          scrollbar-color: #cbd5e1 transparent !important;
+        }
         .adm-data-scope-catalog-picker-callout::-webkit-scrollbar,
         .adm-data-scope-catalog-picker-callout *::-webkit-scrollbar {
-          width: 5px !important;
-          height: 5px !important;
+          width: 6px !important;
+          height: 6px !important;
+        }
+        .adm-data-scope-catalog-picker-callout::-webkit-scrollbar-button,
+        .adm-data-scope-catalog-picker-callout *::-webkit-scrollbar-button {
+          display: none !important;
+          height: 0 !important;
+          width: 0 !important;
         }
         .adm-data-scope-catalog-picker-callout::-webkit-scrollbar-track,
         .adm-data-scope-catalog-picker-callout *::-webkit-scrollbar-track {
@@ -320,11 +333,6 @@ export const DataScopeCatalogPicker: React.FC<IDataScopeCatalogPickerProps> = ({
         .adm-data-scope-catalog-picker-callout::-webkit-scrollbar-thumb:hover,
         .adm-data-scope-catalog-picker-callout *::-webkit-scrollbar-thumb:hover {
           background: #0078d4 !important;
-        }
-        .adm-data-scope-catalog-picker-callout,
-        .adm-data-scope-catalog-picker-callout * {
-          scrollbar-width: thin !important;
-          scrollbar-color: #cbd5e1 transparent !important;
         }
         .adm-data-scope-catalog-picker-callout .ms-Suggestions-item {
           border-bottom: 1px solid #f1f5f9;

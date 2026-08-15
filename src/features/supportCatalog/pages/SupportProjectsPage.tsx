@@ -114,10 +114,7 @@ const ReadOnlyProjects: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
-        </div>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {hasContext && (
           <MdmContextFilter
             message={contextMessage}
@@ -179,10 +176,6 @@ const ManagedProjects: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
-  const service = React.useMemo(() => new SupportProjectService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
-
   const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
   const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
@@ -191,6 +184,13 @@ const ManagedProjects: React.FC<
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
+  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const service = React.useMemo(
+    () => new SupportProjectService(catalog, mdmAccess),
+    [catalog, mdmAccess],
+  );
+  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const vm = useCatalogEditorVM(editor);
 
   const loadCategories = React.useCallback(async () => {
     setIsCategoriesLoading(true);
@@ -313,7 +313,7 @@ const ManagedProjects: React.FC<
     let successCount = 0; const errorsList: string[] = [];
     for (const row of validRows) {
       try {
-        const saved = await vm.save({
+        const saved = await service.import({
           code: row.code || "",
           projectName: row.name || row.projectName || row.code || "",
           customerName: row.customerCode || row.customerName || "",
@@ -357,7 +357,7 @@ const ManagedProjects: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {categoriesError && guidedIntent?.kind === "createProjectForCustomer" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={categoriesError} />
@@ -373,15 +373,6 @@ const ManagedProjects: React.FC<
             onDismiss={() => setNextProject(undefined)}
           />
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#323130" }}>Danh sách Dự án</h3>
-          {hasManageRole && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" onClick={() => formVM.setIsImportModalOpen(true)} />
-              <ActionButton variant="full" iconName="Add" label="Thêm dự án mới" onClick={formVM.openAddModal} />
-            </div>
-          )}
-        </div>
         {hasContext && (
           <MdmContextFilter
             message={contextMessage}
@@ -390,7 +381,44 @@ const ManagedProjects: React.FC<
             onClear={onClearContext}
           />
         )}
-        <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
+        <ProjectFilterBar
+          isMobile={isMobile}
+          {...listVM}
+          regionOptions={regionOptions}
+          statusOptions={statusOptions}
+          actionButtons={
+            hasManageRole || canImport ? (
+              <>
+                <style>{`
+                  .excel-import-btn {
+                    background-color: #f0fdf4 !important;
+                    color: #107c41 !important;
+                    border: 1px solid #107c41 !important;
+                    font-weight: 600 !important;
+                  }
+                  .excel-import-btn:hover {
+                    background-color: #dcfce7 !important;
+                    color: #15803d !important;
+                    border-color: #15803d !important;
+                  }
+                `}</style>
+                {canImport && <ActionButton
+                  variant="ghost"
+                  iconName="ExcelDocument"
+                  label="Import Excel"
+                  className="excel-import-btn"
+                  onClick={() => formVM.setIsImportModalOpen(true)}
+                />}
+                {hasManageRole && <ActionButton
+                  variant="full"
+                  iconName="Add"
+                  label="Thêm dự án mới"
+                  onClick={formVM.openAddModal}
+                />}
+              </>
+            ) : undefined
+          }
+        />
         <ProjectTable
           projects={pagination.paginatedItems}
           hasManageRole={hasManageRole}

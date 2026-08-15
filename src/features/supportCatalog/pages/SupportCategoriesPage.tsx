@@ -89,7 +89,7 @@ const ReadOnlyCategories: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {hasContext && (
           <MdmContextFilter
             message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
@@ -143,15 +143,18 @@ const ManagedCategories: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
-  const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
-
   const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(["Bảo hành", "Sau dự án", "Hỗ trợ"]);
   const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const service = React.useMemo(
+    () => new SupportCategoryManagementService(catalog, mdmAccess),
+    [catalog, mdmAccess],
+  );
+  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const vm = useCatalogEditorVM(editor);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -181,7 +184,7 @@ const ManagedCategories: React.FC<
     let successCount = 0; const errorsList: string[] = [];
     for (const row of validRows) {
       try {
-        const saved = await vm.save({
+        const saved = await service.import({
           code: row.code || "", name: row.name || "", phone: row.phone || row.customerPhone || "", email: row.email || row.customerEmail || "",
           region: row.region || "Toàn quốc", serviceGroup: row.serviceGroup || "Bảo hành", isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
         });
@@ -248,7 +251,7 @@ const ManagedCategories: React.FC<
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {nextCustomer && (
           <MdmNextStepPrompt
             step={1}
@@ -258,15 +261,6 @@ const ManagedCategories: React.FC<
             onDismiss={() => setNextCustomer(undefined)}
           />
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px", borderBottom: "1px solid #edebe9", paddingBottom: "16px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách Khách hàng & Nhóm dịch vụ</h3>
-          {hasManageRole && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" onClick={() => formVM.setIsImportModalOpen(true)} />
-              <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />
-            </div>
-          )}
-        </div>
         {hasContext && (
           <MdmContextFilter
             message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
@@ -275,7 +269,34 @@ const ManagedCategories: React.FC<
             onClear={onClearContext}
           />
         )}
-        <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
+        <CategoryFilterBar
+          isMobile={isMobile}
+          {...listVM}
+          regionOptions={regionOptions}
+          serviceGroupOptions={serviceGroupOptions}
+          statusOptions={statusOptions}
+          actionButtons={
+            hasManageRole || canImport ? (
+              <>
+                <style>{`
+                  .excel-import-btn {
+                    background-color: #f0fdf4 !important;
+                    color: #107c41 !important;
+                    border: 1px solid #107c41 !important;
+                    font-weight: 600 !important;
+                  }
+                  .excel-import-btn:hover {
+                    background-color: #dcfce7 !important;
+                    color: #15803d !important;
+                    border-color: #15803d !important;
+                  }
+                `}</style>
+                {canImport && <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" className="excel-import-btn" onClick={() => formVM.setIsImportModalOpen(true)} />}
+                {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
+              </>
+            ) : undefined
+          }
+        />
         <CategoryTable
           categories={pagination.paginatedItems}
           hasManageRole={hasManageRole}

@@ -4,6 +4,7 @@ import { Panel, PanelType } from "@fluentui/react";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportCustomerProjectMetrics, ReportDrilldownPopulation, ReportMetricKey } from "../../domain/models/ReportDetailModels";
 import type { IReportQuery } from "../../domain/models/ReportQuery";
+import ReportQueryService from "../../services/ReportQueryService";
 import type { ReportType } from "../../domain/models/ReportSavedView";
 import type { IReportPhase2Services } from "../../services/createReportPhase2Services";
 import type { IReportRuntimeAccess } from "../../services/ReportServiceBundle";
@@ -76,6 +77,37 @@ const useViewportWidth = (override?: number): number => {
   return override === undefined ? windowWidth : override;
 };
 
+const useDeferredReportOnVisible = (
+  state: { readonly kind: string },
+  query: IReportQuery,
+  load: () => Promise<void>,
+): React.RefObject<HTMLElement> => {
+  const targetRef = React.useRef<HTMLElement>(null);
+  const loadedQueryRef = React.useRef<string>();
+  const queryKey = JSON.stringify(new ReportQueryService().normalize(query));
+
+  React.useEffect(() => {
+    if (
+      state.kind !== "idle" ||
+      loadedQueryRef.current === queryKey ||
+      typeof IntersectionObserver === "undefined" ||
+      !targetRef.current
+    ) return undefined;
+
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      if (loadedQueryRef.current === queryKey) return;
+      loadedQueryRef.current = queryKey;
+      observer.disconnect();
+      void load();
+    }, { rootMargin: "0px 0px 200px 0px" });
+    observer.observe(targetRef.current);
+    return () => observer.disconnect();
+  }, [load, queryKey, state.kind]);
+
+  return targetRef;
+};
+
 interface IReportDrilldownAndSlaRiskRegionProps {
   readonly query: IReportQuery;
   readonly options: IReportFilterOptionSnapshot;
@@ -123,6 +155,14 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
         }
         type={PanelType.large}
         isLightDismiss={true}
+        styles={{
+          navigation: {
+            borderBottom: "1px solid #e2e8f0",
+          },
+          content: {
+            paddingTop: "20px",
+          },
+        }}
       >
         {selectedMetric && (
           <p className={styles.contextSummary}>
@@ -189,8 +229,9 @@ const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query
   readonly onOpen: (row: IReportCustomerProjectMetrics) => void;
 }> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport, onOpen }) => {
   const customerProject = useReportCustomerProjectVM({ service: services.customerProject, query, options });
+  const sectionRef = useDeferredReportOnVisible(customerProject.state, query, customerProject.load);
   return capabilities.can("report.customer_project.view") ? (
-    <section className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
+    <section ref={sectionRef} className={styles.region} data-report-region="customer-project" aria-labelledby="report-customer-project-title">
       <ReportSectionHeader
         isExporting={isExporting}
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
@@ -203,6 +244,7 @@ const ReportCustomerProjectRegion: React.FC<Pick<IReportPhase2PanelProps, "query
         layoutMode={layoutMode}
         onDrilldown={capabilities.can("report.drill_down") ? onOpen : undefined}
         onExport={capabilities.can("report.export") ? () => { onRequestExport?.("Customer", query); } : undefined}
+        onLoad={() => { void customerProject.load(); }}
         onRetry={() => { void customerProject.retry(); }}
         state={customerProject.state}
       />
@@ -215,10 +257,11 @@ const ReportSlaTimelineRegion: React.FC<Pick<IReportPhase2PanelProps, "query" | 
   readonly layoutMode: ReportPhase2LayoutMode;
 }> = ({ query, options, services, capabilities, layoutMode, isExporting, onRequestExport }) => {
   const slaTimeline = useReportSlaTimelineVM({ service: services.slaTimeline, query, options });
+  const sectionRef = useDeferredReportOnVisible(slaTimeline.state, query, slaTimeline.load);
   const onExport = capabilities.can("report.export") ? () => { onRequestExport?.("SLA", query); } : undefined;
   return capabilities.can("report.sla_timeline.view") ? (
-    <section className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
-      <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={onExport} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
+    <section ref={sectionRef} className={styles.region} data-report-region="sla-timeline" aria-labelledby="report-sla-timeline-title">
+      <ReportSlaTimelineReport isExporting={isExporting} layoutMode={layoutMode} onExport={onExport} onLoad={() => { void slaTimeline.load(); }} onRetry={() => { void slaTimeline.retry(); }} state={slaTimeline.state} />
     </section>
   ) : null;
 };
@@ -243,9 +286,20 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
     void drilldownRef.current?.open(population);
   }, [reportCapabilities]);
   const openWorkloadEngineer = React.useCallback((_workloadQuery: IReportQuery, population: ReportDrilldownPopulation): void => {
+    // eslint-disable-next-line no-console
+    console.info("[TSS_REP_PANEL_OPEN_WORKLOAD_ENGINEER]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      population,
+    }, null, 2));
     openNonMetric(population);
   }, [openNonMetric]);
   const openMetric = React.useCallback((metric: ReportMetricKey): Promise<void> => {
+    // eslint-disable-next-line no-console
+    console.info("[TSS_REP_PANEL_OPEN_METRIC]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      metric,
+      label: REPORT_METRIC_LABELS[metric],
+    }, null, 2));
     return drilldownRef.current?.openMetric(metric) || Promise.resolve();
   }, []);
   const open = React.useCallback((population: ReportDrilldownPopulation): Promise<void> => {
@@ -254,11 +308,20 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
   const layoutMode = getReportPhase2LayoutMode(useViewportWidth(viewportWidth));
   const openCustomerProject = React.useCallback((row: IReportCustomerProjectMetrics): void => {
     if (!row.customerCode && !row.projectCode) return;
-    openNonMetric({
+    const targetPopulation: ReportDrilldownPopulation = {
       kind: "CustomerProject",
       ...(row.customerCode ? { customerCode: row.customerCode } : {}),
       ...(row.projectCode ? { projectCode: row.projectCode } : {}),
-    });
+    };
+    // eslint-disable-next-line no-console
+    console.info("[TSS_REP_PANEL_OPEN_CUSTOMER_PROJECT]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      rowCustomerCode: row.customerCode,
+      rowProjectCode: row.projectCode,
+      rowTicketVolume: row.ticketVolume,
+      dispatchedPopulation: targetPopulation,
+    }, null, 2));
+    openNonMetric(targetPopulation);
   }, [openNonMetric]);
 
   React.useImperativeHandle(ref, () => ({ openMetric, open }), [open, openMetric]);

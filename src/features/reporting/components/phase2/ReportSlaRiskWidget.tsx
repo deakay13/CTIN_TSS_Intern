@@ -19,6 +19,7 @@ import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import styles from "./ReportPhase2.module.scss";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
+import { EmptyState } from "@core/ui";
 import { CompactPagination } from "../CompactPagination";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
@@ -132,14 +133,21 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
 
   if (state.kind !== "ready") {
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải nguy cơ vi phạm SLA" label="Đang tải nguy cơ vi phạm SLA" />;
-    if (state.kind === "empty") return <div data-focus-target="sla-risk-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-      <MessageBar role="status">Không có phiếu có nguy cơ vi phạm SLA trong phạm vi đã áp dụng.</MessageBar>
-    </div>;
+    if (state.kind === "empty") return (
+      <div data-focus-target="sla-risk-empty" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
+        <EmptyState
+          compact
+          iconName="ShieldAlert"
+          title="Không có nguy cơ vi phạm SLA"
+          description="Không có phiếu nào sắp tới hạn hoặc đã quá hạn SLA trong phạm vi đã áp dụng."
+        />
+      </div>
+    );
     return (
       <div data-focus-target="sla-risk-error" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-      <MessageBar actions={<DefaultButton onClick={retryWithFocus} text="Thử lại nguy cơ vi phạm SLA" />} messageBarType={MessageBarType.error} role="alert">
-        {safeErrorMessage(state.message)}
-      </MessageBar>
+        <MessageBar actions={<DefaultButton onClick={retryWithFocus} text="Thử lại nguy cơ vi phạm SLA" />} messageBarType={MessageBarType.error} role="alert">
+          {safeErrorMessage(state.message)}
+        </MessageBar>
       </div>
     );
   }

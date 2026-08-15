@@ -50,6 +50,7 @@ export interface ILoadReportSourceRequest {
   readonly dataScope: IReportDataScopeQuery;
   readonly budget: IReportWorkBudgetPort;
   readonly signal?: AbortSignal;
+  readonly diagnosticTag?: "rep.drilldown";
 }
 
 export interface ICommitReportSummaryRequest {

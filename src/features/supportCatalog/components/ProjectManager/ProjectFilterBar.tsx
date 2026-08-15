@@ -2,6 +2,7 @@ import * as React from "react";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { formatRegionDisplay } from "@features/supportCore";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 
 export interface IProjectFilterBarProps {
   isMobile: boolean;
@@ -13,23 +14,93 @@ export interface IProjectFilterBarProps {
   selectedStatus: string;
   setSelectedStatus: (val: string) => void;
   statusOptions: any[];
+  actionButtons?: React.ReactNode;
 }
 
 export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
-  isMobile, searchTerm, setSearchTerm, selectedRegion, setSelectedRegion, regionOptions, selectedStatus, setSelectedStatus, statusOptions
+  isMobile,
+  searchTerm,
+  setSearchTerm,
+  selectedRegion,
+  setSelectedRegion,
+  regionOptions,
+  selectedStatus,
+  setSelectedStatus,
+  statusOptions,
+  actionButtons,
 }) => {
   return (
     <>
-      <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: isMobile ? "wrap" : "nowrap", gap: "8px", marginBottom: "16px", alignItems: isMobile ? "stretch" : "flex-end", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflowX: "auto" }}>
-        <div style={{ flex: isMobile ? "1 1 100%" : "1 1 150px", minWidth: isMobile ? "100%" : "150px" }}>
-          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ" />
+      <div
+        style={{
+          display: "flex",
+          flexDirection: isMobile ? "column" : "row",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "16px",
+          alignItems: isMobile ? "stretch" : "flex-end",
+          width: "100%",
+          maxWidth: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        <div
+          className={formControlStyles.fieldGroup}
+          style={{
+            flex: isMobile ? "1 1 100%" : "0 1 260px",
+            minWidth: isMobile ? "100%" : "220px",
+          }}
+        >
+          <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
+          <SearchBox
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
+          />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
-          <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />
+        <div
+          style={{
+            flex: isMobile ? "1 1 100%" : "0 0 150px",
+            minWidth: isMobile ? "100%" : "140px",
+          }}
+        >
+          <FeatureDropdownField
+            searchable
+            label="Khu vực"
+            value={selectedRegion}
+            options={regionOptions}
+            onChange={setSelectedRegion}
+          />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 100px", minWidth: isMobile ? "100%" : "100px" }}>
-          <FeatureDropdownField searchable label="Trạng thái" value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
+        <div
+          style={{
+            flex: isMobile ? "1 1 100%" : "0 0 150px",
+            minWidth: isMobile ? "100%" : "140px",
+          }}
+        >
+          <FeatureDropdownField
+            searchable
+            label="Trạng thái"
+            value={selectedStatus}
+            options={statusOptions}
+            onChange={setSelectedStatus}
+          />
         </div>
+
+        {actionButtons && (
+          <div
+            style={{
+              marginLeft: isMobile ? "0" : "auto",
+              display: "flex",
+              gap: "8px",
+              width: isMobile ? "100%" : "auto",
+              justifyContent: isMobile ? "stretch" : "flex-end",
+              marginTop: isMobile ? "8px" : "0",
+            }}
+          >
+            {actionButtons}
+          </div>
+        )}
       </div>
 
       {(!!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all") && (

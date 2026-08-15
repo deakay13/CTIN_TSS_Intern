@@ -109,6 +109,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     <DataTable
       items={projects as ISupportProject[]}
       columns={columns}
+      scrollMode="page"
       emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
       emptyDescription={
         emptyDescription ||

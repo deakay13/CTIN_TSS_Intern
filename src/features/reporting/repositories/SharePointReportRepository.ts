@@ -42,7 +42,9 @@ const TICKET_SELECT = [
   REPORT_TICKET_FIELDS.ticketCode,
   REPORT_TICKET_FIELDS.status,
   `${REPORT_TICKET_FIELDS.customer}/Id`,
+  `${REPORT_TICKET_FIELDS.customer}/CustomerCode`,
   `${REPORT_TICKET_FIELDS.project}/Id`,
+  `${REPORT_TICKET_FIELDS.project}/ProjectCode`,
   `${REPORT_TICKET_FIELDS.assignedTeam}/Id`,
   REPORT_TICKET_FIELDS.ticketType,
   REPORT_TICKET_FIELDS.created,
@@ -50,6 +52,7 @@ const TICKET_SELECT = [
   REPORT_TICKET_FIELDS.closedAt,
   `${REPORT_TICKET_FIELDS.severity}/Id`,
   `${REPORT_TICKET_FIELDS.severity}/SeverityCode`,
+  `${REPORT_TICKET_FIELDS.severity}/Level`,
   `${REPORT_TICKET_FIELDS.primaryAssignee}/Id`,
   `${REPORT_TICKET_FIELDS.primaryAssignee}/EMail`,
   `${REPORT_TICKET_FIELDS.author}/EMail`,
@@ -60,6 +63,7 @@ const TICKET_SLA_SELECT = [
   `${REPORT_TICKET_SLA_FIELDS.ticketId}/Id`,
   `${REPORT_TICKET_SLA_FIELDS.ticketId}/TicketCode`,
   REPORT_TICKET_SLA_FIELDS.slaStatus,
+  REPORT_TICKET_SLA_FIELDS.resolutionDueAt,
 ];
 
 const ACTIVITY_SELECT = [
@@ -92,6 +96,11 @@ const SUMMARY_SELECT = [
   "Modified",
   "Editor/Title",
 ];
+
+const nowMs = (): number =>
+  typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
 
 export class SharePointReportRepository
   extends ListRepository
@@ -183,6 +192,7 @@ export class SharePointReportRepository
   ): Promise<IReportSourceData> {
     this.assertSourceRequest(request);
     const quality = ReportSourceQualityPolicy.fromCandidateIds([]);
+    const shouldLogTrace = request.diagnosticTag === "rep.drilldown";
 
     // Build a bounded candidate union before hydrating report facts.  The old
     // query read every Ticket created before the cutoff, then filtered related
@@ -195,13 +205,13 @@ export class SharePointReportRepository
           request.fromInclusiveUtc,
           request.toExclusiveUtc,
           request.dataScope,
-        ), request, quality),
+        ), request, quality, shouldLogTrace),
       this.readTicketPages(
         this.filterQueryBuilder.ticketCurrentSnapshot(
           request.filter,
           request.toExclusiveUtc,
           request.dataScope,
-        ), request, quality),
+        ), request, quality, shouldLogTrace),
       this.readPages(
         REPORT_LISTS.ticketActivities,
         {
@@ -216,7 +226,7 @@ export class SharePointReportRepository
           ],
         },
         (row) => this.readLookupId(row, REPORT_ACTIVITY_FIELDS.ticketId),
-        request.budget, "related", request.signal,
+        request.budget, "related", request.signal, quality, undefined, shouldLogTrace,
       ),
       this.readPages(
         REPORT_LISTS.ticketSlaEvents,
@@ -231,14 +241,14 @@ export class SharePointReportRepository
           ],
         },
         (row) => this.readLookupId(row, REPORT_SLA_EVENT_FIELDS.ticketId),
-        request.budget, "related", request.signal,
+        request.budget, "related", request.signal, quality, undefined, shouldLogTrace,
       ),
     ]);
     void periodTickets;
     void snapshotTickets;
     statusCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
     slaCandidateRows.forEach((ticketId) => quality.observeCandidate(ticketId));
-    const tickets = await this.readTicketsByIds(quality.candidateIds(), request, quality);
+    const tickets = await this.readTicketsByIds(quality.candidateIds(), request, quality, shouldLogTrace);
     const ticketIds = new Set(tickets.map((ticket) => ticket.id));
 
     const ticketSla = await this.readRelatedByTicketIds(
@@ -247,7 +257,7 @@ export class SharePointReportRepository
       [REPORT_TICKET_SLA_FIELDS.ticketId],
       (ids) => this.filterQueryBuilder.ticketSlaByTicketIds(request.filter, ids),
       [{ field: REPORT_TICKET_SLA_FIELDS.id, ascending: true }],
-      (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request, quality,
+      (row) => this.mapper.mapTicketSla(row), Array.from(ticketIds), request, quality, shouldLogTrace,
     );
     const effectiveTicketIds = request.filter.slaStatuses.length === 0
       ? ticketIds
@@ -264,7 +274,7 @@ export class SharePointReportRepository
           { field: REPORT_SLA_EVENT_FIELDS.occurredAt, ascending: true },
           { field: REPORT_SLA_EVENT_FIELDS.id, ascending: true },
         ],
-        (row) => this.mapper.mapSlaEvent(row), Array.from(effectiveTicketIds), request, quality,
+        (row) => this.mapper.mapSlaEvent(row), Array.from(effectiveTicketIds), request, quality, shouldLogTrace,
       ),
       this.readRelatedByTicketIds(
         REPORT_LISTS.ticketActivities, ACTIVITY_SELECT,
@@ -275,17 +285,17 @@ export class SharePointReportRepository
           { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
           { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
         ],
-        (row) => this.mapper.mapStatusActivity(row), Array.from(effectiveTicketIds), request, quality,
+        (row) => this.mapper.mapStatusActivity(row), Array.from(effectiveTicketIds), request, quality, shouldLogTrace,
       ),
     ]);
 
-    try {
-      quality.assertWithinThreshold();
-    } catch (error) {
-      if (error instanceof Error && error.message === "REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED") {
-        logReportSourceQuality(quality.snapshot(), quality.evidence(), "thresholdExceeded");
-      }
-      throw error;
+    const qualitySnapshot = quality.snapshot();
+    if (qualitySnapshot.status === "partial") {
+      logReportSourceQuality(
+        qualitySnapshot,
+        quality.evidence(),
+        qualitySnapshot.severity === "significant" ? "thresholdExceeded" : "partial",
+      );
     }
 
     const includedTicketIds = new Set(Array.from(effectiveTicketIds)
@@ -305,6 +315,7 @@ export class SharePointReportRepository
     filter: string,
     request: ILoadReportSourceRequest,
     quality: ReportSourceQualityPolicy,
+    shouldLogTrace: boolean,
   ): Promise<IReportSourceData["tickets"]> {
     return this.readPages(
       REPORT_LISTS.tickets,
@@ -330,17 +341,19 @@ export class SharePointReportRepository
       request.signal,
       quality,
       (row) => this.requireRawTicketId(row.Id),
+      shouldLogTrace,
     );
   }
 
   private async readTicketsByIds(
     ids: readonly number[], request: ILoadReportSourceRequest,
     quality: ReportSourceQualityPolicy,
+    shouldLogTrace: boolean,
   ): Promise<IReportSourceData["tickets"]> {
     const rows: IReportSourceData["tickets"][number][] = [];
     for (const pageIds of this.chunkIds(ids)) {
       rows.push(...await this.readTicketPages(
-        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request, quality));
+        this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request, quality, shouldLogTrace));
     }
     return rows;
   }
@@ -353,6 +366,7 @@ export class SharePointReportRepository
     ticketIds: readonly number[],
     request: ILoadReportSourceRequest,
     quality: ReportSourceQualityPolicy,
+    shouldLogTrace: boolean,
   ): Promise<T[]> {
     const rows: T[] = [];
     for (const ids of this.chunkIds(ticketIds)) {
@@ -364,6 +378,8 @@ export class SharePointReportRepository
         "related",
         request.signal,
         quality,
+        undefined,
+        shouldLogTrace,
       ));
     }
     return rows;
@@ -460,7 +476,11 @@ export class SharePointReportRepository
     signal?: AbortSignal,
     quality?: ReportSourceQualityPolicy,
     observeCandidate?: (row: Record<string, unknown>) => number,
+    shouldLogTrace = false,
   ): Promise<T[]> {
+    const startedAt = nowMs();
+    let pageCount = 0;
+    let rawRowCount = 0;
     budget.assertActive();
     let page = await this.getItems<Record<string, unknown>>(
       listTitle,
@@ -472,6 +492,8 @@ export class SharePointReportRepository
     const visitedNextLinks = new Set<string>();
 
     while (true) {
+      pageCount += 1;
+      rawRowCount += page.items.length;
       if (budgetKind === "tickets") {
         budget.consumeTickets(page.items.length);
       } else {
@@ -510,7 +532,34 @@ export class SharePointReportRepository
       budget.assertActive();
     }
     budget.assertActive();
+    if (shouldLogTrace) {
+      this.logSourceFetchTrace({
+        listTitle,
+        kind: budgetKind,
+        pageCount,
+        rawRowCount,
+        mappedRowCount: mapped.length,
+        top: REPORT_PAGE_SIZE,
+        durationMs: Math.round(nowMs() - startedAt),
+      });
+    }
     return mapped;
+  }
+
+  private logSourceFetchTrace(payload: {
+    readonly listTitle: string;
+    readonly kind: "tickets" | "related";
+    readonly pageCount: number;
+    readonly rawRowCount: number;
+    readonly mappedRowCount: number;
+    readonly top: number;
+    readonly durationMs: number;
+  }): void {
+    // eslint-disable-next-line no-console
+    console.info("[TSS_REP_SOURCE_FETCH_TRACE]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      ...payload,
+    }, null, 2));
   }
 
   private async createSummarySeed(

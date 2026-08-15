@@ -1,6 +1,8 @@
 import AssetService from "@features/supportCatalog/services/AssetService";
 import type { ISupportCatalogManagement } from "@features/supportCatalog/models/ISupportCatalogManagement";
 
+const allowAllAuthorizer = { require: jest.fn() };
+
 const mockCatalog = (existingProjects: any[] = [], existingAssets: any[] = [], existingReplacements: any[] = []): jest.Mocked<ISupportCatalogManagement> => ({
   listProjects: jest.fn().mockResolvedValue(existingProjects),
   saveProject: jest.fn(),
@@ -17,7 +19,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
 
   describe("TSS_Devices Validation", () => {
     it("throws error when assetCode is empty", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects));
+      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "  ",
         assetName: "Cisco Switch",
@@ -31,7 +33,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when assetCode has invalid format or length < 3", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects));
+      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB",
         assetName: "Cisco Switch",
@@ -45,7 +47,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when supportProjectId is invalid or not found", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects));
+      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
@@ -59,7 +61,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when serialNumber is empty or invalid format", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects));
+      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
@@ -74,7 +76,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
 
     it("throws error when serialNumber already exists for another device", async () => {
       const existingAssets = [{ id: 1, assetCode: "TB-EXIST", serialNumber: "SN-DUPLICATE", supportProjectId: 10 }];
-      const service = new AssetService(mockCatalog(defaultProjects, existingAssets));
+      const service = new AssetService(mockCatalog(defaultProjects, existingAssets), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-NEW",
         assetName: "Router Cisco",
@@ -88,7 +90,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
     });
 
     it("throws error when warrantyEndAt is before warrantyStartAt", async () => {
-      const service = new AssetService(mockCatalog(defaultProjects));
+      const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({
         assetCode: "TB-001",
         assetName: "Cisco Switch",
@@ -105,7 +107,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
 
     it("saves asset successfully when all data is valid", async () => {
       const catalog = mockCatalog(defaultProjects);
-      const service = new AssetService(catalog);
+      const service = new AssetService(catalog, allowAllAuthorizer);
       const result = await service.save({
         assetCode: "TB-C9300-01",
         assetName: "Switch Cisco Catalyst 9300",
@@ -135,7 +137,7 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
   describe("TSS_DeviceReplacements (RMA Replacement Validation)", () => {
     it("updates asset with new serial and status Replaced when RMA inputs are valid", async () => {
       const existingAssets = [{ id: 5, assetCode: "TB-RMA-01", serialNumber: "SN-OLD-111", supportProjectId: 10, status: "Operating" }];
-      const service = new AssetService(mockCatalog(defaultProjects, existingAssets));
+      const service = new AssetService(mockCatalog(defaultProjects, existingAssets), allowAllAuthorizer);
 
       const updated = await service.save({
         assetCode: "TB-RMA-01",

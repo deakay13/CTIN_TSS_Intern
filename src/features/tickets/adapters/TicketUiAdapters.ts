@@ -10,7 +10,9 @@ import type {
 } from "../contracts/ITicketContracts";
 import type {
   ITicketCatalogGateway,
+  ITicketActivityRecord,
   ITicketActivityQuery,
+  ITicketActivityAttachmentGateway,
   ITicketSlaReadGateway,
   ITicketSeverityOption,
   ITicketPriorityOption,
@@ -21,6 +23,8 @@ import type {
   ITicketAccessGateway,
   ITicketRoutingGateway,
   ITicketTechnologyOption,
+  ITicketSlaReadIssue,
+  TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
 import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
@@ -95,6 +99,7 @@ export interface ITicketUiRuntime {
   readonly access?: ITicketRuntimeAccess;
   readonly accessGateway?: ITicketAccessGateway;
   readonly activityQuery?: ITicketActivityQuery;
+  readonly activityAttachmentGateway?: ITicketActivityAttachmentGateway;
   readonly slaReadGateway?: ITicketSlaReadGateway;
   readonly capabilitiesGateway?: ITicketWorkflowCapabilitiesGateway;
   readonly attachmentGateway?: ITicketAttachmentGateway;
@@ -164,6 +169,56 @@ export function mapReadModelToQueueItem(readModel: ITicketReadModel): ITicketQue
     slaState,
     slaElapsedPercent: undefined,
   };
+}
+
+function mergeOperationalSla(
+  readModel: ITicketReadModel,
+  operational: NonNullable<ITicketReadModel["slaSnapshot"]>,
+): ITicketReadModel {
+  const historical = readModel.slaSnapshot;
+  return {
+    ...readModel,
+    slaSnapshot: {
+      ...operational,
+      policyCode: historical?.policyCode || operational.policyCode,
+      policyRevisionLabel: historical?.policyRevisionLabel || operational.policyRevisionLabel,
+      policyVersion: historical?.policyVersion || operational.policyVersion,
+      state: operational.state,
+      responseDueAt: operational.responseDueAt,
+      onsiteDueAt: operational.onsiteDueAt,
+      workaroundDueAt: operational.workaroundDueAt,
+      resolutionDueAt: operational.resolutionDueAt,
+    },
+  };
+}
+
+function relationFromError(error: unknown): ITicketSlaReadIssue {
+  const message = getErrorMessage(error);
+  return {
+    state: /(invalid|more than one|was not found|not published|definition|missing|no readable)/i.test(message) ? "Invalid" : "Unavailable",
+    message,
+  };
+}
+
+interface IOperationalSlaResult {
+  readonly state: TicketSlaRelationState;
+  readonly snapshot?: NonNullable<ITicketReadModel["slaSnapshot"]>;
+  readonly message?: string;
+}
+
+async function loadOperationalSla(
+  gateway: ITicketSlaReadGateway | undefined,
+  readModel: ITicketReadModel,
+): Promise<IOperationalSlaResult> {
+  if (!gateway) return { state: "Unavailable", message: "SLA read gateway is not configured." };
+  try {
+    const snapshot = await gateway.get(readModel.id);
+    return snapshot
+      ? { state: "Linked", snapshot }
+      : { state: "Missing", message: `Ticket #${readModel.id} has no TSS_TicketSLA row.` };
+  } catch (error) {
+    return relationFromError(error);
+  }
 }
 
 /** Adapter for Create Ticket UI */
@@ -541,34 +596,50 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
         ? await this.runtime.queryService.getMyTickets(this.runtime.actor, queryInput)
         : await this.runtime.queryService.getTeamQueue(this.runtime.actor, options?.teamId, queryInput);
 
-    const missingSlaTicketIds = page.items.filter((item) => !item.slaSnapshot).map((item) => item.id);
-    fallbackSlaCount = missingSlaTicketIds.length;
-    let fallbackSlaBatchError: string | undefined;
-    let fallbackSlas: ReadonlyMap<number, ITicketReadModel["slaSnapshot"]> = new Map();
-    if (missingSlaTicketIds.length && this.runtime.slaReadGateway?.getMany) {
+    const ticketIds = page.items.map((item) => item.id);
+    fallbackSlaCount = ticketIds.length;
+    let operationalSlas = new Map<number, NonNullable<ITicketReadModel["slaSnapshot"]>>();
+    let slaIssues = new Map<number, ITicketSlaReadIssue>();
+    if (ticketIds.length && this.runtime.slaReadGateway?.getMany) {
       try {
-        fallbackSlas = await this.runtime.slaReadGateway.getMany(missingSlaTicketIds);
+        const batchResult = await this.runtime.slaReadGateway.getMany(ticketIds);
+        operationalSlas = new Map(batchResult.snapshots);
+        slaIssues = new Map(batchResult.issues);
       } catch (error) {
-        fallbackSlaBatchError = getErrorMessage(error);
-        console.error(`[TKT_SLA_CONFIGURATION_BATCH] ${fallbackSlaBatchError}`);
+        const message = getErrorMessage(error);
+        ticketIds.forEach((ticketId) => slaIssues.set(ticketId, { state: "Unavailable", message }));
+        console.error(`[TKT_SLA_CONFIGURATION_BATCH] ${message}`);
       }
     }
     const preparedItems = await Promise.all(page.items.map(async (readModel) => {
-      let slaSnapshot = readModel.slaSnapshot || fallbackSlas.get(readModel.id);
-      let slaConfigurationError = !slaSnapshot ? fallbackSlaBatchError : undefined;
-      if (!slaSnapshot && this.runtime.slaReadGateway && !this.runtime.slaReadGateway.getMany) {
-        try { slaSnapshot = await this.runtime.slaReadGateway.get(readModel.id); }
+      let operational = operationalSlas.get(readModel.id);
+      let issue = slaIssues.get(readModel.id);
+      if (!this.runtime.slaReadGateway) {
+        issue = { state: "Unavailable", message: "SLA read gateway is not configured." };
+      } else if (!this.runtime.slaReadGateway.getMany) {
+        try {
+          operational = await this.runtime.slaReadGateway.get(readModel.id) || undefined;
+          if (!operational) issue = { state: "Missing", message: `Ticket #${readModel.id} has no TSS_TicketSLA row.` };
+        }
         catch (error) {
-          slaConfigurationError = getErrorMessage(error);
-          console.error(`[TKT_SLA_CONFIGURATION] Ticket #${readModel.id}: ${slaConfigurationError}`);
+          const relation = relationFromError(error);
+          issue = relation;
+          console.error(`[TKT_SLA_CONFIGURATION] Ticket #${readModel.id}: ${relation.message}`);
         }
       }
-
-      const current = slaSnapshot ? { ...readModel, slaSnapshot } : readModel;
+      if (!operational && !issue) {
+        issue = { state: "Missing", message: `Ticket #${readModel.id} has no TSS_TicketSLA row.` };
+      }
+      const current = operational ? mergeOperationalSla(readModel, operational) : readModel;
+      const relationState: TicketSlaRelationState = operational ? "Linked" : issue?.state || "Missing";
+      const queueItem = mapReadModelToQueueItem(current);
       return {
         readModel: current,
-        ...mapReadModelToQueueItem(current),
-        slaConfigurationError,
+        ...queueItem,
+        slaState: relationState === "Linked" ? queueItem.slaState : undefined,
+        slaConfigurationError: relationState === "Invalid" ? issue?.message : undefined,
+        slaRelationState: relationState,
+        slaRelationMessage: issue?.message,
       };
     }));
     const batchCapabilities = this.runtime.capabilitiesGateway?.getMany
@@ -602,6 +673,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       pageSize: page.pageSize,
       hasNextPage: page.hasNextPage,
       continuationToken: page.continuationToken,
+      dataQualityIssueCount: page.dataQualityIssueCount,
     };
   }
 
@@ -616,14 +688,19 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
   public async loadTicketForAction(ticketId: number): Promise<ITicketQueueItem | undefined> {
     const readModel = await this.runtime.queryService.getDetail(ticketId, this.runtime.actor);
     if (!readModel) return undefined;
-    let slaSnapshot = readModel.slaSnapshot;
-    if (!slaSnapshot && this.runtime.slaReadGateway) slaSnapshot = await this.runtime.slaReadGateway.get(ticketId);
-    const current = slaSnapshot ? { ...readModel, slaSnapshot } : readModel;
+    const relation = await loadOperationalSla(this.runtime.slaReadGateway, readModel);
+    const current = relation.snapshot ? mergeOperationalSla(readModel, relation.snapshot) : readModel;
+    const queueItem = mapReadModelToQueueItem(current);
     return {
-      ...mapReadModelToQueueItem(current),
+      ...queueItem,
+      slaState: relation.state === "Linked" ? queueItem.slaState : undefined,
+      slaRelationState: relation.state,
+      slaRelationMessage: relation.message,
+      slaConfigurationError: relation.state === "Invalid" ? relation.message : undefined,
       workflowCapabilities: await getWorkflowCapabilities(this.runtime, current),
     };
   }
+
 }
 
 function getErrorMessage(error: unknown): string {
@@ -639,17 +716,18 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
   public async loadTicket(ticketId: number): Promise<ITicket | undefined> {
     const readModel = await this.loadReadModel(ticketId);
     if (!readModel) return undefined;
-    const [slaSnapshot, attachments] = await Promise.all([
-      readModel.slaSnapshot
-        ? Promise.resolve(readModel.slaSnapshot)
-        : this.runtime.slaReadGateway
-          ? this.runtime.slaReadGateway.get(readModel.id)
-          : Promise.resolve(undefined),
+    const [slaRelation, attachments] = await Promise.all([
+      loadOperationalSla(this.runtime.slaReadGateway, readModel),
       this.runtime.attachmentGateway
         ? this.runtime.attachmentGateway.list(readModel.id)
         : Promise.resolve(undefined),
     ]);
-    const ticket = mapReadModelToTicket(slaSnapshot ? { ...readModel, slaSnapshot } : readModel);
+    const current = slaRelation.snapshot ? mergeOperationalSla(readModel, slaRelation.snapshot) : readModel;
+    const ticket = {
+      ...mapReadModelToTicket(current),
+      slaRelationState: slaRelation.state,
+      slaRelationMessage: slaRelation.message,
+    };
     return attachments ? { ...ticket, attachments } : ticket;
   }
 
@@ -659,22 +737,75 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     if (!this.runtime.activityQuery) {
       return [];
     }
-    const records = await this.runtime.activityQuery.list(ticketId);
+    const records = this.runtime.activityQuery.listPage
+      ? await this.loadAllActivityPages(ticketId)
+      : await this.runtime.activityQuery.list(ticketId);
+    const attachmentsByActivityId = new Map<number, readonly ISharePointAttachment[]>();
+    if (this.runtime.activityAttachmentGateway) {
+      const attachmentRecords = records.filter((record) =>
+        (record.type === "Worklog" || record.type === "WorklogCorrection") && record.id,
+      );
+      for (let index = 0; index < attachmentRecords.length; index += 6) {
+        const batch = attachmentRecords.slice(index, index + 6);
+        const loaded = await Promise.all(batch.map(async (record) => {
+          try {
+            return {
+              id: record.id as number,
+              attachments: await this.runtime.activityAttachmentGateway!.list(record.id as number),
+            };
+          } catch (error) {
+            console.warn("[TKT] Worklog attachment list failed; timeline remains available.", { activityId: record.id, error });
+            return { id: record.id as number, attachments: [] as readonly ISharePointAttachment[] };
+          }
+        }));
+        loaded.forEach((item) => attachmentsByActivityId.set(item.id, item.attachments));
+      }
+    }
     return records.map((record) => ({
+      id: record.id,
       ticketId,
       type: this.mapActivityType(record.type),
+      activityType: record.type,
       actor: {
         email: record.actorId,
         displayName: record.actorId,
       },
       occurredAt: record.occurredAt instanceof Date ? record.occurredAt : new Date(record.occurredAt),
+      links: record.links,
+      attachments: record.id ? attachmentsByActivityId.get(record.id) : undefined,
+      persistenceState: record.persistenceState,
+      correctionOfActivityId: record.correctionOfActivityId,
+      correctionReason: record.correctionReason,
       changes: {
         content: record.content,
         durationMinutes: record.durationMinutes,
+        activityType: record.type,
+        links: record.links,
+        attachments: record.id ? attachmentsByActivityId.get(record.id) : undefined,
+        persistenceState: record.persistenceState,
+        correctionOfActivityId: record.correctionOfActivityId,
+        correctionReason: record.correctionReason,
         previousValue: parseActivityJson(record.previousValueJson),
         newValue: parseActivityJson(record.newValueJson),
       },
     }));
+  }
+
+  private async loadAllActivityPages(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
+    if (!this.runtime.activityQuery?.listPage) return [];
+    const records: ITicketActivityRecord[] = [];
+    const visited = new Set<string>();
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.runtime.activityQuery.listPage(ticketId, 200, continuationToken);
+      records.push(...page.items);
+      if (page.continuationToken) {
+        if (visited.has(page.continuationToken)) throw new Error("Ticket activity continuation repeated.");
+        visited.add(page.continuationToken);
+      }
+      continuationToken = page.continuationToken;
+    } while (continuationToken);
+    return records;
   }
 
   public async loadFormResponse(
@@ -765,6 +896,7 @@ export async function getWorkflowCapabilities(
     canWorklog: false,
     canMilestone: false,
     canUpdateResolutionContent: false,
+    canCorrectWorklog: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -787,5 +919,6 @@ export async function getWorkflowCapabilities(
     canWorklog: Boolean(caps.canWorklog),
     canMilestone: Boolean(caps.canMilestone),
     canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
+    canCorrectWorklog: Boolean(caps.canCorrectWorklog),
   } as ITicketWorkflowCapabilities;
 }
