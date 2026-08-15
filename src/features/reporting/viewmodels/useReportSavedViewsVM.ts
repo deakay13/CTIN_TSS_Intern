@@ -45,7 +45,8 @@ export interface IReportSavedViewsVM {
   beginEdit(view: IReportSavedView): void;
   updateDraft(update: Partial<IReportSavedViewFormDraft>): void;
   save(): Promise<void>;
-  open(view: IReportSavedView): Promise<void>;
+  open(view: IReportSavedView): void;
+  applyView(view: IReportSavedView): void;
   reload(): Promise<void>;
   cancelEdit(): void;
   deleteView(view: IReportSavedView): Promise<void>;
@@ -287,16 +288,23 @@ export const useReportSavedViewsVM = ({
     }
   }, [cancelEdit, publishSaving, reload]);
 
-  const open = React.useCallback(async (view: IReportSavedView): Promise<void> => {
+  const open = React.useCallback((view: IReportSavedView): void => {
+    if (mountedRef.current) {
+      setActionError(undefined);
+      setViewSummary(view);
+    }
+  }, []);
+
+  const applyView = React.useCallback((view: IReportSavedView): void => {
     if (mountedRef.current) setActionError(undefined);
 
     try {
       const restored = servicesRef.current.savedViews.restore(view, optionsRef.current);
 
       onRestoreRef.current(restored);
-      if (mountedRef.current) setViewSummary(view);
+      if (mountedRef.current) setViewSummary(null);
     } catch (restoreError) {
-      console.error("[TSS_SAVED_VIEW_OPEN_ERROR]", JSON.stringify({
+      console.error("[TSS_SAVED_VIEW_APPLY_ERROR]", JSON.stringify({
         viewId: view.id,
         viewName: view.viewName,
         error: restoreError instanceof Error ? { message: restoreError.message, stack: restoreError.stack } : String(restoreError),
@@ -304,7 +312,7 @@ export const useReportSavedViewsVM = ({
       if (mountedRef.current) {
         setActionError(safeErrorMessage(
           restoreError,
-          "Không thể mở bộ lọc đã lưu. Vui lòng thử lại.",
+          "Không thể áp dụng bộ lọc đã lưu. Vui lòng thử lại.",
         ));
       }
     }
@@ -400,6 +408,7 @@ export const useReportSavedViewsVM = ({
     updateDraft,
     save,
     open,
+    applyView,
     reload,
     cancelEdit,
     deleteView,

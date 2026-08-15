@@ -157,7 +157,14 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
         </SidePanel>
       )}
 
-      <ReportSavedViewSummaryModal view={savedViews.viewSummary} onClose={savedViews.closeViewSummary} />
+      <ReportSavedViewSummaryModal
+        view={savedViews.viewSummary}
+        onClose={savedViews.closeViewSummary}
+        onApply={(view) => {
+          savedViews.applyView(view);
+          setActivePanel(null);
+        }}
+      />
     </section>
   );
 };

@@ -85,15 +85,20 @@ describe("useReportSavedViewsVM", () => {
     });
   });
 
-  it("restores through current options and emits a fresh query", async () => {
+  it("opens preview modal on open and restores query on applyView", async () => {
     const services = createServices();
     const onRestore = jest.fn();
     const hook = await renderSavedViewsHook(services, onRestore);
 
-    await act(async () => { await hook.getResult().open(view); });
+    act(() => { hook.getResult().open(view); });
+    expect(hook.getResult().viewSummary).toEqual(view);
+    expect(services.savedViews.restore).not.toHaveBeenCalled();
+    expect(onRestore).not.toHaveBeenCalled();
 
+    act(() => { hook.getResult().applyView(view); });
     expect(services.savedViews.restore).toHaveBeenCalledWith(view, options);
     expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ filter: query.filter }));
+    expect(hook.getResult().viewSummary).toBeNull();
   });
 
   it("retains the submitted form after a save error and blocks a second submit", async () => {
@@ -202,9 +207,9 @@ describe("useReportSavedViewsVM", () => {
     const onRestore = jest.fn(() => { throw new Error("consumer secret"); });
     const hook = await renderSavedViewsHook(services, onRestore);
 
-    await act(async () => { await hook.getResult().open(view); });
+    act(() => { hook.getResult().applyView(view); });
 
-    expect(hook.getResult().error).toBe("Không thể mở bộ lọc đã lưu. Vui lòng thử lại.");
+    expect(hook.getResult().error).toBe("Không thể áp dụng bộ lọc đã lưu. Vui lòng thử lại.");
     expect(hook.getResult().error).not.toContain("secret");
   });
 

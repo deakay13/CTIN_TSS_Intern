@@ -151,9 +151,9 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
                     <ViewButton
                       className={styles.viewIconButton}
                       disabled={isSaving}
-                      onClick={() => { void vm.open(view); }}
-                      title="Mở bộ lọc"
-                      aria-label="Mở bộ lọc"
+                      onClick={() => vm.open(view)}
+                      title="Xem chi tiết bộ lọc"
+                      aria-label="Xem chi tiết bộ lọc"
                       variant="icon"
                       size="medium"
                     />
