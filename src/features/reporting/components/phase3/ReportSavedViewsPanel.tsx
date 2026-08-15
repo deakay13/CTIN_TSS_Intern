@@ -42,70 +42,12 @@ const useViewportWidth = (override?: number): number => {
   return override === undefined ? windowWidth : override;
 };
 
-// Dữ liệu mẫu hardcode để kiểm tra UI cả 2 trạng thái
-const MOCK_PREVIEW_VIEWS: readonly IReportSavedView[] = [
-  {
-    id: 1,
-    etag: '"1"',
-    viewName: "Báo cáo sự cố VIP - Tháng này",
-    reportType: "Dashboard",
-    ownerEmail: "user@ctin.vn",
-    sharedScope: "rep:v1:ALL:All:0",
-    filterJson: "{}",
-  },
-  {
-    id: 2,
-    etag: '"1"',
-    viewName: "Theo dõi SLA quá hạn",
-    reportType: "Dashboard",
-    ownerEmail: "user@ctin.vn",
-    sharedScope: undefined,
-    filterJson: "{}",
-  },
-  {
-    id: 3,
-    etag: '"1"',
-    viewName: "Phân tích tải công việc Đội HTKT",
-    reportType: "Workload",
-    ownerEmail: "admin@ctin.vn",
-    sharedScope: "rep:v1:TEAM:Team:1",
-    filterJson: "{}",
-  },
-];
-
 export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ vm, viewportWidth, compact = false }) => {
-  // Mặc định chọn mock-list để hiển thị ngay giao diện có dữ liệu mẫu
-  const [mockMode, setMockMode] = React.useState<"mock-list" | "mock-empty" | "live">("mock-list");
-  const [mockViewsList, setMockViewsList] = React.useState<readonly IReportSavedView[]>(MOCK_PREVIEW_VIEWS);
   const editing = vm.isFormOpen;
   const isSaving = vm.isSaving;
   const layoutMode = getReportSavedViewLayoutMode(useViewportWidth(viewportWidth));
 
-  const effectiveViews = React.useMemo(() => {
-    if (mockMode === "mock-empty") return [];
-    if (mockMode === "mock-list") return mockViewsList;
-    return vm.views;
-  }, [mockMode, mockViewsList, vm.views]);
-
-  const effectiveState = React.useMemo(() => {
-    if (mockMode === "mock-empty" || (mockMode === "mock-list" && mockViewsList.length === 0)) return "empty";
-    if (mockMode === "mock-list") return "ready";
-    return vm.state;
-  }, [mockMode, mockViewsList.length, vm.state]);
-
-  const hasViews = effectiveViews.length > 0;
-
-  const handleDeleteView = React.useCallback(async (view: IReportSavedView): Promise<void> => {
-    if (mockMode === "mock-list") {
-      setMockViewsList(prev => {
-        const next = prev.filter(v => v.id !== view.id);
-        if (next.length === 0) setMockMode("mock-empty");
-        return next;
-      });
-      return;
-    }
-    await vm.deleteView(view);
-  }, [mockMode, vm]);
+  const hasViews = vm.views.length > 0;
 
   return (
     <section
@@ -116,77 +58,6 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
       data-layout-mode={layoutMode}
       role="region"
     >
-      {/* THANH CHUYỂN ĐỔI CHẾ ĐỘ XEM THỬ UI (HARDCODE TEST TOOLBAR) */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          backgroundColor: "#eff6ff",
-          border: "1px solid #bfdbfe",
-          borderRadius: "6px",
-          padding: "8px 12px",
-          marginBottom: "12px",
-        }}
-      >
-        <span style={{ fontSize: "12px", color: "#1e40af", fontWeight: 600 }}>
-          🛠️ Xem thử UI:
-        </span>
-        <div style={{ display: "flex", gap: "6px" }}>
-          <button
-            type="button"
-            onClick={() => setMockMode("mock-list")}
-            style={{
-              padding: "4px 10px",
-              fontSize: "12px",
-              borderRadius: "4px",
-              border: "1px solid",
-              borderColor: mockMode === "mock-list" ? "#1e40af" : "#cbd5e1",
-              backgroundColor: mockMode === "mock-list" ? "#1e40af" : "#ffffff",
-              color: mockMode === "mock-list" ? "#ffffff" : "#334155",
-              cursor: "pointer",
-              fontWeight: mockMode === "mock-list" ? 600 : 400,
-            }}
-          >
-            Có dữ liệu ({MOCK_PREVIEW_VIEWS.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setMockMode("mock-empty")}
-            style={{
-              padding: "4px 10px",
-              fontSize: "12px",
-              borderRadius: "4px",
-              border: "1px solid",
-              borderColor: mockMode === "mock-empty" ? "#1e40af" : "#cbd5e1",
-              backgroundColor: mockMode === "mock-empty" ? "#1e40af" : "#ffffff",
-              color: mockMode === "mock-empty" ? "#ffffff" : "#334155",
-              cursor: "pointer",
-              fontWeight: mockMode === "mock-empty" ? 600 : 400,
-            }}
-          >
-            Trạng thái trống
-          </button>
-          <button
-            type="button"
-            onClick={() => setMockMode("live")}
-            style={{
-              padding: "4px 10px",
-              fontSize: "12px",
-              borderRadius: "4px",
-              border: "1px solid",
-              borderColor: mockMode === "live" ? "#1e40af" : "#cbd5e1",
-              backgroundColor: mockMode === "live" ? "#1e40af" : "#ffffff",
-              color: mockMode === "live" ? "#ffffff" : "#334155",
-              cursor: "pointer",
-              fontWeight: mockMode === "live" ? 600 : 400,
-            }}
-          >
-            Dữ liệu thật
-          </button>
-        </div>
-      </div>
-
       {/* HEADER ACTION BAR: Chỉ hiển thị nút tạo ở trên khi danh sách CÓ dữ liệu */}
       {(!compact || hasViews) && (
         <Stack
@@ -235,10 +106,10 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
         />
       </Modal>
 
-      {effectiveState === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
+      {vm.state === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
 
       {/* TRẠNG THÁI TRỐNG: Nút tạo bộ lọc mới nằm ở giữa làm Call-To-Action chính */}
-      {effectiveState === "empty" && (
+      {vm.state === "empty" && (
         <EmptyState
           compact={compact}
           description="Hãy tạo bộ lọc mới để lưu lại các tiêu chí tìm kiếm thường dùng."
@@ -259,8 +130,8 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
       {/* DANH SÁCH BỘ LỌC ĐÃ LƯU */}
       {hasViews && (
         <Stack as="ul" className={styles.savedViewsList} tokens={{ childrenGap: 8 }}>
-          {effectiveViews.map((view) => {
-            const owner = isOwner(view, vm.principalEmail) || mockMode === "mock-list";
+          {vm.views.map((view) => {
+            const owner = isOwner(view, vm.principalEmail);
             const isShared = !!view.sharedScope;
             return (
               <li key={view.id} className={styles.savedViewItemCard}>
@@ -300,7 +171,7 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
                         <DeleteButton
                           className={styles.deleteIconButton}
                           disabled={isSaving}
-                          onClick={() => { void handleDeleteView(view); }}
+                          onClick={() => { void vm.deleteView(view); }}
                           title="Xóa bộ lọc"
                           aria-label="Xóa bộ lọc"
                           variant="icon"
@@ -326,3 +197,4 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
 };
 
 export default ReportSavedViewsPanel;
+

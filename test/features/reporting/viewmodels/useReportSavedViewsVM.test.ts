@@ -62,6 +62,7 @@ const createServices = (): IReportSavedViewsServices => ({
     create: jest.fn().mockResolvedValue(view),
     update: jest.fn().mockResolvedValue(view),
     restore: jest.fn().mockReturnValue(query),
+    delete: jest.fn().mockResolvedValue(undefined),
   },
 });
 

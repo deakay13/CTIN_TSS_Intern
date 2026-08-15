@@ -43,6 +43,7 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   open: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   cancelEdit: jest.fn(),
+  deleteView: jest.fn().mockResolvedValue(undefined),
   viewSummary: null,
   closeViewSummary: jest.fn(),
   ...overrides,
