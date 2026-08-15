@@ -28,6 +28,27 @@ const adminAccess = (): ISlaRuntimeAccess => access(
 );
 
 describe("useSlaAdministrationVM RBAC and version history", () => {
+  it("waits for runtime access before loading administration data", async () => {
+    const dataSource = new MockSlaAdministrationDataSource();
+    const load = jest.spyOn(dataSource, "load");
+    const hook = await renderHook(
+      (props: { actor?: ISlaRuntimeAccess }) =>
+        useSlaAdministrationVM(props.actor, dataSource),
+      { actor: undefined },
+    );
+
+    expect(load).not.toHaveBeenCalled();
+
+    await hook.rerender({ actor: access() });
+
+    expect(load).not.toHaveBeenCalled();
+
+    await hook.rerender({ actor: access(SLA_PERMISSION_ACTION_CODES.view) });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
+
   it("maps effective SLA permissions to command roles", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(

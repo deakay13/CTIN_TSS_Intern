@@ -129,6 +129,11 @@ export const useSlaAdministrationVM = (
     let disposed = false;
     setIsLoading(true);
     setError(undefined);
+    if (!access || !access.can(SLA_PERMISSION_ACTION_CODES.view)) {
+      return () => {
+        disposed = true;
+      };
+    }
     Promise.all([
       dataSource.load(),
       dataSource.getProjectOptions
@@ -189,7 +194,7 @@ export const useSlaAdministrationVM = (
     return () => {
       disposed = true;
     };
-  }, [dataSource, isResourceAllowed, mappingReadActionCode]);
+  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
 
   const canManageCatalog = actorAccess.canManageCatalog;
   const canPublishCatalog = actorAccess.canPublishCatalog;
@@ -738,6 +743,8 @@ export const useSlaAdministrationVM = (
     replayNotification,
   };
 };
+
+export type ISlaAdministrationViewModel = ReturnType<typeof useSlaAdministrationVM>;
 
 const thisError = (caught: unknown, fallback: string): string =>
   caught instanceof Error ? caught.message : fallback;

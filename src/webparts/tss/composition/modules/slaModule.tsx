@@ -9,6 +9,7 @@ import {
   SlaManagementPage,
   SLA_PERMISSION_ACTION_CODES,
   SlaRuntimeAccessResolver,
+  useSlaAdministrationVM,
   type ISlaAdministrationDataSource,
   type ISlaRuntimeAccess,
 } from "@features/supportSla";
@@ -26,6 +27,8 @@ const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource, contex
   const [access, setAccess] = React.useState<ISlaRuntimeAccess>();
   const [failed, setFailed] = React.useState(false);
   const userEmail = currentUser.email || context.pageContext.user.email || "";
+  const vm = useSlaAdministrationVM(access, dataSource);
+  const accessDenied = Boolean(access && !access.can(SLA_PERMISSION_ACTION_CODES.view));
   React.useEffect(() => {
     let active = true;
     setAccess(undefined); setFailed(false);
@@ -47,13 +50,16 @@ const SlaPoliciesRoute: React.FC<ISlaPoliciesRouteProps> = ({ dataSource, contex
     });
     return () => { active = false; };
   }, [resolver, userEmail]);
-  if (!access && !failed) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập SLA..." />;
   if (failed) return <PageState kind="error" message="Không thể kiểm tra quyền truy cập SLA." />;
-  if (!access?.can(SLA_PERMISSION_ACTION_CODES.view)) {
+  if (accessDenied) {
     return <AccessDenied message="Bạn không có quyền truy cập chức năng SLA." />;
   }
 
-  return <SlaManagementPage access={access} dataSource={dataSource} />;
+  if (!access || vm.isLoading) {
+    return <PageState kind="loading" message="Đang kiểm tra quyền truy cập SLA..." />;
+  }
+
+  return <SlaManagementPage viewModel={vm} />;
 };
 
 /**
