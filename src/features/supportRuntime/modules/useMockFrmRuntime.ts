@@ -7,11 +7,11 @@ import {
   FieldDefinitionService,
   FormResponseService,
   FormTemplateLifecycleService,
-  FRM_MOCK_CAPABILITIES,
   RuntimeEmailTemplateService,
   RuntimeFormService,
   TemplatePreviewService,
 } from "@features/dynamicForms";
+import { FRM_MOCK_CAPABILITIES } from "@features/dynamicForms/contracts/IFrmRuntimeCapabilities";
 import MockEmailTemplateRepository from "@features/dynamicForms/repositories/mock/MockEmailTemplateRepository";
 import MockFormResponseRepository from "@features/dynamicForms/repositories/mock/MockFormResponseRepository";
 import MockFormTemplateRepository from "@features/dynamicForms/repositories/mock/MockFormTemplateRepository";

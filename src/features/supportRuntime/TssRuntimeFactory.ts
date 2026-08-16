@@ -8,6 +8,11 @@ export interface ITssRuntimeFactory {
   readonly useRuntime: typeof useHybridTssRuntime | typeof useSharePointTssRuntime;
 }
 
+export interface IRuntimeLocationLike {
+  readonly hostname?: string;
+  readonly pathname?: string;
+}
+
 export class TssDataSourceConfigurationError extends Error {
   public constructor(message: string) {
     super(message);
@@ -28,10 +33,28 @@ const sharePointRuntimeFactory: ITssRuntimeFactory = {
 
 const normalizeDataSource = (dataSource: string): string => dataSource.trim().toLowerCase();
 
+const isLocalWorkbench = (location?: IRuntimeLocationLike): boolean => {
+  if (!location) return false;
+  const hostname = (location.hostname || "").toLowerCase();
+  const pathname = (location.pathname || "").toLowerCase();
+  return hostname === "localhost" || hostname === "127.0.0.1" || pathname.endsWith("/workbench.aspx");
+};
+
+const browserLocation = (): IRuntimeLocationLike | undefined =>
+  typeof window === "undefined" ? undefined : window.location;
+
 /** Selects the runtime explicitly while preserving the shared composition surface. */
-export const createTssRuntimeFactory = (dataSource: string): ITssRuntimeFactory => {
+export const createTssRuntimeFactory = (
+  dataSource: string,
+  location: IRuntimeLocationLike | undefined = browserLocation(),
+): ITssRuntimeFactory => {
   switch (normalizeDataSource(dataSource)) {
     case "mock":
+      if (!isLocalWorkbench(location)) {
+        throw new TssDataSourceConfigurationError(
+          "TSS mock runtime chỉ được phép trên localhost hoặc SharePoint Workbench.",
+        );
+      }
       return mockRuntimeFactory;
     case "sharepoint":
       return sharePointRuntimeFactory;

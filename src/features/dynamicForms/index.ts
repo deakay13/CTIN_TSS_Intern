@@ -14,7 +14,6 @@ export type {
 } from "./contracts/ITicketSampleQueryPort";
 export { TicketSamplePicker } from "./components/TicketSamplePicker";
 export {
-  FRM_MOCK_CAPABILITIES,
   FRM_SHAREPOINT_CAPABILITIES,
   type IFrmRuntimeCapabilities,
 } from "./contracts/IFrmRuntimeCapabilities";

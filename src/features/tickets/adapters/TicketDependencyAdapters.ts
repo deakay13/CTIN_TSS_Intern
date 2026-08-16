@@ -10,16 +10,6 @@ import type {
   ITicketSlaGateway,
   ITicketCatalogGateway,
 } from "../contracts/ITicketDependencyGateways";
-import {
-  MockTicketAccessGateway,
-  MockTicketMasterDataGateway,
-  MockTicketNotificationGateway,
-  MockTicketRoutingGateway,
-  MockTicketSlaGateway,
-  MockTicketClosureFormGateway,
-  MockIntakeTicketSourceGateway,
-  MockTicketCatalogGateway,
-} from "./mock/MockTicketGateways";
 import type { ITicketActor, ITicketReadModel } from "../contracts/ITicketContracts";
 
 export class DependencyNotConfiguredError extends Error {
@@ -77,16 +67,21 @@ export interface ITicketDependencyOverrides {
  * Composition boundary for TKT dependencies. Replace only these fields when
  * ADM/MDM/SLA/FRM/INT/Notification/Catalog adapters are merged.
  */
-export function createTicketDependencyAdapters(overrides: ITicketDependencyOverrides = {}): ITicketDependencyAdapters {
+export function createTicketDependencyAdapters(overrides: ITicketDependencyOverrides): ITicketDependencyAdapters {
+  const required: Array<keyof ITicketDependencyOverrides> = [
+    "access", "masterData", "routing", "sla", "closureForm", "intake", "notification", "catalog",
+  ];
+  const missing = required.filter((key) => !overrides[key]);
+  if (missing.length) throw new DependencyNotConfiguredError(missing.join(", "));
   return {
-    access: overrides.access || new MockTicketAccessGateway(),
-    masterData: overrides.masterData || new MockTicketMasterDataGateway(),
-    routing: overrides.routing || new MockTicketRoutingGateway(),
-    sla: overrides.sla || new MockTicketSlaGateway(),
-    closureForm: overrides.closureForm || new MockTicketClosureFormGateway(),
-    intake: overrides.intake || new MockIntakeTicketSourceGateway(),
-    notification: overrides.notification || new MockTicketNotificationGateway(),
-    catalog: overrides.catalog || new MockTicketCatalogGateway(),
+    access: overrides.access as ITicketAccessGateway,
+    masterData: overrides.masterData as ITicketMasterDataGateway,
+    routing: overrides.routing as ITicketRoutingGateway,
+    sla: overrides.sla as ITicketSlaGateway,
+    closureForm: overrides.closureForm as ITicketWorkflowFormGateway,
+    intake: overrides.intake as IIntakeTicketSourceGateway,
+    notification: overrides.notification as ITicketNotificationGateway,
+    catalog: overrides.catalog as ITicketCatalogGateway,
   };
 }
 

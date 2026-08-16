@@ -27,8 +27,14 @@ import { TicketAssignmentEligibilityGateway } from "@features/tickets/adapters/T
 import MockTicketStore from "@features/tickets/adapters/mock/MockTicketStore";
 import {
   MockTicketCatalogGateway,
+  MockTicketAccessGateway,
   MockTicketActivityQuery,
+  MockTicketClosureFormGateway,
+  MockTicketMasterDataGateway,
+  MockTicketNotificationGateway,
   MockTicketSlaReadGateway,
+  MockTicketSlaGateway,
+  MockIntakeTicketSourceGateway,
   MockTicketWorkflowCapabilities,
   MockTicketRoutingGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
@@ -75,8 +81,14 @@ export const useMockPlatformRuntime = (
 
   const canonicalTicketCommands = React.useMemo(() => {
     const dependencies = createTicketDependencyAdapters({
+      access: new MockTicketAccessGateway(),
+      masterData: new MockTicketMasterDataGateway(),
       catalog: catalogGateway,
       routing: routingGateway,
+      sla: new MockTicketSlaGateway(),
+      closureForm: new MockTicketClosureFormGateway(),
+      intake: new MockIntakeTicketSourceGateway(),
+      notification: new MockTicketNotificationGateway(),
     });
     return new TicketCommandService(
       ticketStore,
