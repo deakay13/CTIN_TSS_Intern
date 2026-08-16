@@ -29,6 +29,18 @@ export interface ITicketTypeOption {
   readonly isActive: boolean;
 }
 
+export interface ITicketTeamMemberOption {
+  readonly userId: string;
+  readonly userName: string;
+  readonly userEmail: string;
+  readonly activeTicketCount: number;
+  readonly waitingTicketCount: number;
+  readonly slaRiskCount: number;
+  readonly totalOpenTickets: number;
+  readonly teamId: number;
+  readonly isActive: boolean;
+}
+
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; isActive: boolean }[]>;
@@ -38,6 +50,21 @@ export interface ITicketCatalogGateway {
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;
   getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
   getSupportTeams?(): Promise<readonly { value: string; label: string }[]>;
+  getTeamMembers?(teamId?: number): Promise<readonly ITicketTeamMemberOption[]>;
+}
+
+export interface ITicketAssignmentEligibilityDecision {
+  readonly allowed: boolean;
+  readonly reason?: string;
+}
+
+/** TKT-owned boundary for validating assignees without depending on ADM implementations. */
+export interface ITicketAssignmentEligibilityGateway {
+  validate(input: {
+    readonly teamId: number;
+    readonly assigneeId: string;
+    readonly collaboratorIds: readonly string[];
+  }): Promise<ITicketAssignmentEligibilityDecision>;
 }
 
 export interface ITicketParticipantGateway {
@@ -246,8 +273,7 @@ export interface ITicketResolvedDynamicForm {
   readonly fields: readonly ITicketDynamicFormField[];
 }
 
-export interface ITicketDynamicFormSubmission {
-  readonly ticketId: number;
+export interface ITicketDynamicFormSubmission extends ITicketDynamicFormContext {
   readonly templateCode: string;
   /** Authoritative FRM business published release returned by resolveForAction. */
   readonly version: number;

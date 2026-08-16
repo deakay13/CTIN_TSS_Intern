@@ -23,6 +23,7 @@ import {
   type ITicketUiRuntime,
 } from "@features/tickets";
 import { createTicketDependencyAdapters } from "@features/tickets/adapters/TicketDependencyAdapters";
+import { TicketAssignmentEligibilityGateway } from "@features/tickets/adapters/TicketAssignmentEligibilityGateway";
 import MockTicketStore from "@features/tickets/adapters/mock/MockTicketStore";
 import {
   MockTicketCatalogGateway,
@@ -84,6 +85,12 @@ export const useMockPlatformRuntime = (
       dependencies.sla,
       dependencies.notification,
       dependencies.routing,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new TicketAssignmentEligibilityGateway(catalogGateway),
     );
   }, [ticketStore, catalogGateway, routingGateway]);
 

@@ -23,6 +23,7 @@ import {
   type TicketPermissionActionCode,
 } from "../../contracts/TicketAuthorization";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { ticketDiagnosticInfo } from "../../services/ticketDiagnostics";
 import TicketRuntimeAccessResolver from "./TicketRuntimeAccessResolver";
 
 class TicketScopeResourceResolver extends ListRepository {
@@ -275,7 +276,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   }
 
   private trace(value: object): void {
-    console.info("[TKT_RBAC_TRACE]", JSON.stringify(value));
+    ticketDiagnosticInfo("[TKT_RBAC_TRACE]", JSON.stringify(value));
   }
 
 }

@@ -43,6 +43,7 @@ import type { ISharePointAttachment } from "@core/models";
 import type { ITicketCreationDataSource } from "../pages/createPage/TicketCreatePage";
 import type { ITicketQueueDataSource, ITicketQueueItem, TicketQueueKind } from "../viewmodels/useTicketListVM";
 import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
+import { ticketDiagnosticInfo } from "../services/ticketDiagnostics";
 
 export interface ITicketWorkflowCapabilitiesGateway {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
@@ -232,6 +233,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
   public async createTicket(values: ITicketFormValues): Promise<ITicket> {
     if (this.runtime.access && !this.runtime.access.canAction("ticket.create")) {
       throw new Error("TKT_PERMISSION_DENIED");
+    }
+    if (values.isOverride) {
+      throw new Error("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
     }
     if (values.customerId === undefined || values.customerId === null) {
       throw new Error("Vui lòng chọn Customer.");
@@ -660,7 +664,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       items = items.filter((item) => (item.status as string) === "PendingApproval");
     }
 
-    console.info("[TKT_QUEUE_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUEUE_PERFORMANCE]", JSON.stringify({
       queueKind,
       renderedItemCount: items.length,
       fallbackSlaCount,

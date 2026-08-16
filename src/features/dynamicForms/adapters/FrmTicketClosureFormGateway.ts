@@ -47,6 +47,22 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
     response?: ITicketStoredFormResponse;
     findings: readonly { fieldCode?: string; code: string; message: string }[];
   }> {
+    const current = await this.runtimeService.resolveForSubmission({
+      action: toFrmAction(input.action),
+      customerKey: input.customerKey,
+      projectKey: input.projectKey,
+      ticketTypeKey: input.ticketTypeKey,
+      severityCode: input.severityCode,
+      statusKey: input.statusKey,
+    });
+    if (current.template.templateCode !== input.templateCode || current.template.version !== input.version) {
+      return {
+        findings: [{
+          code: "TEMPLATE_SELECTION_STALE",
+          message: "Biểu mẫu áp dụng cho phiếu đã thay đổi. Hãy tải lại biểu mẫu trước khi gửi.",
+        }],
+      };
+    }
     const result = await this.responseService.validateAndStore({
       ticketId: input.ticketId,
       templateCode: input.templateCode,

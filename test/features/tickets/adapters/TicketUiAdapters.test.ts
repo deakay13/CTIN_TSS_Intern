@@ -88,6 +88,32 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketCreateAdapter", () => {
+    it("rejects scope override input while no authorized persistence contract is configured", async () => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        isOverride: true,
+        overrideReason: "Approved exception",
+      })).rejects.toThrow("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it("uses the Tiêu đề wording when Subject is empty", async () => {
       const runtime: ITicketUiRuntime = {
         commandService: {} as any,

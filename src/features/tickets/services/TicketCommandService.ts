@@ -6,6 +6,7 @@ import type {
   ITicketNotificationGateway,
   ITicketRoutingGateway,
   ITicketSlaGateway,
+  ITicketAssignmentEligibilityGateway,
 } from "../contracts/ITicketDependencyGateways";
 import type {
   IChangeTicketStatusCommand,
@@ -70,6 +71,7 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly intake?: IIntakeTicketSourceGateway,
     private readonly numberService?: TicketNumberService,
     private readonly activityAttachments?: ITicketActivityAttachmentGateway,
+    private readonly assignmentEligibility?: ITicketAssignmentEligibilityGateway,
   ) {
     this.routing = typeof routingOrNow === "function" ? undefined : routingOrNow;
     this.now = typeof routingOrNow === "function" ? routingOrNow : now;
@@ -346,6 +348,19 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, assignmentAction))) return this.failure("Forbidden", "Actor cannot assign this ticket.");
     if (!command.teamId || !command.assigneeId.trim()) return this.failure("ValidationFailed", "Team and assignee are required.");
     if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!this.assignmentEligibility) return this.failure("NotConfigured", "Ticket assignment eligibility is not configured.");
+    try {
+      const eligibility = await this.assignmentEligibility.validate({
+        teamId: command.teamId,
+        assigneeId: command.assigneeId,
+        collaboratorIds: command.collaboratorIds || [],
+      });
+      if (!eligibility.allowed) {
+        return this.failure("ValidationFailed", eligibility.reason || "Ticket assignment is not eligible.");
+      }
+    } catch (error) {
+      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket assignment eligibility validation failed.");
+    }
     if (this.store.assignPrimaryAssignee) await this.store.assignPrimaryAssignee(command.ticketId, command.assigneeId.trim());
     if (this.store.addParticipant) {
       for (const collaboratorId of command.collaboratorIds || []) {

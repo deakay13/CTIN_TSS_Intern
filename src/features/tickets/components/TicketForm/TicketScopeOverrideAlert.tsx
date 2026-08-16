@@ -20,7 +20,7 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
   overrideReason = "",
   overrideError,
   disabled = false,
-  canOverrideScope = true,
+  canOverrideScope = false,
   onChange,
 }) => {
   if (!isProjectSelected || isProjectActive) return null;

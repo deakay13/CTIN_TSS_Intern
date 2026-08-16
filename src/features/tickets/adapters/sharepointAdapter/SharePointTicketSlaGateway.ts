@@ -20,6 +20,7 @@ import { resolveSharePointLookupInternalName } from "@features/supportSla/reposi
 import type { ITicketReadModel, ITicketSlaSnapshot } from "../../contracts/ITicketContracts";
 import type { ITicketSlaGateway } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketProjectSlaCoverage } from "../TicketUiAdapters";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 interface ILookup { Id?: number; }
 interface IWorkingPeriod { readonly weekday: number; readonly startMinuteOfDay: number; readonly endMinuteOfDay: number; }
@@ -588,7 +589,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       row.PolicyRevisionLabel.trim()) {
       return row.PolicyRevisionLabel.trim();
     }
-    console.warn(
+    ticketDiagnosticWarn(
       `[TKT_SLA_LEGACY_REVISION] Ticket SLA #${row.Id} has no ` +
       "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
     );
@@ -624,11 +625,11 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
     if (value === "Warning") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
       return "AtRisk";
     }
     if (value === "Paused") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
       return "OnTrack";
     }
     if (value === "Not Configured") return "NotConfigured";

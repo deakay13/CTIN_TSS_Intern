@@ -19,6 +19,8 @@ export interface IFrmRuntimeAuthorizationContext {
 
 export interface IFrmAuthorizationPort {
   can(permission: FrmPermission): boolean;
+  /** Reloads the current principal's grants before a consequential runtime submit. */
+  refresh?(): Promise<void>;
   canAccessScope?(
     permission: FrmPermission,
     scope: IFrmAuthorizationScopeReference,

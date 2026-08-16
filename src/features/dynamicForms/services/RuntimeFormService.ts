@@ -39,6 +39,14 @@ export default class RuntimeFormService {
     return { template, fields };
   }
 
+  public async resolveForSubmission(
+    context: IRuntimeFormContext,
+    signal?: AbortSignal,
+  ): Promise<IResolvedRuntimeForm> {
+    if (this.authorization.refresh) await this.authorization.refresh();
+    return this.resolve(context, signal);
+  }
+
   public async previewResolution(
     context: IRuntimeFormContext,
     signal?: AbortSignal,

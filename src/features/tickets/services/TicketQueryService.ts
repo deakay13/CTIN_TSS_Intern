@@ -2,6 +2,7 @@ import type { ITicketQueryInput, ITicketQueryPage, ITicketQueryService, ITicketA
 import type { ITicketCommandStore } from "./TicketCommandService";
 import type { IAuthorizedTicketQueryGateway, ITicketAccessGateway } from "../contracts/ITicketDependencyGateways";
 import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
+import { ticketDiagnosticInfo } from "./ticketDiagnostics";
 
 export class TicketQueryService implements ITicketQueryService {
   public constructor(
@@ -84,7 +85,7 @@ export class TicketQueryService implements ITicketQueryService {
       ? await this.access.canReadMany(actor, items)
       : await Promise.all(items.map((item) => this.access!.canRead!(actor, item)));
     const readableItems = items.filter((_item, index) => decisions[index]);
-    console.info("[TKT_QUERY_TRACE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUERY_TRACE]", JSON.stringify({
       queue,
       actorEmail: actor.email,
       sharePointItemCount: items.length,

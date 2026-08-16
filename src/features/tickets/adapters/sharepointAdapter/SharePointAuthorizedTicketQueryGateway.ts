@@ -21,6 +21,7 @@ import {
 import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 const MAX_SCOPE_VALUES_PER_FILTER = 50;
 const MAX_PAGE_SIZE = 100;
@@ -97,7 +98,7 @@ implements IAuthorizedTicketQueryGateway {
     if (!forceRefresh) {
       const cached = this.countCache.get(key);
       if (cached && cached.expiresAt > Date.now()) {
-        console.info("[TKT_COUNT_PERFORMANCE]", JSON.stringify({ cacheHit: true, durationMs: 0 }));
+        ticketDiagnosticInfo("[TKT_COUNT_PERFORMANCE]", JSON.stringify({ cacheHit: true, durationMs: 0 }));
         return cached.value;
       }
     }
@@ -164,7 +165,7 @@ implements IAuthorizedTicketQueryGateway {
       breached: effectiveRows.filter((row) => riskByTicket.get(Number(row[TICKET_FIELDS.id])) === "Breached").length,
     };
     this.countCache.set(key, { expiresAt: Date.now() + COUNT_CACHE_TTL_MS, value: result });
-    console.info("[TKT_COUNT_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_COUNT_PERFORMANCE]", JSON.stringify({
       cacheHit: false,
       durationMs: Date.now() - startedAt,
       requestCount,
@@ -204,7 +205,7 @@ implements IAuthorizedTicketQueryGateway {
 
     this.logDataQualityIssues("queue", mapped.failures);
     const hasNextPage = Boolean(result.nextLink);
-    console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "queue",
       cacheHit: false,
@@ -295,7 +296,7 @@ implements IAuthorizedTicketQueryGateway {
     }
 
     const hasNextPage = cursor.pendingTicketIds.length > 0 || Boolean(cursor.nextLink) || cursor.phase < phases.length;
-    console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "sla-risk-queue",
       cacheHit: false,
@@ -352,7 +353,7 @@ implements IAuthorizedTicketQueryGateway {
 
   private logDataQualityIssues(projection: string, failures: readonly ITicketMappingFailure[]): void {
     if (!failures.length) return;
-    console.warn("[TKT_DATA_QUALITY]", JSON.stringify({
+    ticketDiagnosticWarn("[TKT_DATA_QUALITY]", JSON.stringify({
       projection,
       invalidItemCount: failures.length,
       issues: failures.slice(0, 20),

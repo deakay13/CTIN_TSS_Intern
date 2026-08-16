@@ -31,4 +31,14 @@ describe("RuntimeFormService", () => {
     await expect(runtimeService.resolve({ action: "Resolve" }))
       .rejects.toThrow("UseRuntimeForms");
   });
+
+  it("refreshes authorization before resolving a consequential submission", async () => {
+    const { runtimeService, authorization } = createFrmTestRuntime(engineer);
+    const refresh = jest.fn().mockResolvedValue(undefined);
+    (authorization as typeof authorization & { refresh: () => Promise<void> }).refresh = refresh;
+
+    await runtimeService.resolveForSubmission({ action: "Resolve" });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 });

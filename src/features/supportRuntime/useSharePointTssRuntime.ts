@@ -11,6 +11,7 @@ import {
   type ITicketUiRuntime,
 } from "@features/tickets/adapters/TicketUiAdapters";
 import { TicketRoutingAdapter } from "@features/tickets/adapters/TicketRoutingAdapter";
+import { TicketAssignmentEligibilityGateway } from "@features/tickets/adapters/TicketAssignmentEligibilityGateway";
 import {
   SharePointTicketAccessGateway,
   SharePointTicketMasterDataGateway,
@@ -192,8 +193,9 @@ export const useSharePointTssRuntime = (
       undefined,
       new TicketNumberService(sharePointTicketStore),
       activityAttachmentGateway,
+      new TicketAssignmentEligibilityGateway(catalogGateway),
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),

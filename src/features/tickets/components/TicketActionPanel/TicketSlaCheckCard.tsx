@@ -27,7 +27,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
   sourceProjectCode,
   isOverrideSla = false,
   overrideSlaReason = "",
-  canOverrideSla = true,
+  canOverrideSla = false,
   invalidMessage,
   disabled = false,
   onOverrideSlaChange,

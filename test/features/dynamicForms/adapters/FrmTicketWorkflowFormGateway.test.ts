@@ -2,6 +2,72 @@ import { FrmTicketWorkflowFormGateway } from "@features/dynamicForms/adapters/Fr
 import type { FormResponseService, RuntimeFormService } from "@features/dynamicForms";
 
 describe("FrmTicket workflow form gateway", () => {
+  it("revalidates RBAC, scope and template selection immediately before storing a response", async () => {
+    const resolveForSubmission = jest.fn().mockResolvedValue({
+      template: { templateCode: "RESOLVE-DEFAULT", version: 1 },
+      fields: [],
+    });
+    const validateAndStore = jest.fn().mockResolvedValue({
+      response: {
+        id: "701", ticketId: 71, templateCode: "RESOLVE-DEFAULT", version: 1,
+        responseSummary: "", answers: {},
+      },
+      findings: [],
+    });
+    const gateway = new FrmTicketWorkflowFormGateway(
+      { resolveForSubmission } as unknown as RuntimeFormService,
+      { validateAndStore } as unknown as FormResponseService,
+    );
+
+    await expect(gateway.validateAndStore({
+      ticketId: 71,
+      action: "Resolve",
+      customerKey: "CUS-1",
+      projectKey: "PRJ-1",
+      ticketTypeKey: "Incident",
+      severityCode: "HIGH",
+      statusKey: "InProgress",
+      templateCode: "RESOLVE-DEFAULT",
+      version: 1,
+      answers: {},
+    })).resolves.toMatchObject({ response: { responseId: 701 }, findings: [] });
+    expect(resolveForSubmission).toHaveBeenCalledWith({
+      action: "Resolve",
+      customerKey: "CUS-1",
+      projectKey: "PRJ-1",
+      ticketTypeKey: "Incident",
+      severityCode: "HIGH",
+      statusKey: "InProgress",
+    });
+    expect(validateAndStore).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not store a response when the applicable template changed before submit", async () => {
+    const validateAndStore = jest.fn();
+    const gateway = new FrmTicketWorkflowFormGateway(
+      {
+        resolveForSubmission: jest.fn().mockResolvedValue({
+          template: { templateCode: "RESOLVE-CUSTOMER", version: 2 },
+          fields: [],
+        }),
+      } as unknown as RuntimeFormService,
+      { validateAndStore } as unknown as FormResponseService,
+    );
+
+    const result = await gateway.validateAndStore({
+      ticketId: 71,
+      action: "Resolve",
+      customerKey: "CUS-1",
+      templateCode: "RESOLVE-DEFAULT",
+      version: 1,
+      answers: {},
+    });
+
+    expect(result.response).toBeUndefined();
+    expect(result.findings).toEqual([expect.objectContaining({ code: "TEMPLATE_SELECTION_STALE" })]);
+    expect(validateAndStore).not.toHaveBeenCalled();
+  });
+
   it("pins validation to the requested action instead of reusing Resolve", async () => {
     const runtimeService = {
       resolve: jest.fn().mockResolvedValue({

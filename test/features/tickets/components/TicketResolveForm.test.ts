@@ -74,6 +74,12 @@ describe("TicketResolveForm", () => {
 
     expect(closureFormGateway.validateAndStore).toHaveBeenCalledWith({
       ticketId: 783,
+      action: "Resolve",
+      customerKey: undefined,
+      projectKey: undefined,
+      ticketTypeKey: undefined,
+      severityCode: undefined,
+      statusKey: "InProgress",
       templateCode: "RESOLVE-DEFAULT",
       version: 1,
       answers: {},
