@@ -15,28 +15,19 @@ import TemplatePreviewService, {
 } from "../services/TemplatePreviewService";
 import { presentFrmError } from "./frmErrorPresenter";
 import { useTransientFrmMessage } from "./useTransientFrmMessage";
+import {
+  canEditEmailTemplateIdentity,
+  findEmailTemplateWithIdentity,
+  getEditableEmailTemplateSignature,
+  hasDuplicateEmailTemplateDraft,
+  hasEmailPreviewContext,
+} from "./emailTemplateEditorState";
 
 export interface IUseEmailTemplateVMOptions {
   service: EmailTemplateService;
   previewService: TemplatePreviewService;
   sampleValues: EmailVariableValues;
 }
-
-const getEditableTemplateSignature = (
-  template?: IEmailTemplate,
-): string | undefined => template
-  ? JSON.stringify({
-    id: template.id,
-    name: template.name,
-    templateType: template.templateType,
-    status: template.status,
-    scopeType: template.scope.type,
-    scopeValueKey: template.scope.valueKey || "",
-    priority: template.priority,
-    subject: template.subject,
-    body: template.body,
-  })
-  : undefined;
 
 export const useEmailTemplateVM = ({
   service,
@@ -78,7 +69,7 @@ export const useEmailTemplateVM = ({
         : loaded[0];
       setSelected(nextSelected);
       setIsRevisionDraft(false);
-      setSavedSignature(getEditableTemplateSignature(nextSelected));
+      setSavedSignature(getEditableEmailTemplateSignature(nextSelected));
       setFindings([]);
     } catch (reason) {
       setLoadError(presentFrmError(
@@ -116,15 +107,10 @@ export const useEmailTemplateVM = ({
     dismissMutationError();
   }, [dismissMutationError, isRevisionDraft]);
 
-  const hasPreviewContext = React.useMemo(
-    () => Object.keys(sampleValues).length > 0,
-    [sampleValues],
-  );
+  const hasPreviewContext = React.useMemo(() => hasEmailPreviewContext(sampleValues), [sampleValues]);
   const canPreview = !!selected && hasPreviewContext;
   const isPersisted = !!selected?.id;
-  const canEditIdentity = selected?.status === "Draft" &&
-    !isPersisted &&
-    !isRevisionDraft;
+  const canEditIdentity = canEditEmailTemplateIdentity(selected, isRevisionDraft);
 
   const previewSelected = React.useCallback((): IEmailTemplatePreview | undefined => {
     if (selected && canPreview) {
@@ -155,7 +141,7 @@ export const useEmailTemplateVM = ({
       setTemplates(await service.list());
       setSelected(saved);
       setIsRevisionDraft(false);
-      setSavedSignature(getEditableTemplateSignature(saved));
+      setSavedSignature(getEditableEmailTemplateSignature(saved));
       setPreview(undefined);
       setFindings([]);
       return saved;
@@ -186,9 +172,7 @@ export const useEmailTemplateVM = ({
     dismissMutationError();
     setPreview(undefined);
     setFindings([]);
-    const requestedKey = getEmailTemplateKey({ templateType, scope });
-    const existing = templates.find((template) =>
-      getEmailTemplateKey(template) === requestedKey);
+    const existing = findEmailTemplateWithIdentity(templates, templateType, scope);
     if (existing) {
       showMutationError(
         `Đã có mẫu “${existing.name}” cùng loại và phạm vi áp dụng. ` +
@@ -214,9 +198,7 @@ export const useEmailTemplateVM = ({
     !!selected &&
     typeof service.canCreateEditDraft === "function" &&
     service.canCreateEditDraft(selected) &&
-    !templates.some((candidate) =>
-      candidate.status === "Draft" &&
-      getEmailTemplateKey(candidate) === getEmailTemplateKey(selected)),
+    !hasDuplicateEmailTemplateDraft(templates, selected),
   [selected, service, templates]);
 
   const createEditDraft = React.useCallback(async (): Promise<void> => {
@@ -267,13 +249,13 @@ export const useEmailTemplateVM = ({
 
   const isDirty = React.useMemo(
     () => selected?.status === "Draft" &&
-      getEditableTemplateSignature(selected) !== savedSignature,
+      getEditableEmailTemplateSignature(selected) !== savedSignature,
     [savedSignature, selected],
   );
 
   const selectTemplate = React.useCallback((template: IEmailTemplate): void => {
     setSelected(template);
-    setSavedSignature(getEditableTemplateSignature(template));
+    setSavedSignature(getEditableEmailTemplateSignature(template));
     setPreview(undefined);
     setFindings([]);
     setIsRevisionDraft(false);

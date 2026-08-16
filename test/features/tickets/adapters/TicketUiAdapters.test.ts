@@ -511,20 +511,11 @@ describe("TicketUiAdapters", () => {
           get: jest.fn().mockRejectedValue(new Error("SLA Definition #10 is not Published.")),
         } as any,
       };
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
 
-      try {
-        const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
-
-        expect(queue.items).toHaveLength(1);
-        expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
-        expect(queue.items[0].slaRelationState).toBe("Invalid");
-        expect(errorSpy).toHaveBeenCalledWith(
-          "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
-        );
-      } finally {
-        errorSpy.mockRestore();
-      }
+      expect(queue.items).toHaveLength(1);
+      expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+      expect(queue.items[0].slaRelationState).toBe("Invalid");
     });
 
     it("keeps the queue available when the SLA batch fallback query fails", async () => {

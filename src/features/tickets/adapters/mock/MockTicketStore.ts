@@ -4,7 +4,7 @@ import type {
   TicketActivityPersistenceState,
 } from "../../contracts/ITicketContracts";
 import type { ITicketActivityRecord } from "../../contracts/ITicketDependencyGateways";
-import type { ITicketCommandStore } from "../../services/TicketCommandService";
+import type { ITicketCommandStore } from "../../contracts/ITicketCommandStore";
 
 export default class MockTicketStore implements ITicketCommandStore {
   private nextId = 1;

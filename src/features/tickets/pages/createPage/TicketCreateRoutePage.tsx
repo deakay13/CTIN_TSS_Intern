@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { PageState } from "@core/ui/page/PageState";
@@ -270,7 +271,7 @@ export const TicketCreateRoutePage: React.FC<
                   return { ...attachment, file, linkUrl: undefined, size: file.size };
                 }
               } catch (error) {
-                console.warn("Failed to fetch attachment blob", error);
+                ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_FETCH_FAILED]", { fileName: attachment.name, error });
               }
             }
             return attachment;
@@ -284,7 +285,7 @@ export const TicketCreateRoutePage: React.FC<
           });
         }
       } catch (error) {
-        console.warn("Failed to prepare Intake attachments", error);
+        ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_PREPARE_FAILED]", { error });
         if (!disposed) {
           setPreparedInitialValues({ key: initializationKey, values: mappedInitialValues });
         }

@@ -24,7 +24,6 @@ import type {
   IWorklogCommand,
   IRetryWorklogAttachmentsCommand,
   IWorklogAttachmentInput,
-  IWorklogLink,
   ITicketActivityWriteResult,
   TicketActivityPersistenceState,
   ITicketCommandResult,
@@ -33,32 +32,23 @@ import type {
   ITicketSlaSnapshot,
 } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
-import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway, ITicketDynamicFormContext, TicketDynamicFormAction } from "../contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
 import TicketNumberService from "./TicketNumberService";
-import { TKT_CHANNELS } from "../contracts/ITicketContracts";
 import { TICKET_PERMISSION_ACTION_CODES, type ITicketAuthorizationResource, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
-import { getTicketEmailTemplateType, type TicketNotificationEventType } from "./policies/ticketEmailTemplatePolicy";
+import type { TicketNotificationEventType } from "./policies/ticketEmailTemplatePolicy";
 import { ticketDiagnosticWarn } from "./ticketDiagnostics";
+import type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
+import { createTicketDynamicFormContext } from "./policies/TicketDynamicFormContextPolicy";
+import { TicketPostCommitEffects } from "./TicketPostCommitEffects";
+import { TicketAssignmentCoordinator } from "./TicketAssignmentCoordinator";
+import { normalizeWorklogLinks, validWorklogAttachments } from "./policies/TicketWorklogInputPolicy";
+import { hasCompleteClosureContent, mergeResolutionContent, normalizeResolutionText, toPersistedResolutionChanges } from "./policies/TicketResolutionContentPolicy";
+import { isExpectedTicketVersion, nextTicketVersion } from "./policies/TicketVersionPolicy";
+import { getTicketCreateRequester, validateTicketCreateInput } from "./policies/TicketCreateInputPolicy";
+import { classifyTicketMasterDataError } from "./policies/TicketMasterDataErrorPolicy";
 
-export interface ITicketCommandStore {
-  getById(id: number): Promise<ITicketReadModel | undefined>;
-  create(ticket: ITicketReadModel): Promise<ITicketReadModel>;
-  update(id: number, changes: Partial<ITicketReadModel>, expectedVersion?: string): Promise<ITicketReadModel>;
-  exists?(ticketNumber: string): Promise<boolean>;
-  list?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<readonly ITicketReadModel[]>;
-  listPage?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<import("../contracts/ITicketContracts").ITicketQueryPage>;
-  assignPrimaryAssignee?(ticketId: number, participantLogin: string): Promise<void>;
-  addParticipant?(ticketId: number, participantLogin: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
-  synchronizeAssignmentParticipants?(ticketId: number, primaryAssigneeLogin: string, collaboratorLogins: readonly string[]): Promise<void>;
-  appendActivity?(activity: {
-    ticketId: number; type: string; actorId: string; occurredAt: Date;
-    content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string;
-    linksJson?: string; idempotencyKey?: string; persistenceState?: TicketActivityPersistenceState;
-  }): Promise<ITicketActivityWriteResult>;
-  updateActivityPersistenceState?(activityId: number, state: TicketActivityPersistenceState, expectedVersion?: string): Promise<void>;
-  getActivity?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
-  listActivities?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
-}
+/** @deprecated Import ITicketCommandStore from contracts/ITicketCommandStore. */
+export type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
 
 export class TicketCommandService implements ITicketCommandService {
   public constructor(
@@ -77,10 +67,26 @@ export class TicketCommandService implements ITicketCommandService {
   ) {
     this.routing = typeof routingOrNow === "function" ? undefined : routingOrNow;
     this.now = typeof routingOrNow === "function" ? routingOrNow : now;
+    this.postCommitEffects = new TicketPostCommitEffects(
+      this.sla,
+      this.notifications,
+      (ticketId, type, command, previous, next, content) => this.appendActivity(ticketId, type, command, previous, next, content),
+    );
+    this.assignmentCoordinator = new TicketAssignmentCoordinator(
+      this.store,
+      this.access,
+      this.assignmentEligibility,
+      this.postCommitEffects,
+      (ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState) =>
+        this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
+      nextTicketVersion,
+    );
   }
 
   private readonly routing?: ITicketRoutingGateway;
   private readonly now: () => Date;
+  private readonly postCommitEffects: TicketPostCommitEffects;
+  private readonly assignmentCoordinator: TicketAssignmentCoordinator;
 
   private readonly idempotentCreates = new Map<string, ITicketCommandResult<ITicketReadModel>>();
   private readonly inFlightCreates = new Map<string, Promise<ITicketCommandResult<ITicketReadModel>>>();
@@ -110,20 +116,23 @@ export class TicketCommandService implements ITicketCommandService {
   }
 
   private async createInternal(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
-    const requesterEmail = command.requesterEmail?.trim().toLowerCase() || "";
-    const requesterName = command.requesterName?.trim() || "";
-    if (!command.subject.trim() || !command.description.trim() || !command.ticketType.trim() || !command.priority.trim()) return this.failure("ValidationFailed", "Subject, ticket type and priority are required.");
-    if (!requesterEmail && !requesterName) return this.failure("RequesterRequired", "Requester email or requester name is required.");
-    if (requesterEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requesterEmail)) return this.failure("RequesterEmailInvalid", "Requester email is invalid.");
-    if (command.source === "Email" && !requesterEmail) return this.failure("EmailChannelRequiresRequesterEmail", "Email channel requires requester email.");
-    if (!TKT_CHANNELS.includes(command.source as (typeof TKT_CHANNELS)[number])) return this.failure("ValidationFailed", `Channel '${command.source}' is not configured for TKT.`);
+    const validationError = validateTicketCreateInput(command);
+    if (validationError) {
+      const code = validationError === "Requester email or requester name is required." ? "RequesterRequired"
+        : validationError === "Requester email is invalid." ? "RequesterEmailInvalid"
+        : validationError === "Email channel requires requester email." ? "EmailChannelRequiresRequesterEmail" : "ValidationFailed";
+      return this.failure(code, validationError);
+    }
+    const requester = getTicketCreateRequester(command);
+    const requesterEmail = requester.email;
+    const requesterName = requester.name;
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.create))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     let snapshot;
     try {
       snapshot = await this.masterData.validateAndSnapshot(command);
     } catch (error) {
-      return this.failure(this.classifyMasterDataError(error), error instanceof Error ? error.message : "Master data validation failed.");
+      return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Master data validation failed.");
     }
     const createResource: ITicketAuthorizationResource = {
       id: 0,
@@ -262,7 +271,7 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.triage"))) return this.failure("Forbidden", "Actor cannot triage this ticket.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
     const routingScopeType = command.routingScopeType || "Technology";
@@ -287,7 +296,7 @@ export class TicketCommandService implements ITicketCommandService {
         ticketType: command.ticketType.trim(),
       });
     } catch (error) {
-      return this.failure(this.classifyMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
+      return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
     }
 
     const updated = await this.store.update(command.ticketId, {
@@ -296,7 +305,7 @@ export class TicketCommandService implements ITicketCommandService {
       ticketType: command.ticketType,
       technologyKey: routingScopeType === "Technology" ? routingScopeValue.toUpperCase() : current.technologyKey,
       priority: command.priority || current.priority,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
 
     await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Scope ${routingScopeType}: ${routingScopeValue}, Type ${command.ticketType}`);
@@ -327,12 +336,12 @@ export class TicketCommandService implements ITicketCommandService {
       hasResolution: !!current.resolution,
     });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const updated = await this.store.update(command.ticketId, {
       status: command.status,
       waitingReason: command.status === "Waiting" ? command.waitingReason : undefined,
       firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
     if (command.status === "Waiting" && command.waitingReason) await this.sla.pause(updated.id, command.waitingReason, command.occurredAt);
     if (current.status === "Waiting" && command.status === "InProgress") await this.sla.resume(updated.id, command.occurredAt);
@@ -343,96 +352,17 @@ export class TicketCommandService implements ITicketCommandService {
   }
 
   public async assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
-    const current = await this.store.getById(command.ticketId);
-    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    // A routed Team without a primary assignee is still the first assignment.
-    const assignmentAction = current.primaryAssigneeId ? "ticket.reassign" : "ticket.assign";
-    if (!(await this.isActionAllowed(command.actor, current, assignmentAction))) return this.failure("Forbidden", "Actor cannot assign this ticket.");
-    if (!command.teamId || !command.assigneeId.trim()) return this.failure("ValidationFailed", "Team and assignee are required.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    if (!this.assignmentEligibility) return this.failure("NotConfigured", "Ticket assignment eligibility is not configured.");
-    try {
-      const eligibility = await this.assignmentEligibility.validate({
-        teamId: command.teamId,
-        assigneeId: command.assigneeId,
-        collaboratorIds: command.collaboratorIds || [],
-      });
-      if (!eligibility.allowed) {
-        return this.failure("ValidationFailed", eligibility.reason || "Ticket assignment is not eligible.");
-      }
-    } catch (error) {
-      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket assignment eligibility validation failed.");
-    }
-    const collaborators = Array.from(new Set((command.collaboratorIds || [])
-      .map((value) => value.trim())
-      .filter((value) => value && value.toLowerCase() !== command.assigneeId.trim().toLowerCase())));
-    const pending = await this.appendActivity(
-      current.id,
-      "Assign",
-      command,
-      current,
-      JSON.stringify({ teamId: command.teamId, primaryAssigneeId: command.assigneeId.trim(), collaboratorIds: collaborators }),
-      command.reason,
-      undefined,
-      undefined,
-      `assignment:${current.id}:${command.correlationId}`,
-      "Pending",
-    );
-    let updated: ITicketReadModel;
-    try {
-      updated = await this.store.update(command.ticketId, {
-        status: "Assigned",
-        assignedTeamId: command.teamId,
-        primaryAssigneeId: command.assigneeId.trim(),
-        version: this.nextVersion(current),
-      }, command.expectedVersion);
-    } catch (error) {
-      await this.store.updateActivityPersistenceState?.(pending.id, "Completed", pending.version);
-      if (error instanceof Error && error.message.includes("ConcurrencyConflict")) {
-        return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-      }
-      throw error;
-    }
-    try {
-      if (this.store.synchronizeAssignmentParticipants) {
-        await this.store.synchronizeAssignmentParticipants(updated.id, command.assigneeId.trim(), collaborators);
-      } else {
-        if (this.store.assignPrimaryAssignee) await this.store.assignPrimaryAssignee(updated.id, command.assigneeId.trim());
-        if (this.store.addParticipant) for (const collaborator of collaborators) await this.store.addParticipant(updated.id, collaborator, "Collaborator");
-      }
-      await this.store.updateActivityPersistenceState?.(pending.id, "Completed", pending.version);
-    } catch (_error) {
-      return {
-        ok: true,
-        value: updated,
-        code: "CompletedWithWarnings",
-        warning: `Ticket ${updated.ticketCode} đã được phân công nhưng đồng bộ người tham gia đang chờ xử lý (${command.correlationId}).`,
-      };
-    }
-    try {
-      await this.notify(updated.id, "Assigned", command.actor.userId);
-      return { ok: true, value: updated };
-    } catch (_error) {
-      ticketDiagnosticWarn("[TKT_ASSIGNMENT_NOTIFICATION_FAILED]", JSON.stringify({
-        ticketId: updated.id, correlationId: command.correlationId,
-      }));
-      return {
-        ok: true,
-        value: updated,
-        code: "CompletedWithWarnings",
-        warning: `Ticket ${updated.ticketCode} đã được phân công nhưng chưa gửi được thông báo (${command.correlationId}).`,
-      };
-    }
+    return this.assignmentCoordinator.assign(command);
   }
 
-  public async resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+ public async resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.resolve"))) return this.failure("Forbidden", "Actor cannot resolve this ticket.");
-    const content = this.mergeResolutionContent(current, command);
+    const content = mergeResolutionContent(current, command);
     const decision = evaluateTktTransition({ current: current.status, target: "Resolved", hasResolution: !!content.resolution });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Resolution is not allowed.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.closureFormResponseId) || command.closureFormResponseId <= 0) {
       return this.failure("ValidationFailed", "Closure form response is required before resolving the Ticket.");
     }
@@ -440,7 +370,7 @@ export class TicketCommandService implements ITicketCommandService {
       return this.failure("NotConfigured", "FRM closure form gateway is not configured.");
     }
     try {
-      const context = this.dynamicFormContext(current, "Resolve");
+      const context = createTicketDynamicFormContext(current, "Resolve");
       if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
       const form = await this.closureForm.validate(command.ticketId, command.closureFormResponseId, context);
       if (!form.valid || form.responseId !== command.closureFormResponseId) return this.failure("ValidationFailed", "Closure form response is invalid.");
@@ -450,12 +380,12 @@ export class TicketCommandService implements ITicketCommandService {
     const updated = await this.store.update(command.ticketId, {
       status: "Resolved",
       approvalStatus: "NotRequired",
-      ...this.toPersistedResolutionChanges(content),
+      ...toPersistedResolutionChanges(content),
       closureFormResponseId: command.closureFormResponseId,
       resolvedAt: command.occurredAt,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
-    return this.completeTransitionEffects(
+    return this.postCommitEffects.completeTransition(
       command,
       current,
       updated,
@@ -480,16 +410,16 @@ export class TicketCommandService implements ITicketCommandService {
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (current.status !== "Resolved") return this.failure("TransitionConflict", "Only resolved tickets can be closed directly; pending approval must be approved first.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.close"))) return this.failure("Forbidden", "Actor cannot close this ticket.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const content = this.mergeResolutionContent(current, command);
-    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasCompleteClosureContent: this.hasCompleteClosureContent(content) });
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    const content = mergeResolutionContent(current, command);
+    const decision = evaluateTktTransition({ current: current.status, target: "Closed", hasCompleteClosureContent: hasCompleteClosureContent(content) });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Closure is not allowed.");
     if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
       return this.failure("ValidationFailed", "Cần lưu biểu mẫu Close hợp lệ trước khi đóng Ticket.");
     }
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
-      const context = this.dynamicFormContext(current, "Close");
+      const context = createTicketDynamicFormContext(current, "Close");
       if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
       const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
       if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Close không hợp lệ.");
@@ -499,12 +429,12 @@ export class TicketCommandService implements ITicketCommandService {
     const updated = await this.store.update(command.ticketId, {
       status: "Closed",
       approvalStatus: "NotRequired",
-      ...this.toPersistedResolutionChanges(content),
+      ...toPersistedResolutionChanges(content),
       closureFormResponseId: command.formResponseId,
       closedAt: command.occurredAt,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
-    return this.completeTransitionEffects(
+    return this.postCommitEffects.completeTransition(
       command,
       current,
       updated,
@@ -520,10 +450,10 @@ export class TicketCommandService implements ITicketCommandService {
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!command.content.trim() || !Number.isFinite(command.durationMinutes) || command.durationMinutes < 0) return this.failure("ValidationFailed", "Worklog content and duration are required.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) return this.failure("Forbidden", "Actor cannot add worklog.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
 
-    const normalizedLinks = this.normalizeWorklogLinks(command.links);
-    const validAttachments = this.validWorklogAttachments(command.attachments);
+    const normalizedLinks = normalizeWorklogLinks(command.links);
+    const validAttachments = validWorklogAttachments(command.attachments);
     const invalidAttachmentCount = (command.attachments || []).length - validAttachments.length;
     const warnings: string[] = [];
     if (invalidAttachmentCount > 0) {
@@ -586,8 +516,8 @@ export class TicketCommandService implements ITicketCommandService {
     if (source.type !== "Worklog" && source.type !== "WorklogCorrection") {
       return this.failure("ValidationFailed", "Only a Worklog activity can be corrected.");
     }
-    const normalizedLinks = this.normalizeWorklogLinks(command.links);
-    const validAttachments = this.validWorklogAttachments(command.attachments);
+    const normalizedLinks = normalizeWorklogLinks(command.links);
+    const validAttachments = validWorklogAttachments(command.attachments);
     const warnings: string[] = [];
     if ((command.attachments || []).length !== validAttachments.length) warnings.push("Một hoặc nhiều tệp đính kèm không hợp lệ đã được bỏ qua.");
     if ((command.links || []).length !== normalizedLinks.length) warnings.push("Một hoặc nhiều liên kết không hợp lệ đã được bỏ qua.");
@@ -665,7 +595,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (activity.type !== "Worklog" && activity.type !== "WorklogCorrection") {
       return this.failure("ValidationFailed", "Only a Worklog activity can receive attachments.");
     }
-    const validAttachments = this.validWorklogAttachments(command.attachments);
+    const validAttachments = validWorklogAttachments(command.attachments);
     if (!validAttachments.length) return this.failure("ValidationFailed", "At least one valid attachment is required for retry.");
     const warning = await this.completeActivityAttachments({
       id: command.activityId,
@@ -686,18 +616,18 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) {
       return this.failure("Forbidden", "Actor cannot update resolution content.");
     }
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const content = this.mergeResolutionContent(current, command);
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    const content = mergeResolutionContent(current, command);
     if (
-      content.rootCause === this.normalizeText(current.rootCause) &&
-      content.workaround === this.normalizeText(current.workaround) &&
-      content.resolution === this.normalizeText(current.resolution)
+      content.rootCause === normalizeResolutionText(current.rootCause) &&
+      content.workaround === normalizeResolutionText(current.workaround) &&
+      content.resolution === normalizeResolutionText(current.resolution)
     ) {
       return this.failure("ValidationFailed", "At least one resolution content field must change.");
     }
     const updated = await this.store.update(command.ticketId, {
-      ...this.toPersistedResolutionChanges(content),
-      version: this.nextVersion(current),
+      ...toPersistedResolutionChanges(content),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
     await this.appendActivity(updated.id, "ResolutionContentUpdated", command, current, updated);
     return { ok: true, value: updated };
@@ -707,10 +637,10 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.milestone.record"))) return this.failure("Forbidden", "Actor cannot record milestone.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const field = this.milestoneField(command.milestone);
     const updated = field && !current[field]
-      ? await this.store.update(current.id, { [field]: command.occurredAt, version: this.nextVersion(current) }, command.expectedVersion)
+      ? await this.store.update(current.id, { [field]: command.occurredAt, version: nextTicketVersion(current) }, command.expectedVersion)
       : current;
     await this.sla.signalMilestone(current.id, command.milestone, command.occurredAt);
     await this.appendActivity(current.id, command.milestone, command, current, updated);
@@ -726,11 +656,11 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.escalate"))) return this.failure("Forbidden", "Actor cannot escalate this ticket.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) return this.failure("ValidationFailed", "Escalate form response is required before escalation.");
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
-      const context = this.dynamicFormContext(current, "Escalate");
+      const context = createTicketDynamicFormContext(current, "Escalate");
       if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
       const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
       if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Escalate form response is invalid.");
@@ -739,7 +669,7 @@ export class TicketCommandService implements ITicketCommandService {
     }
     const updated = await this.store.update(command.ticketId, {
       closureFormResponseId: command.formResponseId,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
     await this.appendActivity(current.id, "Escalated", command, current, updated, command.reason.trim());
     await this.notify(current.id, "Escalated", command.actor.userId);
@@ -751,15 +681,6 @@ export class TicketCommandService implements ITicketCommandService {
     return this.action(command, "Cancelled", "Cancelled", "ticket.cancel");
   }
 
-  private classifyMasterDataError(error: unknown): "MasterDataNotFound" | "MasterDataInactive" | "DeviceProjectMismatch" | "SeverityNotFound" | "ValidationFailed" {
-    const message = error instanceof Error ? error.message.toLowerCase() : "";
-    if (message.includes("severity")) return "SeverityNotFound";
-    if (message.includes("does not belong") || message.includes("mismatch")) return "DeviceProjectMismatch";
-    if (message.includes("inactive") || message.includes("operating") || message.includes("active status") || message.includes("service period")) return "MasterDataInactive";
-    if (message.includes("not found") || message.includes("not configured")) return "MasterDataNotFound";
-    return "ValidationFailed";
-  }
-
   private async action(command: ITicketActionCommand, status: "InProgress" | "Cancelled" | undefined, eventType: "Reopened" | "Cancelled", actionCode: TicketPermissionActionCode): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
@@ -768,11 +689,11 @@ export class TicketCommandService implements ITicketCommandService {
       const decision = evaluateTktTransition({ current: current.status, target: status, hasAssignedTeam: !!current.assignedTeamId, hasPrimaryAssignee: !!current.primaryAssigneeId });
       if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     }
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const updated = status ? await this.store.update(command.ticketId, {
       status,
       approvalStatus: status === "InProgress" ? "NotRequired" : current.approvalStatus,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion) : current;
     if (eventType === "Reopened") await this.sla.signalMilestone(updated.id, "Reopen", command.occurredAt);
     if (eventType === "Cancelled") await this.sla.signalMilestone(updated.id, "Cancel", command.occurredAt);
@@ -787,9 +708,9 @@ export class TicketCommandService implements ITicketCommandService {
     if (current.status !== "PendingApproval") return this.failure("TransitionConflict", "Ticket is not pending approval.");
     const actionCode = approved ? "ticket.approve" : "ticket.reject_resolution";
     if (!(await this.isActionAllowed(command.actor, current, actionCode))) return this.failure("Forbidden", approved ? "Actor cannot approve this ticket." : "Actor cannot reject this resolution.");
-    if (!this.isVersionValid(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (approved) {
-      if (!this.hasCompleteClosureContent(current)) {
+      if (!hasCompleteClosureContent(current)) {
         return this.failure("ValidationFailed", "Root cause, workaround and resolution are required before approving closure.");
       }
       if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) {
@@ -797,7 +718,7 @@ export class TicketCommandService implements ITicketCommandService {
       }
       if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
       try {
-        const context = this.dynamicFormContext(current, "Approve");
+        const context = createTicketDynamicFormContext(current, "Approve");
         if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
         const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
         if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Approve không hợp lệ.");
@@ -810,10 +731,10 @@ export class TicketCommandService implements ITicketCommandService {
       approvalStatus: approved ? "Approved" : "Rejected",
       closureFormResponseId: approved ? command.formResponseId : current.closureFormResponseId,
       closedAt: approved ? command.occurredAt : current.closedAt,
-      version: this.nextVersion(current),
+      version: nextTicketVersion(current),
     }, command.expectedVersion);
     if (approved) {
-      return this.completeTransitionEffects(
+      return this.postCommitEffects.completeTransition(
         command,
         current,
         updated,
@@ -828,55 +749,12 @@ export class TicketCommandService implements ITicketCommandService {
     return { ok: true, value: updated };
   }
 
-  private isVersionValid(current: ITicketReadModel, expected?: string): boolean {
-    return Boolean(expected) && expected === current.version;
-  }
-
-  private normalizeResolutionContent(content: ITicketResolutionContent): ITicketResolutionContent {
-    return {
-      rootCause: this.normalizeText(content.rootCause),
-      workaround: this.normalizeText(content.workaround),
-      resolution: this.normalizeText(content.resolution),
-    };
-  }
-
-  private mergeResolutionContent(current: ITicketReadModel, content: ITicketResolutionContent): ITicketResolutionContent {
-    return this.normalizeResolutionContent({
-      rootCause: content.rootCause !== undefined ? content.rootCause : current.rootCause,
-      workaround: content.workaround !== undefined ? content.workaround : current.workaround,
-      resolution: content.resolution !== undefined ? content.resolution : current.resolution,
-    });
-  }
-
-  private hasCompleteClosureContent(content: ITicketResolutionContent): boolean {
-    const normalized = this.normalizeResolutionContent(content);
-    return Boolean(normalized.rootCause && normalized.workaround && normalized.resolution);
-  }
-
-  private toPersistedResolutionChanges(content: ITicketResolutionContent): Pick<ITicketReadModel, "rootCause" | "workaround" | "resolution"> {
-    return {
-      rootCause: content.rootCause || "",
-      workaround: content.workaround || "",
-      resolution: content.resolution || "",
-    };
-  }
-
-  private normalizeText(value?: string): string | undefined {
-    const normalized = value?.trim();
-    return normalized || undefined;
-  }
-
   private notify(
     ticketId: number,
     eventType: TicketNotificationEventType,
     actorId: string,
   ): Promise<void> {
-    return this.notifications.notify({
-      ticketId,
-      type: eventType,
-      actorId,
-      templateType: getTicketEmailTemplateType(eventType),
-    });
+    return this.postCommitEffects.notify(ticketId, eventType, actorId);
   }
 
   private milestoneField(milestone: IMilestoneCommand["milestone"]): "firstResponseAt" | "onsiteAt" | "workaroundAt" | "resolvedAt" | "closedAt" {
@@ -887,49 +765,6 @@ export class TicketCommandService implements ITicketCommandService {
       case "Resolved": return "resolvedAt";
       case "Closed": return "closedAt";
     }
-  }
-
-  private async completeTransitionEffects(
-    command: ITicketCommandMeta & { ticketId: number },
-    current: ITicketReadModel,
-    updated: ITicketReadModel,
-    activityType: string,
-    notificationType: TicketNotificationEventType,
-    activityContent: string | undefined,
-    milestone: string,
-  ): Promise<ITicketCommandResult<ITicketReadModel>> {
-    const failedSideEffects: string[] = [];
-    try {
-      await this.sla.signalMilestone(updated.id, milestone, command.occurredAt);
-    } catch (error) {
-      failedSideEffects.push("SLA");
-      ticketDiagnosticWarn("[TKT_POST_COMMIT_SLA_FAILED]", JSON.stringify({
-        ticketId: updated.id, correlationId: command.correlationId, milestone,
-      }));
-    }
-    try {
-      await this.appendActivity(updated.id, activityType, command, current, updated, activityContent);
-    } catch (error) {
-      failedSideEffects.push("activity");
-      ticketDiagnosticWarn("[TKT_POST_COMMIT_ACTIVITY_FAILED]", JSON.stringify({
-        ticketId: updated.id, correlationId: command.correlationId, activityType,
-      }));
-    }
-    try {
-      await this.notify(updated.id, notificationType, command.actor.userId);
-    } catch (error) {
-      failedSideEffects.push("notification");
-      ticketDiagnosticWarn("[TKT_POST_COMMIT_NOTIFICATION_FAILED]", JSON.stringify({
-        ticketId: updated.id, correlationId: command.correlationId, notificationType,
-      }));
-    }
-    if (failedSideEffects.length === 0) return { ok: true, value: updated };
-    return {
-      ok: true,
-      value: updated,
-      code: "CompletedWithWarnings",
-      warning: `Ticket ${updated.ticketCode} đã được cập nhật thành công, nhưng chưa hoàn tất: ${failedSideEffects.join(", ")}. Cần hậu kiểm side effect.`,
-    };
   }
 
   private async appendActivity(
@@ -956,25 +791,6 @@ export class TicketCommandService implements ITicketCommandService {
     });
   }
 
-  /** Builds the FRM context only from the persisted Ticket snapshot. */
-  private dynamicFormContext(
-    ticket: ITicketReadModel,
-    action: TicketDynamicFormAction,
-  ): ITicketDynamicFormContext | undefined {
-    const customerKey = ticket.customerSnapshot?.code?.trim();
-    const projectKey = ticket.projectSnapshot?.code?.trim();
-    if (!customerKey || !projectKey) return undefined;
-    return {
-      ticketId: ticket.id,
-      action,
-      customerKey,
-      projectKey,
-      ticketTypeKey: ticket.ticketType,
-      severityCode: ticket.severityCode,
-      statusKey: ticket.status,
-    };
-  }
-
   private async getActivity(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined> {
     if (this.store.getActivity) return this.store.getActivity(ticketId, activityId);
     if (this.store.listActivities) {
@@ -982,52 +798,6 @@ export class TicketCommandService implements ITicketCommandService {
       return records.find((record) => record.id === activityId);
     }
     return undefined;
-  }
-
-  private normalizeWorklogLinks(links?: readonly IWorklogLink[]): readonly IWorklogLink[] {
-    return (links || [])
-      .filter((link): link is IWorklogLink => Boolean(link && typeof link.url === "string"))
-      .map((link) => ({ url: link.url.trim(), label: typeof link.label === "string" ? link.label.trim() || undefined : undefined }))
-      .filter((link) => this.isAllowedWorklogUrl(link.url));
-  }
-
-  private isAllowedWorklogUrl(value: string): boolean {
-    try {
-      const parsed = new URL(value);
-      return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
-    } catch {
-      return false;
-    }
-  }
-
-  private validWorklogAttachments(attachments?: readonly IWorklogAttachmentInput[]): readonly IWorklogAttachmentInput[] {
-    const maxBytes = 10 * 1024 * 1024;
-    const allowedExtensions = /\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
-    const allowedMimeTypes = new Set([
-      "application/pdf", "application/zip", "application/x-7z-compressed", "text/csv", "text/plain", "text/log",
-      "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "image/gif", "image/jpeg", "image/png",
-    ]);
-    return (attachments || []).filter((attachment): attachment is IWorklogAttachmentInput => {
-      if (!attachment || typeof attachment.name !== "string" || !attachment.file) return false;
-      const name = attachment.name.trim();
-      const intrinsicSize = attachment.file instanceof ArrayBuffer
-        ? attachment.file.byteLength
-        : typeof Blob !== "undefined" && attachment.file instanceof Blob
-          ? attachment.file.size
-          : undefined;
-      const size = attachment.size
-        ?? intrinsicSize;
-      const contentType = attachment.contentType?.trim().toLowerCase();
-      return Boolean(name)
-        && name.length <= 255
-        && !/[\\/]/.test(name)
-        && allowedExtensions.test(name)
-        && size <= maxBytes
-        && (!contentType || allowedMimeTypes.has(contentType));
-    });
   }
 
   private async completeActivityAttachments(
@@ -1065,10 +835,6 @@ export class TicketCommandService implements ITicketCommandService {
   private async isActionAllowed(actor: import("../contracts/ITicketContracts").ITicketActor, ticket: ITicketReadModel | ITicketAuthorizationResource | undefined, actionCode: TicketPermissionActionCode): Promise<boolean> {
     if (!this.access.canPerform) return false;
     return this.access.canPerform(actor, ticket, actionCode);
-  }
-
-  private nextVersion(current: ITicketReadModel): string {
-    return String(Number(current.version || "0") + 1);
   }
 
   private failure<T>(code: NonNullable<ITicketCommandResult<T>["code"]>, message: string): ITicketCommandResult<T> {

@@ -34,6 +34,7 @@ import type { ITicketResolutionContent } from "../../contracts/ITicketContracts"
 import styles from "./TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
+import { formatSlaConfigurationIssue, getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -135,25 +136,11 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [isStatusSubmitting, setIsStatusSubmitting] = React.useState(false);
   const statusSubmissionRef = React.useRef(false);
   const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
-  const hasCapability = React.useCallback((action: TicketActionType): boolean => {
-    if (action === "status") {
-      return (ticket?.status as string) === "InProgress" && effectiveCapabilities?.canWait === true;
-    }
-    const capabilityByAction: Partial<Record<TicketActionType, string>> = {
-      triage: "canTriage", assign: "canAssign", status: "canWait", resolve: "canResolve",
-      close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
-      cancel: "canCancel", escalate: "canEscalate", worklog: "canWorklog", milestone: "canMilestone",
-      resolutionContent: "canUpdateResolutionContent",
-    };
-    const capability = capabilityByAction[action];
-    return action === "menu" || Boolean(capability && effectiveCapabilities?.[capability]);
-  }, [effectiveCapabilities, ticket?.status]);
-
-  const catalogMode = activeAction === "triage"
-    ? "triage"
-    : activeAction === "assign"
-      ? "assignment"
-      : "idle";
+  const hasCapability = React.useCallback(
+    (action: TicketActionType): boolean => hasTicketActionCapability(action, ticket, effectiveCapabilities),
+    [effectiveCapabilities, ticket],
+  );
+  const catalogMode = getTicketActionCatalogMode(activeAction);
 
   // Load catalog từ SharePoint backend qua catalogAdapter — xử lý async và sync prop tự động
   const catalog = useTicketFormCatalog({
@@ -253,32 +240,23 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
   if (!ticket) return null;
 
-  const currentStatusStr = (ticket.status as string) || "New";
-  const allows = (capability: string): boolean =>
-    effectiveCapabilities?.[capability] === true;
-  const isNewStatus = currentStatusStr === "New";
+  const availability = getTicketActionAvailability({
+    ticket, capabilities: effectiveCapabilities,
+    hasTriageHandler: Boolean(onSubmitTriage || onTriage), hasAssignmentHandler: Boolean(onSubmitAssignment || onAssign),
+    hasResolveHandler: Boolean(onResolve), hasCloseHandler: Boolean(onCloseTicket), hasWorklogHandler: Boolean(onWorklog),
+    hasResolutionContentHandler: Boolean(onUpdateResolutionContent), hasMilestoneHandler: Boolean(onMilestone),
+  });
+  const { currentStatus: currentStatusStr, isNewStatus, isAssigned, canTriage: effectiveCanTriage, canAssign: effectiveCanAssign,
+    canResolve: effectiveCanResolve, canClose: effectiveCanClose, canWorklog: effectiveCanWorklog,
+    canUpdateResolutionContent: effectiveCanUpdateResolutionContent, canMilestone: effectiveCanMilestone } = availability;
+  const allows = (capability: string): boolean => effectiveCapabilities?.[capability] === true;
   const hasPrimaryAssignee = Boolean(ticket.assigneeEmail?.trim());
   const hasAssignedTeam = Boolean(ticket.assignedTeamId);
-  const isAssigned = hasPrimaryAssignee && (currentStatusStr === "Assigned" || currentStatusStr === "InProgress");
-  const effectiveCanTriage = Boolean(onSubmitTriage || onTriage)
-    && allows("canTriage")
-    && (currentStatusStr === "New" || currentStatusStr === "Triage");
-  const effectiveCanAssign = Boolean(onSubmitAssignment || onAssign)
-    && allows("canAssign")
-    && (currentStatusStr === "Triage" || currentStatusStr === "Assigned");
   const statusAction = getTicketStatusAction(
     ticket,
     effectiveCapabilities,
     Boolean(onChangeStatus || onStatusChange),
   );
-  const effectiveCanResolve = Boolean(onResolve) && allows("canResolve") && currentStatusStr === "InProgress";
-  const effectiveCanClose = Boolean(onCloseTicket) && allows("canClose") && currentStatusStr === "Resolved";
-  const effectiveCanWorklog = Boolean(onWorklog) && allows("canWorklog") && currentStatusStr === "InProgress";
-  const effectiveCanUpdateResolutionContent = Boolean(onUpdateResolutionContent)
-    && allows("canUpdateResolutionContent")
-    && (currentStatusStr === "InProgress" || currentStatusStr === "Waiting");
-  const effectiveCanMilestone = Boolean(onMilestone) && allows("canMilestone") && currentStatusStr === "InProgress";
-
   const panelTitle =
     activeAction === "triage" || activeAction === "assign"
       ? `Phân loại & Phân bổ nhân sự ${ticket.ticketNumber || `#${ticket.id}`}`
@@ -642,15 +620,3 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     </SidePanel>
   );
 };
-
-function formatSlaConfigurationIssue(code?: string): string {
-  switch (code) {
-    case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
-    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
-    case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
-    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
-    case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
-    case "NoMapping":
-    default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
-  }
-}

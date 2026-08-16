@@ -1,8 +1,9 @@
 import type { ITicketQueryInput, ITicketQueryPage, ITicketQueryService, ITicketActor, ITicketReadModel, ITicketQueueCountResult } from "../contracts/ITicketContracts";
-import type { ITicketCommandStore } from "./TicketCommandService";
+import type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
 import type { IAuthorizedTicketQueryGateway, ITicketAccessGateway } from "../contracts/ITicketDependencyGateways";
 import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
 import { ticketDiagnosticInfo } from "./ticketDiagnostics";
+import { createTicketQueryFallbackPage } from "./policies/TicketQueryFallbackPolicy";
 
 export class TicketQueryService implements ITicketQueryService {
   public constructor(
@@ -72,7 +73,7 @@ export class TicketQueryService implements ITicketQueryService {
       return { ...sourcePage, items };
     }
     const sourceItems = await this.store.list?.(input) || [];
-    return this.page(await this.readable(actor, sourceItems, queue), input);
+    return createTicketQueryFallbackPage(await this.readable(actor, sourceItems, queue), input);
   }
 
   private async readable(
@@ -95,23 +96,4 @@ export class TicketQueryService implements ITicketQueryService {
     return readableItems;
   }
 
-  private page(items: readonly ITicketReadModel[], input?: ITicketQueryInput): ITicketQueryPage {
-    const page = Math.max(1, input?.page || 1);
-    const pageSize = Math.min(100, Math.max(1, input?.pageSize || 10));
-    const filtered = items.filter((item) =>
-      (!input?.status || (Array.isArray(input.status) ? input.status.includes(item.status) : item.status === input.status)) &&
-      (input?.customerId === undefined || item.customerId === input.customerId) &&
-      (input?.projectId === undefined || item.projectId === input.projectId) &&
-      (input?.assignedTeamId === undefined || item.assignedTeamId === input.assignedTeamId) &&
-      (input?.assigneeId === undefined || item.primaryAssigneeId === input.assigneeId) &&
-      (input?.priority === undefined || item.priority === input.priority) &&
-      (input?.ticketType === undefined || item.ticketType === input.ticketType) &&
-      (input?.participantEmail === undefined || item.requesterEmail === input.participantEmail || item.primaryAssigneeId === input.participantEmail) &&
-      (input?.search === undefined || `${item.ticketCode} ${item.subject} ${item.description || ""}`.toLowerCase().includes(input.search.toLowerCase())) &&
-      (input?.createdFrom === undefined || item.createdAt >= input.createdFrom) &&
-      (input?.createdTo === undefined || item.createdAt <= input.createdTo),
-    );
-    const start = (page - 1) * pageSize;
-    return { items: filtered.slice(start, start + pageSize), page, pageSize, hasNextPage: start + pageSize < filtered.length };
-  }
 }

@@ -79,9 +79,80 @@ if (typeof global.window.setTimeout !== "function") {
 if (typeof global.window.clearTimeout !== "function") {
   global.window.clearTimeout = clearTimeout;
 }
+if (typeof global.window.requestAnimationFrame !== "function") {
+  global.window.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+}
+if (typeof global.window.cancelAnimationFrame !== "function") {
+  global.window.cancelAnimationFrame = (handle) => clearTimeout(handle);
+}
+if (typeof global.requestAnimationFrame !== "function") {
+  global.requestAnimationFrame = global.window.requestAnimationFrame;
+}
+if (typeof global.cancelAnimationFrame !== "function") {
+  global.cancelAnimationFrame = global.window.cancelAnimationFrame;
+}
+if (typeof global.window.confirm !== "function") {
+  global.window.confirm = () => true;
+}
+if (!global.window.localStorage) {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+    clear: () => values.clear(),
+    key: (index) => Array.from(values.keys())[index] || null,
+  };
+  Object.defineProperty(storage, "length", { get: () => values.size });
+  global.window.localStorage = storage;
+}
+if (global.document.defaultView !== global.window) {
+  global.document.defaultView = global.window;
+}
+// Fluent UI reads this before rendering and otherwise attempts real DOM style
+// injection in the Node renderer. Production does not load this setup file.
+global.window.FabricConfig = {
+  ...(global.window.FabricConfig || {}),
+  mergeStyles: { ...(global.window.FabricConfig?.mergeStyles || {}), injectionMode: 0 },
+};
+if (!global.document.body.classList) {
+  global.document.body.classList = { add: () => undefined, remove: () => undefined, contains: () => false };
+}
+if (!global.document.documentElement.classList) {
+  global.document.documentElement.classList = { add: () => undefined, remove: () => undefined, contains: () => false };
+}
+if (typeof global.document.querySelector !== "function") {
+  global.document.querySelector = () => null;
+}
+if (typeof global.document.body.querySelector !== "function") {
+  global.document.body.querySelector = () => null;
+}
+if (typeof global.document.body.contains !== "function") {
+  global.document.body.contains = () => false;
+}
+if (typeof global.document.body.addEventListener !== "function") {
+  global.document.body.addEventListener = () => undefined;
+}
+if (typeof global.document.body.removeEventListener !== "function") {
+  global.document.body.removeEventListener = () => undefined;
+}
 
 if (typeof global.navigator === "undefined") {
   global.navigator = global.window.navigator;
+}
+
+// Jest's Node VM does not consistently expose the host AbortController even
+// when the supported Node runtime has one. Reuse the native implementation so
+// repository cancellation tests exercise the same API shape as production.
+if (typeof global.AbortController === "undefined") {
+  const vm = require("vm");
+  const NativeAbortController = vm.runInThisContext("AbortController");
+  const NativeAbortSignal = vm.runInThisContext("AbortSignal");
+  global.AbortController = NativeAbortController;
+  global.AbortSignal = NativeAbortSignal;
+  if (typeof global.DOMException === "undefined") {
+    global.DOMException = vm.runInThisContext("DOMException");
+  }
 }
 
 // Jest's jsdom environment does not expose Node's setImmediate consistently,

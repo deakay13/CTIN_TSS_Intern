@@ -13,7 +13,6 @@ import type {
 import { validateFieldDefinitions } from "./policies/fieldConfigurationPolicy";
 import {
   assertDraftEditable,
-  findTemplateResolutionConflict,
   getArchiveTemplateFindings,
   getBlockingFindingMessage,
   isMandatoryDefaultAction,
@@ -26,6 +25,11 @@ import {
   normalizeFormTemplateDraft,
 } from "./policies/templateVersionPolicy";
 import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
+import FormTemplateLifecycleAccessGuard from "./FormTemplateLifecycleAccessGuard";
+import {
+  assertFormTemplateDraftValid,
+  getFormTemplateResolutionConflictFinding,
+} from "./policies/FormTemplateLifecycleValidationPolicy";
 
 export default class FormTemplateLifecycleService {
   public constructor(
@@ -35,8 +39,10 @@ export default class FormTemplateLifecycleService {
     private readonly capabilities: IFrmRuntimeCapabilities,
   ) {}
 
+  private readonly accessGuard = new FormTemplateLifecycleAccessGuard(this.authorization, this.scopes);
+
   public async list(signal?: AbortSignal): Promise<readonly IFormTemplateVersion[]> {
-    this.require("ViewTemplates");
+    this.accessGuard.require("ViewTemplates");
     return (await this.templates.list(signal)).filter((template) =>
       isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope),
     );
@@ -47,7 +53,7 @@ export default class FormTemplateLifecycleService {
     version: number,
     signal?: AbortSignal,
   ): Promise<IFormTemplateVersion | undefined> {
-    this.require("ViewTemplates");
+    this.accessGuard.require("ViewTemplates");
     const template = await this.templates.get(templateCode, version, signal);
     return template && isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)
       ? template
@@ -58,7 +64,7 @@ export default class FormTemplateLifecycleService {
     templateCode: string,
     signal?: AbortSignal,
   ): Promise<IFormTemplateVersion | undefined> {
-    this.require("ViewTemplates");
+    this.accessGuard.require("ViewTemplates");
     const template = (await this.templates.listByTemplateCode(templateCode, signal))[0];
     return template && isFrmScopeAllowed(this.authorization, "ViewTemplates", template.scope)
       ? template
@@ -95,7 +101,7 @@ export default class FormTemplateLifecycleService {
     itemId: number,
     signal?: AbortSignal,
   ): Promise<readonly IFormTemplateRevision[]> {
-    this.require("ViewTemplates");
+    this.accessGuard.require("ViewTemplates");
     const revisions = await this.templates.listVersions(itemId, signal);
     return revisions.filter((revision) =>
       isFrmScopeAllowed(this.authorization, "ViewTemplates", revision.template.scope),
@@ -121,7 +127,7 @@ export default class FormTemplateLifecycleService {
     if (hasBlockingFindings(findings)) return findings;
 
     const allTemplates = await this.templates.list();
-    const conflictFinding = this.getResolutionConflictFinding(
+    const conflictFinding = getFormTemplateResolutionConflictFinding(
       draft,
       allTemplates,
       "tạo bản nháp",
@@ -172,7 +178,7 @@ export default class FormTemplateLifecycleService {
   ): Promise<readonly IFrmFinding[]> {
     const findings = [...this.getPublishFindings(draft, fields)];
     const allTemplates = await this.templates.list();
-    const conflictFinding = this.getResolutionConflictFinding(
+    const conflictFinding = getFormTemplateResolutionConflictFinding(
       draft,
       allTemplates,
       "phát hành",
@@ -204,9 +210,9 @@ export default class FormTemplateLifecycleService {
   public async createNewFamily(
     input: IFormTemplateDraftInput,
   ): Promise<IFormTemplateVersion> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const draft = createInitialFormTemplateDraft(input);
-    this.requireScopeAccess("ManageTemplates", draft.scope);
+    this.accessGuard.requireScopeAccess("ManageTemplates", draft.scope);
     this.assertValidDraft(draft);
     const allTemplates = await this.templates.list();
     if (getFormTemplateFamily(allTemplates, draft.templateCode).length) {
@@ -214,39 +220,39 @@ export default class FormTemplateLifecycleService {
         `Mã biểu mẫu '${draft.templateCode}' đã tồn tại. Hãy tạo phiên bản nháp tiếp theo từ biểu mẫu hiện có.`,
       );
     }
-    const conflictFinding = this.getResolutionConflictFinding(
+    const conflictFinding = getFormTemplateResolutionConflictFinding(
       draft,
       allTemplates,
       "tạo bản nháp",
     );
     if (conflictFinding) throw new Error(conflictFinding.message);
-    await this.assertActiveScope(draft);
+    await this.accessGuard.requireActiveScope(draft);
     return this.templates.saveDraft(draft);
   }
 
   public async updateExistingDraft(
     draft: IFormTemplateVersion,
   ): Promise<IFormTemplateVersion> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const normalized = normalizeFormTemplateDraft(draft);
-    this.requireScopeAccess("ManageTemplates", normalized.scope);
+    this.accessGuard.requireScopeAccess("ManageTemplates", normalized.scope);
     const stored = await this.requireTemplate(
       normalized.templateCode,
       normalized.version,
     );
     assertDraftEditable(stored);
     this.assertValidDraft(normalized);
-    await this.assertActiveScope(normalized);
+    await this.accessGuard.requireActiveScope(normalized);
     return this.templates.saveDraft(normalized);
   }
 
   public async reopenAsDraft(
     templateCode: string,
   ): Promise<IFormTemplateVersion> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const current = (await this.templates.listByTemplateCode(templateCode))[0];
     if (!current) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}'.`);
-    this.requireScopeAccess("ManageTemplates", current.scope);
+    this.accessGuard.requireScopeAccess("ManageTemplates", current.scope);
     if (current.status === "Draft") return current;
     return this.templates.setStatus(current.templateCode, current.version, "Draft");
   }
@@ -255,12 +261,12 @@ export default class FormTemplateLifecycleService {
     templateCode: string,
     version: number,
   ): Promise<IFormTemplateVersion> {
-    this.require("PublishTemplates");
+    this.accessGuard.require("PublishTemplates");
     if (!this.capabilities.canPublishTemplates) {
       throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành biểu mẫu.");
     }
     const draft = await this.requireTemplate(templateCode, version);
-    this.requireScopeAccess("PublishTemplates", draft.scope);
+    this.accessGuard.requireScopeAccess("PublishTemplates", draft.scope);
     assertDraftEditable(draft);
     const fields = await this.templates.getFields(templateCode, version);
     const findings = await this.getPublishFindingsAsync(draft, fields);
@@ -280,9 +286,9 @@ export default class FormTemplateLifecycleService {
     templateCode: string,
     version: number,
   ): Promise<IFormTemplateVersion> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const template = await this.requireTemplate(templateCode, version);
-    this.requireScopeAccess("ManageTemplates", template.scope);
+    this.accessGuard.requireScopeAccess("ManageTemplates", template.scope);
     if (template.status === "Archived") return template;
     if (template.status !== "Published") {
       throw new Error("Chỉ có thể lưu trữ biểu mẫu đã phát hành.");
@@ -292,21 +298,6 @@ export default class FormTemplateLifecycleService {
       throw new Error(getBlockingFindingMessage(findings));
     }
     return this.templates.setStatus(templateCode, version, "Archived");
-  }
-
-  private require(permission: Parameters<IFrmAuthorizationPort["can"]>[0]): void {
-    if (!this.authorization.can(permission)) {
-      throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
-    }
-  }
-
-  private requireScopeAccess(
-    permission: Parameters<IFrmAuthorizationPort["can"]>[0],
-    scope: IFormTemplateVersion["scope"],
-  ): void {
-    if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
-      throw new Error("Bạn không có phạm vi dữ liệu phù hợp để thực hiện thao tác này.");
-    }
   }
 
   private async requireTemplate(
@@ -319,43 +310,7 @@ export default class FormTemplateLifecycleService {
   }
 
   private assertValidDraft(draft: IFormTemplateVersion): void {
-    const findings = this.getDraftFindings(draft);
-    if (hasBlockingFindings(findings)) {
-      throw new Error(getBlockingFindingMessage(findings));
-    }
+    assertFormTemplateDraftValid(draft);
   }
 
-  private getResolutionConflictFinding(
-    draft: IFormTemplateVersion,
-    allTemplates: readonly IFormTemplateVersion[],
-    operation: "tạo bản nháp" | "phát hành",
-  ): IFrmFinding | undefined {
-    const conflict = findTemplateResolutionConflict(draft, allTemplates);
-    if (!conflict) return undefined;
-    const conflictVersion = conflict.version > 0
-      ? `v${conflict.version}`
-      : "bản nháp chưa phát hành";
-    return {
-      code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT",
-      severity: "blocking",
-      fieldCode: "Priority",
-      message: `Không thể ${operation} vì biểu mẫu trùng quy tắc áp dụng với ${conflict.templateCode} (${conflictVersion}): cùng Giai đoạn xử lý, Phạm vi, Độ ưu tiên và Thời gian hiệu lực.`,
-    };
-  }
-
-  private async assertActiveScope(
-    draft: IFormTemplateVersion,
-  ): Promise<void> {
-    if (
-      draft.scope.type !== "Default" &&
-      !await this.scopes.isActiveScopeKey(
-        draft.scope.type,
-        draft.scope.valueKey || "",
-      )
-    ) {
-      throw new Error(
-        `Giá trị phạm vi ${draft.scope.type} '${draft.scope.valueKey}' không hoạt động.`,
-      );
-    }
-  }
 }

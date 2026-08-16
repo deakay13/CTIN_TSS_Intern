@@ -177,9 +177,10 @@ describe("Tickets", () => {
     }));
     const queue = renderer.root.findByProps({ "data-component": "ticket-queue" });
 
-    act(() => {
+    await act(async () => {
       queue.props.onActionTicket(assigned, "status");
       queue.props.onActionTicket(assigned, "status");
+      await Promise.resolve();
     });
     expect(onChangeStatus).toHaveBeenCalledTimes(1);
     expect(onChangeStatus).toHaveBeenCalledWith(assigned.id, "InProgress", undefined, undefined, '\"8\"');
