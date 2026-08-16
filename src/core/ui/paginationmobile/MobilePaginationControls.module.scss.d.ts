@@ -13,6 +13,7 @@ declare const styles: {
   navButton: string;
   pageBadge: string;
   pageCaption: string;
+  pageDivider: string;
   pageValue: string;
 };
 export default styles;
