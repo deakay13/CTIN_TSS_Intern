@@ -211,13 +211,9 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       return item.PolicyRevisionLabel.trim();
     }
     ticketDiagnosticWarn(
-      `[TKT_SLA_LEGACY_REVISION] Ticket #${ticketId} has no ` +
-      "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
+      `[TKT_SLA_LEGACY_REVISION] Ticket #${ticketId} has no PolicyRevisionLabel; historical revision is unknown.`,
     );
-    return this.requiredText(
-      definition.OData__UIVersionString,
-      "SLADefinition.VersionLabel",
-    );
+    return "Legacy/Unknown";
   }
 
   private compatibilityVersion(revisionLabel: string): number | undefined {

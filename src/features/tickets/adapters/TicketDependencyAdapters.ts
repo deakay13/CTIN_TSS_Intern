@@ -40,7 +40,7 @@ export class NotConfiguredClosureFormGateway implements ITicketWorkflowFormGatew
     throw new DependencyNotConfiguredError("FRM");
   }
 
-  public async validate(_ticketId: number, _responseId: number): Promise<{ valid: boolean; responseId?: number }> {
+  public async validate(_ticketId: number, _responseId: number, _context: import("../contracts/ITicketDependencyGateways").ITicketDynamicFormContext): Promise<{ valid: boolean; responseId?: number }> {
     throw new DependencyNotConfiguredError("FRM");
   }
 }

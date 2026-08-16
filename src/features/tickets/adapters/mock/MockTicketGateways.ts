@@ -269,7 +269,7 @@ export class MockTicketClosureFormGateway implements ITicketWorkflowFormGateway 
     };
   }
 
-  public async validate(ticketId: number, responseId: number): Promise<{ valid: boolean; responseId?: number }> {
+  public async validate(ticketId: number, responseId: number, _context: import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormContext): Promise<{ valid: boolean; responseId?: number }> {
     if (ticketId > 0 && responseId > 0) this.submitted.set(ticketId, responseId);
     return { valid: ticketId > 0 && !!responseId && responseId > 0, responseId };
   }

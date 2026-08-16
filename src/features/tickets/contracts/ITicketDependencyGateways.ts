@@ -308,7 +308,7 @@ export interface ITicketWorkflowFormGateway {
   validate(
     ticketId: number,
     responseId: number,
-    action?: TicketDynamicFormAction,
+    context: ITicketDynamicFormContext,
   ): Promise<{ valid: boolean; responseId?: number; templateCodeVersion?: string }>;
   /** Reads the exact linked immutable response snapshot; it must not resolve the current template. */
   getResponse?(ticketId: number, responseId: number): Promise<ITicketStoredFormResponse | undefined>;

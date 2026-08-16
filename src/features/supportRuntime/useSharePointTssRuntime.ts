@@ -11,7 +11,7 @@ import {
   type ITicketUiRuntime,
 } from "@features/tickets/adapters/TicketUiAdapters";
 import { TicketRoutingAdapter } from "@features/tickets/adapters/TicketRoutingAdapter";
-import { TicketAssignmentEligibilityGateway } from "@features/tickets/adapters/TicketAssignmentEligibilityGateway";
+import { SharePointTicketAssignmentEligibilityGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketAssignmentEligibilityGateway";
 import {
   SharePointTicketAccessGateway,
   SharePointTicketMasterDataGateway,
@@ -193,7 +193,7 @@ export const useSharePointTssRuntime = (
       undefined,
       new TicketNumberService(sharePointTicketStore),
       activityAttachmentGateway,
-      new TicketAssignmentEligibilityGateway(catalogGateway),
+      new SharePointTicketAssignmentEligibilityGateway(context),
     );
   }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway]);
 

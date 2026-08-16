@@ -70,7 +70,7 @@ describe("FrmTicket workflow form gateway", () => {
 
   it("pins validation to the requested action instead of reusing Resolve", async () => {
     const runtimeService = {
-      resolve: jest.fn().mockResolvedValue({
+      resolveForSubmission: jest.fn().mockResolvedValue({
         template: {
           templateCode: "CLOSE-DEFAULT",
           version: 1,
@@ -90,9 +90,11 @@ describe("FrmTicket workflow form gateway", () => {
     } as unknown as FormResponseService;
     const gateway = new FrmTicketWorkflowFormGateway(runtimeService, responseService);
 
-    await expect(gateway.validate(71, 700, "Close"))
+    const closeContext = { ticketId: 71, action: "Close" as const, customerKey: "C1", projectKey: "P1" };
+    const approveContext = { ticketId: 71, action: "Approve" as const, customerKey: "C1", projectKey: "P1" };
+    await expect(gateway.validate(71, 700, closeContext))
       .resolves.toMatchObject({ valid: true, responseId: 700 });
-    await expect(gateway.validate(71, 700, "Approve"))
+    await expect(gateway.validate(71, 700, approveContext))
       .resolves.toMatchObject({ valid: false });
     expect(validateStoredResponse).toHaveBeenNthCalledWith(1, 71, 700, "Close");
     expect(validateStoredResponse).toHaveBeenNthCalledWith(2, 71, 700, "Approve");

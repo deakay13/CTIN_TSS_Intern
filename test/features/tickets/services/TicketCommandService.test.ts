@@ -108,6 +108,20 @@ describe("TicketCommandService", () => {
     expect(notifications.outbox.some((event) => event.type === "Assigned" && event.status === "Sent")).toBe(true);
   });
 
+  it("reassigns the exact collaborator set and preserves non-assignment roles", async () => {
+    const { service, store } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "collab-create", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const first = await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-first", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", collaboratorIds: ["old@example.com"], expectedVersion: created.value!.version });
+    store.participants.push({ ticketId: created.value!.id, login: "approver@example.com", role: "Approver", isActive: true });
+    await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-second", ticketId: created.value!.id, teamId: 7, assigneeId: "new@example.com", collaboratorIds: ["new-collaborator@example.com"], expectedVersion: first.value!.version });
+
+    expect(store.participants).toEqual(expect.arrayContaining([
+      expect.objectContaining({ login: "old@example.com", role: "Collaborator", isActive: false }),
+      expect.objectContaining({ login: "new-collaborator@example.com", role: "Collaborator", isActive: true }),
+      expect.objectContaining({ login: "approver@example.com", role: "Approver", isActive: true }),
+    ]));
+  });
+
   it("rejects assignment before mutation when the assignee is outside the selected Team", async () => {
     const { service, store, assignmentEligibility } = createService();
     jest.spyOn(assignmentEligibility, "validate").mockResolvedValue({

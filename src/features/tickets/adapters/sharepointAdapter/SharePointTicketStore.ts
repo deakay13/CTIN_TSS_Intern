@@ -99,6 +99,10 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return this.participants.add({ ticketId, participantLogin, role });
   }
 
+  public synchronizeAssignmentParticipants(ticketId: number, primaryAssigneeLogin: string, collaboratorLogins: readonly string[]): Promise<void> {
+    return this.participants.synchronizeAssignment({ ticketId, primaryAssigneeLogin, collaboratorLogins });
+  }
+
   public async list(input?: ITicketQueryInput): Promise<readonly ITicketReadModel[]> {
     const items = await this.getAllItems<TicketListItem>(this.listTitle(), {
       select: TICKET_SELECT_FIELDS.slice(),

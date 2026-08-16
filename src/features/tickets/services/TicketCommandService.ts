@@ -33,11 +33,12 @@ import type {
   ITicketSlaSnapshot,
 } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
-import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway, ITicketDynamicFormContext, TicketDynamicFormAction } from "../contracts/ITicketDependencyGateways";
 import TicketNumberService from "./TicketNumberService";
 import { TKT_CHANNELS } from "../contracts/ITicketContracts";
 import { TICKET_PERMISSION_ACTION_CODES, type ITicketAuthorizationResource, type TicketPermissionActionCode } from "../contracts/TicketAuthorization";
 import { getTicketEmailTemplateType, type TicketNotificationEventType } from "./policies/ticketEmailTemplatePolicy";
+import { ticketDiagnosticWarn } from "./ticketDiagnostics";
 
 export interface ITicketCommandStore {
   getById(id: number): Promise<ITicketReadModel | undefined>;
@@ -48,6 +49,7 @@ export interface ITicketCommandStore {
   listPage?(input?: import("../contracts/ITicketContracts").ITicketQueryInput): Promise<import("../contracts/ITicketContracts").ITicketQueryPage>;
   assignPrimaryAssignee?(ticketId: number, participantLogin: string): Promise<void>;
   addParticipant?(ticketId: number, participantLogin: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
+  synchronizeAssignmentParticipants?(ticketId: number, primaryAssigneeLogin: string, collaboratorLogins: readonly string[]): Promise<void>;
   appendActivity?(activity: {
     ticketId: number; type: string; actorId: string; occurredAt: Date;
     content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string;
@@ -224,7 +226,7 @@ export class TicketCommandService implements ITicketCommandService {
       } else {
         failedSideEffects.push("chưa khởi tạo SLA");
       }
-      console.error("[TKT] Ticket created but SLA initialization failed.", {
+      ticketDiagnosticWarn("[TKT_CREATE_SLA_FAILED]", {
         ticketId: created.id,
         ticketCode: created.ticketCode,
         phase: "sla.start",
@@ -238,14 +240,14 @@ export class TicketCommandService implements ITicketCommandService {
       await this.appendActivity(finalTicket.id, "Created", command, undefined, finalTicket);
     } catch (error) {
       failedSideEffects.push("nhật ký hoạt động");
-      console.error("[TKT] Ticket created but activity logging failed.", { ticketId: created.id, error });
+      ticketDiagnosticWarn("[TKT_CREATE_ACTIVITY_FAILED]", { ticketId: created.id });
     }
 
     try {
       await this.notify(finalTicket.id, "Created", command.actor.userId);
     } catch (error) {
       failedSideEffects.push("notification");
-      console.error("[TKT] Ticket created but notification enqueue failed.", { ticketId: created.id, error });
+      ticketDiagnosticWarn("[TKT_CREATE_NOTIFICATION_FAILED]", { ticketId: created.id });
     }
 
     if (failedSideEffects.length > 0) {
@@ -361,24 +363,66 @@ export class TicketCommandService implements ITicketCommandService {
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket assignment eligibility validation failed.");
     }
-    if (this.store.assignPrimaryAssignee) await this.store.assignPrimaryAssignee(command.ticketId, command.assigneeId.trim());
-    if (this.store.addParticipant) {
-      for (const collaboratorId of command.collaboratorIds || []) {
-        const collaborator = collaboratorId.trim();
-        if (collaborator && collaborator.toLowerCase() !== command.assigneeId.trim().toLowerCase()) {
-          await this.store.addParticipant(command.ticketId, collaborator, "Collaborator");
-        }
+    const collaborators = Array.from(new Set((command.collaboratorIds || [])
+      .map((value) => value.trim())
+      .filter((value) => value && value.toLowerCase() !== command.assigneeId.trim().toLowerCase())));
+    const pending = await this.appendActivity(
+      current.id,
+      "Assign",
+      command,
+      current,
+      JSON.stringify({ teamId: command.teamId, primaryAssigneeId: command.assigneeId.trim(), collaboratorIds: collaborators }),
+      command.reason,
+      undefined,
+      undefined,
+      `assignment:${current.id}:${command.correlationId}`,
+      "Pending",
+    );
+    let updated: ITicketReadModel;
+    try {
+      updated = await this.store.update(command.ticketId, {
+        status: "Assigned",
+        assignedTeamId: command.teamId,
+        primaryAssigneeId: command.assigneeId.trim(),
+        version: this.nextVersion(current),
+      }, command.expectedVersion);
+    } catch (error) {
+      await this.store.updateActivityPersistenceState?.(pending.id, "Completed", pending.version);
+      if (error instanceof Error && error.message.includes("ConcurrencyConflict")) {
+        return this.failure("ConcurrencyConflict", "Ticket version has changed.");
       }
+      throw error;
     }
-    const updated = await this.store.update(command.ticketId, {
-      status: "Assigned",
-      assignedTeamId: command.teamId,
-      primaryAssigneeId: command.assigneeId.trim(),
-      version: this.nextVersion(current),
-    }, command.expectedVersion);
-    await this.appendActivity(updated.id, "Assign", command, current, updated, command.reason);
-    await this.notify(updated.id, "Assigned", command.actor.userId);
-    return { ok: true, value: updated };
+    try {
+      if (this.store.synchronizeAssignmentParticipants) {
+        await this.store.synchronizeAssignmentParticipants(updated.id, command.assigneeId.trim(), collaborators);
+      } else {
+        if (this.store.assignPrimaryAssignee) await this.store.assignPrimaryAssignee(updated.id, command.assigneeId.trim());
+        if (this.store.addParticipant) for (const collaborator of collaborators) await this.store.addParticipant(updated.id, collaborator, "Collaborator");
+      }
+      await this.store.updateActivityPersistenceState?.(pending.id, "Completed", pending.version);
+    } catch (_error) {
+      return {
+        ok: true,
+        value: updated,
+        code: "CompletedWithWarnings",
+        warning: `Ticket ${updated.ticketCode} đã được phân công nhưng đồng bộ người tham gia đang chờ xử lý (${command.correlationId}).`,
+      };
+    }
+    try {
+      await this.notify(updated.id, "Assigned", command.actor.userId);
+      return { ok: true, value: updated };
+    } catch (_error) {
+      ticketDiagnosticWarn("[TKT_ASSIGNMENT_NOTIFICATION_FAILED]", JSON.stringify({
+        ticketId: updated.id, correlationId: command.correlationId,
+      }));
+      return {
+        ok: true,
+        value: updated,
+        code: "CompletedWithWarnings",
+        warning: `Ticket ${updated.ticketCode} đã được phân công nhưng chưa gửi được thông báo (${command.correlationId}).`,
+      };
+    }
   }
 
   public async resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -396,7 +440,9 @@ export class TicketCommandService implements ITicketCommandService {
       return this.failure("NotConfigured", "FRM closure form gateway is not configured.");
     }
     try {
-      const form = await this.closureForm.validate(command.ticketId, command.closureFormResponseId, "Resolve");
+      const context = this.dynamicFormContext(current, "Resolve");
+      if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
+      const form = await this.closureForm.validate(command.ticketId, command.closureFormResponseId, context);
       if (!form.valid || form.responseId !== command.closureFormResponseId) return this.failure("ValidationFailed", "Closure form response is invalid.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
@@ -443,7 +489,9 @@ export class TicketCommandService implements ITicketCommandService {
     }
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
-      const form = await this.closureForm.validate(current.id, command.formResponseId!, "Close");
+      const context = this.dynamicFormContext(current, "Close");
+      if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
+      const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
       if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Close không hợp lệ.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
@@ -504,7 +552,7 @@ export class TicketCommandService implements ITicketCommandService {
     } else if (activity.persistenceState === "Pending") {
       try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
         warnings.push("Worklog đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
-        console.error("[TKT] Worklog persistence state update failed.", { activityId: activity.id, error });
+        ticketDiagnosticWarn("[TKT_WORKLOG_PERSISTENCE_STATE_FAILED]", { activityId: activity.id });
       }
     }
 
@@ -512,7 +560,7 @@ export class TicketCommandService implements ITicketCommandService {
       await this.notify(current.id, "Worklog", command.actor.userId);
     } catch (error) {
       warnings.push("Thông báo Worklog chưa được tạo.");
-      console.error("[TKT] Worklog activity committed but notification enqueue failed.", {
+      ticketDiagnosticWarn("[TKT_WORKLOG_NOTIFICATION_FAILED]", {
         ticketId: current.id,
         correlationId: command.correlationId,
         error,
@@ -552,7 +600,7 @@ export class TicketCommandService implements ITicketCommandService {
         }));
       } catch (error) {
         warnings.push("Không thể đọc danh sách attachment cũ để đưa vào audit correction.");
-        console.error("[TKT] Worklog correction source attachment audit failed.", {
+        ticketDiagnosticWarn("[TKT_WORKLOG_CORRECTION_AUDIT_FAILED]", {
           activityId: source.id,
           error,
         });
@@ -598,7 +646,7 @@ export class TicketCommandService implements ITicketCommandService {
     } else if (activity.persistenceState === "Pending") {
       try { await this.markActivityCompleted(activity.id, activity.version); } catch (error) {
         warnings.push("Correction đã tồn tại nhưng chưa thể cập nhật trạng thái hoàn tất.");
-        console.error("[TKT] Correction persistence state update failed.", { activityId: activity.id, error });
+        ticketDiagnosticWarn("[TKT_CORRECTION_PERSISTENCE_STATE_FAILED]", { activityId: activity.id });
       }
     }
     return warnings.length > 0
@@ -682,7 +730,9 @@ export class TicketCommandService implements ITicketCommandService {
     if (!Number.isInteger(command.formResponseId) || (command.formResponseId || 0) <= 0) return this.failure("ValidationFailed", "Escalate form response is required before escalation.");
     if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
     try {
-      const form = await this.closureForm.validate(current.id, command.formResponseId!, "Escalate");
+      const context = this.dynamicFormContext(current, "Escalate");
+      if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
+      const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
       if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Escalate form response is invalid.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
@@ -747,7 +797,9 @@ export class TicketCommandService implements ITicketCommandService {
       }
       if (!this.closureForm) return this.failure("NotConfigured", "FRM workflow form gateway is not configured.");
       try {
-        const form = await this.closureForm.validate(current.id, command.formResponseId!, "Approve");
+        const context = this.dynamicFormContext(current, "Approve");
+        if (!context) return this.failure("ValidationFailed", "Ticket thiếu Customer hoặc Project snapshot để xác thực biểu mẫu.");
+        const form = await this.closureForm.validate(current.id, command.formResponseId!, context);
         if (!form.valid || form.responseId !== command.formResponseId) return this.failure("ValidationFailed", "Biểu mẫu Approve không hợp lệ.");
       } catch (error) {
         return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
@@ -851,34 +903,25 @@ export class TicketCommandService implements ITicketCommandService {
       await this.sla.signalMilestone(updated.id, milestone, command.occurredAt);
     } catch (error) {
       failedSideEffects.push("SLA");
-      console.error("[TKT] Ticket transition committed but SLA side effect failed.", {
-        ticketId: updated.id,
-        correlationId: command.correlationId,
-        milestone,
-        error,
-      });
+      ticketDiagnosticWarn("[TKT_POST_COMMIT_SLA_FAILED]", JSON.stringify({
+        ticketId: updated.id, correlationId: command.correlationId, milestone,
+      }));
     }
     try {
       await this.appendActivity(updated.id, activityType, command, current, updated, activityContent);
     } catch (error) {
       failedSideEffects.push("activity");
-      console.error("[TKT] Ticket transition committed but activity logging failed.", {
-        ticketId: updated.id,
-        correlationId: command.correlationId,
-        activityType,
-        error,
-      });
+      ticketDiagnosticWarn("[TKT_POST_COMMIT_ACTIVITY_FAILED]", JSON.stringify({
+        ticketId: updated.id, correlationId: command.correlationId, activityType,
+      }));
     }
     try {
       await this.notify(updated.id, notificationType, command.actor.userId);
     } catch (error) {
       failedSideEffects.push("notification");
-      console.error("[TKT] Ticket transition committed but notification enqueue failed.", {
-        ticketId: updated.id,
-        correlationId: command.correlationId,
-        notificationType,
-        error,
-      });
+      ticketDiagnosticWarn("[TKT_POST_COMMIT_NOTIFICATION_FAILED]", JSON.stringify({
+        ticketId: updated.id, correlationId: command.correlationId, notificationType,
+      }));
     }
     if (failedSideEffects.length === 0) return { ok: true, value: updated };
     return {
@@ -911,6 +954,25 @@ export class TicketCommandService implements ITicketCommandService {
       idempotencyKey: idempotencyKey || `activity:${ticketId}:${type}:${command.correlationId || command.occurredAt.getTime()}`,
       persistenceState,
     });
+  }
+
+  /** Builds the FRM context only from the persisted Ticket snapshot. */
+  private dynamicFormContext(
+    ticket: ITicketReadModel,
+    action: TicketDynamicFormAction,
+  ): ITicketDynamicFormContext | undefined {
+    const customerKey = ticket.customerSnapshot?.code?.trim();
+    const projectKey = ticket.projectSnapshot?.code?.trim();
+    if (!customerKey || !projectKey) return undefined;
+    return {
+      ticketId: ticket.id,
+      action,
+      customerKey,
+      projectKey,
+      ticketTypeKey: ticket.ticketType,
+      severityCode: ticket.severityCode,
+      statusKey: ticket.status,
+    };
   }
 
   private async getActivity(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined> {
@@ -986,7 +1048,7 @@ export class TicketCommandService implements ITicketCommandService {
       await this.markActivityCompleted(activity.id, activity.version);
       return undefined;
     } catch (error) {
-      console.error("[TKT] Worklog activity created but attachment upload failed.", {
+      ticketDiagnosticWarn("[TKT_WORKLOG_ATTACHMENT_UPLOAD_FAILED]", {
         activityId: activity.id,
         error,
       });

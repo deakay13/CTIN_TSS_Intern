@@ -79,17 +79,33 @@ export class FrmTicketWorkflowFormGateway implements ITicketWorkflowFormGateway 
   public async validate(
     ticketId: number,
     responseId: number,
-    action: TicketDynamicFormAction = "Resolve",
+    context: ITicketDynamicFormContext,
   ): Promise<{ valid: boolean; responseId?: number; templateCodeVersion?: string }> {
     if (!Number.isInteger(responseId) || responseId <= 0) {
       return { valid: false };
     }
 
+    // A response is not a reusable authorization grant. Re-resolve with a
+    // refreshed runtime snapshot immediately before the owning TKT transition.
+    const current = await this.runtimeService.resolveForSubmission({
+      action: toFrmAction(context.action),
+      customerKey: context.customerKey,
+      projectKey: context.projectKey,
+      ticketTypeKey: context.ticketTypeKey,
+      severityCode: context.severityCode,
+      statusKey: context.statusKey,
+    });
+
     const validation = await this.responseService.validateStoredResponse(
       ticketId,
       responseId,
-      toFrmAction(action),
+      toFrmAction(context.action),
     );
+    if (!validation.valid || !validation.response ||
+      validation.response.templateCode !== current.template.templateCode ||
+      validation.response.version !== current.template.version) {
+      return { valid: false };
+    }
     return {
       valid: validation.valid,
       responseId: validation.response ? Number(validation.response.id) : undefined,
