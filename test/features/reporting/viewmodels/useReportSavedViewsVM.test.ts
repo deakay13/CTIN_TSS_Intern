@@ -559,4 +559,60 @@ describe("useReportSavedViewsVM", () => {
       expect(hook.getResult().sharedScopeOptions[0].text).toBe("Label B");
     });
   });
+
+  describe("draft query management", () => {
+    it("initializes draft query on beginCreate and preserves customized query on save", async () => {
+      const services = createServices();
+      let capturedDraft: any;
+      services.savedViews.create = jest.fn().mockImplementation((_acc, d) => {
+        capturedDraft = d;
+        return Promise.resolve({ ...view, id: 101, filterJson: JSON.stringify(d.query) });
+      });
+      const hook = await renderSavedViewsHook(services);
+
+      act(() => { hook.getResult().beginCreate(); });
+      expect(hook.getResult().draft.query).toEqual(query);
+
+      const updatedQuery: IReportQuery = {
+        ...query,
+        filter: { ...query.filter, regionKeys: ["MB"] },
+      };
+      act(() => {
+        hook.getResult().updateDraft({
+          viewName: "Bộ lọc tùy chỉnh miền Bắc",
+          query: updatedQuery,
+        });
+      });
+
+      await act(async () => {
+        await hook.getResult().save();
+      });
+
+      expect(capturedDraft.query.filter.regionKeys).toEqual(["MB"]);
+      expect(capturedDraft.viewName).toBe("Bộ lọc tùy chỉnh miền Bắc");
+    });
+
+    it("parses filterJson into draft query on beginEdit", async () => {
+      const services = createServices();
+      const customQuery: IReportQuery = {
+        ...query,
+        filter: { ...query.filter, customerCodes: ["CUST_01"] },
+      };
+      const existingView: IReportSavedView = {
+        ...view,
+        id: 12,
+        viewName: "Bộ lọc khách hàng 01",
+        filterJson: JSON.stringify(customQuery),
+      };
+      const hook = await renderSavedViewsHook(services);
+
+      act(() => {
+        hook.getResult().beginEdit(existingView);
+      });
+
+      expect(hook.getResult().draft.viewName).toBe("Bộ lọc khách hàng 01");
+      expect(hook.getResult().draft.query.filter.customerCodes).toEqual(["CUST_01"]);
+    });
+  });
 });
+
