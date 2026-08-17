@@ -2,20 +2,22 @@ import ReportSourceQualityPolicy from "../../../../src/features/reporting/domain
 
 describe("ReportSourceQualityPolicy", () => {
   it.each([
-    { candidates: 100, excluded: [1], exceeded: false },
-    { candidates: 99, excluded: [1], exceeded: true },
-    { candidates: 5000, excluded: Array.from({ length: 50 }, (_value, index) => index + 1), exceeded: false },
-    { candidates: 5100, excluded: Array.from({ length: 51 }, (_value, index) => index + 1), exceeded: true },
-    { candidates: 0, excluded: [], exceeded: false },
-  ])("applies the exact ratio and absolute boundaries", ({ candidates, excluded, exceeded }) => {
+    { candidates: 100, excluded: [1], expectedSeverity: "moderate", expectedRatio: 1 },
+    { candidates: 100, excluded: [1, 2, 3, 4, 5], expectedSeverity: "significant", expectedRatio: 5 },
+    { candidates: 5000, excluded: Array.from({ length: 50 }, (_value, index) => index + 1), expectedSeverity: "moderate", expectedRatio: 1 },
+    { candidates: 5100, excluded: Array.from({ length: 51 }, (_value, index) => index + 1), expectedSeverity: "significant", expectedRatio: 1 },
+    { candidates: 0, excluded: [], expectedSeverity: "none", expectedRatio: 0 },
+  ])("correctly classifies severity and does not throw on assertWithinThreshold", ({ candidates, excluded, expectedSeverity, expectedRatio }) => {
     const collector = ReportSourceQualityPolicy.fromCandidateCount(candidates);
     excluded.forEach((ticketId) => {
       collector.quarantine(ticketId, "REQUIRED_FIELD_MISSING", "TSS_Tickets");
     });
 
-    const assertion = () => collector.assertWithinThreshold();
-    if (exceeded) expect(assertion).toThrow("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
-    else expect(assertion).not.toThrow();
+    expect(() => collector.assertWithinThreshold()).not.toThrow();
+    const snapshot = collector.snapshot();
+    expect(snapshot.severity).toBe(expectedSeverity);
+    expect(snapshot.excludedRatioPercent).toBe(expectedRatio);
+    expect(snapshot.validTicketCount).toBe(Math.max(0, candidates - excluded.length));
   });
 
   it("counts one excluded ticket once while retaining every reason occurrence", () => {
@@ -27,6 +29,9 @@ describe("ReportSourceQualityPolicy", () => {
       status: "partial",
       candidateTicketCount: 100,
       excludedTicketCount: 1,
+      validTicketCount: 99,
+      excludedRatioPercent: 1,
+      severity: "moderate",
       reasonCounts: { REQUIRED_FIELD_MISSING: 1, INVALID_DATE: 1 },
     });
     expect(collector.evidence()).toEqual({

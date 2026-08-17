@@ -149,6 +149,39 @@ export class SharePointReportSavedViewRepository
     }
   }
 
+  public async delete(id: number, etag: string, ownerEmail: string, signal?: AbortSignal): Promise<void> {
+    try {
+      this.throwIfAborted(signal);
+      const itemId = this.positiveId(id);
+      const requestedEtag = this.requiredText(etag);
+      const validatedOwnerEmail = this.requiredEmail(ownerEmail);
+      const existing = await this.readRequired(itemId, signal);
+      if (this.normalizeEmail(existing.ownerEmail) !== this.normalizeEmail(validatedOwnerEmail)) {
+        this.fail("FORBIDDEN");
+      }
+      const response = await fetchWithRetryAndTimeout(
+        this.context.spHttpClient,
+        this.buildListItemEndpoint(REPORT_SAVED_VIEW_LIST, itemId),
+        "POST",
+        {
+          headers: {
+            Accept: "application/json;odata=verbose",
+            "Content-Type": "application/json;odata=verbose",
+            "OData-Version": "3.0",
+            "IF-MATCH": requestedEtag,
+            "X-HTTP-Method": "DELETE",
+          },
+        },
+        undefined,
+        signal,
+      );
+      if (response.status === 412 || response.status === 409) this.fail("SAVED_VIEW_CONFLICT");
+      if (!response.ok && response.status !== 404) this.fail("SAVED_VIEW_WRITE_FAILED");
+    } catch (error) {
+      this.rethrow(error, "SAVED_VIEW_WRITE_FAILED");
+    }
+  }
+
   private async readRequired(id: number, signal?: AbortSignal): Promise<IReportSavedView> {
     const row = await this.getItemById<Record<string, unknown>>(REPORT_SAVED_VIEW_LIST, id, {
       select: SAVED_VIEW_SELECT,

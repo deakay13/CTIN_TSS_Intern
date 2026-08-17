@@ -1,10 +1,25 @@
 import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/ISupportCatalogManagement";
 import type { ISupportProject } from "../models/ISupportProject";
+import { MDM_PERMISSION_ACTION_CODES } from "../constants";
+import type { IMdmActionAuthorizer } from "./MdmAccessService";
 
 export default class SupportProjectService {
-  public constructor(private readonly catalog: ISupportCatalogManagement) {}
+  public constructor(
+    private readonly catalog: ISupportCatalogManagement,
+    private readonly authorizer: IMdmActionAuthorizer,
+  ) {}
 
   public async save(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
+    return this.saveValidated(draft, id);
+  }
+
+  public async import(draft: ISupportProjectDraft): Promise<ISupportProject> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+    return this.saveValidated(draft);
+  }
+
+  private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 
     // Rule 4: Điều kiện kích hoạt Dự án (isActive = true)

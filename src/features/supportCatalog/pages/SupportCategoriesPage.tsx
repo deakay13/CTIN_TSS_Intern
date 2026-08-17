@@ -143,15 +143,18 @@ const ManagedCategories: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
-  const service = React.useMemo(() => new SupportCategoryManagementService(catalog), [catalog]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
-
   const [dynamicServiceGroups, setDynamicServiceGroups] = React.useState<readonly string[]>(["Bảo hành", "Sau dự án", "Hỗ trợ"]);
   const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const service = React.useMemo(
+    () => new SupportCategoryManagementService(catalog, mdmAccess),
+    [catalog, mdmAccess],
+  );
+  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
+  const vm = useCatalogEditorVM(editor);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -181,7 +184,7 @@ const ManagedCategories: React.FC<
     let successCount = 0; const errorsList: string[] = [];
     for (const row of validRows) {
       try {
-        const saved = await vm.save({
+        const saved = await service.import({
           code: row.code || "", name: row.name || "", phone: row.phone || row.customerPhone || "", email: row.email || row.customerEmail || "",
           region: row.region || "Toàn quốc", serviceGroup: row.serviceGroup || "Bảo hành", isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
         });
@@ -273,7 +276,7 @@ const ManagedCategories: React.FC<
           serviceGroupOptions={serviceGroupOptions}
           statusOptions={statusOptions}
           actionButtons={
-            hasManageRole ? (
+            hasManageRole || canImport ? (
               <>
                 <style>{`
                   .excel-import-btn {
@@ -288,8 +291,8 @@ const ManagedCategories: React.FC<
                     border-color: #15803d !important;
                   }
                 `}</style>
-                <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" className="excel-import-btn" onClick={() => formVM.setIsImportModalOpen(true)} />
-                <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />
+                {canImport && <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" className="excel-import-btn" onClick={() => formVM.setIsImportModalOpen(true)} />}
+                {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
               </>
             ) : undefined
           }

@@ -11,6 +11,7 @@ import ReportDetailReadService from "./ReportDetailReadService";
 import ReportWorkloadReadService from "./ReportWorkloadReadService";
 import ReportSlaTimelineService from "./ReportSlaTimelineService";
 import ReportWorkloadService from "./ReportWorkloadService";
+import ReportSourceDataBroker from "./ReportSourceDataBroker";
 import type { ReportPermissionActionCode } from "../constants";
 import type { IReportDataScopeQuery } from "../domain/policies/ReportDataScopeQueryPolicy";
 
@@ -42,9 +43,10 @@ export const createReportPhase2Services = ({
 }: ICreateReportPhase2ServicesOptions): IReportPhase2Services => {
   const dataRepository = new SharePointReportDetailRepository(context);
   const sourceRepository = new SharePointReportRepository(context);
-  const detailReader = new ReportDetailReadService(dataRepository, sourceRepository);
+  const sourceBroker = new ReportSourceDataBroker(sourceRepository);
+  const detailReader = new ReportDetailReadService(dataRepository, sourceRepository, sourceBroker);
 
-  const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository);
+  const workloadReader = new ReportWorkloadReadService(dataRepository, sourceRepository, sourceBroker);
   const drilldown = new ReportDrilldownService(detailReader, query, filterOptions, getDataScope);
   const workload = new ReportWorkloadService(workloadReader, query, filterOptions,
     async (queryValue, options) => getDataScope("report.workload.view", queryValue, options));

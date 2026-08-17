@@ -1,9 +1,9 @@
 import * as React from "react";
 import ReactApexChart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
-import { MessageBar } from "@fluentui/react";
 import { ReportChartFrame } from "./ReportChartFrame";
 import { REPORT_CHART_COLORS } from "./ReportChartPalette";
+import { EmptyState } from "@core/ui";
 
 export interface IReportSlaCompositionChartProps {
   readonly title: string;
@@ -84,7 +84,12 @@ export const ReportSlaCompositionChart: React.FC<IReportSlaCompositionChartProps
       accessibleSummary={accessibleSummary}
     >
       {!hasData ? (
-        <MessageBar>Không có vi phạm SLA nào để hiển thị tỷ trọng.</MessageBar>
+        <EmptyState
+          compact
+          iconName="PieDouble"
+          title="Không có vi phạm SLA"
+          description="Không phát sinh vi phạm SLA nào trong danh sách để hiển thị tỷ trọng."
+        />
       ) : (
         <>
           {/* @ts-expect-error ReactApexChart type issue */}
@@ -94,3 +99,5 @@ export const ReportSlaCompositionChart: React.FC<IReportSlaCompositionChartProps
     </ReportChartFrame>
   );
 };
+
+export default ReportSlaCompositionChart;

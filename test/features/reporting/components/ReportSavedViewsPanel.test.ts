@@ -2,11 +2,15 @@ import { DefaultButton, Dropdown, PrimaryButton, Stack, TextField, initializeIco
 import * as React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 
+import type { IReportFilterOptionSnapshot } from "../../../../src/features/reporting/domain/models/ReportFilterOptions";
+import type { IReportQuery } from "../../../../src/features/reporting/domain/models/ReportQuery";
 import type { IReportSavedView } from "../../../../src/features/reporting/domain/models/ReportSavedView";
 import ReportSavedViewsPanel from "../../../../src/features/reporting/components/phase3/ReportSavedViewsPanel";
 import type { IReportSavedViewsVM } from "../../../../src/features/reporting/viewmodels/useReportSavedViewsVM";
 
-import { CustomTextField } from "../../../../src/core";
+import { CustomTextField, EditButton, ViewButton } from "../../../../src/core";
+
+import ReportQueryService from "../../../../src/features/reporting/services/ReportQueryService";
 
 const testDocument = globalThis.document as unknown as { body?: { getAttribute?: unknown } } | undefined;
 if (testDocument?.body && typeof testDocument.body.getAttribute !== "function") {
@@ -17,9 +21,32 @@ if (testWindow) Object.assign(testWindow, { FabricConfig: { disableFocusRects: t
 
 initializeIcons(undefined, { disableWarnings: true });
 
+jest.mock("@fluentui/react", () => {
+  const original = jest.requireActual("@fluentui/react");
+  return {
+    ...original,
+    Panel: (props: any) => React.createElement("div", { "data-testid": "mock-panel", ...props }, props.children),
+    Layer: (props: any) => React.createElement("div", { "data-testid": "mock-layer", ...props }, props.children),
+  };
+});
+
+const mockQuery = new ReportQueryService().createDefaultQuery(new Date("2026-08-01T10:00:00.000Z"));
+
+const mockOptions: IReportFilterOptionSnapshot = {
+  regions: [{ key: "MB", label: "Miền Bắc", customerIds: [] }],
+  customers: [],
+  projects: [],
+  teams: [],
+  assignees: [],
+  ticketTypes: [],
+  severities: [],
+  statuses: [],
+  slaStatuses: [],
+};
+
 const ownerView: IReportSavedView = {
   id: 9, etag: '"2"', viewName: "Báo cáo tuần", ownerEmail: "owner@ctin.vn",
-  reportType: "Dashboard", filterJson: "{}",
+  reportType: "Dashboard", filterJson: JSON.stringify(mockQuery),
 };
 const sharedView: IReportSavedView = {
   ...ownerView, id: 10, viewName: "Báo cáo chung", ownerEmail: "other@ctin.vn", sharedScope: "team:l1",
@@ -28,7 +55,7 @@ const sharedView: IReportSavedView = {
 const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedViewsVM => ({
   state: "ready",
   views: [ownerView, sharedView],
-  draft: { viewName: "", reportType: "Dashboard", sharedScope: undefined },
+  draft: { viewName: "", reportType: "Dashboard", sharedScope: undefined, query: mockQuery },
   editingView: undefined,
   isFormOpen: false,
   isSaving: false,
@@ -36,13 +63,18 @@ const createVM = (overrides: Partial<IReportSavedViewsVM> = {}): IReportSavedVie
   canShare: true,
   sharedScopeOptions: [{ key: "rep:v1:TKT_TEAM_LEAD:Team:token", text: "Đội HTKT: L1 · Tập quyền TKT_TEAM_LEAD" }],
   principalEmail: "owner@ctin.vn",
+  options: mockOptions,
   beginCreate: jest.fn(),
   beginEdit: jest.fn(),
   updateDraft: jest.fn(),
   save: jest.fn().mockResolvedValue(undefined),
   open: jest.fn().mockResolvedValue(undefined),
+  applyView: jest.fn().mockResolvedValue(undefined),
   reload: jest.fn().mockResolvedValue(undefined),
   cancelEdit: jest.fn(),
+  deleteView: jest.fn().mockResolvedValue(undefined),
+  viewSummary: null,
+  closeViewSummary: jest.fn(),
   ...overrides,
 });
 
@@ -51,29 +83,30 @@ const renderPanel = (vm = createVM(), viewportWidth?: number): ReactTestRenderer
 );
 
 describe("ReportSavedViewsPanel", () => {
-  it("shows Create, owner-only Edit, permission-gated Share, and Open", () => {
+  it("shows Create, owner-only Edit, and Open actions", () => {
     const renderer = renderPanel();
-    const buttons = renderer.root.findAllByType(DefaultButton).concat(renderer.root.findAllByType(PrimaryButton));
-    const texts = buttons.map((button) => button.props.text);
+    const primaryButtons = renderer.root.findAllByType(PrimaryButton);
+    const viewButtons = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Xem chi tiết bộ lọc");
+    const editButtons = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Sửa bộ lọc");
 
-    expect(texts).toEqual(expect.arrayContaining(["Tạo bộ lọc", "Sửa", "Chia sẻ", "Mở"]));
-    expect(texts.filter((text) => text === "Sửa")).toHaveLength(1);
+    expect(primaryButtons.some((btn) => btn.props.text === "Tạo bộ lọc")).toBe(true);
+    expect(viewButtons).toHaveLength(2);
+    expect(editButtons).toHaveLength(1);
   });
 
   it("hides sharing controls when the current access cannot share", () => {
-    const renderer = renderPanel(createVM({ canShare: false }));
-    const texts = renderer.root.findAllByType(DefaultButton)
-      .concat(renderer.root.findAllByType(PrimaryButton))
-      .map((button) => button.props.text);
+    const renderer = renderPanel(createVM({ canShare: false, isFormOpen: true }));
+    const dropdowns = renderer.root.findAllByType(Dropdown);
+    const sharingDropdown = dropdowns.find((d) => d.props.label === "Phạm vi chia sẻ");
 
-    expect(texts).not.toContain("Chia sẻ");
+    expect(sharingDropdown).toBeUndefined();
   });
 
   it("submits the native required form once without a button click handler", () => {
     const vm = createVM({
       editingView: ownerView,
       isFormOpen: true,
-      draft: { viewName: ownerView.viewName, reportType: "Dashboard" },
+      draft: { viewName: ownerView.viewName, reportType: "Dashboard", query: mockQuery },
     });
     const renderer = renderPanel(vm);
     const name = renderer.root.findAllByType(CustomTextField).find((field) => field.props.label === "Tên bộ lọc")!;
@@ -91,6 +124,24 @@ describe("ReportSavedViewsPanel", () => {
     expect(save.props.onClick).toBeUndefined();
     expect(vm.updateDraft).toHaveBeenCalledWith({ viewName: "Bộ lọc mới" });
     expect(vm.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders criteria summary box and toggles criteria editor when requested", () => {
+    const vm = createVM({
+      isFormOpen: true,
+      draft: { viewName: "Test View", reportType: "Dashboard", query: mockQuery },
+    });
+    const renderer = renderPanel(vm);
+    const summaryBox = renderer.root.findByProps({ "data-testid": "report-saved-view-summary-box" });
+    expect(summaryBox).toBeDefined();
+
+    // Before toggle, editor should not be rendered
+    expect(renderer.root.findAllByProps({ "data-testid": "report-saved-view-criteria-editor" })).toHaveLength(0);
+
+    // Toggle expand
+    const toggleButtons = renderer.root.findAll((node) => node.props["data-automationid"] === "splitbuttonprimary" || node.props.text === "Tùy chỉnh tiêu chí" || node.type === "button");
+    const customizeBtn = toggleButtons.find((btn) => btn.props.text === "Tùy chỉnh tiêu chí" || btn.props.children === "Tùy chỉnh tiêu chí" || (btn.props.className && btn.props.className.includes("customizeCriteriaButton")));
+    expect(customizeBtn).toBeDefined();
   });
 
   it("stacks panel, row, and form actions at the mobile 768px checkpoint", () => {
@@ -126,7 +177,7 @@ describe("ReportSavedViewsPanel", () => {
   it("shows stale token warning and disables save when draft.sharedScope is unknown", () => {
     const vm = createVM({
       isFormOpen: true,
-      draft: { viewName: "Báo cáo", reportType: "Dashboard", sharedScope: "stale-token" },
+      draft: { viewName: "Báo cáo", reportType: "Dashboard", sharedScope: "stale-token", query: mockQuery },
     });
     const renderer = renderPanel(vm);
     

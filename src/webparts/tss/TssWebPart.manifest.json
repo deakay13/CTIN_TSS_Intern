@@ -1,6 +1,6 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
-  "id": "5dcaf018-2821-43d2-9783-c45a496bdae0",
+  "id": "7c719e31-849c-46aa-a4f5-69528a86cc9e",
   "alias": "TssWebPart",
   "componentType": "WebPart",
   "version": "1.0.0",

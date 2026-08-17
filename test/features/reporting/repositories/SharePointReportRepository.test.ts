@@ -68,6 +68,9 @@ const summaryEnvelope = {
       status: "complete" as const,
       candidateTicketCount: 10,
       excludedTicketCount: 0,
+      validTicketCount: 10,
+      excludedRatioPercent: 0,
+      severity: "none" as const,
       reasonCounts: {},
     },
   },
@@ -135,8 +138,8 @@ const ticketRow = (id: number) => ({
   Id: id,
   TicketCode: `TKT-${id}`,
   Status: "Assigned",
-  CustomerId: { Id: 11 },
-  ProjectId: { Id: 21 },
+  CustomerId: { Id: 11, CustomerCode: "CUS-A" },
+  ProjectId: { Id: 21, ProjectCode: "PRJ-A" },
   AssignedTeamId: { Id: 31 },
   TicketType: "Incident",
   Created: "2026-07-01T00:00:00.000Z",
@@ -180,6 +183,37 @@ describe("SharePointReportRepository", () => {
     mockedFetchWithRetryAndTimeout.mockReset();
   });
 
+  it("emits JSON source fetch diagnostics without raw payload data", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") return { items: [ticketRow(1)] };
+        if (listTitle === "TSS_TicketSLA") return { items: [ticketSlaRow(1)] };
+        if (listTitle === "TSS_TicketSLAEvents") return { items: [slaEventRow(1)] };
+        return { items: [activityRow(1)] };
+      },
+    );
+
+    await repository.loadSourceData(sourceRequest());
+
+    const payloads = info.mock.calls
+      .filter(([tag]) => tag === "[TSS_REP_SOURCE_FETCH_TRACE]")
+      .map(([, payload]) => JSON.parse(String(payload)));
+    expect(payloads).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        listTitle: "TSS_Tickets",
+        kind: "tickets",
+        pageCount: 1,
+        rawRowCount: 1,
+        mappedRowCount: 1,
+        top: 500,
+        durationMs: expect.any(Number),
+      }),
+    ]));
+    expect(JSON.stringify(payloads)).not.toContain("owner@example.com");
+  });
+
   it("uses exact bounded first-page source queries and never writes source lists", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
@@ -221,6 +255,9 @@ describe("SharePointReportRepository", () => {
         status: "complete",
         candidateTicketCount: 1,
         excludedTicketCount: 0,
+        validTicketCount: 1,
+        excludedRatioPercent: 0,
+        severity: "none",
         reasonCounts: {},
       },
       quarantineEvidence: { ticketIds: [], reasonCounts: {}, listCounts: {} },
@@ -232,7 +269,9 @@ describe("SharePointReportRepository", () => {
         "TicketCode",
         "Status",
         "CustomerId/Id",
+        "CustomerId/CustomerCode",
         "ProjectId/Id",
+        "ProjectId/ProjectCode",
         "AssignedTeamId/Id",
         "TicketType",
         "Created",
@@ -709,6 +748,9 @@ describe("SharePointReportRepository", () => {
       status: "partial",
       candidateTicketCount: 100,
       excludedTicketCount: 1,
+      validTicketCount: 99,
+      excludedRatioPercent: 1,
+      severity: "moderate",
       reasonCounts: { REQUIRED_FIELD_MISSING: 1 },
     });
     expect(result.quarantineEvidence.ticketIds).toEqual([953]);

@@ -62,6 +62,7 @@ const createServices = (): IReportSavedViewsServices => ({
     create: jest.fn().mockResolvedValue(view),
     update: jest.fn().mockResolvedValue(view),
     restore: jest.fn().mockReturnValue(query),
+    delete: jest.fn().mockResolvedValue(undefined),
   },
 });
 
@@ -84,15 +85,20 @@ describe("useReportSavedViewsVM", () => {
     });
   });
 
-  it("restores through current options and emits a fresh query", async () => {
+  it("opens preview modal on open and restores query on applyView", async () => {
     const services = createServices();
     const onRestore = jest.fn();
     const hook = await renderSavedViewsHook(services, onRestore);
 
-    await act(async () => { await hook.getResult().open(view); });
+    act(() => { hook.getResult().open(view); });
+    expect(hook.getResult().viewSummary).toEqual(view);
+    expect(services.savedViews.restore).not.toHaveBeenCalled();
+    expect(onRestore).not.toHaveBeenCalled();
 
+    act(() => { hook.getResult().applyView(view); });
     expect(services.savedViews.restore).toHaveBeenCalledWith(view, options);
     expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ filter: query.filter }));
+    expect(hook.getResult().viewSummary).toBeNull();
   });
 
   it("retains the submitted form after a save error and blocks a second submit", async () => {
@@ -201,9 +207,9 @@ describe("useReportSavedViewsVM", () => {
     const onRestore = jest.fn(() => { throw new Error("consumer secret"); });
     const hook = await renderSavedViewsHook(services, onRestore);
 
-    await act(async () => { await hook.getResult().open(view); });
+    act(() => { hook.getResult().applyView(view); });
 
-    expect(hook.getResult().error).toBe("Không thể mở bộ lọc đã lưu. Vui lòng thử lại.");
+    expect(hook.getResult().error).toBe("Không thể áp dụng bộ lọc đã lưu. Vui lòng thử lại.");
     expect(hook.getResult().error).not.toContain("secret");
   });
 
@@ -553,4 +559,60 @@ describe("useReportSavedViewsVM", () => {
       expect(hook.getResult().sharedScopeOptions[0].text).toBe("Label B");
     });
   });
+
+  describe("draft query management", () => {
+    it("initializes draft query on beginCreate and preserves customized query on save", async () => {
+      const services = createServices();
+      let capturedDraft: any;
+      services.savedViews.create = jest.fn().mockImplementation((_acc, d) => {
+        capturedDraft = d;
+        return Promise.resolve({ ...view, id: 101, filterJson: JSON.stringify(d.query) });
+      });
+      const hook = await renderSavedViewsHook(services);
+
+      act(() => { hook.getResult().beginCreate(); });
+      expect(hook.getResult().draft.query).toEqual(query);
+
+      const updatedQuery: IReportQuery = {
+        ...query,
+        filter: { ...query.filter, regionKeys: ["MB"] },
+      };
+      act(() => {
+        hook.getResult().updateDraft({
+          viewName: "Bộ lọc tùy chỉnh miền Bắc",
+          query: updatedQuery,
+        });
+      });
+
+      await act(async () => {
+        await hook.getResult().save();
+      });
+
+      expect(capturedDraft.query.filter.regionKeys).toEqual(["MB"]);
+      expect(capturedDraft.viewName).toBe("Bộ lọc tùy chỉnh miền Bắc");
+    });
+
+    it("parses filterJson into draft query on beginEdit", async () => {
+      const services = createServices();
+      const customQuery: IReportQuery = {
+        ...query,
+        filter: { ...query.filter, customerCodes: ["CUST_01"] },
+      };
+      const existingView: IReportSavedView = {
+        ...view,
+        id: 12,
+        viewName: "Bộ lọc khách hàng 01",
+        filterJson: JSON.stringify(customQuery),
+      };
+      const hook = await renderSavedViewsHook(services);
+
+      act(() => {
+        hook.getResult().beginEdit(existingView);
+      });
+
+      expect(hook.getResult().draft.viewName).toBe("Bộ lọc khách hàng 01");
+      expect(hook.getResult().draft.query.filter.customerCodes).toEqual(["CUST_01"]);
+    });
+  });
 });
+

@@ -118,10 +118,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     },
     {
       id: "principalKey",
-      title: "Tài khoản / Mã định danh",
-      width: "20%",
+      title: "Email",
+      width: "240px",
       render: (item: PermissionAssignment) => (
-        <Text style={{ fontSize: "13px", color: "#334155", fontFamily: "monospace" }}>
+        <Text style={{ fontSize: "13px", color: "#334155", fontFamily: "monospace", whiteSpace: "nowrap" }}>
           {item.principalKey}
         </Text>
       ),
@@ -129,7 +129,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     {
       id: "principalType",
       title: "Loại đối tượng",
-      width: "15%",
+      width: "150px",
       render: (item: PermissionAssignment) => {
         const badge = getPrincipalBadge(item.principalType);
         return (
@@ -145,9 +145,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
               border: `1px solid ${badge.border}`,
               fontSize: "12px",
               fontWeight: 500,
+              whiteSpace: "nowrap",
             }}
           >
-            <Icon iconName={badge.icon} style={{ fontSize: "11px" }} />
+            <Icon iconName={badge.icon} style={{ fontSize: "11px", flexShrink: 0 }} />
             {badge.label}
           </span>
         );
@@ -156,7 +157,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     {
       id: "permissionSetCode",
       title: "Tập quyền RBAC",
-      width: "15%",
+      width: "240px",
       render: (item: PermissionAssignment) => {
         const isSysAdmin = item.permissionSetCode === SYSTEM_ADMIN_SET_CODE;
         return (
@@ -164,18 +165,20 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: "4px",
-              padding: "2px 10px",
+              gap: "5px",
+              padding: "3px 10px",
               borderRadius: "6px",
               backgroundColor: isSysAdmin ? "#fef2f2" : "#f0f9ff",
               color: isSysAdmin ? "#991b1b" : "#0369a1",
               border: `1px solid ${isSysAdmin ? "#fecaca" : "#bae6fd"}`,
               fontSize: "12px",
               fontWeight: 600,
+              whiteSpace: "nowrap",
+              wordBreak: "keep-all",
             }}
           >
-            <Icon iconName={isSysAdmin ? "LockSolid" : "Shield"} style={{ fontSize: "11px" }} />
-            {item.permissionSetCode || "N/A"}
+            <Icon iconName={isSysAdmin ? "LockSolid" : "Shield"} style={{ fontSize: "11px", flexShrink: 0 }} />
+            <span>{item.permissionSetCode || "N/A"}</span>
           </span>
         );
       },
@@ -183,7 +186,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     {
       id: "dataScopeJson",
       title: "Phạm vi Dữ liệu",
-      width: "15%",
+      width: "140px",
       render: (item: PermissionAssignment) => (
         <DefaultButton
           text="Xem phễu"
@@ -197,18 +200,19 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     {
       id: "isActive",
       title: "Trạng thái",
-      width: "10%",
+      width: "130px",
       render: (item: PermissionAssignment) => (
-        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }}>
+        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }} style={{ whiteSpace: "nowrap" }}>
           <span
             style={{
               width: "8px",
               height: "8px",
               borderRadius: "50%",
               backgroundColor: item.isActive ? "#22c55e" : "#94a3b8",
+              flexShrink: 0,
             }}
           />
-          <Text style={{ fontSize: "12px", color: item.isActive ? "#166534" : "#475569" }}>
+          <Text style={{ fontSize: "12px", color: item.isActive ? "#166534" : "#475569", whiteSpace: "nowrap" }}>
             {item.isActive ? "Hoạt động" : "Đã ngưng"}
           </Text>
         </Stack>
@@ -217,10 +221,10 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     {
       id: "actions",
       title: "Thao tác",
-      width: "180px",
+      width: "200px",
       sticky: "right",
       render: (item: PermissionAssignment) => (
-        <Stack horizontal tokens={{ childrenGap: 6 }} verticalAlign="center">
+        <Stack horizontal tokens={{ childrenGap: 8 }} verticalAlign="center" style={{ whiteSpace: "nowrap", flexWrap: "nowrap" }}>
           <DefaultButton
             text="Sửa"
             iconProps={{ iconName: "Edit" }}
@@ -229,17 +233,23 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             styles={{
               root: {
                 height: "30px",
-                padding: "0 8px",
+                padding: "0 10px",
                 fontSize: "12px",
                 color: "#0078d4",
                 borderColor: "#93c5fd",
                 borderRadius: "4px",
+                whiteSpace: "nowrap",
+                minWidth: "auto",
+                flexShrink: 0,
                 selectors: {
                   ":hover": {
                     backgroundColor: "#eff6ff",
                     color: "#1d4ed8",
                   },
                 },
+              },
+              label: {
+                whiteSpace: "nowrap",
               },
             }}
           />
@@ -251,17 +261,23 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
             styles={{
               root: {
                 height: "30px",
-                padding: "0 8px",
+                padding: "0 10px",
                 fontSize: "12px",
                 color: "#dc2626",
                 borderColor: "#fca5a5",
                 borderRadius: "4px",
+                whiteSpace: "nowrap",
+                minWidth: "auto",
+                flexShrink: 0,
                 selectors: {
                   ":hover": {
                     backgroundColor: "#fef2f2",
                     color: "#991b1b",
                   },
                 },
+              },
+              label: {
+                whiteSpace: "nowrap",
               },
             }}
           />

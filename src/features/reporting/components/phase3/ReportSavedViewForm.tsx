@@ -3,14 +3,18 @@ import * as React from "react";
 
 import { CustomTextField, ModalSecondaryButton } from "@core";
 
+import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportSavedViewShareOption } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedViewsVM";
+import ReportSavedViewCriteriaEditor from "./ReportSavedViewCriteriaEditor";
+import ReportSavedViewSummaryBox from "./ReportSavedViewSummaryBox";
 import styles from "./ReportPhase3.module.scss";
 
 const PERSONAL_SCOPE_KEY = "__personal__";
 
 export interface IReportSavedViewFormProps {
   readonly draft: IReportSavedViewFormDraft;
+  readonly options?: IReportFilterOptionSnapshot;
   readonly canShare: boolean;
   readonly sharedScopeOptions: readonly IReportSavedViewShareOption[];
   readonly isSaving: boolean;
@@ -24,6 +28,7 @@ export type ReportSavedViewLayoutMode = "mobile" | "tablet" | "desktop";
 
 export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
   draft,
+  options,
   canShare,
   sharedScopeOptions,
   isSaving,
@@ -32,6 +37,8 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
   onChange,
   onSave,
 }) => {
+  const [isCustomizingCriteria, setIsCustomizingCriteria] = React.useState<boolean>(false);
+
   const isStaleSharedScope = !!draft.sharedScope && !sharedScopeOptions.some(
     (option) => option.key === draft.sharedScope,
   );
@@ -67,6 +74,7 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
         required
         value={draft.viewName}
       />
+
       {canShare && (
         <Stack tokens={{ childrenGap: 4 }} styles={{ root: { marginTop: 12, marginBottom: 12 } }}>
           <Dropdown
@@ -85,12 +93,37 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
           )}
         </Stack>
       )}
+
+      {/* KHỐI TÓM TẮT & TÙY CHỈNH TIÊU CHÍ */}
+      {draft.query && (
+        <div style={{ marginTop: 14 }}>
+          <ReportSavedViewSummaryBox
+            disabled={isSaving}
+            isExpanded={isCustomizingCriteria}
+            onToggleExpand={() => setIsCustomizingCriteria((prev) => !prev)}
+            options={options}
+            query={draft.query}
+          />
+
+          {isCustomizingCriteria && (
+            <div style={{ marginTop: 10 }}>
+              <ReportSavedViewCriteriaEditor
+                disabled={isSaving}
+                onChange={(updatedQuery) => onChange({ query: updatedQuery })}
+                options={options}
+                query={draft.query}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       <Stack
         aria-live="polite"
         data-layout="report-saved-view-form-actions"
         data-responsive-actions="form"
         horizontal={layoutMode !== "mobile"}
-        styles={{ root: { marginTop: 16 } }}
+        styles={{ root: { marginTop: 18 } }}
         tokens={{ childrenGap: 8 }}
         wrap={layoutMode === "tablet"}
       >
@@ -109,3 +142,4 @@ export const ReportSavedViewForm: React.FC<IReportSavedViewFormProps> = ({
 };
 
 export default ReportSavedViewForm;
+

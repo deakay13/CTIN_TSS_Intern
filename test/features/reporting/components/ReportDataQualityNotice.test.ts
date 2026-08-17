@@ -30,9 +30,9 @@ describe("ReportDataQualityNotice", () => {
     } })).toJSON()).toBeNull();
   });
 
-  it("shows one safe Vietnamese warning and no internal evidence", () => {
+  it("shows one safe Vietnamese warning and no internal evidence for moderate severity", () => {
     const renderer = create(React.createElement(ReportDataQualityNotice, {
-      dataQuality: partialDataQuality(),
+      dataQuality: partialDataQuality(100, 1),
     }));
     const notice = renderer.root.findByProps({ "data-report-quality": "partial" });
     const rendered = textOf(notice.props.children);
@@ -41,5 +41,16 @@ describe("ReportDataQualityNotice", () => {
     expect(rendered).toContain("Báo cáo đang hiển thị dữ liệu một phần. Đã loại 1 phiếu có dữ liệu không hợp lệ.");
     expect(rendered).not.toContain("INVALID_DATE");
     expect(rendered).not.toContain("953");
+  });
+
+  it("shows detailed Vietnamese warning and valid ticket count for significant severity", () => {
+    const renderer = create(React.createElement(ReportDataQualityNotice, {
+      dataQuality: partialDataQuality(100, 10),
+    }));
+    const notice = renderer.root.findByProps({ "data-quality-severity": "significant" });
+    const rendered = textOf(notice.props.children);
+
+    expect(notice.props.role).toBe("status");
+    expect(rendered).toContain("Cảnh báo chất lượng dữ liệu: Đã loại trừ 10 phiếu không hợp lệ (10%). Số liệu đang được tổng hợp trên 90 phiếu hợp lệ còn lại.");
   });
 });

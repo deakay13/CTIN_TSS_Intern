@@ -1,11 +1,11 @@
 import * as React from "react";
 import ReactApexChart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
-import { MessageBar } from "@fluentui/react";
 import { ReportChartFrame } from "./ReportChartFrame";
 import { REPORT_CHART_COLORS } from "./ReportChartPalette";
 import { buildWorkloadRanking } from "./ReportChartData";
 import type { IReportWorkloadRow } from "../../../domain/models/ReportDetailModels";
+import { EmptyState } from "@core/ui";
 
 export interface IReportWorkloadChartProps {
   readonly rows: readonly IReportWorkloadRow[];
@@ -131,7 +131,12 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
       accessibleSummary={accessibleSummary}
     >
       {!hasData ? (
-        <MessageBar>Không có dữ liệu công việc được giao.</MessageBar>
+        <EmptyState
+          compact
+          iconName="BarChartHorizontal"
+          title="Không có dữ liệu phân công"
+          description="Chưa có phiếu nào được phân công cho nhân viên để hiển thị biểu đồ."
+        />
       ) : (
         <>
           {/* @ts-expect-error ReactApexChart type issue */}
@@ -141,3 +146,5 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
     </ReportChartFrame>
   );
 };
+
+export default ReportWorkloadChart;

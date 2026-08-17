@@ -13,22 +13,22 @@ export interface IReportDetailRepositoryResult<T> {
 }
 
 export interface IReportDetailRepository {
-  loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>>;
-  loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>>;
+  loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>>;
+  loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>>;
   loadWorklogs(request: {
     readonly ticketIds: readonly number[];
     readonly fromInclusiveUtc: string;
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>>;
+  }, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>>;
   loadSlaTimelineSource(request: {
     readonly ticketIds: readonly number[];
     readonly fromInclusiveUtc: string;
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>>;
+  }, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>>;
 }
 
 export interface IReportSlaRiskTicketRow extends IReportDrilldownRow {
@@ -36,5 +36,5 @@ export interface IReportSlaRiskTicketRow extends IReportDrilldownRow {
 }
 
 export interface IReportSlaRiskDetailRepository {
-  loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>>;
+  loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>>;
 }

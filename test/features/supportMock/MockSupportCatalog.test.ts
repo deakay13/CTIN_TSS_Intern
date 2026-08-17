@@ -20,9 +20,11 @@ const seedProject: ISupportProject = {
   isActive: true,
 };
 
+const allowAllAuthorizer = { require: jest.fn() };
+
 describe("MockSupportCatalog", () => {
   it("notifies runtime consumers after catalog data changes", async () => {
-    const catalog = new MockSupportCatalog(new Map<string, string>(), {
+const catalog = new MockSupportCatalog(new Map<string, string>(), {
       projects: [seedProject],
       assets: [],
       categories: [],
@@ -38,7 +40,7 @@ describe("MockSupportCatalog", () => {
   it("persists a validated support project and rehydrates its service dates", async () => {
     const storage = new MemoryStore();
     const catalog = new MockSupportCatalog(storage, { projects: [seedProject], assets: [], categories: [] });
-    const service = new SupportProjectService(catalog);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
 
     const created = await service.save({
       code: " htkt-c-01 ",
@@ -57,7 +59,7 @@ describe("MockSupportCatalog", () => {
 
   it("rejects a service window ending before its start", async () => {
     const catalog = new MockSupportCatalog(new MemoryStore(), { projects: [], assets: [], categories: [] });
-    const service = new SupportProjectService(catalog);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
 
     await expect(service.save({
       code: "HTKT-N-01",
@@ -66,6 +68,6 @@ describe("MockSupportCatalog", () => {
       customerServiceStartAt: new Date("2026-12-31T00:00:00.000Z"),
       customerServiceEndAt: new Date("2026-01-01T00:00:00.000Z"),
       isActive: true,
-    })).rejects.toThrow("Customer service end must be after its start.");
+    })).rejects.toThrow("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
   });
 });

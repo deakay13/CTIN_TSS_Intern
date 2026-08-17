@@ -27,8 +27,22 @@ export function usePagination<T>(
   initialPageSize: number = 10,
   dependencies: any[] = [],
 ): IPaginationResult<T> {
+  const isMobile = useIsMobile();
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSize] = React.useState(initialPageSize);
+  const [userPageSize, setUserPageSize] = React.useState<number | null>(null);
+
+  const defaultPageSize = React.useMemo(() => {
+    if (initialPageSize !== 10) {
+      return initialPageSize;
+    }
+    return isMobile ? 5 : 10;
+  }, [initialPageSize, isMobile]);
+
+  const pageSize = userPageSize ?? defaultPageSize;
+
+  const setPageSize = React.useCallback((size: number) => {
+    setUserPageSize(size);
+  }, []);
 
   const totalPages = React.useMemo(() => {
     return Math.max(1, Math.ceil(items.length / pageSize));
@@ -111,7 +125,7 @@ const DROPDOWN_STYLES: Partial<IDropdownStyles> = {
 export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPaginationControlsProps> = (props) => {
   const isMobile = useIsMobile();
 
-  const customPageSizeOptions = (props.mode === "cursor" ? props.pageSizeOptions : props.pageSizeOptions) || [10, 20, 50, 100];
+  const customPageSizeOptions = props.pageSizeOptions || (isMobile ? [5, 10, 20, 50] : [10, 20, 50, 100]);
   const dropdownOptions: IDropdownOption[] = React.useMemo(() => {
     const sizes = Array.from(new Set([...customPageSizeOptions, props.pageSize])).sort((a, b) => a - b);
     return sizes.map((size) => ({
@@ -119,6 +133,34 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
       text: String(size),
     }));
   }, [customPageSizeOptions, props.pageSize]);
+
+  if (isMobile) {
+    if (props.mode === "cursor") {
+      const totalPages = Math.max(1, Math.ceil(props.totalItems / props.pageSize));
+      return (
+        <MobilePaginationControls
+          currentPage={props.currentPage}
+          totalPages={totalPages}
+          pageSize={props.pageSize}
+          totalItems={props.totalItems}
+          pageSizeOptions={props.pageSizeOptions || [5, 10, 20, 50, 100]}
+          onPageChange={(targetPage) => {
+            if (targetPage > props.currentPage) props.onNext();
+            else if (targetPage < props.currentPage) props.onPrevious();
+          }}
+          onPageSizeChange={props.onPageSizeChange}
+          className={props.className}
+        />
+      );
+    }
+
+    return (
+      <MobilePaginationControls
+        {...props}
+        pageSizeOptions={props.pageSizeOptions || [5, 10, 20, 50, 100]}
+      />
+    );
+  }
 
   if (props.mode === "cursor") {
     const {
@@ -182,10 +224,6 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
         </div>
       </div>
     );
-  }
-
-  if (isMobile) {
-    return <MobilePaginationControls {...props} />;
   }
 
   const {

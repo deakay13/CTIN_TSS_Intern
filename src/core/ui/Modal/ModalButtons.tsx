@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Spinner, SpinnerSize } from "@fluentui/react";
 import styles from "./Modal.module.scss";
 
 export interface IModalFooterProps {
@@ -85,7 +86,16 @@ export const ModalButton: React.FC<IModalButtonProps> = ({
             }}
         >
             {loading ? (
-                <span style={{ marginRight: 8 }}>⏳</span>
+                <Spinner
+                    size={SpinnerSize.xSmall}
+                    styles={{
+                        root: { marginRight: 8, display: "inline-flex", verticalAlign: "middle" },
+                        circle: {
+                            borderColor: `${(variant === "primary" || variant === "danger" || (style && (style as any).color === "#ffffff")) ? "#ffffff" : "#0078d4"} ${(variant === "primary" || variant === "danger" || (style && (style as any).color === "#ffffff")) ? "#ffffff" : "#0078d4"} transparent transparent`,
+                            borderWidth: 2,
+                        },
+                    }}
+                />
             ) : null}
             {children}
         </button>

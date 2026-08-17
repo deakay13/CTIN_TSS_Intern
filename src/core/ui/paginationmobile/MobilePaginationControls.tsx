@@ -18,7 +18,7 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
   totalPages,
   pageSize,
   totalItems,
-  pageSizeOptions = [10, 20, 50, 100],
+  pageSizeOptions = [5, 10, 20, 50, 100],
   onPageChange,
   onPageSizeChange,
   className,
@@ -62,9 +62,9 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
   return (
     <div className={[styles.mobilePagination, className].filter(Boolean).join(" ")}>
       <div className={styles.summaryRow}>
-        <div className={styles.summaryText}>
-          {startItem}-{endItem} / {totalItems} mục
-        </div>
+        <span className={styles.summaryText}>
+          {startItem}-{endItem}/{totalItems} mục
+        </span>
 
         <div className={styles.pageSizeWrap} ref={pageSizeMenuRef}>
           <button
@@ -128,10 +128,9 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
           </button>
 
           <div className={styles.pageBadge}>
-            <span className={styles.pageCaption}>Trang</span>
-            <span className={styles.pageValue}>
-              {currentPage}/{totalPages}
-            </span>
+            <span className={styles.pageCaption}>{currentPage}</span>
+            <span className={styles.pageDivider}>/</span>
+            <span className={styles.pageValue}>{totalPages}</span>
           </div>
 
           <button

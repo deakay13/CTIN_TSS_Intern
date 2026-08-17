@@ -248,25 +248,25 @@ describe("MDM audit report", () => {
 
 describe("MDM SharePoint audit transport", () => {
   const requiredFields: Record<string, string[]> = {
-    TSS_PermissionActions: ["Id", "Title", "ActionCode"],
-    TSS_PermissionSets: ["Id", "Title", "PermissionSetCode", "Description"],
-    TSS_PermissionSetActions: ["Id", "PermissionSetId", "PermissionActionId"],
-    TSS_PermissionAssignments: ["Id", "Title", "PrincipalKey", "PrincipalType", "PermissionSetId", "DataScopeJson", "IsActive"],
-    TSS_SupportTeams: ["Id", "Title", "TeamCode", "TeamName", "IsActive"],
-    TSS_TeamMembers: ["Id", "Title", "TeamId", "EmployeeId", "MemberRole"],
+    TSS_PermissionActions: ["Title", "ActionCode"],
+    TSS_PermissionSets: ["Title", "PermissionSetCode", "Description"],
+    TSS_PermissionSetActions: ["PermissionSetId", "PermissionActionId"],
+    TSS_PermissionAssignments: ["Title", "PrincipalKey", "PrincipalType", "PermissionSetId", "DataScopeJson", "IsActive"],
+    TSS_SupportTeams: ["Title", "TeamCode", "TeamName", "IsActive"],
+    TSS_TeamMembers: ["Title", "TeamId", "EmployeeId", "MemberRole"],
   };
 
   function listTitleFromUrl(url: string): string | undefined {
     return Object.keys(requiredFields).find((title) => url.includes(`getByTitle('${title}')`));
   }
 
-  it("reads all pages using GET only and never requests a digest", async () => {
+  it("accepts SharePoint system ID metadata, reads all pages using GET only, and never requests a digest", async () => {
     const originalFetch = global.fetch;
     const mappings = baselineMappings();
     const fetchImpl = jest.fn(async (url: string, _init?: RequestInit) => {
       const title = listTitleFromUrl(url);
       if (url.includes("continuation-page")) return jsonResponse({ value: mappings.slice(2) });
-      if (url.includes("/fields")) return jsonResponse({ value: (requiredFields[title || ""] || []).map((InternalName) => ({ InternalName })) });
+      if (url.includes("/fields")) return jsonResponse({ value: ["ID"].concat(requiredFields[title || ""] || []).map((InternalName) => ({ InternalName })) });
       if (title === "TSS_PermissionActions") return jsonResponse({ value: baselineActions() });
       if (title === "TSS_PermissionSets") return jsonResponse({ value: baselinePermissionSets() });
       if (title === "TSS_PermissionSetActions") return jsonResponse({ value: mappings.slice(0, 2), "@odata.nextLink": "https://ctinhn.sharepoint.com/continuation-page" });

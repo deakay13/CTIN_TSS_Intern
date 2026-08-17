@@ -16,7 +16,7 @@ import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination, type IPaginationResult } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
-import { ViewButton } from "@core/ui";
+import { EmptyState, ViewButton } from "@core/ui";
 
 export interface IReportWorkloadReportProps {
   readonly state: IReportWorkloadState;
@@ -87,12 +87,26 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
   if (state.kind !== "ready") {
     if (state.kind === "idle") return <MessageBar role="status">Chưa tải khối lượng công việc.</MessageBar>;
     if (state.kind === "loading") return <ProgressIndicator aria-label="Đang tải khối lượng công việc" label="Đang tải khối lượng công việc" />;
-    if (state.kind === "empty") return <MessageBar role="status">Không có dữ liệu khối lượng công việc.</MessageBar>;
+    if (state.kind === "empty") return (
+      <EmptyState
+        compact
+        iconName="People"
+        title="Không có dữ liệu khối lượng công việc"
+        description="Không có phân công phiếu cho đội hỗ trợ hoặc kỹ sư nào trong kỳ báo cáo này."
+      />
+    );
     return <MessageBar actions={<DefaultButton onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error} role="alert">Không thể tải khối lượng công việc. Vui lòng thử lại.</MessageBar>;
   }
 
   const renderRows = (rows: readonly IReportWorkloadRow[], pagination: IPaginationResult<IReportWorkloadRow>) => {
-    if (rows.length === 0) return <p>Không có nhóm phù hợp.</p>;
+    if (rows.length === 0) return (
+      <EmptyState
+        compact
+        iconName="ContactCard"
+        title="Không có phân công phù hợp"
+        description="Không tìm thấy bản ghi phân công nào trong nhóm này."
+      />
+    );
     return layoutMode === "mobile"
       ? <><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => <WorkloadCard key={`${row.groupKind}:${row.groupKey}`} row={row} onOpenEngineer={onOpenEngineer} />)}</ul><CompactPagination {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>
       : <><WorkloadTable rows={pagination.paginatedItems} onOpenEngineer={onOpenEngineer} /><CompactPagination {...pagination} totalItems={rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="nhóm" /></>;

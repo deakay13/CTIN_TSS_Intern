@@ -17,6 +17,7 @@ jest.mock('@fluentui/react', () => {
     Text: component('text'),
     ActionButton: component('action-button'),
     Icon: component('icon'),
+    SearchBox: component('search-box'),
   };
 });
 
@@ -152,6 +153,38 @@ describe('CreateAssignmentDialog', () => {
 
     expect(onSave).not.toHaveBeenCalled();
     expect(JSON.stringify(renderer.toJSON())).toContain('PRJ_ARCHIVED không còn khả dụng.');
+  });
+
+  it('filters permission set options when searching in the dropdown', () => {
+    const multiPermissionSets = [
+      { id: 1, permissionSetCode: 'ADM_SYS_ADMIN', title: 'Quản trị viên Hệ thống', description: 'Toàn quyền', actionCodes: [] as string[] },
+      { id: 2, permissionSetCode: 'TKT_AGENT', title: 'Nhân viên hỗ trợ', description: 'Xử lý phiếu', actionCodes: [] as string[] },
+    ];
+    const renderer = renderDialog(undefined, { permissionSets: multiPermissionSets });
+    
+    // Find permission set dropdown
+    const permDropdown = renderer.root.findAllByType(Dropdown).find((d) =>
+      d.props.options.some((opt: any) => opt.key === 'ADM_SYS_ADMIN' || opt.key === 'TKT_AGENT')
+    );
+    expect(permDropdown).toBeDefined();
+    expect(permDropdown!.props.options.length).toBe(2);
+
+    // Render search list and simulate typing
+    const listContent = permDropdown!.props.onRenderList(permDropdown!.props, (p: any) => React.createElement('div', p));
+    const searchBoxElement = listContent.props.children[0].props.children;
+    expect(searchBoxElement.props.placeholder).toBe('Tìm mã, tên hoặc mô tả vai trò...');
+
+    // Trigger search for 'AGENT'
+    act(() => {
+      searchBoxElement.props.onChange(undefined, 'AGENT');
+    });
+
+    // Verify filtered options only contain TKT_AGENT
+    const updatedDropdown = renderer.root.findAllByType(Dropdown).find((d) =>
+      d.props.options.some((opt: any) => opt.key === 'TKT_AGENT')
+    );
+    expect(updatedDropdown!.props.options.length).toBe(1);
+    expect(updatedDropdown!.props.options[0].key).toBe('TKT_AGENT');
   });
 
   it.skip('uses the current Dropdown control for Support Team selection', () => {

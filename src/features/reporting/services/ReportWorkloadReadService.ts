@@ -8,15 +8,20 @@ import type { IReportDetailRepository } from "../repositories/interfaces/IReport
 import type { IReportWorkloadContext } from "./interfaces/IReportDetailReadService";
 import ReportSourceQualityPolicy from "../domain/policies/ReportSourceQualityPolicy";
 import { logReportSourceQuality } from "./ReportSourceQualityLogger";
+import type { ReportSourceDataBroker } from "./ReportSourceDataBroker";
 
 export class ReportWorkloadReadService {
   private readonly workloadPolicy = new ReportWorkloadPolicy();
   private readonly stateReconstructor = new ReportStateReconstructor();
+  private readonly sourceRepository: Pick<IReportRepository, "loadSourceData">;
 
   public constructor(
     private readonly dataRepository: Pick<IReportDetailRepository, "loadWorklogs">,
-    private readonly sourceRepository: Pick<IReportRepository, "loadSourceData">,
-  ) {}
+    sourceRepository: Pick<IReportRepository, "loadSourceData">,
+    sourceBroker?: Pick<ReportSourceDataBroker, "loadSourceData">,
+  ) {
+    this.sourceRepository = sourceBroker || sourceRepository;
+  }
 
   public async loadWorkload(request: IReportWorkloadContext): Promise<IReportRowsResult<IReportWorkloadRow>> {
     const budget = new ReportWorkBudget(undefined, request.signal);

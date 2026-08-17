@@ -111,6 +111,18 @@ const ESCALATION_SELECT = [
   REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt,
 ];
 
+const nowMs = (): number =>
+  typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+
+interface IReportDetailReadTrace {
+  readonly rows: readonly Record<string, unknown>[];
+  readonly pageCount: number;
+  readonly rawRowCount: number;
+  readonly top: number;
+}
+
 export class SharePointReportDetailRepository extends ListRepository implements IReportDetailRepository, IReportSlaRiskDetailRepository {
   private readonly queryBuilder = new ReportDetailQueryBuilder();
   private readonly mapper = new ReportDetailSharePointMapper();
@@ -119,34 +131,73 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>> {
-    const rows = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
+  public async loadTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportDrilldownRow[]>> {
+    const startedAt = nowMs();
+    const read = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
       select: TICKET_SELECT,
       expand: TICKET_EXPAND,
       filter: (pageIds) => this.queryBuilder.ticketIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_TICKET_FIELDS.id, ascending: true }],
-    }, signal);
-    return this.mapResult(ids, rows, (row) => this.mapper.mapDrilldown(row));
+    }, signal, diagnosticTag);
+    const result = this.mapResult(ids, read.rows, (row) => this.mapper.mapDrilldown(row));
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.tickets,
+        kind: "tickets",
+        pageCount: read.pageCount,
+        rawRowCount: read.rawRowCount,
+        mappedRowCount: result.value.length,
+        top: read.top,
+        durationMs: Math.round(nowMs() - startedAt),
+      });
+    }
+    return result;
   }
 
-  public async loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>> {
-    const rows = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
+  public async loadSlaRiskTicketRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportSlaRiskTicketRow[]>> {
+    const startedAt = nowMs();
+    const read = await this.readRowsByTicketIds(ids, budget, "tickets", REPORT_DETAIL_LISTS.tickets, {
       select: SLA_RISK_TICKET_SELECT,
       expand: TICKET_EXPAND,
       filter: (pageIds) => this.queryBuilder.ticketIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_TICKET_FIELDS.id, ascending: true }],
-    }, signal);
-    return this.mapResult(ids, rows, (row) => this.mapper.mapSlaRiskTicket(row));
+    }, signal, diagnosticTag);
+    const result = this.mapResult(ids, read.rows, (row) => this.mapper.mapSlaRiskTicket(row));
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.tickets,
+        kind: "tickets",
+        pageCount: read.pageCount,
+        rawRowCount: read.rawRowCount,
+        mappedRowCount: result.value.length,
+        top: read.top,
+        durationMs: Math.round(nowMs() - startedAt),
+      });
+    }
+    return result;
   }
 
-  public async loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>> {
-    const rows = await this.readRowsByTicketIds(ids, budget, "related", REPORT_DETAIL_LISTS.ticketSla, {
+  public async loadSlaRows(ids: readonly number[], budget: IReportWorkBudgetPort, signal?: AbortSignal, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportTicketSlaDetail[]>> {
+    const startedAt = nowMs();
+    const read = await this.readRowsByTicketIds(ids, budget, "related", REPORT_DETAIL_LISTS.ticketSla, {
       select: SLA_SELECT,
       expand: [REPORT_DETAIL_SLA_FIELDS.ticket],
       filter: (pageIds) => this.queryBuilder.ticketSlaIds(pageIds),
       orderBy: [{ field: REPORT_DETAIL_SLA_FIELDS.ticket, ascending: true }],
-    }, signal);
-    return this.mapResult(ids, rows, (row) => this.mapper.mapSlaDetail(row));
+    }, signal, diagnosticTag);
+    const result = this.mapResult(ids, read.rows, (row) => this.mapper.mapSlaDetail(row));
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.ticketSla,
+        kind: "related",
+        pageCount: read.pageCount,
+        rawRowCount: read.rawRowCount,
+        mappedRowCount: result.value.length,
+        top: read.top,
+        durationMs: Math.round(nowMs() - startedAt),
+      });
+    }
+    return result;
   }
 
   public async loadWorklogs(request: {
@@ -155,10 +206,13 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>> {
+  }, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<readonly IReportWorklogRecord[]>> {
+    const startedAt = nowMs();
     const rawRows: Record<string, unknown>[] = [];
+    let pageCount = 0;
+    let maxTop = 0;
     for (const idsPage of this.chunks(request.ticketIds)) {
-      const rows = await this.readAllPages(REPORT_DETAIL_LISTS.ticketActivities, {
+      const read = await this.readAllPages(REPORT_DETAIL_LISTS.ticketActivities, {
         select: WORKLOG_SELECT,
         expand: [REPORT_DETAIL_ACTIVITY_FIELDS.ticket],
         filter: this.queryBuilder.worklogs(
@@ -172,9 +226,23 @@ export class SharePointReportDetailRepository extends ListRepository implements 
         ],
         top: REPORT_DETAIL_PAGE_SIZE,
       }, request.budget, "related", request.signal);
-      rawRows.push(...rows);
+      rawRows.push(...read.rows);
+      pageCount += read.pageCount;
+      maxTop = Math.max(maxTop, read.top);
     }
-    return this.mapResult(request.ticketIds, rawRows, (row) => this.mapper.mapWorklog(row));
+    const result = this.mapResult(request.ticketIds, rawRows, (row) => this.mapper.mapWorklog(row));
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.ticketActivities,
+        kind: "related",
+        pageCount,
+        rawRowCount: rawRows.length,
+        mappedRowCount: result.value.length,
+        top: maxTop,
+        durationMs: Math.round(nowMs() - startedAt),
+      });
+    }
+    return result;
   }
 
   public async loadSlaTimelineSource(request: {
@@ -183,7 +251,7 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     readonly toExclusiveUtc: string;
     readonly budget: IReportWorkBudgetPort;
     readonly signal?: AbortSignal;
-  }): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>> {
+  }, diagnosticTag?: "rep.drilldown"): Promise<IReportDetailRepositoryResult<IReportSlaTimelineSourceData>> {
     if (request.ticketIds.length === 0) {
       return {
         value: { events: [], ticketSla: [], slaDefinitions: [], escalations: [] },
@@ -191,7 +259,8 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       };
     }
 
-    const ticketSlaRows = await this.readRowsByTicketIds(
+    const ticketSlaStartedAt = nowMs();
+    const ticketSlaRead = await this.readRowsByTicketIds(
       request.ticketIds,
       request.budget,
       "related",
@@ -209,16 +278,29 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       request.signal,
     );
     const quality = ReportSourceQualityPolicy.fromCandidateCount(new Set(request.ticketIds).size);
-    const ticketSla = this.mapRows(ticketSlaRows, (row) => this.mapper.mapTicketSlaReference(row), quality);
+    const ticketSla = this.mapRows(ticketSlaRead.rows, (row) => this.mapper.mapTicketSlaReference(row), quality);
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.ticketSla,
+        kind: "related",
+        pageCount: ticketSlaRead.pageCount,
+        rawRowCount: ticketSlaRead.rawRowCount,
+        mappedRowCount: ticketSla.length,
+        top: ticketSlaRead.top,
+        durationMs: Math.round(nowMs() - ticketSlaStartedAt),
+      });
+    }
     const definitionIds = Array.from(new Set(ticketSla.map((row) => row.slaDefinitionId)));
-    const definitionRows = await this.readRowsByIds(
+    const definitionStartedAt = nowMs();
+    const definitionRead = await this.readRowsByIds(
       definitionIds,
       request.budget,
       REPORT_DETAIL_LISTS.slaDefinitions,
       request.signal,
     );
 
-    const eventRows = await this.readRowsByTicketIds(
+    const eventStartedAt = nowMs();
+    const eventRead = await this.readRowsByTicketIds(
       request.ticketIds,
       request.budget,
       "related",
@@ -240,7 +322,8 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       request.signal,
     );
 
-    const escalationRows = await this.readRowsByTicketIds(
+    const escalationStartedAt = nowMs();
+    const escalationRead = await this.readRowsByTicketIds(
       request.ticketIds,
       request.budget,
       "related",
@@ -262,9 +345,42 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       request.signal,
     );
 
-    const slaDefinitions = this.mapDefinitionRows(definitionRows, ticketSla, quality);
-    const events = this.mapRows(eventRows, (row) => this.mapper.mapSlaTimelineEvent(row), quality);
-    const escalations = this.mapRows(escalationRows, (row) => this.mapper.mapEscalation(row), quality);
+    const slaDefinitions = this.mapDefinitionRows(definitionRead.rows, ticketSla, quality);
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.slaDefinitions,
+        kind: "related",
+        pageCount: definitionRead.pageCount,
+        rawRowCount: definitionRead.rawRowCount,
+        mappedRowCount: slaDefinitions.length,
+        top: definitionRead.top,
+        durationMs: Math.round(nowMs() - definitionStartedAt),
+      });
+    }
+    const events = this.mapRows(eventRead.rows, (row) => this.mapper.mapSlaTimelineEvent(row), quality);
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.ticketSlaEvents,
+        kind: "related",
+        pageCount: eventRead.pageCount,
+        rawRowCount: eventRead.rawRowCount,
+        mappedRowCount: events.length,
+        top: eventRead.top,
+        durationMs: Math.round(nowMs() - eventStartedAt),
+      });
+    }
+    const escalations = this.mapRows(escalationRead.rows, (row) => this.mapper.mapEscalation(row), quality);
+    if (diagnosticTag === "rep.drilldown") {
+      this.logDetailFetchTrace({
+        listTitle: REPORT_DETAIL_LISTS.notificationLogs,
+        kind: "related",
+        pageCount: escalationRead.pageCount,
+        rawRowCount: escalationRead.rawRowCount,
+        mappedRowCount: escalations.length,
+        top: escalationRead.top,
+        durationMs: Math.round(nowMs() - escalationStartedAt),
+      });
+    }
     const includedTicketSla = ticketSla.filter((row) => !quality.isQuarantined(row.ticketId));
     const includedDefinitionIds = new Set(includedTicketSla.map((row) => row.slaDefinitionId));
     return {
@@ -361,19 +477,53 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       readonly top?: number;
     },
     signal?: AbortSignal,
-  ): Promise<readonly Record<string, unknown>[]> {
+    diagnosticTag?: "rep.drilldown",
+  ): Promise<IReportDetailReadTrace> {
     const results: Record<string, unknown>[] = [];
-    for (const idsPage of this.chunks(ids)) {
-      const rows = await this.readAllPages(listTitle, {
+    let pageCount = 0;
+    let maxTop = 0;
+    const chunkList = this.chunks(ids);
+
+    if (diagnosticTag === "rep.drilldown" || chunkList.length > 1) {
+      // eslint-disable-next-line no-console
+      console.info("[TSS_REP_DETAIL_CHUNKS_START]", JSON.stringify({
+        timestamp: new Date().toISOString(),
+        listTitle,
+        kind,
+        totalTicketIds: ids.length,
+        totalChunks: chunkList.length,
+        chunkSize: 20,
+      }, null, 2));
+    }
+
+    for (let index = 0; index < chunkList.length; index++) {
+      const idsPage = chunkList[index];
+      const chunkStartedAt = nowMs();
+      const read = await this.readAllPages(listTitle, {
           select: query.select,
           expand: query.expand,
           filter: query.filter(idsPage),
           orderBy: query.orderBy,
           top: query.top ?? idsPage.length,
         }, budget, kind, signal);
-      results.push(...rows);
+      results.push(...read.rows);
+      pageCount += read.pageCount;
+      maxTop = Math.max(maxTop, read.top);
+
+      if (diagnosticTag === "rep.drilldown" || chunkList.length > 1) {
+        // eslint-disable-next-line no-console
+        console.info(`[TSS_REP_DETAIL_CHUNK_${index + 1}_OF_${chunkList.length}]`, JSON.stringify({
+          timestamp: new Date().toISOString(),
+          listTitle,
+          chunkIndex: index + 1,
+          totalChunks: chunkList.length,
+          chunkIdsCount: idsPage.length,
+          returnedRowCount: read.rows.length,
+          chunkDurationMs: Math.round(nowMs() - chunkStartedAt),
+        }, null, 2));
+      }
     }
-    return results;
+    return { rows: results, pageCount, rawRowCount: results.length, top: maxTop };
   }
 
   private async readRowsByIds(
@@ -381,19 +531,23 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     budget: IReportWorkBudgetPort,
     listTitle: string,
     signal?: AbortSignal,
-  ): Promise<readonly Record<string, unknown>[]> {
+  ): Promise<IReportDetailReadTrace> {
     const results: Record<string, unknown>[] = [];
+    let pageCount = 0;
+    let maxTop = 0;
     for (const idsPage of this.chunks(ids)) {
-      const rows = await this.readAllPages(listTitle, {
+      const read = await this.readAllPages(listTitle, {
         select: SLA_DEFINITION_SELECT,
         expand: [REPORT_DETAIL_SLA_DEFINITION_FIELDS.severity],
         filter: this.queryBuilder.slaDefinitionIds(idsPage),
         orderBy: [{ field: REPORT_DETAIL_SLA_DEFINITION_FIELDS.id, ascending: true }],
         top: idsPage.length,
       }, budget, "related", signal);
-      results.push(...rows);
+      results.push(...read.rows);
+      pageCount += read.pageCount;
+      maxTop = Math.max(maxTop, read.top);
     }
-    return results;
+    return { rows: results, pageCount, rawRowCount: results.length, top: maxTop };
   }
 
   private async readAllPages(
@@ -402,13 +556,15 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     budget: IReportWorkBudgetPort,
     kind: "tickets" | "related",
     signal?: AbortSignal,
-  ): Promise<readonly Record<string, unknown>[]> {
+  ): Promise<IReportDetailReadTrace> {
     const rows: Record<string, unknown>[] = [];
     const visitedNextLinks = new Set<string>();
     let nextLink: string | undefined;
+    let pageCount = 0;
     do {
       const page = await this.readPage(listTitle, nextLink, options, budget, kind, signal);
       rows.push(...page.items);
+      pageCount += 1;
       if (page.nextLink) {
         if (visitedNextLinks.has(page.nextLink)) {
           throw new Error("REPORT_DETAIL_CONTINUATION_REPEATED");
@@ -417,7 +573,12 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       }
       nextLink = page.nextLink;
     } while (nextLink);
-    return rows;
+    return {
+      rows,
+      pageCount,
+      rawRowCount: rows.length,
+      top: options.top,
+    };
   }
 
   private async readPage(
@@ -457,6 +618,22 @@ export class SharePointReportDetailRepository extends ListRepository implements 
       result.push(normalized.slice(index, index + MAX_IDS_PER_QUERY));
     }
     return result;
+  }
+
+  private logDetailFetchTrace(payload: {
+    readonly listTitle: string;
+    readonly kind: "tickets" | "related";
+    readonly pageCount: number;
+    readonly rawRowCount: number;
+    readonly mappedRowCount: number;
+    readonly top: number;
+    readonly durationMs: number;
+  }): void {
+    // eslint-disable-next-line no-console
+    console.info("[TSS_REP_DETAIL_FETCH_TRACE]", JSON.stringify({
+      timestamp: new Date().toISOString(),
+      ...payload,
+    }, null, 2));
   }
 
 }

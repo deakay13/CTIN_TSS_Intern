@@ -13,9 +13,25 @@ export const ReportDataQualityNotice: React.FC<IReportDataQualityNoticeProps> = 
   compact = false,
 }) => {
   if (!dataQuality || dataQuality.status !== "partial") return null;
+
+  if (dataQuality.severity === "significant") {
+    return (
+      <MessageBar
+        data-report-quality="partial"
+        data-quality-severity="significant"
+        isMultiline={!compact}
+        messageBarType={MessageBarType.warning}
+        role="status"
+      >
+        Cảnh báo chất lượng dữ liệu: Đã loại trừ {dataQuality.excludedTicketCount} phiếu không hợp lệ ({dataQuality.excludedRatioPercent}%). Số liệu đang được tổng hợp trên {dataQuality.validTicketCount} phiếu hợp lệ còn lại. Vui lòng kiểm tra lại dữ liệu nguồn trên danh sách phiếu.
+      </MessageBar>
+    );
+  }
+
   return (
     <MessageBar
       data-report-quality="partial"
+      data-quality-severity="moderate"
       isMultiline={!compact}
       messageBarType={MessageBarType.warning}
       role="status"

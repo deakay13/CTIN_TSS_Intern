@@ -111,7 +111,7 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   layoutMode,
   canPrevious = false,
   currentPage = 1,
-  pageSize = 10,
+  pageSize = layoutMode === "mobile" ? 5 : 10,
   totalItems,
   onPageSizeChange,
   onOpenTicket,
