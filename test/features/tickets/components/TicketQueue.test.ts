@@ -201,6 +201,8 @@ describe("TicketQueue", () => {
       onActionTicket: jest.fn(),
     }));
     const assignedKeys = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.map((item: { key: string }) => item.key);
+    expect(assigned.root.findByProps({ "data-component": "icon-button" }).props.iconProps.iconName).toBe("MoreVertical");
+    expect(assigned.root.findByProps({ "data-component": "icon-button" }).props.className).toBe("overflowActionButton");
     const assignedStatusItem = assigned.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
     expect(assignedKeys).toContain("status");
     expect(assignedStatusItem.text).toBe("Bắt đầu xử lý");

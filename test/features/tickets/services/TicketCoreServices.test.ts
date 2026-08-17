@@ -1,0 +1,256 @@
+import { BusinessHoursSlaCalendar, SlaClockService, type ISlaCalendar, TicketNumberService, type ITicketNumberRepository } from "@features/tickets";
+import { TicketAssignmentCoordinator } from "@features/tickets/services/TicketAssignmentCoordinator";
+import { TicketPostCommitEffects } from "@features/tickets/services/TicketPostCommitEffects";
+import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";
+import type { ISupportCatalogManagement } from "@features/supportCatalog";
+
+class FakeTicketNumberRepository implements ITicketNumberRepository {
+  public constructor(private readonly occupied: readonly string[]) {}
+  public async exists(ticketNumber: string): Promise<boolean> {
+    return this.occupied.indexOf(ticketNumber) >= 0;
+  }
+}
+
+describe("Tickets - Core Services Suite", () => {
+  describe("BusinessHoursSlaCalendar", () => {
+    it("carries SLA time across non-working hours and configured holidays", () => {
+      const calendar = new BusinessHoursSlaCalendar({
+        workingWeekdays: [1, 2, 3, 4, 5],
+        workdayStartsAtMinute: 8 * 60,
+        workdayEndsAtMinute: 17 * 60,
+        holidays: ["2026-07-21"],
+      });
+
+      const deadline = calendar.addWorkingMinutes(new Date(2026, 6, 20, 16, 30), 120);
+      expect(deadline).toEqual(new Date(2026, 6, 22, 9, 30));
+    });
+
+    it("counts only configured working minutes between two timestamps", () => {
+      const calendar = new BusinessHoursSlaCalendar({
+        workingWeekdays: [1, 2, 3, 4, 5],
+        workdayStartsAtMinute: 8 * 60,
+        workdayEndsAtMinute: 17 * 60,
+        holidays: ["2026-07-21"],
+      });
+
+      expect(
+        calendar.getWorkingMinutesBetween(
+          new Date(2026, 6, 20, 16, 30),
+          new Date(2026, 6, 22, 9, 30),
+        ),
+      ).toBe(120);
+    });
+  });
+
+  describe("SlaClockService", () => {
+    const openedAt = new Date("2026-07-22T00:00:00.000Z");
+
+    it("calculates an always-on deadline from the policy target", () => {
+      const service = new SlaClockService();
+      const deadline = service.calculateDeadline({
+        openedAt,
+        targetMinutes: 90,
+        calendar: { kind: "AlwaysOn" },
+      });
+      expect(deadline.toISOString()).toBe("2026-07-22T01:30:00.000Z");
+    });
+
+    it("delegates a business-hours deadline to the selected calendar", () => {
+      const calendar: ISlaCalendar = {
+        kind: "BusinessHours",
+        addWorkingMinutes: jest.fn().mockReturnValue(new Date("2026-07-23T01:00:00.000Z")),
+      };
+      const service = new SlaClockService();
+      const deadline = service.calculateDeadline({
+        openedAt,
+        targetMinutes: 60,
+        calendar,
+      });
+      expect(calendar.addWorkingMinutes).toHaveBeenCalledWith(openedAt, 60);
+      expect(deadline.toISOString()).toBe("2026-07-23T01:00:00.000Z");
+    });
+
+    it("excludes a paused interval from elapsed time", () => {
+      const service = new SlaClockService();
+      const paused = service.pause({ startedAt: openedAt, pausedMinutes: 0 }, new Date("2026-07-22T00:20:00.000Z"));
+      const resumed = service.resume(paused, new Date("2026-07-22T00:50:00.000Z"));
+      expect(service.getElapsedMinutes(resumed, new Date("2026-07-22T01:20:00.000Z"))).toBe(50);
+    });
+
+    it("reports on-track, risk, and breach at configured thresholds", () => {
+      const service = new SlaClockService();
+      expect(service.getState({ elapsedMinutes: 49, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("OnTrack");
+      expect(service.getState({ elapsedMinutes: 50, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("AtRisk");
+      expect(service.getState({ elapsedMinutes: 80, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("AtRisk");
+      expect(service.getState({ elapsedMinutes: 100, targetMinutes: 100, warningPercent: 30, riskPercent: 50 })).toBe("Breached");
+    });
+  });
+
+  describe("TicketNumberService", () => {
+    it("formats a number from an explicit prefix, date, and sequence", async () => {
+      const service = new TicketNumberService(new FakeTicketNumberRepository([]));
+      await expect(
+        service.allocate({
+          prefix: "TSS",
+          occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+          initialSequence: 7,
+        }),
+      ).resolves.toBe("TSS-202607-0007");
+    });
+
+    it("retries the next sequence when a generated number already exists", async () => {
+      const service = new TicketNumberService(new FakeTicketNumberRepository(["TSS-202607-0007"]));
+      await expect(
+        service.allocate({
+          prefix: "TSS",
+          occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+          initialSequence: 7,
+        }),
+      ).resolves.toBe("TSS-202607-0008");
+    });
+  });
+
+  describe("TicketAssignmentCoordinator", () => {
+    const actor = { userId: "lead", email: "lead@ctin.vn", roles: [] as string[] };
+    const command = { ticketId: 1, teamId: 3, assigneeId: "engineer@ctin.vn", collaboratorIds: ["collaborator@ctin.vn"], actor, occurredAt: new Date("2026-08-16T00:00:00.000Z"), correlationId: "assign-1", expectedVersion: "2" };
+    const ticket = { id: 1, ticketCode: "TSS-1", version: "2", status: "Triage" } as any;
+
+    it("writes the pending assignment ledger before reconciling participants", async () => {
+      const appendActivity = jest.fn().mockResolvedValue({ id: 81, version: "1", persistenceState: "Pending" });
+      const update = jest.fn().mockResolvedValue({ ...ticket, status: "Assigned", version: "3" });
+      const synchronizeAssignmentParticipants = jest.fn().mockResolvedValue(undefined);
+      const updateActivityPersistenceState = jest.fn().mockResolvedValue(undefined);
+      const store = { getById: jest.fn().mockResolvedValue(ticket), update, appendActivity, synchronizeAssignmentParticipants, updateActivityPersistenceState };
+      const effects = new TicketPostCommitEffects({ signalMilestone: jest.fn() } as any, { notify: jest.fn().mockResolvedValue(undefined) } as any, jest.fn());
+      const coordinator = new TicketAssignmentCoordinator(store as any, { canPerform: jest.fn().mockResolvedValue(true) } as any, { validate: jest.fn().mockResolvedValue({ allowed: true }) }, effects, appendActivity, () => "3");
+
+      await expect(coordinator.assign(command)).resolves.toMatchObject({ ok: true, value: { status: "Assigned" } });
+      expect(appendActivity).toHaveBeenCalledWith(1, "Assign", command, ticket, expect.any(String), undefined, undefined, undefined, "assignment:1:assign-1", "Pending");
+      expect(synchronizeAssignmentParticipants).toHaveBeenCalledWith(1, "engineer@ctin.vn", ["collaborator@ctin.vn"]);
+      expect(updateActivityPersistenceState).toHaveBeenCalledWith(81, "Completed", "1");
+    });
+
+    it("does not reconcile participants when the Ticket update conflicts", async () => {
+      const appendActivity = jest.fn().mockResolvedValue({ id: 81, version: "1", persistenceState: "Pending" });
+      const synchronizeAssignmentParticipants = jest.fn();
+      const store = { getById: jest.fn().mockResolvedValue(ticket), update: jest.fn().mockRejectedValue(new Error("ConcurrencyConflict")), appendActivity, synchronizeAssignmentParticipants, updateActivityPersistenceState: jest.fn().mockResolvedValue(undefined) };
+      const effects = new TicketPostCommitEffects({ signalMilestone: jest.fn() } as any, { notify: jest.fn() } as any, jest.fn());
+      const coordinator = new TicketAssignmentCoordinator(store as any, { canPerform: jest.fn().mockResolvedValue(true) } as any, { validate: jest.fn().mockResolvedValue({ allowed: true }) }, effects, appendActivity, () => "3");
+
+      await expect(coordinator.assign(command)).resolves.toMatchObject({ ok: false, code: "ConcurrencyConflict" });
+      expect(synchronizeAssignmentParticipants).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("TicketPostCommitEffects", () => {
+    const ticket = { id: 17, ticketCode: "TSS-17" } as any;
+    const command = {
+      ticketId: 17,
+      actor: { userId: "lead", email: "lead@ctin.vn", roles: [] as string[] },
+      occurredAt: new Date("2026-08-16T00:00:00.000Z"),
+      correlationId: "post-commit-17",
+    };
+
+    it("keeps the committed Ticket successful and reports warnings for failed side effects", async () => {
+      const effects = new TicketPostCommitEffects(
+        { signalMilestone: jest.fn().mockRejectedValue(new Error("sla")) } as any,
+        { notify: jest.fn().mockRejectedValue(new Error("notification")) } as any,
+        jest.fn().mockRejectedValue(new Error("activity")),
+      );
+
+      await expect(effects.completeTransition(command, ticket, ticket, "Resolve", "Resolved", undefined, "Resolved"))
+        .resolves.toMatchObject({ ok: true, code: "CompletedWithWarnings", value: ticket });
+    });
+
+    it("uses the notification mapping without changing a successful command result", async () => {
+      const notify = jest.fn().mockResolvedValue(undefined);
+      const effects = new TicketPostCommitEffects(
+        { signalMilestone: jest.fn().mockResolvedValue(undefined) } as any,
+        { notify } as any,
+        jest.fn().mockResolvedValue(undefined),
+      );
+
+      await expect(effects.completeTransition(command, ticket, ticket, "Resolve", "Resolved", undefined, "Resolved"))
+        .resolves.toEqual({ ok: true, value: ticket });
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ ticketId: 17, type: "Resolved", actorId: "lead" }));
+    });
+  });
+
+  describe("TicketCatalogValidationService", () => {
+    const project = {
+      id: 10,
+      code: "HTKT-N-01",
+      customerName: "North customer",
+      owningRegion: "North" as const,
+      customerServiceStartAt: new Date("2026-01-01T00:00:00.000Z"),
+      customerServiceEndAt: new Date("2027-01-01T00:00:00.000Z"),
+      isActive: true,
+    };
+
+    const createCatalog = (): jest.Mocked<ISupportCatalogManagement> => ({
+      listProjects: jest.fn().mockResolvedValue([project]),
+      saveProject: jest.fn(),
+      listAssets: jest.fn().mockResolvedValue([{
+        id: 20,
+        assetCode: "AST-20",
+        assetName: "Device 20",
+        assetType: "Router",
+        vendorName: "Cisco",
+        partNumber: "PN-20",
+        serialNumber: "SN-20",
+        supportProjectId: project.id,
+        status: "Operating",
+      }]),
+      saveAsset: jest.fn(),
+      listCategories: jest.fn().mockResolvedValue([{ id: 30, code: "NETWORK", name: "Network", isActive: true }]),
+      saveCategory: jest.fn(),
+    });
+
+    it("returns the active support project used to create a ticket", async () => {
+      const service = new TicketCatalogValidationService(createCatalog());
+      await expect(service.getActiveProject(project.id)).resolves.toEqual(project);
+    });
+
+    it("rejects a project outside its customer-service window", async () => {
+      const catalog = createCatalog();
+      catalog.listProjects.mockResolvedValue([{ ...project, customerServiceEndAt: new Date("2026-06-30T00:00:00.000Z") }]);
+      const service = new TicketCatalogValidationService(catalog);
+      await expect(service.getActiveProject(project.id, new Date("2026-07-22T00:00:00.000Z")))
+        .rejects.toThrow("Support project service is not active at the ticket time.");
+    });
+
+    it("rejects a triage asset that belongs to another support project", async () => {
+      const catalog = createCatalog();
+      catalog.listProjects.mockResolvedValue([project, { ...project, id: project.id + 1, code: "HTKT-N-02" }]);
+      const service = new TicketCatalogValidationService(catalog);
+      await expect(service.validateTriageContext({ supportProjectId: project.id + 1, assetId: 20, categoryId: 30 }))
+        .rejects.toThrow("Selected asset does not belong to the support project.");
+    });
+
+    it("rejects an inactive category during triage", async () => {
+      const catalog = createCatalog();
+      catalog.listCategories.mockResolvedValue([{ id: 30, code: "NETWORK", name: "Network", isActive: false }]);
+      const service = new TicketCatalogValidationService(catalog);
+      await expect(service.validateTriageContext({ supportProjectId: project.id, categoryId: 30 }))
+        .rejects.toThrow("Selected support category is unavailable.");
+    });
+
+    it("rejects a retired asset during triage", async () => {
+      const catalog = createCatalog();
+      catalog.listAssets.mockResolvedValue([{
+        id: 20,
+        assetCode: "AST-20",
+        assetName: "Device 20",
+        assetType: "Router",
+        vendorName: "Cisco",
+        partNumber: "PN-20",
+        serialNumber: "SN-20",
+        supportProjectId: project.id,
+        status: "Retired",
+      }]);
+      const service = new TicketCatalogValidationService(catalog);
+      await expect(service.validateTriageContext({ supportProjectId: project.id, categoryId: 30, assetId: 20 }))
+        .rejects.toThrow("Selected asset is unavailable.");
+    });
+  });
+});

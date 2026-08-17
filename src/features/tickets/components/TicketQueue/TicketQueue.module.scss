@@ -30,7 +30,50 @@
 .ticketLink:hover { color: #106ebe; }
 .ticketLink:focus-visible, .ticketCard:focus-visible { outline: 2px solid #0078d4; outline-offset: 2px; }
 
-.summary { color: #242424; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.overflowActionButton {
+  align-items: center;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #64748b;
+  display: flex;
+  height: 30px;
+  justify-content: center;
+  margin: 0 auto;
+  transition: all 0.15s ease-in-out;
+  width: 30px;
+
+  :global(.ms-Button-icon) { font-size: 16px; }
+  :global(.ms-Button-menuIcon) { display: none; }
+
+  &:hover {
+    background-color: #f1f5f9;
+    border-color: #e2e8f0;
+    color: #0f172a;
+  }
+
+  &:focus-visible {
+    border-color: #0078d4;
+    outline: 2px solid #0078d4;
+    outline-offset: 2px;
+  }
+
+  &:active,
+  &:global(.is-expanded) {
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+}
+
+.summary, .scopeText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.summary { color: #242424; font-weight: 600; line-height: 1.45; }
+.scopeText { color: #334155; }
 .assignee { color: #334155; }
 .assigneeEmpty { color: #616161; font-style: italic; }
 
@@ -93,4 +136,5 @@
 @media (max-width: 768px) {
   .queue { min-height: clamp(420px, calc(100vh - 360px), 680px); }
   .cardMeta { align-items: flex-start; flex-direction: column; }
+  .summary, .scopeText { white-space: normal; }
 }

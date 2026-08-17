@@ -159,32 +159,31 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
       {
         id: "summary",
         title: "Tiêu đề yêu cầu hỗ trợ",
-        width: "320px",
-        wrapText: true,
+        width: "360px",
         sortAccessor: (ticket) => ticket.summary,
         render: (ticket) => (
-          <span className={styles.summary} data-ticket-summary={ticket.ticketNumber}>
+          <span className={styles.summary} data-ticket-summary={ticket.ticketNumber} title={ticket.summary}>
             {ticket.summary}
           </span>
         ),
       },
       {
-        id: "scope",
-        title: "Khách hàng / Dự án",
-        width: "180px",
-        sortAccessor: (ticket) => ticket.customerSnapshot?.name || ticket.projectSnapshot?.name || "",
-        render: (ticket) => {
-          const customerName = ticket.customerSnapshot?.name || (ticket.customerId ? `KH #${ticket.customerId}` : "");
-          const projectName = ticket.projectSnapshot?.name || (ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "");
-          if (!customerName && !projectName) return <span className={styles.assigneeEmpty}>Chưa xác định</span>;
-          return (
-            <span className={styles.assignee}>
-              {customerName ? <strong>{customerName}</strong> : null}
-              {customerName && projectName ? " · " : ""}
-              {projectName}
-            </span>
-          );
-        },
+        id: "customer",
+        title: "Khách hàng",
+        width: "165px",
+        sortAccessor: (ticket) => ticket.customerSnapshot?.name || "",
+        render: (ticket) => <span className={styles.scopeText} title={ticket.customerSnapshot?.name}>
+          {ticket.customerSnapshot?.name || (ticket.customerId ? `KH #${ticket.customerId}` : "Chưa xác định")}
+        </span>,
+      },
+      {
+        id: "project",
+        title: "Dự án",
+        width: "165px",
+        sortAccessor: (ticket) => ticket.projectSnapshot?.name || "",
+        render: (ticket) => <span className={styles.scopeText} title={ticket.projectSnapshot?.name}>
+          {ticket.projectSnapshot?.name || (ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "Chưa xác định")}
+        </span>,
       },
       {
         id: "assignee",
@@ -233,8 +232,9 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         render: (ticket) => (
           <IconButton
             ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
+            className={styles.overflowActionButton}
             disabled={executingTicketId === ticket.id}
-            iconProps={{ iconName: "Edit" }}
+            iconProps={{ iconName: "MoreVertical" }}
             menuProps={{
               directionalHint: DirectionalHint.bottomRightEdge,
               items: [

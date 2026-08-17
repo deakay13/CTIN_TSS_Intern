@@ -1,0 +1,470 @@
+import * as React from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+
+jest.mock("@core/ui/buttons", () => {
+  const ReactRenderer = require("react");
+  return { ActionButton: (props: any) => ReactRenderer.createElement("button", props, props.label) };
+});
+
+jest.mock("@core/ui/fields", () => {
+  const ReactRenderer = require("react");
+  return {
+    ConfirmDialog: (props: any) => props.open ? ReactRenderer.createElement("confirm-dialog", { ...props, "data-component": "confirm-dialog" }) : null,
+  };
+});
+
+jest.mock("@features/tickets/components/TicketActionPanel/TicketDynamicFormField", () => {
+  const ReactRenderer = require("react");
+  return {
+    TicketDynamicFormField: (props: any) => ReactRenderer.createElement("dynamic-field", {
+      ...props,
+      "data-component": "dynamic-field",
+    }),
+  };
+});
+
+import { TicketCloseForm } from "@features/tickets/components/TicketActionPanel/TicketCloseForm";
+import { TicketResolveForm } from "@features/tickets/components/TicketActionPanel/TicketResolveForm";
+import { TicketTimeline } from "@features/tickets/components/TicketTimeline/TicketTimeline";
+import { TicketReasonActionForm } from "@features/tickets/components/TicketActionPanel/TicketReasonActionForm";
+import type { ITicket } from "@features/tickets/models/ITicket";
+import type { ITicketWorkflowFormGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+
+describe("Tickets - Action Forms Suite", () => {
+  describe("TicketCloseForm", () => {
+    const ticket: ITicket = {
+      id: 22,
+      ticketNumber: "TSS-REP-QA-TKT-22",
+      source: "Portal",
+      status: "Resolved",
+      summary: "QA Ticket 22",
+      requesterEmail: "qa.user22@ctin.vn",
+      version: '"8"',
+    };
+
+    it("passes the current SharePoint ETag when closing", async () => {
+      const onCloseTicket = jest.fn().mockResolvedValue(undefined);
+      const renderer = create(React.createElement(TicketCloseForm, {
+        ticket,
+        onBack: jest.fn(),
+        onCloseTicket,
+        onSuccess: jest.fn(),
+        onError: jest.fn(),
+      }));
+
+      await act(async () => {
+        renderer.root.findByType("input").props.onChange({ target: { value: "Đã xác nhận nghiệm thu" } });
+      });
+      await act(async () => {
+        renderer.root.findAllByType("button").find((button) => button.props.iconName === "Lock")?.props.onClick();
+      });
+      await act(async () => {
+        await renderer.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+      });
+
+      expect(onCloseTicket).toHaveBeenCalledWith(22, "Đã xác nhận nghiệm thu", '"8"');
+      renderer.unmount();
+    });
+  });
+
+  describe("TicketResolveForm", () => {
+    const ticket: ITicket = {
+      id: 783,
+      ticketNumber: "TSS-REP-QA-TKT-19",
+      source: "Portal",
+      status: "InProgress",
+      region: "North",
+      summary: "QA Ticket 19",
+      requesterEmail: "qa.user19@ctin.vn",
+      version: '"5"',
+    };
+
+    it("passes the current SharePoint ETag when resolving", async () => {
+      const onResolve = jest.fn().mockResolvedValue(undefined);
+      const closureFormGateway = {
+        resolveForAction: jest.fn().mockResolvedValue({
+          templateCode: "RESOLVE-DEFAULT",
+          version: 1,
+          name: "Biểu mẫu hoàn tất",
+          action: "Resolve" as const,
+          fields: [],
+        }),
+        validateAndStore: jest.fn().mockResolvedValue({
+          response: {
+            responseId: 91,
+            ticketId: ticket.id,
+            templateCode: "RESOLVE-DEFAULT",
+            version: 1,
+            templateCodeVersion: "RESOLVE-DEFAULT::1",
+            responseSummary: "",
+          },
+          findings: [],
+        }),
+        validate: jest.fn().mockResolvedValue({ valid: true }),
+      };
+      let renderer: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(React.createElement(TicketResolveForm, {
+          ticket,
+          onBack: jest.fn(),
+          onResolve,
+          closureFormGateway,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+
+      const inputs = renderer!.root.findAllByType("textarea");
+      await act(async () => {
+        inputs[0].props.onChange({ target: { value: "Lỗi cấu hình" } });
+      });
+      await act(async () => {
+        inputs[1].props.onChange({ target: { value: "Khởi động lại" } });
+      });
+      await act(async () => {
+        inputs[2].props.onChange({ target: { value: "Đã khắc phục" } });
+      });
+
+      const submit = renderer!.root.findAllByType("button").find((button) => button.props.iconName === "CheckMark");
+      await act(async () => {
+        await submit?.props.onClick();
+      });
+
+      expect(closureFormGateway.validateAndStore).toHaveBeenCalledWith({
+        ticketId: 783,
+        action: "Resolve",
+        customerKey: undefined,
+        projectKey: undefined,
+        ticketTypeKey: undefined,
+        severityCode: undefined,
+        statusKey: "InProgress",
+        templateCode: "RESOLVE-DEFAULT",
+        version: 1,
+        answers: {},
+      });
+      expect(onResolve).toHaveBeenCalledWith(783, {
+        rootCause: "Lỗi cấu hình",
+        workaround: "Khởi động lại",
+        resolution: "Đã khắc phục",
+      }, '"5"', 91);
+      renderer!.unmount();
+    });
+  });
+
+  describe("TicketTimeline", () => {
+    it("labels the initial SharePoint status activity as initialized", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          actor: { email: "creator@ctin.vn", displayName: "Người tạo" },
+          occurredAt: new Date("2026-08-11T07:00:00.000Z"),
+          changes: { content: "Created by creator@ctin.vn" },
+        }],
+      }));
+
+      const output = JSON.stringify(renderer.toJSON());
+      expect(output).toContain("Đã khởi tạo");
+      expect(output).toContain("Đã tạo bởi creator@ctin.vn");
+      expect(output).not.toContain("Đã đổi trạng thái");
+      renderer.unmount();
+    });
+
+    it("renders Vietnamese activity labels and readable details", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          changes: { content: "Status by engineer@ctin.vn", durationMinutes: 30 },
+        }],
+      }));
+
+      const output = JSON.stringify(renderer.toJSON());
+      expect(output).toContain("LỊCH SỬ HOẠT ĐỘNG");
+      expect(output).toContain("Đã đổi trạng thái");
+      expect(output).toContain("Nội dung: Đã đổi trạng thái bởi engineer@ctin.vn");
+      expect(output).toContain("Thời lượng (phút): 30");
+      renderer.unmount();
+    });
+
+    it("renders fields and answers from the linked immutable snapshot", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [],
+        formResponseId: 700,
+        formResponse: {
+          responseId: 700,
+          ticketId: 71,
+          templateCode: "CLOSE-DEFAULT",
+          version: 1,
+          templateCodeVersion: "CLOSE-DEFAULT_1",
+          responseSummary: "Bằng chứng: Snapshot cũ",
+          fields: [{ fieldCode: "Evidence", label: "Bằng chứng", type: "MultipleLines", required: true }],
+          answers: { Evidence: "Snapshot cũ" },
+        },
+      }));
+
+      const output = JSON.stringify(renderer.toJSON());
+      expect(output).toContain("CLOSE-DEFAULT");
+      expect(output).toContain("bản phát hành");
+      expect(output).toContain("Bằng chứng");
+      expect(output).toContain("Snapshot cũ");
+      renderer.unmount();
+    });
+
+    it("only exposes Worklog correction when the capability is granted", () => {
+      const event = {
+        ticketId: 71,
+        id: 17,
+        type: "StatusChanged" as const,
+        activityType: "Worklog",
+        actor: { email: "engineer@ctin.vn", displayName: "Engineer" },
+        occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+        changes: { content: "Collected logs", durationMinutes: 30 },
+      };
+      const denied = create(React.createElement(TicketTimeline, { events: [event], canCorrectWorklog: false, onCorrectWorklog: jest.fn() }));
+      expect(JSON.stringify(denied.toJSON())).not.toContain("Correction");
+      denied.unmount();
+
+      const allowed = create(React.createElement(TicketTimeline, { events: [event], canCorrectWorklog: true, onCorrectWorklog: jest.fn() }));
+      expect(JSON.stringify(allowed.toJSON())).toContain("Correction");
+      allowed.unmount();
+    });
+  });
+
+  describe("TicketReasonActionForm", () => {
+    const actionTicket: ITicket = {
+      id: 42,
+      ticketNumber: "TSS-42",
+      source: "Portal",
+      status: "Resolved",
+      summary: "Workflow form",
+      requesterEmail: "requester@ctin.vn",
+      severityCode: "SVRT-03",
+      version: '"9"',
+    };
+
+    it.each(["Close", "Approve", "Escalate"] as const)(
+      "resolves, stores and forwards the %s response",
+      async (action) => {
+        const gateway: ITicketWorkflowFormGateway = {
+          resolveForAction: jest.fn().mockResolvedValue({
+            templateCode: `${action.toUpperCase()}-DEFAULT`,
+            version: 1,
+            name: `${action} form`,
+            action,
+            fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+          }),
+          validateAndStore: jest.fn().mockResolvedValue({
+            response: {
+              responseId: 700,
+              ticketId: 42,
+              templateCode: `${action.toUpperCase()}-DEFAULT`,
+              version: 1,
+              templateCodeVersion: `${action.toUpperCase()}-DEFAULT::1`,
+              responseSummary: "Evidence: supplied",
+            },
+            findings: [],
+          }),
+          validate: jest.fn(),
+        };
+        const onSubmit = jest.fn().mockResolvedValue(undefined);
+        let renderer: ReturnType<typeof create>;
+        await act(async () => {
+          renderer = create(React.createElement(TicketReasonActionForm, {
+            ticket: actionTicket,
+            title: action,
+            submitLabel: action,
+            placeholder: action,
+            dynamicFormAction: action,
+            closureFormGateway: gateway,
+            onBack: jest.fn(),
+            onSubmit,
+            onSuccess: jest.fn(),
+            onError: jest.fn(),
+          }));
+        });
+        await act(async () => {
+          renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.onChange("supplied");
+          renderer!.root.findByType("input").props.onChange({ target: { value: "Confirmed" } });
+        });
+        await act(async () => {
+          renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+        });
+        await act(async () => {
+          await renderer!.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+        });
+
+        expect(gateway.resolveForAction).toHaveBeenCalledWith(expect.objectContaining({
+          ticketId: 42,
+          action,
+          severityCode: "SVRT-03",
+        }));
+        expect(gateway.validateAndStore).toHaveBeenCalledWith(expect.objectContaining({
+          ticketId: 42,
+          answers: { Evidence: "supplied" },
+        }));
+        expect(onSubmit).toHaveBeenCalledWith(42, "Confirmed", '"9"', 700, undefined);
+        renderer!.unmount();
+      },
+    );
+
+    it("keeps the transition fail-closed and exposes a validation summary", async () => {
+      const gateway: ITicketWorkflowFormGateway = {
+        resolveForAction: jest.fn().mockResolvedValue({
+          templateCode: "CLOSE-DEFAULT",
+          version: 1,
+          name: "Close form",
+          action: "Close",
+          fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+        }),
+        validateAndStore: jest.fn().mockResolvedValue({
+          findings: [{ fieldCode: "Evidence", code: "REQUIRED", message: "Evidence is required." }],
+        }),
+        validate: jest.fn(),
+      };
+      const onSubmit = jest.fn();
+      let renderer: ReturnType<typeof create>;
+      await act(async () => {
+        renderer = create(React.createElement(TicketReasonActionForm, {
+          ticket: actionTicket,
+          title: "Close",
+          submitLabel: "Close",
+          placeholder: "Close",
+          dynamicFormAction: "Close",
+          closureFormGateway: gateway,
+          onBack: jest.fn(),
+          onSubmit,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+      await act(async () => {
+        renderer!.root.findByType("input").props.onChange({ target: { value: "Confirmed" } });
+        renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+      });
+      await act(async () => {
+        await renderer!.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer!.toJSON())).toContain("Evidence is required.");
+      renderer!.unmount();
+    });
+
+    it("reuses the stored response when the Ticket transition is retried", async () => {
+      const gateway: ITicketWorkflowFormGateway = {
+        resolveForAction: jest.fn().mockResolvedValue({
+          templateCode: "ESCALATE-DEFAULT",
+          version: 1,
+          name: "Escalate form",
+          action: "Escalate",
+          fields: [],
+        }),
+        validateAndStore: jest.fn().mockResolvedValue({
+          response: {
+            responseId: 701,
+            ticketId: 42,
+            templateCode: "ESCALATE-DEFAULT",
+            version: 1,
+            templateCodeVersion: "ESCALATE-DEFAULT::1",
+            responseSummary: "",
+          },
+          findings: [],
+        }),
+        validate: jest.fn(),
+      };
+      const onSubmit = jest.fn()
+        .mockRejectedValueOnce(new Error("Ticket write failed"))
+        .mockResolvedValueOnce(undefined);
+      let renderer: ReturnType<typeof create>;
+      await act(async () => {
+        renderer = create(React.createElement(TicketReasonActionForm, {
+          ticket: actionTicket,
+          title: "Escalate",
+          submitLabel: "Escalate",
+          placeholder: "Escalate",
+          dynamicFormAction: "Escalate",
+          closureFormGateway: gateway,
+          onBack: jest.fn(),
+          onSubmit,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+      await act(async () => {
+        renderer!.root.findByType("input").props.onChange({ target: { value: "Confirmed" } });
+        renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+      });
+      const confirm = (): Promise<void> => renderer!.root
+        .findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+      await act(async () => { await confirm(); });
+      await act(async () => { await confirm(); });
+
+      expect(gateway.validateAndStore).toHaveBeenCalledTimes(1);
+      expect(onSubmit).toHaveBeenCalledTimes(2);
+      expect(onSubmit).toHaveBeenLastCalledWith(42, "Confirmed", '"9"', 701, undefined);
+      renderer!.unmount();
+    });
+
+    it("keeps compatible answers and offers reload when the business release is stale", async () => {
+      const resolveForAction = jest.fn()
+        .mockResolvedValueOnce({
+          templateCode: "CLOSE-DEFAULT",
+          version: 1,
+          name: "Close form v1",
+          action: "Close",
+          fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+        })
+        .mockResolvedValueOnce({
+          templateCode: "CLOSE-DEFAULT",
+          version: 2,
+          name: "Close form v2",
+          action: "Close",
+          fields: [{ fieldCode: "Evidence", label: "Evidence", type: "MultipleLines", required: true }],
+        });
+      const gateway: ITicketWorkflowFormGateway = {
+        resolveForAction,
+        validateAndStore: jest.fn().mockResolvedValue({
+          findings: [{ code: "TEMPLATE_NOT_PUBLISHED", message: "Bản phát hành đã cũ." }],
+        }),
+        validate: jest.fn(),
+      };
+      const onSubmit = jest.fn();
+      let renderer: ReturnType<typeof create>;
+      await act(async () => {
+        renderer = create(React.createElement(TicketReasonActionForm, {
+          ticket: actionTicket,
+          title: "Close",
+          submitLabel: "Close",
+          placeholder: "Close",
+          dynamicFormAction: "Close",
+          closureFormGateway: gateway,
+          onBack: jest.fn(),
+          onSubmit,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+      await act(async () => {
+        renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.onChange("Giữ câu trả lời này");
+        renderer!.root.findByType("input").props.onChange({ target: { value: "Confirmed" } });
+        renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Completed")?.props.onClick();
+      });
+      await act(async () => {
+        await renderer!.root.findByProps({ "data-component": "confirm-dialog" }).props.onConfirm();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer!.toJSON())).toContain("tải lại biểu mẫu");
+      await act(async () => {
+        renderer!.root.findAllByType("button").find((button) => button.props.iconName === "Sync")?.props.onClick();
+      });
+      expect(resolveForAction).toHaveBeenCalledTimes(2);
+      expect(renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.value)
+        .toBe("Giữ câu trả lời này");
+      renderer!.unmount();
+    });
+  });
+});
