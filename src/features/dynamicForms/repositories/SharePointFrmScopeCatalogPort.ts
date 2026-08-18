@@ -40,12 +40,7 @@ implements IFrmScopeCatalogPort {
           "IsActive",
         );
       case "Project":
-        return this.existsActive(
-          ENV_TSS_PROJECTS_LIST_TITLE,
-          "ProjectCode",
-          normalized,
-          "Status",
-        );
+        return this.existsActiveProject(normalized);
       case "Severity":
         return this.existsActive(
           ENV_TSS_SEVERITY_LIST_TITLE,
@@ -66,18 +61,38 @@ implements IFrmScopeCatalogPort {
   ): Promise<readonly { key: string; text: string }[]> {
     if (scopeType === "Default") return [];
     switch (scopeType) {
-      case "Customer":
-        return this.listCatalogOptions(
-          ENV_TSS_CUSTOMERS_LIST_TITLE,
-          "CustomerCode",
-          "CustomerName",
-        );
-      case "Project":
-        return this.listCatalogOptions(
-          ENV_TSS_PROJECTS_LIST_TITLE,
-          "ProjectCode",
-          "ProjectName",
-        );
+      case "Customer": {
+        const result = await this.getItems<SharePointItem>(ENV_TSS_CUSTOMERS_LIST_TITLE, {
+          select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+          filter: "IsActive eq 1",
+          top: 100,
+        });
+        return result.items
+          .filter((item) => typeof item.CustomerCode === "string" && String(item.CustomerCode).trim())
+          .map((item) => {
+            const key = String(item.CustomerCode).trim();
+            const label = typeof item.CustomerName === "string" ? item.CustomerName.trim() : "";
+            return { key, text: label ? `${key} - ${label}` : key };
+          });
+      }
+      case "Project": {
+        const result = await this.getItems<SharePointItem>(ENV_TSS_PROJECTS_LIST_TITLE, {
+          select: ["Id", "ProjectCode", "ProjectName", "ServiceStartDate", "ServiceEndDate"],
+          top: 100,
+        });
+        const now = Date.now();
+        return result.items
+          .filter((item) =>
+            typeof item.ProjectCode === "string" &&
+            String(item.ProjectCode).trim() &&
+            this.inRange(item.ServiceStartDate, item.ServiceEndDate, now),
+          )
+          .map((item) => {
+            const key = String(item.ProjectCode).trim();
+            const label = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
+            return { key, text: label ? `${key} - ${label}` : key };
+          });
+      }
       case "Severity": {
         const result = await this.getItems<SharePointItem>(ENV_TSS_SEVERITY_LIST_TITLE, {
           select: ["Id", "SeverityCode", "Level"],
@@ -184,10 +199,29 @@ implements IFrmScopeCatalogPort {
     const value = item[activeField];
     if (typeof value === "boolean") return value;
     if (typeof value === "string") {
-      return ["Inactive", "Closed", "Archived", "Disabled"]
-        .indexOf(value) < 0;
+      return ["Inactive", "Closed", "Archived", "Disabled"].indexOf(value) < 0;
     }
     return false;
+  }
+
+  private async existsActiveProject(projectCode: string): Promise<boolean> {
+    const result = await this.getItems<SharePointItem>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      {
+        select: ["Id", "ProjectCode", "ServiceStartDate", "ServiceEndDate"],
+        filter: equalsText("ProjectCode", projectCode),
+        top: 1,
+      },
+    );
+    const item = result.items[0];
+    if (!item) return false;
+    return this.inRange(item.ServiceStartDate, item.ServiceEndDate, Date.now());
+  }
+
+  private inRange(start: unknown, end: unknown, now: number): boolean {
+    const startAt = typeof start === "string" ? new Date(start).getTime() : NaN;
+    const endAt = typeof end === "string" ? new Date(end).getTime() : NaN;
+    return Number.isFinite(startAt) && Number.isFinite(endAt) && startAt <= now && now <= endAt;
   }
 }
 
