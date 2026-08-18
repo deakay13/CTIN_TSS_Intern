@@ -128,37 +128,35 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", alignItems: "start" }}>
                 <CustomTextField label="Serial Number mới" required value={newSerial} placeholder="Nhập S/N thiết bị thay thế mới..." onChange={setNewSerial} />
                 <DateField label="Ngày thay thế" required value={replacementAt} onChange={setReplacementAt} />
+                
                 <CustomTextField label="Mã hồ sơ RMA" required value={rmaCaseNo} placeholder="VD: RMA-2026-089" onChange={setRmaCaseNo} />
-                <div style={{ position: "relative" }}>
-                  <SearchableDropdown
-                    label="Mã Ticket liên quan"
-                    required
-                    options={ticketOptions.map(o => ({ value: o.value, label: o.label }))}
-                    value={ticketId || null}
-                    onChange={(val) => setTicketId(val || "")}
-                    placeholder="-- Không chọn / Không có Ticket --"
-                  />
-                </div>
-              </div>
+                <SearchableDropdown
+                  label="Mã Ticket liên quan"
+                  required
+                  options={ticketOptions.map(o => ({ value: o.value, label: o.label }))}
+                  value={ticketId || null}
+                  onChange={(val) => setTicketId(val || "")}
+                  placeholder="-- Không chọn / Không có Ticket --"
+                />
 
-              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "12px" }}>
-                <div style={{ position: "relative" }}>
-                  <SearchableDropdown
-                    label="Người phụ trách (Owner)"
-                    options={employeeOptions.map(o => ({ value: o.value, label: o.label }))}
-                    value={owner || null}
-                    onChange={(val) => setOwner(val || "")}
-                    placeholder="-- Không chọn người giữ --"
-                  />
-                </div>
-                <DateField label="Ngày tạo phiếu RMA (Created Date)" value={rmaCreatedAt} onChange={setRmaCreatedAt} />
-                <DateField label="Ngày nhận TB mới (Receive Date)" value={receivedAt} onChange={setReceivedAt} />
-                <DateField label="Ngày nhập kho lỗi (Defect Received)" value={defectReceivedAt} onChange={setDefectReceivedAt} />
-                <DateField label="Ngày trả lỗi hãng (Defect Returned)" value={defectReturnedAt} onChange={setDefectReturnedAt} />
-                <div style={{ position: "relative", gridColumn: isMobile ? "auto" : "span 2" }}>
+                <SearchableDropdown
+                  label="Người phụ trách"
+                  options={employeeOptions.map(o => ({ value: o.value, label: o.label }))}
+                  value={owner || null}
+                  onChange={(val) => setOwner(val || "")}
+                  placeholder="-- Không chọn người giữ --"
+                />
+                <DateField label="Ngày tạo phiếu RMA" value={rmaCreatedAt} onChange={setRmaCreatedAt} />
+                
+                <DateField label="Ngày nhận thiết bị mới" value={receivedAt} onChange={setReceivedAt} />
+                <DateField label="Ngày nhập kho lỗi" value={defectReceivedAt} onChange={setDefectReceivedAt} />
+                
+                <DateField label="Ngày trả lỗi hãng" value={defectReturnedAt} onChange={setDefectReturnedAt} />
+                
+                <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
                   <Textarea label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
                 </div>
               </div>
