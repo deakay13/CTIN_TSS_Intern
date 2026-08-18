@@ -32,6 +32,16 @@ type NotificationCommand =
     message: string;
   };
 
+const formatSlaThreshold = (thresholdMinutes: number): string => {
+  if (thresholdMinutes >= 24 * 60) {
+    return `${(thresholdMinutes / (24 * 60)).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ngày`;
+  }
+  if (thresholdMinutes >= 60) {
+    return `${(thresholdMinutes / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giờ`;
+  }
+  return `${thresholdMinutes} phút`;
+};
+
 export const SlaWarningsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
@@ -42,6 +52,8 @@ export const SlaWarningsSection: React.FC<{
   const [command, setCommand] =
     React.useState<NotificationCommand>();
   const [isRunningCommand, setIsRunningCommand] = React.useState(false);
+  const [isImportingWarnings, setIsImportingWarnings] = React.useState(false);
+  const warningImportInputRef = React.useRef<HTMLInputElement>(null);
   const [showNotificationLog, setShowNotificationLog] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
@@ -115,7 +127,7 @@ export const SlaWarningsSection: React.FC<{
       id: "threshold",
       title: "Ngưỡng cảnh báo",
       width: "110px",
-      render: (warning) => `${warning.thresholdMinutes} phút`,
+      render: (warning) => formatSlaThreshold(warning.thresholdMinutes),
     },
     {
       id: "action",
@@ -389,6 +401,35 @@ export const SlaWarningsSection: React.FC<{
               }}
               variant="full"
             />
+          )}
+          {!showNotificationLog && vm.canManageNotifications && (
+            <>
+              <input
+                ref={warningImportInputRef}
+                accept=".xlsx"
+                aria-label="Chọn file Excel chính sách cảnh báo SLA"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setIsImportingWarnings(true);
+                  void vm.importWarnings(file).then((result) => {
+                    toast.success(`Đã nhập ${result.imported.length} chính sách cảnh báo; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
+                  }).catch((error) => {
+                    toast.error(error instanceof Error ? error.message : "Không thể nhập chính sách cảnh báo từ Excel.");
+                  }).finally(() => setIsImportingWarnings(false));
+                }}
+                style={{ display: "none" }}
+                type="file"
+              />
+              <ActionButton
+                iconName="Upload"
+                label="Nhập cảnh báo Excel"
+                loading={isImportingWarnings}
+                onClick={() => warningImportInputRef.current?.click()}
+                variant="ghost"
+              />
+            </>
           )}
           {vm.canManageNotifications && (
             <ActionButton

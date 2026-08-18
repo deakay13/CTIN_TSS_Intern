@@ -131,14 +131,14 @@ export const SlaWarningFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Ngưỡng và hành động</h3>
-            <p>Thiết lập số phút cảnh báo trước deadline của mốc SLA.</p>
+            <p>Thiết lập số phút đã trôi qua kể từ khi bắt đầu mốc SLA.</p>
           </div>
           <div className={styles.formGrid}>
             <CustomTextField
               error={(attemptedSubmit || isDirty) && !thresholdValid
                 ? "Nhập số phút nguyên dương."
                 : undefined}
-              label="Cảnh báo trước deadline (phút)"
+              label="Cảnh báo sau khi bắt đầu (phút)"
               required type="number"
               value={String(warning.thresholdMinutes)}
               onChange={(value) => updateWarning({ thresholdMinutes: Number(value) })}
