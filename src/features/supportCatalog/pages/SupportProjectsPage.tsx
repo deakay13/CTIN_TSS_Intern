@@ -3,7 +3,6 @@ import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
-import { SUPPORT_REGIONS, formatRegionDisplay, type SupportRegion } from "@features/supportCore";
 import type { ISupportProject } from "../models/ISupportProject";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import type { ISupportCategory } from "../models/ISupportCategory";
@@ -92,29 +91,16 @@ const ReadOnlyProjects: React.FC<
       : `Đang xem Dự án ${contextProjectLabel}`;
 
   const totalCount = projects.length;
-  const activeCount = projects.filter((p) => p.isActive).length;
-  const inactiveCount = projects.filter((p) => !p.isActive).length;
-
-  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ DỰ ÁN</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
         </div>
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐANG ÁP DỤNG</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{activeCount}</div>
-        </div>
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>NGƯNG ÁP DỤNG</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
-        </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         {hasContext && (
           <MdmContextFilter
             message={contextMessage}
@@ -123,7 +109,7 @@ const ReadOnlyProjects: React.FC<
             onClear={onClearContext}
           />
         )}
-        <ProjectFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} statusOptions={statusOptions} />
+        <ProjectFilterBar isMobile={isMobile} searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm} />
         <ProjectTable
           projects={pagination.paginatedItems}
           hasManageRole={false}
@@ -176,8 +162,8 @@ const ManagedProjects: React.FC<
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
-  const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
-  const [dynamicSupportTeamOptions, setDynamicSupportTeamOptions] = React.useState<any[]>([]);
+  const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
+  const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(true);
   const [categoriesError, setCategoriesError] = React.useState<string>();
@@ -207,8 +193,8 @@ const ManagedProjects: React.FC<
   React.useEffect(() => {
     let mounted = true;
     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
-    if (typeof (catalog as any).getSlaOptions === "function") (catalog as any).getSlaOptions().then((o: any) => { if (mounted && o?.length) setDynamicSlaOptions(o); }).catch(() => {});
-    if (typeof (catalog as any).getSupportTeamOptions === "function") (catalog as any).getSupportTeamOptions().then((o: any) => { if (mounted && o?.length) setDynamicSupportTeamOptions(o); }).catch(() => {});
+    if (typeof (catalog as any).getDeviceOptions === "function") (catalog as any).getDeviceOptions().then((o: any) => { if (mounted && o?.length) setDynamicDeviceOptions(o); }).catch(() => {});
+    if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     return () => { mounted = false; };
   }, [catalog, loadCategories]);
 
@@ -243,7 +229,7 @@ const ManagedProjects: React.FC<
       if (!id && canCreateDevices && saved.id) setNextProject(saved);
     }
     return saved;
-  }, parseDateFilter, formatDateDisplay, dynamicSlaOptions, dynamicSupportTeamOptions, dynamicCategories as any[], true, setDynamicSlaOptions, setDynamicSupportTeamOptions, catalog);
+  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog);
 
   React.useEffect(() => {
     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
@@ -291,8 +277,6 @@ const ManagedProjects: React.FC<
   useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
   const totalCount = vm.records.length;
-  const activeCount = vm.records.filter((p) => p.isActive).length;
-  const inactiveCount = vm.records.filter((p) => !p.isActive).length;
 
   const existingProjectCodes = React.useMemo(() => {
     const set = new Set<string>();
@@ -317,13 +301,12 @@ const ManagedProjects: React.FC<
           code: row.code || "",
           projectName: row.name || row.projectName || row.code || "",
           customerName: row.customerCode || row.customerName || "",
-          owningRegion: row.owningRegion || "Toàn quốc",
           customerServiceStartAt: row.serviceStartDate ? new Date(row.serviceStartDate) : new Date(),
           customerServiceEndAt: row.serviceEndDate ? new Date(row.serviceEndDate) : new Date(),
-          slaPolicy: row.slaPolicy || "",
-          supportTeam: row.supportTeam || "",
-          isActive: row.status ? row.status.trim().toLowerCase() === "đang áp dụng" : true,
-          status: row.status ? (row.status.trim().toLowerCase() === "đang áp dụng" ? "Active" : "Inactive") : "Active",
+          vendorServiceStartAt: row.supStartDate ? new Date(row.supStartDate) : new Date(),
+          vendorServiceEndAt: row.supEndDate ? new Date(row.supEndDate) : new Date(),
+          deviceId: row.deviceId || "",
+          poId: row.poId || "",
         });
         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
         successCount++;
@@ -337,27 +320,16 @@ const ManagedProjects: React.FC<
     }
   };
 
-  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
-
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ DỰ ÁN</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
         </div>
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐANG ÁP DỤNG</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{activeCount}</div>
-        </div>
-        <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>NGƯNG ÁP DỤNG</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
-        </div>
       </div>
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         {categoriesError && guidedIntent?.kind === "createProjectForCustomer" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={categoriesError} />
@@ -383,9 +355,8 @@ const ManagedProjects: React.FC<
         )}
         <ProjectFilterBar
           isMobile={isMobile}
-          {...listVM}
-          regionOptions={regionOptions}
-          statusOptions={statusOptions}
+          searchTerm={listVM.searchTerm}
+          setSearchTerm={listVM.setSearchTerm}
           actionButtons={
             hasManageRole || canImport ? (
               <>
@@ -463,8 +434,8 @@ const ManagedProjects: React.FC<
       <ProjectFormModal
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
-        isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet} canActivateProject={true}
-        regionOptions={regionOptions} dynamicCategories={dynamicCategories} dynamicSlaOptions={dynamicSlaOptions} dynamicSupportTeamOptions={dynamicSupportTeamOptions} creationContext={formVM.creationContext}
+        isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
+        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} creationContext={formVM.creationContext}
       />
       <ExcelImportModal
         isOpen={formVM.isImportModalOpen}

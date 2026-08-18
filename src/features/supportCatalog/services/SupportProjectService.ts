@@ -22,16 +22,6 @@ export default class SupportProjectService {
   private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 
-    // Rule 4: Điều kiện kích hoạt Dự án (isActive = true)
-    if (project.isActive !== false) {
-      // 1. Kiểm tra Khách hàng phải ở trạng thái Active
-      const categories = await this.catalog.listCategories();
-      const customer = categories.find((c) => String(c.id) === project.customerName || c.name === project.customerName || c.code === project.customerName);
-      if (customer && customer.isActive === false) {
-        throw new Error(`Không thể kích hoạt Dự án vì Khách hàng "${customer.name}" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!`);
-      }
-    }
-
     const projects = await this.catalog.listProjects();
     const duplicate = projects.find((item) => item.id !== id && item.code.toLowerCase() === project.code.toLowerCase());
     if (duplicate) {
@@ -57,9 +47,6 @@ export default class SupportProjectService {
     if (!customerName) {
       throw new Error("Vui lòng chọn Khách hàng sở hữu dự án.");
     }
-    if (!draft.owningRegion || !draft.owningRegion.trim()) {
-      throw new Error("Vui lòng chọn Khu vực áp dụng.");
-    }
     if (!draft.customerServiceStartAt || isNaN(draft.customerServiceStartAt.getTime())) {
       throw new Error("Vui lòng chọn ngày bắt đầu dịch vụ.");
     }
@@ -68,12 +55,6 @@ export default class SupportProjectService {
     }
     if (draft.customerServiceEndAt.getTime() < draft.customerServiceStartAt.getTime()) {
       throw new Error("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
-    }
-    if (draft.slaPolicy !== undefined && draft.slaPolicy !== null && !draft.slaPolicy.trim()) {
-      throw new Error("Vui lòng chọn Quy định SLA áp dụng.");
-    }
-    if (draft.supportTeam !== undefined && draft.supportTeam !== null && !draft.supportTeam.trim()) {
-      throw new Error("Vui lòng chọn Nhóm hỗ trợ phụ trách.");
     }
     if (draft.vendorServiceStartAt && draft.vendorServiceEndAt && draft.vendorServiceEndAt.getTime() < draft.vendorServiceStartAt.getTime()) {
       throw new Error("Thời hạn bảo hành Hãng kết thúc không được trước ngày bắt đầu.");
@@ -84,7 +65,6 @@ export default class SupportProjectService {
       code,
       projectName,
       customerName,
-      owningRegion: draft.owningRegion,
     };
   }
 }

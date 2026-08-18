@@ -43,73 +43,17 @@ export class SupportProjectLookupHelper {
     return undefined;
   }
 
-  public static async resolveSlaId(repo: ListRepository, slaCodeOrTitle: string): Promise<number | undefined> {
-    if (!slaCodeOrTitle) return undefined;
-    const num = Number(slaCodeOrTitle);
+  public static async resolveDeviceId(repo: ListRepository, deviceNameOrCode: string): Promise<number | undefined> {
+    if (!deviceNameOrCode) return undefined;
+    const num = Number(deviceNameOrCode);
     if (!isNaN(num) && num > 0) return num;
-
-    try {
-      const slas = await repo.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
-        select: ["Id", "SlaCode", "Title"],
-      });
-      if (!slas || slas.length === 0) return undefined;
-
-      const target = slaCodeOrTitle.trim().toLowerCase();
-      // 1. Exact match
-      let match = slas.find(
-        (s) =>
-          (s.SlaCode && String(s.SlaCode).trim().toLowerCase() === target) ||
-          (s.Title && String(s.Title).trim().toLowerCase() === target)
-      );
-      // 2. Substring/Partial match
-      if (!match) {
-        match = slas.find(
-          (s) =>
-            (s.SlaCode && String(s.SlaCode).trim().toLowerCase().includes(target)) ||
-            (s.Title && String(s.Title).trim().toLowerCase().includes(target)) ||
-            target.includes(String(s.SlaCode || "").trim().toLowerCase())
-        );
-      }
-      return match ? match.Id : slas[0].Id;
-    } catch {
-      // ignore
-    }
-    return undefined;
+    return undefined; // Usually handled by dropdown directly
   }
 
-  public static async resolveTeamId(repo: ListRepository, teamNameOrCode: string): Promise<number | undefined> {
-    if (!teamNameOrCode) return undefined;
-    const num = Number(teamNameOrCode);
+  public static async resolvePoId(repo: ListRepository, poNameOrCode: string): Promise<number | undefined> {
+    if (!poNameOrCode) return undefined;
+    const num = Number(poNameOrCode);
     if (!isNaN(num) && num > 0) return num;
-
-    try {
-      const teams = await repo.getAllItems<any>(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE || "TSS_SupportTeams", {
-        select: ["Id", "TeamCode", "TeamName", "Title"],
-      });
-      if (!teams || teams.length === 0) return undefined;
-
-      const target = teamNameOrCode.trim().toLowerCase();
-      // 1. Exact match
-      let match = teams.find(
-        (t) =>
-          (t.TeamName && String(t.TeamName).trim().toLowerCase() === target) ||
-          (t.TeamCode && String(t.TeamCode).trim().toLowerCase() === target) ||
-          (t.Title && String(t.Title).trim().toLowerCase() === target)
-      );
-      // 2. Substring/Partial match
-      if (!match) {
-        match = teams.find(
-          (t) =>
-            (t.TeamName && String(t.TeamName).trim().toLowerCase().includes(target)) ||
-            (t.TeamCode && String(t.TeamCode).trim().toLowerCase().includes(target)) ||
-            target.includes(String(t.TeamName || "").trim().toLowerCase()) ||
-            target.includes(String(t.TeamCode || "").trim().toLowerCase())
-        );
-      }
-      return match ? match.Id : teams[0].Id;
-    } catch {
-      // ignore
-    }
-    return undefined;
+    return undefined; // Usually handled by dropdown directly
   }
 }

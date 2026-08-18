@@ -336,4 +336,27 @@ export default class CatalogLookupRepository extends ListRepository {
     }
     return [];
   }
+  public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
+    return this.getAssetOptions();
+  }
+
+  public async getPoOptions(): Promise<{ value: string; label: string }[]> {
+    try {
+      const items = await this.getAllItems<any>("TSS_POs");
+      if (items && items.length > 0) {
+        return items.map((item) => {
+          const code = item.POCode || item.Title;
+          const name = item.POName || item.Title;
+          const label = code && code !== name ? `${code} - ${name}` : name || code;
+          return {
+            value: String(item.Id),
+            label,
+          };
+        }).filter(Boolean) as any[];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
 }

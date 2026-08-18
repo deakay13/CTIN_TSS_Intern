@@ -38,7 +38,7 @@ export default class MockTicketIntakeDataSource implements ITicketCreationDataSo
       ticketNumber,
       source: values.source,
       status: "New",
-      region: supportProject.owningRegion,
+      region: "All",
       summary: values.summary.trim(),
       requesterEmail: values.requesterEmail.trim().toLowerCase(),
       severity: values.severity,

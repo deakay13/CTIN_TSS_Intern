@@ -61,20 +61,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.projectRepo.create(draft);
   }
 
-  public async getProjectRegionChoices(): Promise<string[]> {
-    return this.projectRepo.getRegionChoices();
+  // Project choices removed as they are no longer in SupportProjectRepository
+
+  public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
+    return this.lookupRepo.getDeviceOptions();
   }
 
-  public async getProjectStatusChoices(): Promise<string[]> {
-    return this.projectRepo.getStatusChoices();
-  }
-
-  public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
-    return this.lookupRepo.getSlaOptions();
-  }
-
-  public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {
-    return this.lookupRepo.getSupportTeamOptions();
+  public async getPoOptions(): Promise<{ value: string; label: string }[]> {
+    return this.lookupRepo.getPoOptions();
   }
 
   public async listAssets(): Promise<readonly IAsset[]> {

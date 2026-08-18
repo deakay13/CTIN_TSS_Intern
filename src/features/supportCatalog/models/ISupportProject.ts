@@ -5,13 +5,15 @@ export interface ISupportProject {
   code: string;
   projectName?: string;
   customerName: string;
-  owningRegion: SupportRegion;
-  customerServiceStartAt: Date;
-  customerServiceEndAt: Date;
+  customerId?: number;
+  customerServiceStartAt?: Date;
+  customerServiceEndAt?: Date;
   vendorServiceStartAt?: Date;
   vendorServiceEndAt?: Date;
-  slaPolicy?: string;
-  supportTeam?: string;
-  isActive: boolean;
-  status?: string;
+  deviceId?: number;
+  deviceName?: string;
+  poId?: number;
+  poCode?: string;
+  customerWarning?: string;
+  vendorWarning?: string;
 }

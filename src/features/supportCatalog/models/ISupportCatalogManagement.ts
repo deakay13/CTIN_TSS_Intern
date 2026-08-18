@@ -18,5 +18,7 @@ export interface ISupportCatalogManagement {
   saveDeviceReplacement?(draft: IDeviceReplacementDraft): Promise<IDeviceReplacement>;
   getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;
   getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
+  getDeviceOptions?(): Promise<{ value: string; label: string; id?: number; assetCode?: string; serialNumber?: string }[]>;
+  getPoOptions?(): Promise<{ value: string; label: string; id?: number; poCode?: string }[]>;
 }
 
