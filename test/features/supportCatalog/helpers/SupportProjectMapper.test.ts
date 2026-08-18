@@ -52,6 +52,29 @@ describe("SupportProjectMapper - Unit Tests", () => {
       expect(result.supportTeam).toBe("NOC Miền Nam");
     });
 
+    it("maps the first item from a SharePoint LookupMulti DeviceId value", () => {
+      const result = SupportProjectMapper.mapProject({
+        Id: 105,
+        ProjectCode: "PRJ-MULTI",
+        ProjectName: "Multi device project",
+        CustomerIdId: 9,
+        DeviceId: [{
+          Id: 21,
+          DeviceName: "Asset 21",
+          PartNumber: "PN-21",
+          SerialNumberNormalized: "SN-21",
+        }, {
+          Id: 22,
+          DeviceName: "Asset 22",
+        }],
+      });
+
+      expect(result.deviceId).toBe(21);
+      expect(result.deviceName).toBe("Asset 21");
+      expect(result.devicePartNumber).toBe("PN-21");
+      expect(result.deviceSerialNumber).toBe("SN-21");
+    });
+
     it("computes Expired status if ServiceEndDate is in the past", () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 10);

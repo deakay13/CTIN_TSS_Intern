@@ -160,7 +160,9 @@ export class SupportProjectCommandRepository {
       deviceId = await SupportProjectLookupHelper.resolveDeviceId(this.repo, draft.deviceSerialNumber || draft.deviceName || "");
     }
     if (deviceId) {
-      payload.DeviceIdId = deviceId;
+      // TSS_Projects.DeviceId is a LookupMulti field. SharePoint expects the
+      // collection payload rather than a scalar lookup id.
+      payload.DeviceIdId = { results: [deviceId] };
     }
     
     if (draft.poId) {

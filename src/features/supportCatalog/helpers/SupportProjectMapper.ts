@@ -15,15 +15,19 @@ export class SupportProjectMapper {
 
     const customerId = item.CustomerIdId || (typeof item.CustomerId === "number" ? item.CustomerId : undefined);
     
+    const deviceLookups = this.lookupCollection(item.DeviceId);
+    const firstDevice = deviceLookups[0];
     let deviceName = "";
     let devicePartNumber = "";
     let deviceSerialNumber = "";
-    if (typeof item.DeviceId === "object" && item.DeviceId) {
-      deviceName = item.DeviceId.Title || item.DeviceId.AssetCode || item.DeviceId.DeviceName || "";
-      devicePartNumber = item.DeviceId.PartNumber || "";
-      deviceSerialNumber = item.DeviceId.SerialNumberNormalized || item.DeviceId.SerialNumber || "";
+    if (firstDevice) {
+      deviceName = firstDevice.Title || firstDevice.AssetCode || firstDevice.DeviceName || "";
+      devicePartNumber = firstDevice.PartNumber || "";
+      deviceSerialNumber = firstDevice.SerialNumberNormalized || firstDevice.SerialNumber || "";
     }
-    const deviceId = item.DeviceIdId || (typeof item.DeviceId === "number" ? item.DeviceId : undefined);
+    const deviceId = this.lookupIds(item.DeviceIdId)[0]
+      || this.lookupIds(item.DeviceId)[0]
+      || (typeof item.DeviceId === "number" ? item.DeviceId : undefined);
 
     let poCode = "";
     if (typeof item.POId === "object" && item.POId) {
@@ -70,5 +74,18 @@ export class SupportProjectMapper {
     if (typeof value !== "string" || !value) return undefined;
     const d = new Date(value);
     return isNaN(d.getTime()) ? undefined : d;
+  }
+
+  private static lookupCollection(value: any): any[] {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.results)) return value.results;
+    if (value && typeof value === "object") return [value];
+    return [];
+  }
+
+  private static lookupIds(value: any): number[] {
+    return this.lookupCollection(value)
+      .map((lookup) => typeof lookup === "number" ? lookup : Number(lookup?.Id))
+      .filter((id) => Number.isInteger(id) && id > 0);
   }
 }

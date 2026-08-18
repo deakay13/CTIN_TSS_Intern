@@ -16,6 +16,7 @@ describe("SupportProjectCommandRepository", () => {
 
   const setup = () => {
     const repo = {
+      addItem: jest.fn(),
       updateItem: jest.fn().mockResolvedValue(undefined),
       getItemById: jest.fn()
         .mockResolvedValueOnce({
@@ -84,6 +85,30 @@ describe("SupportProjectCommandRepository", () => {
       ]),
     }));
 
+  });
+
+  it("writes DeviceId as a LookupMulti results payload when creating a project", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({
+      Id: 42,
+      ProjectCode: "PRJ-42",
+      CustomerId: { Id: 9, CustomerName: "Đạt INTERN", CustomerCode: "DAT" },
+      DeviceId: [{ Id: 21, DeviceName: "Asset 21" }],
+    });
+
+    await commandRepository.create({
+      ...draft,
+      deviceId: 21,
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        CustomerIdId: 9,
+        DeviceIdId: { results: [21] },
+      }),
+    );
   });
 
   it("logs no mismatches when the post-save readback already has the table projection", async () => {
