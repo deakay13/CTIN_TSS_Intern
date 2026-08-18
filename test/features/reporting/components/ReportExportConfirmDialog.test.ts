@@ -64,11 +64,27 @@ describe("ReportExportConfirmDialog", () => {
     expect(buttons.map((button) => button.props.text)).toEqual(expect.arrayContaining(["Hủy", "Xuất"]));
   });
 
+  it("shows correct label for SlaRisk report type", () => {
+    const renderer = create(
+      React.createElement(ReportExportConfirmDialog, {
+        isExporting: false,
+        isOpen: true,
+        format: "xlsx",
+        onCancel: jest.fn(),
+        onConfirm: jest.fn(),
+        rowCount: 42,
+        reportType: "SlaRisk",
+      }),
+    );
+    expect(textContent(renderer.toJSON())).toContain("42 dòng");
+    expect(textContent(renderer.toJSON())).toContain("Nguy cơ vi phạm SLA");
+  });
+
   it("keeps the dialog actions focusable but disables duplicate confirmation while exporting", () => {
     const renderer = create(React.createElement(ReportExportConfirmDialog, {
       isExporting: true,
       isOpen: true,
-      format: "csv",
+      format: "xlsx",
       onCancel: jest.fn(),
       onConfirm: jest.fn(),
       rowCount: 125,

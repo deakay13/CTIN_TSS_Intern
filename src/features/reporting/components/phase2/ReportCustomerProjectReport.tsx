@@ -46,8 +46,41 @@ export const ReportCustomerProjectReport: React.FC<{
   const pagination = usePagination(reportRows, 10, [state]);
 
   if (state.kind === "loading") return <ProgressIndicator label="Đang tải báo cáo khách hàng và dự án" />;
-  if (state.kind === "error") return <MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải báo cáo khách hàng và dự án.</MessageBar>;
-  if (state.kind === "idle") return <MessageBar actions={onLoad ? <DefaultButton className={styles.workloadAction} onClick={onLoad} text="Tải báo cáo" /> : undefined}>Chưa tải dữ liệu.</MessageBar>;
+  if (state.kind === "error") return (
+    <MessageBar
+      actions={
+        <DefaultButton
+          className={styles.retryButton}
+          iconProps={{ iconName: "Refresh" }}
+          onClick={onRetry}
+          text="Thử lại"
+        />
+      }
+      className={styles.errorMessageBar}
+      isMultiline={false}
+      messageBarType={MessageBarType.error}
+    >
+      Không thể tải báo cáo khách hàng và dự án.
+    </MessageBar>
+  );
+  if (state.kind === "idle") return (
+    <MessageBar
+      actions={
+        onLoad ? (
+          <DefaultButton
+            className={styles.retryButton}
+            iconProps={{ iconName: "Refresh" }}
+            onClick={onLoad}
+            text="Tải báo cáo"
+          />
+        ) : undefined
+      }
+      className={styles.errorMessageBar}
+      isMultiline={false}
+    >
+      Chưa tải dữ liệu.
+    </MessageBar>
+  );
   if (state.kind !== "ready") return (
     <EmptyState
       compact

@@ -62,10 +62,11 @@ const ReportExportRegion: React.FC<{
   return <ReportExportAction compact={compact} format={format} onFormatChange={setFormat} options={options} reportType={reportType} viewportWidth={viewportWidth} vm={exportVm} />;
 };
 
-const actionForReportType = (reportType: ReportType): "report.kpi.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view" => {
+const actionForReportType = (reportType: ReportType): "report.kpi.view" | "report.workload.view" | "report.customer_project.view" | "report.sla_timeline.view" | "report.sla_risk.view" => {
   if (reportType === "Workload") return "report.workload.view";
   if (reportType === "Customer") return "report.customer_project.view";
   if (reportType === "SLA") return "report.sla_timeline.view";
+  if (reportType === "SlaRisk") return "report.sla_risk.view";
   return "report.kpi.view";
 };
 

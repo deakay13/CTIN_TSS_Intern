@@ -25,6 +25,7 @@ const REPORT_TYPE_LABELS: Readonly<Record<ReportType, string>> = {
   Workload: "Khối lượng công việc",
   Customer: "Khách hàng",
   SLA: "SLA",
+  SlaRisk: "Nguy cơ vi phạm SLA",
 };
 
 const filterLabel = (
@@ -187,4 +188,3 @@ export const ReportPrintPreview: React.FC<IReportPrintPreviewProps> = ({ payload
 };
 
 export default ReportPrintPreview;
-

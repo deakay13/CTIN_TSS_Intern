@@ -44,7 +44,7 @@ describe("ReportDetailQueryBuilder", () => {
     expect(events).toContain("(TicketId/Id eq 1 or TicketId/Id eq 2)");
     expect(escalations).toContain("SourceModule eq 'SLA'");
     expect(escalations).toContain("Status eq 'Sent'");
-    expect(escalations).toContain("ActionType eq 'EscalateL1'");
+    expect(escalations).toContain("ActionType eq 'L1'");
     expect(escalations).toContain("(TicketId/Id eq 1 or TicketId/Id eq 2)");
     expect(events).not.toContain(" ne ");
     expect(escalations).not.toContain(" ne ");

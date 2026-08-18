@@ -133,11 +133,26 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
         />
       </div>
     );
-    return <div>
-      <MessageBar actions={<DefaultButton onClick={onRetry} text="Thử lại danh sách" />} messageBarType={MessageBarType.error} role="alert">
-        {publicErrorMessage()}
-      </MessageBar>
-    </div>;
+    return (
+      <div>
+        <MessageBar
+          actions={
+            <DefaultButton
+              className={styles.retryButton}
+              iconProps={{ iconName: "Refresh" }}
+              onClick={onRetry}
+              text="Thử lại danh sách"
+            />
+          }
+          className={styles.errorMessageBar}
+          isMultiline={false}
+          messageBarType={MessageBarType.error}
+          role="alert"
+        >
+          {publicErrorMessage()}
+        </MessageBar>
+      </div>
+    );
   }
 
   const columns: Column<IReportDrilldownRow>[] = [

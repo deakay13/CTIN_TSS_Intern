@@ -4,7 +4,7 @@ import type {
   IReportQuery,
 } from "./ReportQuery";
 
-export const REPORT_TYPES = ["Dashboard", "Workload", "Customer", "SLA"] as const;
+export const REPORT_TYPES = ["Dashboard", "Workload", "Customer", "SLA", "SlaRisk"] as const;
 
 export type ReportType = typeof REPORT_TYPES[number];
 
