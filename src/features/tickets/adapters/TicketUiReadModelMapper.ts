@@ -23,7 +23,6 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   assetId: readModel.deviceId,
   priority: readModel.priority,
   ticketType: readModel.ticketType,
-  technologyKey: readModel.technologyKey,
   serialNumber: readModel.serialNumber,
   rootCause: readModel.rootCause,
   workaround: readModel.workaround,

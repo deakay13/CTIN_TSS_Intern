@@ -8,7 +8,6 @@ import type { SlaCheckStatus } from "../components/TicketActionPanel/TicketSlaCh
 export interface ITriageFormValues {
   severityId?: number;
   severity?: TicketSeverity;
-  technologyKey: string;
   routingScopeType: string;
   routingScopeValue: string;
   ticketType: string;
@@ -45,7 +44,6 @@ export const useTicketTriageVM = ({
   const [values, setValues] = React.useState<ITriageFormValues>(() => ({
     severityId: ticket.severityId,
     severity: ticket.severity,
-    technologyKey: ticket.technologyKey || "",
     routingScopeType: "",
     routingScopeValue: "",
     ticketType: ticket.ticketType || "",
@@ -91,7 +89,6 @@ export const useTicketTriageVM = ({
       ...previous,
       severityId: ticket.severityId,
       severity: ticket.severity,
-      technologyKey: ticket.technologyKey || previous.technologyKey,
       ticketType: ticket.ticketType || previous.ticketType,
       priority: ticket.priority || previous.priority,
     }));
@@ -118,8 +115,7 @@ export const useTicketTriageVM = ({
   const validate = (): boolean => {
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
     if (!values.severityId) nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng.";
-    if (!values.routingScopeType) nextErrors.routingScopeType = "Vui lòng chọn loại phạm vi.";
-    if (!values.routingScopeValue) nextErrors.routingScopeValue = "Vui lòng chọn phạm vi phân bổ.";
+    if (values.routingScopeType && !values.routingScopeValue) nextErrors.routingScopeValue = "Vui lòng chọn phạm vi phân bổ.";
     if (!values.ticketType) nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
     if (slaCheckStatus === "loading") {
       nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình chính sách dịch vụ. Vui lòng chờ.";

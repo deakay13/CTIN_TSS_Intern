@@ -7,7 +7,6 @@ export interface ITicketTriageSelection {
   supportProjectId: number;
   categoryId: number;
   assetId?: number;
-  technologyKey: string;
   ticketType?: string;
   assignedTeamId?: number;
 }

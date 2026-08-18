@@ -2,7 +2,6 @@ import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { ITicketProjectSlaCoverage } from "../adapters/TicketUiAdapters";
-import type { ITicketTechnologyOption } from "../contracts/ITicketDependencyGateways";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 
@@ -43,7 +42,6 @@ export const useTicketFormCatalog = ({
   const [ticketTypes, setTicketTypes] = React.useState<readonly ITicketTypeOption[]>(
     ticketTypeOptions ?? [],
   );
-  const [technologies, setTechnologies] = React.useState<readonly ITicketTechnologyOption[]>([]);
 
 
   const [supportTeams, setSupportTeams] = React.useState<readonly { value: string; label: string }[]>([]);
@@ -115,12 +113,6 @@ export const useTicketFormCatalog = ({
 
       void catalogAdapter.loadTicketTypes().then((loaded) => {
         if (isMounted && loaded.length > 0) setTicketTypes(loaded);
-      }).catch(reportError);
-    }
-
-    if (mode === "triage") {
-      void catalogAdapter.loadTechnologies().then((loaded) => {
-        if (isMounted) setTechnologies(loaded);
       }).catch(reportError);
     }
 
@@ -253,7 +245,6 @@ export const useTicketFormCatalog = ({
     severities,
     priorities,
     ticketTypes,
-    technologies,
     supportTeams,
     teamMembers,
     isLoadingProjects,

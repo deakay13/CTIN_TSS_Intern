@@ -2,6 +2,7 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
+import { PowerAutomateEmailService } from "@core/services";
 import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
 import {
   TicketCreateAdapter,
@@ -38,6 +39,7 @@ import type { ITicketActor, ITicketReadModel, ITicketSlaSnapshot } from "@featur
 import type { ITicketRuntimeAccess } from "@features/tickets/contracts/TicketAuthorization";
 import type { ITicketClosureFormGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import { FrmTicketClosureFormGateway } from "@features/dynamicForms/adapters/FrmTicketClosureFormGateway";
+import { FrmTicketEmailTemplateRenderer } from "@features/dynamicForms/adapters/FrmTicketEmailTemplateRenderer";
 import {
   MockOperationsDashboardDataSource,
   MockTicketDataSource,
@@ -237,7 +239,13 @@ export const useSharePointTssRuntime = (
 
   const canonicalTicketCommands = React.useMemo(() => {
     const masterData = new SharePointTicketMasterDataGateway(context);
-    const notification = new SharePointTicketNotificationGateway(context);
+    const notification = new SharePointTicketNotificationGateway(
+      context,
+      frm.status === "ready" && frm.services
+        ? new FrmTicketEmailTemplateRenderer(frm.services.runtimeEmailService)
+        : undefined,
+      new PowerAutomateEmailService(context),
+    );
     return new TicketCommandService(
       sharePointTicketStore,
       ticketAccessGateway,
@@ -252,7 +260,7 @@ export const useSharePointTssRuntime = (
       activityAttachmentGateway,
       new SharePointTicketAssignmentEligibilityGateway(context),
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),

@@ -25,6 +25,7 @@ import {
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { ticketDiagnosticInfo } from "../../services/ticketDiagnostics";
 import TicketRuntimeAccessResolver from "./TicketRuntimeAccessResolver";
+import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
 
 class TicketScopeResourceResolver extends ListRepository {
   private readonly regionRequests = new Map<number, Promise<string | undefined>>();
@@ -94,6 +95,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   private readonly participantRepository: SharePointTicketParticipantRepository;
   private readonly pendingAssignmentResolver: TicketPendingAssignmentResolver;
   private readonly runtimeAccessResolver: TicketRuntimeAccessResolver;
+  private readonly teamVisibility: SharePointTicketTeamVisibilityGateway;
 
   public constructor(context: WebPartContext) {
     const actionRepo = new SharePointPermissionActionRepository(context);
@@ -106,6 +108,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     this.scopeResourceResolver = new TicketScopeResourceResolver(context);
     this.participantRepository = new SharePointTicketParticipantRepository(context);
     this.pendingAssignmentResolver = new TicketPendingAssignmentResolver(context);
+    this.teamVisibility = new SharePointTicketTeamVisibilityGateway(context);
   }
 
   public async getRuntimeAccess(email: string): Promise<ITicketRuntimeAccess> {
@@ -169,7 +172,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     }
 
     const resource = await this.resourceForAuthorization(ticketOrResource);
-    const allowed = this.isAllowed(resource, decision.effectiveScope, access.snapshot.principalEmail);
+    const allowed = await this.isAllowedForActor(ticketOrResource, resource, decision.effectiveScope, access.snapshot.principalEmail);
     this.trace({
       actionCode,
       actorEmail: access.snapshot.principalEmail,
@@ -212,6 +215,9 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     const participants = needsParticipants
       ? await this.participantRepository.listEmailsByTicketIds(tickets.map((ticket) => ticket.id))
       : new Map<number, readonly string[]>();
+    const memberTeamIds = needsParticipants
+      ? new Set(await this.teamVisibility.listActiveTeamIdsForUser(access.snapshot.principalEmail))
+      : new Set<number>();
     const pendingAssignments = needsParticipants
       ? await this.pendingAssignmentResolver.ticketIds(tickets.map((ticket) => ticket.id))
       : new Set<number>();
@@ -221,12 +227,15 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
       if (!needsRegion || !resource.customerId || resource.regionKey) return resource;
       return { ...resource, regionKey: await this.scopeResourceResolver.regionForCustomer(resource.customerId) };
     }));
-    const result = resources.map((resource) => {
+    const result = resources.map((resource, index) => {
       const matrix = deny();
       if (!resource) return matrix;
       actions.forEach((action) => {
         const decision = access.snapshot.decisions[action];
-        matrix[action] = decision.allowed && this.isAllowed(resource, decision.effectiveScope, access.snapshot.principalEmail);
+        matrix[action] = decision.allowed && (
+          this.isTeamMemberForTicket(ticketOrResources[index], decision.effectiveScope, memberTeamIds)
+          || this.isAllowed(resource, decision.effectiveScope, access.snapshot.principalEmail)
+        );
       });
       return matrix;
     });
@@ -242,6 +251,30 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   private isAllowed(resource: IDataScopeResourceSnapshot, scope: EffectiveDataScopeExpression, actorEmail: string): boolean {
     if (hasAllTicketRegionScope(scope) && (resource.regionKey || resource.customerKey)) return true;
     return this.authorizationPolicy.isResourceAllowed(resource, scope, actorEmail);
+  }
+
+  private async isAllowedForActor(
+    ticketOrResource: ITicketReadModel | ITicketAuthorizationResource,
+    resource: IDataScopeResourceSnapshot,
+    scope: EffectiveDataScopeExpression,
+    actorEmail: string,
+  ): Promise<boolean> {
+    if ("ticketCode" in ticketOrResource && scope.dynamicScopes.includes("Participating") && ticketOrResource.assignedTeamId) {
+      const teamIds = await this.teamVisibility.listActiveTeamIdsForUser(actorEmail);
+      if (teamIds.includes(ticketOrResource.assignedTeamId)) return true;
+    }
+    return this.isAllowed(resource, scope, actorEmail);
+  }
+
+  private isTeamMemberForTicket(
+    resource: ITicketReadModel | ITicketAuthorizationResource | undefined,
+    scope: EffectiveDataScopeExpression,
+    teamIds: ReadonlySet<number>,
+  ): boolean {
+    return Boolean(
+      resource && "ticketCode" in resource && scope.dynamicScopes.includes("Participating")
+      && resource.assignedTeamId && teamIds.has(resource.assignedTeamId),
+    );
   }
 
   private resourceForTicket(

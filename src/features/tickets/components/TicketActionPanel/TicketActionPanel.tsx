@@ -4,7 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
-import type { ITicketTechnologyOption, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
@@ -49,7 +49,6 @@ export interface ITicketActionPanelProps {
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
   severities?: readonly { id: number; code: string; label?: string }[];
-  technologies?: readonly ITicketTechnologyOption[];
   ticketTypes?: readonly ITicketTriageOption[];
   triageOptions?: readonly ITicketTriageOption[];
   categoryOptions?: readonly ITicketCategoryOption[];
@@ -277,7 +276,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           severity: values.severity,
           supportProjectId: ticket.supportProjectId,
           categoryId: Number(values.categoryCode) || 0,
-          technologyKey: values.technologyKey,
           ticketType: values.ticketType,
         });
       }

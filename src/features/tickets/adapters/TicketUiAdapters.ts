@@ -22,7 +22,6 @@ import type {
   ITicketStoredFormResponse,
   ITicketAccessGateway,
   ITicketRoutingGateway,
-  ITicketTechnologyOption,
   ITicketSlaReadIssue,
   TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
@@ -425,11 +424,6 @@ export class TicketCatalogAdapter {
   public async loadTicketTypes(): Promise<readonly IFormTypeOption[]> {
     const types = await this.runtime.catalogGateway.getTicketTypes();
     return mapCatalogTicketTypes(types);
-  }
-
-  public async loadTechnologies(): Promise<readonly ITicketTechnologyOption[]> {
-    if (!this.runtime.routingGateway) throw new Error("Ticket routing gateway is not configured.");
-    return this.runtime.routingGateway.listActiveTechnologies();
   }
 
   public async loadSupportTeams(): Promise<readonly { value: string; label: string }[]> {

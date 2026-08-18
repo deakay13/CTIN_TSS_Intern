@@ -63,13 +63,11 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   const routing = useTicketScopeRecommendationVM({
     catalogAdapter,
     routingAdapter,
-    initialTechnologyKey: ticket.technologyKey,
   });
 
   React.useEffect(() => {
     vm.updateField("routingScopeType", routing.scopeType);
     vm.updateField("routingScopeValue", routing.scopeValue);
-    vm.updateField("technologyKey", routing.scopeType === "Technology" ? routing.scopeValue : "");
   }, [routing.scopeType, routing.scopeValue]);
 
   if (vm.isSuccess) {

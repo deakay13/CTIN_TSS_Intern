@@ -44,7 +44,6 @@ const localizeActivityContent = (value: string): string => value
   .replace(/^Status(?: changed)? by\s+/i, "Đã đổi trạng thái bởi ")
   .replace(/^Triaged\s*:\s*/i, "Đã phân loại: ")
   .replace(/\bSeverity\s+/gi, "Mức độ ")
-  .replace(/\bTechnology\s+/gi, "Công nghệ ")
   .replace(/\bType\s+/gi, "Loại phiếu ");
 
 const formatChangeValue = (key: string, value: string | number | boolean): string =>
