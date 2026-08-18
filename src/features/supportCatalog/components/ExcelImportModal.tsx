@@ -208,7 +208,6 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         let colWidth = "170px";
         if (c.key.includes("Name") || c.key.includes("name")) colWidth = "230px";
         else if (c.key.includes("Date") || c.key.includes("At") || c.key.includes("service") || c.key.includes("warranty")) colWidth = "220px";
-        else if (c.key === "installationLocation") colWidth = "230px";
         else if (c.key === "code" || c.key === "assetCode") colWidth = "150px";
 
         return {

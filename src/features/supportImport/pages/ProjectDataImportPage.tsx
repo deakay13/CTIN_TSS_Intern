@@ -17,7 +17,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const canImport = access.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
 
   return (
-    <PageLayout title="Nhập dữ liệu dự án (CSV)" description="Tải lên file CSV database dự án để tự động chia vào các danh sách: Khách hàng, Vendor, Thiết bị, Dự án.">
+    <PageLayout title="Nhập dữ liệu dự án" description="Tải lên tập tin Excel hoặc CSV để đồng bộ Khách hàng, Vendor, PO, Thiết bị và Dự án.">
       {isAccessLoading ? (
         <PageState kind="loading" message="Đang xác minh quyền hạn..." />
       ) : !canImport ? (
@@ -27,7 +27,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
           <section style={{ marginBottom: 20 }}>
             <input 
               type="file" 
-              accept=".csv" 
+              accept=".xlsx,.csv"
+              aria-label="Chọn tập tin dữ liệu dự án"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) void vm.handleFileChange(f);
@@ -40,7 +41,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
 
           {vm.records.length > 0 && !vm.error && (
             <section style={{ padding: 16, backgroundColor: "#f3f2f1", marginBottom: 20 }}>
-              <h3>Preview</h3>
+              <h3>Xem trước</h3>
               <p>Tìm thấy: {vm.records.length} dòng dữ liệu</p>
               <button 
                 type="button" 
@@ -63,7 +64,25 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
           )}
 
           {!vm.isWorking && vm.progress === 100 && !vm.error && (
-            <PageState kind="empty" message="Nhập dữ liệu thành công!" />
+            <>
+              <PageState kind="empty" message={`Đã nhập thành công ${vm.result?.importedRows || 0} dòng dữ liệu.`} />
+              {vm.result && vm.result.failedRows.length > 0 && (
+                <section aria-label="Các dòng nhập không thành công" style={{ marginTop: 16 }}>
+                  <h3>Các dòng cần kiểm tra</h3>
+                  <ul>
+                    {vm.result.failedRows.map(failure => <li key={`${failure.sourceRow}-${failure.message}`}>Dòng {failure.sourceRow}: {failure.message}</li>)}
+                  </ul>
+                </section>
+              )}
+              {vm.result && vm.result.conflicts.length > 0 && (
+                <section aria-label="Các dữ liệu xung đột" style={{ marginTop: 16 }}>
+                  <h3>Các dữ liệu xung đột đã giữ nguyên</h3>
+                  <ul>
+                    {vm.result.conflicts.map(conflict => <li key={`${conflict.sourceRow}-${conflict.entity}-${conflict.field}`}>Dòng {conflict.sourceRow}: {conflict.entity} · {conflict.field} đang là “{conflict.existingValue}”, file là “{conflict.importValue}”.</li>)}
+                  </ul>
+                </section>
+              )}
+            </>
           )}
         </>
       )}

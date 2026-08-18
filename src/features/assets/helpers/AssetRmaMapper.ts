@@ -13,33 +13,63 @@ export const ASSET_RMA_FIELDS = {
   vendorCaseReference: "VendorCaseReference",
   status: "Status",
   openedAt: "OpenedAt",
+  note: "Note",
+  owner: "Owner",
+  receivedAt: "ReceivedAt",
+  defectReceivedAt: "DefectReceivedAt",
+  defectReturnedAt: "DefectReturnedAt",
 } as const;
 
 export type IAssetRmaListItem = Record<string, string | number | undefined>;
 
 export class AssetRmaMapper {
   public static mapCase(item: IAssetRmaListItem): IAssetRmaCase {
+    // ticketId can be optional now if it's missing or 0
+    let ticketId: number | undefined = undefined;
+    if (typeof item[ASSET_RMA_FIELDS.ticketId] === "number" && item[ASSET_RMA_FIELDS.ticketId] !== 0) {
+      ticketId = item[ASSET_RMA_FIELDS.ticketId] as number;
+    } else if (typeof item[ASSET_RMA_FIELDS.ticketId] === "string" && item[ASSET_RMA_FIELDS.ticketId]) {
+      ticketId = parseInt(item[ASSET_RMA_FIELDS.ticketId] as string, 10) || undefined;
+    }
+
     return {
       id: this.getRequiredNumber(item, ASSET_RMA_FIELDS.id),
-      ticketId: this.getRequiredNumber(item, ASSET_RMA_FIELDS.ticketId),
+      ticketId: ticketId,
       assetId: this.getRequiredNumber(item, ASSET_RMA_FIELDS.assetId),
+      assetCode: typeof item.AssetCode === "string" ? item.AssetCode : (typeof item.DeviceCode === "string" ? item.DeviceCode : ""),
       originalSerialNumber: this.getRequiredString(item, ASSET_RMA_FIELDS.originalSerialNumber),
       replacementSerialNumber: this.getOptionalString(item, ASSET_RMA_FIELDS.replacementSerialNumber),
       vendorCaseReference: this.getOptionalString(item, ASSET_RMA_FIELDS.vendorCaseReference),
       status: this.getStatus(item[ASSET_RMA_FIELDS.status]),
       openedAt: this.getRequiredDate(item, ASSET_RMA_FIELDS.openedAt),
+      note: this.getOptionalString(item, ASSET_RMA_FIELDS.note),
+      owner: this.getOptionalString(item, ASSET_RMA_FIELDS.owner),
+      receivedAt: this.getOptionalDate(item, ASSET_RMA_FIELDS.receivedAt),
+      defectReceivedAt: this.getOptionalDate(item, ASSET_RMA_FIELDS.defectReceivedAt),
+      defectReturnedAt: this.getOptionalDate(item, ASSET_RMA_FIELDS.defectReturnedAt),
     };
   }
 
   public static toListItem(input: Partial<IAssetRmaCase>): Record<string, unknown> {
     const data: Record<string, unknown> = {};
-    this.assign(data, ASSET_RMA_FIELDS.ticketId, input.ticketId);
+    if (input.ticketId !== undefined) {
+      this.assign(data, ASSET_RMA_FIELDS.ticketId, input.ticketId);
+    }
     this.assign(data, ASSET_RMA_FIELDS.assetId, input.assetId);
     this.assign(data, ASSET_RMA_FIELDS.originalSerialNumber, input.originalSerialNumber);
     this.assign(data, ASSET_RMA_FIELDS.replacementSerialNumber, input.replacementSerialNumber);
     this.assign(data, ASSET_RMA_FIELDS.vendorCaseReference, input.vendorCaseReference);
-    this.assign(data, ASSET_RMA_FIELDS.status, input.status);
-    this.assign(data, ASSET_RMA_FIELDS.openedAt, input.openedAt?.toISOString());
+    this.assign(data, ASSET_RMA_FIELDS.status, input.status || "Closed");
+    
+    const openedAtStr = input.openedAt instanceof Date ? input.openedAt.toISOString() : (input.openedAt || new Date().toISOString());
+    this.assign(data, ASSET_RMA_FIELDS.openedAt, openedAtStr);
+    
+    this.assign(data, ASSET_RMA_FIELDS.note, input.note);
+    this.assign(data, ASSET_RMA_FIELDS.owner, input.owner);
+    this.assign(data, ASSET_RMA_FIELDS.receivedAt, input.receivedAt instanceof Date ? input.receivedAt.toISOString() : input.receivedAt);
+    this.assign(data, ASSET_RMA_FIELDS.defectReceivedAt, input.defectReceivedAt instanceof Date ? input.defectReceivedAt.toISOString() : input.defectReceivedAt);
+    this.assign(data, ASSET_RMA_FIELDS.defectReturnedAt, input.defectReturnedAt instanceof Date ? input.defectReturnedAt.toISOString() : input.defectReturnedAt);
+
     return data;
   }
 
@@ -80,5 +110,16 @@ export class AssetRmaMapper {
       throw new Error(`Asset RMA field '${field}' is not a valid date.`);
     }
     return date;
+  }
+
+  private static getOptionalDate(item: IAssetRmaListItem, field: string): Date | undefined {
+    const value = item[field];
+    if (typeof value === "string" && value.trim()) {
+      const date = new Date(value);
+      if (!Number.isNaN(date.getTime())) {
+        return date;
+      }
+    }
+    return undefined;
   }
 }

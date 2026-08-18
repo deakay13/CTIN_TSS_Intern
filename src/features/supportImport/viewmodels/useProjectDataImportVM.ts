@@ -1,12 +1,15 @@
 import * as React from "react";
 import { ProjectDataParser, IParsedProjectRecord } from "../services/ProjectDataParser";
-import { ProjectDataImportService } from "../services/ProjectDataImportService";
+import { ProjectDataImportService, IProjectDataImportResult } from "../services/ProjectDataImportService";
 import { SPHttpClient } from "@microsoft/sp-http";
+import { ProjectDataImportRepository } from "../repositories/ProjectDataImportRepository";
 
 export interface IProjectDataImportVMOptions {
   spHttpClient: SPHttpClient;
   siteUrl: string;
 }
+
+const MAX_IMPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [file, setFile] = React.useState<File | null>(null);
@@ -15,18 +18,24 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [progress, setProgress] = React.useState(0);
   const [statusMessage, setStatusMessage] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+  const [result, setResult] = React.useState<IProjectDataImportResult | null>(null);
 
   const handleFileChange = async (selectedFile: File) => {
+    if (selectedFile.size > MAX_IMPORT_FILE_SIZE_BYTES) {
+      setError("Tập tin vượt quá dung lượng tối đa 10 MB.");
+      return;
+    }
     setFile(selectedFile);
     setIsWorking(true);
     setError(null);
-    setStatusMessage("Parsing file...");
+    setResult(null);
+    setStatusMessage("Đang đọc tập tin...");
     try {
-      const parsed = await ProjectDataParser.parseCSV(selectedFile);
+      const parsed = await ProjectDataParser.parse(selectedFile);
       setRecords(parsed);
-      setStatusMessage(`Found ${parsed.length} records. Ready to import.`);
+      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu. Sẵn sàng nhập.`);
     } catch (err) {
-      setError("Failed to parse file. " + String(err));
+      setError("Không thể đọc tập tin. " + String(err));
     } finally {
       setIsWorking(false);
     }
@@ -37,17 +46,20 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setIsWorking(true);
     setError(null);
     setProgress(0);
+    setResult(null);
 
-    const service = new ProjectDataImportService(options.spHttpClient, options.siteUrl);
+    const repository = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
+    const service = new ProjectDataImportService(options.spHttpClient, options.siteUrl, repository);
     
     try {
-      await service.importData(records, (msg, pct) => {
+      const importResult = await service.importData(records, (msg, pct) => {
         setStatusMessage(msg);
         setProgress(pct);
       });
-      setStatusMessage("Import completely finished.");
+      setResult(importResult);
+      setStatusMessage(importResult.failedRows.length > 0 ? "Đã nhập xong, có dòng cần kiểm tra." : "Đã nhập dữ liệu thành công.");
     } catch (err) {
-      setError("Import failed: " + String(err));
+      setError("Không thể nhập dữ liệu. " + String(err));
     } finally {
       setIsWorking(false);
     }
@@ -60,6 +72,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     progress,
     statusMessage,
     error,
+    result,
     handleFileChange,
     startImport
   };

@@ -1,125 +1,100 @@
-import { SPHttpClient, ISPHttpClientOptions } from "@microsoft/sp-http";
-import type { IParsedProjectRecord } from "./ProjectDataParser";
+import { SPHttpClient } from "@microsoft/sp-http";
+import { ProjectDataImportRepository, type IProjectDataImportRepository, type IProjectImportConflict } from "../repositories/ProjectDataImportRepository";
+import { IParsedProjectRecord, ProjectDataParser } from "./ProjectDataParser";
+
+export interface IProjectDataImportFailure {
+  sourceRow: number;
+  message: string;
+}
+
+export interface IProjectDataImportResult {
+  importedRows: number;
+  failedRows: IProjectDataImportFailure[];
+  conflicts: Array<IProjectImportConflict & { sourceRow: number }>;
+}
+
+type ProjectDataImportStage = "validation" | "customer" | "vendor" | "po" | "device" | "project";
 
 export class ProjectDataImportService {
-  constructor(private spHttpClient: SPHttpClient, private siteUrl: string) {}
+  private readonly repository: IProjectDataImportRepository;
 
-  public async importData(records: IParsedProjectRecord[], onProgress: (msg: string, percent: number) => void): Promise<void> {
-    onProgress("Extracting distinct entities...", 5);
-
-    const customers = new Set<string>();
-    const vendors = new Set<string>();
-    const devices = new Map<string, { deviceName: string, partNumber: string }>();
-
-    for (const r of records) {
-      if (r.customer) customers.add(r.customer);
-      if (r.supplier) vendors.add(r.supplier);
-      if (r.serialNumber) {
-        devices.set(r.serialNumber, { deviceName: r.deviceName, partNumber: r.partNumber });
-      }
-    }
-
-    onProgress("Syncing Customers...", 10);
-    const customerMap = await this._syncEntities("TSS_Customers", "CustomerCode", Array.from(customers), (code) => ({ Title: code, CustomerCode: code, CustomerName: code, IsActive: true }));
-
-    onProgress("Syncing Vendors...", 30);
-    const vendorMap = await this._syncEntities("TSS_Vendor", "VendorID", Array.from(vendors), (code) => ({ Title: code, VendorID: code, VendorName: code }));
-
-    onProgress("Syncing Devices...", 50);
-    const deviceSerials = Array.from(devices.keys());
-    const deviceMap = await this._syncEntities("TSS_Devices", "SerialNumberNormalized", deviceSerials, (serial) => {
-      const dev = devices.get(serial);
-      return { Title: serial, SerialNumberNormalized: serial, DeviceName: dev?.deviceName || serial, PartNumber: dev?.partNumber };
-    });
-
-    onProgress("Importing Projects...", 70);
-    await this._importProjects(records, customerMap, vendorMap, deviceMap, onProgress);
-
-    onProgress("Import completed successfully.", 100);
+  public constructor(
+    spHttpClient: SPHttpClient,
+    siteUrl: string,
+    repository?: IProjectDataImportRepository,
+  ) {
+    this.repository = repository || new ProjectDataImportRepository(spHttpClient, siteUrl);
   }
 
-  private async _syncEntities(listName: string, keyField: string, keys: string[], createPayload: (key: string) => any): Promise<Map<string, number>> {
-    const idMap = new Map<string, number>();
-    if (keys.length === 0) return idMap;
+  public async importData(
+    records: readonly IParsedProjectRecord[],
+    onProgress: (message: string, percent: number) => void,
+  ): Promise<IProjectDataImportResult> {
+    const failedRows: IProjectDataImportFailure[] = [];
+    const conflicts: Array<IProjectImportConflict & { sourceRow: number }> = [];
+    let importedRows = 0;
+    onProgress("Đang nhập dữ liệu dự án...", 5);
 
-    const getUrl = `${this.siteUrl}/_api/web/lists/getbytitle('${listName}')/items?$select=Id,${keyField}&$top=4999`;
-    const response = await this.spHttpClient.get(getUrl, SPHttpClient.configurations.v1);
-    const data = await response.json();
-
-    const existing = new Set<string>();
-    for (const item of data.value || []) {
-      const keyVal = item[keyField];
-      if (keyVal) {
-        idMap.set(keyVal, item.Id);
-        existing.add(keyVal);
-      }
-    }
-
-    const missing = keys.filter(k => !existing.has(k));
-    if (missing.length === 0) return idMap;
-
-    const postUrl = `${this.siteUrl}/_api/web/lists/getbytitle('${listName}')/items`;
-
-    for (const key of missing) {
-      const payload = createPayload(key);
-      const options: ISPHttpClientOptions = { body: JSON.stringify(payload) };
-
-      const createResponse = await this.spHttpClient.post(postUrl, SPHttpClient.configurations.v1, options);
-      const created = await createResponse.json();
-      idMap.set(key, created.Id);
-    }
-
-    return idMap;
-  }
-
-  private async _importProjects(records: IParsedProjectRecord[], customerMap: Map<string, number>, vendorMap: Map<string, number>, deviceMap: Map<string, number>, onProgress: (msg: string, percent: number) => void): Promise<void> {
-    const listName = "TSS_Projects";
-
-    const getUrl = `${this.siteUrl}/_api/web/lists/getbytitle('${listName}')/items?$select=Id,ProjectCode&$top=4999`;
-    const existingResponse = await this.spHttpClient.get(getUrl, SPHttpClient.configurations.v1);
-    const existingData = await existingResponse.json();
-    const existingProjectIds = new Map<string, number>();
-    for (const item of existingData.value || []) {
-      if (item.ProjectCode) existingProjectIds.set(item.ProjectCode, item.Id);
-    }
-
-    let totalProcessed = 0;
-
-    for (const r of records) {
-      const payload = {
-        ProjectCode: r.projectCode,
-        ProjectName: r.projectName,
-        ServiceStartDate: r.startDate || null,
-        ServiceEndDate: r.endDate || null,
-        SupStartDate: r.startDateSup || null,
-        SupEndDate: r.endDateSup || null,
-        CustomerWarning: r.customerWarning,
-        VendorWarning: r.vendorWarning,
-        CustomerIdId: customerMap.get(r.customer) || null,
-        SupplierIdId: vendorMap.get(r.supplier) || null,
-        DeviceIdId: deviceMap.get(r.serialNumber) || null
-      };
-
-      const existingId = existingProjectIds.get(r.projectCode);
-      if (existingId) {
-        const updateUrl = `${this.siteUrl}/_api/web/lists/getbytitle('${listName}')/items(${existingId})`;
-        const options: ISPHttpClientOptions = {
-          body: JSON.stringify(payload),
-          headers: { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" },
-        };
-        await this.spHttpClient.post(updateUrl, SPHttpClient.configurations.v1, options);
+    for (let index = 0; index < records.length; index++) {
+      const record = records[index];
+      const sourceRow = record.sourceRow || index + 2;
+      const validationErrors = ProjectDataParser.getValidationErrors(record);
+      if (validationErrors.length > 0) {
+        failedRows.push({ sourceRow, message: validationErrors.join(" ") });
+        this.logError({
+          sourceRow,
+          projectCode: record.projectCode,
+          stage: "validation",
+          record,
+          errors: validationErrors,
+        });
       } else {
-        const postUrl = `${this.siteUrl}/_api/web/lists/getbytitle('${listName}')/items`;
-        const options: ISPHttpClientOptions = { body: JSON.stringify(payload) };
-        const createResponse = await this.spHttpClient.post(postUrl, SPHttpClient.configurations.v1, options);
-        const created = await createResponse.json();
-        existingProjectIds.set(r.projectCode, created.Id);
+        try {
+          const rowConflicts = await this.importRecord(record, sourceRow);
+          conflicts.push(...rowConflicts.map(conflict => ({ ...conflict, sourceRow })));
+          importedRows++;
+        } catch (error) {
+          failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });
+        }
       }
-
-      totalProcessed++;
-      if (totalProcessed % 10 === 0 || totalProcessed === records.length) {
-        onProgress(`Importing Projects... (${totalProcessed}/${records.length})`, 70 + (totalProcessed / records.length) * 25);
-      }
+      onProgress(`Đang nhập dữ liệu dự án (${index + 1}/${records.length})`, 5 + ((index + 1) / records.length) * 95);
     }
+
+    return { importedRows, failedRows, conflicts };
+  }
+
+  private async importRecord(record: IParsedProjectRecord, sourceRow: number): Promise<IProjectImportConflict[]> {
+    const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
+    const vendor = await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier));
+    const po = await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po));
+    const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
+    const projectConflicts = await this.importStage(sourceRow, record, "project", () => this.repository.upsertProject(record, { customerId: customer.id, vendorId: vendor.id, poId: po.id, deviceId: device.id }));
+    return [...customer.conflicts, ...vendor.conflicts, ...po.conflicts, ...device.conflicts, ...projectConflicts];
+  }
+
+  private async importStage<T>(sourceRow: number, record: IParsedProjectRecord, stage: ProjectDataImportStage, action: () => Promise<T>): Promise<T> {
+    this.logInfo({ sourceRow, projectCode: record.projectCode, stage, status: "started", record });
+    try {
+      const result = await action();
+      this.logInfo({ sourceRow, projectCode: record.projectCode, stage, status: "succeeded" });
+      return result;
+    } catch (error) {
+      this.logError({
+        sourceRow,
+        projectCode: record.projectCode,
+        stage,
+        record,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  private logInfo(payload: Record<string, unknown>): void {
+    console.info(JSON.stringify({ event: "project-data-import", ...payload }));
+  }
+
+  private logError(payload: Record<string, unknown>): void {
+    console.error(JSON.stringify({ event: "project-data-import", status: "failed", ...payload }));
   }
 }

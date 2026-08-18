@@ -14,6 +14,7 @@ import {
   useMdmAccess,
   type MdmPermissionActionCode,
 } from "@features/supportCatalog";
+import { AssetRmaRepository, type IAssetRmaRepository } from "@features/assets";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
@@ -71,6 +72,13 @@ export const useMdmPageModule = (
     return runtime.mdm.supportCatalog;
   }, [context, runtime.mdm.supportCatalog]);
 
+  const rmaRepository = React.useMemo<IAssetRmaRepository | undefined>(() => {
+    if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
+      return new AssetRmaRepository(context);
+    }
+    return undefined; // Or mock if available
+  }, [context]);
+
   return React.useMemo(
     () => ({
       key: "mdm",
@@ -96,13 +104,7 @@ export const useMdmPageModule = (
               <AssetsPage
                 catalog={catalog}
                 access={runtime.adm.access}
-                rmaCases={runtime.platform.operationsRuntime.rmaCases}
-                rmaEventsByCaseId={
-                  runtime.platform.operationsRuntime.rmaEventsByCaseId
-                }
-                onTransitionRma={
-                  runtime.platform.operationsRuntime.transitionRma
-                }
+                rmaRepository={rmaRepository}
               />
             </MdmPageShell>
           </MdmRouteGate>
@@ -137,6 +139,7 @@ export const useMdmPageModule = (
     }),
     [
       catalog,
+      rmaRepository,
       runtime.platform.operationsRuntime,
       context,
       runtime.adm.access,
