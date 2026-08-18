@@ -31,7 +31,6 @@ export const REPORT_FILTER_PROJECT_FIELDS = {
   code: "ProjectCode",
   name: "ProjectName",
   customer: "CustomerId",
-  status: "Status",
   serviceStartDate: "ServiceStartDate",
   serviceEndDate: "ServiceEndDate",
 } as const;

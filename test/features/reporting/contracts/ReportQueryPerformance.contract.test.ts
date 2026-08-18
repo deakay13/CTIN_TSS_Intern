@@ -153,7 +153,7 @@ const sourceRows = (
         OccurredAt: "2026-07-15T00:00:00.000Z",
       }] };
     case "TSS_NotificationLogs":
-      return { items: [{ Id: 2, TicketId: { Id: 1 }, TicketSLAId: { Id: 1 }, SourceModule: "SLA", Status: "Sent", ActionType: "EscalateL1", SentAt: "2026-07-16T00:00:00.000Z" }] };
+      return { items: [{ Id: 2, TicketId: { Id: 1 }, TicketSLAId: { Id: 1 }, SourceModule: "SLA", Status: "Sent", ActionType: "L1", SentAt: "2026-07-16T00:00:00.000Z" }] };
     case "TSS_TicketActivities":
       if (options?.filter?.indexOf("ActivityType eq 'Worklog'") !== -1) {
         return { items: [{ Id: 1, TicketId: { Id: 1 }, ActivityType: "Worklog", DurationMinutes: 15 }] };

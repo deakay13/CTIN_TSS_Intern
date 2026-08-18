@@ -425,7 +425,7 @@ describe("SharePointReportDetailRepository", () => {
           { Id: 4, TicketId: { Id: 2 }, TicketSLAId: { Id: 1002 }, EventType: "RESUME", OccurredAt: "2026-07-05T00:00:00.000Z" },
         ] };
         return { items: [
-          { Id: 5, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, SourceModule: "SLA", Status: "Sent", ActionType: "EscalateL1", SentAt: "2026-07-06T00:00:00.000Z" },
+          { Id: 5, TicketId: { Id: 1 }, TicketSLAId: { Id: 1001 }, SourceModule: "SLA", Status: "Sent", ActionType: "L1", SentAt: "2026-07-06T00:00:00.000Z" },
         ] };
       },
     );
