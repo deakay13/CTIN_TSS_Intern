@@ -75,6 +75,13 @@ export const SlaMappingsSection: React.FC<{
       },
     },
     {
+      id: "priority",
+      title: "Ưu tiên",
+      width: "90px",
+      sortAccessor: (mapping) => mapping.priority,
+      render: (mapping) => String(mapping.priority),
+    },
+    {
       id: "effectiveFrom",
       title: "Hiệu lực từ",
       width: "120px",

@@ -33,6 +33,7 @@ const aggregate = (
     projectId,
     severity: "Critical",
     slaDefinitionId: definition.id,
+    priority: 10,
     effectiveFrom: "2026-01-01",
   };
   const started = new TicketSlaLifecycleService().start({

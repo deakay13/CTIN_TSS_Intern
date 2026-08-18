@@ -78,9 +78,11 @@ export default class SlaTicketResolutionFacade {
       mapping: ISlaProjectSlaMapping;
       policy: ISlaPolicyAdministrationRecord;
     } => !!candidate.policy);
-    if (effectiveCandidates.length > 1) {
+    effectiveCandidates.sort((left, right) => left.mapping.priority - right.mapping.priority);
+    if (effectiveCandidates.length > 1 &&
+      effectiveCandidates[0].mapping.priority === effectiveCandidates[1].mapping.priority) {
       throw new Error(
-        `Multiple Published SLA Definitions map Project #${input.projectId} and Severity #${input.severityId}.`,
+        `Multiple Published SLA Definitions have the same highest Priority for Project #${input.projectId} and Severity #${input.severityId}.`,
       );
     }
     const selected = effectiveCandidates[0];

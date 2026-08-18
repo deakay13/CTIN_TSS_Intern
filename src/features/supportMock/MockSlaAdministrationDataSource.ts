@@ -70,6 +70,7 @@ const SEED_MAPPING: ISlaProjectSlaMapping = {
   projectId: 1,
   severity: "Critical",
   slaDefinitionId: 1,
+  priority: 10,
   effectiveFrom: "2026-01-01",
 };
 

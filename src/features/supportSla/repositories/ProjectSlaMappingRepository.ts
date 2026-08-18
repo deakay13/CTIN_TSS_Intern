@@ -40,6 +40,7 @@ export default class ProjectSlaMappingRepository
         "SeverityId/SeverityCode",
         "SeverityId/Level",
         "SlaDefinitionId/Id",
+        "Priority",
         "EffectiveFrom",
         "EffectiveTo",
         "Created",
@@ -56,6 +57,7 @@ export default class ProjectSlaMappingRepository
           severityId: this.lookupId(item.SeverityId),
           severity: this.severity(item.SeverityId),
           slaDefinitionId: this.lookupId(item.SlaDefinitionId),
+          priority: this.priority(item),
           effectiveFrom: this.effectiveFrom(item),
           effectiveTo: this.effectiveTo(item),
         });
@@ -72,15 +74,16 @@ export default class ProjectSlaMappingRepository
     if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0) throw new Error("Dự án và SLA là bắt buộc.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
     if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo <= mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải sau ngày hiệu lực.");
+    if (!Number.isInteger(mapping.priority) || mapping.priority <= 0) throw new Error("Priority must be a positive integer.");
     const severityId = await this.resolveSeverityId(mapping.severity);
     const duplicate = await this.getItems<IMappingItem>(this.listTitle(), {
-      select: ["Id", "EffectiveFrom", "EffectiveTo"],
+      select: ["Id", "Priority", "EffectiveFrom", "EffectiveTo"],
       filter: `ProjectIdId eq ${mapping.projectId} and SeverityIdId eq ${severityId}`,
       top: 200,
     });
     const candidateTo = mapping.effectiveTo || "9999-12-31";
     if (duplicate.items.some((item) => {
-      if (item.Id === mapping.id) return false;
+      if (item.Id === mapping.id || Number(item.Priority) !== mapping.priority) return false;
       const existingFrom = this.dateOnly(item.EffectiveFrom, "EffectiveFrom");
       const existingTo = item.EffectiveTo
         ? this.dateOnly(item.EffectiveTo, "EffectiveTo")
@@ -93,6 +96,7 @@ export default class ProjectSlaMappingRepository
       ProjectIdId: await this.resolveProjectId(mapping.projectId),
       SeverityIdId: severityId,
       SlaDefinitionIdId: mapping.slaDefinitionId,
+      Priority: mapping.priority,
       EffectiveFrom: mapping.effectiveFrom,
       EffectiveTo: mapping.effectiveTo || OPEN_ENDED_EFFECTIVE_TO,
     };
@@ -132,6 +136,18 @@ export default class ProjectSlaMappingRepository
     if (typeof value !== "object" || !value || typeof value.ProjectCode !== "string") return undefined;
     const code = value.ProjectCode.trim();
     return code || undefined;
+  }
+  private priority(item: IMappingItem): number {
+    if (item.Priority === undefined || item.Priority === null || item.Priority === "") {
+      // Existing mappings predate the Priority column. Keep them visible and
+      // let the next administrator edit persist an explicit Priority value.
+      return 100;
+    }
+    const priority = Number(item.Priority);
+    if (!Number.isInteger(priority) || priority <= 0) {
+      throw new Error("Project SLA mapping has invalid Priority.");
+    }
+    return priority;
   }
   private effectiveFrom(item: IMappingItem): string {
     return this.dateOnly(item.EffectiveFrom || item.Created, "EffectiveFrom");

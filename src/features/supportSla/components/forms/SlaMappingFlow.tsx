@@ -16,6 +16,7 @@ const emptyMapping = (): ISlaProjectSlaMapping => ({
   projectId: 0,
   severity: "Medium",
   slaDefinitionId: 0,
+  priority: 100,
   effectiveFrom: TODAY(),
 });
 
@@ -59,6 +60,7 @@ export const SlaMappingFlow: React.FC<{
     : undefined;
   const hasScope = mapping.projectId > 0 && !!mapping.severity;
   const hasRule = mapping.slaDefinitionId > 0 &&
+    Number.isInteger(mapping.priority) && mapping.priority > 0 &&
     !!mapping.effectiveFrom &&
     !rangeError;
   const canSubmit = hasScope && hasRule;
@@ -147,6 +149,13 @@ export const SlaMappingFlow: React.FC<{
               onChange={(value) => updateMapping({
                 slaDefinitionId: Number(value),
               })}
+            />
+            <CustomTextField
+              label="Mức ưu tiên (1 là cao nhất)"
+              required
+              type="number"
+              value={String(mapping.priority)}
+              onChange={(value) => updateMapping({ priority: Number(value) })}
             />
             <CustomTextField
               label="Hiệu lực từ"
