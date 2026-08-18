@@ -118,7 +118,7 @@ export class ReportDetailSharePointMapper {
       this.choice(row.SourceModule, ["SLA"] as const, "TSS_NotificationLogs.SourceModule");
       this.choice(row.Status, ["Sent"] as const, "TSS_NotificationLogs.Status");
       const action = this.requiredText(row.ActionType, "TSS_NotificationLogs.ActionType");
-      if (!/^Escalate(?:L1|L2|L3)?$/.test(action)) {
+      if (!/^(?:L1|L2|L3)$/.test(action)) {
         this.fail("TSS_NotificationLogs.ActionType", "UNSUPPORTED_CHOICE");
       }
       return {

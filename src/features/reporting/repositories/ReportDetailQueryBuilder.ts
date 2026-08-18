@@ -95,7 +95,7 @@ export class ReportDetailQueryBuilder {
     return [
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sourceModule} eq 'SLA'`,
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.status} eq 'Sent'`,
-      this.textGroup(REPORT_DETAIL_NOTIFICATION_FIELDS.actionType, ["EscalateL1", "EscalateL2", "EscalateL3"]),
+      this.textGroup(REPORT_DETAIL_NOTIFICATION_FIELDS.actionType, ["L1", "L2", "L3"]),
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} ge '${fromInclusiveUtc}'`,
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} lt '${toExclusiveUtc}'`,
       tickets,

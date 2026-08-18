@@ -67,14 +67,19 @@ export default class SharePointSlaNotificationRepository
       throw new Error("Notification batch size must be an integer in [1, 4999].");
     }
     const instant = asOf.toISOString();
-    const items = await this.getAllItems<INotificationItem>(this.listTitle(), {
+    const result = await this.getItems<INotificationItem>(this.listTitle(), {
       select: this.selectFields(),
       expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
-      filter: `(Status eq 'Pending' or Status eq 'Failed') and NextAttemptAt le datetime'${instant}'`,
-      orderBy: [{ field: "NextAttemptAt" }],
+      filter: `SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed') and NextAttemptAt le '${instant}'`,
+      orderBy: [{ field: "NextAttemptAt", ascending: true }, { field: "Id", ascending: true }],
       top: batchSize,
     });
-    return this.mapItems(items);
+    try {
+      return result.items.map((item) => this.map(item));
+    } catch (caught) {
+      const detail = caught instanceof Error ? caught.message : String(caught);
+      throw new Error(`SLA_NOTIFICATION_OUTBOX_INVALID: ${detail}`);
+    }
   }
 
   public async save(record: ISlaNotificationOutboxRecord): Promise<ISlaNotificationOutboxRecord> {
@@ -195,15 +200,14 @@ export default class SharePointSlaNotificationRepository
   }
 
   private action(value: INotificationItem[string]): SlaWarningAction {
-    if (value === "L2") return "EscalateL2";
-    if (value === "L3") return "EscalateL3";
-    if (value === "Warn" || value === "EscalateL1" || value === "EscalateL2" || value === "EscalateL3" || value === "Leadership") return value;
+    if (value === "EscalateL1") return "L1";
+    if (value === "EscalateL2") return "L2";
+    if (value === "EscalateL3") return "L3";
+    if (value === "Warn" || value === "L1" || value === "L2" || value === "L3" || value === "Leadership") return value;
     throw new Error("Notification has an invalid ActionType.");
   }
 
   private toSharePointAction(value: SlaWarningAction): string {
-    if (value === "EscalateL2") return "EscalateL2";
-    if (value === "EscalateL3") return "EscalateL3";
     return value;
   }
 

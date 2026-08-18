@@ -6,8 +6,8 @@ const policy = (overrides: Partial<ISlaPolicyAdministrationRecord> = {}): ISlaPo
   id: 7,
   code: "SLA-07",
   name: "SLA-07",
-  severityId: 3,
-  severity: "Medium",
+  severityId: 4,
+  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
@@ -20,14 +20,18 @@ const policy = (overrides: Partial<ISlaPolicyAdministrationRecord> = {}): ISlaPo
   ...overrides,
 });
 
+const source = (mappings: readonly unknown[]) => ({
+  getPolicies: async () => [policy()],
+  getMappings: async () => mappings as never,
+  getProjectDefaultPolicyId: async () => 7,
+  calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
+});
+
 describe("SlaTicketResolutionFacade", () => {
-  it("uses the exact SLA Definition lookup stored on the Project", async () => {
-    const facade = new SlaTicketResolutionFacade({} as never, {
-      getPolicies: async () => [policy()],
-      getMappings: async () => [],
-      getProjectDefaultPolicyId: async () => 7,
-      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
-    });
+  it("takes Severity from the Project SLA mapping, not the Definition", async () => {
+    const facade = new SlaTicketResolutionFacade({} as never, source([{
+      id: 5, projectId: 44, severityId: 3, severity: "Medium", slaDefinitionId: 7, effectiveFrom: "2026-01-01",
+    }]));
 
     const prepared = await facade.validateConfiguration({
       ticketId: 1,
@@ -39,16 +43,10 @@ describe("SlaTicketResolutionFacade", () => {
     });
 
     expect(prepared.severity).toBe("Medium");
-    expect(prepared.projectDefaultPolicyId).toBe(7);
   });
 
-  it("rejects a Project SLA lookup whose Definition belongs to another Severity", async () => {
-    const facade = new SlaTicketResolutionFacade({} as never, {
-      getPolicies: async () => [policy({ severityId: 4, severity: "Critical" })],
-      getMappings: async () => [],
-      getProjectDefaultPolicyId: async () => 7,
-      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
-    });
+  it("rejects a project and severity with no effective mapping", async () => {
+    const facade = new SlaTicketResolutionFacade({} as never, source([]));
 
     await expect(facade.validateConfiguration({
       ticketId: 1,

@@ -9,6 +9,7 @@ import type {
 } from "../models/ISlaNotification";
 import type { ISlaWarningPolicyDefinition, SlaWarningMilestone } from "../models/ISlaPolicyAdministration";
 import type { TicketSlaTarget } from "../models/ITicketSla";
+import { SLA_WORKING_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
 const MILESTONE_TARGET: Readonly<Record<SlaWarningMilestone, TicketSlaTarget>> = {
@@ -171,9 +172,11 @@ export default class SlaNotificationAutomationService {
           "Email",
         );
         if (!clock || completed.has(keyPrefix)) return dates;
-        const elapsedMinutes = rule.thresholdPercent !== undefined
-          ? Math.ceil(clock.targetMinutes * rule.thresholdPercent / 100)
-          : Math.max(0, clock.targetMinutes - (rule.thresholdMinutes || 0));
+        const elapsedMinutes = rule.thresholdType === "Percent"
+          ? Math.ceil(clock.targetMinutes * rule.thresholdValue / 100)
+          : rule.thresholdType === "Days"
+            ? rule.thresholdValue * SLA_WORKING_DAY_MINUTES
+            : rule.thresholdValue;
         const actionAt = projection.calendarType === "BusinessHours"
           ? this.addBusinessMinutes(projection.startedAt, elapsedMinutes, input.calendar)
           : new Date(projection.startedAt.getTime() + elapsedMinutes * MINUTE_IN_MILLISECONDS);
@@ -184,10 +187,14 @@ export default class SlaNotificationAutomationService {
   }
 
   private thresholdReached(rule: ISlaWarningPolicyDefinition, targetMinutes: number, remainingMinutes: number): boolean {
-    if (rule.thresholdPercent !== undefined) {
-      return (targetMinutes - remainingMinutes) / targetMinutes * 100 >= rule.thresholdPercent;
+    const elapsedMinutes = targetMinutes - remainingMinutes;
+    if (rule.thresholdType === "Percent") {
+      return elapsedMinutes / targetMinutes * 100 >= rule.thresholdValue;
     }
-    return remainingMinutes <= (rule.thresholdMinutes || 0);
+    const thresholdMinutes = rule.thresholdType === "Days"
+      ? rule.thresholdValue * SLA_WORKING_DAY_MINUTES
+      : rule.thresholdValue;
+    return elapsedMinutes >= thresholdMinutes;
   }
 
   private resolveRecipients(

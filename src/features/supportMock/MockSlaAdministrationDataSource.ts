@@ -46,7 +46,7 @@ const SEED_WARNING: ISlaWarningPolicyDefinition = {
   slaDefinitionId: 1,
   milestone: "Response",
   thresholdType: "Percent",
-  thresholdPercent: 30,
+  thresholdValue: 30,
   action: "Warn",
   recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
   notificationChannels: ["Email"],
@@ -74,9 +74,7 @@ const SEED_MAPPING: ISlaProjectSlaMapping = {
   projectId: 1,
   severity: "Critical",
   slaDefinitionId: 1,
-  priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 
 const RECALC_POLICY: ISlaPolicyAdministrationRecord = {
@@ -417,16 +415,17 @@ const toAuditVersion = (
     CalendarId: policy.businessCalendarId
       ? String(policy.businessCalendarId)
       : null,
+    Description: policy.description || null,
     ResponseMinutes: String(policy.responseMinutes),
-    OnsiteMinutes: policy.onsiteMinutes === undefined
+    OnsiteHours: policy.onsiteMinutes === undefined
       ? null
-      : String(policy.onsiteMinutes),
-    WorkaroundMinutes: policy.workaroundMinutes === undefined
+      : String(policy.onsiteMinutes / 60),
+    WorkaroundHours: policy.workaroundMinutes === undefined
       ? null
-      : String(policy.workaroundMinutes),
-    ResolutionMinutes: policy.resolutionMinutes === undefined
+      : String(policy.workaroundMinutes / 60),
+    ResolutionDays: policy.resolutionMinutes === undefined
       ? null
-      : String(policy.resolutionMinutes),
+      : String(policy.resolutionMinutes / 480),
     EffectiveFrom: policy.effectiveFrom,
     EffectiveTo: policy.effectiveTo || null,
     Status: policy.status,

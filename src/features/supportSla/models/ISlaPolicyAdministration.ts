@@ -9,6 +9,7 @@ export interface ISlaPolicyAdministrationRecord {
   id: number;
   code: string;
   name: string;
+  description?: string;
   /** Existing TSS_Severity lookup selected by this immutable SLA version. */
   severityId?: number;
   severity: TicketSeverity;
@@ -51,12 +52,12 @@ export interface ISlaPublishCommand {
   sourcePolicyId?: number;
 }
 
-export const SLA_WARNING_ACTIONS = ["Warn", "EscalateL1", "EscalateL2", "EscalateL3", "Leadership"] as const;
+export const SLA_WARNING_ACTIONS = ["Warn", "L1", "L2", "L3", "Leadership"] as const;
 export type SlaWarningAction = (typeof SLA_WARNING_ACTIONS)[number];
 export const SLA_WARNING_MILESTONES = ["Response", "Onsite", "Workaround", "Resolution"] as const;
 export type SlaWarningMilestone = (typeof SLA_WARNING_MILESTONES)[number];
 
-export const SLA_WARNING_THRESHOLD_TYPES = ["Percent", "Minutes"] as const;
+export const SLA_WARNING_THRESHOLD_TYPES = ["Minutes", "Days", "Percent"] as const;
 export type SlaWarningThresholdType = (typeof SLA_WARNING_THRESHOLD_TYPES)[number];
 
 export const SLA_WARNING_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
@@ -74,8 +75,7 @@ export interface ISlaWarningPolicyDefinition {
   slaDefinitionId: number;
   milestone: SlaWarningMilestone;
   thresholdType: SlaWarningThresholdType;
-  thresholdPercent?: number;
-  thresholdMinutes?: number;
+  thresholdValue: number;
   action: SlaWarningAction;
   recipientPermissionSets: readonly ISlaRecipientPermissionSetReference[];
   notificationChannels: readonly SlaWarningNotificationChannel[];

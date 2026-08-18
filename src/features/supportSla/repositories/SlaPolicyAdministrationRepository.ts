@@ -22,6 +22,12 @@ import {
   normalizePersistedSlaInstant,
   validateSlaEffectivePeriod,
 } from "../services/SlaEffectivePeriodPolicy";
+import {
+  daysToMinutes,
+  hoursToMinutes,
+  minutesToDays,
+  minutesToHours,
+} from "../services/SlaDurationUnitPolicy";
 
 interface ILookupValue {
   Id: number;
@@ -212,12 +218,13 @@ export default class SlaPolicyAdministrationRepository
     const severityId = await this.resolveSeverityId(normalizedPolicy.severity);
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       SlaCode: normalizedPolicy.code,
+      Description: normalizedPolicy.description || null,
       SeverityIdId: severityId,
       CalendarIdId: normalizedPolicy.businessCalendarId,
       ResponseMinutes: normalizedPolicy.responseMinutes,
-      OnsiteMinutes: normalizedPolicy.onsiteMinutes,
-      WorkaroundMinutes: normalizedPolicy.workaroundMinutes,
-      ResolutionMinutes: normalizedPolicy.resolutionMinutes,
+      OnsiteHours: minutesToHours(normalizedPolicy.onsiteMinutes),
+      WorkaroundHours: minutesToHours(normalizedPolicy.workaroundMinutes),
+      ResolutionDays: minutesToDays(normalizedPolicy.resolutionMinutes),
       EffectiveFrom: normalizedPolicy.effectiveFrom,
       EffectiveTo: normalizedPolicy.effectiveTo || null,
       Status: normalizedPolicy.status,
@@ -253,12 +260,13 @@ export default class SlaPolicyAdministrationRepository
     await this.ensureEffectiveSchemaReadyForWrite();
     await this.updateItemWithEtag(policy.id, {
       SlaCode: normalizeSlaCode(policy.code),
+      Description: policy.description || null,
       SeverityIdId: await this.resolveSeverityId(policy.severity),
       CalendarIdId: policy.businessCalendarId,
       ResponseMinutes: policy.responseMinutes,
-      OnsiteMinutes: policy.onsiteMinutes,
-      WorkaroundMinutes: policy.workaroundMinutes,
-      ResolutionMinutes: policy.resolutionMinutes,
+      OnsiteHours: minutesToHours(policy.onsiteMinutes),
+      WorkaroundHours: minutesToHours(policy.workaroundMinutes),
+      ResolutionDays: minutesToDays(policy.resolutionMinutes),
       EffectiveFrom: policy.effectiveFrom,
       EffectiveTo: policy.effectiveTo || null,
       Status: policy.status,
@@ -288,6 +296,7 @@ export default class SlaPolicyAdministrationRepository
       // lookup display value are SlaCode, so a new SLA must not duplicate it
       // into Title.
       name: code,
+      description: this.optionalString(item.Description),
       severityId: severity.id,
       severity: severity.level,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
@@ -296,9 +305,9 @@ export default class SlaPolicyAdministrationRepository
         item.ResponseMinutes,
         "ResponseMinutes",
       ),
-      onsiteMinutes: this.optionalNumber(item.OnsiteMinutes),
-      workaroundMinutes: this.optionalNumber(item.WorkaroundMinutes),
-      resolutionMinutes: this.optionalNumber(item.ResolutionMinutes),
+      onsiteMinutes: hoursToMinutes(this.optionalNumber(item.OnsiteHours)),
+      workaroundMinutes: hoursToMinutes(this.optionalNumber(item.WorkaroundHours)),
+      resolutionMinutes: daysToMinutes(this.optionalNumber(item.ResolutionDays)),
       effectiveFrom,
       effectiveTo,
       priority: DEFAULT_PRIORITY,
@@ -415,6 +424,10 @@ export default class SlaPolicyAdministrationRepository
     return value.replace(/'/g, "''");
   }
 
+  private optionalString(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+
   private definitionSelect(includeEffectivePeriod: boolean): string[] {
     return [
       "Id",
@@ -430,10 +443,11 @@ export default class SlaPolicyAdministrationRepository
       "SeverityId/Level",
       "SeverityId/Title",
       "CalendarId/Id",
+      "Description",
       "ResponseMinutes",
-      "OnsiteMinutes",
-      "WorkaroundMinutes",
-      "ResolutionMinutes",
+      "OnsiteHours",
+      "WorkaroundHours",
+      "ResolutionDays",
       "Status",
     ];
   }

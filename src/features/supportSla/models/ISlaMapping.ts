@@ -11,10 +11,12 @@ export interface ISlaProjectSlaMapping {
   severityId?: number;
   severity: TicketSeverity;
   slaDefinitionId: number;
-  priority: number;
+  /** @deprecated Mapping Priority was removed from the SharePoint schema. */
+  priority?: number;
+  /** @deprecated Default selection is no longer stored on mapping rows. */
+  isDefault?: boolean;
   effectiveFrom: string;
   effectiveTo?: string;
-  isDefault: boolean;
 }
 
 export interface ISlaResolutionResult {

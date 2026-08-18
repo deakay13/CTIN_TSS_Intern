@@ -66,7 +66,7 @@ describe("ReportDetailSharePointMapper", () => {
       TicketSLAId: { Id: 1001 },
       SourceModule: "SLA",
       Status: "Sent",
-      ActionType: "EscalateL1",
+      ActionType: "L1",
       SentAt: "2026-07-21T00:00:00.000Z",
     })).toEqual({ id: 6, ticketId: 1, ticketSlaId: 1001, occurredAt: "2026-07-21T00:00:00.000Z" });
   });
