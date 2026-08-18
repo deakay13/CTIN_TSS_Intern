@@ -46,6 +46,7 @@ export class ReportExcelWriter implements IReportExportWriter {
       case "Workload":
       case "Customer":
       case "SLA":
+      case "SlaRisk":
         return reportType;
       default:
         throw new Error("INVALID_REPORT_EXPORT_TYPE");
@@ -58,6 +59,7 @@ export class ReportExcelWriter implements IReportExportWriter {
       case "Workload": return "BÁO CÁO PHÂN CÔNG & KHỐI LƯỢNG CÔNG VIỆC";
       case "Customer": return "BÁO CÁO KHÁCH HÀNG & DỰ ÁN";
       case "SLA": return "BÁO CÁO DIỄN BIẾN & RỦI RỌ SLA";
+      case "SlaRisk": return "BÁO CÁO NGUY CƠ VI PHẠM SLA";
       default: return "BÁO CÁO CHI TIẾT";
     }
   }
@@ -68,6 +70,7 @@ export class ReportExcelWriter implements IReportExportWriter {
       case "Workload": return "workload";
       case "Customer": return "customer";
       case "SLA": return "sla";
+      case "SlaRisk": return "sla-risk";
       default: throw new Error("INVALID_REPORT_EXPORT_TYPE");
     }
   }

@@ -28,7 +28,6 @@ export interface IReportSlaRiskWidgetProps {
   readonly layoutMode: ReportPhase2LayoutMode;
   onOpenTicket(ticketId: number): void;
   onRetry(): void;
-  onExportSlaRisk?(): void;
 }
 
 const safeErrorMessage = (message?: string): string => message === "Không thể tải nguy cơ vi phạm SLA."
@@ -100,7 +99,7 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
   </li>
 );
 
-export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry, onExportSlaRisk }) => {
+export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state, layoutMode, onOpenTicket, onRetry }) => {
   const reportRows = state.kind === "ready" ? [...state.rows] : [];
   const pagination = usePagination(reportRows, 10, [state]);
   const focusTargetRef = React.useRef<HTMLElement | null>(null);
@@ -145,7 +144,20 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     );
     return (
       <div data-focus-target="sla-risk-error" ref={focusTargetRef as React.RefObject<HTMLDivElement>} tabIndex={-1}>
-        <MessageBar actions={<DefaultButton onClick={retryWithFocus} text="Thử lại nguy cơ vi phạm SLA" />} messageBarType={MessageBarType.error} role="alert">
+        <MessageBar
+          actions={
+            <DefaultButton
+              className={styles.retryButton}
+              iconProps={{ iconName: "Refresh" }}
+              onClick={retryWithFocus}
+              text="Thử lại nguy cơ vi phạm SLA"
+            />
+          }
+          className={styles.errorMessageBar}
+          isMultiline={false}
+          messageBarType={MessageBarType.error}
+          role="alert"
+        >
           {safeErrorMessage(state.message)}
         </MessageBar>
       </div>
@@ -214,18 +226,9 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
         </div>
       )}
 
-      <Stack horizontal horizontalAlign="space-between" verticalAlign="center" styles={{ root: { marginBottom: 12 } }}>
+      <div style={{ marginBottom: 12 }}>
         <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>Danh sách phiếu</h3>
-        {onExportSlaRisk && (
-          <PrimaryButton
-            className={styles.primaryExportButton}
-            disabled={state.kind !== "ready" || state.rows.length === 0}
-            onRenderIcon={() => <Icon iconName="Download" />}
-            onClick={onExportSlaRisk}
-            text="Xuất Excel"
-          />
-        )}
-      </Stack>
+      </div>
 
       {layoutMode === "mobile" ? (
         <>

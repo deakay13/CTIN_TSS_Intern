@@ -394,12 +394,15 @@ export const ReportFilterPanel: React.FC<IReportFilterPanelProps> = ({ vm, isOpe
                 <DefaultButton
                   className={styles.retryAction}
                   disabled={vm.isLoadingOptions}
+                  iconProps={{ iconName: "Refresh" }}
                   onClick={() => {
                     if (!vm.isLoadingOptions) void vm.retryOptions();
                   }}
                   text={vm.isLoadingOptions ? "Đang tải lại..." : "Tải lại danh mục"}
                 />
               )}
+              className={styles.errorMessageBar}
+              isMultiline={false}
               messageBarType={optionSnapshot ? MessageBarType.warning : MessageBarType.error}
               role={vm.isLoadingOptions ? "status" : "alert"}
             >

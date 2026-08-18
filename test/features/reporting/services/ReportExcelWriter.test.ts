@@ -2,6 +2,7 @@ import type * as ExcelJSModule from "exceljs";
 
 import type { IReportExportDataset } from "../../../../src/features/reporting/domain/models/ReportExport";
 import ReportExcelWriter from "../../../../src/features/reporting/services/ReportExcelWriter";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
 
@@ -13,11 +14,13 @@ const dataset: IReportExportDataset = {
     { key: "count", label: "Count" },
   ],
   rows: [{ value: "normal", url: "https://ctin.vn/report", enabled: true, count: 12.5 }],
+  dataQuality: completeDataQuality(1),
 };
 
 const datasetWith = (value: string): IReportExportDataset => ({
   columns: [{ key: "value", label: "Giá trị" }],
   rows: [{ value }],
+  dataQuality: completeDataQuality(1),
 });
 
 describe("ReportExcelWriter", () => {
@@ -33,14 +36,22 @@ describe("ReportExcelWriter", () => {
     expect(artifact.mimeType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     expect(workbook.worksheets).toHaveLength(1);
     expect(sheet.name).toBe("Workload");
-    expect(sheet.getCell("A1").value).toBe("Giá trị");
-    expect(sheet.getCell("A2").type).not.toBe(ExcelJS.ValueType.Formula);
-    expect(sheet.getCell("A2").hyperlink).toBeUndefined();
-    expect(sheet.getCell("B2").value).toBe("https://ctin.vn/report");
-    expect(sheet.getCell("B2").hyperlink).toBeUndefined();
-    expect(sheet.getCell("C2").value).toBe(true);
-    expect(sheet.getCell("D2").value).toBe(12.5);
-    expect(sheet.views).toEqual(expect.arrayContaining([expect.objectContaining({ state: "frozen", ySplit: 1 })]));
+    expect(sheet.getCell("A4").value).toBe("Giá trị");
+    expect(sheet.getCell("A5").type).not.toBe(ExcelJS.ValueType.Formula);
+    expect(sheet.getCell("A5").hyperlink).toBeUndefined();
+    expect(sheet.getCell("B5").value).toBe("https://ctin.vn/report");
+    expect(sheet.getCell("B5").hyperlink).toBeUndefined();
+    expect(sheet.getCell("C5").value).toBe("true");
+    expect(sheet.getCell("D5").value).toBe(12.5);
+    expect(sheet.views).toEqual(expect.arrayContaining([expect.objectContaining({ state: "frozen", ySplit: 4 })]));
+  });
+
+  it("creates a readable xlsx workbook for SlaRisk report type", async () => {
+    const excel = new ReportExcelWriter(() => new Date("2026-08-01T00:00:00.000Z"));
+
+    const artifact = await excel.write("SlaRisk", dataset);
+    expect(artifact.fileName).toBe("rep-sla-risk-20260801.xlsx");
+    expect(artifact.mimeType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   });
 
   it.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)"])(
@@ -50,7 +61,7 @@ describe("ReportExcelWriter", () => {
       const artifact = await excel.write("Dashboard", datasetWith(dangerous));
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
-      const cell = workbook.worksheets[0].getCell("A2");
+      const cell = workbook.worksheets[0].getCell("A5");
 
       expect(cell.value).toBe(`'${dangerous}`);
       expect(cell.type).not.toBe(ExcelJS.ValueType.Formula);
@@ -69,7 +80,7 @@ describe("ReportExcelWriter", () => {
     const artifact = await excel.write("Dashboard", datasetWith(dangerous));
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(artifact.bytes as unknown as ArrayBuffer);
-    const cell = workbook.worksheets[0].getCell("A2");
+    const cell = workbook.worksheets[0].getCell("A5");
 
     expect(cell.value).toBe(expectedRoundTrip);
     expect(cell.type).not.toBe(ExcelJS.ValueType.Formula);
@@ -86,6 +97,7 @@ describe("ReportExcelWriter", () => {
     await expect(excel.write("Dashboard", {
       columns: [{ key: "value", label: "Giá trị" }],
       rows: [row],
+      dataQuality: completeDataQuality(1),
     } as unknown as IReportExportDataset)).rejects.toThrow("INVALID_REPORT_EXPORT_DATASET");
   });
 

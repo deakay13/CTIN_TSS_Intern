@@ -90,8 +90,47 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
   );
 
   if (state.kind === "loading") return <>{renderHeader()}<ProgressIndicator label="Đang tải diễn biến SLA" /></>;
-  if (state.kind === "error") return <>{renderHeader()}<MessageBar actions={<DefaultButton className={styles.workloadAction} onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error}>Không thể tải diễn biến SLA.</MessageBar></>;
-  if (state.kind === "idle") return <>{renderHeader()}<MessageBar actions={onLoad ? <DefaultButton className={styles.workloadAction} onClick={onLoad} text="Tải báo cáo" /> : undefined}>Chưa tải dữ liệu.</MessageBar></>;
+  if (state.kind === "error") return (
+    <>
+      {renderHeader()}
+      <MessageBar
+        actions={
+          <DefaultButton
+            className={styles.retryButton}
+            iconProps={{ iconName: "Refresh" }}
+            onClick={onRetry}
+            text="Thử lại"
+          />
+        }
+        className={styles.errorMessageBar}
+        isMultiline={false}
+        messageBarType={MessageBarType.error}
+      >
+        Không thể tải diễn biến SLA.
+      </MessageBar>
+    </>
+  );
+  if (state.kind === "idle") return (
+    <>
+      {renderHeader()}
+      <MessageBar
+        actions={
+          onLoad ? (
+            <DefaultButton
+              className={styles.retryButton}
+              iconProps={{ iconName: "Refresh" }}
+              onClick={onLoad}
+              text="Tải báo cáo"
+            />
+          ) : undefined
+        }
+        className={styles.errorMessageBar}
+        isMultiline={false}
+      >
+        Chưa tải dữ liệu.
+      </MessageBar>
+    </>
+  );
   if (state.kind !== "ready") return (
     <>
       {renderHeader()}
