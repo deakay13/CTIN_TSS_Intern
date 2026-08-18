@@ -87,7 +87,6 @@ export class ProjectDataImportService {
 
     for (const r of records) {
       const payload = {
-        Title: r.projectCode,
         ProjectCode: r.projectCode,
         ProjectName: r.projectName,
         ServiceStartDate: r.startDate || null,
