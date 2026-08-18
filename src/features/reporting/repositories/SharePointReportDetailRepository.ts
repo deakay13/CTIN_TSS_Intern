@@ -292,58 +292,58 @@ export class SharePointReportDetailRepository extends ListRepository implements 
     }
     const definitionIds = Array.from(new Set(ticketSla.map((row) => row.slaDefinitionId)));
     const definitionStartedAt = nowMs();
-    const definitionRead = await this.readRowsByIds(
-      definitionIds,
-      request.budget,
-      REPORT_DETAIL_LISTS.slaDefinitions,
-      request.signal,
-    );
-
-    const eventStartedAt = nowMs();
-    const eventRead = await this.readRowsByTicketIds(
-      request.ticketIds,
-      request.budget,
-      "related",
-      REPORT_DETAIL_LISTS.ticketSlaEvents,
-      {
-        select: TIMELINE_EVENT_SELECT,
-        expand: [REPORT_DETAIL_SLA_EVENT_FIELDS.ticket, REPORT_DETAIL_SLA_EVENT_FIELDS.ticketSla],
-        filter: (pageIds) => this.queryBuilder.slaTimelineEvents(
-          pageIds,
-          request.fromInclusiveUtc,
-          request.toExclusiveUtc,
-        ),
-        orderBy: [
-          { field: REPORT_DETAIL_SLA_EVENT_FIELDS.occurredAt, ascending: true },
-          { field: REPORT_DETAIL_SLA_EVENT_FIELDS.id, ascending: true },
-        ],
-        top: REPORT_DETAIL_PAGE_SIZE,
-      },
-      request.signal,
-    );
-
-    const escalationStartedAt = nowMs();
-    const escalationRead = await this.readRowsByTicketIds(
-      request.ticketIds,
-      request.budget,
-      "related",
-      REPORT_DETAIL_LISTS.notificationLogs,
-      {
-        select: ESCALATION_SELECT,
-        expand: [REPORT_DETAIL_NOTIFICATION_FIELDS.ticket, REPORT_DETAIL_NOTIFICATION_FIELDS.ticketSla],
-        filter: (pageIds) => this.queryBuilder.slaEscalations(
-          pageIds,
-          request.fromInclusiveUtc,
-          request.toExclusiveUtc,
-        ),
-        orderBy: [
-          { field: REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt, ascending: true },
-          { field: REPORT_DETAIL_NOTIFICATION_FIELDS.id, ascending: true },
-        ],
-        top: REPORT_DETAIL_PAGE_SIZE,
-      },
-      request.signal,
-    );
+    const eventStartedAt = definitionStartedAt;
+    const escalationStartedAt = definitionStartedAt;
+    const [definitionRead, eventRead, escalationRead] = await Promise.all([
+      this.readRowsByIds(
+        definitionIds,
+        request.budget,
+        REPORT_DETAIL_LISTS.slaDefinitions,
+        request.signal,
+      ),
+      this.readRowsByTicketIds(
+        request.ticketIds,
+        request.budget,
+        "related",
+        REPORT_DETAIL_LISTS.ticketSlaEvents,
+        {
+          select: TIMELINE_EVENT_SELECT,
+          expand: [REPORT_DETAIL_SLA_EVENT_FIELDS.ticket, REPORT_DETAIL_SLA_EVENT_FIELDS.ticketSla],
+          filter: (pageIds) => this.queryBuilder.slaTimelineEvents(
+            pageIds,
+            request.fromInclusiveUtc,
+            request.toExclusiveUtc,
+          ),
+          orderBy: [
+            { field: REPORT_DETAIL_SLA_EVENT_FIELDS.occurredAt, ascending: true },
+            { field: REPORT_DETAIL_SLA_EVENT_FIELDS.id, ascending: true },
+          ],
+          top: REPORT_DETAIL_PAGE_SIZE,
+        },
+        request.signal,
+      ),
+      this.readRowsByTicketIds(
+        request.ticketIds,
+        request.budget,
+        "related",
+        REPORT_DETAIL_LISTS.notificationLogs,
+        {
+          select: ESCALATION_SELECT,
+          expand: [REPORT_DETAIL_NOTIFICATION_FIELDS.ticket, REPORT_DETAIL_NOTIFICATION_FIELDS.ticketSla],
+          filter: (pageIds) => this.queryBuilder.slaEscalations(
+            pageIds,
+            request.fromInclusiveUtc,
+            request.toExclusiveUtc,
+          ),
+          orderBy: [
+            { field: REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt, ascending: true },
+            { field: REPORT_DETAIL_NOTIFICATION_FIELDS.id, ascending: true },
+          ],
+          top: REPORT_DETAIL_PAGE_SIZE,
+        },
+        request.signal,
+      ),
+    ]);
 
     const slaDefinitions = this.mapDefinitionRows(definitionRead.rows, ticketSla, quality);
     if (diagnosticTag === "rep.drilldown") {

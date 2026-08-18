@@ -13,7 +13,8 @@
     "build": "cross-env NODE_ENV=production gulp clean && gulp bundle --ship && gulp package-solution --ship",
     "build:staging": "gulp clean && gulp bundle --ship --env staging && gulp package-solution --ship --env staging",
     "test": "npx jest --config jest.config.js --verbose",
-    "trust-dev-cert": "gulp trust-dev-cert"
+    "trust-dev-cert": "gulp trust-dev-cert",
+    "check:sharepoint-schema": "node .docs/knowledge/sharepoint/check-schema-drift.js"
   },
   "dependencies": {
     "@fluentui/react": "^8.106.4",

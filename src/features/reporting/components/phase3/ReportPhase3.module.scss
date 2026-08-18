@@ -4,20 +4,9 @@
   min-width: 0;
 }
 
-.actionBar {
-  align-items: center;
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-  width: 100%;
-}
-
+.actionBar,
 .actionButtons {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+  display: contents;
 }
 
 .actionButton,
@@ -64,10 +53,10 @@
   box-shadow: 0 1px 2px rgba(30, 64, 175, 0.06);
   color: #1e40af;
   font-weight: 600;
+  margin-left: 0;
   min-height: 38px;
   padding: 0 16px;
   transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  margin-left: 12px; /* Tách biệt nút Xuất báo cáo khỏi nhóm Bộ lọc */
 
   :global(.ms-Button-icon) {
     color: #1e40af;
@@ -442,28 +431,44 @@
   background-color: #f1f5f9;
 }
 
-@media (min-width: 769px) and (max-width: 1024px) {
+@media (max-width: 1024px) {
+  .actionBar,
+  .actionButtons {
+    display: contents;
+  }
+
+  .actionButton,
+  .actionButton:global(.ms-Button),
+  .exportActionButton,
+  .exportActionButton:global(.ms-Button) {
+    box-sizing: border-box;
+    justify-content: center;
+    margin-left: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    width: 100%;
+
+    :global(.ms-Button-flexContainer) {
+      justify-content: center;
+    }
+
+    :global(.ms-Button-label) {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
   .exportSection {
     padding: 14px;
   }
 }
 
 @media (max-width: 768px) {
-  .actionBar,
-  .actionButtons,
   .actionButton,
-  .exportActionButton {
-    width: 100%;
-  }
-
-  .actionBar,
-  .actionButtons {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .actionButton,
-  .exportActionButton {
+  .actionButton:global(.ms-Button),
+  .exportActionButton,
+  .exportActionButton:global(.ms-Button) {
     min-height: 44px;
   }
 
