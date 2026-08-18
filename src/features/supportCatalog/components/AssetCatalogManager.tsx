@@ -250,7 +250,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           serialNumber: row.serialNumber || "",
           vendorName: row.vendorName || row.vendor || "",
           partNumber: row.partNumber || "PN-GENERIC",
-          installationLocation: row.installationLocation || "",
           supportProjectId: undefined,
           warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
           warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
