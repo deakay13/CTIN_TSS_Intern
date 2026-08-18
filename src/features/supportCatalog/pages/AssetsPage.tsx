@@ -153,8 +153,6 @@ const ReadOnlyAssets: React.FC<{
         matchesSearch(asset.partNumber, term) ||
         matchesSearch(asset.installationLocation, term) ||
         matchesSearch(asset.vendorName, term) ||
-        matchesSearch(asset.assetType, term) ||
-        matchesSearch(asset.techGroup, term) ||
         matchesSearch(String(asset.supportProjectId), term);
 
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
@@ -232,20 +230,7 @@ const ReadOnlyAssets: React.FC<{
       sortAccessor: (item) => item.projectName || "",
       render: (item) => item.projectName || "-",
     },
-    {
-      id: "assetType",
-      title: "Loại",
-      width: "120px",
-      sortAccessor: (item) => item.assetType || "",
-      render: (item) => item.assetType || "-",
-    },
-    {
-      id: "techGroup",
-      title: "Nhóm công nghệ",
-      width: "150px",
-      sortAccessor: (item) => item.techGroup || "",
-      render: (item) => item.techGroup || "-",
-    },
+
     {
       id: "vendorName",
       title: "Hãng",

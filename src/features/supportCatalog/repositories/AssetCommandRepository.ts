@@ -19,19 +19,16 @@ export class AssetCommandRepository {
     const basePayload: Record<string, any> = {
       DeviceCode: draft.assetCode,
       DeviceName: draft.assetName || draft.assetCode,
-      DeviceType: draft.assetType || "Switch",
-      TechnologyGroup: draft.techGroup || undefined,
       SerialNumberNormalized: draft.serialNumber || undefined,
       PartNumber: draft.partNumber || "PN-GENERIC",
       InstallationLocation: draft.installationLocation || undefined,
       SupportStartAt: draft.warrantyStartAt?.toISOString(),
       SupportEndAt: draft.warrantyEndAt?.toISOString(),
       Status: draft.status,
+      ProjectIdId: draft.supportProjectId || undefined,
     };
 
-    if (draft.supportProjectId && typeof draft.supportProjectId === "number") {
-      basePayload.ProjectIdId = draft.supportProjectId;
-    }
+
 
     let vendorId = draft.vendorId;
     if (!vendorId && draft.vendorName) {
@@ -50,14 +47,6 @@ export class AssetCommandRepository {
       vendorCandidates.push({ HangSanXuatId: vendorId });
       vendorCandidates.push({ Hang_x0020_san_x0020_xuatId: vendorId });
       vendorCandidates.push({ ManufacturerId: vendorId });
-    }
-    if (draft.vendorName) {
-      vendorCandidates.push({ VendorName: draft.vendorName });
-      vendorCandidates.push({ Vendor_x0020_Name: draft.vendorName });
-      vendorCandidates.push({ Vendor: draft.vendorName });
-      vendorCandidates.push({ Hang: draft.vendorName });
-      vendorCandidates.push({ HangSanXuat: draft.vendorName });
-      vendorCandidates.push({ Manufacturer: draft.vendorName });
     }
     vendorCandidates.push({});
 
@@ -86,19 +75,16 @@ export class AssetCommandRepository {
     const basePayload: Record<string, any> = {
       DeviceCode: draft.assetCode,
       DeviceName: draft.assetName || draft.assetCode,
-      DeviceType: draft.assetType || "Switch",
-      TechnologyGroup: draft.techGroup || undefined,
       SerialNumberNormalized: draft.serialNumber || undefined,
       PartNumber: draft.partNumber || "PN-GENERIC",
       InstallationLocation: draft.installationLocation || undefined,
       SupportStartAt: draft.warrantyStartAt?.toISOString(),
       SupportEndAt: draft.warrantyEndAt?.toISOString(),
       Status: draft.status,
+      ProjectIdId: draft.supportProjectId || undefined,
     };
 
-    if (draft.supportProjectId && typeof draft.supportProjectId === "number") {
-      basePayload.ProjectIdId = draft.supportProjectId;
-    }
+
 
     let vendorId = draft.vendorId;
     if (!vendorId && draft.vendorName) {
@@ -118,14 +104,7 @@ export class AssetCommandRepository {
       vendorCandidates.push({ Hang_x0020_san_x0020_xuatId: vendorId });
       vendorCandidates.push({ ManufacturerId: vendorId });
     }
-    if (draft.vendorName) {
-      vendorCandidates.push({ VendorName: draft.vendorName });
-      vendorCandidates.push({ Vendor_x0020_Name: draft.vendorName });
-      vendorCandidates.push({ Vendor: draft.vendorName });
-      vendorCandidates.push({ Hang: draft.vendorName });
-      vendorCandidates.push({ HangSanXuat: draft.vendorName });
-      vendorCandidates.push({ Manufacturer: draft.vendorName });
-    }
+
     vendorCandidates.push({});
 
     let updatedSuccess = false;

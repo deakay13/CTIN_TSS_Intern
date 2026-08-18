@@ -12,8 +12,12 @@ export interface ISupportProject {
   vendorServiceEndAt?: Date;
   deviceId?: number;
   deviceName?: string;
+  devicePartNumber?: string;
+  deviceSerialNumber?: string;
   poId?: number;
   poCode?: string;
+  vendorId?: number;
+  vendorID?: string;
   customerWarning?: string;
   vendorWarning?: string;
 }

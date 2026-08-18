@@ -48,11 +48,15 @@ export default class SupportProjectRepository extends ListRepository {
           "DeviceId/Title",
           "DeviceId/AssetCode",
           "DeviceId/DeviceName",
+          "DeviceId/PartNumber",
+          "DeviceId/SerialNumberNormalized",
+          "DeviceId/SerialNumber",
           "POId/Id",
           "POId/Title",
           "POId/POCode",
+          "VendorId/VendorID",
         ],
-        expand: ["CustomerId", "DeviceId", "POId"],
+        expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
     } catch (err) {
@@ -75,12 +79,17 @@ export default class SupportProjectRepository extends ListRepository {
             "CustomerIdId",
             "DeviceId/Id",
             "DeviceId/Title",
+            "DeviceId/PartNumber",
+            "DeviceId/SerialNumberNormalized",
+            "DeviceId/SerialNumber",
             "DeviceIdId",
             "POId/Id",
             "POId/Title",
             "POIdId",
+            "VendorId/VendorID",
+            "VendorIdId",
           ],
-          expand: ["CustomerId", "DeviceId", "POId"],
+          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
         });
       } catch (err2) {
         console.warn("[SupportProjectRepository] Fallback also failed.", err2);

@@ -24,7 +24,6 @@ export const ASSET_FIELDS = {
   assetCode: "DeviceCode",
   assetName: "DeviceName",
   assetType: "DeviceType",
-  techGroup: "TechnologyGroup",
   supportProjectId: "ProjectId",
   customerId: "CustomerId",
   serialNumber: "SerialNumberNormalized",

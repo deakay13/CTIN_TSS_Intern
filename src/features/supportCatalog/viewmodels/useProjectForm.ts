@@ -11,6 +11,7 @@ export interface IProjectFormValues {
   vendorServiceEndAt: string;
   deviceId: string;
   poId: string;
+  vendorId: string;
   customerWarning: string;
   vendorWarning: string;
 }
@@ -25,6 +26,7 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   vendorServiceEndAt: "",
   deviceId: "",
   poId: "",
+  vendorId: "",
   customerWarning: "",
   vendorWarning: "",
 };
@@ -41,9 +43,11 @@ export const useProjectForm = (
   formatDateDisplay: (date: any) => string,
   dynamicDeviceOptions: any[],
   dynamicPoOptions: any[],
+  dynamicVendorOptions: any[],
   dynamicCategories: any[],
   setDynamicDeviceOptions: any,
   setDynamicPoOptions: any,
+  setDynamicVendorOptions: any,
   catalog: any
 ) => {
   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
@@ -89,6 +93,11 @@ export const useProjectForm = (
       try { currentPos = await catalog.getPoOptions(); setDynamicPoOptions(currentPos); } catch {}
     }
 
+    let currentVendors = dynamicVendorOptions;
+    if (currentVendors.length === 0 && typeof catalog?.getVendorOptions === "function") {
+      try { currentVendors = await catalog.getVendorOptions(); setDynamicVendorOptions(currentVendors); } catch {}
+    }
+
     let matchedCustomerId = project.customerName || "";
     if (project.customerId && dynamicCategories.length > 0) {
       const foundCat = dynamicCategories.find((c: any) => String(c.id) === String(project.customerId) || c.code === project.customerCode || c.name === project.customerName);
@@ -105,6 +114,7 @@ export const useProjectForm = (
       vendorServiceEndAt: formatDateDisplay(project.vendorServiceEndAt),
       deviceId: project.deviceId ? String(project.deviceId) : "",
       poId: project.poId ? String(project.poId) : "",
+      vendorId: project.vendorId ? String(project.vendorId) : "",
       customerWarning: project.customerWarning || "",
       vendorWarning: project.vendorWarning || "",
     });
@@ -147,6 +157,7 @@ export const useProjectForm = (
         vendorServiceEndAt: vEnd,
         deviceId: draft.deviceId ? Number(draft.deviceId) : undefined,
         poId: draft.poId ? Number(draft.poId) : undefined,
+        vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
       }, editingId);
       closeModal();
     } catch (err: any) {

@@ -26,12 +26,13 @@ export interface IProjectFormModalProps {
   dynamicCategories: readonly ISupportCategory[];
   dynamicDeviceOptions: any[];
   dynamicPoOptions: any[];
+  dynamicVendorOptions: any[];
   creationContext?: IProjectCreationContext;
 }
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, creationContext
+  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, creationContext
 }) => {
   const activeCustomerOptions = React.useMemo(() => {
     return dynamicCategories
@@ -108,30 +109,39 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             options={dynamicPoOptions}
             onChange={(val) => setDraft((c) => ({ ...c, poId: val || "" }))}
           />
+          
+          <FeatureDropdownField2
+            label="Vendor"
+            searchable
+            placeholder="Chọn Vendor..."
+            value={draft.vendorId}
+            options={dynamicVendorOptions}
+            onChange={(val) => setDraft((c) => ({ ...c, vendorId: val || "" }))}
+          />
         </div>
         
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", marginBottom: "16px" }}>
           <DateField
-            label="Bắt đầu Service (Customer)"
+            label="Bắt đầu Service"
             value={draft.customerServiceStartAt}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceStartAt: val }))}
           />
           
           <DateField
-            label="Kết thúc Service (Customer)"
+            label="Kết thúc Service"
             value={draft.customerServiceEndAt}
             minDate={parseDateFilter(draft.customerServiceStartAt) ? new Date(parseDateFilter(draft.customerServiceStartAt)!.getTime() + 86400000) : undefined}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
           />
 
           <DateField
-            label="Bắt đầu Service (Vendor)"
+            label="Bắt đầu Cung cấp"
             value={draft.vendorServiceStartAt}
             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceStartAt: val }))}
           />
           
           <DateField
-            label="Kết thúc Service (Vendor)"
+            label="Kết thúc Cung cấp"
             value={draft.vendorServiceEndAt}
             minDate={parseDateFilter(draft.vendorServiceStartAt) ? new Date(parseDateFilter(draft.vendorServiceStartAt)!.getTime() + 86400000) : undefined}
             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceEndAt: val }))}

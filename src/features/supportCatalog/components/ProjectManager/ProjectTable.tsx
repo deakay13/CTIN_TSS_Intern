@@ -41,6 +41,22 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       render: (item) => item.projectName || item.code,
     },
     {
+      id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
+      render: (item) => item.poCode || "—",
+    },
+    {
+      id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
+      render: (item) => item.deviceName || "—",
+    },
+    {
+      id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
+      render: (item) => item.devicePartNumber || "—",
+    },
+    {
+      id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
+      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span>,
+    },
+    {
       id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
       render: (item) => (
         <MdmRecordLink
@@ -52,42 +68,32 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       ),
     },
     {
-      id: "deviceName", title: "Thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
-      render: (item) => item.deviceName || "—",
+      id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
+      render: (item) => formatDateDisplay(item.customerServiceStartAt) || "—",
     },
     {
-      id: "poCode", title: "Đơn hàng (PO)", width: "140px", sortAccessor: (item) => item.poCode || "",
-      render: (item) => item.poCode || "—",
+      id: "customerServiceEndAt", title: "Ngày kết thúc dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceEndAt,
+      render: (item) => formatDateDisplay(item.customerServiceEndAt) || "—",
     },
     {
-      id: "customerServicePeriod", title: "Service (Customer)", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
-      render: (item) => (
-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
-          <div>Từ: {formatDateDisplay(item.customerServiceStartAt)}</div>
-          <div style={{ color: "#605e5c" }}>Đến: {formatDateDisplay(item.customerServiceEndAt)}</div>
-        </div>
-      ),
+      id: "vendorID", title: "Vendor", width: "140px", sortAccessor: (item) => item.vendorID || "",
+      render: (item) => item.vendorID || "—",
     },
     {
-      id: "vendorServicePeriod", title: "Service (Vendor)", width: "160px", sortAccessor: (item) => item.vendorServiceStartAt,
-      render: (item) => (
-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
-          <div>Từ: {formatDateDisplay(item.vendorServiceStartAt)}</div>
-          <div style={{ color: "#605e5c" }}>Đến: {formatDateDisplay(item.vendorServiceEndAt)}</div>
-        </div>
-      ),
+      id: "vendorServiceStartAt", title: "Ngày bắt đầu cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceStartAt,
+      render: (item) => formatDateDisplay(item.vendorServiceStartAt) || "—",
     },
     {
-      id: "warnings", title: "Cảnh báo", width: "160px", sortAccessor: (item) => item.customerWarning || item.vendorWarning || "",
-      render: (item) => {
-        if (!item.customerWarning && !item.vendorWarning) return "—";
-        return (
-          <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
-            {item.customerWarning && <div style={{ color: "#a80000" }} title={item.customerWarning}>KH: {item.customerWarning.length > 20 ? item.customerWarning.substring(0, 20) + "..." : item.customerWarning}</div>}
-            {item.vendorWarning && <div style={{ color: "#b45309" }} title={item.vendorWarning}>Vendor: {item.vendorWarning.length > 20 ? item.vendorWarning.substring(0, 20) + "..." : item.vendorWarning}</div>}
-          </div>
-        );
-      },
+      id: "vendorServiceEndAt", title: "Ngày kết thúc cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceEndAt,
+      render: (item) => formatDateDisplay(item.vendorServiceEndAt) || "—",
+    },
+    {
+      id: "customerWarning", title: "Cảnh báo Khách hàng", width: "180px", sortAccessor: (item) => item.customerWarning || "",
+      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+    },
+    {
+      id: "vendorWarning", title: "Cảnh báo Vendor", width: "180px", sortAccessor: (item) => item.vendorWarning || "",
+      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
     },
   ];
 

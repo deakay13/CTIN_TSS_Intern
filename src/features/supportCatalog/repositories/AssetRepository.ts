@@ -34,8 +34,6 @@ export default class AssetRepository extends ListRepository {
           "Id",
           "DeviceCode",
           "DeviceName",
-          "DeviceType",
-          "TechnologyGroup",
           "ProjectId/ProjectCode",
           "ProjectId/ProjectName",
           "ProjectIdId",
@@ -83,14 +81,6 @@ export default class AssetRepository extends ListRepository {
     }
   }
 
-  public async getTechGroupChoices(): Promise<string[]> {
-    try {
-      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "TechnologyGroup");
-      return choices && choices.length > 0 ? choices : ["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"];
-    } catch {
-      return ["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"];
-    }
-  }
 
   public async getStatusChoices(): Promise<string[]> {
     try {

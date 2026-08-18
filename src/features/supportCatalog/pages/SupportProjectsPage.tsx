@@ -164,6 +164,7 @@ const ManagedProjects: React.FC<
   const isTablet = useIsMobile(1024) && !isMobile;
   const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
+  const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(true);
   const [categoriesError, setCategoriesError] = React.useState<string>();
@@ -195,6 +196,7 @@ const ManagedProjects: React.FC<
     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getDeviceOptions === "function") (catalog as any).getDeviceOptions().then((o: any) => { if (mounted && o?.length) setDynamicDeviceOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
+    if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     return () => { mounted = false; };
   }, [catalog, loadCategories]);
 
@@ -229,7 +231,7 @@ const ManagedProjects: React.FC<
       if (!id && canCreateDevices && saved.id) setNextProject(saved);
     }
     return saved;
-  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog);
+  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, setDynamicVendorOptions, catalog);
 
   React.useEffect(() => {
     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
@@ -284,6 +286,14 @@ const ManagedProjects: React.FC<
     return set;
   }, [vm.records]);
 
+  const deviceSerialSet = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicDeviceOptions.forEach((d: any) => {
+      if (d.serial) set.add(d.serial.trim().toLowerCase());
+    });
+    return set;
+  }, [dynamicDeviceOptions]);
+
   const customerCodeSet = React.useMemo(() => {
     const set = new Set<string>();
     dynamicCategories.forEach((c) => {
@@ -293,30 +303,75 @@ const ManagedProjects: React.FC<
     return set;
   }, [dynamicCategories]);
 
+  const poCodeSet = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicPoOptions.forEach((p: any) => {
+      if (p.label) {
+        set.add(p.label.split(" - ")[0].trim().toLowerCase());
+        set.add(p.label.toLowerCase());
+      }
+    });
+    return set;
+  }, [dynamicPoOptions]);
+
+  const vendorCodeSet = React.useMemo(() => {
+    const set = new Set<string>();
+    dynamicVendorOptions.forEach((s: any) => {
+      if (s.vendorID) set.add(s.vendorID.trim().toLowerCase());
+      if (s.label) {
+        set.add(s.label.split(" - ")[0].trim().toLowerCase());
+        set.add(s.label.toLowerCase());
+      }
+    });
+    return set;
+  }, [dynamicVendorOptions]);
+
   const handleImportProjects = async (validRows: any[]) => {
     let successCount = 0; const errorsList: string[] = [];
+
+    const grouped: Record<string, any[]> = {};
     for (const row of validRows) {
+      const code = (row.code || "").trim().toLowerCase();
+      if (!code) continue;
+      if (!grouped[code]) grouped[code] = [];
+      grouped[code].push(row);
+    }
+
+    for (const [codeLower, rows] of Object.entries(grouped)) {
+      const firstRow = rows[0];
       try {
         const saved = await service.import({
-          code: row.code || "",
-          projectName: row.name || row.projectName || row.code || "",
-          customerName: row.customerCode || row.customerName || "",
-          customerServiceStartAt: row.serviceStartDate ? new Date(row.serviceStartDate) : new Date(),
-          customerServiceEndAt: row.serviceEndDate ? new Date(row.serviceEndDate) : new Date(),
-          vendorServiceStartAt: row.supStartDate ? new Date(row.supStartDate) : new Date(),
-          vendorServiceEndAt: row.supEndDate ? new Date(row.supEndDate) : new Date(),
-          deviceId: row.deviceId || "",
-          poId: row.poId || "",
+          code: firstRow.code || "",
+          projectName: firstRow.name || firstRow.projectName || firstRow.code || "",
+          customerName: firstRow.customerCode || firstRow.customerName || "",
+          customerServiceStartAt: firstRow.serviceStartDate ? new Date(firstRow.serviceStartDate) : new Date(),
+          customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
+          vendorServiceStartAt: firstRow.vendorServiceStartAt || firstRow.supStartDate ? new Date(firstRow.vendorServiceStartAt || firstRow.supStartDate) : undefined,
+          vendorServiceEndAt: firstRow.vendorServiceEndAt || firstRow.supEndDate ? new Date(firstRow.vendorServiceEndAt || firstRow.supEndDate) : undefined,
+          deviceId: firstRow.deviceId || "",
+          deviceName: firstRow.deviceName || "",
+          devicePartNumber: firstRow.devicePartNumber || firstRow.partNumber || "",
+          deviceSerialNumber: firstRow.deviceSerialNumber || firstRow.serialNumber || "",
+          poId: firstRow.poId || firstRow.poCode || "",
+          vendorId: firstRow.vendorId || firstRow.vendorID || "",
+          customerWarning: firstRow.customerWarning || "",
+          vendorWarning: firstRow.vendorWarning || "",
         });
         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
+        
+        const serialNumbers = rows.map(r => r.deviceSerialNumber || r.serialNumber || "").filter(Boolean);
+        if (serialNumbers.length > 0 && catalog.linkDevicesToProject) {
+           await catalog.linkDevicesToProject(saved.id, serialNumbers);
+        }
+
         successCount++;
       } catch (err: any) {
-        errorsList.push(`Dự án "${row.code || row.name}": ${err.message || String(err)}`);
+        errorsList.push(`Dự án "${firstRow.code || firstRow.name}": ${err.message || String(err)}`);
       }
     }
     await vm.reload();
     if (successCount > 0) {
-      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi hợp lệ vào hệ thống!`);
+      addToast("success", "Thành công", `Đã nhập thành công ${successCount} dự án vào hệ thống!`);
     }
   };
 
@@ -435,7 +490,7 @@ const ManagedProjects: React.FC<
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
-        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} creationContext={formVM.creationContext}
+        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions} creationContext={formVM.creationContext}
       />
       <ExcelImportModal
         isOpen={formVM.isImportModalOpen}
@@ -443,6 +498,9 @@ const ManagedProjects: React.FC<
         entityType="projects"
         existingKeys={existingProjectCodes}
         referencedKeys={customerCodeSet}
+        deviceKeys={deviceSerialSet}
+        poKeys={poCodeSet}
+        vendorKeys={vendorCodeSet}
         onImportConfirm={handleImportProjects}
       />
     </PageLayout>

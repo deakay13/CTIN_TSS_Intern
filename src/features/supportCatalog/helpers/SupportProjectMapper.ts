@@ -16,8 +16,12 @@ export class SupportProjectMapper {
     const customerId = item.CustomerIdId || (typeof item.CustomerId === "number" ? item.CustomerId : undefined);
     
     let deviceName = "";
+    let devicePartNumber = "";
+    let deviceSerialNumber = "";
     if (typeof item.DeviceId === "object" && item.DeviceId) {
       deviceName = item.DeviceId.Title || item.DeviceId.AssetCode || item.DeviceId.DeviceName || "";
+      devicePartNumber = item.DeviceId.PartNumber || "";
+      deviceSerialNumber = item.DeviceId.SerialNumberNormalized || item.DeviceId.SerialNumber || "";
     }
     const deviceId = item.DeviceIdId || (typeof item.DeviceId === "number" ? item.DeviceId : undefined);
 
@@ -26,6 +30,12 @@ export class SupportProjectMapper {
       poCode = item.POId.Title || item.POId.POCode || "";
     }
     const poId = item.POIdId || (typeof item.POId === "number" ? item.POId : undefined);
+
+    let vendorID = "";
+    if (typeof item.VendorId === "object" && item.VendorId) {
+      vendorID = item.VendorId.VendorID || "";
+    }
+    const vendorId = item.VendorIdId || (typeof item.VendorId === "number" ? item.VendorId : undefined);
 
     const customerServiceStartAt = this.getOptionalDate(item, "ServiceStartDate");
     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
@@ -44,8 +54,12 @@ export class SupportProjectMapper {
       vendorServiceEndAt,
       deviceId,
       deviceName,
+      devicePartNumber,
+      deviceSerialNumber,
       poId,
       poCode,
+      vendorId,
+      vendorID,
       customerWarning: typeof item.CustomerWarning === "string" ? item.CustomerWarning : undefined,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
     };

@@ -12,6 +12,11 @@ export interface IRmaReplacementRecord {
   rmaCaseNo?: string;
   ticketId?: string;
   note?: string;
+  owner?: string;
+  rmaCreatedAt?: string;
+  receivedAt?: string;
+  defectReceivedAt?: string;
+  defectReturnedAt?: string;
 }
 
 export const useRmaReplacement = (
@@ -27,10 +32,16 @@ export const useRmaReplacement = (
   const [rmaCaseNo, setRmaCaseNo] = React.useState("");
   const [ticketId, setTicketId] = React.useState("");
   const [note, setNote] = React.useState("");
+  const [owner, setOwner] = React.useState("");
+  const [rmaCreatedAt, setRmaCreatedAt] = React.useState(new Date().toISOString().slice(0, 10));
+  const [receivedAt, setReceivedAt] = React.useState("");
+  const [defectReceivedAt, setDefectReceivedAt] = React.useState("");
+  const [defectReturnedAt, setDefectReturnedAt] = React.useState("");
   const [rmaError, setRmaError] = React.useState<string>();
   const [rmaSaving, setRmaSaving] = React.useState(false);
   const [rmaHistory, setRmaHistory] = React.useState<IRmaReplacementRecord[]>([]);
   const [ticketOptions, setTicketOptions] = React.useState<{ value: string; label: string }[]>([]);
+  const [employeeOptions, setEmployeeOptions] = React.useState<{ value: string; label: string }[]>([]);
   const [ticketSearchInput, setTicketSearchInput] = React.useState("");
   const [isTicketDropdownOpen, setIsTicketDropdownOpen] = React.useState(false);
 
@@ -52,6 +63,11 @@ export const useRmaReplacement = (
                 rmaCaseNo: item.rmaCaseNo,
                 ticketId: item.ticketId,
                 note: item.note,
+                owner: item.owner,
+                rmaCreatedAt: item.rmaCreatedAt,
+                receivedAt: item.receivedAt,
+                defectReceivedAt: item.defectReceivedAt,
+                defectReturnedAt: item.defectReturnedAt,
               }))
             );
           }
@@ -78,11 +94,23 @@ export const useRmaReplacement = (
     setTicketSearchInput("");
     setIsTicketDropdownOpen(false);
     setNote("");
+    setOwner("");
+    setRmaCreatedAt(new Date().toISOString().slice(0, 10));
+    setReceivedAt("");
+    setDefectReceivedAt("");
+    setDefectReturnedAt("");
     setRmaError(undefined);
     if (typeof catalog?.getTicketOptions === "function") {
       catalog.getTicketOptions().then((opts: any[]) => {
         if (Array.isArray(opts)) {
           setTicketOptions([{ value: "", label: "-- Không chọn / Không có Ticket --" }, ...opts]);
+        }
+      }).catch(() => {});
+    }
+    if (typeof catalog?.getEmployeeOptions === "function") {
+      catalog.getEmployeeOptions().then((opts: any[]) => {
+        if (Array.isArray(opts)) {
+          setEmployeeOptions([{ value: "", label: "-- Không chọn người giữ --" }, ...opts]);
         }
       }).catch(() => {});
     }
@@ -128,15 +156,20 @@ export const useRmaReplacement = (
         rmaTargetAsset.id
       );
       if (updated) {
-        if (typeof catalog?.logDeviceReplacement === "function") {
-          await catalog.logDeviceReplacement({
+        if (typeof catalog?.saveDeviceReplacement === "function") {
+          await catalog.saveDeviceReplacement({
             oldDeviceId: rmaTargetAsset.id,
             oldSerialNumber: rmaTargetAsset.serialNumber,
             newSerial: newSerial.trim(),
             replacementAt: replaceDate.toISOString(),
             rmaCaseNo: rmaCaseNo.trim(),
             ticketId: ticketId.trim(),
-            note: note.trim()
+            note: note.trim(),
+            owner: owner.trim(),
+            rmaCreatedAt: rmaCreatedAt || undefined,
+            receivedAt: receivedAt || undefined,
+            defectReceivedAt: defectReceivedAt || undefined,
+            defectReturnedAt: defectReturnedAt || undefined,
           });
           const history = await catalog.listDeviceReplacements();
           if (Array.isArray(history)) {
@@ -158,9 +191,13 @@ export const useRmaReplacement = (
     rmaTargetAsset, newSerial, setNewSerial,
     replacementAt, setReplacementAt, rmaCaseNo, setRmaCaseNo,
     ticketId, setTicketId, note, setNote,
+    owner, setOwner, rmaCreatedAt, setRmaCreatedAt,
+    receivedAt, setReceivedAt, defectReceivedAt, setDefectReceivedAt,
+    defectReturnedAt, setDefectReturnedAt,
     rmaError, rmaSaving, rmaHistory,
-    ticketOptions, ticketSearchInput, setTicketSearchInput,
+    ticketOptions, employeeOptions, ticketSearchInput, setTicketSearchInput,
     isTicketDropdownOpen, setIsTicketDropdownOpen,
     filteredTicketSuggestions, openRmaModal, handleRmaSubmit
   };
 };
+

@@ -8,12 +8,6 @@ export interface IAssetFilterBarProps {
   isMobile: boolean;
   searchTerm: string;
   setSearchTerm: (val: string) => void;
-  selectedType: string;
-  setSelectedType: (val: string) => void;
-  typeOptions: any[];
-  selectedTechGroup: string;
-  setSelectedTechGroup: (val: string) => void;
-  techGroupOptions: any[];
   selectedVendor: string;
   setSelectedVendor: (val: string) => void;
   vendorOptions: any[];
@@ -30,13 +24,12 @@ export interface IAssetFilterBarProps {
 }
 
 export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
-  isMobile, searchTerm, setSearchTerm, selectedType, setSelectedType, typeOptions,
-  selectedTechGroup, setSelectedTechGroup, techGroupOptions,
+  isMobile, searchTerm, setSearchTerm,
   selectedVendor, setSelectedVendor, vendorOptions,
   selectedStatus, setSelectedStatus, statusOptions,
   startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, actionButtons
 }) => {
-  const hasActiveFilters = !!searchTerm.trim() || !!selectedType || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
+  const hasActiveFilters = !!searchTerm.trim() || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
 
   return (
     <>
@@ -52,16 +45,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
         </div>
-        {typeOptions.length > 1 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
-            <DropdownField2 label="Loại" searchable value={selectedType} options={typeOptions} onChange={setSelectedType} />
-          </div>
-        )}
-        {techGroupOptions.length > 1 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
-            <DropdownField2 label="Nhóm công nghệ" searchable value={selectedTechGroup} options={techGroupOptions} onChange={setSelectedTechGroup} />
-          </div>
-        )}
+
         {vendorOptions.length > 1 && (
           <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
@@ -101,18 +85,6 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
               Từ khóa: <strong>"{searchTerm}"</strong>
               <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
-            </span>
-          )}
-          {selectedType && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              Loại: <strong>{selectedType}</strong>
-              <button onClick={() => setSelectedType("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
-            </span>
-          )}
-          {selectedTechGroup && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              Công nghệ: <strong>{selectedTechGroup}</strong>
-              <button onClick={() => setSelectedTechGroup("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
             </span>
           )}
           {selectedVendor && (

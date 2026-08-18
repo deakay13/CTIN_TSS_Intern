@@ -1,0 +1,1775 @@
+diff --git a/src/features/supportCatalog/components/AssetCatalogManager.tsx b/src/features/supportCatalog/components/AssetCatalogManager.tsx
+index 61cb8198..6f54f8fe 100644
+--- a/src/features/supportCatalog/components/AssetCatalogManager.tsx
++++ b/src/features/supportCatalog/components/AssetCatalogManager.tsx
+@@ -108,7 +108,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
+   const [projectsError, setProjectsError] = React.useState<string>();
+   const [categories, setCategories] = React.useState<readonly ISupportCategory[]>([]);
+-  const [dynamicDeviceTypes, setDynamicDeviceTypes] = React.useState<readonly string[]>(["Switch", "Router", "Firewall", "Server"]);
++
+   const [dynamicTechGroups, setDynamicTechGroups] = React.useState<readonly string[]>(["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"]);
+   const [dynamicStatuses, setDynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
+   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
+@@ -130,7 +130,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+     loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
+     catalog.listCategories().then(c => { if (isMounted) setCategories(c || []); }).catch(() => {});
+     if (catalog.getVendorOptions) catalog.getVendorOptions().then((o) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
+-    if (typeof (catalog as any).getDeviceTypeChoices === "function") (catalog as any).getDeviceTypeChoices().then((o: any) => { if (isMounted && o?.length) setDynamicDeviceTypes(o); }).catch(() => {});
++
+     if (typeof (catalog as any).getDeviceTechGroupChoices === "function") (catalog as any).getDeviceTechGroupChoices().then((o: any) => { if (isMounted && o?.length) setDynamicTechGroups(o); }).catch(() => {});
+     return () => { isMounted = false; };
+   }, [catalog, loadProjects]);
+@@ -185,12 +185,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+   }`;
+   const rmaVM = useRmaReplacement(catalog, vm, addToast, (draft, id) => service.replaceSerial(draft, id));
+ 
+-  const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
+   const uniqueTechGroups = Array.from(new Set(dynamicTechGroups.concat(vm.records.map(a => a.techGroup).filter(Boolean) as string[])));
+   const uniqueVendors = Array.from(new Set(vm.records.map(a => a.vendorName).filter(Boolean) as string[]));
+   
+-  const typeOptions = [{ value: "", label: "Tất cả" }, ...uniqueTypes.map(t => ({ value: t, label: t }))];
+-  const typeFormOptions = uniqueTypes.map(t => ({ value: t, label: t }));
+   const techGroupOptions = [{ value: "", label: "Tất cả" }, ...uniqueTechGroups.map(g => ({ value: g, label: g }))];
+   const techGroupFormOptions = uniqueTechGroups.map(g => ({ value: g, label: g }));
+   const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueVendors.map(v => ({ value: v, label: v }))];
+@@ -207,33 +204,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+     return set;
+   }, [vm.records]);
+ 
+-  const projectCodeSet = React.useMemo(() => {
+-    const set = new Set<string>();
+-    projects.forEach((p) => {
+-      if (p.code) set.add(p.code.toLowerCase());
+-      if (p.projectName) set.add(p.projectName.toLowerCase());
+-    });
+-    return set;
+-  }, [projects]);
++
+ 
+   const handleImportAssets = async (validRows: any[]) => {
+     let successCount = 0; const errorsList: string[] = [];
+     for (const row of validRows) {
+       try {
+-        let supportProjectId: number | undefined = undefined;
+-        if (row.projectCode || row.projectName) {
+-          const target = String(row.projectCode || row.projectName).trim().toLowerCase();
+-          const foundProj = projects.find(
+-            (p) =>
+-              String(p.id) === target ||
+-              (p.code && p.code.trim().toLowerCase() === target) ||
+-              (p.projectName && p.projectName.trim().toLowerCase() === target)
+-          );
+-          if (foundProj) {
+-            supportProjectId = Number(foundProj.id);
+-          }
+-        }
+-
+         const startDate = row.warrantyStartAt ? new Date(row.warrantyStartAt) : undefined;
+         const endDate = row.warrantyEndAt ? new Date(row.warrantyEndAt) : undefined;
+ 
+@@ -241,12 +217,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+           assetCode: row.assetCode || row.serialNumber || `AST-${Date.now()}`,
+           assetName: row.assetName || row.deviceType || row.serialNumber || "",
+           serialNumber: row.serialNumber || "",
+-          assetType: row.assetType || row.deviceType || "Switch",
+           techGroup: row.techGroup || "Mạng & Viễn thông",
+           vendorName: row.vendorName || row.vendor || "Cisco",
+           partNumber: row.partNumber || "PN-GENERIC",
+           installationLocation: row.installationLocation || "",
+-          supportProjectId: supportProjectId || (projects.length > 0 ? Number(projects[0].id) : undefined),
++          supportProjectId: undefined,
+           warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
+           warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
+           status: row.status || "Operating",
+@@ -319,13 +294,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+         <AssetFilterBar
+           isMobile={isMobile}
+           searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm}
+-          selectedType={listVM.selectedType} setSelectedType={listVM.setSelectedType} typeOptions={typeOptions}
+           selectedTechGroup={listVM.selectedTechGroup} setSelectedTechGroup={listVM.setSelectedTechGroup} techGroupOptions={techGroupOptions}
+           selectedVendor={listVM.selectedVendor} setSelectedVendor={listVM.setSelectedVendor} vendorOptions={vendorOptions}
+           selectedStatus={listVM.selectedStatus} setSelectedStatus={listVM.setSelectedStatus} statusOptions={statusOptions}
+           startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
+           STATUS_LABELS={STATUS_LABELS}
+-          onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
++          onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
+           actionButtons={
+             hasManageRole || canImport ? (
+               <>
+@@ -400,7 +374,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
+         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
+         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
+-        projectFormOptions={projectFormOptions} typeFormOptions={typeFormOptions} techGroupFormOptions={techGroupFormOptions}
++        projectFormOptions={projectFormOptions} techGroupFormOptions={techGroupFormOptions}
+         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
+       />
+ 
+@@ -409,6 +383,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+         newSerial={rmaVM.newSerial} setNewSerial={rmaVM.setNewSerial} replacementAt={rmaVM.replacementAt} setReplacementAt={rmaVM.setReplacementAt}
+         rmaCaseNo={rmaVM.rmaCaseNo} setRmaCaseNo={rmaVM.setRmaCaseNo} ticketId={rmaVM.ticketId} setTicketId={rmaVM.setTicketId}
+         ticketOptions={rmaVM.ticketOptions} note={rmaVM.note} setNote={rmaVM.setNote} rmaError={rmaVM.rmaError} rmaSaving={rmaVM.rmaSaving}
++        owner={rmaVM.owner} setOwner={rmaVM.setOwner} rmaCreatedAt={rmaVM.rmaCreatedAt} setRmaCreatedAt={rmaVM.setRmaCreatedAt}
++        receivedAt={rmaVM.receivedAt} setReceivedAt={rmaVM.setReceivedAt} defectReceivedAt={rmaVM.defectReceivedAt} setDefectReceivedAt={rmaVM.setDefectReceivedAt}
++        defectReturnedAt={rmaVM.defectReturnedAt} setDefectReturnedAt={rmaVM.setDefectReturnedAt}
+         onSubmit={rmaVM.handleRmaSubmit} isMobile={isMobile}
+       />
+ 
+@@ -417,7 +394,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
+         onClose={() => formVM.setIsImportModalOpen(false)}
+         entityType="assets"
+         existingKeys={existingAssetSerials}
+-        referencedKeys={projectCodeSet}
++        referencedKeys={new Set()}
+         onImportConfirm={handleImportAssets}
+       />
+     </>
+diff --git a/src/features/supportCatalog/components/AssetManager/AssetFilterBar.tsx b/src/features/supportCatalog/components/AssetManager/AssetFilterBar.tsx
+index a50992fa..1b2a1585 100644
+--- a/src/features/supportCatalog/components/AssetManager/AssetFilterBar.tsx
++++ b/src/features/supportCatalog/components/AssetManager/AssetFilterBar.tsx
+@@ -8,9 +8,6 @@ export interface IAssetFilterBarProps {
+   isMobile: boolean;
+   searchTerm: string;
+   setSearchTerm: (val: string) => void;
+-  selectedType: string;
+-  setSelectedType: (val: string) => void;
+-  typeOptions: any[];
+   selectedTechGroup: string;
+   setSelectedTechGroup: (val: string) => void;
+   techGroupOptions: any[];
+@@ -30,13 +27,13 @@ export interface IAssetFilterBarProps {
+ }
+ 
+ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
+-  isMobile, searchTerm, setSearchTerm, selectedType, setSelectedType, typeOptions,
++  isMobile, searchTerm, setSearchTerm,
+   selectedTechGroup, setSelectedTechGroup, techGroupOptions,
+   selectedVendor, setSelectedVendor, vendorOptions,
+   selectedStatus, setSelectedStatus, statusOptions,
+   startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, actionButtons
+ }) => {
+-  const hasActiveFilters = !!searchTerm.trim() || !!selectedType || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
++  const hasActiveFilters = !!searchTerm.trim() || !!selectedTechGroup || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
+ 
+   return (
+     <>
+@@ -52,11 +49,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
+           <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
+           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
+         </div>
+-        {typeOptions.length > 1 && (
+-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
+-            <DropdownField2 label="Loại" searchable value={selectedType} options={typeOptions} onChange={setSelectedType} />
+-          </div>
+-        )}
++
+         {techGroupOptions.length > 1 && (
+           <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
+             <DropdownField2 label="Nhóm công nghệ" searchable value={selectedTechGroup} options={techGroupOptions} onChange={setSelectedTechGroup} />
+@@ -103,12 +96,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
+               <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
+             </span>
+           )}
+-          {selectedType && (
+-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+-              Loại: <strong>{selectedType}</strong>
+-              <button onClick={() => setSelectedType("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
+-            </span>
+-          )}
++
+           {selectedTechGroup && (
+             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+               Công nghệ: <strong>{selectedTechGroup}</strong>
+diff --git a/src/features/supportCatalog/components/AssetManager/AssetFormModal.tsx b/src/features/supportCatalog/components/AssetManager/AssetFormModal.tsx
+index e0bce835..ce674558 100644
+--- a/src/features/supportCatalog/components/AssetManager/AssetFormModal.tsx
++++ b/src/features/supportCatalog/components/AssetManager/AssetFormModal.tsx
+@@ -35,7 +35,6 @@ export interface IAssetFormModalProps {
+   isMobile: boolean;
+   isTablet: boolean;
+   projectFormOptions: any[];
+-  typeFormOptions: any[];
+   techGroupFormOptions: any[];
+   vendorFormOptions: any[];
+   statusFormOptions: any[];
+@@ -44,7 +43,7 @@ export interface IAssetFormModalProps {
+ 
+ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
+   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
+-  isMobile, isTablet, projectFormOptions, typeFormOptions, techGroupFormOptions, vendorFormOptions, statusFormOptions, creationContext
++  isMobile, isTablet, projectFormOptions, techGroupFormOptions, vendorFormOptions, statusFormOptions, creationContext
+ }) => {
+   return (
+     <Modal
+@@ -87,15 +86,8 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
+         >
+           <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
+           <CustomTextField label="Tên Thiết bị" required value={draft.assetName} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
+-          {creationContext ? (
+-            <MdmLockedRelationField
+-              label="Dự án"
+-              value={`${creationContext.projectCode}${creationContext.projectName ? ` - ${creationContext.projectName}` : ""}`}
+-            />
+-          ) : (
+-            <DropdownField2 label="Dự án" className="required-dropdown" searchable placeholder="Chọn Dự án..." value={String(draft.supportProjectId)} options={projectFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, supportProjectId: val ? Number(val) : "" }))} />
+-          )}
+-          <DropdownField2 label="Loại" className="required-dropdown" searchable placeholder="Chọn Loại thiết bị..." value={draft.assetType} options={typeFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, assetType: val }))} />
++
++
+           <DropdownField2 label="Nhóm công nghệ" searchable placeholder="Chọn Nhóm công nghệ..." value={draft.techGroup} options={techGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, techGroup: val }))} />
+           <DropdownField2 label="Hãng" className="required-dropdown" searchable placeholder="Chọn Hãng sản xuất..." value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />
+           <CustomTextField label="Part Number" required value={draft.partNumber} placeholder="VD: C9300-48U-A" onChange={(val) => setDraft((curr) => ({ ...curr, partNumber: val }))} />
+diff --git a/src/features/supportCatalog/components/AssetManager/AssetTable.tsx b/src/features/supportCatalog/components/AssetManager/AssetTable.tsx
+index 846dd0c2..922cc6a6 100644
+--- a/src/features/supportCatalog/components/AssetManager/AssetTable.tsx
++++ b/src/features/supportCatalog/components/AssetManager/AssetTable.tsx
+@@ -70,36 +70,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
+       sortAccessor: (item) => item.assetName || item.assetCode,
+       render: (item) => item.assetName || item.assetCode,
+     },
+-    {
+-      id: "supportProjectId",
+-      title: "Mã hợp đồng",
+-      width: "160px",
+-      sortAccessor: (item) => item.projectCode || projectMap.get(item.supportProjectId) || "",
+-      render: (item) => {
+-        const code = item.projectCode || projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
+-        return code ? (
+-          <MdmRecordLink
+-            to={getProjectHref?.(item)}
+-            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode}`}
+-          >
+-            {code}
+-          </MdmRecordLink>
+-        ) : <span style={{ color: "#a19f9d" }}>-</span>;
+-      },
+-    },
+-    {
+-      id: "projectName",
+-      title: "Tên hợp đồng",
+-      width: "180px",
+-      sortAccessor: (item) => item.projectName || projectNameMap.get(item.supportProjectId) || "",
+-      render: (item) => {
+-        const name = item.projectName || projectNameMap.get(item.supportProjectId);
+-        return name ? <span>{name}</span> : <span style={{ color: "#a19f9d" }}>-</span>;
+-      },
+-    },
+-    {
+-      id: "assetType", title: "Loại", width: "120px", sortAccessor: (item) => item.assetType || "", render: (item) => item.assetType || "-",
+-    },
++
+     {
+       id: "techGroup", title: "Nhóm công nghệ", width: "150px", sortAccessor: (item) => item.techGroup || "", render: (item) => item.techGroup || "-",
+     },
+diff --git a/src/features/supportCatalog/components/AssetManager/RmaReplacementModal.tsx b/src/features/supportCatalog/components/AssetManager/RmaReplacementModal.tsx
+index 6b2d364d..caba2f23 100644
+--- a/src/features/supportCatalog/components/AssetManager/RmaReplacementModal.tsx
++++ b/src/features/supportCatalog/components/AssetManager/RmaReplacementModal.tsx
+@@ -23,6 +23,16 @@ export interface IRmaReplacementModalProps {
+   ticketOptions: any[];
+   note: string;
+   setNote: (val: string) => void;
++  owner: string;
++  setOwner: (val: string) => void;
++  rmaCreatedAt: string;
++  setRmaCreatedAt: (val: string) => void;
++  receivedAt: string;
++  setReceivedAt: (val: string) => void;
++  defectReceivedAt: string;
++  setDefectReceivedAt: (val: string) => void;
++  defectReturnedAt: string;
++  setDefectReturnedAt: (val: string) => void;
+   rmaError?: string;
+   rmaSaving: boolean;
+   onSubmit: (e: React.FormEvent) => void;
+@@ -33,6 +43,9 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
+   isOpen, onClose, rmaTargetAsset, newSerial, setNewSerial,
+   replacementAt, setReplacementAt, rmaCaseNo, setRmaCaseNo,
+   ticketId, setTicketId, ticketOptions, note, setNote,
++  owner, setOwner, rmaCreatedAt, setRmaCreatedAt,
++  receivedAt, setReceivedAt, defectReceivedAt, setDefectReceivedAt,
++  defectReturnedAt, setDefectReturnedAt,
+   rmaError, rmaSaving, onSubmit, isMobile
+ }) => {
+   return (
+@@ -85,7 +98,16 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
+               </div>
+             </div>
+ 
+-            <Textarea label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
++            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "12px" }}>
++              <CustomTextField label="Người phụ trách (Owner)" value={owner} placeholder="Tên người xử lý RMA" onChange={setOwner} />
++              <DateField label="Ngày tạo phiếu RMA (Created Date)" value={rmaCreatedAt} onChange={setRmaCreatedAt} />
++              <DateField label="Ngày nhận TB mới (Receive Date)" value={receivedAt} onChange={setReceivedAt} />
++              <DateField label="Ngày nhập kho lỗi (Defect Received)" value={defectReceivedAt} onChange={setDefectReceivedAt} />
++              <DateField label="Ngày trả lỗi hãng (Defect Returned)" value={defectReturnedAt} onChange={setDefectReturnedAt} />
++              <div style={{ position: "relative", gridColumn: isMobile ? "auto" : "span 2" }}>
++                <Textarea label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
++              </div>
++            </div>
+           </div>
+         </form>
+       )}
+diff --git a/src/features/supportCatalog/components/ExcelImportModal.tsx b/src/features/supportCatalog/components/ExcelImportModal.tsx
+index c51d5ac0..5508e816 100644
+--- a/src/features/supportCatalog/components/ExcelImportModal.tsx
++++ b/src/features/supportCatalog/components/ExcelImportModal.tsx
+@@ -19,6 +19,9 @@ export interface IExcelImportModalProps {
+   customerKeys?: Set<string>;
+   slaKeys?: Set<string>;
+   teamKeys?: Set<string>;
++  deviceKeys?: Set<string>;
++  poKeys?: Set<string>;
++  vendorKeys?: Set<string>;
+   onImportConfirm: (validRows: readonly Record<string, string>[]) => Promise<void> | void;
+   dynamicOptions?: Record<string, readonly string[]>;
+ }
+@@ -32,6 +35,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
+   customerKeys = new Set(),
+   slaKeys = new Set(),
+   teamKeys = new Set(),
++  deviceKeys = new Set(),
++  poKeys = new Set(),
++  vendorKeys = new Set(),
+   onImportConfirm,
+   dynamicOptions,
+ }) => {
+@@ -85,6 +91,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
+         customerKeys,
+         slaKeys,
+         teamKeys,
++        deviceKeys,
++        poKeys,
++        vendorKeys,
+         dynamicOptions
+       );
+       setValidationSummary(summary);
+diff --git a/src/features/supportCatalog/components/ProjectManager/ProjectFormModal.tsx b/src/features/supportCatalog/components/ProjectManager/ProjectFormModal.tsx
+index 04a6d319..5febfb76 100644
+--- a/src/features/supportCatalog/components/ProjectManager/ProjectFormModal.tsx
++++ b/src/features/supportCatalog/components/ProjectManager/ProjectFormModal.tsx
+@@ -26,12 +26,13 @@ export interface IProjectFormModalProps {
+   dynamicCategories: readonly ISupportCategory[];
+   dynamicDeviceOptions: any[];
+   dynamicPoOptions: any[];
++  dynamicVendorOptions: any[];
+   creationContext?: IProjectCreationContext;
+ }
+ 
+ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
+   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
+-  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, creationContext
++  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, creationContext
+ }) => {
+   const activeCustomerOptions = React.useMemo(() => {
+     return dynamicCategories
+@@ -108,30 +109,39 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
+             options={dynamicPoOptions}
+             onChange={(val) => setDraft((c) => ({ ...c, poId: val || "" }))}
+           />
++          
++          <FeatureDropdownField2
++            label="Vendor"
++            searchable
++            placeholder="Chọn Vendor..."
++            value={draft.vendorId}
++            options={dynamicVendorOptions}
++            onChange={(val) => setDraft((c) => ({ ...c, vendorId: val || "" }))}
++          />
+         </div>
+         
+         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", marginBottom: "16px" }}>
+           <DateField
+-            label="Bắt đầu Service (Customer)"
++            label="Bắt đầu Service"
+             value={draft.customerServiceStartAt}
+             onChange={(val) => setDraft((c) => ({ ...c, customerServiceStartAt: val }))}
+           />
+           
+           <DateField
+-            label="Kết thúc Service (Customer)"
++            label="Kết thúc Service"
+             value={draft.customerServiceEndAt}
+             minDate={parseDateFilter(draft.customerServiceStartAt) ? new Date(parseDateFilter(draft.customerServiceStartAt)!.getTime() + 86400000) : undefined}
+             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
+           />
+ 
+           <DateField
+-            label="Bắt đầu Service (Vendor)"
++            label="Bắt đầu Cung cấp"
+             value={draft.vendorServiceStartAt}
+             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceStartAt: val }))}
+           />
+           
+           <DateField
+-            label="Kết thúc Service (Vendor)"
++            label="Kết thúc Cung cấp"
+             value={draft.vendorServiceEndAt}
+             minDate={parseDateFilter(draft.vendorServiceStartAt) ? new Date(parseDateFilter(draft.vendorServiceStartAt)!.getTime() + 86400000) : undefined}
+             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceEndAt: val }))}
+diff --git a/src/features/supportCatalog/components/ProjectManager/ProjectTable.tsx b/src/features/supportCatalog/components/ProjectManager/ProjectTable.tsx
+index 98b73aa1..a358cd0c 100644
+--- a/src/features/supportCatalog/components/ProjectManager/ProjectTable.tsx
++++ b/src/features/supportCatalog/components/ProjectManager/ProjectTable.tsx
+@@ -40,6 +40,22 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
+       id: "projectName", title: "Tên Dự án", width: "180px", sortAccessor: (item) => item.projectName || item.code,
+       render: (item) => item.projectName || item.code,
+     },
++    {
++      id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
++      render: (item) => item.poCode || "—",
++    },
++    {
++      id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
++      render: (item) => item.deviceName || "—",
++    },
++    {
++      id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
++      render: (item) => item.devicePartNumber || "—",
++    },
++    {
++      id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
++      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span>,
++    },
+     {
+       id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
+       render: (item) => (
+@@ -52,42 +68,32 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
+       ),
+     },
+     {
+-      id: "deviceName", title: "Thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
+-      render: (item) => item.deviceName || "—",
++      id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
++      render: (item) => formatDateDisplay(item.customerServiceStartAt) || "—",
+     },
+     {
+-      id: "poCode", title: "Đơn hàng (PO)", width: "140px", sortAccessor: (item) => item.poCode || "",
+-      render: (item) => item.poCode || "—",
++      id: "customerServiceEndAt", title: "Ngày kết thúc dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceEndAt,
++      render: (item) => formatDateDisplay(item.customerServiceEndAt) || "—",
+     },
+     {
+-      id: "customerServicePeriod", title: "Service (Customer)", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
+-      render: (item) => (
+-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
+-          <div>Từ: {formatDateDisplay(item.customerServiceStartAt)}</div>
+-          <div style={{ color: "#605e5c" }}>Đến: {formatDateDisplay(item.customerServiceEndAt)}</div>
+-        </div>
+-      ),
++      id: "vendorID", title: "Vendor", width: "140px", sortAccessor: (item) => item.vendorID || "",
++      render: (item) => item.vendorID || "—",
+     },
+     {
+-      id: "vendorServicePeriod", title: "Service (Vendor)", width: "160px", sortAccessor: (item) => item.vendorServiceStartAt,
+-      render: (item) => (
+-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
+-          <div>Từ: {formatDateDisplay(item.vendorServiceStartAt)}</div>
+-          <div style={{ color: "#605e5c" }}>Đến: {formatDateDisplay(item.vendorServiceEndAt)}</div>
+-        </div>
+-      ),
++      id: "vendorServiceStartAt", title: "Ngày bắt đầu cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceStartAt,
++      render: (item) => formatDateDisplay(item.vendorServiceStartAt) || "—",
++    },
++    {
++      id: "vendorServiceEndAt", title: "Ngày kết thúc cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceEndAt,
++      render: (item) => formatDateDisplay(item.vendorServiceEndAt) || "—",
++    },
++    {
++      id: "customerWarning", title: "Cảnh báo Khách hàng", width: "180px", sortAccessor: (item) => item.customerWarning || "",
++      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+     },
+     {
+-      id: "warnings", title: "Cảnh báo", width: "160px", sortAccessor: (item) => item.customerWarning || item.vendorWarning || "",
+-      render: (item) => {
+-        if (!item.customerWarning && !item.vendorWarning) return "—";
+-        return (
+-          <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
+-            {item.customerWarning && <div style={{ color: "#a80000" }} title={item.customerWarning}>KH: {item.customerWarning.length > 20 ? item.customerWarning.substring(0, 20) + "..." : item.customerWarning}</div>}
+-            {item.vendorWarning && <div style={{ color: "#b45309" }} title={item.vendorWarning}>Vendor: {item.vendorWarning.length > 20 ? item.vendorWarning.substring(0, 20) + "..." : item.vendorWarning}</div>}
+-          </div>
+-        );
+-      },
++      id: "vendorWarning", title: "Cảnh báo Vendor", width: "180px", sortAccessor: (item) => item.vendorWarning || "",
++      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+     },
+   ];
+ 
+diff --git a/src/features/supportCatalog/helpers/AssetMapper.ts b/src/features/supportCatalog/helpers/AssetMapper.ts
+index 2fb8b92a..bdb5db06 100644
+--- a/src/features/supportCatalog/helpers/AssetMapper.ts
++++ b/src/features/supportCatalog/helpers/AssetMapper.ts
+@@ -80,7 +80,6 @@ export class AssetMapper {
+       id: typeof item.Id === "number" ? item.Id : 0,
+       assetCode: typeof item.DeviceCode === "string" ? item.DeviceCode : "",
+       assetName: typeof item.DeviceName === "string" ? item.DeviceName : item.DeviceCode || "Thiết bị",
+-      assetType: typeof item.DeviceType === "string" ? item.DeviceType : "Switch",
+       techGroup: typeof item.TechnologyGroup === "string" ? item.TechnologyGroup : undefined,
+       supportProjectId,
+       projectName,
+diff --git a/src/features/supportCatalog/helpers/SupportProjectLookupHelper.ts b/src/features/supportCatalog/helpers/SupportProjectLookupHelper.ts
+index 1e0fb1e1..5e9f91d6 100644
+--- a/src/features/supportCatalog/helpers/SupportProjectLookupHelper.ts
++++ b/src/features/supportCatalog/helpers/SupportProjectLookupHelper.ts
+@@ -3,6 +3,7 @@ import {
+   ENV_TSS_CUSTOMERS_LIST_TITLE,
+   ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+   ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
++  ENV_TSS_DEVICES_LIST_TITLE,
+ } from "@config/EnvConfig";
+ 
+ export class SupportProjectLookupHelper {
+@@ -47,13 +48,107 @@ export class SupportProjectLookupHelper {
+     if (!deviceNameOrCode) return undefined;
+     const num = Number(deviceNameOrCode);
+     if (!isNaN(num) && num > 0) return num;
+-    return undefined; // Usually handled by dropdown directly
++    try {
++      const devices = await repo.getAllItems<any>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices", {
++        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"],
++      });
++      if (!devices || devices.length === 0) return undefined;
++
++      const target = deviceNameOrCode.trim().toLowerCase();
++      // 1. Exact match
++      let match = devices.find(
++        (d) =>
++          (d.SerialNumberNormalized && String(d.SerialNumberNormalized).trim().toLowerCase() === target) ||
++          (d.DeviceCode && String(d.DeviceCode).trim().toLowerCase() === target) ||
++          (d.DeviceName && String(d.DeviceName).trim().toLowerCase() === target)
++      );
++      // 2. Substring/Partial match
++      if (!match) {
++        match = devices.find(
++          (d) =>
++            (d.SerialNumberNormalized && String(d.SerialNumberNormalized).trim().toLowerCase().includes(target)) ||
++            (d.DeviceCode && String(d.DeviceCode).trim().toLowerCase().includes(target)) ||
++            (d.DeviceName && String(d.DeviceName).trim().toLowerCase().includes(target)) ||
++            target.includes(String(d.DeviceName || "").trim().toLowerCase())
++        );
++      }
++      return match ? match.Id : undefined;
++    } catch {
++      // ignore
++    }
++    return undefined;
+   }
+ 
+   public static async resolvePoId(repo: ListRepository, poNameOrCode: string): Promise<number | undefined> {
+     if (!poNameOrCode) return undefined;
+     const num = Number(poNameOrCode);
+     if (!isNaN(num) && num > 0) return num;
+-    return undefined; // Usually handled by dropdown directly
++    try {
++      const pos = await repo.getAllItems<any>("TSS_ProjectPos", {
++        select: ["Id", "POCode", "POName", "Title"],
++      });
++      if (!pos || pos.length === 0) return undefined;
++
++      const target = poNameOrCode.trim().toLowerCase();
++      let match = pos.find(
++        (p) =>
++          (p.POCode && String(p.POCode).trim().toLowerCase() === target) ||
++          (p.POName && String(p.POName).trim().toLowerCase() === target) ||
++          (p.Title && String(p.Title).trim().toLowerCase() === target)
++      );
++      if (!match) {
++        match = pos.find(
++          (p) =>
++            (p.POCode && String(p.POCode).trim().toLowerCase().includes(target)) ||
++            (p.POName && String(p.POName).trim().toLowerCase().includes(target)) ||
++            (p.Title && String(p.Title).trim().toLowerCase().includes(target)) ||
++            target.includes(String(p.POCode || "").trim().toLowerCase())
++        );
++      }
++      return match ? match.Id : undefined;
++    } catch {
++      return undefined;
++    }
++  }
++
++  public static async resolveVendorId(repo: ListRepository, vendorNameOrCode: string): Promise<number | undefined> {
++    if (!vendorNameOrCode) return undefined;
++    const num = Number(vendorNameOrCode);
++    if (!isNaN(num) && num > 0) return num;
++    try {
++      let vendors: any[] = [];
++      try {
++        vendors = await repo.getAllItems<any>("TSS_Vendor", {
++          select: ["Id", "VendorID", "VendorCode", "VendorName", "Title"],
++        });
++      } catch {
++        vendors = await repo.getAllItems<any>("TSS_Vendors", {
++          select: ["Id", "VendorID", "VendorCode", "VendorName", "Title"],
++        });
++      }
++      if (!vendors || vendors.length === 0) return undefined;
++
++      const target = vendorNameOrCode.trim().toLowerCase();
++      let match = vendors.find(
++        (v) =>
++          (v.VendorID && String(v.VendorID).trim().toLowerCase() === target) ||
++          (v.VendorCode && String(v.VendorCode).trim().toLowerCase() === target) ||
++          (v.VendorName && String(v.VendorName).trim().toLowerCase() === target) ||
++          (v.Title && String(v.Title).trim().toLowerCase() === target)
++      );
++      if (!match) {
++        match = vendors.find(
++          (v) =>
++            (v.VendorID && String(v.VendorID).trim().toLowerCase().includes(target)) ||
++            (v.VendorCode && String(v.VendorCode).trim().toLowerCase().includes(target)) ||
++            (v.VendorName && String(v.VendorName).trim().toLowerCase().includes(target)) ||
++            (v.Title && String(v.Title).trim().toLowerCase().includes(target)) ||
++            (v.VendorID && target.includes(String(v.VendorID).trim().toLowerCase()))
++        );
++      }
++      return match ? match.Id : undefined;
++    } catch {
++      return undefined;
++    }
+   }
+ }
+diff --git a/src/features/supportCatalog/helpers/SupportProjectMapper.ts b/src/features/supportCatalog/helpers/SupportProjectMapper.ts
+index df66d922..5bc7aa26 100644
+--- a/src/features/supportCatalog/helpers/SupportProjectMapper.ts
++++ b/src/features/supportCatalog/helpers/SupportProjectMapper.ts
+@@ -16,8 +16,12 @@ export class SupportProjectMapper {
+     const customerId = item.CustomerIdId || (typeof item.CustomerId === "number" ? item.CustomerId : undefined);
+     
+     let deviceName = "";
++    let devicePartNumber = "";
++    let deviceSerialNumber = "";
+     if (typeof item.DeviceId === "object" && item.DeviceId) {
+       deviceName = item.DeviceId.Title || item.DeviceId.AssetCode || item.DeviceId.DeviceName || "";
++      devicePartNumber = item.DeviceId.PartNumber || "";
++      deviceSerialNumber = item.DeviceId.SerialNumberNormalized || item.DeviceId.SerialNumber || "";
+     }
+     const deviceId = item.DeviceIdId || (typeof item.DeviceId === "number" ? item.DeviceId : undefined);
+ 
+@@ -27,6 +31,12 @@ export class SupportProjectMapper {
+     }
+     const poId = item.POIdId || (typeof item.POId === "number" ? item.POId : undefined);
+ 
++    let vendorID = "";
++    if (typeof item.VendorId === "object" && item.VendorId) {
++      vendorID = item.VendorId.VendorID || "";
++    }
++    const vendorId = item.VendorIdId || (typeof item.VendorId === "number" ? item.VendorId : undefined);
++
+     const customerServiceStartAt = this.getOptionalDate(item, "ServiceStartDate");
+     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
+     const vendorServiceStartAt = this.getOptionalDate(item, "SupStartDate");
+@@ -44,8 +54,12 @@ export class SupportProjectMapper {
+       vendorServiceEndAt,
+       deviceId,
+       deviceName,
++      devicePartNumber,
++      deviceSerialNumber,
+       poId,
+       poCode,
++      vendorId,
++      vendorID,
+       customerWarning: typeof item.CustomerWarning === "string" ? item.CustomerWarning : undefined,
+       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
+     };
+diff --git a/src/features/supportCatalog/models/IAsset.ts b/src/features/supportCatalog/models/IAsset.ts
+index b8a8ad59..97c2252f 100644
+--- a/src/features/supportCatalog/models/IAsset.ts
++++ b/src/features/supportCatalog/models/IAsset.ts
+@@ -5,9 +5,8 @@ export interface IAsset {
+   id: number;
+   assetCode: string;
+   assetName: string;
+-  assetType: string;
+   techGroup?: string;
+-  supportProjectId: number;
++  supportProjectId?: number;
+   projectName?: string;
+   projectCode?: string;
+   customerName?: string;
+diff --git a/src/features/supportCatalog/models/IDeviceReplacement.ts b/src/features/supportCatalog/models/IDeviceReplacement.ts
+index 4bc8e232..658eb7a6 100644
+--- a/src/features/supportCatalog/models/IDeviceReplacement.ts
++++ b/src/features/supportCatalog/models/IDeviceReplacement.ts
+@@ -8,6 +8,11 @@ export interface IDeviceReplacement {
+   rmaCaseNo?: string;
+   ticketId?: string;
+   note?: string;
++  owner?: string;
++  rmaCreatedAt?: string | Date;
++  receivedAt?: string | Date;
++  defectReceivedAt?: string | Date;
++  defectReturnedAt?: string | Date;
+ }
+ 
+ export type IDeviceReplacementDraft = Omit<IDeviceReplacement, "id">;
+diff --git a/src/features/supportCatalog/models/ISupportCatalogManagement.ts b/src/features/supportCatalog/models/ISupportCatalogManagement.ts
+index 4523c619..e590f5a4 100644
+--- a/src/features/supportCatalog/models/ISupportCatalogManagement.ts
++++ b/src/features/supportCatalog/models/ISupportCatalogManagement.ts
+@@ -4,7 +4,7 @@ import type { ISupportCategory } from "./ISupportCategory";
+ import type { ISupportProject } from "./ISupportProject";
+ 
+ export type ISupportProjectDraft = Omit<ISupportProject, "id">;
+-export type IAssetDraft = Omit<IAsset, "id">;
++export type IAssetDraft = Omit<IAsset, "id"> & { supportProjectId?: number };
+ export type ISupportCategoryDraft = Omit<ISupportCategory, "id">;
+ 
+ export interface ISupportCatalogManagement {
+@@ -12,6 +12,7 @@ export interface ISupportCatalogManagement {
+   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
+   listAssets(): Promise<readonly IAsset[]>;
+   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
++  linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;
+   listCategories(): Promise<readonly ISupportCategory[]>;
+   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
+   listDeviceReplacements?(): Promise<readonly IDeviceReplacement[]>;
+@@ -19,6 +20,4 @@ export interface ISupportCatalogManagement {
+   getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;
+   getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
+   getDeviceOptions?(): Promise<{ value: string; label: string; id?: number; assetCode?: string; serialNumber?: string }[]>;
+-  getPoOptions?(): Promise<{ value: string; label: string; id?: number; poCode?: string }[]>;
+-}
+-
++  getPoOptions?(): Promise<{ value: string; label: string; id?: number; poCode?: string }[]>;}
+diff --git a/src/features/supportCatalog/models/ISupportProject.ts b/src/features/supportCatalog/models/ISupportProject.ts
+index 5f6f0071..3fdecade 100644
+--- a/src/features/supportCatalog/models/ISupportProject.ts
++++ b/src/features/supportCatalog/models/ISupportProject.ts
+@@ -12,8 +12,12 @@ export interface ISupportProject {
+   vendorServiceEndAt?: Date;
+   deviceId?: number;
+   deviceName?: string;
++  devicePartNumber?: string;
++  deviceSerialNumber?: string;
+   poId?: number;
+   poCode?: string;
++  vendorId?: number;
++  vendorID?: string;
+   customerWarning?: string;
+   vendorWarning?: string;
+ }
+diff --git a/src/features/supportCatalog/pages/AssetsPage.tsx b/src/features/supportCatalog/pages/AssetsPage.tsx
+index 1c715f94..1fa6d255 100644
+--- a/src/features/supportCatalog/pages/AssetsPage.tsx
++++ b/src/features/supportCatalog/pages/AssetsPage.tsx
+@@ -153,7 +153,6 @@ const ReadOnlyAssets: React.FC<{
+         matchesSearch(asset.partNumber, term) ||
+         matchesSearch(asset.installationLocation, term) ||
+         matchesSearch(asset.vendorName, term) ||
+-        matchesSearch(asset.assetType, term) ||
+         matchesSearch(asset.techGroup, term) ||
+         matchesSearch(String(asset.supportProjectId), term);
+ 
+@@ -232,13 +231,6 @@ const ReadOnlyAssets: React.FC<{
+       sortAccessor: (item) => item.projectName || "",
+       render: (item) => item.projectName || "-",
+     },
+-    {
+-      id: "assetType",
+-      title: "Loại",
+-      width: "120px",
+-      sortAccessor: (item) => item.assetType || "",
+-      render: (item) => item.assetType || "-",
+-    },
+     {
+       id: "techGroup",
+       title: "Nhóm công nghệ",
+diff --git a/src/features/supportCatalog/pages/SupportProjectsPage.tsx b/src/features/supportCatalog/pages/SupportProjectsPage.tsx
+index 6f641c2c..c4151934 100644
+--- a/src/features/supportCatalog/pages/SupportProjectsPage.tsx
++++ b/src/features/supportCatalog/pages/SupportProjectsPage.tsx
+@@ -164,6 +164,7 @@ const ManagedProjects: React.FC<
+   const isTablet = useIsMobile(1024) && !isMobile;
+   const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
+   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
++  const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<any[]>([]);
+   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
+   const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(true);
+   const [categoriesError, setCategoriesError] = React.useState<string>();
+@@ -195,6 +196,7 @@ const ManagedProjects: React.FC<
+     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
+     if (typeof (catalog as any).getDeviceOptions === "function") (catalog as any).getDeviceOptions().then((o: any) => { if (mounted && o?.length) setDynamicDeviceOptions(o); }).catch(() => {});
+     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
++    if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
+     return () => { mounted = false; };
+   }, [catalog, loadCategories]);
+ 
+@@ -229,7 +231,7 @@ const ManagedProjects: React.FC<
+       if (!id && canCreateDevices && saved.id) setNextProject(saved);
+     }
+     return saved;
+-  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog);
++  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, setDynamicVendorOptions, catalog);
+ 
+   React.useEffect(() => {
+     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
+@@ -284,6 +286,14 @@ const ManagedProjects: React.FC<
+     return set;
+   }, [vm.records]);
+ 
++  const deviceSerialSet = React.useMemo(() => {
++    const set = new Set<string>();
++    dynamicDeviceOptions.forEach((d: any) => {
++      if (d.serial) set.add(d.serial.trim().toLowerCase());
++    });
++    return set;
++  }, [dynamicDeviceOptions]);
++
+   const customerCodeSet = React.useMemo(() => {
+     const set = new Set<string>();
+     dynamicCategories.forEach((c) => {
+@@ -293,30 +303,75 @@ const ManagedProjects: React.FC<
+     return set;
+   }, [dynamicCategories]);
+ 
++  const poCodeSet = React.useMemo(() => {
++    const set = new Set<string>();
++    dynamicPoOptions.forEach((p: any) => {
++      if (p.label) {
++        set.add(p.label.split(" - ")[0].trim().toLowerCase());
++        set.add(p.label.toLowerCase());
++      }
++    });
++    return set;
++  }, [dynamicPoOptions]);
++
++  const vendorCodeSet = React.useMemo(() => {
++    const set = new Set<string>();
++    dynamicVendorOptions.forEach((s: any) => {
++      if (s.vendorID) set.add(s.vendorID.trim().toLowerCase());
++      if (s.label) {
++        set.add(s.label.split(" - ")[0].trim().toLowerCase());
++        set.add(s.label.toLowerCase());
++      }
++    });
++    return set;
++  }, [dynamicVendorOptions]);
++
+   const handleImportProjects = async (validRows: any[]) => {
+     let successCount = 0; const errorsList: string[] = [];
++
++    const grouped: Record<string, any[]> = {};
+     for (const row of validRows) {
++      const code = (row.code || "").trim().toLowerCase();
++      if (!code) continue;
++      if (!grouped[code]) grouped[code] = [];
++      grouped[code].push(row);
++    }
++
++    for (const [codeLower, rows] of Object.entries(grouped)) {
++      const firstRow = rows[0];
+       try {
+         const saved = await service.import({
+-          code: row.code || "",
+-          projectName: row.name || row.projectName || row.code || "",
+-          customerName: row.customerCode || row.customerName || "",
+-          customerServiceStartAt: row.serviceStartDate ? new Date(row.serviceStartDate) : new Date(),
+-          customerServiceEndAt: row.serviceEndDate ? new Date(row.serviceEndDate) : new Date(),
+-          vendorServiceStartAt: row.supStartDate ? new Date(row.supStartDate) : new Date(),
+-          vendorServiceEndAt: row.supEndDate ? new Date(row.supEndDate) : new Date(),
+-          deviceId: row.deviceId || "",
+-          poId: row.poId || "",
++          code: firstRow.code || "",
++          projectName: firstRow.name || firstRow.projectName || firstRow.code || "",
++          customerName: firstRow.customerCode || firstRow.customerName || "",
++          customerServiceStartAt: firstRow.serviceStartDate ? new Date(firstRow.serviceStartDate) : new Date(),
++          customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
++          vendorServiceStartAt: firstRow.vendorServiceStartAt || firstRow.supStartDate ? new Date(firstRow.vendorServiceStartAt || firstRow.supStartDate) : undefined,
++          vendorServiceEndAt: firstRow.vendorServiceEndAt || firstRow.supEndDate ? new Date(firstRow.vendorServiceEndAt || firstRow.supEndDate) : undefined,
++          deviceId: firstRow.deviceId || "",
++          deviceName: firstRow.deviceName || "",
++          devicePartNumber: firstRow.devicePartNumber || firstRow.partNumber || "",
++          deviceSerialNumber: firstRow.deviceSerialNumber || firstRow.serialNumber || "",
++          poId: firstRow.poId || firstRow.poCode || "",
++          vendorId: firstRow.vendorId || firstRow.vendorID || "",
++          customerWarning: firstRow.customerWarning || "",
++          vendorWarning: firstRow.vendorWarning || "",
+         });
+         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
++        
++        const serialNumbers = rows.map(r => r.deviceSerialNumber || r.serialNumber || "").filter(Boolean);
++        if (serialNumbers.length > 0 && catalog.linkDevicesToProject) {
++           await catalog.linkDevicesToProject(saved.id, serialNumbers);
++        }
++
+         successCount++;
+       } catch (err: any) {
+-        errorsList.push(`Dự án "${row.code || row.name}": ${err.message || String(err)}`);
++        errorsList.push(`Dự án "${firstRow.code || firstRow.name}": ${err.message || String(err)}`);
+       }
+     }
+     await vm.reload();
+     if (successCount > 0) {
+-      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi hợp lệ vào hệ thống!`);
++      addToast("success", "Thành công", `Đã nhập thành công ${successCount} dự án vào hệ thống!`);
+     }
+   };
+ 
+@@ -435,7 +490,7 @@ const ManagedProjects: React.FC<
+         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
+         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
+         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
+-        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} creationContext={formVM.creationContext}
++        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions} creationContext={formVM.creationContext}
+       />
+       <ExcelImportModal
+         isOpen={formVM.isImportModalOpen}
+@@ -443,6 +498,9 @@ const ManagedProjects: React.FC<
+         entityType="projects"
+         existingKeys={existingProjectCodes}
+         referencedKeys={customerCodeSet}
++        deviceKeys={deviceSerialSet}
++        poKeys={poCodeSet}
++        vendorKeys={vendorCodeSet}
+         onImportConfirm={handleImportProjects}
+       />
+     </PageLayout>
+diff --git a/src/features/supportCatalog/repositories/AssetCommandRepository.ts b/src/features/supportCatalog/repositories/AssetCommandRepository.ts
+index 216d58d3..08efeca9 100644
+--- a/src/features/supportCatalog/repositories/AssetCommandRepository.ts
++++ b/src/features/supportCatalog/repositories/AssetCommandRepository.ts
+@@ -19,7 +19,6 @@ export class AssetCommandRepository {
+     const basePayload: Record<string, any> = {
+       DeviceCode: draft.assetCode,
+       DeviceName: draft.assetName || draft.assetCode,
+-      DeviceType: draft.assetType || "Switch",
+       TechnologyGroup: draft.techGroup || undefined,
+       SerialNumberNormalized: draft.serialNumber || undefined,
+       PartNumber: draft.partNumber || "PN-GENERIC",
+@@ -27,11 +26,10 @@ export class AssetCommandRepository {
+       SupportStartAt: draft.warrantyStartAt?.toISOString(),
+       SupportEndAt: draft.warrantyEndAt?.toISOString(),
+       Status: draft.status,
++      ProjectIdId: draft.supportProjectId || undefined,
+     };
+ 
+-    if (draft.supportProjectId && typeof draft.supportProjectId === "number") {
+-      basePayload.ProjectIdId = draft.supportProjectId;
+-    }
++
+ 
+     let vendorId = draft.vendorId;
+     if (!vendorId && draft.vendorName) {
+@@ -86,7 +84,6 @@ export class AssetCommandRepository {
+     const basePayload: Record<string, any> = {
+       DeviceCode: draft.assetCode,
+       DeviceName: draft.assetName || draft.assetCode,
+-      DeviceType: draft.assetType || "Switch",
+       TechnologyGroup: draft.techGroup || undefined,
+       SerialNumberNormalized: draft.serialNumber || undefined,
+       PartNumber: draft.partNumber || "PN-GENERIC",
+@@ -94,11 +91,10 @@ export class AssetCommandRepository {
+       SupportStartAt: draft.warrantyStartAt?.toISOString(),
+       SupportEndAt: draft.warrantyEndAt?.toISOString(),
+       Status: draft.status,
++      ProjectIdId: draft.supportProjectId || undefined,
+     };
+ 
+-    if (draft.supportProjectId && typeof draft.supportProjectId === "number") {
+-      basePayload.ProjectIdId = draft.supportProjectId;
+-    }
++
+ 
+     let vendorId = draft.vendorId;
+     if (!vendorId && draft.vendorName) {
+diff --git a/src/features/supportCatalog/repositories/AssetRepository.ts b/src/features/supportCatalog/repositories/AssetRepository.ts
+index e4eb0eea..7d5eef37 100644
+--- a/src/features/supportCatalog/repositories/AssetRepository.ts
++++ b/src/features/supportCatalog/repositories/AssetRepository.ts
+@@ -34,7 +34,6 @@ export default class AssetRepository extends ListRepository {
+           "Id",
+           "DeviceCode",
+           "DeviceName",
+-          "DeviceType",
+           "TechnologyGroup",
+           "ProjectId/ProjectCode",
+           "ProjectId/ProjectName",
+diff --git a/src/features/supportCatalog/repositories/CatalogLookupRepository.ts b/src/features/supportCatalog/repositories/CatalogLookupRepository.ts
+index f1138dee..98a7499d 100644
+--- a/src/features/supportCatalog/repositories/CatalogLookupRepository.ts
++++ b/src/features/supportCatalog/repositories/CatalogLookupRepository.ts
+@@ -15,7 +15,7 @@ export default class CatalogLookupRepository extends ListRepository {
+     super(context, ENV_TSS_TARGET_SITE_URL);
+   }
+ 
+-  public async getVendorOptions(): Promise<{ value: string; label: string; id: number; vendorName?: string; vendorCode?: string }[]> {
++  public async getVendorOptions(): Promise<{ value: string; label: string; id: number; vendorName?: string; vendorCode?: string; vendorID?: string }[]> {
+     try {
+       let items: any[] = [];
+       try {
+@@ -30,11 +30,12 @@ export default class CatalogLookupRepository extends ListRepository {
+             const vName = item.VendorName || item.VendorID || item.VendorCode || String(item.Id);
+             const vCode = item.VendorID || item.VendorCode || item.VendorName;
+             return {
+-              value: vName,
++              value: String(item.Id),
+               label: vCode && vCode !== vName ? `${vName} (${vCode})` : vName,
+               id: item.Id,
+               vendorName: item.VendorName || vName,
+               vendorCode: vCode,
++              vendorID: vCode,
+             };
+           });
+       }
+@@ -342,7 +343,7 @@ export default class CatalogLookupRepository extends ListRepository {
+ 
+   public async getPoOptions(): Promise<{ value: string; label: string }[]> {
+     try {
+-      const items = await this.getAllItems<any>("TSS_POs");
++      const items = await this.getAllItems<any>("TSS_ProjectPos");
+       if (items && items.length > 0) {
+         return items.map((item) => {
+           const code = item.POCode || item.Title;
+@@ -359,4 +360,6 @@ export default class CatalogLookupRepository extends ListRepository {
+     }
+     return [];
+   }
++
++
+ }
+diff --git a/src/features/supportCatalog/repositories/DeviceReplacementRepository.ts b/src/features/supportCatalog/repositories/DeviceReplacementRepository.ts
+index c8b7558e..0b050b3a 100644
+--- a/src/features/supportCatalog/repositories/DeviceReplacementRepository.ts
++++ b/src/features/supportCatalog/repositories/DeviceReplacementRepository.ts
+@@ -77,6 +77,11 @@ export default class DeviceReplacementRepository extends ListRepository {
+         rmaCaseNo: typeof item.RmaCaseNo === "string" ? item.RmaCaseNo : undefined,
+         ticketId: ticketDisplay || (typeof item.TicketIdId === "number" ? String(item.TicketIdId) : undefined),
+         note: cleanNote,
++        owner: typeof item.Owner === "string" ? item.Owner : undefined,
++        rmaCreatedAt: item.RMACreatedDate ? new Date(item.RMACreatedDate).toISOString().slice(0, 10) : undefined,
++        receivedAt: item.ReceiveDate ? new Date(item.ReceiveDate).toISOString().slice(0, 10) : undefined,
++        defectReceivedAt: item.DefectReceiveDate ? new Date(item.DefectReceiveDate).toISOString().slice(0, 10) : undefined,
++        defectReturnedAt: item.DefectReturnDate ? new Date(item.DefectReturnDate).toISOString().slice(0, 10) : undefined,
+       };
+     });
+   }
+@@ -95,6 +100,11 @@ export default class DeviceReplacementRepository extends ListRepository {
+       ReplacementAt: isoDate,
+       RmaCaseNo: draft.rmaCaseNo || undefined,
+       Note: draft.note || undefined,
++      Owner: draft.owner || undefined,
++      RMACreatedDate: draft.rmaCreatedAt ? new Date(draft.rmaCreatedAt).toISOString() : undefined,
++      ReceiveDate: draft.receivedAt ? new Date(draft.receivedAt).toISOString() : undefined,
++      DefectReceiveDate: draft.defectReceivedAt ? new Date(draft.defectReceivedAt).toISOString() : undefined,
++      DefectReturnDate: draft.defectReturnedAt ? new Date(draft.defectReturnedAt).toISOString() : undefined,
+     };
+ 
+     let ticketIdNum: number | undefined;
+@@ -145,6 +155,11 @@ export default class DeviceReplacementRepository extends ListRepository {
+       rmaCaseNo: draft.rmaCaseNo,
+       ticketId: draft.ticketId,
+       note: draft.note,
++      owner: draft.owner,
++      rmaCreatedAt: draft.rmaCreatedAt,
++      receivedAt: draft.receivedAt,
++      defectReceivedAt: draft.defectReceivedAt,
++      defectReturnedAt: draft.defectReturnedAt,
+     };
+   }
+ }
+diff --git a/src/features/supportCatalog/repositories/SupportProjectCommandRepository.ts b/src/features/supportCatalog/repositories/SupportProjectCommandRepository.ts
+index f71cff27..732004df 100644
+--- a/src/features/supportCatalog/repositories/SupportProjectCommandRepository.ts
++++ b/src/features/supportCatalog/repositories/SupportProjectCommandRepository.ts
+@@ -23,9 +23,13 @@ const PROJECT_TABLE_SELECT = [
+   "DeviceId/Title",
+   "DeviceId/AssetCode",
+   "DeviceId/DeviceName",
++  "DeviceId/PartNumber",
++  "DeviceId/SerialNumberNormalized",
++  "DeviceId/SerialNumber",
+   "POId/Id",
+   "POId/Title",
+   "POId/POCode",
++  "VendorId/VendorID",
+ ];
+ 
+ const DIAGNOSTIC_FIELDS = [
+@@ -91,7 +95,7 @@ export class SupportProjectCommandRepository {
+         id,
+         {
+           select: PROJECT_TABLE_SELECT,
+-          expand: ["CustomerId", "DeviceId", "POId"],
++          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+         },
+       );
+       const readBackMapped = readBackRaw
+@@ -151,12 +155,26 @@ export class SupportProjectCommandRepository {
+       throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
+     }
+ 
+-    if (draft.deviceId) {
+-      payload.DeviceIdId = draft.deviceId;
++    let deviceId = draft.deviceId;
++    if (!deviceId && (draft.deviceSerialNumber || draft.deviceName)) {
++      deviceId = await SupportProjectLookupHelper.resolveDeviceId(this.repo, draft.deviceSerialNumber || draft.deviceName || "");
++    }
++    if (deviceId) {
++      payload.DeviceIdId = deviceId;
+     }
+     
+     if (draft.poId) {
+-      payload.POIdId = draft.poId;
++      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(draft.poId));
++      if (resolvedPoId) {
++        payload.POIdId = resolvedPoId;
++      }
++    }
++
++    if (draft.vendorId) {
++      const resolvedVendorId = await SupportProjectLookupHelper.resolveVendorId(this.repo, String(draft.vendorId));
++      if (resolvedVendorId) {
++        payload.VendorIdId = resolvedVendorId;
++      }
+     }
+ 
+     return payload;
+diff --git a/src/features/supportCatalog/repositories/SupportProjectRepository.ts b/src/features/supportCatalog/repositories/SupportProjectRepository.ts
+index f8572120..8acd7f84 100644
+--- a/src/features/supportCatalog/repositories/SupportProjectRepository.ts
++++ b/src/features/supportCatalog/repositories/SupportProjectRepository.ts
+@@ -48,11 +48,15 @@ export default class SupportProjectRepository extends ListRepository {
+           "DeviceId/Title",
+           "DeviceId/AssetCode",
+           "DeviceId/DeviceName",
++          "DeviceId/PartNumber",
++          "DeviceId/SerialNumberNormalized",
++          "DeviceId/SerialNumber",
+           "POId/Id",
+           "POId/Title",
+           "POId/POCode",
++          "VendorId/VendorID",
+         ],
+-        expand: ["CustomerId", "DeviceId", "POId"],
++        expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+         orderBy: [{ field: "ProjectCode", ascending: true }],
+       });
+     } catch (err) {
+@@ -75,12 +79,17 @@ export default class SupportProjectRepository extends ListRepository {
+             "CustomerIdId",
+             "DeviceId/Id",
+             "DeviceId/Title",
++            "DeviceId/PartNumber",
++            "DeviceId/SerialNumberNormalized",
++            "DeviceId/SerialNumber",
+             "DeviceIdId",
+             "POId/Id",
+             "POId/Title",
+             "POIdId",
++            "VendorId/VendorID",
++            "VendorIdId",
+           ],
+-          expand: ["CustomerId", "DeviceId", "POId"],
++          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+         });
+       } catch (err2) {
+         console.warn("[SupportProjectRepository] Fallback also failed.", err2);
+diff --git a/src/features/supportCatalog/services/AssetService.ts b/src/features/supportCatalog/services/AssetService.ts
+index de7e9e93..f955967c 100644
+--- a/src/features/supportCatalog/services/AssetService.ts
++++ b/src/features/supportCatalog/services/AssetService.ts
+@@ -26,10 +26,7 @@ export default class AssetService {
+ 
+   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
+     const asset = this.normalize(draft);
+-    const projects = await this.catalog.listProjects();
+-    if (!projects.some((project) => project.id === asset.supportProjectId)) {
+-      throw new Error("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này. Vui lòng chọn Dự án hợp lệ!");
+-    }
++
+ 
+     const assets = await this.catalog.listAssets();
+     if (assets.some((item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase())) {
+@@ -56,9 +53,7 @@ export default class AssetService {
+     if (!assetName || assetName.length < 2 || assetName.length > 200) {
+       throw new Error("Vui lòng nhập Tên Thiết bị (từ 2 đến 200 ký tự).");
+     }
+-    if (!draft.supportProjectId || draft.supportProjectId <= 0) {
+-      throw new Error("Vui lòng chọn Dự án / Hợp đồng sở hữu thiết bị.");
+-    }
++
+     if (!serialNumber) {
+       throw new Error("Vui lòng nhập Số Serial (S/N) của thiết bị.");
+     }
+@@ -68,9 +63,6 @@ export default class AssetService {
+     if (!draft.partNumber || !draft.partNumber.trim()) {
+       throw new Error("Vui lòng nhập Part Number của thiết bị.");
+     }
+-    if (!draft.assetType || !draft.assetType.trim()) {
+-      throw new Error("Vui lòng chọn Loại thiết bị.");
+-    }
+     if (ASSET_STATUSES.indexOf(draft.status) < 0) {
+       throw new Error("Trạng thái thiết bị không hợp lệ.");
+     }
+@@ -84,7 +76,6 @@ export default class AssetService {
+       assetName,
+       serialNumber,
+       partNumber: draft.partNumber.trim(),
+-      assetType: draft.assetType.trim(),
+       vendorName: draft.vendorName ? draft.vendorName.trim() : "Hãng sản xuất",
+       installationLocation: draft.installationLocation ? draft.installationLocation.trim() : undefined,
+     };
+diff --git a/src/features/supportCatalog/services/CatalogExcelTemplateService.ts b/src/features/supportCatalog/services/CatalogExcelTemplateService.ts
+index e123a56b..947def32 100644
+--- a/src/features/supportCatalog/services/CatalogExcelTemplateService.ts
++++ b/src/features/supportCatalog/services/CatalogExcelTemplateService.ts
+@@ -31,20 +31,23 @@ export const CUSTOMER_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
+ export const PROJECT_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
+   { headerName: "Mã Dự án", key: "code", required: true, sampleValue: "DA-2026-001", description: "Mã duy nhất của dự án" },
+   { headerName: "Tên Dự án", key: "name", required: true, sampleValue: "Nâng cấp Hạ tầng Core Network", description: "Tên chi tiết dự án" },
++  { headerName: "PO", key: "poCode", required: false, sampleValue: "PO-001", description: "Mã đơn hàng PO" },
++  { headerName: "Tên thiết bị", key: "deviceName", required: false, sampleValue: "Switch Cisco", description: "Tên thiết bị" },
++  { headerName: "Part Number", key: "devicePartNumber", required: false, sampleValue: "PN-12345", description: "Part Number của thiết bị" },
++  { headerName: "S/N", key: "deviceSerialNumber", required: false, sampleValue: "SN-12345", description: "Serial Number của thiết bị" },
+   { headerName: "Khách hàng", key: "customerCode", required: true, sampleValue: "KH-VNPT", description: "Mã khách hàng sở hữu dự án" },
+-  { headerName: "Khu vực", key: "owningRegion", required: true, sampleValue: "Toàn Quốc", description: "Toàn Quốc, Bắc, Trung, Nam", options: ["Toàn Quốc", "Bắc", "Trung", "Nam"] },
+-  { headerName: "Thời hạn Service Bắt đầu", key: "serviceStartDate", required: true, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
+-  { headerName: "Thời hạn Service Kết thúc", key: "serviceEndDate", required: true, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
+-  { headerName: "SLA áp dụng", key: "slaPolicy", required: true, sampleValue: "SLA-GOLD", description: "Mã hoặc tên gói SLA" },
+-  { headerName: "Nhóm hỗ trợ", key: "supportTeam", required: false, sampleValue: "TEAM-NET", description: "Nhóm kỹ thuật phụ trách dự án (Tùy chọn)" },
+-  { headerName: "Trạng thái", key: "status", required: true, sampleValue: "Đang áp dụng", description: "Chọn từ danh sách 4 trạng thái", options: ["Đang áp dụng", "Ngưng áp dụng", "Bản nháp", "Hết hạn"] },
++  { headerName: "Ngày bắt đầu dịch vụ", key: "serviceStartDate", required: false, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
++  { headerName: "Ngày kết thúc dịch vụ", key: "serviceEndDate", required: false, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
++  { headerName: "Vendor", key: "vendorID", required: false, sampleValue: "VND-01", description: "Mã Vendor" },
++  { headerName: "Ngày bắt đầu cung cấp", key: "vendorServiceStartAt", required: false, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
++  { headerName: "Ngày kết thúc cung cấp", key: "vendorServiceEndAt", required: false, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
++  { headerName: "Cảnh báo Khách hàng", key: "customerWarning", required: false, sampleValue: "Cần chú ý VIP", description: "Ghi chú cảnh báo đối với khách hàng" },
++  { headerName: "Cảnh báo Vendor", key: "vendorWarning", required: false, sampleValue: "Cần chú ý SLA", description: "Ghi chú cảnh báo đối với vendor" },
+ ];
+ 
+ export const ASSET_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
+   { headerName: "Mã Thiết bị", key: "assetCode", required: true, sampleValue: "ASSET-2026-001", description: "Mã quản lý thiết bị" },
+-  { headerName: "Dự án / Hợp đồng", key: "projectCode", required: true, sampleValue: "DA-2026-001", description: "Mã dự án quản lý thiết bị" },
+   { headerName: "Tên Thiết bị", key: "assetName", required: true, sampleValue: "Switch Cisco Catalyst 9300", description: "Tên thiết bị" },
+-  { headerName: "Loại", key: "assetType", required: true, sampleValue: "Switch", description: "Loại thiết bị" },
+   { headerName: "Nhóm công nghệ", key: "techGroup", required: false, sampleValue: "Mạng & Viễn thông", description: "Nhóm công nghệ (Tùy chọn)" },
+   { headerName: "Serial Number", key: "serialNumber", required: true, sampleValue: "FOC2438L0AA", description: "Serial number chuẩn hóa duy nhất" },
+   { headerName: "Hãng", key: "vendorName", required: true, sampleValue: "Cisco", description: "Hãng sản xuất" },
+@@ -207,19 +210,22 @@ export default class CatalogExcelTemplateService {
+         rowValues = [
+           item.code || "",
+           item.projectName || item.code || "",
+-          item.customerName || "",
+-          item.owningRegion || "North",
+-          item.customerServiceStartAt ? item.customerServiceStartAt.toISOString().split("T")[0] : "",
+-          item.customerServiceEndAt ? item.customerServiceEndAt.toISOString().split("T")[0] : "",
+-          item.slaPolicy || "",
+-          item.supportTeam || "",
+-          item.isActive ? "Đang áp dụng" : "Ngưng áp dụng",
++          item.poCode || "",
++          item.deviceName || "",
++          item.devicePartNumber || "",
++          item.deviceSerialNumber || "",
++          item.customerCode || "",
++          item.serviceStartDate ? item.serviceStartDate.toISOString().split("T")[0] : "",
++          item.serviceEndDate ? item.serviceEndDate.toISOString().split("T")[0] : "",
++          item.vendorID || "",
++          item.vendorServiceStartAt ? item.vendorServiceStartAt.toISOString().split("T")[0] : "",
++          item.vendorServiceEndAt ? item.vendorServiceEndAt.toISOString().split("T")[0] : "",
++          item.customerWarning || "",
++          item.vendorWarning || "",
+         ];
+       } else if (entityType === "assets") {
+-        const prjCode = projectMap ? (projectMap.get(item.supportProjectId) || String(item.supportProjectId || "")) : String(item.supportProjectId || "");
+         rowValues = [
+           item.assetCode || "",
+-          prjCode,
+           item.assetName || item.assetCode || "",
+           item.assetType || "",
+           item.techGroup || "",
+diff --git a/src/features/supportCatalog/services/CatalogExcelValidatorService.ts b/src/features/supportCatalog/services/CatalogExcelValidatorService.ts
+index 422a657b..ddc7882d 100644
+--- a/src/features/supportCatalog/services/CatalogExcelValidatorService.ts
++++ b/src/features/supportCatalog/services/CatalogExcelValidatorService.ts
+@@ -26,6 +26,9 @@ export default class CatalogExcelValidatorService {
+     customerKeys: Set<string> = new Set(),
+     slaKeys: Set<string> = new Set(),
+     teamKeys: Set<string> = new Set(),
++    deviceKeys: Set<string> = new Set(),
++    poKeys: Set<string> = new Set(),
++    vendorKeys: Set<string> = new Set(),
+     dynamicOptions?: Record<string, readonly string[]>
+   ): Promise<ICatalogImportValidationSummary> {
+     const template = CatalogExcelTemplateService.getTemplate(entityType);
+@@ -42,7 +45,7 @@ export default class CatalogExcelValidatorService {
+         const rawRows: string[][] = [];
+         worksheet.eachRow({ includeEmpty: false }, (row: ExcelJS.Row) => {
+           const rowValues: string[] = [];
+-          row.eachCell({ includeEmpty: true }, (cell: ExcelJS.Cell) => {
++          row.eachCell({ includeEmpty: true }, (cell: ExcelJS.Cell, colNumber: number) => {
+             let val = "";
+             if (cell.value instanceof Date && !isNaN(cell.value.getTime())) {
+               const y = cell.value.getFullYear();
+@@ -58,10 +61,17 @@ export default class CatalogExcelValidatorService {
+                 val = `${y}-${m}-${d}`;
+               }
+             } else {
+-              val = cell.text ? String(cell.text).trim() : (cell.value !== undefined && cell.value !== null ? String(cell.value).trim() : "");
++              if (cell.value && typeof cell.value === "object") {
++                val = JSON.stringify(cell.value);
++              } else {
++                val = cell.text ? String(cell.text).trim() : (cell.value !== undefined && cell.value !== null ? String(cell.value).trim() : "");
++              }
+             }
+-            rowValues.push(val);
++            rowValues[colNumber - 1] = val;
+           });
++          for (let i = 0; i < rowValues.length; i++) {
++            if (rowValues[i] === undefined) rowValues[i] = "";
++          }
+           rawRows.push(rowValues);
+         });
+ 
+@@ -77,17 +87,25 @@ export default class CatalogExcelValidatorService {
+     // Map column header name to key with flexible alias matching
+     const HEADER_ALIASES: Record<string, string[]> = {
+       vendorName: ["hãng", "hãng sản xuất", "hãng sx", "nhà sản xuất", "vendor", "manufacturer"],
+-      projectCode: ["dự án / hợp đồng", "dự án", "mã dự án", "hợp đồng", "project code", "project"],
+       assetCode: ["mã thiết bị", "mã tb", "device code", "asset code"],
+       assetName: ["tên thiết bị", "tên tb", "device name", "asset name"],
+       assetType: ["loại", "loại thiết bị", "device type", "asset type"],
+       techGroup: ["nhóm công nghệ", "nhóm cn", "tech group"],
++      deviceName: ["tên thiết bị", "device name"],
++      devicePartNumber: ["part number", "mã part", "pn", "part", "parnumber"],
++      deviceSerialNumber: ["serial number", "số serial", "serial", "sn", "s/n"],
+       serialNumber: ["serial number", "số serial", "serial", "sn"],
+       partNumber: ["part number", "mã part", "pn", "part"],
+       installationLocation: ["vị trí thiết bị", "vị trí lắp đặt", "vị trí", "location"],
+       warrantyStartAt: ["thời hạn support bắt đầu", "ngày bắt đầu support", "hạn hỗ trợ bắt đầu", "warranty start"],
+       warrantyEndAt: ["thời hạn support kết thúc", "ngày kết thúc support", "hạn hỗ trợ kết thúc", "warranty end"],
+       status: ["trạng thái", "status"],
++      poCode: ["po", "mã po", "đơn hàng"],
++      vendorID: ["nhà cung cấp", "mã nhà cung cấp", "vendor", "hãng"],
++      serviceStartDate: ["dịch vụ bắt đầu", "service start date", "bắt đầu service", "ngày bắt đầu dịch vụ", "thời hạn service bắt đầu", "bắt đầu dự án"],
++      serviceEndDate: ["dịch vụ kết thúc", "service end date", "kết thúc service", "ngày kết thúc dịch vụ", "thời hạn service kết thúc", "kết thúc dự án"],
++      vendorServiceStartAt: ["bảo hành bắt đầu", "vendor service start", "bắt đầu cung cấp", "ngày bắt đầu cung cấp", "vendor start"],
++      vendorServiceEndAt: ["bảo hành kết thúc", "vendor service end", "kết thúc cung cấp", "ngày kết thúc cung cấp", "vendor end"],
+     };
+ 
+     const columnMap: Record<number, ICatalogExcelColumn> = {};
+@@ -127,7 +145,7 @@ export default class CatalogExcelValidatorService {
+       });
+ 
+       // Standardize Date keys to YYYY-MM-DD for clean preview & import
+-      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt"];
++      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt", "vendorServiceStartAt", "vendorServiceEndAt"];
+       template.columns.forEach((col) => {
+         if (dateKeys.includes(col.key) && data[col.key]) {
+           const str = data[col.key].trim();
+@@ -194,7 +212,7 @@ export default class CatalogExcelValidatorService {
+           let found = referencedKeys.has(target);
+           if (!found) {
+             for (const k of Array.from(referencedKeys)) {
+-              if (k.includes(target) || target.includes(k)) {
++              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
+                 found = true;
+                 break;
+               }
+@@ -204,55 +222,49 @@ export default class CatalogExcelValidatorService {
+             errors.push(`Cột 'Khách hàng': Khách hàng "${data.customerCode}" không tồn tại trên hệ thống hoặc đang ở trạng thái Ngưng áp dụng (IsActive=false).`);
+           }
+         }
+-        if (data.slaPolicy && slaKeys && slaKeys.size > 0) {
+-          const target = data.slaPolicy.trim().toLowerCase();
+-          let found = slaKeys.has(target);
+-          if (!found) {
+-            for (const k of Array.from(slaKeys)) {
+-              if (k.includes(target) || target.includes(k)) {
++        
++        if (data.deviceSerialNumber && deviceKeys) {
++          const target = data.deviceSerialNumber.trim().toLowerCase();
++          if (!deviceKeys.has(target)) {
++             errors.push(`Cột 'Serial Number': Thiết bị có S/N "${data.deviceSerialNumber}" không tồn tại trong hệ thống. Vui lòng nhập thông tin thiết bị này bên trang Quản lý Thiết bị trước.`);
++          }
++        }
++        
++        if (data.poCode && poKeys) {
++          const target = data.poCode.trim().toLowerCase();
++          if (!poKeys.has(target)) {
++            let found = false;
++            for (const k of Array.from(poKeys)) {
++              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
+                 found = true;
+                 break;
+               }
+             }
+-          }
+-          if (!found) {
+-            errors.push(`Cột 'SLA áp dụng': Quy định SLA "${data.slaPolicy}" không tồn tại trên hệ thống hoặc chưa ở trạng thái Phát hành (Status=published).`);
++            if (!found) {
++              errors.push(`Cột 'PO': Đơn hàng PO "${data.poCode}" không tồn tại trên hệ thống.`);
++            }
+           }
+         }
+-        if (data.supportTeam && teamKeys && teamKeys.size > 0) {
+-          const target = data.supportTeam.trim().toLowerCase();
+-          let found = teamKeys.has(target);
+-          if (!found) {
+-            for (const k of Array.from(teamKeys)) {
+-              if (k.includes(target) || target.includes(k)) {
++
++        if (data.vendorID && vendorKeys) {
++          const target = data.vendorID.trim().toLowerCase();
++          if (!vendorKeys.has(target)) {
++            let found = false;
++            for (const k of Array.from(vendorKeys)) {
++              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
+                 found = true;
+                 break;
+               }
+             }
+-          }
+-          if (!found) {
+-            errors.push(`Cột 'Nhóm hỗ trợ': Nhóm hỗ trợ "${data.supportTeam}" không tồn tại trên hệ thống hoặc đang ở trạng thái Ngưng hoạt động (IsActive=false).`);
++            if (!found) {
++              errors.push(`Cột 'Nhà cung cấp': Nhà cung cấp "${data.vendorID}" không tồn tại trên hệ thống.`);
++            }
+           }
+         }
+       } else if (entityType === "assets") {
+         if (data.serialNumber && !/^[A-Z0-9_\-\/\.\:\#\s]{2,100}$/i.test(data.serialNumber.trim())) {
+           errors.push(`Cột 'Serial Number': Số Serial "${data.serialNumber}" không hợp lệ (chỉ được chứa từ 2 đến 100 ký tự).`);
+         }
+-        if (data.projectCode && referencedKeys && referencedKeys.size > 0) {
+-          const target = data.projectCode.trim().toLowerCase();
+-          let found = referencedKeys.has(target);
+-          if (!found) {
+-            for (const k of Array.from(referencedKeys)) {
+-              if (k.includes(target) || target.includes(k)) {
+-                found = true;
+-                break;
+-              }
+-            }
+-          }
+-          if (!found) {
+-            errors.push(`Cột 'Dự án / Hợp đồng': Mã/Tên Dự án "${data.projectCode}" không tồn tại dữ liệu trên hệ thống.`);
+-          }
+-        }
+       }
+ 
+       // 4. Kiểm tra tính duy nhất của Mã/Serial (Key Uniqueness)
+@@ -264,7 +276,9 @@ export default class CatalogExcelValidatorService {
+       if (mainKey) {
+         const lowerKey = mainKey.toLowerCase();
+         if (fileSeenKeys.has(lowerKey)) {
+-          errors.push(`Mã/S/N '${mainKey}' bị trùng lặp trong chính file import này.`);
++          if (entityType !== "projects") {
++            errors.push(`Mã/S/N '${mainKey}' bị trùng lặp trong chính file import này.`);
++          }
+         } else {
+           fileSeenKeys.add(lowerKey);
+         }
+diff --git a/src/features/supportCatalog/services/SharePointSupportCatalogManagement.ts b/src/features/supportCatalog/services/SharePointSupportCatalogManagement.ts
+index 3a38fd06..f2271804 100644
+--- a/src/features/supportCatalog/services/SharePointSupportCatalogManagement.ts
++++ b/src/features/supportCatalog/services/SharePointSupportCatalogManagement.ts
+@@ -54,6 +54,21 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
+     return this.projectRepo.getAll();
+   }
+ 
++  public async linkDevicesToProject(projectId: number, serialNumbers: string[]): Promise<void> {
++    if (!serialNumbers || serialNumbers.length === 0) return;
++    const devices = await this.assetRepo.getAll();
++    const targetSerials = new Set(serialNumbers.map(sn => sn.trim().toLowerCase()).filter(Boolean));
++    if (targetSerials.size === 0) return;
++
++    for (const device of devices) {
++      if (device.serialNumber && targetSerials.has(device.serialNumber.trim().toLowerCase())) {
++        if (device.supportProjectId !== projectId) {
++          await this.assetRepo.update(device.id, { ...device, supportProjectId: projectId });
++        }
++      }
++    }
++  }
++
+   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
+     if (id !== undefined && id > 0) {
+       return this.projectRepo.update(id, draft);
+@@ -71,6 +86,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
+     return this.lookupRepo.getPoOptions();
+   }
+ 
++  public async getVendorOptions(): Promise<{ value: string; label: string; vendorID?: string }[]> {
++    return this.lookupRepo.getVendorOptions();
++  }
++
+   public async listAssets(): Promise<readonly IAsset[]> {
+     return this.assetRepo.getAll();
+   }
+@@ -94,9 +113,6 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
+     return this.assetRepo.getStatusChoices();
+   }
+ 
+-  public async getVendorOptions(): Promise<{ value: string; label: string; id: number }[]> {
+-    return this.lookupRepo.getVendorOptions();
+-  }
+ 
+   public async listDeviceReplacements(): Promise<readonly IDeviceReplacement[]> {
+     return this.replacementRepo.getReplacements();
+diff --git a/src/features/supportCatalog/viewmodels/useAssetForm.ts b/src/features/supportCatalog/viewmodels/useAssetForm.ts
+index 535edabd..4a865516 100644
+--- a/src/features/supportCatalog/viewmodels/useAssetForm.ts
++++ b/src/features/supportCatalog/viewmodels/useAssetForm.ts
+@@ -5,7 +5,6 @@ import { type ISupportProject } from "../models/ISupportProject";
+ export interface IAssetFormValues {
+   assetCode: string;
+   assetName: string;
+-  assetType: string;
+   techGroup: string;
+   serialNumber: string;
+   vendorName: string;
+@@ -13,14 +12,13 @@ export interface IAssetFormValues {
+   installationLocation: string;
+   warrantyStartAt: string;
+   warrantyEndAt: string;
+-  supportProjectId: "" | number;
++  supportProjectId?: number;
+   status: AssetStatus;
+ }
+ 
+ export const EMPTY_DRAFT: IAssetFormValues = {
+   assetCode: "",
+   assetName: "",
+-  assetType: "",
+   techGroup: "",
+   serialNumber: "",
+   vendorName: "",
+@@ -28,7 +26,7 @@ export const EMPTY_DRAFT: IAssetFormValues = {
+   installationLocation: "",
+   warrantyStartAt: "",
+   warrantyEndAt: "",
+-  supportProjectId: "",
++
+   status: "Operating",
+ };
+ 
+@@ -82,7 +80,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>)
+   };
+ 
+   const openAddModalForProject = (project: ISupportProject) => {
+-    setDraft({ ...EMPTY_DRAFT, supportProjectId: project.id });
++    setDraft({ ...EMPTY_DRAFT });
+     setEditingId(undefined);
+     setFormError(undefined);
+     setCreationContext({
+@@ -97,7 +95,6 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>)
+     setDraft({
+       assetCode: item.assetCode || "",
+       assetName: item.assetName || "",
+-      assetType: item.assetType || "",
+       techGroup: item.techGroup || "",
+       serialNumber: item.serialNumber || "",
+       vendorName: item.vendorName || "",
+@@ -105,7 +102,6 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>)
+       installationLocation: item.installationLocation || "",
+       warrantyStartAt: item.warrantyStartAt ? new Date(item.warrantyStartAt).toISOString().slice(0, 10) : "",
+       warrantyEndAt: item.warrantyEndAt ? new Date(item.warrantyEndAt).toISOString().slice(0, 10) : "",
+-      supportProjectId: item.supportProjectId || "",
+       status: item.status || "Operating",
+     });
+     setEditingId(item.id);
+@@ -120,8 +116,6 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>)
+ 
+     if (!draft.assetCode.trim()) { setFormError("Vui lòng nhập Mã thiết bị."); return; }
+     if (!draft.assetName.trim()) { setFormError("Vui lòng nhập Tên thiết bị."); return; }
+-    if (draft.supportProjectId === "" || !draft.supportProjectId) { setFormError("Vui lòng chọn Dự án thuộc về."); return; }
+-    if (!draft.assetType) { setFormError("Vui lòng chọn Loại thiết bị."); return; }
+     if (!draft.vendorName) { setFormError("Vui lòng chọn Hãng sản xuất."); return; }
+     if (!draft.partNumber.trim()) { setFormError("Vui lòng nhập Part Number."); return; }
+     if (!draft.serialNumber.trim()) { setFormError("Vui lòng nhập Số Serial."); return; }
+@@ -141,9 +135,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>)
+       await onSave(
+         {
+           ...draft,
+-          supportProjectId: creationContext
+-            ? creationContext.projectId
+-            : Number(draft.supportProjectId),
++          supportProjectId: undefined,
+           warrantyStartAt,
+           warrantyEndAt,
+         },
+diff --git a/src/features/supportCatalog/viewmodels/useAssetList.ts b/src/features/supportCatalog/viewmodels/useAssetList.ts
+index 38a98f77..144a39d2 100644
+--- a/src/features/supportCatalog/viewmodels/useAssetList.ts
++++ b/src/features/supportCatalog/viewmodels/useAssetList.ts
+@@ -36,7 +36,6 @@ export const useAssetList = (
+   context: IMdmListContextFilter = {},
+ ) => {
+   const [searchTerm, setSearchTerm] = React.useState("");
+-  const [selectedType, setSelectedType] = React.useState("");
+   const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
+   const [selectedVendor, setSelectedVendor] = React.useState("");
+   const [selectedStatus, setSelectedStatus] = React.useState("all");
+@@ -90,13 +89,11 @@ export const useAssetList = (
+         matchesSearch(asset.partNumber, term) ||
+         matchesSearch(asset.installationLocation, term) ||
+         matchesSearch(asset.vendorName, term) ||
+-        matchesSearch(asset.assetType, term) ||
+         matchesSearch(asset.techGroup, term) ||
+         matchesSearch(String(asset.supportProjectId), term) ||
+         matchesSearch(pCode, term) ||
+         matchesSearch(pName, term);
+ 
+-      const matchType = !selectedType || asset.assetType === selectedType;
+       const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
+       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
+       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
+@@ -111,9 +108,9 @@ export const useAssetList = (
+ 
+       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
+       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
+-      return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
++      return matchSearch && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+     });
+-  }, [contextAssets, debouncedSearchTerm, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
++  }, [contextAssets, debouncedSearchTerm, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
+ 
+   const exactSnLookupAsset = React.useMemo(() => {
+     const term = debouncedSearchTerm.trim().toLowerCase();
+@@ -126,7 +123,6 @@ export const useAssetList = (
+ 
+   return {
+     searchTerm, setSearchTerm,
+-    selectedType, setSelectedType,
+     selectedTechGroup, setSelectedTechGroup,
+     selectedVendor, setSelectedVendor,
+     selectedStatus, setSelectedStatus,
+diff --git a/src/features/supportCatalog/viewmodels/useProjectForm.ts b/src/features/supportCatalog/viewmodels/useProjectForm.ts
+index f1193a4d..83ba92d3 100644
+--- a/src/features/supportCatalog/viewmodels/useProjectForm.ts
++++ b/src/features/supportCatalog/viewmodels/useProjectForm.ts
+@@ -11,6 +11,7 @@ export interface IProjectFormValues {
+   vendorServiceEndAt: string;
+   deviceId: string;
+   poId: string;
++  vendorId: string;
+   customerWarning: string;
+   vendorWarning: string;
+ }
+@@ -25,6 +26,7 @@ export const EMPTY_DRAFT: IProjectFormValues = {
+   vendorServiceEndAt: "",
+   deviceId: "",
+   poId: "",
++  vendorId: "",
+   customerWarning: "",
+   vendorWarning: "",
+ };
+@@ -41,9 +43,11 @@ export const useProjectForm = (
+   formatDateDisplay: (date: any) => string,
+   dynamicDeviceOptions: any[],
+   dynamicPoOptions: any[],
++  dynamicVendorOptions: any[],
+   dynamicCategories: any[],
+   setDynamicDeviceOptions: any,
+   setDynamicPoOptions: any,
++  setDynamicVendorOptions: any,
+   catalog: any
+ ) => {
+   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
+@@ -89,6 +93,11 @@ export const useProjectForm = (
+       try { currentPos = await catalog.getPoOptions(); setDynamicPoOptions(currentPos); } catch {}
+     }
+ 
++    let currentVendors = dynamicVendorOptions;
++    if (currentVendors.length === 0 && typeof catalog?.getVendorOptions === "function") {
++      try { currentVendors = await catalog.getVendorOptions(); setDynamicVendorOptions(currentVendors); } catch {}
++    }
++
+     let matchedCustomerId = project.customerName || "";
+     if (project.customerId && dynamicCategories.length > 0) {
+       const foundCat = dynamicCategories.find((c: any) => String(c.id) === String(project.customerId) || c.code === project.customerCode || c.name === project.customerName);
+@@ -105,6 +114,7 @@ export const useProjectForm = (
+       vendorServiceEndAt: formatDateDisplay(project.vendorServiceEndAt),
+       deviceId: project.deviceId ? String(project.deviceId) : "",
+       poId: project.poId ? String(project.poId) : "",
++      vendorId: project.vendorId ? String(project.vendorId) : "",
+       customerWarning: project.customerWarning || "",
+       vendorWarning: project.vendorWarning || "",
+     });
+@@ -147,6 +157,7 @@ export const useProjectForm = (
+         vendorServiceEndAt: vEnd,
+         deviceId: draft.deviceId ? Number(draft.deviceId) : undefined,
+         poId: draft.poId ? Number(draft.poId) : undefined,
++        vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
+       }, editingId);
+       closeModal();
+     } catch (err: any) {
+diff --git a/src/features/supportCatalog/viewmodels/useRmaReplacement.ts b/src/features/supportCatalog/viewmodels/useRmaReplacement.ts
+index 9f335576..ca9d382b 100644
+--- a/src/features/supportCatalog/viewmodels/useRmaReplacement.ts
++++ b/src/features/supportCatalog/viewmodels/useRmaReplacement.ts
+@@ -12,6 +12,11 @@ export interface IRmaReplacementRecord {
+   rmaCaseNo?: string;
+   ticketId?: string;
+   note?: string;
++  owner?: string;
++  rmaCreatedAt?: string;
++  receivedAt?: string;
++  defectReceivedAt?: string;
++  defectReturnedAt?: string;
+ }
+ 
+ export const useRmaReplacement = (
+@@ -27,6 +32,11 @@ export const useRmaReplacement = (
+   const [rmaCaseNo, setRmaCaseNo] = React.useState("");
+   const [ticketId, setTicketId] = React.useState("");
+   const [note, setNote] = React.useState("");
++  const [owner, setOwner] = React.useState("");
++  const [rmaCreatedAt, setRmaCreatedAt] = React.useState(new Date().toISOString().slice(0, 10));
++  const [receivedAt, setReceivedAt] = React.useState("");
++  const [defectReceivedAt, setDefectReceivedAt] = React.useState("");
++  const [defectReturnedAt, setDefectReturnedAt] = React.useState("");
+   const [rmaError, setRmaError] = React.useState<string>();
+   const [rmaSaving, setRmaSaving] = React.useState(false);
+   const [rmaHistory, setRmaHistory] = React.useState<IRmaReplacementRecord[]>([]);
+@@ -52,6 +62,11 @@ export const useRmaReplacement = (
+                 rmaCaseNo: item.rmaCaseNo,
+                 ticketId: item.ticketId,
+                 note: item.note,
++                owner: item.owner,
++                rmaCreatedAt: item.rmaCreatedAt,
++                receivedAt: item.receivedAt,
++                defectReceivedAt: item.defectReceivedAt,
++                defectReturnedAt: item.defectReturnedAt,
+               }))
+             );
+           }
+@@ -78,6 +93,11 @@ export const useRmaReplacement = (
+     setTicketSearchInput("");
+     setIsTicketDropdownOpen(false);
+     setNote("");
++    setOwner("");
++    setRmaCreatedAt(new Date().toISOString().slice(0, 10));
++    setReceivedAt("");
++    setDefectReceivedAt("");
++    setDefectReturnedAt("");
+     setRmaError(undefined);
+     if (typeof catalog?.getTicketOptions === "function") {
+       catalog.getTicketOptions().then((opts: any[]) => {
+@@ -136,7 +156,12 @@ export const useRmaReplacement = (
+             replacementAt: replaceDate.toISOString(),
+             rmaCaseNo: rmaCaseNo.trim(),
+             ticketId: ticketId.trim(),
+-            note: note.trim()
++            note: note.trim(),
++            owner: owner.trim(),
++            rmaCreatedAt: rmaCreatedAt || undefined,
++            receivedAt: receivedAt || undefined,
++            defectReceivedAt: defectReceivedAt || undefined,
++            defectReturnedAt: defectReturnedAt || undefined,
+           });
+           const history = await catalog.listDeviceReplacements();
+           if (Array.isArray(history)) {
+@@ -158,6 +183,9 @@ export const useRmaReplacement = (
+     rmaTargetAsset, newSerial, setNewSerial,
+     replacementAt, setReplacementAt, rmaCaseNo, setRmaCaseNo,
+     ticketId, setTicketId, note, setNote,
++    owner, setOwner, rmaCreatedAt, setRmaCreatedAt,
++    receivedAt, setReceivedAt, defectReceivedAt, setDefectReceivedAt,
++    defectReturnedAt, setDefectReturnedAt,
+     rmaError, rmaSaving, rmaHistory,
+     ticketOptions, ticketSearchInput, setTicketSearchInput,
+     isTicketDropdownOpen, setIsTicketDropdownOpen,

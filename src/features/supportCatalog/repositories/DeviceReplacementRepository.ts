@@ -77,6 +77,11 @@ export default class DeviceReplacementRepository extends ListRepository {
         rmaCaseNo: typeof item.RmaCaseNo === "string" ? item.RmaCaseNo : undefined,
         ticketId: ticketDisplay || (typeof item.TicketIdId === "number" ? String(item.TicketIdId) : undefined),
         note: cleanNote,
+        owner: typeof item.Owner === "string" ? item.Owner : undefined,
+        rmaCreatedAt: item.RMACreatedDate ? new Date(item.RMACreatedDate).toISOString().slice(0, 10) : undefined,
+        receivedAt: item.ReceiveDate ? new Date(item.ReceiveDate).toISOString().slice(0, 10) : undefined,
+        defectReceivedAt: item.DefectReceiveDate ? new Date(item.DefectReceiveDate).toISOString().slice(0, 10) : undefined,
+        defectReturnedAt: item.DefectReturnDate ? new Date(item.DefectReturnDate).toISOString().slice(0, 10) : undefined,
       };
     });
   }
@@ -93,9 +98,20 @@ export default class DeviceReplacementRepository extends ListRepository {
     const basePayload: Record<string, any> = {
       NewSerial: draft.newSerial,
       ReplacementAt: isoDate,
-      RmaCaseNo: draft.rmaCaseNo || undefined,
-      Note: draft.note || undefined,
     };
+
+    if (draft.rmaCaseNo) basePayload.RmaCaseNo = draft.rmaCaseNo;
+    if (draft.note) basePayload.Note = draft.note;
+    if (draft.owner) {
+      const ownerId = Number(draft.owner);
+      if (!isNaN(ownerId) && ownerId > 0) {
+        basePayload.OwnerId = ownerId;
+      }
+    }
+    if (draft.rmaCreatedAt) basePayload.RMACreatedDate = new Date(draft.rmaCreatedAt).toISOString();
+    if (draft.receivedAt) basePayload.ReceiveDate = new Date(draft.receivedAt).toISOString();
+    if (draft.defectReceivedAt) basePayload.DefectReceiveDate = new Date(draft.defectReceivedAt).toISOString();
+    if (draft.defectReturnedAt) basePayload.DefectReturnDate = new Date(draft.defectReturnedAt).toISOString();
 
     let ticketIdNum: number | undefined;
     if (draft.ticketId) {
@@ -128,6 +144,40 @@ export default class DeviceReplacementRepository extends ListRepository {
         if (created) break;
       } catch (err: any) {
         lastError = err;
+        const errMsg = err.message || String(err);
+        if (errMsg.includes("does not exist on type") || errMsg.includes("PrimitiveValue") || errMsg.includes("navigation property")) {
+          try {
+            // Fallback for older list schemas that don't have the new Date columns
+            const fallbackPayload: any = { 
+              NewSerial: draft.newSerial, 
+              ReplacementAt: isoDate, 
+              ...candidate 
+            };
+            if (draft.rmaCaseNo) fallbackPayload.RmaCaseNo = draft.rmaCaseNo;
+            if (draft.note) fallbackPayload.Note = draft.note;
+            if (draft.owner) {
+              const ownerId = Number(draft.owner);
+              if (!isNaN(ownerId) && ownerId > 0) fallbackPayload.OwnerId = ownerId;
+            }
+            
+            created = await this.addItem<any>(listTitle, fallbackPayload);
+            if (created) break;
+          } catch (fallbackErr: any) {
+            const fbErrMsg = fallbackErr.message || String(fallbackErr);
+            if (fbErrMsg.includes("does not exist on type") || fbErrMsg.includes("PrimitiveValue") || fbErrMsg.includes("navigation property")) {
+               try {
+                 // Final fallback: only bare minimum required fields (no dates)
+                 const minimalPayload = { NewSerial: draft.newSerial, ...candidate };
+                 created = await this.addItem<any>(listTitle, minimalPayload);
+                 if (created) break;
+               } catch (minimalErr: any) {
+                 lastError = minimalErr;
+               }
+            } else {
+              lastError = fallbackErr;
+            }
+          }
+        }
       }
     }
 
@@ -145,6 +195,11 @@ export default class DeviceReplacementRepository extends ListRepository {
       rmaCaseNo: draft.rmaCaseNo,
       ticketId: draft.ticketId,
       note: draft.note,
+      owner: draft.owner,
+      rmaCreatedAt: draft.rmaCreatedAt,
+      receivedAt: draft.receivedAt,
+      defectReceivedAt: draft.defectReceivedAt,
+      defectReturnedAt: draft.defectReturnedAt,
     };
   }
 }

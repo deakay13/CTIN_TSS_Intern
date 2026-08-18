@@ -23,9 +23,13 @@ const PROJECT_TABLE_SELECT = [
   "DeviceId/Title",
   "DeviceId/AssetCode",
   "DeviceId/DeviceName",
+  "DeviceId/PartNumber",
+  "DeviceId/SerialNumberNormalized",
+  "DeviceId/SerialNumber",
   "POId/Id",
   "POId/Title",
   "POId/POCode",
+  "VendorId/VendorID",
 ];
 
 const DIAGNOSTIC_FIELDS = [
@@ -91,7 +95,7 @@ export class SupportProjectCommandRepository {
         id,
         {
           select: PROJECT_TABLE_SELECT,
-          expand: ["CustomerId", "DeviceId", "POId"],
+          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
         },
       );
       const readBackMapped = readBackRaw
@@ -151,12 +155,26 @@ export class SupportProjectCommandRepository {
       throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
     }
 
-    if (draft.deviceId) {
-      payload.DeviceIdId = draft.deviceId;
+    let deviceId = draft.deviceId;
+    if (!deviceId && (draft.deviceSerialNumber || draft.deviceName)) {
+      deviceId = await SupportProjectLookupHelper.resolveDeviceId(this.repo, draft.deviceSerialNumber || draft.deviceName || "");
+    }
+    if (deviceId) {
+      payload.DeviceIdId = deviceId;
     }
     
     if (draft.poId) {
-      payload.POIdId = draft.poId;
+      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(draft.poId));
+      if (resolvedPoId) {
+        payload.POIdId = resolvedPoId;
+      }
+    }
+
+    if (draft.vendorId) {
+      const resolvedVendorId = await SupportProjectLookupHelper.resolveVendorId(this.repo, String(draft.vendorId));
+      if (resolvedVendorId) {
+        payload.VendorIdId = resolvedVendorId;
+      }
     }
 
     return payload;
