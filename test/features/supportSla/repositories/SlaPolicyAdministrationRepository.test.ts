@@ -17,7 +17,6 @@ const policy: ISlaPolicyAdministrationRecord = {
   code: "SLA-CRIT",
   description: "SLA nghiêm trọng",
   name: "SLA-CRIT",
-  severity: "Critical",
   calendarType: "BusinessHours",
   businessCalendarId: 7,
   responseMinutes: 30,
@@ -26,8 +25,6 @@ const policy: ISlaPolicyAdministrationRecord = {
   resolutionMinutes: 480,
   effectiveFrom: "2026-07-30T01:00:00.000Z",
   effectiveTo: "2026-08-30T01:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "2.0",
   version: 2,
   etag: '"2"',
@@ -172,7 +169,6 @@ describe("SlaPolicyAdministrationRepository", () => {
     const result = await repository.getAll();
 
     expect(result).toHaveLength(1);
-    expect(result[0].severity).toBe("Major");
   });
 
   it("creates one stable item without writing legacy version columns", async () => {
@@ -190,7 +186,6 @@ describe("SlaPolicyAdministrationRepository", () => {
       "TSS_SLADefinitions",
       expect.objectContaining({
         SlaCode: "SLA-CRIT",
-        SeverityIdId: 3,
         Description: "SLA nghiêm trọng",
         OnsiteHours: 2,
         WorkaroundHours: 4,

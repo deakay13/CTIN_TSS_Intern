@@ -14,7 +14,6 @@ import type {
   SlaWarningAction,
   SlaWarningMilestone,
   SlaWarningNotificationChannel,
-  SlaWarningThresholdType,
 } from "../models/ISlaPolicyAdministration";
 
 interface ILookupValue {
@@ -49,8 +48,7 @@ implements ISlaWarningPolicyRepository {
         "Id",
         "SlaDefinitionId/Id",
         "MilestoneType",
-        "ThresholdType",
-        "ThresholdValue",
+        "ThresholdMinutes",
         "ActionType",
         "RecipientPermissionSets/Id",
         "RecipientPermissionSets/Title",
@@ -101,8 +99,7 @@ implements ISlaWarningPolicyRepository {
       Title: this.title(warning),
       SlaDefinitionIdId: warning.slaDefinitionId,
       MilestoneType: warning.milestone,
-      ThresholdType: warning.thresholdType,
-      ThresholdValue: warning.thresholdValue,
+      ThresholdMinutes: warning.thresholdMinutes,
       ActionType: warning.action,
       RecipientPermissionSetsId: fieldModes.recipientPermissionSetsMultiple
         ? { results: warning.recipientPermissionSets.map((item) => item.id) }
@@ -131,13 +128,11 @@ implements ISlaWarningPolicyRepository {
     if (slaDefinitionId <= 0) {
       throw new Error("SlaDefinitionId is required.");
     }
-    const thresholdType = this.thresholdType(item.ThresholdType);
     const warning: ISlaWarningPolicyDefinition = {
       id: this.optionalNumber(item.Id) || 0,
       slaDefinitionId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdType,
-      thresholdValue: this.optionalNumber(item.ThresholdValue) || 0,
+      thresholdMinutes: this.optionalNumber(item.ThresholdMinutes) || 0,
       action: this.action(item.ActionType),
       recipientPermissionSets: this.lookupValues(item.RecipientPermissionSets),
       notificationChannels: this.channels(item.NotificationChannels),
@@ -149,11 +144,8 @@ implements ISlaWarningPolicyRepository {
 
   private validate(warning: ISlaWarningPolicyDefinition): void {
     if (warning.slaDefinitionId <= 0) throw new Error("Chính sách cảnh báo phải chọn SLA.");
-    if (!Number.isFinite(warning.thresholdValue) || warning.thresholdValue <= 0) {
-      throw new Error("Giá trị ngưỡng phải là số lớn hơn 0.");
-    }
-    if (warning.thresholdType === "Percent" && warning.thresholdValue > 100) {
-      throw new Error("Ngưỡng phần trăm không được vượt quá 100.");
+    if (!Number.isInteger(warning.thresholdMinutes) || warning.thresholdMinutes <= 0) {
+      throw new Error("Ngưỡng cảnh báo phải là số phút nguyên dương.");
     }
     if (!warning.recipientPermissionSets.length) {
       throw new Error("Chính sách cảnh báo phải chọn ít nhất một nhóm quyền ADM nhận thông báo.");
@@ -191,11 +183,6 @@ implements ISlaWarningPolicyRepository {
     return raw.filter((item): item is SlaWarningNotificationChannel => item === "Email" || item === "Teams");
   }
 
-  private thresholdType(value: unknown): SlaWarningThresholdType {
-    if (value === "Minutes" || value === "Days" || value === "Percent") return value;
-    throw new Error("ThresholdType is invalid.");
-  }
-
   private milestone(value: unknown): SlaWarningMilestone {
     if (value === "Response" || value === "FirstResponse") return "Response";
     if (value === "Onsite") return "Onsite";
@@ -212,15 +199,11 @@ implements ISlaWarningPolicyRepository {
   }
 
   private key(warning: ISlaWarningPolicyDefinition): string {
-    return [warning.slaDefinitionId, warning.milestone, warning.thresholdType, warning.thresholdValue, warning.action].join(":");
+    return [warning.slaDefinitionId, warning.milestone, warning.thresholdMinutes, warning.action].join(":");
   }
 
   private title(warning: ISlaWarningPolicyDefinition): string {
-    const suffix = warning.thresholdType === "Percent"
-      ? "%"
-      : warning.thresholdType === "Days" ? " ngày" : " phút";
-    const threshold = `${warning.thresholdValue}${suffix}`;
-    return `${warning.milestone} - ${threshold} - ${warning.action}`;
+    return `${warning.milestone} - ${warning.thresholdMinutes} phút - ${warning.action}`;
   }
 
   private clone(warning: ISlaWarningPolicyDefinition, id: number, warningKey: string): ISlaWarningPolicyDefinition {

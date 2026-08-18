@@ -10,14 +10,10 @@ const policy: ISlaPolicyAdministrationRecord = {
   id: 10,
   code: "SLA-CRIT",
   name: "Critical",
-  severityId: 99,
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   status: "Published",
@@ -28,9 +24,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: policy.id,
-  priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 
 describe("SlaTicketIntegrationService", () => {

@@ -138,11 +138,8 @@ export default class SlaPolicyAdministrationService {
   }
 
   public validateWarning(policy: Omit<ISlaWarningPolicyDefinition, "id">): void {
-    if (!Number.isFinite(policy.thresholdValue) || policy.thresholdValue <= 0) {
-      throw new Error("Giá trị ngưỡng cảnh báo phải là số dương.");
-    }
-    if (policy.thresholdType === "Percent" && policy.thresholdValue > 100) {
-      throw new Error("Ngưỡng phần trăm cảnh báo không được vượt quá 100.");
+    if (!Number.isInteger(policy.thresholdMinutes) || policy.thresholdMinutes <= 0) {
+      throw new Error("Ngưỡng cảnh báo phải là số phút nguyên dương.");
     }
     if (!policy.recipientPermissionSets.length) {
       throw new Error("Vui lòng chọn ít nhất một nhóm quyền ADM nhận thông báo.");

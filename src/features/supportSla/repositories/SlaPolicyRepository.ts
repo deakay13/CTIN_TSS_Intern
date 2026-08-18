@@ -29,6 +29,10 @@ type ISlaPolicyListItem = Record<
   string | number | boolean | ISeverityLookupValue | undefined
 >;
 
+/**
+ * @deprecated Legacy schema reader. It is intentionally not exported by the
+ * supportSla public API; use SlaPolicyAdministrationRepository instead.
+ */
 export default class SlaPolicyRepository extends ListRepository {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);

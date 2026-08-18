@@ -71,12 +71,6 @@ export const SlaDefinitionsSection: React.FC<{
       render: (policy) => <strong>{policy.code}</strong>,
     },
     {
-      id: "severity",
-      title: "Mức độ",
-      width: "130px",
-      render: (policy) => slaSeverityLabel(policy.severity),
-    },
-    {
       id: "response",
       title: "Phản hồi",
       width: "120px",
@@ -244,7 +238,6 @@ export const SlaDefinitionsSection: React.FC<{
 
       <SlaDefinitionFlow
         calendars={vm.calendars}
-        severityOptions={vm.severityOptions}
         onCancel={() => setFormOpen(false)}
         onPublish={async (draft) => {
           const saved = await vm.publish(draft);

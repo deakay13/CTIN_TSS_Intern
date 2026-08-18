@@ -303,8 +303,9 @@ implements ISlaTicketAdministrationWorkspace {
     const policy = policies.find((candidate) => candidate.id === hydrated.policyId);
     if (!policy) return hydrated;
     const businessCalendar = policy.businessCalendarId
-      ? calendarById?.get(policy.businessCalendarId) ||
-        (this.calendars ? await this.calendars.getById(policy.businessCalendarId) : undefined)
+      ? calendarById
+        ? calendarById.get(policy.businessCalendarId)
+        : this.calendars ? await this.calendars.getById(policy.businessCalendarId) : undefined
       : undefined;
     const projection = this.applyPersistedDueAt(
       hydrated.projection || this.rehydrateProjection(hydrated, policy, businessCalendar),
@@ -565,7 +566,6 @@ implements ISlaTicketAdministrationWorkspace {
       onsite: policy.onsiteMinutes,
       workaround: policy.workaroundMinutes,
       resolution: policy.resolutionMinutes,
-      update: policy.updateMinutes,
     };
     const clocks = TICKET_SLA_TARGETS.reduce<ITicketSla["clocks"]>((result, target) => {
       const minutes = targetMinutes[target];

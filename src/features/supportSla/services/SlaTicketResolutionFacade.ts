@@ -27,7 +27,6 @@ export interface IResolveAndStartTicketSlaInput {
 export interface ISlaTicketResolutionSource {
   getPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   getMappings(): Promise<readonly ISlaProjectSlaMapping[]>;
-  getProjectDefaultPolicyId(projectId: number): Promise<number | undefined>;
   calendars: IBusinessCalendarRepository;
 }
 
@@ -57,10 +56,9 @@ export default class SlaTicketResolutionFacade {
   private async prepare(
     input: IResolveAndStartTicketSlaInput,
   ): Promise<IStartTicketSlaInput> {
-    const [policies, mappings, projectDefaultPolicyId] = await Promise.all([
+    const [policies, mappings] = await Promise.all([
       this.source.getPolicies(),
       this.source.getMappings(),
-      this.source.getProjectDefaultPolicyId(input.projectId),
     ]);
     const effectiveDate = input.openedAt.toISOString().slice(0, 10);
     const isMappingEffective = (from: string, to?: string): boolean =>
@@ -105,7 +103,6 @@ export default class SlaTicketResolutionFacade {
       actor: input.actor,
       priority: input.priority,
       ticketType: input.ticketType,
-      projectDefaultPolicyId,
       policies,
       mappings,
       businessCalendar,

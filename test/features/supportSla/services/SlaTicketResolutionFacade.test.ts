@@ -6,14 +6,10 @@ const policy = (overrides: Partial<ISlaPolicyAdministrationRecord> = {}): ISlaPo
   id: 7,
   code: "SLA-07",
   name: "SLA-07",
-  severityId: 4,
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 100,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   status: "Published",
@@ -23,7 +19,6 @@ const policy = (overrides: Partial<ISlaPolicyAdministrationRecord> = {}): ISlaPo
 const source = (mappings: readonly unknown[]) => ({
   getPolicies: async () => [policy()],
   getMappings: async () => mappings as never,
-  getProjectDefaultPolicyId: async () => 7,
   calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
 });
 

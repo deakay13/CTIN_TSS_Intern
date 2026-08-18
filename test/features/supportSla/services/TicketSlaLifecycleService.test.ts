@@ -10,16 +10,12 @@ const policy: ISlaPolicyAdministrationRecord = {
   id: 10,
   code: "SLA-CRIT",
   name: "Critical 24x7",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   onsiteMinutes: 60,
   workaroundMinutes: 120,
   resolutionMinutes: 480,
-  updateMinutes: 15,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "4.0",
   version: 4,
   status: "Published",
@@ -29,9 +25,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: 10,
-  priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 const openedAt = new Date("2026-07-30T00:00:00.000Z");
 const businessCalendar: IBusinessCalendar = {
@@ -79,7 +73,6 @@ describe("TicketSlaLifecycleService", () => {
       onsite: expect.objectContaining({ dueAt: new Date("2026-07-30T01:00:00.000Z") }),
       workaround: expect.objectContaining({ dueAt: new Date("2026-07-30T02:00:00.000Z") }),
       resolution: expect.objectContaining({ dueAt: new Date("2026-07-30T08:00:00.000Z") }),
-      update: expect.objectContaining({ dueAt: new Date("2026-07-30T00:15:00.000Z") }),
     }));
     expect(aggregate.events.map((event) => event.type)).toEqual(["SLA_STARTED"]);
   });
@@ -137,7 +130,7 @@ describe("TicketSlaLifecycleService", () => {
   it("keeps the five-state SLA status model, deduplicates events and never shows negative remaining", () => {
     const service = new TicketSlaLifecycleService();
     const warning = service.evaluate(start(), new Date("2026-07-30T00:05:00.000Z"));
-    const risk = service.evaluate(warning, new Date("2026-07-30T00:08:00.000Z"));
+    const risk = service.evaluate(warning, new Date("2026-07-30T00:20:00.000Z"));
     const breached = service.evaluate(risk, new Date("2026-07-30T10:00:00.000Z"));
     const duplicateBreach = service.evaluate(breached, new Date("2026-07-30T11:00:00.000Z"));
     const readModel = service.toReadModel(duplicateBreach, new Date("2026-07-30T11:00:00.000Z"));

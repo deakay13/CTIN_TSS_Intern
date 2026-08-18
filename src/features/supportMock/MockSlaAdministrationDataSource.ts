@@ -28,13 +28,10 @@ const SEED_POLICY: ISlaPolicyAdministrationRecord = {
   id: 1,
   code: "SLA-CRIT",
   name: "Critical 24x7",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   etag: '"1"',
@@ -45,13 +42,12 @@ const SEED_WARNING: ISlaWarningPolicyDefinition = {
   id: 1,
   slaDefinitionId: 1,
   milestone: "Response",
-  thresholdType: "Percent",
-  thresholdValue: 30,
+  thresholdMinutes: 10,
   action: "Warn",
   recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
   notificationChannels: ["Email"],
   isActive: true,
-  warningKey: "1:Response:Percent:30:Warn",
+  warningKey: "1:Response:10:Warn",
 };
 
 const SEED_CALENDAR: IBusinessCalendar = {
@@ -194,14 +190,13 @@ implements ISlaAdministrationDataSource {
     if (this.legacyCatalog) {
       const published = await this.legacyCatalog.publish({
         supportProjectId: this.projectForPolicy(normalizedPolicy),
-        severity: normalizedPolicy.severity,
+        severity: "Medium",
         calendarType: normalizedPolicy.calendarType,
         businessCalendarId: normalizedPolicy.businessCalendarId,
         responseMinutes: normalizedPolicy.responseMinutes,
         onsiteMinutes: normalizedPolicy.onsiteMinutes,
         workaroundMinutes: normalizedPolicy.workaroundMinutes,
         resolutionMinutes: normalizedPolicy.resolutionMinutes,
-        updateMinutes: normalizedPolicy.updateMinutes,
         warningPercent: 30,
         riskPercent: 50,
         version: normalizedPolicy.version,
@@ -411,7 +406,6 @@ const toAuditVersion = (
 ): IAuditVersionViewModel => {
   const fields: Record<string, string | null> = {
     SlaCode: policy.code,
-    SeverityId: policy.severity,
     CalendarId: policy.businessCalendarId
       ? String(policy.businessCalendarId)
       : null,

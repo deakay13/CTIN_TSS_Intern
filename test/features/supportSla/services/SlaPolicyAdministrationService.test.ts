@@ -9,13 +9,10 @@ const service = new SlaPolicyAdministrationService();
 const draft: ISlaPolicyDraftInput = {
   code: "SLA-CRIT",
   name: "Critical",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-07-30T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
 };
 
 const record = (
@@ -190,11 +187,11 @@ describe("SlaPolicyAdministrationService", () => {
 
   it("requires one valid warning threshold and recipients", () => {
     expect(() => service.validateWarning({
-      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 0, action: "Warn",
+      slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 0, action: "Warn",
       recipientPermissionSets: [], notificationChannels: ["Email"], isActive: true, warningKey: "",
-    })).toThrow("Giá trị ngưỡng");
+    })).toThrow("số phút nguyên dương");
     expect(() => service.validateWarning({
-      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 50, action: "Warn",
+      slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn",
       recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
       notificationChannels: ["Email"], isActive: true, warningKey: "",
     })).not.toThrow();

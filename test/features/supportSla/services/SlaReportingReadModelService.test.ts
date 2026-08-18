@@ -13,13 +13,10 @@ const policy = (
   id,
   code: `SLA-${projectId}`,
   name: `Project ${projectId}`,
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 60,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   status: "Published",
@@ -36,9 +33,7 @@ const aggregate = (
     projectId,
     severity: "Critical",
     slaDefinitionId: definition.id,
-    priority: 10,
     effectiveFrom: "2026-01-01",
-    isDefault: false,
   };
   const started = new TicketSlaLifecycleService().start({
     ticketId,

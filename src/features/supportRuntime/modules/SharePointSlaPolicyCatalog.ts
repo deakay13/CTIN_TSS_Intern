@@ -86,7 +86,6 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
         onsiteMinutes: definition.onsiteMinutes,
         workaroundMinutes: definition.workaroundMinutes,
         resolutionMinutes: definition.resolutionMinutes,
-        updateMinutes: definition.updateMinutes,
         warningPercent: DEFAULT_WARNING_PERCENT,
         riskPercent: DEFAULT_RISK_PERCENT,
         revisionLabel: definition.revisionLabel,

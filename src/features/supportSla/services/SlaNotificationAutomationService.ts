@@ -172,14 +172,7 @@ export default class SlaNotificationAutomationService {
           "Email",
         );
         if (!clock || completed.has(keyPrefix)) return dates;
-        const elapsedMinutes = rule.thresholdType === "Percent"
-          ? Math.ceil(clock.targetMinutes * rule.thresholdValue / 100)
-          : rule.thresholdType === "Days"
-            ? rule.thresholdValue * SLA_WORKING_DAY_MINUTES
-            : rule.thresholdValue;
-        const actionAt = projection.calendarType === "BusinessHours"
-          ? this.addBusinessMinutes(projection.startedAt, elapsedMinutes, input.calendar)
-          : new Date(projection.startedAt.getTime() + elapsedMinutes * MINUTE_IN_MILLISECONDS);
+        const actionAt = new Date(clock.dueAt.getTime() - rule.thresholdMinutes * MINUTE_IN_MILLISECONDS);
         dates.push(actionAt <= input.asOf ? input.asOf : actionAt);
         return dates;
       }, [])
@@ -187,14 +180,7 @@ export default class SlaNotificationAutomationService {
   }
 
   private thresholdReached(rule: ISlaWarningPolicyDefinition, targetMinutes: number, remainingMinutes: number): boolean {
-    const elapsedMinutes = targetMinutes - remainingMinutes;
-    if (rule.thresholdType === "Percent") {
-      return elapsedMinutes / targetMinutes * 100 >= rule.thresholdValue;
-    }
-    const thresholdMinutes = rule.thresholdType === "Days"
-      ? rule.thresholdValue * SLA_WORKING_DAY_MINUTES
-      : rule.thresholdValue;
-    return elapsedMinutes >= thresholdMinutes;
+    return remainingMinutes <= rule.thresholdMinutes;
   }
 
   private resolveRecipients(

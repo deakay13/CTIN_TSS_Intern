@@ -1,4 +1,5 @@
 import type { ISlaPolicy } from "../models/ISlaPolicy";
+import type { TicketSeverity } from "@features/supportCore";
 import {
   TICKET_SLA_TARGETS,
   type ISlaProjectionCalendar,
@@ -61,6 +62,7 @@ export default class TicketSlaLifecycleService {
     const projection = this.projector.start(
       this.toProjectionPolicy(
         input.projectId,
+        input.severity,
         resolved.policy,
         input.warningPercent ?? 30,
         input.riskPercent ?? 50,
@@ -441,6 +443,7 @@ export default class TicketSlaLifecycleService {
 
   private toProjectionPolicy(
     projectId: number,
+    severity: TicketSeverity,
     policy: IStartTicketSlaInput["policies"][number],
     warningPercent: number,
     riskPercent: number,
@@ -452,14 +455,13 @@ export default class TicketSlaLifecycleService {
       id: policy.id,
       code: policy.code,
       supportProjectId: projectId,
-      severity: policy.severity,
+      severity,
       calendarType: policy.calendarType,
       businessCalendarId: policy.businessCalendarId,
       responseMinutes: policy.responseMinutes,
       onsiteMinutes: policy.onsiteMinutes,
       workaroundMinutes: policy.workaroundMinutes,
       resolutionMinutes: policy.resolutionMinutes,
-      updateMinutes: policy.updateMinutes,
       warningPercent,
       riskPercent,
       revisionLabel: policy.revisionLabel,
