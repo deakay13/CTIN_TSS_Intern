@@ -182,7 +182,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         width: "165px",
         sortAccessor: (ticket) => ticket.projectSnapshot?.name || "",
         render: (ticket) => <span className={styles.scopeText} title={ticket.projectSnapshot?.name}>
-          {ticket.projectSnapshot?.name || (ticket.supportProjectId ? `Dự án #${ticket.supportProjectId}` : "Chưa xác định")}
+          {ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa xác định"}
         </span>,
       },
       {

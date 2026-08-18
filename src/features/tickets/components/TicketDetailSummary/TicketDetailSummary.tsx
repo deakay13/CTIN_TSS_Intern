@@ -25,7 +25,6 @@ const getCustomerDisplay = (ticket: ITicket): string => {
 const getProjectDisplay = (ticket: ITicket): string => {
   if (ticket.projectSnapshot?.name) return ticket.projectSnapshot.name;
   if (ticket.projectSnapshot?.code) return ticket.projectSnapshot.code;
-  if (ticket.supportProjectId) return `Dự án #${ticket.supportProjectId}`;
   return "Chưa xác định";
 };
 
