@@ -67,7 +67,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
         onResolve={workflowActions.onResolve && ((content, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
         onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
         onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}
-        onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version); }))}
+        onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version)))}
         ticket={vm.ticket}
       />}
       {rmaOpenActions && rmaAssetId !== undefined && rmaOriginalSerialNumber && <RmaCaseOpenForm

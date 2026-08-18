@@ -41,7 +41,12 @@ export class SharePointTicketTeamVisibilityGateway
     const members = await this.memberRows(
       `EmployeeId/EMail eq '${this.escape(normalized)}'`,
     );
+    const activeEmployeeEmails = new Set((await this.activeEmployees([normalized]))
+      .map((employee) => this.normalizeEmail(employee.Email))
+      .filter(Boolean));
+    if (!activeEmployeeEmails.has(normalized)) return [];
     const teamIds = Array.from(new Set(members
+      .filter((member) => Boolean(this.role(member.MemberRole)))
       .map((member) => this.lookupId(member.TeamId))
       .filter((id): id is number => id !== undefined)));
     return this.activeTeamIds(teamIds);
@@ -96,11 +101,17 @@ export class SharePointTicketTeamVisibilityGateway
     return rows.map((row) => this.number(row.Id)).filter((id): id is number => id !== undefined);
   }
 
-  private async activeEmployees(): Promise<readonly IEmployeeRow[]> {
+  private async activeEmployees(emails: readonly string[] = []): Promise<readonly IEmployeeRow[]> {
     const listTitle = this.requiredConfig(ENV_TSS_EMPLOYEES_LIST_TITLE, "TSS_EMPLOYEES_LIST_TITLE");
+    const normalized = Array.from(new Set(emails.map((email) => this.normalizeEmail(email)).filter(Boolean)));
+    const emailFilter = normalized.length === 0
+      ? undefined
+      : normalized.length === 1
+        ? `Email eq '${this.escape(normalized[0])}'`
+        : `(${normalized.map((email) => `Email eq '${this.escape(email)}'`).join(" or ")})`;
     return this.getAllItems<IEmployeeRow>(listTitle, {
       select: ["Email", "Title", "IsTssActive"],
-      filter: "IsTssActive eq 1",
+      filter: emailFilter ? `IsTssActive eq 1 and ${emailFilter}` : "IsTssActive eq 1",
       top: 200,
     });
   }
@@ -135,4 +146,3 @@ export class SharePointTicketTeamVisibilityGateway
     return value;
   }
 }
-

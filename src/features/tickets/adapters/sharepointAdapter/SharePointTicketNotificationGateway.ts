@@ -12,8 +12,9 @@ import SharePointTicketParticipantRepository from "./SharePointTicketParticipant
 import { SharePointTicketTeamVisibilityGateway, type ITicketTeamRecipient } from "./SharePointTicketTeamVisibilityGateway";
 import SharePointTicketStore from "./SharePointTicketStore";
 
-interface INotificationLogRow { Id?: number; }
+interface INotificationLogRow { Id?: number; Status?: unknown; RetryCount?: unknown; }
 interface INotificationRecipient { email: string; displayName: string; role: string; }
+interface IPreparedNotificationLog { id: number; status: string; retryCount: number; recipient: INotificationRecipient; }
 
 interface ITicketNotificationEmailSender {
   sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
@@ -37,7 +38,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
   }
 
   public async notify(event: { ticketId: number; type: string; actorId: string; templateType?: "Acknowledgement" | "Progress" | "Resolution" | "Closure" | "Escalation" }): Promise<void> {
-    if (event.type !== "Assigned" || !this.renderer || !this.sender) {
+    if (event.type !== "Assigned") {
       await this.writeLegacyPendingLog(event);
       return;
     }
@@ -47,50 +48,67 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     const recipients = await this.resolveAssignmentRecipients(ticket);
     if (recipients.length === 0) throw new Error(`Ticket #${event.ticketId} has no active assignment notification recipients.`);
 
-    const rendered = await this.renderer.render({
-      templateType: "Progress",
-      customerKey: ticket.customerSnapshot?.code,
-      projectKey: ticket.projectSnapshot?.code,
-      ticketTypeKey: ticket.ticketType,
-      severityCode: ticket.severityCode,
-      statusKey: ticket.status,
-      variables: {
-        TicketNumber: ticket.ticketCode,
-        Summary: ticket.subject,
-        Status: ticket.status,
-        SeverityCode: ticket.severityCode,
-        RequesterName: ticket.requesterName,
-        RequesterEmail: ticket.requesterEmail,
-        AssigneeName: ticket.primaryAssigneeName,
-        AssigneeEmail: ticket.primaryAssigneeId,
-        IssueDescription: ticket.description,
-        RootCause: ticket.rootCause,
-        Workaround: ticket.workaround,
-        Resolution: ticket.resolution,
-      },
-    });
-
+    const logs: IPreparedNotificationLog[] = [];
     for (const recipient of recipients) {
       const key = `TKT:${ticket.id}:Assigned:${recipient.email}:${ticket.version || "unknown"}`;
-      const logId = await this.createPendingLog(event, key, recipients);
+      logs.push(await this.preparePendingLog(event, key, recipient));
+    }
+    const pendingLogs = logs.filter((log) => log.status !== "Sent");
+    if (pendingLogs.length === 0) return;
+
+    let rendered: Awaited<ReturnType<ITicketEmailTemplateRenderer["render"]>>;
+    try {
+      if (!this.renderer) throw new Error("Ticket email template renderer is not configured.");
+      rendered = await this.renderer.render({
+        templateType: "Progress",
+        customerKey: ticket.customerSnapshot?.code,
+        projectKey: ticket.projectSnapshot?.code,
+        ticketTypeKey: ticket.ticketType,
+        severityCode: ticket.severityCode,
+        statusKey: ticket.status,
+        variables: {
+          TicketNumber: ticket.ticketCode,
+          Summary: ticket.subject,
+          Status: ticket.status,
+          SeverityCode: ticket.severityCode,
+          RequesterName: ticket.requesterName,
+          RequesterEmail: ticket.requesterEmail,
+          AssigneeName: ticket.primaryAssigneeName,
+          AssigneeEmail: ticket.primaryAssigneeId,
+          IssueDescription: ticket.description,
+          RootCause: ticket.rootCause,
+          Workaround: ticket.workaround,
+          Resolution: ticket.resolution,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await Promise.all(pendingLogs.map((log) => this.markFailed(log, message)));
+      throw new Error(`Assignment email template failed: ${message}`);
+    }
+
+    const failures: string[] = [];
+    for (const log of pendingLogs) {
       try {
+        if (!this.sender) throw new Error("Ticket email sender is not configured.");
         const sent = await this.sender.sendEmail({
-          receiver: { email: recipient.email, name: recipient.displayName },
+          receiver: { email: log.recipient.email, name: log.recipient.displayName },
           subject: rendered.subject,
           emailContent: rendered.body,
         });
         if (!sent) throw new Error("Power Automate returned an unsuccessful email result.");
-        await this.updateLog(logId, {
+        await this.updateLog(log.id, {
           Status: "Sent",
           SentAt: new Date().toISOString(),
           LastError: null,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        await this.updateLog(logId, { Status: "Failed", LastError: message, RetryCount: 1 });
-        throw new Error(`Assignment email failed for ${recipient.email}: ${message}`);
+        await this.markFailed(log, message);
+        failures.push(`${log.recipient.email}: ${message}`);
       }
     }
+    if (failures.length) throw new Error(`Assignment email failed for ${failures.join("; ")}`);
   }
 
   private async resolveAssignmentRecipients(ticket: Awaited<ReturnType<SharePointTicketStore["getById"]>>): Promise<readonly INotificationRecipient[]> {
@@ -116,19 +134,24 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     });
   }
 
-  private async createPendingLog(
+  private async preparePendingLog(
     event: { ticketId: number; type: string; actorId: string },
     key: string,
-    recipients: readonly INotificationRecipient[],
-  ): Promise<number> {
+    recipient: INotificationRecipient,
+  ): Promise<IPreparedNotificationLog> {
     const listTitle = this.listTitle();
     const existing = await this.getAllItems<INotificationLogRow>(listTitle, {
-      select: ["Id"],
+      select: ["Id", "Status", "RetryCount"],
       filter: `IdempotencyKey eq '${this.escape(key)}'`,
       top: 2,
     });
     if (existing.length > 1) throw new Error(`Duplicate NotificationLog idempotency key '${key}'.`);
-    if (existing[0]?.Id) return existing[0].Id;
+    if (existing[0]?.Id) {
+      const status = this.text(existing[0].Status) || "Pending";
+      const retryCount = this.nonNegativeInteger(existing[0].RetryCount);
+      if (status !== "Sent") await this.updateLog(existing[0].Id, { Status: "Pending", LastError: null });
+      return { id: existing[0].Id, status, retryCount, recipient };
+    }
     const created = await this.addItem<INotificationLogRow>(listTitle, {
       Title: `TKT-${event.ticketId}-${event.type}`,
       TicketIdId: event.ticketId,
@@ -140,15 +163,19 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
       ActionType: this.actionType(event.type),
       Target: this.target(event.type),
       RetryCount: 0,
-      RecipientsJson: JSON.stringify(recipients),
+      RecipientsJson: JSON.stringify([recipient]),
     });
     if (!created.Id) throw new Error("NotificationLog did not return an item id.");
-    return created.Id;
+    return { id: created.Id, status: "Pending", retryCount: 0, recipient };
   }
 
   private async writeLegacyPendingLog(event: { ticketId: number; type: string; actorId: string }): Promise<void> {
     const key = `${event.ticketId}:${event.type}:${event.actorId}`;
-    await this.createPendingLog(event, key, [{ email: event.actorId, displayName: event.actorId, role: "Actor" }]);
+    await this.preparePendingLog(event, key, { email: event.actorId, displayName: event.actorId, role: "Actor" });
+  }
+
+  private async markFailed(log: IPreparedNotificationLog, message: string): Promise<void> {
+    await this.updateLog(log.id, { Status: "Failed", LastError: message, RetryCount: log.retryCount + 1 });
   }
 
   private async updateLog(id: number, payload: Record<string, unknown>): Promise<void> {
@@ -161,6 +188,15 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
   }
 
   private escape(value: string): string { return value.replace(/'/g, "''"); }
+
+  private text(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+
+  private nonNegativeInteger(value: unknown): number {
+    const parsed = typeof value === "number" ? value : Number(value);
+    return Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
+  }
 
   private actionType(type: string): string | undefined {
     if (type === "Escalate" || type === "Escalated") return "EscalateL1";

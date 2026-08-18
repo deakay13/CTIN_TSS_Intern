@@ -90,8 +90,8 @@ export const useTktPageModule = (
     triage: async (input: Parameters<ITicketCommandService["triage"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.triage(input));
     },
-    assign: async (input: Parameters<ITicketCommandService["assign"]>[0]): Promise<void> => {
-      assertTicketCommand(await rawTicketCommands.assign(input));
+    assign: async (input: Parameters<ITicketCommandService["assign"]>[0]): Promise<string | undefined> => {
+      return assertTicketCommand(await rawTicketCommands.assign(input));
     },
     changeStatus: async (input: Parameters<ITicketCommandService["changeStatus"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.changeStatus(input));
@@ -202,7 +202,7 @@ export const useTktPageModule = (
                   });
                 },
                 onSubmitAssignment: async (ticketId, values, expectedVersion) => {
-                  await ticketCommands.assign({
+                  return ticketCommands.assign({
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-assign-${ticketId}-${Date.now()}`, expectedVersion),
                     teamId: Number(values.assignedTeamId),

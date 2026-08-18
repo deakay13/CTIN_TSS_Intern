@@ -154,6 +154,26 @@ describe("TicketActionPanel workflow feedback", () => {
     renderer.unmount();
   });
 
+  it("shows a post-commit assignment warning returned by the command", async () => {
+    const warning = "Ticket đã được phân công nhưng chưa gửi được thông báo.";
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      initialAction: "assign",
+      onClose: jest.fn(),
+      onSubmitAssignment: jest.fn(async () => ({ warning })),
+    }));
+    await act(async () => undefined);
+
+    await act(async () => {
+      await renderer.root.findByProps({ "data-component": "assignment-step" }).props.onSubmit();
+    });
+
+    const alerts = renderer.root.findAllByProps({ "data-component": "inline-alert" });
+    expect(alerts.some((alert) => alert.props.message === warning)).toBe(true);
+    renderer.unmount();
+  });
+
   it("closes a directly opened status form when the user goes back", () => {
     const onClose = jest.fn();
     const renderer = create(React.createElement(TicketActionPanel, {
