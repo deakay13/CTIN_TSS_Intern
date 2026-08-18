@@ -39,7 +39,7 @@ const LOCAL_LABEL_BY_ROUTE: Readonly<Record<MdmRouteKey, string>> = {
   supportCategories: "Khách hàng",
   supportProjects: "Dự án",
   assets: "Thiết bị",
-  projectDataImport: "Nhập DL Dự án",
+  projectDataImport: "Nhập dữ liệu",
 };
 
 const normalizePath = (path: string): string =>
