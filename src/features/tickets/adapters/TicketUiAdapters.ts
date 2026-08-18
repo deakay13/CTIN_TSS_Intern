@@ -65,7 +65,8 @@ export interface ITicketSlaConfigurationPreview {
   readonly slaCodeVersion?: string;
   /** @deprecated Compatibility projection derived from policyRevisionLabel. */
   readonly policyVersion?: number;
-  readonly responseMinutes: number;
+  /** Optional legacy duration; live SLA preview is represented by dueAt fields. */
+  readonly responseMinutes?: number;
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
   readonly resolutionMinutes?: number;

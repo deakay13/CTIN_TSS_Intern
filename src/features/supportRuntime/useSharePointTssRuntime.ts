@@ -188,7 +188,6 @@ export const useSharePointTssRuntime = (
           onsiteDueAt: validated.onsiteDueAt,
           workaroundDueAt: validated.workaroundDueAt,
           resolutionDueAt: validated.resolutionDueAt,
-          responseMinutes: 0,
         };
       },
       getProjectCoverage: async ({ projectId, occurredAt }) => {

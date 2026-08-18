@@ -41,7 +41,7 @@ export interface IUseTicketFormVMOptions {
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode: string;
     policyRevisionLabel: string;
-    responseMinutes: number;
+    responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
     resolutionDueAt?: Date;
@@ -84,7 +84,7 @@ export const useTicketFormVM = ({
   const [slaResolution, setSlaResolution] = React.useState<{
     policyCode: string;
     policyRevisionLabel: string;
-    responseMinutes: number;
+    responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
     resolutionDueAt?: Date;

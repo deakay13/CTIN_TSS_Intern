@@ -202,7 +202,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
       return this.failure(
         "SlaNotConfigured",
-        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}, including the Project default SLA.`,
+        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}.`,
       );
     }
 
