@@ -107,7 +107,7 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
       onClose={onClose}
       title="Thay thế Serial Number / RMA"
     >
-      <div style={{ padding: "0 24px 24px 24px" }}>
+      <div>
         {!asset ? (
           <div style={{ padding: "20px", textAlign: "center", color: "#605e5c" }}>
             Không tìm thấy thông tin thiết bị.
