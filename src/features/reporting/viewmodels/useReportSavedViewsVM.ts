@@ -19,6 +19,7 @@ export interface IReportSavedViewFormDraft {
   readonly viewName: string;
   readonly reportType: ReportType;
   readonly sharedScope?: string;
+  readonly query: IReportQuery;
 }
 
 export interface IUseReportSavedViewsVMOptions {
@@ -41,11 +42,13 @@ export interface IReportSavedViewsVM {
   readonly canShare: boolean;
   readonly sharedScopeOptions: readonly IReportSavedViewShareOption[];
   readonly principalEmail: string;
+  readonly options: IReportFilterOptionSnapshot;
   beginCreate(): void;
   beginEdit(view: IReportSavedView): void;
   updateDraft(update: Partial<IReportSavedViewFormDraft>): void;
   save(): Promise<void>;
-  open(view: IReportSavedView): Promise<void>;
+  open(view: IReportSavedView): void;
+  applyView(view: IReportSavedView): void;
   reload(): Promise<void>;
   cancelEdit(): void;
   deleteView(view: IReportSavedView): Promise<void>;
@@ -53,9 +56,10 @@ export interface IReportSavedViewsVM {
   closeViewSummary(): void;
 }
 
-const createDraft = (reportType: ReportType): IReportSavedViewFormDraft => ({
+const createDraft = (reportType: ReportType, query: IReportQuery): IReportSavedViewFormDraft => ({
   viewName: "",
   reportType,
+  query,
 });
 
 const SAVED_VIEW_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
@@ -145,7 +149,7 @@ export const useReportSavedViewsVM = ({
   const saveControllerRef = React.useRef<AbortController>();
   const saveGenerationRef = React.useRef(0);
   const [views, setViews] = React.useState<readonly IReportSavedView[]>([]);
-  const [draft, setDraft] = React.useState<IReportSavedViewFormDraft>(() => createDraft(reportType));
+  const [draft, setDraft] = React.useState<IReportSavedViewFormDraft>(() => createDraft(reportType, query));
   const draftRef = React.useRef(draft);
   const [editingView, setEditingView] = React.useState<IReportSavedView>();
   const editingViewRef = React.useRef<IReportSavedView>();
@@ -205,7 +209,7 @@ export const useReportSavedViewsVM = ({
   }, [publishState]);
 
   const beginCreate = React.useCallback((): void => {
-    const nextDraft = createDraft(reportTypeRef.current);
+    const nextDraft = createDraft(reportTypeRef.current, queryRef.current);
     draftRef.current = nextDraft;
     editingViewRef.current = undefined;
     if (mountedRef.current) {
@@ -218,10 +222,23 @@ export const useReportSavedViewsVM = ({
 
   const beginEdit = React.useCallback((view: IReportSavedView): void => {
     if (view.ownerEmail.trim().toLowerCase() !== accessRef.current.principalEmail.trim().toLowerCase()) return;
+    let parsedQuery: IReportQuery = queryRef.current;
+    try {
+      const raw = JSON.parse(view.filterJson);
+      if (raw && typeof raw === "object") {
+        parsedQuery = {
+          dateRange: raw.dateRange || queryRef.current.dateRange,
+          filter: raw.filter || queryRef.current.filter,
+        };
+      }
+    } catch {
+      parsedQuery = queryRef.current;
+    }
     const nextDraft: IReportSavedViewFormDraft = {
       viewName: view.viewName,
       reportType: view.reportType,
       sharedScope: view.sharedScope,
+      query: parsedQuery,
     };
     draftRef.current = nextDraft;
     editingViewRef.current = view;
@@ -241,7 +258,7 @@ export const useReportSavedViewsVM = ({
 
   const cancelEdit = React.useCallback((): void => {
     editingViewRef.current = undefined;
-    const nextDraft = createDraft(reportTypeRef.current);
+    const nextDraft = createDraft(reportTypeRef.current, queryRef.current);
     draftRef.current = nextDraft;
     if (mountedRef.current) {
       setEditingView(undefined);
@@ -262,7 +279,12 @@ export const useReportSavedViewsVM = ({
     const currentEditingView = editingViewRef.current;
     const currentAccess = accessRef.current;
     const currentService = servicesRef.current.savedViews;
-    const serviceDraft: IReportSavedViewDraft = { ...currentDraft, query: queryRef.current };
+    const serviceDraft: IReportSavedViewDraft = {
+      viewName: currentDraft.viewName,
+      reportType: currentDraft.reportType,
+      sharedScope: currentDraft.sharedScope,
+      query: currentDraft.query,
+    };
     publishSaving(true);
     if (mountedRef.current) setActionError(undefined);
     try {
@@ -287,16 +309,23 @@ export const useReportSavedViewsVM = ({
     }
   }, [cancelEdit, publishSaving, reload]);
 
-  const open = React.useCallback(async (view: IReportSavedView): Promise<void> => {
+  const open = React.useCallback((view: IReportSavedView): void => {
+    if (mountedRef.current) {
+      setActionError(undefined);
+      setViewSummary(view);
+    }
+  }, []);
+
+  const applyView = React.useCallback((view: IReportSavedView): void => {
     if (mountedRef.current) setActionError(undefined);
 
     try {
       const restored = servicesRef.current.savedViews.restore(view, optionsRef.current);
 
       onRestoreRef.current(restored);
-      if (mountedRef.current) setViewSummary(view);
+      if (mountedRef.current) setViewSummary(null);
     } catch (restoreError) {
-      console.error("[TSS_SAVED_VIEW_OPEN_ERROR]", JSON.stringify({
+      console.error("[TSS_SAVED_VIEW_APPLY_ERROR]", JSON.stringify({
         viewId: view.id,
         viewName: view.viewName,
         error: restoreError instanceof Error ? { message: restoreError.message, stack: restoreError.stack } : String(restoreError),
@@ -304,7 +333,7 @@ export const useReportSavedViewsVM = ({
       if (mountedRef.current) {
         setActionError(safeErrorMessage(
           restoreError,
-          "Không thể mở bộ lọc đã lưu. Vui lòng thử lại.",
+          "Không thể áp dụng bộ lọc đã lưu. Vui lòng thử lại.",
         ));
       }
     }
@@ -341,7 +370,7 @@ export const useReportSavedViewsVM = ({
   React.useLayoutEffect(() => {
     mountedRef.current = true;
     invalidateSave();
-    const nextDraft = createDraft(reportTypeRef.current);
+    const nextDraft = createDraft(reportTypeRef.current, queryRef.current);
     draftRef.current = nextDraft;
     editingViewRef.current = undefined;
     setIsSaving(false);
@@ -395,11 +424,13 @@ export const useReportSavedViewsVM = ({
     canShare: access.canShare,
     sharedScopeOptions: resolvedSharedScopeOptions,
     principalEmail: access.principalEmail,
+    options: optionsRef.current,
     beginCreate,
     beginEdit,
     updateDraft,
     save,
     open,
+    applyView,
     reload,
     cancelEdit,
     deleteView,

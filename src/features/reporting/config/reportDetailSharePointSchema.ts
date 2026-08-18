@@ -81,4 +81,7 @@ export const REPORT_DETAIL_NOTIFICATION_FIELDS = {
   sentAt: "SentAt",
 } as const;
 
+/** TSS_NotificationLogs.ActionType choices that represent an SLA escalation (excludes plain "Warn"). */
+export const REPORT_DETAIL_ESCALATION_ACTION_TYPES = ["L1", "L2", "L3", "Leadership"] as const;
+
 export const REPORT_DETAIL_PAGE_SIZE = 200;

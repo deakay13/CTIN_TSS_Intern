@@ -1,7 +1,7 @@
-import { MessageBar, MessageBarType, PrimaryButton, Stack } from "@fluentui/react";
+import { MessageBar, MessageBarType, Panel, PanelType, PrimaryButton, Stack } from "@fluentui/react";
 import * as React from "react";
 
-import { DeleteButton, EditButton, EmptyState, Modal, ViewButton } from "@core";
+import { DeleteButton, EditButton, EmptyState, ViewButton } from "@core";
 
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
@@ -85,18 +85,17 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
         <MessageBar messageBarType={MessageBarType.error} role="alert">{vm.error}</MessageBar>
       )}
 
-      <Modal
+      <Panel
         isOpen={editing}
-        onClose={vm.cancelEdit}
-        title={vm.editingView ? "Sửa bộ lọc" : "Tạo bộ lọc"}
-        headerIcon={vm.editingView ? "Edit" : "Filter"}
-        size="medium"
-        closeOnOverlayClick={!isSaving}
-        closeOnEscape={!isSaving}
+        onDismiss={vm.cancelEdit}
+        headerText={vm.editingView ? "Sửa bộ lọc" : "Tạo bộ lọc"}
+        type={PanelType.largeFixed}
+        isBlocking={isSaving}
       >
         <ReportSavedViewForm
           canShare={vm.canShare}
           draft={vm.draft}
+          options={vm.options}
           isSaving={isSaving}
           layoutMode={layoutMode}
           sharedScopeOptions={vm.sharedScopeOptions}
@@ -104,7 +103,7 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
           onChange={vm.updateDraft}
           onSave={() => { void vm.save(); }}
         />
-      </Modal>
+      </Panel>
 
       {vm.state === "loading" && <MessageBar role="status">Đang tải bộ lọc đã lưu...</MessageBar>}
 
@@ -151,9 +150,9 @@ export const ReportSavedViewsPanel: React.FC<IReportSavedViewsPanelProps> = ({ v
                     <ViewButton
                       className={styles.viewIconButton}
                       disabled={isSaving}
-                      onClick={() => { void vm.open(view); }}
-                      title="Mở bộ lọc"
-                      aria-label="Mở bộ lọc"
+                      onClick={() => vm.open(view)}
+                      title="Xem chi tiết bộ lọc"
+                      aria-label="Xem chi tiết bộ lọc"
                       variant="icon"
                       size="medium"
                     />

@@ -55,7 +55,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   disabled = false,
   isLoadingProjects = false,
   isLoadingDevices = false,
-  canOverrideScope = true,
+  canOverrideScope = false,
   onChange,
 }) => {
   const visibleProjects = React.useMemo(

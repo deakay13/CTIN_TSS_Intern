@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { AuthorizationPolicy } from "@features/supportAccess/domain/policies/AuthorizationPolicy";
 import type { EffectiveDataScopeExpression, IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
@@ -23,6 +23,7 @@ import {
   type TicketPermissionActionCode,
 } from "../../contracts/TicketAuthorization";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { ticketDiagnosticInfo } from "../../services/ticketDiagnostics";
 import TicketRuntimeAccessResolver from "./TicketRuntimeAccessResolver";
 
 class TicketScopeResourceResolver extends ListRepository {
@@ -66,6 +67,22 @@ class TicketScopeResourceResolver extends ListRepository {
     return new Map(ids.map((id, index) => [id, values[index]] as [number, string | undefined]));
   }
 }
+
+/** Pending assignment effects must not grant stale Participating scope. */
+class TicketPendingAssignmentResolver extends ListRepository {
+  public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
+
+  public async ticketIds(ids: readonly number[]): Promise<ReadonlySet<number>> {
+    const distinct = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+    if (distinct.length === 0) return new Set();
+    const rows = await this.getAllItems<{ TicketIdId?: unknown }>(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
+      select: ["TicketIdId"],
+      filter: `(${distinct.map((id) => `TicketIdId eq ${id}`).join(" or ")}) and ActivityType eq 'Assign' and PersistenceState eq 'Pending'`,
+      top: 200,
+    });
+    return new Set(rows.map((row) => Number(row.TicketIdId)).filter((id) => Number.isInteger(id) && id > 0));
+  }
+}
 /**
  * TKT authorization adapter. It evaluates the complete TKT action catalog in
  * one RBAC v2 snapshot and applies the selected action's own data scope to a
@@ -75,6 +92,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   private readonly authorizationPolicy = new AuthorizationPolicy();
   private readonly scopeResourceResolver: TicketScopeResourceResolver;
   private readonly participantRepository: SharePointTicketParticipantRepository;
+  private readonly pendingAssignmentResolver: TicketPendingAssignmentResolver;
   private readonly runtimeAccessResolver: TicketRuntimeAccessResolver;
 
   public constructor(context: WebPartContext) {
@@ -87,6 +105,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     this.runtimeAccessResolver = new TicketRuntimeAccessResolver(authorizationService, teamMembershipProvider);
     this.scopeResourceResolver = new TicketScopeResourceResolver(context);
     this.participantRepository = new SharePointTicketParticipantRepository(context);
+    this.pendingAssignmentResolver = new TicketPendingAssignmentResolver(context);
   }
 
   public async getRuntimeAccess(email: string): Promise<ITicketRuntimeAccess> {
@@ -193,9 +212,12 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     const participants = needsParticipants
       ? await this.participantRepository.listEmailsByTicketIds(tickets.map((ticket) => ticket.id))
       : new Map<number, readonly string[]>();
+    const pendingAssignments = needsParticipants
+      ? await this.pendingAssignmentResolver.ticketIds(tickets.map((ticket) => ticket.id))
+      : new Set<number>();
     const resources = await Promise.all(ticketOrResources.map(async (resource) => {
       if (!resource) return undefined;
-      if ("ticketCode" in resource) return this.resourceForTicket(resource, regions.get(resource.customerId), participants.get(resource.id));
+      if ("ticketCode" in resource) return this.resourceForTicket(resource, regions.get(resource.customerId), pendingAssignments.has(resource.id) ? undefined : participants.get(resource.id));
       if (!needsRegion || !resource.customerId || resource.regionKey) return resource;
       return { ...resource, regionKey: await this.scopeResourceResolver.regionForCustomer(resource.customerId) };
     }));
@@ -245,7 +267,8 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     if ("ticketCode" in ticketOrResource) {
       const regionKey = await this.scopeResourceResolver.regionForCustomer(ticketOrResource.customerId);
       const participants = await this.participantRepository.listEmailsByTicketIds([ticketOrResource.id]);
-      return this.resourceForTicket(ticketOrResource, regionKey, participants.get(ticketOrResource.id));
+      const pendingAssignments = await this.pendingAssignmentResolver.ticketIds([ticketOrResource.id]);
+      return this.resourceForTicket(ticketOrResource, regionKey, pendingAssignments.has(ticketOrResource.id) ? undefined : participants.get(ticketOrResource.id));
     }
 
     const regionKey = ticketOrResource.customerId
@@ -275,7 +298,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   }
 
   private trace(value: object): void {
-    console.info("[TKT_RBAC_TRACE]", JSON.stringify(value));
+    ticketDiagnosticInfo("[TKT_RBAC_TRACE]", JSON.stringify(value));
   }
 
 }

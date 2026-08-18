@@ -95,7 +95,24 @@ export const ReportWorkloadReport: React.FC<IReportWorkloadReportProps> = ({
         description="Không có phân công phiếu cho đội hỗ trợ hoặc kỹ sư nào trong kỳ báo cáo này."
       />
     );
-    return <MessageBar actions={<DefaultButton onClick={onRetry} text="Thử lại" />} messageBarType={MessageBarType.error} role="alert">Không thể tải khối lượng công việc. Vui lòng thử lại.</MessageBar>;
+    return (
+      <MessageBar
+        actions={
+          <DefaultButton
+            className={styles.retryButton}
+            iconProps={{ iconName: "Refresh" }}
+            onClick={onRetry}
+            text="Thử lại"
+          />
+        }
+        className={styles.errorMessageBar}
+        isMultiline={false}
+        messageBarType={MessageBarType.error}
+        role="alert"
+      >
+        Không thể tải khối lượng công việc. Vui lòng thử lại.
+      </MessageBar>
+    );
   }
 
   const renderRows = (rows: readonly IReportWorkloadRow[], pagination: IPaginationResult<IReportWorkloadRow>) => {

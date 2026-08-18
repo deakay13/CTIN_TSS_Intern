@@ -15,6 +15,7 @@ import { hasBlockingFindings } from "../models/frmFinding";
 import { getEmailVariableFindings } from "./policies/emailVariablePolicy";
 import { getEmailTemplateDefinitionFindings } from "./policies/emailTemplateValidationPolicy";
 import { isFrmScopeAllowed } from "./policies/frmAuthorizationPolicy";
+import EmailTemplateAccessGuard from "./EmailTemplateAccessGuard";
 
 export default class EmailTemplateService {
   public constructor(
@@ -24,10 +25,12 @@ export default class EmailTemplateService {
     private readonly capabilities: IFrmRuntimeCapabilities,
   ) {}
 
+  private readonly accessGuard = new EmailTemplateAccessGuard(this.authorization);
+
   public async list(
     signal?: AbortSignal,
   ): Promise<readonly IEmailTemplate[]> {
-    this.require("ViewTemplates");
+    this.accessGuard.require("ViewTemplates");
     return (await this.templates.list(signal))
       .map(normalizeEmailTemplate)
       .filter((template) => isFrmScopeAllowed(
@@ -54,23 +57,17 @@ export default class EmailTemplateService {
    * before a confirmation dialog is opened and again before persistence.
    */
   public canStartPublish(draft?: IEmailTemplate): boolean {
-    return this.authorization.can("PublishTemplates") &&
+    return this.accessGuard.can("PublishTemplates", draft?.scope) &&
       this.capabilities.canPublishTemplates &&
-      draft?.status === "Draft" &&
-      isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope);
+      draft?.status === "Draft";
   }
 
   public canArchive(template?: IEmailTemplate): boolean {
-    return this.authorization.can("ManageTemplates") &&
-      template?.status === "Published" &&
-      isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+    return this.accessGuard.can("ManageTemplates", template?.scope) && template?.status === "Published";
   }
 
   public canCreateEditDraft(template?: IEmailTemplate): boolean {
-    return this.authorization.can("ManageTemplates") &&
-      template?.status === "Published" &&
-      !!template.id &&
-      isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+    return this.accessGuard.can("ManageTemplates", template?.scope) && template?.status === "Published" && !!template.id;
   }
 
   public async createEditDraft(template: IEmailTemplate): Promise<IEmailTemplate> {
@@ -140,9 +137,9 @@ export default class EmailTemplateService {
   public async saveDraft(
     draft: IEmailTemplate,
   ): Promise<IEmailTemplate> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const normalized = normalizeEmailTemplate(draft);
-    this.requireScopeAccess("ManageTemplates", normalized.scope);
+    this.accessGuard.requireScope("ManageTemplates", normalized.scope);
     await this.assertValidDraft(normalized);
     const existing = normalized.id
       ? await this.templates.getById(normalized.id)
@@ -160,7 +157,7 @@ export default class EmailTemplateService {
   public async publish(
     draftToPublish: IEmailTemplate | IEmailTemplateIdentity,
   ): Promise<IEmailTemplate> {
-    this.require("PublishTemplates");
+    this.accessGuard.require("PublishTemplates");
     if (!this.capabilities.canPublishTemplates) {
       throw new Error("Cấu hình môi trường hiện tại không cho phép phát hành mẫu email.");
     }
@@ -186,7 +183,7 @@ export default class EmailTemplateService {
         "Bản nháp mẫu email chưa có ID SharePoint. Hãy lưu bản nháp trước khi phát hành.",
       );
     }
-    this.requireScopeAccess("PublishTemplates", draft.scope);
+    this.accessGuard.requireScope("PublishTemplates", draft.scope);
     await this.assertValidDraft(draft);
     const published = (await this.templates.list()).find((candidate) =>
       candidate.id !== draftId &&
@@ -214,7 +211,7 @@ export default class EmailTemplateService {
   public async archive(
     template: IEmailTemplate | IEmailTemplateIdentity,
   ): Promise<IEmailTemplate> {
-    this.require("ManageTemplates");
+    this.accessGuard.require("ManageTemplates");
     const stored = "id" in template && template.id
       ? await this.templates.getById(template.id)
       : (await this.templates.list()).find((candidate) =>
@@ -223,7 +220,7 @@ export default class EmailTemplateService {
     if (!stored || stored.status !== "Published") {
       throw new Error("Chỉ có thể lưu trữ mẫu email đã phát hành.");
     }
-    this.requireScopeAccess("ManageTemplates", stored.scope);
+    this.accessGuard.requireScope("ManageTemplates", stored.scope);
     return normalizeEmailTemplate(
       await this.templates.setStatusById(stored.id!, "Archived"),
     );
@@ -239,20 +236,4 @@ export default class EmailTemplateService {
     }
   }
 
-  private require(
-    permission: Parameters<IFrmAuthorizationPort["can"]>[0],
-  ): void {
-    if (!this.authorization.can(permission)) {
-      throw new Error(`Cần quyền '${permission}' để thực hiện thao tác này.`);
-    }
-  }
-
-  private requireScopeAccess(
-    permission: Parameters<IFrmAuthorizationPort["can"]>[0],
-    scope: IEmailTemplate["scope"],
-  ): void {
-    if (!isFrmScopeAllowed(this.authorization, permission, scope)) {
-      throw new Error("Bạn không có phạm vi dữ liệu phù hợp để thực hiện thao tác này.");
-    }
-  }
 }

@@ -8,6 +8,7 @@ import type {
   ITicketSlaReadGateway,
   ITicketSlaReadIssue,
 } from "../../contracts/ITicketDependencyGateways";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 const SLA_READ_BATCH_SIZE = 20;
 
@@ -179,11 +180,11 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
     if (value === "Warning") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
       return "AtRisk";
     }
     if (value === "Paused") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
       return "OnTrack";
     }
     if (value === "Not Configured") return "NotConfigured";
@@ -209,14 +210,10 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       item.PolicyRevisionLabel.trim()) {
       return item.PolicyRevisionLabel.trim();
     }
-    console.warn(
-      `[TKT_SLA_LEGACY_REVISION] Ticket #${ticketId} has no ` +
-      "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
+    ticketDiagnosticWarn(
+      `[TKT_SLA_LEGACY_REVISION] Ticket #${ticketId} has no PolicyRevisionLabel; historical revision is unknown.`,
     );
-    return this.requiredText(
-      definition.OData__UIVersionString,
-      "SLADefinition.VersionLabel",
-    );
+    return "Legacy/Unknown";
   }
 
   private compatibilityVersion(revisionLabel: string): number | undefined {

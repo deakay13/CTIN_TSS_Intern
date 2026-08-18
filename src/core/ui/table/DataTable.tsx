@@ -187,17 +187,27 @@ function DataTable<T>({
   pageSize = 10,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
+  const isMobile = useIsMobile(768);
   const [sortState, setSortState] = React.useState<{
     columnId: string;
     direction: "asc" | "desc";
   } | null>(null);
 
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSizeState, setPageSizeState] = React.useState(pageSize);
+  const [userPageSize, setUserPageSize] = React.useState<number | null>(null);
+
+  const defaultPageSize = React.useMemo(() => {
+    if (pageSize !== 10) {
+      return pageSize;
+    }
+    return isMobile ? 5 : 10;
+  }, [pageSize, isMobile]);
+
+  const pageSizeState = userPageSize ?? defaultPageSize;
 
   React.useEffect(() => {
-    setPageSizeState(pageSize);
-  }, [pageSize]);
+    setUserPageSize(null);
+  }, [pageSize, isMobile]);
 
   React.useEffect(() => {
     setCurrentPage(1);
@@ -296,8 +306,6 @@ function DataTable<T>({
 
   // Initialize pinned state from columns config
   // Check for mobile view (adjust breakpoint as needed, e.g., 768px)
-  const isMobile = useIsMobile(768);
-
   const [pinnedColumnIds, setPinnedColumnIds] = React.useState<string[]>(() => {
     // If mobile, start with no columns pinned
     if (isMobile) return [];
@@ -742,7 +750,7 @@ function DataTable<T>({
           totalItems={sortedItems.length}
           onPageChange={setCurrentPage}
           onPageSizeChange={(newSize) => {
-            setPageSizeState(newSize);
+            setUserPageSize(newSize);
             setCurrentPage(1);
           }}
         />

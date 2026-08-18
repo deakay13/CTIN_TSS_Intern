@@ -26,7 +26,7 @@ import type {
   ITicketSlaReadIssue,
   TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
-import type { SlaState, TicketEventType, TicketSource, TicketStatus } from "@features/supportCore";
+import type { TicketEventType } from "@features/supportCore";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
 import type { ITicketFormValues } from "../components/TicketForm/TicketForm";
 import type {
@@ -43,6 +43,15 @@ import type { ISharePointAttachment } from "@core/models";
 import type { ITicketCreationDataSource } from "../pages/createPage/TicketCreatePage";
 import type { ITicketQueueDataSource, ITicketQueueItem, TicketQueueKind } from "../viewmodels/useTicketListVM";
 import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
+import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../services/ticketDiagnostics";
+import {
+  mapCanonicalStatusToUiStatus,
+  mapReadModelToQueueItem,
+  mapReadModelToTicket,
+} from "./TicketUiReadModelMapper";
+import { getTicketAdapterErrorMessage, loadOperationalSla, relationFromSlaError } from "./TicketOperationalSlaLoader";
+
+export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 
 export interface ITicketWorkflowCapabilitiesGateway {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
@@ -108,69 +117,6 @@ export interface ITicketUiRuntime {
   readonly closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
-/** Explicit & safe status mapping from Canonical TktStatus to UI TicketStatus */
-export function mapCanonicalStatusToUiStatus(status: TktStatus): TicketStatus {
-  // The legacy presentation model predates the canonical TKT status set.
-  // Preserve the persisted canonical value at the UI boundary instead of
-  // translating it into a legacy/mock status.
-  return status as unknown as TicketStatus;
-}
-
-/** Map ITicketReadModel from canonical service to legacy ITicket presentation model */
-export function mapReadModelToTicket(readModel: ITicketReadModel): ITicket {
-  return {
-    id: readModel.id,
-    ticketNumber: readModel.ticketCode,
-    source: readModel.source as TicketSource,
-    status: mapCanonicalStatusToUiStatus(readModel.status),
-    region: undefined,
-    summary: readModel.subject,
-    description: readModel.description,
-    requesterEmail: readModel.requesterEmail || "",
-    requesterName: readModel.requesterName,
-    severityId: readModel.severityId,
-    severityCode: readModel.severityCode,
-    supportProjectId: readModel.projectId,
-    customerId: readModel.customerId,
-    assetId: readModel.deviceId,
-    priority: readModel.priority,
-    ticketType: readModel.ticketType,
-    technologyKey: readModel.technologyKey,
-    serialNumber: readModel.serialNumber,
-    rootCause: readModel.rootCause,
-    workaround: readModel.workaround,
-    resolution: readModel.resolution,
-    closureFormResponseId: readModel.closureFormResponseId,
-    assigneeEmail: readModel.primaryAssigneeId,
-    assignedTeamId: readModel.assignedTeamId,
-    waitingReason: readModel.waitingReason,
-    approvalStatus: readModel.approvalStatus,
-    customerSnapshot: readModel.customerSnapshot,
-    projectSnapshot: readModel.projectSnapshot,
-    deviceSnapshot: readModel.deviceSnapshot,
-    slaSnapshot: readModel.slaSnapshot,
-    firstResponseAt: readModel.firstResponseAt,
-    onsiteAt: readModel.onsiteAt,
-    workaroundAt: readModel.workaroundAt,
-    resolvedAt: readModel.resolvedAt,
-    closedAt: readModel.closedAt,
-    version: readModel.version,
-  };
-}
-
-/** Map ITicketReadModel to ITicketQueueItem without hardcoded mock fallbacks */
-export function mapReadModelToQueueItem(readModel: ITicketReadModel): ITicketQueueItem {
-  const ticket = mapReadModelToTicket(readModel);
-  const slaState = readModel.slaSnapshot?.state
-    ? (readModel.slaSnapshot.state as SlaState)
-    : undefined;
-  return {
-    ...ticket,
-    slaState,
-    slaElapsedPercent: undefined,
-  };
-}
-
 function mergeOperationalSla(
   readModel: ITicketReadModel,
   operational: NonNullable<ITicketReadModel["slaSnapshot"]>,
@@ -192,35 +138,6 @@ function mergeOperationalSla(
   };
 }
 
-function relationFromError(error: unknown): ITicketSlaReadIssue {
-  const message = getErrorMessage(error);
-  return {
-    state: /(invalid|more than one|was not found|not published|definition|missing|no readable)/i.test(message) ? "Invalid" : "Unavailable",
-    message,
-  };
-}
-
-interface IOperationalSlaResult {
-  readonly state: TicketSlaRelationState;
-  readonly snapshot?: NonNullable<ITicketReadModel["slaSnapshot"]>;
-  readonly message?: string;
-}
-
-async function loadOperationalSla(
-  gateway: ITicketSlaReadGateway | undefined,
-  readModel: ITicketReadModel,
-): Promise<IOperationalSlaResult> {
-  if (!gateway) return { state: "Unavailable", message: "SLA read gateway is not configured." };
-  try {
-    const snapshot = await gateway.get(readModel.id);
-    return snapshot
-      ? { state: "Linked", snapshot }
-      : { state: "Missing", message: `Ticket #${readModel.id} has no TSS_TicketSLA row.` };
-  } catch (error) {
-    return relationFromError(error);
-  }
-}
-
 /** Adapter for Create Ticket UI */
 export class TicketCreateAdapter implements ITicketCreationDataSource {
   private static sequence = 1;
@@ -232,6 +149,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
   public async createTicket(values: ITicketFormValues): Promise<ITicket> {
     if (this.runtime.access && !this.runtime.access.canAction("ticket.create")) {
       throw new Error("TKT_PERMISSION_DENIED");
+    }
+    if (values.isOverride) {
+      throw new Error("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
     }
     if (values.customerId === undefined || values.customerId === null) {
       throw new Error("Vui lòng chọn Customer.");
@@ -606,9 +526,9 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
         operationalSlas = new Map(batchResult.snapshots);
         slaIssues = new Map(batchResult.issues);
       } catch (error) {
-        const message = getErrorMessage(error);
+        const message = getTicketAdapterErrorMessage(error);
         ticketIds.forEach((ticketId) => slaIssues.set(ticketId, { state: "Unavailable", message }));
-        console.error(`[TKT_SLA_CONFIGURATION_BATCH] ${message}`);
+        ticketDiagnosticWarn("[TKT_SLA_CONFIGURATION_BATCH]", { ticketCount: ticketIds.length, message });
       }
     }
     const preparedItems = await Promise.all(page.items.map(async (readModel) => {
@@ -622,9 +542,9 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
           if (!operational) issue = { state: "Missing", message: `Ticket #${readModel.id} has no TSS_TicketSLA row.` };
         }
         catch (error) {
-          const relation = relationFromError(error);
+          const relation = relationFromSlaError(error);
           issue = relation;
-          console.error(`[TKT_SLA_CONFIGURATION] Ticket #${readModel.id}: ${relation.message}`);
+          ticketDiagnosticWarn("[TKT_SLA_CONFIGURATION]", { ticketId: readModel.id, message: relation.message });
         }
       }
       if (!operational && !issue) {
@@ -660,7 +580,7 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
       items = items.filter((item) => (item.status as string) === "PendingApproval");
     }
 
-    console.info("[TKT_QUEUE_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUEUE_PERFORMANCE]", JSON.stringify({
       queueKind,
       renderedItemCount: items.length,
       fallbackSlaCount,
@@ -701,10 +621,6 @@ export class TicketQueueAdapter implements ITicketQueueDataSource {
     };
   }
 
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** Adapter for Ticket Detail UI */
@@ -754,7 +670,7 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
               attachments: await this.runtime.activityAttachmentGateway!.list(record.id as number),
             };
           } catch (error) {
-            console.warn("[TKT] Worklog attachment list failed; timeline remains available.", { activityId: record.id, error });
+            ticketDiagnosticWarn("[TKT_WORKLOG_ATTACHMENT_LIST_FAILED]", { activityId: record.id, error });
             return { id: record.id as number, attachments: [] as readonly ISharePointAttachment[] };
           }
         }));

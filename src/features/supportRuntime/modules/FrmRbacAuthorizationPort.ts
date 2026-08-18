@@ -71,15 +71,27 @@ const createDependencies = (
   };
 };
 
+const isFrmDiagnosticsEnabled = (): boolean => {
+  if (typeof window === "undefined") return false;
+  try {
+    return new URLSearchParams(window.location.search).get("tssDebug") === "1"
+      || window.localStorage.getItem("tss.debug") === "1";
+  } catch {
+    return false;
+  }
+};
+
 /** Concrete FRM RBAC adapter composed beside the runtime, like REP's resolver. */
 export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
   private readonly dependencies: IFrmRbacAuthorizationDependencies;
   private readonly grantedPermissions = new Set<FrmPermission>();
   private readonly effectiveScopes = new Map<FrmPermission, IEffectivePermissionEvaluation["effectiveScope"]>();
+  private principalEmail = "";
 
   public constructor(
     context: WebPartContext,
     dependencies: IFrmRbacAuthorizationDependencies = createDependencies(context),
+    private readonly diagnosticsEnabled: () => boolean = isFrmDiagnosticsEnabled,
   ) {
     this.dependencies = dependencies;
   }
@@ -88,6 +100,7 @@ export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
     this.grantedPermissions.clear();
     this.effectiveScopes.clear();
     const principalEmail = email.trim().toLowerCase();
+    this.principalEmail = principalEmail;
     if (!principalEmail) return;
 
     const user: IPermissionPreviewUser = {
@@ -119,7 +132,7 @@ export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
       }
     });
 
-    console.info("[FRM_RUNTIME_ACCESS_RESOLVED]", JSON.stringify({
+    if (this.diagnosticsEnabled()) console.info("[FRM_RUNTIME_ACCESS_RESOLVED]", JSON.stringify({
       timestamp: new Date().toISOString(),
       userEmail: principalEmail,
       supportTeamKeys: context.supportTeamKeys,
@@ -141,6 +154,10 @@ export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
         };
       }),
     }));
+  }
+
+  public async refresh(): Promise<void> {
+    await this.load(this.principalEmail);
   }
 
   public can(permission: FrmPermission): boolean {

@@ -156,6 +156,7 @@ export const createFrmTestRuntime = (
   const responses = new InMemoryFormResponseRepository();
 
   return {
+    authorization,
     emailService: new EmailTemplateService(
       emails,
       authorization,

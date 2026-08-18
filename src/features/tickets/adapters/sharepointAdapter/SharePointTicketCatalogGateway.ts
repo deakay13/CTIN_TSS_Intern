@@ -205,15 +205,15 @@ export class SharePointTicketCatalogGateway
       const id = this.lookupId(item.TicketId, item.TicketIdId);
       if (id) slaByTicket.set(id, item.SlaStatus);
     });
-    return memberItems.map((item) => {
+    return memberItems.flatMap((item) => {
       const memberEmail = this.requiredText(item.EmployeeId?.EMail, "TeamMember.EmployeeId.Email").toLowerCase();
       const memberTeamId = this.requiredId(this.lookupId(item.TeamId, item.TeamIdId), "TeamMember.TeamId");
       const employee = employeesByEmail.get(memberEmail);
-      if (!employee || employee.IsTssActive !== true) throw new Error(`Team member '${memberEmail}' is not an active TSS employee.`);
+      if (!employee || employee.IsTssActive !== true) return [];
       const assignedTickets = ticketItems.filter((ticket) =>
         ticket.Status !== "Closed" && ticket.Status !== "Cancelled" && ticket.PrimaryAssignee?.EMail?.toLowerCase() === memberEmail,
       );
-      return {
+      return [{
         userId: memberEmail,
         userName: this.requiredText(employee.Title || employee.FullName || item.EmployeeId?.Title, "TSS_Employees.Title"),
         userEmail: memberEmail,
@@ -226,7 +226,7 @@ export class SharePointTicketCatalogGateway
         totalOpenTickets: assignedTickets.length,
         teamId: memberTeamId,
         isActive: true,
-      };
+      }];
     });
   }
 

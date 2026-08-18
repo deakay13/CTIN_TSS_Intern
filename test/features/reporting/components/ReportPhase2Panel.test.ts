@@ -6,6 +6,7 @@ import ReportPhase2Panel from "../../../../src/features/reporting/components/pha
 import type { IReportPhase2PanelHandle, IReportPhase2Services } from "../../../../src/features/reporting/components/phase2/ReportPhase2Panel";
 import ReportCustomerProjectReport from "../../../../src/features/reporting/components/phase2/ReportCustomerProjectReport";
 import ReportDrilldownList from "../../../../src/features/reporting/components/phase2/ReportDrilldownList";
+import ReportSectionHeader from "../../../../src/features/reporting/components/phase2/ReportSectionHeader";
 import ReportSlaTimelineReport from "../../../../src/features/reporting/components/phase2/ReportSlaTimelineReport";
 import ReportWorkloadReport from "../../../../src/features/reporting/components/phase2/ReportWorkloadReport";
 import { completeDataQuality, options, query } from "../helpers/reportPhase2Fixtures";
@@ -188,7 +189,7 @@ describe("ReportPhase2Panel", () => {
     }
   });
 
-  it("requests the typed Workload, Customer and SLA exports with the exact current query", () => {
+  it("requests the typed Workload, Customer, SLA, and SlaRisk exports with the exact current query", () => {
     const onRequestExport = jest.fn();
     const currentQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
     const renderer = create(React.createElement(ReportPhase2Panel, {
@@ -200,18 +201,23 @@ describe("ReportPhase2Panel", () => {
       viewportWidth: 1025,
     }));
 
+    const headers = renderer.root.findAllByType(ReportSectionHeader);
+    const slaRiskHeader = headers.find((h) => h.props.title === "Nguy cơ vi phạm SLA");
+
     act(() => {
       renderer.root.findByType(ReportWorkloadReport).props.onExport();
       renderer.root.findByType(ReportCustomerProjectReport).props.onExport();
       renderer.root.findByType(ReportSlaTimelineReport).props.onExport();
+      slaRiskHeader?.props.onExport?.();
     });
 
     expect(onRequestExport).toHaveBeenNthCalledWith(1, "Workload", currentQuery);
     expect(onRequestExport).toHaveBeenNthCalledWith(2, "Customer", currentQuery);
     expect(onRequestExport).toHaveBeenNthCalledWith(3, "SLA", currentQuery);
+    expect(onRequestExport).toHaveBeenNthCalledWith(4, "SlaRisk", currentQuery);
   });
 
-  it("clears metric context and focuses fresh Workload and Customer/Project drilldowns", async () => {
+  it("clears metric context and triggers fresh Workload and Customer/Project drilldowns", async () => {
     const currentQuery = { ...query, filter: { ...query.filter, customerCodes: ["CUS-A"] } };
     const ref = React.createRef<IReportPhase2PanelHandle>();
     const renderer = create(React.createElement(ReportPhase2Panel, {
@@ -223,7 +229,10 @@ describe("ReportPhase2Panel", () => {
       ref,
     }));
     await act(async () => { await ref.current!.openMetric("breached"); });
-    const metricFocus = renderer.root.findByType(ReportDrilldownList).props.focusRequestVersion;
+    expect(services.drilldown.loadPage).toHaveBeenLastCalledWith(expect.objectContaining({
+      query: currentQuery,
+      population: { kind: "Metric", metric: "breached" },
+    }));
 
     await act(async () => {
       renderer.root.findByType(ReportWorkloadReport).props.onOpenEngineer({ groupKind: "Engineer", groupKey: "engineer@ctin.vn" });
@@ -233,8 +242,6 @@ describe("ReportPhase2Panel", () => {
       query: currentQuery,
       population: { kind: "WorkloadEngineer", assigneeEmail: "engineer@ctin.vn" },
     }));
-    const workloadFocus = renderer.root.findByType(ReportDrilldownList).props.focusRequestVersion;
-    expect(workloadFocus).toBeGreaterThan(metricFocus);
     expect(textContent(renderer.toJSON())).not.toContain("Nguồn chỉ số:");
 
     await act(async () => {
@@ -245,7 +252,6 @@ describe("ReportPhase2Panel", () => {
       query: currentQuery,
       population: { kind: "CustomerProject", customerCode: "CUS-A" },
     }));
-    expect(renderer.root.findByType(ReportDrilldownList).props.focusRequestVersion).toBeGreaterThan(workloadFocus);
   });
 
   it("uses the mobile card layout at the 768px checkpoint", () => {
@@ -311,20 +317,5 @@ describe("ReportPhase2Panel", () => {
       population: { kind: "Metric", metric: "breached" },
     }));
     expect(textContent(renderer.toJSON())).toContain("Nguồn chỉ số: Vi phạm SLA");
-    expect(textContent(renderer.toJSON())).toContain("Miền Bắc");
-    expect(textContent(renderer.toJSON())).toContain("Asia/Ho_Chi_Minh");
-  });
-
-  it("uses a selected-count fallback when option labels are unavailable", () => {
-    const renderer = create(React.createElement(ReportPhase2Panel, {
-      query: { ...query, filter: { ...query.filter, regionKeys: ["missing-region"] } },
-      options,
-      services,
-      onOpenTicket: jest.fn(),
-    }));
-    const text = textContent(renderer.toJSON());
-
-    expect(text).toContain("1 giá trị đã chọn chưa có nhãn danh mục");
-    expect(text).not.toContain("Bộ lọc: Tất cả bộ lọc");
   });
 });

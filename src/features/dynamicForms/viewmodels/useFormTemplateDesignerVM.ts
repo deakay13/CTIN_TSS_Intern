@@ -5,6 +5,7 @@ import type { IFrmFinding } from "../models/frmFinding";
 import type { IFormTemplateVersion } from "../models/formTemplate";
 import FieldDefinitionService from "../services/FieldDefinitionService";
 import FormTemplateLifecycleService from "../services/FormTemplateLifecycleService";
+import FormTemplateDraftPersistenceService from "../services/FormTemplateDraftPersistenceService";
 import { useUnsavedChangesGuard } from "@core/hooks";
 import { presentFrmError } from "./frmErrorPresenter";
 import { useTransientFrmMessage } from "./useTransientFrmMessage";
@@ -32,6 +33,10 @@ export const useFormTemplateDesignerVM = ({
   fieldService,
   lifecycleService,
 }: IUseFormTemplateDesignerVMOptions) => {
+  const draftPersistence = React.useMemo(
+    () => new FormTemplateDraftPersistenceService(lifecycleService, fieldService),
+    [fieldService, lifecycleService],
+  );
   const [template, setTemplate] = React.useState<IFormTemplateVersion>();
   const [fields, setFields] = React.useState<readonly IFormFieldDefinition[]>([]);
   const fieldsRef = React.useRef<readonly IFormFieldDefinition[]>([]);
@@ -78,16 +83,11 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy biểu mẫu.");
-      const savedTemplate = await lifecycleService.updateExistingDraft(template);
-      setTemplate(savedTemplate);
-      const savedFields = await fieldService.saveFields(
-        templateCode,
-        savedTemplate.version,
-        fieldsRef.current,
-      );
-      fieldsRef.current = savedFields;
-      setFields(savedFields);
-      setSavedSnapshot({ template: savedTemplate, fields: savedFields });
+      const saved = await draftPersistence.save(templateCode, template, fieldsRef.current);
+      setTemplate(saved.template);
+      fieldsRef.current = saved.fields;
+      setFields(saved.fields);
+      setSavedSnapshot(saved);
       return true;
     } catch (reason) {
       showMutationError(presentFrmError(
@@ -100,8 +100,7 @@ export const useFormTemplateDesignerVM = ({
     }
   }, [
     dismissMutationError,
-    fieldService,
-    lifecycleService,
+    draftPersistence,
     showMutationError,
     templateCode,
     template,
@@ -112,17 +111,11 @@ export const useFormTemplateDesignerVM = ({
     dismissMutationError();
     try {
       if (!template) throw new Error("Không tìm thấy biểu mẫu.");
-      await lifecycleService.updateExistingDraft(template);
-      const savedFields = await fieldService.saveFields(
-        templateCode,
-        template.version,
-        fieldsRef.current,
-      );
-      fieldsRef.current = savedFields;
-      setFields(savedFields);
-      const publishedTemplate = await lifecycleService.publish(templateCode, template.version);
-      setTemplate(publishedTemplate);
-      setSavedSnapshot({ template: publishedTemplate, fields: savedFields });
+      const published = await draftPersistence.publish(templateCode, template, fieldsRef.current);
+      fieldsRef.current = published.fields;
+      setFields(published.fields);
+      setTemplate(published.template);
+      setSavedSnapshot(published);
       setPublishOpen(false);
       return true;
     } catch (reason) {
@@ -136,8 +129,7 @@ export const useFormTemplateDesignerVM = ({
     }
   }, [
     dismissMutationError,
-    fieldService,
-    lifecycleService,
+    draftPersistence,
     showMutationError,
     templateCode,
     template,

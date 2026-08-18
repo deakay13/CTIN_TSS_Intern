@@ -122,6 +122,12 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
         if (!response) {
           const result = await closureFormGateway.validateAndStore({
             ticketId: ticket.id,
+            action: dynamicFormAction,
+            customerKey: ticket.customerSnapshot?.code,
+            projectKey: ticket.projectSnapshot?.code,
+            ticketTypeKey: ticket.ticketType,
+            severityCode: ticket.severityCode,
+            statusKey: String(ticket.status),
             templateCode: resolvedForm.templateCode,
             version: resolvedForm.version,
             answers: resolutionContentMode
@@ -245,5 +251,7 @@ export const TicketReasonActionForm: React.FC<ITicketReasonActionFormProps> = ({
 };
 
 function isStaleBusinessReleaseFinding(finding: ITicketDynamicFormFinding): boolean {
-  return finding.code === "TEMPLATE_NOT_PUBLISHED" || finding.code === "STALE_BUSINESS_RELEASE";
+  return finding.code === "TEMPLATE_NOT_PUBLISHED"
+    || finding.code === "STALE_BUSINESS_RELEASE"
+    || finding.code === "TEMPLATE_SELECTION_STALE";
 }

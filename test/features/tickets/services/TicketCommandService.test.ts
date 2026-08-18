@@ -10,7 +10,7 @@ import {
   MockTicketSlaGateway,
   MockTicketClosureFormGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
-import type { ITicketActivityAttachmentGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import type { ITicketActivityAttachmentGateway, ITicketAssignmentEligibilityGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 const actor = { userId: "user-1", email: "user1@example.com", roles: ["Agent"] };
 
@@ -22,6 +22,9 @@ describe("TicketCommandService", () => {
     const store = new MockTicketStore();
     const access = new MockTicketAccessGateway();
     const routing = new MockTicketRoutingGateway();
+    const assignmentEligibility: ITicketAssignmentEligibilityGateway = {
+      validate: async () => ({ allowed: true }),
+    };
     const service = new TicketCommandService(
       store,
       access,
@@ -30,8 +33,13 @@ describe("TicketCommandService", () => {
       notifications,
       routing,
       () => new Date("2026-08-01T00:00:00.000Z"),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      assignmentEligibility,
     );
-    return { service, sla, notifications, store, access, routing };
+    return { service, sla, notifications, store, access, routing, assignmentEligibility };
   };
 
   it("creates a ticket and starts SLA", async () => {
@@ -98,6 +106,53 @@ describe("TicketCommandService", () => {
     expect(result.ok).toBe(true);
     expect(result.value?.assignedTeamId).toBe(7);
     expect(notifications.outbox.some((event) => event.type === "Assigned" && event.status === "Sent")).toBe(true);
+  });
+
+  it("reassigns the exact collaborator set and preserves non-assignment roles", async () => {
+    const { service, store } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "collab-create", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const first = await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-first", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", collaboratorIds: ["old@example.com"], expectedVersion: created.value!.version });
+    store.participants.push({ ticketId: created.value!.id, login: "approver@example.com", role: "Approver", isActive: true });
+    await service.assign({ actor, occurredAt: new Date(), correlationId: "collab-second", ticketId: created.value!.id, teamId: 7, assigneeId: "new@example.com", collaboratorIds: ["new-collaborator@example.com"], expectedVersion: first.value!.version });
+
+    expect(store.participants).toEqual(expect.arrayContaining([
+      expect.objectContaining({ login: "old@example.com", role: "Collaborator", isActive: false }),
+      expect.objectContaining({ login: "new-collaborator@example.com", role: "Collaborator", isActive: true }),
+      expect.objectContaining({ login: "approver@example.com", role: "Approver", isActive: true }),
+    ]));
+  });
+
+  it("rejects assignment before mutation when the assignee is outside the selected Team", async () => {
+    const { service, store, assignmentEligibility } = createService();
+    jest.spyOn(assignmentEligibility, "validate").mockResolvedValue({
+      allowed: false,
+      reason: "Primary assignee is not an active member of the selected Team.",
+    });
+    const assignPrimaryAssignee = jest.spyOn(store, "assignPrimaryAssignee");
+    const update = jest.spyOn(store, "update");
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    update.mockClear();
+
+    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "outsider@example.com", expectedVersion: created.value!.version });
+
+    expect(result).toMatchObject({ ok: false, code: "ValidationFailed" });
+    expect(assignPrimaryAssignee).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("fails closed without mutation when assignment eligibility cannot be loaded", async () => {
+    const { service, store, assignmentEligibility } = createService();
+    jest.spyOn(assignmentEligibility, "validate").mockRejectedValue(new Error("Team directory unavailable"));
+    const assignPrimaryAssignee = jest.spyOn(store, "assignPrimaryAssignee");
+    const update = jest.spyOn(store, "update");
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-error-create", subject: "A", description: "B", source: "Manual", requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    update.mockClear();
+
+    const result = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-eligibility-error-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: created.value!.version });
+
+    expect(result).toMatchObject({ ok: false, code: "DependencyUnavailable" });
+    expect(assignPrimaryAssignee).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("uses action-specific RBAC v2 codes across the create, triage, assign, and status flows", async () => {

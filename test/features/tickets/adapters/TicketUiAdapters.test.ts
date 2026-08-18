@@ -88,6 +88,32 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketCreateAdapter", () => {
+    it("rejects scope override input while no authorized persistence contract is configured", async () => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        isOverride: true,
+        overrideReason: "Approved exception",
+      })).rejects.toThrow("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it("uses the Tiêu đề wording when Subject is empty", async () => {
       const runtime: ITicketUiRuntime = {
         commandService: {} as any,
@@ -485,20 +511,11 @@ describe("TicketUiAdapters", () => {
           get: jest.fn().mockRejectedValue(new Error("SLA Definition #10 is not Published.")),
         } as any,
       };
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
 
-      try {
-        const queue = await new TicketQueueAdapter(runtime).loadQueue(undefined, "all");
-
-        expect(queue.items).toHaveLength(1);
-        expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
-        expect(queue.items[0].slaRelationState).toBe("Invalid");
-        expect(errorSpy).toHaveBeenCalledWith(
-          "[TKT_SLA_CONFIGURATION] Ticket #100: SLA Definition #10 is not Published.",
-        );
-      } finally {
-        errorSpy.mockRestore();
-      }
+      expect(queue.items).toHaveLength(1);
+      expect(queue.items[0].slaConfigurationError).toBe("SLA Definition #10 is not Published.");
+      expect(queue.items[0].slaRelationState).toBe("Invalid");
     });
 
     it("keeps the queue available when the SLA batch fallback query fails", async () => {

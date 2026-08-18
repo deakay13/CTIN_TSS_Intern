@@ -152,7 +152,7 @@ describe("FrmRbacAuthorizationPort", () => {
       [FRM_PERMISSION_TO_ACTION_CODE.PublishTemplates]: evaluation("denied"),
       [FRM_PERMISSION_TO_ACTION_CODE.UseRuntimeForms]: runtimeEvaluation,
     });
-    const port = new FrmRbacAuthorizationPort({} as any, dependencies);
+    const port = new FrmRbacAuthorizationPort({} as any, dependencies, () => true);
 
     await port.load("ADMIN@ctin.vn");
 

@@ -96,7 +96,6 @@ export class ReportFilterOptionRepository
               REPORT_FILTER_PROJECT_FIELDS.code,
               REPORT_FILTER_PROJECT_FIELDS.name,
               `${REPORT_FILTER_PROJECT_FIELDS.customer}/Id`,
-              REPORT_FILTER_PROJECT_FIELDS.status,
             ],
             expand: [REPORT_FILTER_PROJECT_FIELDS.customer],
             orderBy: [{ field: REPORT_FILTER_PROJECT_FIELDS.id, ascending: true }],

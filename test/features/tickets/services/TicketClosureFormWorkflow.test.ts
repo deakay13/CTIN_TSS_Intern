@@ -240,7 +240,7 @@ describe("TicketCommandService closure form contract", () => {
     expect(closed.ok).toBe(true);
     expect(closed.value?.status).toBe("Closed");
     expect(closed.value?.closureFormResponseId).toBe(77);
-    expect(validate).toHaveBeenLastCalledWith(ticketId, 77, "Close");
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 77, expect.objectContaining({ action: "Close", customerKey: "CUS-1", projectKey: "PRJ-2" }));
   });
 
   it("blocks approval when PendingApproval has no closure response", async () => {
@@ -285,7 +285,7 @@ describe("TicketCommandService closure form contract", () => {
     });
     expect(escalated.ok).toBe(true);
     expect(escalated.value?.closureFormResponseId).toBe(88);
-    expect(validate).toHaveBeenLastCalledWith(ticketId, 88, "Escalate");
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 88, expect.objectContaining({ action: "Escalate", customerKey: "CUS-1", projectKey: "PRJ-2" }));
 
     await store.update(ticketId, {
       status: "PendingApproval",
@@ -305,7 +305,7 @@ describe("TicketCommandService closure form contract", () => {
     });
     expect(approved.ok).toBe(true);
     expect(approved.value?.closureFormResponseId).toBe(99);
-    expect(validate).toHaveBeenLastCalledWith(ticketId, 99, "Approve");
+    expect(validate).toHaveBeenLastCalledWith(ticketId, 99, expect.objectContaining({ action: "Approve", customerKey: "CUS-1", projectKey: "PRJ-2" }));
     expect(notifications.events).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: "Escalated", templateType: "Escalation" }),
       expect.objectContaining({ type: "Approved", templateType: "Closure" }),

@@ -109,8 +109,10 @@ const TemplateActionMenu: React.FC<{
   onHistory?(template: IFormTemplateVersion): void;
 }> = ({ template, onOpen, onEdit, onPreview, onArchive, onHistory }) => (
   <IconButton
-    iconProps={{ iconName: "More" }}
+    className={styles.overflowActionButton}
+    iconProps={{ iconName: "MoreVertical" }}
     ariaLabel={`Thao tác khác cho biểu mẫu ${template.templateCode}`}
+    title={`Thao tác cho biểu mẫu ${template.templateCode}`}
     menuProps={{
       items: [
         {

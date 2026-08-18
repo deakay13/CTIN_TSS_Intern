@@ -1,6 +1,7 @@
 import type {
   IReportCustomerProjectMetrics,
   IReportDimensionCount,
+  IReportSlaRiskRow,
   IReportSlaTimelineMetrics,
   IReportWorkloadRow,
 } from "../domain/models/ReportDetailModels";
@@ -22,6 +23,7 @@ import type {
 } from "../services/ReportRebuildService";
 import type ReportRebuildService from "../services/ReportRebuildService";
 import type ReportCustomerProjectService from "../services/ReportCustomerProjectService";
+import type ReportDrilldownService from "../services/ReportDrilldownService";
 import type ReportFilterOptionService from "../services/ReportFilterOptionService";
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
 import type ReportWorkloadService from "../services/ReportWorkloadService";
@@ -34,6 +36,7 @@ export interface IReportExportDatasetAdapterServices {
   readonly workload: Pick<ReportWorkloadService, "load">;
   readonly customerProject: Pick<ReportCustomerProjectService, "load">;
   readonly slaTimeline: Pick<ReportSlaTimelineService, "load">;
+  readonly drilldown?: Pick<ReportDrilldownService, "loadSlaRisk">;
   readonly getExportScope?: (
     reportType: ReportType,
     query: IReportQuery,
@@ -113,6 +116,17 @@ const SLA_COLUMNS: readonly IReportExportColumn[] = [
   { key: "escalationEventCount", label: "Chuyển cấp - số event" },
   { key: "escalationAffectedTicketSlaCount", label: "Chuyển cấp - SLA ảnh hưởng" },
   { key: "escalationRate", label: "Chuyển cấp - tỷ lệ" },
+];
+
+const SLA_RISK_COLUMNS: readonly IReportExportColumn[] = [
+  { key: "ticketCode", label: "Mã phiếu" },
+  { key: "slaStatus", label: "Trạng thái SLA" },
+  { key: "severityCode", label: "Mức độ" },
+  { key: "projectCode", label: "Dự án" },
+  { key: "ticketType", label: "Loại phiếu" },
+  { key: "remainingMinutes", label: "Thời gian còn lại (phút)" },
+  { key: "resolutionDueAt", label: "Hạn xử lý" },
+  { key: "assigneeEmail", label: "Người xử lý" },
 ];
 
 const abortError = (): Error => {
@@ -228,6 +242,16 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
           signal,
           authorizedScope?.dataScope,
         ));
+      case "SlaRisk": {
+        if (!this.services.drilldown) throw new Error("REPORT_EXPORT_DATA_UNAVAILABLE");
+        const slaState = await this.services.drilldown.loadSlaRisk(
+          request.query,
+          options,
+          request.query.dateRange.toExclusive,
+          signal,
+        );
+        return this.slaRiskDataset(slaState);
+      }
     }
   }
 
@@ -308,6 +332,19 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
       escalationEventCount: numberOrNull(row.escalation.eventCount),
       escalationAffectedTicketSlaCount: numberOrNull(row.escalation.affectedTicketSlaCount),
       escalationRate: row.escalation.availability === "available" ? numberOrNull(row.escalation.rate) : null,
+    })), result.dataQuality);
+  }
+
+  private slaRiskDataset(result: IReportRowsResult<IReportSlaRiskRow>): IReportExportDataset {
+    return frozenDataset(SLA_RISK_COLUMNS, result.rows.map((row) => ({
+      ticketCode: stringOrNull(row.ticketCode),
+      slaStatus: row.slaStatus === "Breached" ? "Vi phạm SLA" : "Có nguy cơ vi phạm SLA",
+      severityCode: stringOrNull(row.severityCode),
+      projectCode: stringOrNull(row.projectCode),
+      ticketType: stringOrNull(row.ticketType) ?? "Chưa phân loại",
+      remainingMinutes: numberOrNull(row.remainingMinutes),
+      resolutionDueAt: stringOrNull(row.resolutionDueAt),
+      assigneeEmail: stringOrNull(row.assigneeEmail) ?? "Chưa phân công",
     })), result.dataQuality);
   }
 

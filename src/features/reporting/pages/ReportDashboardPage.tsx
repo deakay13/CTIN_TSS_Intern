@@ -237,7 +237,16 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
       {vm.state === "error" && (
         <MessageBar
           messageBarType={MessageBarType.error}
-          actions={<DefaultButton className={styles.retryAction} text="Thử lại" onClick={() => { void vm.retryInitialLoad(); }} />}
+          isMultiline={false}
+          className={styles.errorMessageBar}
+          actions={
+            <DefaultButton
+              className={styles.retryAction}
+              iconProps={{ iconName: "Refresh" }}
+              text="Thử lại"
+              onClick={() => { void vm.retryInitialLoad(); }}
+            />
+          }
         >
           Không thể tải báo cáo. {errorMessage(vm.error)}
         </MessageBar>

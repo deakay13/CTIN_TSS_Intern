@@ -31,14 +31,20 @@ implements IFormResponseRepository {
     if (typeof created.Id !== "number") {
       throw new Error("SharePoint không trả về định danh phản hồi vừa tạo.");
     }
-    const stored = await this.getItemById<SharePointItem>(
-      this.listTitle,
-      created.Id,
-      { select: FORM_RESPONSE_SELECT, expand: FORM_RESPONSE_EXPAND },
-    );
-    if (!stored) {
-      throw new Error("Không thể đọc lại phản hồi vừa tạo.");
+    let stored: SharePointItem | undefined;
+    try {
+      stored = await this.getItemById<SharePointItem>(
+        this.listTitle,
+        created.Id,
+        { select: FORM_RESPONSE_SELECT, expand: FORM_RESPONSE_EXPAND },
+      );
+    } catch (_error) {
+      // The server already acknowledged the add. Return the immutable input
+      // rather than creating a duplicate on a client retry.
+      return { ...response, id: String(created.Id) };
     }
+    if (!stored) return { ...response, id: String(created.Id) };
+    // Mapping a present row is a schema contract failure and must remain visible.
     return mapFormResponseItem(stored);
   }
 

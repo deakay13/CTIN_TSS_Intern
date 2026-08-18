@@ -108,6 +108,7 @@ const getReportTypeAction = (reportType: ReportType): ReportPermissionActionCode
   if (reportType === "Workload") return REPORT_PERMISSION_ACTION_CODES.workloadView;
   if (reportType === "Customer") return REPORT_PERMISSION_ACTION_CODES.customerProjectView;
   if (reportType === "SLA") return REPORT_PERMISSION_ACTION_CODES.slaTimelineView;
+  if (reportType === "SlaRisk") return REPORT_PERMISSION_ACTION_CODES.slaRiskView;
   return REPORT_PERMISSION_ACTION_CODES.kpiView;
 };
 
@@ -155,6 +156,7 @@ export function createReportServices(
     workload: phase2.workload,
     customerProject: phase2.customerProject,
     slaTimeline: phase2.slaTimeline,
+    drilldown: phase2.drilldown,
     getExportScope: resolveExportScope,
     buildOwnerEmail: runtimeAccess.snapshot.principalEmail,
   });

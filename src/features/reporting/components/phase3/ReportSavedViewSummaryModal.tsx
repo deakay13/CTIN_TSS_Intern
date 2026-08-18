@@ -1,7 +1,7 @@
 import { Icon, Stack, Text } from "@fluentui/react";
 import * as React from "react";
 
-import { Modal, ModalSecondaryButton } from "@core";
+import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core";
 
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import styles from "./ReportPhase3.module.scss";
@@ -9,6 +9,7 @@ import styles from "./ReportPhase3.module.scss";
 export interface IReportSavedViewSummaryModalProps {
   readonly view: IReportSavedView | null;
   readonly onClose: () => void;
+  readonly onApply?: (view: IReportSavedView) => void;
 }
 
 const formatFriendlyDateTime = (isoString?: string | null): string => {
@@ -72,7 +73,7 @@ const FilterItem: React.FC<IFilterItemProps> = ({ iconName, label, values }) => 
   );
 };
 
-export const ReportSavedViewSummaryModal: React.FC<IReportSavedViewSummaryModalProps> = ({ view, onClose }) => {
+export const ReportSavedViewSummaryModal: React.FC<IReportSavedViewSummaryModalProps> = ({ view, onClose, onApply }) => {
   if (!view) return null;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -86,11 +87,24 @@ export const ReportSavedViewSummaryModal: React.FC<IReportSavedViewSummaryModalP
   const periodText = formatPeriod(filterData?.dateRange?.fromInclusive, filterData?.dateRange?.toExclusive);
 
   const footer = (
-    <Stack horizontal horizontalAlign="end">
+    <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }}>
       <ModalSecondaryButton className={styles.secondaryModalButton} onClick={onClose}>
-        <Icon iconName="CheckMark" style={{ marginRight: 6 }} />
+        <Icon iconName="Cancel" style={{ marginRight: 6 }} />
         Đóng
       </ModalSecondaryButton>
+      {onApply && (
+        <ModalPrimaryButton
+          disabled={!filterData}
+          onClick={() => {
+            if (view) {
+              onApply(view);
+            }
+          }}
+        >
+          <Icon iconName="CheckMark" style={{ marginRight: 6 }} />
+          Áp dụng bộ lọc
+        </ModalPrimaryButton>
+      )}
     </Stack>
   );
 
@@ -98,7 +112,7 @@ export const ReportSavedViewSummaryModal: React.FC<IReportSavedViewSummaryModalP
     <Modal
       isOpen={!!view}
       onClose={onClose}
-      title={`Đã áp dụng bộ lọc: ${view.viewName}`}
+      title={`Chi tiết bộ lọc: ${view.viewName}`}
       headerIcon="Filter"
       size="medium"
       footer={footer}

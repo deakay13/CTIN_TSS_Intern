@@ -12,7 +12,7 @@ import ListRepository from "@core/repositories/ListRepository";
 import type { EffectiveDataScopeExpression } from "@features/supportAccess/domain/models";
 
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
-import type { ITicketActor, ITicketQueryInput, ITicketQueryPage, ITicketReadModel, ITicketQueueCountResult, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketActor, ITicketQueryInput, ITicketQueryPage, ITicketReadModel, ITicketQueueCountResult } from "../../contracts/ITicketContracts";
 import type { IAuthorizedTicketQueryGateway } from "../../contracts/ITicketDependencyGateways";
 import {
   TICKET_PERMISSION_ACTION_CODES,
@@ -21,6 +21,8 @@ import {
 import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
+import { buildTicketBusinessFilter, quoteODataLiteral } from "./TicketReadQueryFilterBuilder";
 
 const MAX_SCOPE_VALUES_PER_FILTER = 50;
 const MAX_PAGE_SIZE = 100;
@@ -97,14 +99,14 @@ implements IAuthorizedTicketQueryGateway {
     if (!forceRefresh) {
       const cached = this.countCache.get(key);
       if (cached && cached.expiresAt > Date.now()) {
-        console.info("[TKT_COUNT_PERFORMANCE]", JSON.stringify({ cacheHit: true, durationMs: 0 }));
+        ticketDiagnosticInfo("[TKT_COUNT_PERFORMANCE]", JSON.stringify({ cacheHit: true, durationMs: 0 }));
         return cached.value;
       }
     }
     const startedAt = Date.now();
     const authorizationFilter = await this.authorizationFilter(scope, actor.email);
     if (!authorizationFilter) return this.emptyCounts();
-    const businessFilter = this.businessFilter(input);
+    const businessFilter = buildTicketBusinessFilter(input);
     const filter = businessFilter ? `(${authorizationFilter}) and (${businessFilter})` : authorizationFilter;
     const rows: Array<Record<string, unknown>> = [];
     const visited = new Set<string>();
@@ -164,7 +166,7 @@ implements IAuthorizedTicketQueryGateway {
       breached: effectiveRows.filter((row) => riskByTicket.get(Number(row[TICKET_FIELDS.id])) === "Breached").length,
     };
     this.countCache.set(key, { expiresAt: Date.now() + COUNT_CACHE_TTL_MS, value: result });
-    console.info("[TKT_COUNT_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_COUNT_PERFORMANCE]", JSON.stringify({
       cacheHit: false,
       durationMs: Date.now() - startedAt,
       requestCount,
@@ -182,7 +184,7 @@ implements IAuthorizedTicketQueryGateway {
   ): Promise<ITicketQueryPage> {
     const authorizationFilter = await this.authorizationFilter(scope, actorEmail);
     if (!authorizationFilter) return { items: [], page, pageSize, hasNextPage: false };
-    const businessFilter = this.businessFilter(input);
+    const businessFilter = buildTicketBusinessFilter(input);
     const filter = businessFilter ? `(${authorizationFilter}) and (${businessFilter})` : authorizationFilter;
     const startedAt = Date.now();
     if (input.slaState === "Risk" || input.slaState === "AtRisk" || input.slaState === "Breached" || input.slaState === "OnTrack") {
@@ -204,7 +206,7 @@ implements IAuthorizedTicketQueryGateway {
 
     this.logDataQualityIssues("queue", mapped.failures);
     const hasNextPage = Boolean(result.nextLink);
-    console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "queue",
       cacheHit: false,
@@ -252,7 +254,7 @@ implements IAuthorizedTicketQueryGateway {
           : await this.getItems<Record<string, unknown>>(ENV_TSS_TICKET_SLA_LIST_TITLE, {
               select: ["Id", "TicketId/Id", "SlaStatus", "ResolutionDueAt"],
               expand: ["TicketId"],
-              filter: `SlaStatus eq ${this.quote(phases[cursor.phase])}`,
+              filter: `SlaStatus eq ${quoteODataLiteral(phases[cursor.phase])}`,
               orderBy: [{ field: "ResolutionDueAt", ascending: true }, { field: "Id", ascending: true }],
               top: Math.min(100, Math.max(20, pageSize * 2)),
             });
@@ -295,7 +297,7 @@ implements IAuthorizedTicketQueryGateway {
     }
 
     const hasNextPage = cursor.pendingTicketIds.length > 0 || Boolean(cursor.nextLink) || cursor.phase < phases.length;
-    console.info("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
+    ticketDiagnosticInfo("[TKT_QUERY_PERFORMANCE]", JSON.stringify({
       durationMs: Date.now() - startedAt,
       projection: "sla-risk-queue",
       cacheHit: false,
@@ -325,7 +327,7 @@ implements IAuthorizedTicketQueryGateway {
     input: ITicketQueryInput,
   ): Promise<readonly ITicketReadModel[]> {
     const byId = new Map<number, ITicketReadModel>();
-    const businessFilter = this.businessFilter({ ...input, slaState: undefined, continuationToken: undefined });
+    const businessFilter = buildTicketBusinessFilter({ ...input, slaState: undefined, continuationToken: undefined });
     for (let offset = 0; offset < ticketIds.length; offset += MAX_SCOPE_VALUES_PER_FILTER) {
       const batch = ticketIds.slice(offset, offset + MAX_SCOPE_VALUES_PER_FILTER);
       if (!batch.length) continue;
@@ -352,7 +354,7 @@ implements IAuthorizedTicketQueryGateway {
 
   private logDataQualityIssues(projection: string, failures: readonly ITicketMappingFailure[]): void {
     if (!failures.length) return;
-    console.warn("[TKT_DATA_QUALITY]", JSON.stringify({
+    ticketDiagnosticWarn("[TKT_DATA_QUALITY]", JSON.stringify({
       projection,
       invalidItemCount: failures.length,
       issues: failures.slice(0, 20),
@@ -464,8 +466,8 @@ implements IAuthorizedTicketQueryGateway {
       this.idClause(TICKET_FIELDS.projectLookupId, projectIds),
       this.idClause(TICKET_FIELDS.assignedTeamLookupId, teamIds),
       this.idClause(TICKET_FIELDS.id, participantTicketIds),
-      scope.dynamicScopes.includes("Own") ? `${"Author"}/EMail eq ${this.quote(actorEmail)}` : undefined,
-      scope.dynamicScopes.includes("Assigned") ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${this.quote(actorEmail)}` : undefined,
+      scope.dynamicScopes.includes("Own") ? `${"Author"}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
+      scope.dynamicScopes.includes("Assigned") ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
     ].filter((value): value is string => Boolean(value));
     return clauses.length ? (clauses.length === 1 ? clauses[0] : `(${clauses.join(" or ")})`) : undefined;
   }
@@ -480,8 +482,8 @@ implements IAuthorizedTicketQueryGateway {
     const result = await this.getItems<{ Id?: unknown }>(listTitle, {
       select: ["Id"],
       filter: normalized.length === 1
-        ? `${field} eq ${this.quote(normalized[0])}`
-        : `(${normalized.map((value) => `${field} eq ${this.quote(value)}`).join(" or ")})`,
+        ? `${field} eq ${quoteODataLiteral(normalized[0])}`
+        : `(${normalized.map((value) => `${field} eq ${quoteODataLiteral(value)}`).join(" or ")})`,
       top: MAX_SCOPE_VALUES_PER_FILTER,
     });
     if (result.nextLink) throw new Error("TKT_RBAC_SCOPE_FILTER_LIMIT");
@@ -495,35 +497,7 @@ implements IAuthorizedTicketQueryGateway {
     return unique.length === 1 ? `${field} eq ${unique[0]}` : `(${unique.map((id) => `${field} eq ${id}`).join(" or ")})`;
   }
 
-  private businessFilter(input: ITicketQueryInput): string | undefined {
-    const filters: string[] = [];
-    if (input.status) {
-      const statuses = Array.isArray(input.status) ? input.status : [input.status];
-      filters.push(`(${statuses.map((status: TktStatus) => `${TICKET_FIELDS.status} eq ${this.quote(status)}`).join(" or ")})`);
-    }
-    if (input.customerId !== undefined) filters.push(`${TICKET_FIELDS.customerLookupId} eq ${input.customerId}`);
-    if (input.projectId !== undefined) filters.push(`${TICKET_FIELDS.projectLookupId} eq ${input.projectId}`);
-    if (input.assignedTeamId !== undefined) filters.push(`${TICKET_FIELDS.assignedTeamLookupId} eq ${input.assignedTeamId}`);
-    if (input.assigneeId?.trim()) filters.push(`${TICKET_FIELDS.primaryAssignee}/EMail eq ${this.quote(input.assigneeId.trim())}`);
-    if (input.requesterEmail?.trim()) {
-      filters.push(`${TICKET_FIELDS.requesterEmail} eq ${this.quote(input.requesterEmail.trim())}`);
-    }
-    if (input.participantEmail?.trim()) {
-      const email = this.quote(input.participantEmail.trim());
-      filters.push(`(${TICKET_FIELDS.requesterEmail} eq ${email} or ${TICKET_FIELDS.primaryAssignee}/EMail eq ${email})`);
-    }
-    if (input.priority) filters.push(`${TICKET_FIELDS.priority} eq ${this.quote(input.priority)}`);
-    if (input.ticketType) filters.push(`${TICKET_FIELDS.ticketType} eq ${this.quote(input.ticketType)}`);
-    if (input.search?.trim()) {
-      const search = this.quote(input.search.trim());
-      filters.push(`(substringof(${search},${TICKET_FIELDS.ticketNumber}) or substringof(${search},${TICKET_FIELDS.subject}) or substringof(${search},${TICKET_FIELDS.requesterEmail}) or substringof(${search},${TICKET_FIELDS.customerCode}) or substringof(${search},${TICKET_FIELDS.projectCode}) or substringof(${search},${TICKET_FIELDS.deviceCode}) or substringof(${search},${TICKET_FIELDS.serialNumber}))`);
-    }
-    if (input.createdFrom) filters.push(`${TICKET_FIELDS.createdAt} ge datetime'${input.createdFrom.toISOString()}'`);
-    if (input.createdTo) filters.push(`${TICKET_FIELDS.createdAt} le datetime'${input.createdTo.toISOString()}'`);
-    return filters.length ? filters.join(" and ") : undefined;
-  }
-
-  private queueSelect(): readonly string[] {
+ private queueSelect(): readonly string[] {
     return [
       TICKET_FIELDS.id, TICKET_FIELDS.ticketNumber, TICKET_FIELDS.subject, TICKET_FIELDS.source,
       TICKET_FIELDS.status, TICKET_FIELDS.waitingReason, TICKET_FIELDS.approvalStatus,
@@ -559,8 +533,6 @@ implements IAuthorizedTicketQueryGateway {
   private queryKey(email: string, scope: EffectiveDataScopeExpression, input: ITicketQueryInput): string {
     return JSON.stringify({ email: email.trim().toLowerCase(), scope, input });
   }
-
-  private quote(value: string): string { return `'${value.replace(/'/g, "''")}'`; }
 
   private listTitle(): string {
     if (!ENV_TSS_TICKETS_LIST_TITLE) throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");

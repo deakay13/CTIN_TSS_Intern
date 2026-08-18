@@ -54,6 +54,40 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     await this.add({ ticketId, participantLogin, role: "Assignee" });
   }
 
+  /** Makes the active assignment participant set exactly match the command. */
+  public async synchronizeAssignment(input: {
+    ticketId: number;
+    primaryAssigneeLogin: string;
+    collaboratorLogins: readonly string[];
+  }): Promise<void> {
+    const primary = input.primaryAssigneeLogin.trim().toLowerCase();
+    const collaborators = Array.from(new Set(input.collaboratorLogins
+      .map((login) => login.trim().toLowerCase())
+      .filter((login) => login && login !== primary)));
+    const desired = new Set<string>([
+      `${primary}:Assignee`,
+      ...collaborators.map((login) => `${login}:Collaborator`),
+    ]);
+    const current = await this.getItems<{ Id?: number; Role?: string; IsActive?: boolean; ParticipantId?: { EMail?: string } }>(this.listTitle(), {
+      select: ["Id", "Role", "IsActive", "ParticipantId/EMail"],
+      expand: ["ParticipantId"],
+      filter: `TicketIdId eq ${input.ticketId}`,
+      top: 200,
+    });
+    await this.add({ ticketId: input.ticketId, participantLogin: primary, role: "Assignee" });
+    for (const collaborator of collaborators) {
+      await this.add({ ticketId: input.ticketId, participantLogin: collaborator, role: "Collaborator" });
+    }
+    await Promise.all(current.items
+      .filter((item) => item.IsActive && (item.Role === "Assignee" || item.Role === "Collaborator"))
+      .filter((item) => {
+        const email = item.ParticipantId?.EMail?.trim().toLowerCase();
+        return !email || !desired.has(`${email}:${item.Role}`);
+      })
+      .filter((item) => item.Id)
+      .map((item) => this.updateItem(this.listTitle(), item.Id as number, { IsActive: false })));
+  }
+
   public async getPrimary(ticketId: number): Promise<string | undefined> {
     const items = await this.getItems<{ ParticipantId?: { EMail?: string } }>(this.listTitle(), {
       select: ["ParticipantId/EMail"], expand: ["ParticipantId"],

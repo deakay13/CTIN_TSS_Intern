@@ -39,6 +39,14 @@ export class MockTicketCatalogGateway implements ITicketCatalogGateway {
     { code: "ServiceRequest", name: "Service Request", sortOrder: 2, isActive: true },
     { code: "Problem", name: "Problem", sortOrder: 3, isActive: true },
   ]; }
+  public async getSupportTeams() { return [{ value: "7", label: "Support Team 7" }]; }
+  public async getTeamMembers(teamId = 7) { return [
+    {
+      userId: "agent@example.com", userName: "Agent", userEmail: "agent@example.com",
+      activeTicketCount: 0, waitingTicketCount: 0, slaRiskCount: 0, totalOpenTickets: 0,
+      teamId, isActive: true,
+    },
+  ]; }
 }
 
 export class MockTicketParticipantGateway implements ITicketParticipantGateway {
@@ -261,7 +269,7 @@ export class MockTicketClosureFormGateway implements ITicketWorkflowFormGateway 
     };
   }
 
-  public async validate(ticketId: number, responseId: number): Promise<{ valid: boolean; responseId?: number }> {
+  public async validate(ticketId: number, responseId: number, _context: import("../../contracts/ITicketDependencyGateways").ITicketDynamicFormContext): Promise<{ valid: boolean; responseId?: number }> {
     if (ticketId > 0 && responseId > 0) this.submitted.set(ticketId, responseId);
     return { valid: ticketId > 0 && !!responseId && responseId > 0, responseId };
   }

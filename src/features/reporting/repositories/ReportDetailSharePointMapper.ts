@@ -10,6 +10,7 @@ import type {
 } from "../domain/models/ReportDetailModels";
 import type { ReportSlaStatus, ReportTicketStatus } from "../domain/models/ReportFacts";
 import type { ReportSourceValidationReason } from "../domain/models/ReportDataQuality";
+import { REPORT_DETAIL_ESCALATION_ACTION_TYPES } from "../config/reportDetailSharePointSchema";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 import ReportSourceRowValidationError, {
   isReportSourceRowValidationError,
@@ -118,7 +119,7 @@ export class ReportDetailSharePointMapper {
       this.choice(row.SourceModule, ["SLA"] as const, "TSS_NotificationLogs.SourceModule");
       this.choice(row.Status, ["Sent"] as const, "TSS_NotificationLogs.Status");
       const action = this.requiredText(row.ActionType, "TSS_NotificationLogs.ActionType");
-      if (!/^(?:L1|L2|L3)$/.test(action)) {
+      if (!(REPORT_DETAIL_ESCALATION_ACTION_TYPES as readonly string[]).includes(action)) {
         this.fail("TSS_NotificationLogs.ActionType", "UNSUPPORTED_CHOICE");
       }
       return {

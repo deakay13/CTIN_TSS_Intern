@@ -62,7 +62,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   catalogAdapter,
   routingAdapter,
   isSubmitting: externalIsSubmitting = false,
-  canOverrideScope = true,
+  canOverrideScope = false,
   onSubmit,
   onCancel,
 }) => {

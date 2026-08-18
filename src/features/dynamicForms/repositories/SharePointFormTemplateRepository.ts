@@ -12,7 +12,8 @@ import {
   FRM_LISTS,
   requireFrmListTitle,
 } from "./frmSharePointSchema";
-import { mapFormTemplateItem, parseMajorRevisionLabel } from "./mappers/formTemplateMapper";
+import { mapFormTemplateItem } from "./mappers/formTemplateMapper";
+import { FormTemplateRevisionHistoryMapper } from "./mappers/FormTemplateRevisionHistoryMapper";
 import { formTemplateFamilyFilter } from "./queries/frmQueries";
 import { serializeFormTemplate } from "./serializers/formTemplateSerializer";
 import FormFieldSharePointStore from "./FormFieldSharePointStore";
@@ -22,14 +23,6 @@ type SharePointItem = Record<string, unknown> & {
   Id?: number;
   "@odata.etag"?: string;
   __metadata?: { etag?: string };
-};
-
-type SharePointVersionItem = Record<string, unknown> & {
-  VersionLabel?: unknown;
-  VersionId?: unknown;
-  Created?: unknown;
-  IsCurrentVersion?: unknown;
-  CreatedBy?: unknown;
 };
 
 const HISTORY_SELECT = [
@@ -53,6 +46,7 @@ export default class SharePointFormTemplateRepository
   private readonly templateEtags: Record<string, string> = {};
   private readonly publicationVersionCache: Record<string, number> = {};
   private readonly fields: FormFieldSharePointStore;
+  private readonly historyMapper = new FormTemplateRevisionHistoryMapper();
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
@@ -91,15 +85,15 @@ export default class SharePointFormTemplateRepository
       throw new Error(`Không thể đọc lịch sử biểu mẫu. Mã lỗi ${response.status}.`);
     }
     const payload: unknown = await response.json();
-    const rows = this.extractVersionCollection(payload);
+    const rows = this.historyMapper.extractVersionCollection(payload);
     const chronological = [...rows].sort((left, right) =>
-      this.readRevisionNumber(left) - this.readRevisionNumber(right));
-    const baseTemplates = chronological.map((row) => this.mapRevisionTemplate(itemId, row));
+      this.historyMapper.readRevisionNumber(left) - this.historyMapper.readRevisionNumber(right));
+    const baseTemplates = chronological.map((row) => this.historyMapper.mapRevisionTemplate(itemId, row));
     const publishedVersions = derivePublicationVersions(
       baseTemplates.map((template) => template.status),
     );
     const revisions = chronological.map((row, index) =>
-      this.mapRevision(itemId, row, publishedVersions[index]));
+      this.historyMapper.mapRevision(itemId, row, publishedVersions[index]));
     const current = revisions.find((revision) => revision.isCurrentVersion);
     if (current) {
       this.publicationVersionCache[this.getPublicationCacheKey(
@@ -208,49 +202,6 @@ export default class SharePointFormTemplateRepository
     return this.mapCurrentItem(await this.requireTemplateItem(templateCode));
   }
 
-  private mapRevision(
-    itemId: number,
-    row: SharePointVersionItem,
-    publishedVersion: number,
-  ): IFormTemplateRevision {
-    const versionId = row.VersionId;
-    const revisionLabel = row.VersionLabel;
-    const created = row.Created;
-    if (typeof versionId !== "number" || typeof revisionLabel !== "string" ||
-      typeof created !== "string" || typeof row.IsCurrentVersion !== "boolean") {
-      throw new Error("Dữ liệu lịch sử biểu mẫu từ SharePoint không hợp lệ.");
-    }
-    const createdDate = new Date(created);
-    if (Number.isNaN(createdDate.getTime())) throw new Error("Thời gian lịch sử biểu mẫu không hợp lệ.");
-    return {
-      versionId,
-      revisionLabel,
-      created: createdDate.toISOString(),
-      createdBy: this.readCreatedBy(row.CreatedBy),
-      isCurrentVersion: row.IsCurrentVersion,
-      template: this.mapRevisionTemplate(itemId, row, publishedVersion),
-    };
-  }
-
-  private mapRevisionTemplate(
-    itemId: number,
-    row: SharePointVersionItem,
-    publishedVersion: number = 0,
-  ): IFormTemplateVersion {
-    return mapFormTemplateItem({
-      ...row,
-      [FORM_TEMPLATE_FIELDS.id]: itemId,
-      [FORM_TEMPLATE_FIELDS.revisionLabel]: row.VersionLabel,
-    }, publishedVersion);
-  }
-
-  private readRevisionNumber(row: SharePointVersionItem): number {
-    if (typeof row.VersionLabel !== "string") {
-      throw new Error("Dữ liệu lịch sử biểu mẫu từ SharePoint không hợp lệ.");
-    }
-    return parseMajorRevisionLabel(row.VersionLabel);
-  }
-
   private async mapCurrentItems(
     items: readonly SharePointItem[],
     signal?: AbortSignal,
@@ -287,24 +238,6 @@ export default class SharePointFormTemplateRepository
 
   private getPublicationCacheKey(itemId: number, revisionLabel: string): string {
     return `${itemId}:${revisionLabel}`;
-  }
-
-  private readCreatedBy(value: unknown): string | undefined {
-    if (!value || typeof value !== "object") return undefined;
-    const title = (value as { Title?: unknown }).Title;
-    return typeof title === "string" && title.trim() ? title.trim() : undefined;
-  }
-
-  private extractVersionCollection(payload: unknown): readonly SharePointVersionItem[] {
-    if (!payload || typeof payload !== "object") {
-      throw new Error("Dữ liệu lịch sử biểu mẫu từ SharePoint không hợp lệ.");
-    }
-    const root = payload as { value?: unknown; d?: { results?: unknown } };
-    const value = root.value !== undefined ? root.value : root.d?.results;
-    if (!Array.isArray(value) || value.some((row) => !row || typeof row !== "object")) {
-      throw new Error("Dữ liệu lịch sử biểu mẫu từ SharePoint không hợp lệ.");
-    }
-    return value as SharePointVersionItem[];
   }
 
   private getItemEtag(item: SharePointItem): string | undefined {

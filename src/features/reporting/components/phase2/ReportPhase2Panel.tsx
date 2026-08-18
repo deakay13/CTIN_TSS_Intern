@@ -117,10 +117,12 @@ interface IReportDrilldownAndSlaRiskRegionProps {
   readonly onOpenTicket: (ticketId: number) => void;
   readonly drilldownState?: IReportDrilldownState;
   readonly slaRiskState?: IReportSlaRiskState;
+  readonly isExporting?: boolean;
+  readonly onRequestExport?: (reportType: ReportType, query: IReportQuery) => void;
 }
 
 const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandle, IReportDrilldownAndSlaRiskRegionProps>(({
-  query, options, services, capabilities, layoutMode, onOpenTicket, drilldownState, slaRiskState,
+  query, options, services, capabilities, layoutMode, onOpenTicket, drilldownState, slaRiskState, isExporting, onRequestExport,
 }, ref) => {
   const canDrilldown = capabilities.can("report.drill_down");
   const canSlaRisk = capabilities.can("report.sla_risk.view");
@@ -186,11 +188,13 @@ const ReportDrilldownAndSlaRiskRegion = React.forwardRef<IReportPhase2PanelHandl
     {canSlaRisk && (
       <section className={styles.region} data-report-region="sla-risk" aria-labelledby="report-sla-risk-title">
         <ReportSectionHeader
+          isExporting={isExporting}
+          onExport={capabilities.can("report.export") ? () => { onRequestExport?.("SlaRisk", query); } : undefined}
           title="Nguy cơ vi phạm SLA"
           titleId="report-sla-risk-title"
           subtitle="Danh sách các phiếu sắp tới hạn hoặc đã quá hạn SLA."
         />
-        <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} onExportSlaRisk={() => { void vm.exportSlaRisk(); }} />
+        <ReportSlaRiskWidget layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRetry={() => { void vm.retrySlaRisk(); }} state={activeSlaRiskState} />
       </section>
     )}
   </>;
@@ -340,7 +344,7 @@ export const ReportPhase2Panel = React.forwardRef<IReportPhase2PanelHandle, IRep
       data-report-region="phase2"
     >
       {(reportCapabilities.can("report.drill_down") || reportCapabilities.can("report.sla_risk.view")) && (
-        <ReportDrilldownAndSlaRiskRegion ref={drilldownRef} capabilities={reportCapabilities} drilldownState={drilldownState} layoutMode={layoutMode} onOpenTicket={onOpenTicket} options={options} query={query} services={services} slaRiskState={slaRiskState} />
+        <ReportDrilldownAndSlaRiskRegion ref={drilldownRef} capabilities={reportCapabilities} drilldownState={drilldownState} isExporting={isExporting} layoutMode={layoutMode} onOpenTicket={onOpenTicket} onRequestExport={onRequestExport} options={options} query={query} services={services} slaRiskState={slaRiskState} />
       )}
       {reportCapabilities.can("report.workload.view") && <ReportWorkloadRegion capabilities={reportCapabilities} isExporting={isExporting} layoutMode={layoutMode} onOpenEngineer={openWorkloadEngineer} onRequestExport={onRequestExport} options={options} query={query} services={services} />}
       {reportCapabilities.can("report.customer_project.view") && <ReportCustomerProjectRegion capabilities={reportCapabilities} isExporting={isExporting} layoutMode={layoutMode} onOpen={openCustomerProject} onRequestExport={onRequestExport} options={options} query={query} services={services} />}

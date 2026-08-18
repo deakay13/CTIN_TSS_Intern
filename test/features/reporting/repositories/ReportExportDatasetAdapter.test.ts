@@ -1,6 +1,7 @@
 import type { IReportMetrics } from "../../../../src/features/reporting/domain/models/ReportMetrics";
 import type {
   IReportCustomerProjectMetrics,
+  IReportSlaRiskRow,
   IReportSlaTimelineMetrics,
   IReportWorkloadRow,
 } from "../../../../src/features/reporting/domain/models/ReportDetailModels";
@@ -10,6 +11,7 @@ import ReportExportDatasetAdapter, {
   type IReportExportDatasetAdapterServices,
 } from "../../../../src/features/reporting/repositories/ReportExportDatasetAdapter";
 import type { IReportAuthorizedRebuildScope } from "../../../../src/features/reporting/services/ReportRebuildService";
+import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 import { options, query } from "../helpers/reportPhase2Fixtures";
 
 const metrics: IReportMetrics = {
@@ -38,6 +40,7 @@ const record: IReportSummaryRecord = {
       generatedAt: "2026-08-01T03:00:00.000Z",
       sourceCounts: { tickets: 20, relatedRows: 30 },
       metrics,
+      dataQuality: completeDataQuality(20),
     },
   },
 };
@@ -95,6 +98,35 @@ const timelineRows: readonly IReportSlaTimelineMetrics[] = [{
   escalation: { eventCount: 0, affectedTicketSlaCount: 0, rate: null, availability: "unavailable" },
 }];
 
+const slaRiskRows: readonly IReportSlaRiskRow[] = [
+  {
+    ticketId: 1,
+    ticketCode: "TK-001",
+    slaStatus: "Breached" as const,
+    severityCode: "High",
+    customerCode: "CUS-1",
+    projectCode: "PRJ-1",
+    ticketType: "Incident",
+    remainingMinutes: -30,
+    resolutionDueAt: "2026-08-01T10:00:00Z",
+    assigneeEmail: "engineer@ctin.vn",
+    status: "In Progress" as const,
+  },
+  {
+    ticketId: 2,
+    ticketCode: "TK-002",
+    slaStatus: "At Risk" as const,
+    severityCode: "Critical",
+    customerCode: "CUS-2",
+    projectCode: "PRJ-2",
+    ticketType: undefined,
+    remainingMinutes: 15,
+    resolutionDueAt: "2026-08-01T12:00:00Z",
+    assigneeEmail: undefined,
+    status: "New" as const,
+  },
+];
+
 type MockServices = {
   [TKey in keyof IReportExportDatasetAdapterServices]: jest.Mocked<
   IReportExportDatasetAdapterServices[TKey]
@@ -103,23 +135,60 @@ type MockServices = {
 
 const createServices = (): MockServices => ({
   dashboard: {
-    load: jest.fn().mockResolvedValue({ state: "ready", metrics, record }),
+    load: jest.fn().mockResolvedValue({ state: "ready", metrics, dataQuality: completeDataQuality(20), record }),
   },
   filterOptions: {
     load: jest.fn().mockResolvedValue(options),
   },
   workload: {
-    load: jest.fn().mockResolvedValue(workloadRows),
+    load: jest.fn().mockResolvedValue({ rows: workloadRows, dataQuality: completeDataQuality(2) }),
   },
   customerProject: {
-    load: jest.fn().mockResolvedValue(customerRows),
+    load: jest.fn().mockResolvedValue({ rows: customerRows, dataQuality: completeDataQuality(2) }),
   },
   slaTimeline: {
-    load: jest.fn().mockResolvedValue(timelineRows),
+    load: jest.fn().mockResolvedValue({ rows: timelineRows, dataQuality: completeDataQuality(2) }),
+  },
+  drilldown: {
+    loadSlaRisk: jest.fn().mockResolvedValue({ rows: slaRiskRows, dataQuality: completeDataQuality(2) }),
   },
 });
 
 describe("ReportExportDatasetAdapter", () => {
+  it("prepares and exports SlaRisk dataset with Vietnamese labels and fallback values", async () => {
+    const services = createServices();
+    const adapter = new ReportExportDatasetAdapter(services);
+
+    await expect(adapter.count({ reportType: "SlaRisk", query })).resolves.toBe(2);
+    const dataset = await adapter.load({ reportType: "SlaRisk", query });
+
+    expect(services.drilldown.loadSlaRisk).toHaveBeenCalledTimes(1);
+    expect(dataset.columns.map((c: IReportExportColumn) => c.key)).toEqual([
+      "ticketCode", "slaStatus", "severityCode", "projectCode", "ticketType", "remainingMinutes", "resolutionDueAt", "assigneeEmail",
+    ]);
+    expect(dataset.rows).toEqual([
+      {
+        ticketCode: "TK-001",
+        slaStatus: "Vi phạm SLA",
+        severityCode: "High",
+        projectCode: "PRJ-1",
+        ticketType: "Incident",
+        remainingMinutes: -30,
+        resolutionDueAt: "2026-08-01T10:00:00Z",
+        assigneeEmail: "engineer@ctin.vn",
+      },
+      {
+        ticketCode: "TK-002",
+        slaStatus: "Có nguy cơ vi phạm SLA",
+        severityCode: "Critical",
+        projectCode: "PRJ-2",
+        ticketType: "Chưa phân loại",
+        remainingMinutes: 15,
+        resolutionDueAt: "2026-08-01T12:00:00Z",
+        assigneeEmail: "Chưa phân công",
+      },
+    ]);
+  });
   it("reuses and consumes the exact prepared Workload dataset", async () => {
     const services = createServices();
     const adapter = new ReportExportDatasetAdapter(services);
@@ -180,6 +249,7 @@ describe("ReportExportDatasetAdapter", () => {
     services.dashboard.load.mockResolvedValueOnce({
       state: "ready",
       metrics: incompleteMetrics,
+      dataQuality: completeDataQuality(10),
       record: { ...record, envelope: { ...record.envelope, result: { ...record.envelope.result!, metrics: incompleteMetrics } } },
     });
     const adapter = new ReportExportDatasetAdapter(services);
@@ -341,12 +411,12 @@ describe("ReportExportDatasetAdapter", () => {
   it("does not let an older failed count delete a newer prepared dataset", async () => {
     const services = createServices();
     let rejectOlder!: (reason: Error) => void;
-    const olderRows = new Promise<readonly IReportWorkloadRow[]>((_resolve, reject) => {
+    const olderRows = new Promise<import("../../../../src/features/reporting/domain/models/ReportDataQuality").IReportRowsResult<IReportWorkloadRow>>((_resolve, reject) => {
       rejectOlder = reject;
     });
     services.workload.load
       .mockImplementationOnce(() => olderRows)
-      .mockResolvedValueOnce(workloadRows);
+      .mockResolvedValueOnce({ rows: workloadRows, dataQuality: completeDataQuality(2) });
     const adapter = new ReportExportDatasetAdapter(services);
 
     const olderCount = adapter.count({ reportType: "Workload", query });

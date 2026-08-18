@@ -878,3 +878,153 @@
 .exportDropdown {
   margin-top: -4px; /* Optical alignment with the left EmptyState box */
 }
+
+/* ==========================================================================
+   Saved View Criteria Summary & Inline Editor
+   ========================================================================== */
+
+.criteriaSummaryBox {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  transition: all 150ms ease;
+
+  &:hover {
+    border-color: #cbd5e1;
+  }
+}
+
+.summaryCalendarIcon {
+  color: #1e40af;
+  font-size: 15px;
+}
+
+.summaryPeriodLabel {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.summaryPeriodValue {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.customizeCriteriaButton {
+  color: #1e40af !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  height: 32px !important;
+  padding: 4px 8px !important;
+
+  &:hover {
+    color: #1d4ed8 !important;
+    background-color: #eff6ff !important;
+    border-radius: 6px;
+  }
+}
+
+.criteriaChipsContainer {
+  margin-top: 6px;
+}
+
+.noCriteriaText {
+  color: #64748b;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.criteriaChipItem {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  color: #1e40af;
+  display: inline-block;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 3px 8px;
+  word-break: break-word;
+
+  strong {
+    color: #1e3a8a;
+    font-weight: 600;
+  }
+}
+
+.criteriaEditorContainer {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.criteriaSectionCard {
+  background-color: #f8fafc;
+  border: 1px solid #edf2f7;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.criteriaSectionTitle {
+  color: #1e293b !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  margin-bottom: 8px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.presetButtonsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.presetBtn {
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 4px !important;
+  color: #475569 !important;
+  font-size: 12px !important;
+  height: 28px !important;
+  min-width: 0 !important;
+  padding: 0 10px !important;
+
+  &:hover {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+  }
+}
+
+.presetBtnActive {
+  background-color: #1e40af !important;
+  border-color: #1e40af !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+
+  :global(.ms-Button-label) {
+    color: #ffffff !important;
+  }
+}
+
+.criteriaDropdownsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.criteriaDropdownItem {
+  min-width: 0;
+}
+

@@ -15,16 +15,22 @@ import {
   ENV_TSS_TICKETS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
-import { resolveSharePointLookupInternalName } from "@features/supportSla/repositories/SharePointLookupFieldResolver";
 
 import type { ITicketReadModel, ITicketSlaSnapshot } from "../../contracts/ITicketContracts";
 import type { ITicketSlaGateway } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketProjectSlaCoverage } from "../TicketUiAdapters";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
+import {
+  addBusinessMinutes,
+  assertWorkingPeriodsDoNotOverlap,
+  businessMinutesBetween,
+  type IWorkingCalendar,
+  type IWorkingPeriod,
+  toWorkingPeriod,
+} from "./TicketBusinessCalendarCalculator";
+import { resolveTicketLookupInternalName } from "./TicketLookupFieldResolver";
 
 interface ILookup { Id?: number; }
-interface IWorkingPeriod { readonly weekday: number; readonly startMinuteOfDay: number; readonly endMinuteOfDay: number; }
-interface IWorkingCalendar { readonly timeZone: string; readonly holidays: ReadonlySet<string>; readonly specialWorkdays: ReadonlySet<string>; readonly periods: readonly IWorkingPeriod[]; readonly defaultPeriods: readonly IWorkingPeriod[]; }
-interface ILocalParts { readonly year: number; readonly month: number; readonly day: number; readonly hour: number; readonly minute: number; readonly minuteOfDay: number; readonly weekday: number; }
 interface ISlaMappingRow { Id: number; ProjectId?: ILookup; ProjectIdId?: unknown; SeverityId?: ILookup; SeverityIdId?: unknown; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; EffectiveFrom?: unknown; EffectiveTo?: unknown; Created?: unknown; Priority?: unknown; }
 interface ISlaDefinitionRow { Id: number; SeverityId?: ILookup; SeverityIdId?: unknown; SlaCode?: unknown; OData__UIVersionString?: unknown; Status?: unknown; ResponseMinutes?: unknown; OnsiteMinutes?: unknown; WorkaroundMinutes?: unknown; ResolutionMinutes?: unknown; CalendarId?: ILookup; CalendarIdId?: unknown; }
 interface IProjectSlaRow { Id: number; SlaDefinitionId?: ILookup; SlaDefinitionIdId?: unknown; }
@@ -249,10 +255,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const calendar = await this.getCalendar(this.requiredLookupId(existing.definition.CalendarId, existing.definition.CalendarIdId, "SLADefinition.CalendarId"));
     const createdAt = await this.getTicketCreatedAt(ticketId);
     if (milestone === "FirstResponse" && existing.row.ResponseMinutesActual == null) {
-      patch.ResponseMinutesActual = this.businessMinutesBetween(createdAt, occurredAt, calendar);
+      patch.ResponseMinutesActual = businessMinutesBetween(createdAt, occurredAt, calendar);
     }
     if ((milestone === "Resolved" || milestone === "Closed") && existing.row.ResolutionMinutesActual == null) {
-      patch.ResolutionMinutesActual = this.businessMinutesBetween(createdAt, occurredAt, calendar);
+      patch.ResolutionMinutesActual = businessMinutesBetween(createdAt, occurredAt, calendar);
     }
     let terminalState: "Met" | "Breached" | undefined;
     if (milestone === "Resolved" || milestone === "Closed") {
@@ -337,7 +343,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
           this.definitionRevisionLabel(resolved.definition),
         ),
         state: "OnTrack",
-        responseDueAt: this.addBusinessMinutes(input.createdAt, this.requiredNumber(resolved.definition.ResponseMinutes, "SLADefinition.ResponseMinutes"), calendar),
+        responseDueAt: addBusinessMinutes(input.createdAt, this.requiredNumber(resolved.definition.ResponseMinutes, "SLADefinition.ResponseMinutes"), calendar),
         onsiteDueAt: this.optionalBusinessMinutes(input.createdAt, resolved.definition.OnsiteMinutes, calendar),
         workaroundDueAt: this.optionalBusinessMinutes(input.createdAt, resolved.definition.WorkaroundMinutes, calendar),
         resolutionDueAt: this.optionalBusinessMinutes(input.createdAt, resolved.definition.ResolutionMinutes, calendar),
@@ -513,9 +519,9 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     ]);
     if (!calendar || typeof calendar.TimeZoneId !== "string" || !calendar.TimeZoneId.trim()) throw new Error(`Business Calendar #${calendarId} is not configured with TimeZoneId.`);
     if (calendar.Status !== "Published") throw new Error(`Business Calendar #${calendarId} is not Published.`);
-    const periods = periodRows.map((row) => this.mapWorkingPeriod(row, calendarId));
+    const periods = periodRows.map((row) => toWorkingPeriod(row.Weekday, row.StartMinuteOfDay, row.EndMinuteOfDay, calendarId));
     if (!periods.length) throw new Error(`Business Calendar #${calendarId} has no working periods.`);
-    this.validateWorkingPeriods(periods, calendarId);
+    assertWorkingPeriodsDoNotOverlap(periods, calendarId);
     const holidays = new Set<string>();
     const specialWorkdays = new Set<string>();
     days.forEach((day) => {
@@ -588,11 +594,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       row.PolicyRevisionLabel.trim()) {
       return row.PolicyRevisionLabel.trim();
     }
-    console.warn(
-      `[TKT_SLA_LEGACY_REVISION] Ticket SLA #${row.Id} has no ` +
-      "PolicyRevisionLabel; using the current definition VersionLabel until backfill.",
+    ticketDiagnosticWarn(
+      `[TKT_SLA_LEGACY_REVISION] Ticket SLA #${row.Id} has no PolicyRevisionLabel; historical revision is unknown.`,
     );
-    return this.definitionRevisionLabel(definition);
+    return "Legacy/Unknown";
   }
 
   private compatibilityVersion(revisionLabel: string): number | undefined {
@@ -607,7 +612,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
 
   private periodCalendarLookupField(): Promise<string> {
     if (!this.periodCalendarLookupFieldPromise) {
-      this.periodCalendarLookupFieldPromise = resolveSharePointLookupInternalName({
+      this.periodCalendarLookupFieldPromise = resolveTicketLookupInternalName({
         context: this.context,
         siteUrl: ENV_TSS_TARGET_SITE_URL,
         sourceListTitle: ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE,
@@ -624,11 +629,11 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (value === "On Track") return "OnTrack";
     if (value === "At Risk") return "AtRisk";
     if (value === "Warning") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Warning is mapped to AtRisk.");
       return "AtRisk";
     }
     if (value === "Paused") {
-      console.warn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
+      ticketDiagnosticWarn("[TKT_SLA_LEGACY_STATUS_MAPPED] Paused is mapped to OnTrack.");
       return "OnTrack";
     }
     if (value === "Not Configured") return "NotConfigured";
@@ -694,163 +699,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
 
   private optionalBusinessMinutes(start: Date, minutes: unknown, calendar: IWorkingCalendar): Date | undefined {
     if (minutes === undefined || minutes === null || minutes === "") return undefined;
-    return this.addBusinessMinutes(start, this.requiredNumber(minutes, "SLA milestone minutes"), calendar);
+    return addBusinessMinutes(start, this.requiredNumber(minutes, "SLA milestone minutes"), calendar);
   }
 
-  private addBusinessMinutes(start: Date, minutes: number, calendar: IWorkingCalendar): Date {
-    if (minutes < 0) throw new Error("SLA minutes cannot be negative.");
-    let cursor = new Date(start.getTime());
-    let remaining = minutes;
-    for (let guard = 0; remaining > 0 && guard < 10000; guard += 1) {
-      const local = this.localParts(cursor, calendar.timeZone);
-      const dateKey = this.dateKey(local);
-      const periods = this.periodsForDate(local, dateKey, calendar);
-      const period = periods.find((candidate) => local.minuteOfDay < candidate.endMinuteOfDay);
-      if (!period) {
-        cursor = this.moveWallMinutes(cursor, calendar.timeZone, 1440 - local.minuteOfDay);
-        continue;
-      }
-      if (local.minuteOfDay < period.startMinuteOfDay) {
-        cursor = this.localToUtc({
-          ...local,
-          hour: Math.floor(period.startMinuteOfDay / 60),
-          minute: period.startMinuteOfDay % 60,
-          minuteOfDay: period.startMinuteOfDay,
-        }, calendar.timeZone);
-        continue;
-      }
-      const available = period.endMinuteOfDay - local.minuteOfDay;
-      const consumed = Math.min(remaining, available);
-      cursor = this.moveWallMinutes(cursor, calendar.timeZone, consumed);
-      remaining -= consumed;
-    }
-    if (remaining > 0) throw new Error("Unable to calculate SLA deadline from the configured business calendar.");
-    return cursor;
-  }
-
-  private businessMinutesBetween(start: Date, end: Date, calendar: IWorkingCalendar): number {
-    if (end.getTime() <= start.getTime()) return 0;
-    let cursor = new Date(start.getTime());
-    let total = 0;
-    for (let guard = 0; cursor.getTime() < end.getTime() && guard < 10000; guard += 1) {
-      const local = this.localParts(cursor, calendar.timeZone);
-      const dateKey = this.dateKey(local);
-      const periods = this.periodsForDate(local, dateKey, calendar);
-      const period = periods.find((candidate) => local.minuteOfDay < candidate.endMinuteOfDay);
-      if (!period) {
-        cursor = this.moveWallMinutes(cursor, calendar.timeZone, 1440 - local.minuteOfDay);
-        continue;
-      }
-      if (local.minuteOfDay < period.startMinuteOfDay) {
-        cursor = this.localToUtc({
-          ...local,
-          hour: Math.floor(period.startMinuteOfDay / 60),
-          minute: period.startMinuteOfDay % 60,
-          minuteOfDay: period.startMinuteOfDay,
-        }, calendar.timeZone);
-        continue;
-      }
-      const available = Math.min(period.endMinuteOfDay - local.minuteOfDay, Math.max(1, Math.ceil((end.getTime() - cursor.getTime()) / 60000)));
-      total += available;
-      cursor = this.moveWallMinutes(cursor, calendar.timeZone, available);
-    }
-    return total;
-  }
-
-  private periodsForDate(
-    local: ILocalParts,
-    dateKey: string,
-    calendar: IWorkingCalendar,
-  ): readonly IWorkingPeriod[] {
-    if (calendar.holidays.has(dateKey)) return [];
-    const configured = calendar.periods.filter((period) => period.weekday === local.weekday);
-    if (calendar.specialWorkdays.has(dateKey)) return configured.length ? configured : calendar.defaultPeriods;
-    return configured;
-  }
-
-  private mapWorkingPeriod(row: ICalendarPeriodRow, calendarId: number): IWorkingPeriod {
-    const weekday = this.weekdayIndex(row.Weekday);
-    const startMinuteOfDay = this.requiredInteger(row.StartMinuteOfDay, `Business Calendar #${calendarId}.StartMinuteOfDay`);
-    const endMinuteOfDay = this.requiredInteger(row.EndMinuteOfDay, `Business Calendar #${calendarId}.EndMinuteOfDay`);
-    if (startMinuteOfDay < 0 || endMinuteOfDay > 1440 || startMinuteOfDay >= endMinuteOfDay) {
-      throw new Error(`Business Calendar #${calendarId} has an invalid working period.`);
-    }
-    return { weekday, startMinuteOfDay, endMinuteOfDay };
-  }
-
-  private validateWorkingPeriods(periods: readonly IWorkingPeriod[], calendarId: number): void {
-    const byWeekday = new Map<number, IWorkingPeriod[]>();
-    periods.forEach((period) => {
-      const list = byWeekday.get(period.weekday) || [];
-      list.push(period);
-      byWeekday.set(period.weekday, list);
-    });
-    byWeekday.forEach((list) => {
-      list.sort((left, right) => left.startMinuteOfDay - right.startMinuteOfDay);
-      list.forEach((period, index) => {
-        const previous = list[index - 1];
-        if (previous && previous.endMinuteOfDay > period.startMinuteOfDay) {
-          throw new Error(`Business Calendar #${calendarId} has overlapping working periods.`);
-        }
-      });
-    });
-  }
-
-  private weekdayIndex(value: unknown): number {
-    const index: Readonly<Record<string, number>> = {
-      Sunday: 0,
-      Monday: 1,
-      Tuesday: 2,
-      Wednesday: 3,
-      Thursday: 4,
-      Friday: 5,
-      Saturday: 6,
-    };
-    if (typeof value !== "string" || index[value] === undefined) {
-      throw new Error(`Business Calendar has invalid Weekday '${String(value)}'.`);
-    }
-    return index[value];
-  }
-
-  private requiredInteger(value: unknown, field: string): number {
-    const number = typeof value === "number" ? value : Number(value);
-    if (!Number.isInteger(number)) throw new Error(`SLA configuration is missing ${field}.`);
-    return number;
-  }
-
-  private localParts(date: Date, timeZone: string): ILocalParts {
-    const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(date);
-    const value = (type: string): number => Number(parts.find((part) => part.type === type)?.value);
-    const year = value("year");
-    const month = value("month");
-    const day = value("day");
-    const hour = value("hour") % 24;
-    const minute = value("minute");
-    return { year, month, day, hour, minute, minuteOfDay: hour * 60 + minute, weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay() };
-  }
-
-  private localToUtc(local: ILocalParts, timeZone: string): Date {
-    let candidate = new Date(Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute));
-    const target = Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute);
-    for (let index = 0; index < 3; index += 1) {
-      const actual = this.localParts(candidate, timeZone);
-      const actualAsUtc = Date.UTC(actual.year, actual.month - 1, actual.day, actual.hour, actual.minute);
-      candidate = new Date(candidate.getTime() + target - actualAsUtc);
-    }
-    return candidate;
-  }
-
-  private moveWallMinutes(date: Date, timeZone: string, minutes: number): Date {
-    const local = this.localParts(date, timeZone);
-    const wall = new Date(Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute + minutes));
-    return this.localToUtc({ ...this.localParts(wall, "UTC"), minuteOfDay: wall.getUTCHours() * 60 + wall.getUTCMinutes(), weekday: wall.getUTCDay() }, timeZone);
-  }
-
-  private dateKey(local: ILocalParts): string {
-    return `${local.year}-${String(local.month).padStart(2, "0")}-${String(local.day).padStart(2, "0")}`;
-  }
-
-  private eventMilestone(value: unknown): string | undefined {
+ private eventMilestone(value: unknown): string | undefined {
     if (typeof value !== "string" || !value.trim()) return undefined;
     const normalized = this.decodeHtmlEntities(
       /<[a-z][\s\S]*>/i.test(value) ? this.stripHtml(value) : value,

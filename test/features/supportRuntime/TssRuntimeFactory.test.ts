@@ -5,7 +5,12 @@ import {
 
 describe("createTssRuntimeFactory", () => {
   it("returns the mock runtime factory for the mock data source", () => {
-    expect(createTssRuntimeFactory("mock").dataSource).toBe("mock");
+    expect(createTssRuntimeFactory("mock", { hostname: "localhost" }).dataSource).toBe("mock");
+  });
+
+  it("rejects the mock runtime outside local development", () => {
+    expect(() => createTssRuntimeFactory("mock", { hostname: "ctinhn.sharepoint.com" }))
+      .toThrow("chỉ được phép");
   });
 
   it("returns the composed SharePoint runtime factory for the SharePoint data source", () => {

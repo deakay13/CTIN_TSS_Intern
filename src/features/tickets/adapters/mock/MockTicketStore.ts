@@ -4,7 +4,7 @@ import type {
   TicketActivityPersistenceState,
 } from "../../contracts/ITicketContracts";
 import type { ITicketActivityRecord } from "../../contracts/ITicketDependencyGateways";
-import type { ITicketCommandStore } from "../../services/TicketCommandService";
+import type { ITicketCommandStore } from "../../contracts/ITicketCommandStore";
 
 export default class MockTicketStore implements ITicketCommandStore {
   private nextId = 1;
@@ -72,5 +72,19 @@ export default class MockTicketStore implements ITicketCommandStore {
     if (!this.participants.some((item) => item.ticketId === ticketId && item.role === "Assignee" && item.login === participantLogin && item.isActive)) {
       this.participants.push({ ticketId, login: participantLogin, role: "Assignee", isActive: true });
     }
+  }
+
+  public async synchronizeAssignmentParticipants(ticketId: number, primaryAssigneeLogin: string, collaboratorLogins: readonly string[]): Promise<void> {
+    const primary = primaryAssigneeLogin.trim().toLowerCase();
+    const collaborators = new Set(collaboratorLogins.map((login) => login.trim().toLowerCase()).filter((login) => login && login !== primary));
+    this.participants
+      .filter((item) => item.ticketId === ticketId && (item.role === "Assignee" || item.role === "Collaborator"))
+      .forEach((item) => { item.isActive = item.role === "Assignee" ? item.login.toLowerCase() === primary : collaborators.has(item.login.toLowerCase()); });
+    await this.assignPrimaryAssignee(ticketId, primaryAssigneeLogin);
+    collaborators.forEach((login) => {
+      if (!this.participants.some((item) => item.ticketId === ticketId && item.role === "Collaborator" && item.login.toLowerCase() === login && item.isActive)) {
+        this.participants.push({ ticketId, login, role: "Collaborator", isActive: true });
+      }
+    });
   }
 }

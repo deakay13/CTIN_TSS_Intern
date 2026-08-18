@@ -118,6 +118,8 @@ describe("FormTemplateCatalog", () => {
 
     const actionMenu = renderer.root.findAll((node) =>
       Array.isArray(node.props.menuProps?.items))[0];
+    expect(actionMenu.props.iconProps.iconName).toBe("MoreVertical");
+    expect(actionMenu.props.className).toBe("overflowActionButton");
     const previewItem = actionMenu.props.menuProps.items.find(
       (menuItem: { key: string }) => menuItem.key === "preview",
     );

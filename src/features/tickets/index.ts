@@ -1,7 +1,6 @@
 export {
   canTransitionTicketStatus,
   getAllowedTicketTransitions,
-  default as TicketWorkflowService,
 } from "./services/TicketWorkflowService";
 export { default as SlaClockService } from "./services/SlaClockService";
 export { default as BusinessHoursSlaCalendar } from "./services/BusinessHoursSlaCalendar";
@@ -15,13 +14,6 @@ export { default as TicketEventRepository } from "./repositories/TicketEventRepo
 export { default as TicketRepository } from "./repositories/TicketRepository";
 export { TicketCreatePage } from "./pages/createPage/TicketCreatePage";
 export { TicketCreateRoutePage } from "./pages/createPage/TicketCreateRoutePage";
-export type {
-  IAssignTicketCommand,
-  IChangeTicketStatusCommand,
-  ICloseTicketCommand,
-  IResolveTicketCommand,
-  ITriageTicketCommand,
-} from "./services/TicketWorkflowService";
 export type { ITicket } from "./models/ITicket";
 export type { ITicketEvent } from "./models/ITicketEvent";
 export type { ITicketEventRepository, ITicketRepository } from "./models/ITicketRepository";

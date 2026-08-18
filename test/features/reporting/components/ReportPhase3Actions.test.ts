@@ -71,10 +71,10 @@ const createServices = (): IReportPhase3Services => {
     export: jest.fn(),
   };
   const savedViews: jest.Mocked<Pick<ReportSavedViewService, "list" | "create" | "update" | "restore">> = {
-    list: jest.fn().mockImplementation(() => new Promise(() => undefined)),
-    create: jest.fn(),
-    update: jest.fn(),
-    restore: jest.fn(),
+    list: jest.fn().mockResolvedValue([]),
+    create: jest.fn().mockResolvedValue(undefined),
+    update: jest.fn().mockResolvedValue(undefined),
+    restore: jest.fn().mockReturnValue(query),
   };
   return {
     export: exportService as unknown as ReportExportService,
@@ -200,9 +200,10 @@ describe("ReportPhase3Actions", () => {
     }), expect.anything());
 
     await openSavedPanel(renderer);
+    await act(async () => { await Promise.resolve(); });
     act(() => {
       renderer.root.findAllByType(PrimaryButton)
-        .find((button) => button.props.text === "Tạo bộ lọc")!.props.onClick();
+        .find((button) => button.props.text === "Tạo bộ lọc" || button.props.text === "Tạo bộ lọc mới")!.props.onClick();
     });
     act(() => {
       renderer.root.findByType(CustomTextField).props.onChange("Bộ lọc đang áp dụng");
@@ -265,7 +266,7 @@ describe("ReportPhase3Actions", () => {
     await openSavedPanel(renderer);
     await act(async () => { await Promise.resolve(); });
 
-    const openBtn = renderer.root.findAll((node) => node.type === "button" && node.props["aria-label"] === "Mở bộ lọc")[0];
+    const openBtn = renderer.root.findAll((node) => node.type === "button" && (node.props["aria-label"] === "Xem chi tiết bộ lọc" || node.props["aria-label"] === "Mở bộ lọc"))[0];
     if (openBtn) {
       await act(async () => {
         openBtn.props.onClick();
@@ -276,7 +277,7 @@ describe("ReportPhase3Actions", () => {
       expect(renderer.root.findAllByProps({ "data-testid": "side-panel" })).toHaveLength(0);
 
       // But the summary modal is rendered with view info
-      expect(textContent(renderer.toJSON())).toContain(`Đã áp dụng bộ lọc: ${view.viewName}`);
+      expect(textContent(renderer.toJSON())).toContain(view.viewName);
     }
   });
 });

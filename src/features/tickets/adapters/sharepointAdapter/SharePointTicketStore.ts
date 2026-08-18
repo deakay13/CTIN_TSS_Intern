@@ -4,14 +4,16 @@ import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, ENV_TSS_
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ListRepository from "@core/repositories/ListRepository";
 
-import type { ITicketQueryInput, ITicketReadModel, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketQueryInput, ITicketReadModel } from "../../contracts/ITicketContracts";
 import type { ITicketActivityWriteResult, TicketActivityPersistenceState } from "../../contracts/ITicketContracts";
 import type { ITicketActivityRecord } from "../../contracts/ITicketDependencyGateways";
-import type { ITicketCommandStore } from "../../services/TicketCommandService";
+import type { ITicketCommandStore } from "../../contracts/ITicketCommandStore";
 import { mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketActivityQuery } from "./SharePointTicketActivityQuery";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
+import { buildTicketListFilter } from "./TicketListFilterBuilder";
 
 export default class SharePointTicketStore extends ListRepository implements ITicketCommandStore {
   private readonly participants: SharePointTicketParticipantRepository;
@@ -99,11 +101,15 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return this.participants.add({ ticketId, participantLogin, role });
   }
 
+  public synchronizeAssignmentParticipants(ticketId: number, primaryAssigneeLogin: string, collaboratorLogins: readonly string[]): Promise<void> {
+    return this.participants.synchronizeAssignment({ ticketId, primaryAssigneeLogin, collaboratorLogins });
+  }
+
   public async list(input?: ITicketQueryInput): Promise<readonly ITicketReadModel[]> {
     const items = await this.getAllItems<TicketListItem>(this.listTitle(), {
       select: TICKET_SELECT_FIELDS.slice(),
       expand: TICKET_EXPAND_FIELDS.slice(),
-      filter: this.buildListFilter(input),
+      filter: buildTicketListFilter(input),
       top: 200,
       orderBy: [{ field: "Id", ascending: false }],
     });
@@ -116,39 +122,12 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     const result = await this.getItems<TicketListItem>(this.listTitle(), {
       select: TICKET_SELECT_FIELDS.slice(),
       expand: TICKET_EXPAND_FIELDS.slice(),
-      filter: this.buildListFilter(input),
+      filter: buildTicketListFilter(input),
       top: pageSize,
       orderBy: [{ field: "Id", ascending: false }],
       params: page > 1 ? { "$skip": String((page - 1) * pageSize) } : undefined,
     });
     return { items: mapSharePointTickets(result.items), page, pageSize, hasNextPage: Boolean(result.nextLink) };
-  }
-
-  private buildListFilter(input?: ITicketQueryInput): string | undefined {
-    if (!input) return undefined;
-    const filters: string[] = [];
-    const quote = (value: string): string => `'${value.replace(/'/g, "''")}'`;
-    if (input.status) {
-      const statuses = Array.isArray(input.status) ? input.status : [input.status];
-      if (statuses.length) filters.push(`(${statuses.map((status: TktStatus) => `Status eq ${quote(status)}`).join(" or ")})`);
-    }
-    if (input.customerId !== undefined) filters.push(`CustomerIdId eq ${input.customerId}`);
-    if (input.projectId !== undefined) filters.push(`ProjectIdId eq ${input.projectId}`);
-    if (input.assignedTeamId !== undefined) filters.push(`AssignedTeamIdId eq ${input.assignedTeamId}`);
-    if (input.assigneeId) filters.push(`PrimaryAssignee/EMail eq ${quote(input.assigneeId.trim())}`);
-    if (input.requesterEmail) {
-      const requester = quote(input.requesterEmail.trim());
-      filters.push(`(RequesterEmail eq ${requester} or PrimaryAssignee/EMail eq ${requester})`);
-    }
-    if (input.priority) filters.push(`Priority eq ${quote(input.priority)}`);
-    if (input.ticketType) filters.push(`TicketType eq ${quote(input.ticketType)}`);
-    if (input.search?.trim()) {
-      const search = quote(input.search.trim());
-      filters.push(`(substringof(${search},TicketCode) or substringof(${search},Subject) or substringof(${search},RequesterEmail) or substringof(${search},CustomerCode) or substringof(${search},ProjectCode) or substringof(${search},DeviceCode) or substringof(${search},SerialNumber))`);
-    }
-    if (input.createdFrom) filters.push(`Created ge datetime'${input.createdFrom.toISOString()}'`);
-    if (input.createdTo) filters.push(`Created le datetime'${input.createdTo.toISOString()}'`);
-    return filters.length ? filters.join(" and ") : undefined;
   }
 
   public async appendActivity(activity: { ticketId: number; type: string; actorId: string; occurredAt: Date; content?: string; durationMinutes?: number; previousValueJson?: string; newValueJson?: string; linksJson?: string; idempotencyKey?: string; persistenceState?: TicketActivityPersistenceState }): Promise<ITicketActivityWriteResult> {
@@ -278,7 +257,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       if (!id) return undefined;
       return this.getById(id);
     } catch (error) {
-      console.error("[TKT] Ticket create reconciliation failed.", { ticketCode, error });
+      ticketDiagnosticWarn("[TKT_CREATE_RECONCILIATION_FAILED]", { ticketCode, error });
       return undefined;
     }
   }

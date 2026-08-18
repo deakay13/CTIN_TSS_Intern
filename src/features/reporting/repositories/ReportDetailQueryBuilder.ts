@@ -1,6 +1,7 @@
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
 import {
   REPORT_DETAIL_ACTIVITY_FIELDS,
+  REPORT_DETAIL_ESCALATION_ACTION_TYPES,
   REPORT_DETAIL_NOTIFICATION_FIELDS,
   REPORT_DETAIL_SLA_DEFINITION_FIELDS,
   REPORT_DETAIL_SLA_EVENT_FIELDS,
@@ -95,7 +96,7 @@ export class ReportDetailQueryBuilder {
     return [
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sourceModule} eq 'SLA'`,
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.status} eq 'Sent'`,
-      this.textGroup(REPORT_DETAIL_NOTIFICATION_FIELDS.actionType, ["L1", "L2", "L3"]),
+      this.textGroup(REPORT_DETAIL_NOTIFICATION_FIELDS.actionType, [...REPORT_DETAIL_ESCALATION_ACTION_TYPES]),
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} ge '${fromInclusiveUtc}'`,
       `${REPORT_DETAIL_NOTIFICATION_FIELDS.sentAt} lt '${toExclusiveUtc}'`,
       tickets,
