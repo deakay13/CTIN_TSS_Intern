@@ -97,14 +97,14 @@ export const SlaCalendarsSection: React.FC<{
   const columns = React.useMemo<Column<IBusinessCalendar>[]>(() => [
     {
       id: "code",
-      title: "Mã lịch SLA",
+      title: "Mã lịch chính sách",
       width: "160px",
       sortAccessor: (calendar) => calendar.code,
       render: (calendar) => <strong>{calendar.code || "Chưa cấu hình"}</strong>,
     },
     {
       id: "name",
-      title: "Tên lịch SLA",
+      title: "Tên lịch chính sách",
       width: "220px",
       render: (calendar) => calendar.name || "Chưa cấu hình",
     },
@@ -116,7 +116,7 @@ export const SlaCalendarsSection: React.FC<{
     },
     {
       id: "periods",
-      title: "Khung giờ tính SLA",
+      title: "Khung giờ hoạt động",
       width: "260px",
       wrapText: true,
       render: (calendar) => renderLines(
@@ -181,18 +181,18 @@ export const SlaCalendarsSection: React.FC<{
   return (
     <>
       <SlaMetricStrip metrics={[
-        { label: "T\u1ed5ng l\u1ecbch t\u00ednh SLA", value: vm.calendars.length },
+        { label: "Tổng lịch chính sách", value: vm.calendars.length },
         {
-          label: "\u0110\u00e3 ph\u00e1t h\u00e0nh",
+          label: "Đã phát hành",
           value: vm.calendars.filter((item) => calendarStatus(item) === "Published").length,
           tone: "success",
         },
         {
-          label: "B\u1ea3n nh\u00e1p",
+          label: "Bản nháp",
           value: vm.calendars.filter((item) => calendarStatus(item) === "Draft").length,
         },
         {
-          label: "Ng\u00e0y ngh\u1ec9 c\u1ea5u h\u00ecnh",
+          label: "Ngày nghỉ cấu hình",
           value: vm.calendars.reduce(
             (total, item) => total + item.holidays.length,
             0,
@@ -201,7 +201,7 @@ export const SlaCalendarsSection: React.FC<{
       ]} />
       <div className={styles.sectionToolbar}>
         <div className={styles.catalogFilters}>
-          <select aria-label="Lọc trạng thái lịch tính SLA" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
+          <select aria-label="Lọc trạng thái lịch chính sách" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
             <option value="all">Tất cả trạng thái</option>
             <option value="Published">Đã phát hành</option>
             <option value="Draft">Bản nháp</option>
@@ -209,11 +209,11 @@ export const SlaCalendarsSection: React.FC<{
           </select>
         </div>
         <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch tính SLA" placeholder="Tìm kiếm lịch tính SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch chính sách" placeholder="Tìm kiếm lịch chính sách..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {vm.canManageCalendar && (
             <ActionButton
               iconName="Add"
-              label="Thêm lịch tính SLA"
+              label="Thêm lịch chính sách"
               onClick={() => {
                 setSeed(undefined);
                 setFormOpen(true);
@@ -226,8 +226,8 @@ export const SlaCalendarsSection: React.FC<{
 
       <DataTable
         columns={columns}
-        emptyDescription="Tạo lịch tính SLA trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
-        emptyTitle="Chưa có lịch tính SLA"
+        emptyDescription="Tạo lịch chính sách trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
+        emptyTitle="Chưa có lịch chính sách"
         items={[...filteredCalendars]}
       />
 
@@ -236,9 +236,9 @@ export const SlaCalendarsSection: React.FC<{
         onSave={async (calendar) => {
           const saved = await vm.saveCalendar(calendar);
           if (saved) toast.success(calendar.id > 0
-            ? "Cập nhật lịch tính SLA thành công."
-            : "Tạo lịch tính SLA thành công.");
-          else toast.error(vm.error || "Không thể lưu lịch tính SLA. Kiểm tra mã lịch, múi giờ và khung giờ tính SLA.");
+            ? "Cập nhật lịch chính sách thành công."
+            : "Tạo lịch chính sách thành công.");
+          else toast.error(vm.error || "Không thể lưu lịch chính sách. Kiểm tra mã lịch, múi giờ và khung giờ hoạt động.");
           return saved;
         }}
         open={formOpen}

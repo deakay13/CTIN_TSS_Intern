@@ -6,9 +6,9 @@ import { ENV_TSS_SLA_DEFINITIONS_LIST_TITLE } from "@config/EnvConfig";
 const SLA_FIELD_LABELS: Readonly<Record<string, string>> = {
   SlaCode: "Mã SLA",
   SeverityId: "Mức độ",
-  CalendarId: "Lịch tính SLA",
+  CalendarId: "Lịch chính sách",
   ResponseMinutes: "Thời gian phản hồi",
-  OnsiteHours: "Thời gian onsite (giờ)",
+  OnsiteHours: "Thời gian xử lý trực tiếp (giờ)",
   WorkaroundHours: "Thời gian xử lý tạm thời (giờ)",
   ResolutionDays: "Thời gian xử lý triệt để (ngày)",
   EffectiveFrom: "Bắt đầu hiệu lực",

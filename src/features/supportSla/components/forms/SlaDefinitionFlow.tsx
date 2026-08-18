@@ -213,7 +213,7 @@ export const SlaDefinitionFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Mục tiêu thời gian</h3>
-            <p>Nhập đúng đơn vị nghiệp vụ: phản hồi theo phút, onsite và xử lý tạm thời theo giờ, xử lý triệt để theo ngày.</p>
+            <p>Nhập đúng đơn vị nghiệp vụ: phản hồi theo phút, xử lý trực tiếp và xử lý tạm thời theo giờ, xử lý triệt để theo ngày.</p>
           </div>
           <div className={styles.formGrid}>
             <CustomTextField
@@ -231,7 +231,7 @@ export const SlaDefinitionFlow: React.FC<{
               onChange={(value) => updateDraft({ resolutionMinutes: daysToMinutes(value ? Number(value) : undefined) })}
             />
             <CustomTextField
-              label="Onsite (giờ)"
+              label="Xử lý trực tiếp (giờ)"
               type="number"
               value={String(minutesToHours(draft.onsiteMinutes) || "")}
               onChange={(value) => updateDraft({ onsiteMinutes: hoursToMinutes(value ? Number(value) : undefined) })}
@@ -248,11 +248,11 @@ export const SlaDefinitionFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Lịch áp dụng</h3>
-            <p>Chọn lịch tính SLA đã phát hành và có khung giờ tính SLA.</p>
+            <p>Chọn lịch chính sách đã phát hành và có khung giờ hoạt động.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
-              label="Lịch tính SLA"
+              label="Lịch chính sách"
               options={calendarOptions}
               required
               searchable

@@ -23,7 +23,7 @@ export default class SlaPolicyAdministrationService {
     if (!input.code.trim()) throw new Error("Vui lòng nhập mã SLA.");
     validateSlaEffectivePeriod(input.effectiveFrom, input.effectiveTo);
     TARGET_FIELDS.forEach((field) => { const value = input[field]; if (field === "responseMinutes" || value !== undefined) this.ensurePositive(value as number, field); });
-    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo lịch tính SLA cần một lịch tính SLA đang hoạt động.");
+    if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo lịch chính sách cần một lịch chính sách đang hoạt động.");
   }
 
   public async execute(

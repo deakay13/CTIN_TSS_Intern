@@ -157,7 +157,7 @@ export const BusinessCalendarFlow: React.FC<{
       return;
     }
     if (dayEntries(calendar).some((day) => day.date === dayDate)) {
-    setDayError("Ngày này đã tồn tại trong lịch tính SLA.");
+      setDayError("Ngày này đã tồn tại trong lịch chính sách.");
       return;
     }
     const entry = { date: dayDate, name: dayName.trim() };
@@ -185,7 +185,7 @@ export const BusinessCalendarFlow: React.FC<{
     <SlaFlowShell
       canContinue={canSubmit}
       currentStep={0}
-      description="Thiết lập mã, múi giờ, khung giờ tính SLA và ngày nghỉ dùng để cộng/trừ thời gian SLA."
+      description="Thiết lập mã, múi giờ, khung giờ hoạt động và ngày nghỉ dùng để cộng/trừ thời gian SLA."
       flowId="SLA-CALENDAR"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
@@ -195,25 +195,25 @@ export const BusinessCalendarFlow: React.FC<{
       open={open}
       singlePage
       steps={[]}
-      submitLabel={seed ? "Cập nhật" : "Tạo lịch tính SLA"}
-      title={seed ? "Chỉnh sửa lịch tính SLA" : "Tạo lịch tính SLA"}
+      submitLabel={seed ? "Cập nhật" : "Tạo lịch chính sách"}
+      title={seed ? "Chỉnh sửa lịch chính sách" : "Tạo lịch chính sách"}
     >
       <div className={styles.formSections}>
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Thông tin chung</h3>
-            <p>Mã và tên là thông tin định danh riêng của lịch tính SLA.</p>
+            <p>Mã và tên là thông tin định danh riêng của lịch chính sách.</p>
           </div>
           <div className={styles.formGrid}>
             <CustomTextField
               disabled={!!seed && !!calendar.code}
-              label="Mã lịch SLA"
+              label="Mã lịch chính sách"
               required
               value={calendar.code}
               onChange={(value) => updateCalendar({ code: value.trimStart().toUpperCase() })}
             />
             <CustomTextField
-              label="Tên lịch SLA"
+              label="Tên lịch chính sách"
               required
               value={calendar.name}
               onChange={(value) => updateCalendar({ name: value })}
@@ -240,7 +240,7 @@ export const BusinessCalendarFlow: React.FC<{
 
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
-            <h3>Khung giờ tính SLA</h3>
+            <h3>Khung giờ hoạt động</h3>
             <p>Thêm một hoặc nhiều khung giờ cho từng ngày trong tuần.</p>
           </div>
           <div className={styles.formGrid}>
@@ -287,7 +287,7 @@ export const BusinessCalendarFlow: React.FC<{
                 <DeleteButton
                   confirmDialog={{
                     title: "Xóa khung giờ?",
-                    message: "Xóa khung giờ này khỏi lịch tính SLA hiện tại?",
+                    message: "Xóa khung giờ này khỏi lịch chính sách hiện tại?",
                   }}
                   label="Xóa"
                   variant="ghost"
@@ -301,7 +301,7 @@ export const BusinessCalendarFlow: React.FC<{
           </ul>
           {!periods.length && (
             <div className={styles.infoBox} role="alert">
-              Lịch tính SLA phải có ít nhất một khung giờ trước khi phát hành.
+              Lịch chính sách phải có ít nhất một khung giờ trước khi phát hành.
             </div>
           )}
         </section>
@@ -359,7 +359,7 @@ export const BusinessCalendarFlow: React.FC<{
                 <DeleteButton
                   confirmDialog={{
                     title: "Xóa ngày?",
-                    message: `Xóa ${day.name} khỏi lịch tính SLA hiện tại?`,
+                    message: `Xóa ${day.name} khỏi lịch chính sách hiện tại?`,
                   }}
                   label="Xóa"
                   variant="ghost"
