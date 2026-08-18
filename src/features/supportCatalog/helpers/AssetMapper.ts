@@ -22,66 +22,21 @@ export class AssetMapper {
     const custObj = item.CustomerId || item.Customer;
     const customerName = typeof custObj === "object" && custObj ? custObj.Title || custObj.CustomerName : undefined;
 
-    const vendorObj = item.VendorId || item.VendorID || item.Vendor || item.Vendor_x0020_ID || item.Hang || item.HangSanXuat || item.Manufacturer;
+    const vendorObj = item.VendorId || item.Vendor;
     let vendorName = "";
+    let vendorId: number | undefined = undefined;
+
     if (typeof vendorObj === "object" && vendorObj && vendorObj !== null) {
-      vendorName = vendorObj.VendorName || vendorObj.VendorID || vendorObj.VendorCode || vendorObj.Title || (typeof vendorObj.Id === "number" ? `Hãng #${vendorObj.Id}` : "");
-    } else if (typeof item.VendorName === "string" && item.VendorName.trim()) {
-      vendorName = item.VendorName.trim();
-    } else if (typeof item.Vendor_x0020_Name === "string" && item.Vendor_x0020_Name.trim()) {
-      vendorName = item.Vendor_x0020_Name.trim();
-    } else if (typeof item.Vendor === "string" && item.Vendor.trim()) {
-      vendorName = item.Vendor.trim();
-    } else if (typeof item.Hang === "string" && item.Hang.trim()) {
-      vendorName = item.Hang.trim();
-    } else if (typeof item.HangSanXuat === "string" && item.HangSanXuat.trim()) {
-      vendorName = item.HangSanXuat.trim();
+      vendorName = vendorObj.VendorName || vendorObj.VendorID || vendorObj.Title || "";
+      vendorId = vendorObj.Id;
     } else {
-      const vId =
-        typeof item.VendorIdId === "number"
-          ? item.VendorIdId
-          : typeof item.VendorIDId === "number"
-          ? item.VendorIDId
-          : typeof item.VendorId === "number"
-          ? item.VendorId
-          : typeof item.Vendor_x0020_IDId === "number"
-          ? item.Vendor_x0020_IDId
-          : typeof item.HangId === "number"
-          ? item.HangId
-          : typeof item.HangSanXuatId === "number"
-          ? item.HangSanXuatId
-          : typeof item.ManufacturerId === "number"
-          ? item.ManufacturerId
-          : undefined;
-      vendorName = vId ? `Hãng #${vId}` : "";
+      vendorId = typeof item.VendorIdId === "number" ? item.VendorIdId : undefined;
     }
-    const vendorId =
-      typeof item.VendorIdId === "number"
-        ? item.VendorIdId
-        : typeof item.VendorIDId === "number"
-        ? item.VendorIDId
-        : typeof item.VendorId === "number"
-        ? item.VendorId
-        : typeof item.VendorId === "object" && item.VendorId
-        ? item.VendorId.Id
-        : typeof item.Vendor_x0020_IDId === "number"
-        ? item.Vendor_x0020_IDId
-        : typeof item.HangId === "number"
-        ? item.HangId
-        : typeof item.HangSanXuatId === "number"
-        ? item.HangSanXuatId
-        : typeof item.ManufacturerId === "number"
-        ? item.ManufacturerId
-        : typeof vendorObj === "object" && vendorObj
-        ? vendorObj.Id
-        : undefined;
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
       assetCode: typeof item.DeviceCode === "string" ? item.DeviceCode : "",
       assetName: typeof item.DeviceName === "string" ? item.DeviceName : item.DeviceCode || "Thiết bị",
-      assetType: typeof item.DeviceType === "string" ? item.DeviceType : "Switch",
-      techGroup: typeof item.TechnologyGroup === "string" ? item.TechnologyGroup : undefined,
       supportProjectId,
       projectName,
       projectCode,

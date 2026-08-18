@@ -10,45 +10,50 @@ const PROJECT_TABLE_SELECT = [
   "Title",
   "ProjectCode",
   "ProjectName",
-  "Region",
   "ServiceStartDate",
   "ServiceEndDate",
+  "SupStartDate",
+  "SupEndDate",
+  "CustomerWarning",
+  "VendorWarning",
   "CustomerId/Id",
   "CustomerId/CustomerName",
   "CustomerId/CustomerCode",
-  "SlaDefinitionId/Id",
-  "SlaDefinitionId/Title",
-  "SlaDefinitionId/SlaCode",
-  "SupportTeamId/Id",
-  "SupportTeamId/TeamName",
-  "SupportTeamId/TeamCode",
-  "Status",
+  "DeviceId/Id",
+  "DeviceId/Title",
+  "DeviceId/AssetCode",
+  "DeviceId/DeviceName",
+  "DeviceId/PartNumber",
+  "DeviceId/SerialNumberNormalized",
+  "DeviceId/SerialNumber",
+  "POId/Id",
+  "POId/Title",
+  "POId/POCode",
+  "VendorId/VendorID",
 ];
 
 const DIAGNOSTIC_FIELDS = [
   "code",
   "projectName",
   "customerName",
-  "owningRegion",
   "customerServiceStartAt",
   "customerServiceEndAt",
-  "slaPolicy",
-  "supportTeam",
-  "status",
-  "isActive",
+  "vendorServiceStartAt",
+  "vendorServiceEndAt",
+  "customerWarning",
+  "vendorWarning",
 ] as const;
 
 const PAYLOAD_FIELD_BY_PROJECT_FIELD: Record<string, string> = {
   code: "ProjectCode",
   projectName: "ProjectName",
   customerName: "CustomerIdId",
-  owningRegion: "Region",
   customerServiceStartAt: "ServiceStartDate",
   customerServiceEndAt: "ServiceEndDate",
-  slaPolicy: "SlaDefinitionIdId",
-  supportTeam: "SupportTeamIdId",
-  status: "Status",
-  isActive: "Status",
+  vendorServiceStartAt: "SupStartDate",
+  vendorServiceEndAt: "SupEndDate",
+  customerWarning: "CustomerWarning",
+  vendorWarning: "VendorWarning",
 };
 
 export class SupportProjectCommandRepository {
@@ -90,7 +95,7 @@ export class SupportProjectCommandRepository {
         id,
         {
           select: PROJECT_TABLE_SELECT,
-          expand: ["CustomerId", "SlaDefinitionId", "SupportTeamId"],
+          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
         },
       );
       const readBackMapped = readBackRaw
@@ -104,7 +109,7 @@ export class SupportProjectCommandRepository {
           .filter((field) => this.hasDiagnosticDifference(readBackMapped?.[field], tableRow[field]))
           .map((field) => ({
             field,
-            formValue: this.toDiagnosticValue(draft[field]),
+            formValue: this.toDiagnosticValue(draft[field as keyof ISupportProjectDraft]),
             payloadValue: this.toDiagnosticValue(payload[PAYLOAD_FIELD_BY_PROJECT_FIELD[field]]),
             readBackValue: this.toDiagnosticValue(readBackMapped?.[field]),
             tableValue: this.toDiagnosticValue(tableRow[field]),
@@ -130,15 +135,17 @@ export class SupportProjectCommandRepository {
     }
   }
 
-  public async create(draft: ISupportProjectDraft): Promise<ISupportProject> {
+  private async preparePayload(draft: ISupportProjectDraft): Promise<Record<string, any>> {
     const payload: Record<string, any> = {
       Title: draft.code || draft.projectName,
       ProjectCode: draft.code,
       ProjectName: draft.projectName || draft.code,
-      Region: SupportProjectMapper.formatRegionForSharePoint(draft.owningRegion),
-      ServiceStartDate: draft.customerServiceStartAt.toISOString(),
-      ServiceEndDate: draft.customerServiceEndAt.toISOString(),
-      Status: (draft as any).status || (draft.isActive !== false ? "Active" : "Inactive"),
+      ServiceStartDate: draft.customerServiceStartAt?.toISOString(),
+      ServiceEndDate: draft.customerServiceEndAt?.toISOString(),
+      SupStartDate: draft.vendorServiceStartAt?.toISOString(),
+      SupEndDate: draft.vendorServiceEndAt?.toISOString(),
+      CustomerWarning: draft.customerWarning || "",
+      VendorWarning: draft.vendorWarning || "",
     };
 
     const customerId = await SupportProjectLookupHelper.resolveCustomerId(this.repo, draft.customerName);
@@ -148,65 +155,40 @@ export class SupportProjectCommandRepository {
       throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
     }
 
-    if (draft.slaPolicy) {
-      const slaId = await SupportProjectLookupHelper.resolveSlaId(this.repo, draft.slaPolicy);
-      if (slaId) {
-        payload.SlaDefinitionIdId = slaId;
-      } else {
-        throw new Error(`Gói SLA "${draft.slaPolicy}" chưa có trên danh sách TSS_SLADefinitions của SharePoint.`);
+    let deviceId = draft.deviceId;
+    if (!deviceId && (draft.deviceSerialNumber || draft.deviceName)) {
+      deviceId = await SupportProjectLookupHelper.resolveDeviceId(this.repo, draft.deviceSerialNumber || draft.deviceName || "");
+    }
+    if (deviceId) {
+      payload.DeviceIdId = deviceId;
+    }
+    
+    if (draft.poId) {
+      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(draft.poId));
+      if (resolvedPoId) {
+        payload.POIdId = resolvedPoId;
       }
     }
 
-    if (draft.supportTeam) {
-      const teamId = await SupportProjectLookupHelper.resolveTeamId(this.repo, draft.supportTeam);
-      if (teamId) {
-        payload.SupportTeamIdId = teamId;
-      } else {
-        throw new Error(`Đội hỗ trợ "${draft.supportTeam}" chưa có trên danh sách TSS_SupportTeams của SharePoint.`);
+    if (draft.vendorId) {
+      const resolvedVendorId = await SupportProjectLookupHelper.resolveVendorId(this.repo, String(draft.vendorId));
+      if (resolvedVendorId) {
+        payload.VendorIdId = resolvedVendorId;
       }
     }
 
+    return payload;
+  }
+
+  public async create(draft: ISupportProjectDraft): Promise<ISupportProject> {
+    const payload = await this.preparePayload(draft);
     const created = await this.repo.addItem<any>(this.getConfiguredListTitle(), payload);
     const fullProject = await this.repo.getItemById(this.getConfiguredListTitle(), created.Id);
     return fullProject ? SupportProjectMapper.mapProject(fullProject) : SupportProjectMapper.mapProject(created);
   }
 
   public async update(id: number, draft: ISupportProjectDraft): Promise<ISupportProject> {
-    const payload: Record<string, any> = {
-      Title: draft.code || draft.projectName,
-      ProjectCode: draft.code,
-      ProjectName: draft.projectName || draft.code,
-      Region: SupportProjectMapper.formatRegionForSharePoint(draft.owningRegion),
-      ServiceStartDate: draft.customerServiceStartAt.toISOString(),
-      ServiceEndDate: draft.customerServiceEndAt.toISOString(),
-      Status: (draft as any).status || (draft.isActive !== false ? "Active" : "Inactive"),
-    };
-
-    const customerId = await SupportProjectLookupHelper.resolveCustomerId(this.repo, draft.customerName);
-    if (customerId) {
-      payload.CustomerIdId = customerId;
-    } else if (draft.customerName) {
-      throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
-    }
-
-    if (draft.slaPolicy) {
-      const slaId = await SupportProjectLookupHelper.resolveSlaId(this.repo, draft.slaPolicy);
-      if (slaId) {
-        payload.SlaDefinitionIdId = slaId;
-      } else {
-        throw new Error(`Gói SLA "${draft.slaPolicy}" chưa có trên danh sách TSS_SLADefinitions của SharePoint.`);
-      }
-    }
-
-    if (draft.supportTeam) {
-      const teamId = await SupportProjectLookupHelper.resolveTeamId(this.repo, draft.supportTeam);
-      if (teamId) {
-        payload.SupportTeamIdId = teamId;
-      } else {
-        throw new Error(`Đội hỗ trợ "${draft.supportTeam}" chưa có trên danh sách TSS_SupportTeams của SharePoint.`);
-      }
-    }
-
+    const payload = await this.preparePayload(draft);
     await this.repo.updateItem(this.getConfiguredListTitle(), id, payload);
     const readBackRaw = await this.repo.getItemById(this.getConfiguredListTitle(), id);
     const fullProjectionRaw = await this.logUpdateDiagnostics(id, draft, payload, readBackRaw);

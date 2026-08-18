@@ -108,8 +108,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
   const [projectsError, setProjectsError] = React.useState<string>();
   const [categories, setCategories] = React.useState<readonly ISupportCategory[]>([]);
-  const [dynamicDeviceTypes, setDynamicDeviceTypes] = React.useState<readonly string[]>(["Switch", "Router", "Firewall", "Server"]);
-  const [dynamicTechGroups, setDynamicTechGroups] = React.useState<readonly string[]>(["Mạng & Viễn thông", "Bảo mật & ANTT", "Hạ tầng Cloud"]);
+
   const [dynamicStatuses, setDynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
 
@@ -130,8 +129,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
     catalog.listCategories().then(c => { if (isMounted) setCategories(c || []); }).catch(() => {});
     if (catalog.getVendorOptions) catalog.getVendorOptions().then((o) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
-    if (typeof (catalog as any).getDeviceTypeChoices === "function") (catalog as any).getDeviceTypeChoices().then((o: any) => { if (isMounted && o?.length) setDynamicDeviceTypes(o); }).catch(() => {});
-    if (typeof (catalog as any).getDeviceTechGroupChoices === "function") (catalog as any).getDeviceTechGroupChoices().then((o: any) => { if (isMounted && o?.length) setDynamicTechGroups(o); }).catch(() => {});
+
     return () => { isMounted = false; };
   }, [catalog, loadProjects]);
 
@@ -185,17 +183,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   }`;
   const rmaVM = useRmaReplacement(catalog, vm, addToast, (draft, id) => service.replaceSerial(draft, id));
 
-  const uniqueTypes = Array.from(new Set(dynamicDeviceTypes.concat(vm.records.map(a => a.assetType).filter(Boolean) as string[])));
-  const uniqueTechGroups = Array.from(new Set(dynamicTechGroups.concat(vm.records.map(a => a.techGroup).filter(Boolean) as string[])));
-  const uniqueVendors = Array.from(new Set(vm.records.map(a => a.vendorName).filter(Boolean) as string[]));
+  const rawVendorOptions = dynamicVendorOptions.map(v => ({ value: v.vendorName || v.label, label: v.label })).filter(o => !!o.value);
+  const uniqueFilterOptions = Array.from(new Map(rawVendorOptions.map(item => [item.value, item])).values());
+  const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueFilterOptions];
   
-  const typeOptions = [{ value: "", label: "Tất cả" }, ...uniqueTypes.map(t => ({ value: t, label: t }))];
-  const typeFormOptions = uniqueTypes.map(t => ({ value: t, label: t }));
-  const techGroupOptions = [{ value: "", label: "Tất cả" }, ...uniqueTechGroups.map(g => ({ value: g, label: g }))];
-  const techGroupFormOptions = uniqueTechGroups.map(g => ({ value: g, label: g }));
-  const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueVendors.map(v => ({ value: v, label: v }))];
-  
-  const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, [...uniqueVendors, "Cisco", "Juniper"]);
+  const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, []);
 
   const statusOptions = [{ value: "all", label: "Tất cả" }, ...dynamicStatuses.map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }))];
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
@@ -207,33 +199,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     return set;
   }, [vm.records]);
 
-  const projectCodeSet = React.useMemo(() => {
-    const set = new Set<string>();
-    projects.forEach((p) => {
-      if (p.code) set.add(p.code.toLowerCase());
-      if (p.projectName) set.add(p.projectName.toLowerCase());
-    });
-    return set;
-  }, [projects]);
+
 
   const handleImportAssets = async (validRows: any[]) => {
     let successCount = 0; const errorsList: string[] = [];
     for (const row of validRows) {
       try {
-        let supportProjectId: number | undefined = undefined;
-        if (row.projectCode || row.projectName) {
-          const target = String(row.projectCode || row.projectName).trim().toLowerCase();
-          const foundProj = projects.find(
-            (p) =>
-              String(p.id) === target ||
-              (p.code && p.code.trim().toLowerCase() === target) ||
-              (p.projectName && p.projectName.trim().toLowerCase() === target)
-          );
-          if (foundProj) {
-            supportProjectId = Number(foundProj.id);
-          }
-        }
-
         const startDate = row.warrantyStartAt ? new Date(row.warrantyStartAt) : undefined;
         const endDate = row.warrantyEndAt ? new Date(row.warrantyEndAt) : undefined;
 
@@ -241,12 +212,10 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           assetCode: row.assetCode || row.serialNumber || `AST-${Date.now()}`,
           assetName: row.assetName || row.deviceType || row.serialNumber || "",
           serialNumber: row.serialNumber || "",
-          assetType: row.assetType || row.deviceType || "Switch",
-          techGroup: row.techGroup || "Mạng & Viễn thông",
-          vendorName: row.vendorName || row.vendor || "Cisco",
+          vendorName: row.vendorName || row.vendor || "",
           partNumber: row.partNumber || "PN-GENERIC",
           installationLocation: row.installationLocation || "",
-          supportProjectId: supportProjectId || (projects.length > 0 ? Number(projects[0].id) : undefined),
+          supportProjectId: undefined,
           warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
           warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
           status: row.status || "Operating",
@@ -319,13 +288,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         <AssetFilterBar
           isMobile={isMobile}
           searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm}
-          selectedType={listVM.selectedType} setSelectedType={listVM.setSelectedType} typeOptions={typeOptions}
-          selectedTechGroup={listVM.selectedTechGroup} setSelectedTechGroup={listVM.setSelectedTechGroup} techGroupOptions={techGroupOptions}
           selectedVendor={listVM.selectedVendor} setSelectedVendor={listVM.setSelectedVendor} vendorOptions={vendorOptions}
           selectedStatus={listVM.selectedStatus} setSelectedStatus={listVM.setSelectedStatus} statusOptions={statusOptions}
           startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
           STATUS_LABELS={STATUS_LABELS}
-          onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedType(""); listVM.setSelectedTechGroup(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
+          onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
           actionButtons={
             hasManageRole || canImport ? (
               <>
@@ -400,7 +367,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
-        projectFormOptions={projectFormOptions} typeFormOptions={typeFormOptions} techGroupFormOptions={techGroupFormOptions}
+        projectFormOptions={projectFormOptions}
         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
       />
 
@@ -409,7 +376,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         newSerial={rmaVM.newSerial} setNewSerial={rmaVM.setNewSerial} replacementAt={rmaVM.replacementAt} setReplacementAt={rmaVM.setReplacementAt}
         rmaCaseNo={rmaVM.rmaCaseNo} setRmaCaseNo={rmaVM.setRmaCaseNo} ticketId={rmaVM.ticketId} setTicketId={rmaVM.setTicketId}
         ticketOptions={rmaVM.ticketOptions} note={rmaVM.note} setNote={rmaVM.setNote} rmaError={rmaVM.rmaError} rmaSaving={rmaVM.rmaSaving}
+        owner={rmaVM.owner} setOwner={rmaVM.setOwner} employeeOptions={rmaVM.employeeOptions}
+        rmaCreatedAt={rmaVM.rmaCreatedAt} setRmaCreatedAt={rmaVM.setRmaCreatedAt}
+        receivedAt={rmaVM.receivedAt} setReceivedAt={rmaVM.setReceivedAt} defectReceivedAt={rmaVM.defectReceivedAt} setDefectReceivedAt={rmaVM.setDefectReceivedAt}
+        defectReturnedAt={rmaVM.defectReturnedAt} setDefectReturnedAt={rmaVM.setDefectReturnedAt}
         onSubmit={rmaVM.handleRmaSubmit} isMobile={isMobile}
+        rmaHistory={rmaVM.rmaHistory}
       />
 
       <ExcelImportModal
@@ -417,9 +389,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         onClose={() => formVM.setIsImportModalOpen(false)}
         entityType="assets"
         existingKeys={existingAssetSerials}
-        referencedKeys={projectCodeSet}
+        referencedKeys={new Set()}
         onImportConfirm={handleImportAssets}
       />
     </>
   );
 };
+
+

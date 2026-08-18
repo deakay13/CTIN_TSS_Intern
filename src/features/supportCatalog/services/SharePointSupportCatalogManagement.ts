@@ -54,6 +54,21 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.projectRepo.getAll();
   }
 
+  public async linkDevicesToProject(projectId: number, serialNumbers: string[]): Promise<void> {
+    if (!serialNumbers || serialNumbers.length === 0) return;
+    const devices = await this.assetRepo.getAll();
+    const targetSerials = new Set(serialNumbers.map(sn => sn.trim().toLowerCase()).filter(Boolean));
+    if (targetSerials.size === 0) return;
+
+    for (const device of devices) {
+      if (device.serialNumber && targetSerials.has(device.serialNumber.trim().toLowerCase())) {
+        if (device.supportProjectId !== projectId) {
+          await this.assetRepo.update(device.id, { ...device, supportProjectId: projectId });
+        }
+      }
+    }
+  }
+
   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     if (id !== undefined && id > 0) {
       return this.projectRepo.update(id, draft);
@@ -61,20 +76,18 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.projectRepo.create(draft);
   }
 
-  public async getProjectRegionChoices(): Promise<string[]> {
-    return this.projectRepo.getRegionChoices();
+  // Project choices removed as they are no longer in SupportProjectRepository
+
+  public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
+    return this.lookupRepo.getDeviceOptions();
   }
 
-  public async getProjectStatusChoices(): Promise<string[]> {
-    return this.projectRepo.getStatusChoices();
+  public async getPoOptions(): Promise<{ value: string; label: string }[]> {
+    return this.lookupRepo.getPoOptions();
   }
 
-  public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
-    return this.lookupRepo.getSlaOptions();
-  }
-
-  public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {
-    return this.lookupRepo.getSupportTeamOptions();
+  public async getVendorOptions(): Promise<{ value: string; label: string; vendorID?: string }[]> {
+    return this.lookupRepo.getVendorOptions();
   }
 
   public async listAssets(): Promise<readonly IAsset[]> {
@@ -92,17 +105,12 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.assetRepo.getDeviceTypeChoices();
   }
 
-  public async getDeviceTechGroupChoices(): Promise<string[]> {
-    return this.assetRepo.getTechGroupChoices();
-  }
+
 
   public async getDeviceStatusChoices(): Promise<string[]> {
     return this.assetRepo.getStatusChoices();
   }
 
-  public async getVendorOptions(): Promise<{ value: string; label: string; id: number }[]> {
-    return this.lookupRepo.getVendorOptions();
-  }
 
   public async listDeviceReplacements(): Promise<readonly IDeviceReplacement[]> {
     return this.replacementRepo.getReplacements();
@@ -114,6 +122,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async getTicketOptions(): Promise<{ value: string; label: string; id?: number }[]> {
     return this.lookupRepo.getTicketOptions();
+  }
+
+  public async getEmployeeOptions(): Promise<{ value: string; label: string; id?: number }[]> {
+    return this.lookupRepo.getEmployeeOptions();
   }
 }
 

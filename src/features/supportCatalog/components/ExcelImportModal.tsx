@@ -19,6 +19,9 @@ export interface IExcelImportModalProps {
   customerKeys?: Set<string>;
   slaKeys?: Set<string>;
   teamKeys?: Set<string>;
+  deviceKeys?: Set<string>;
+  poKeys?: Set<string>;
+  vendorKeys?: Set<string>;
   onImportConfirm: (validRows: readonly Record<string, string>[]) => Promise<void> | void;
   dynamicOptions?: Record<string, readonly string[]>;
 }
@@ -32,6 +35,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
   customerKeys = new Set(),
   slaKeys = new Set(),
   teamKeys = new Set(),
+  deviceKeys = new Set(),
+  poKeys = new Set(),
+  vendorKeys = new Set(),
   onImportConfirm,
   dynamicOptions,
 }) => {
@@ -85,6 +91,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         customerKeys,
         slaKeys,
         teamKeys,
+        deviceKeys,
+        poKeys,
+        vendorKeys,
         dynamicOptions
       );
       setValidationSummary(summary);

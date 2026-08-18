@@ -37,11 +37,27 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       ),
     },
     {
-      id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
+      id: "projectName", title: "Tên Dự án", width: "180px", sortAccessor: (item) => item.projectName || item.code,
       render: (item) => item.projectName || item.code,
     },
     {
-      id: "customerName", title: "Khách hàng", width: "180px", sortAccessor: (item) => item.customerName,
+      id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
+      render: (item) => item.poCode || "—",
+    },
+    {
+      id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
+      render: (item) => item.deviceName || "—",
+    },
+    {
+      id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
+      render: (item) => item.devicePartNumber || "—",
+    },
+    {
+      id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
+      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span>,
+    },
+    {
+      id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
       render: (item) => (
         <MdmRecordLink
           to={getCustomerHref?.(item)}
@@ -52,46 +68,40 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       ),
     },
     {
-      id: "owningRegion", title: "Khu vực", width: "140px", sortAccessor: (item) => item.owningRegion,
-      render: (item) => <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>{item.owningRegion}</span>,
+      id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
+      render: (item) => formatDateDisplay(item.customerServiceStartAt) || "—",
     },
     {
-      id: "servicePeriod", title: "Thời hạn Service", width: "180px", sortAccessor: (item) => item.customerServiceStartAt,
-      render: (item) => (
-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
-          <div>Từ {formatDateDisplay(item.customerServiceStartAt)}</div>
-          <div style={{ color: "#605e5c" }}>đến {formatDateDisplay(item.customerServiceEndAt)}</div>
-        </div>
-      ),
+      id: "customerServiceEndAt", title: "Ngày kết thúc dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceEndAt,
+      render: (item) => formatDateDisplay(item.customerServiceEndAt) || "—",
     },
     {
-      id: "slaPolicy", title: "SLA áp dụng", width: "150px", sortAccessor: (item) => item.slaPolicy || "",
-      render: (item) => item.slaPolicy || "Chưa gắn SLA",
+      id: "vendorID", title: "Vendor", width: "140px", sortAccessor: (item) => item.vendorID || "",
+      render: (item) => item.vendorID || "—",
     },
     {
-      id: "supportTeam", title: "Nhóm hỗ trợ", width: "160px", sortAccessor: (item) => item.supportTeam || "",
-      render: (item) => item.supportTeam || "Chưa phân công nhóm",
+      id: "vendorServiceStartAt", title: "Ngày bắt đầu cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceStartAt,
+      render: (item) => formatDateDisplay(item.vendorServiceStartAt) || "—",
     },
     {
-      id: "isActive", title: "Trạng thái", width: "130px", sortAccessor: (item) => item.status || (item.isActive ? "Active" : "Inactive"),
-      render: (item) => {
-        const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-        const isExpiredByDate = item.customerServiceEndAt && new Date(item.customerServiceEndAt) < today;
-
-        let label = "Đang áp dụng"; let color = "#107c41"; let bg = "#dff6dd";
-        if (isExpiredByDate) { label = "Hết hạn"; color = "#b45309"; bg = "#fef3c7"; }
-        else if (!item.isActive) { label = "Ngưng áp dụng"; color = "#a80000"; bg = "#fde7e9"; }
-
-        return <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: 600, color, backgroundColor: bg, whiteSpace: "nowrap" }}>{label}</span>;
-      },
-    }
+      id: "vendorServiceEndAt", title: "Ngày kết thúc cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceEndAt,
+      render: (item) => formatDateDisplay(item.vendorServiceEndAt) || "—",
+    },
+    {
+      id: "customerWarning", title: "Cảnh báo Khách hàng", width: "180px", sortAccessor: (item) => item.customerWarning || "",
+      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+    },
+    {
+      id: "vendorWarning", title: "Cảnh báo Vendor", width: "180px", sortAccessor: (item) => item.vendorWarning || "",
+      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+    },
   ];
 
   if (hasManageRole) {
     columns.push({
       id: "actions",
       title: "Thao tác",
-      width: "100px",
+      width: "90px",
       align: "center",
       sticky: "right",
       render: (item) => (
@@ -113,7 +123,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
       emptyDescription={
         emptyDescription ||
-        "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+        "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."
       }
     />
   );

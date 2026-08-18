@@ -5,30 +5,26 @@ import { type ISupportProject } from "../models/ISupportProject";
 export interface IAssetFormValues {
   assetCode: string;
   assetName: string;
-  assetType: string;
-  techGroup: string;
   serialNumber: string;
   vendorName: string;
   partNumber: string;
   installationLocation: string;
   warrantyStartAt: string;
   warrantyEndAt: string;
-  supportProjectId: "" | number;
+  supportProjectId?: number;
   status: AssetStatus;
 }
 
 export const EMPTY_DRAFT: IAssetFormValues = {
   assetCode: "",
   assetName: "",
-  assetType: "",
-  techGroup: "",
   serialNumber: "",
   vendorName: "",
   partNumber: "",
   installationLocation: "",
   warrantyStartAt: "",
   warrantyEndAt: "",
-  supportProjectId: "",
+
   status: "Operating",
 };
 
@@ -82,7 +78,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
   };
 
   const openAddModalForProject = (project: ISupportProject) => {
-    setDraft({ ...EMPTY_DRAFT, supportProjectId: project.id });
+    setDraft({ ...EMPTY_DRAFT });
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext({
@@ -97,15 +93,12 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     setDraft({
       assetCode: item.assetCode || "",
       assetName: item.assetName || "",
-      assetType: item.assetType || "",
-      techGroup: item.techGroup || "",
       serialNumber: item.serialNumber || "",
       vendorName: item.vendorName || "",
       partNumber: item.partNumber || "",
       installationLocation: item.installationLocation || "",
       warrantyStartAt: item.warrantyStartAt ? new Date(item.warrantyStartAt).toISOString().slice(0, 10) : "",
       warrantyEndAt: item.warrantyEndAt ? new Date(item.warrantyEndAt).toISOString().slice(0, 10) : "",
-      supportProjectId: item.supportProjectId || "",
       status: item.status || "Operating",
     });
     setEditingId(item.id);
@@ -120,8 +113,6 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
 
     if (!draft.assetCode.trim()) { setFormError("Vui lòng nhập Mã thiết bị."); return; }
     if (!draft.assetName.trim()) { setFormError("Vui lòng nhập Tên thiết bị."); return; }
-    if (draft.supportProjectId === "" || !draft.supportProjectId) { setFormError("Vui lòng chọn Dự án thuộc về."); return; }
-    if (!draft.assetType) { setFormError("Vui lòng chọn Loại thiết bị."); return; }
     if (!draft.vendorName) { setFormError("Vui lòng chọn Hãng sản xuất."); return; }
     if (!draft.partNumber.trim()) { setFormError("Vui lòng nhập Part Number."); return; }
     if (!draft.serialNumber.trim()) { setFormError("Vui lòng nhập Số Serial."); return; }
@@ -141,9 +132,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
       await onSave(
         {
           ...draft,
-          supportProjectId: creationContext
-            ? creationContext.projectId
-            : Number(draft.supportProjectId),
+          supportProjectId: undefined,
           warrantyStartAt,
           warrantyEndAt,
         },

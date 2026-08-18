@@ -28,7 +28,7 @@ export default class TicketCatalogValidationService {
     supportProjectId: number,
     occurredAt: Date = new Date(),
   ): Promise<ISupportProject> {
-    const project = (await this.catalog.listProjects()).find((item) => item.id === supportProjectId && item.isActive);
+    const project = (await this.catalog.listProjects()).find((item) => item.id === supportProjectId);
     if (!project) throw new Error("Selected support project is unavailable.");
     if (project.customerServiceStartAt > occurredAt || project.customerServiceEndAt < occurredAt) {
       throw new Error("Support project service is not active at the ticket time.");
