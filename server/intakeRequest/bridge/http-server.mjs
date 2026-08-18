@@ -74,12 +74,16 @@ async function preflightCatalog(payload, catalogRepository, requireSeverity) {
 
 export function createBridgeServer({ config, repository, catalogRepository = null }) {
   return http.createServer(async (req, res) => {
+    let corsHeaders = {};
     try {
       const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
       const requestOrigin = String(req.headers.origin || "");
-      const syncOrigin = String(config.catalogSyncOrigin || "").replace(/\/$/, "");
-      const allowedBrowserOrigin = requestOrigin && requestOrigin === syncOrigin ? requestOrigin : "";
-      const corsHeaders = config.storage === "file" ? {
+      const syncOrigins = String(config.catalogSyncOrigin || "")
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/$/, ""))
+        .filter(Boolean);
+      const allowedBrowserOrigin = requestOrigin && syncOrigins.includes(requestOrigin.replace(/\/$/, "")) ? requestOrigin : "";
+      corsHeaders = config.storage === "file" ? {
         ...(allowedBrowserOrigin ? { "access-control-allow-origin": allowedBrowserOrigin } : {}),
         "access-control-allow-methods": "GET, POST, OPTIONS",
         "access-control-allow-headers": "content-type, x-tss-intake-api-key",
@@ -119,14 +123,27 @@ export function createBridgeServer({ config, repository, catalogRepository = nul
           return response(res, 403, { error: { code: "forbidden" } }, corsHeaders);
         }
         if (!catalogRepository) return response(res, 501, { error: { code: "catalog_not_supported" } }, corsHeaders);
+        const hasPaging = url.searchParams.has("page") || url.searchParams.has("pageSize") || url.searchParams.has("q");
+        const options = {
+          query: url.searchParams.get("q") || "",
+          page: url.searchParams.get("page") || 1,
+          pageSize: url.searchParams.get("pageSize") || 20,
+        };
         if (url.pathname === "/api/catalog/customers") {
-          return response(res, 200, { items: await catalogRepository.listCustomers(), source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
+          const result = hasPaging ? await catalogRepository.listCustomersPage(options) : { items: await catalogRepository.listCustomers() };
+          return response(res, 200, { ...result, source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
         }
         if (url.pathname === "/api/catalog/projects") {
-          return response(res, 200, { items: await catalogRepository.listProjects(url.searchParams.get("customerId")), source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
+          const result = hasPaging
+            ? await catalogRepository.listProjectsPage(url.searchParams.get("customerId"), options)
+            : { items: await catalogRepository.listProjects(url.searchParams.get("customerId")) };
+          return response(res, 200, { ...result, source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
         }
         if (url.pathname === "/api/catalog/devices") {
-          return response(res, 200, { items: await catalogRepository.listDevices(url.searchParams.get("projectId")), source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
+          const result = hasPaging
+            ? await catalogRepository.listDevicesPage(url.searchParams.get("projectId"), options)
+            : { items: await catalogRepository.listDevices(url.searchParams.get("projectId")) };
+          return response(res, 200, { ...result, source: catalogRepository.source || config.storage, syncedAt: catalogRepository.capturedAt || null }, corsHeaders);
         }
         return response(res, 404, { error: { code: "not_found" } }, corsHeaders);
       }
@@ -163,7 +180,7 @@ export function createBridgeServer({ config, repository, catalogRepository = nul
       }, corsHeaders);
     } catch (error) {
       const status = Number.isInteger(error.status) ? error.status : error.message?.includes("bắt buộc") || error.message?.includes("không hợp lệ") ? 400 : 500;
-      return response(res, status, { error: { code: status === 400 ? "validation_error" : "bridge_error", message: status >= 500 ? "Lỗi TSS Intake bridge" : error.message } });
+      return response(res, status, { error: { code: status === 400 ? "validation_error" : "bridge_error", message: status >= 500 ? "Lỗi TSS Intake bridge" : error.message } }, corsHeaders);
     }
   });
 }

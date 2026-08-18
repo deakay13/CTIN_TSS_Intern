@@ -46,15 +46,17 @@ export class CatalogSnapshotSyncService {
     const customers = customerItems.filter((item) => item.IsActive !== false).map((item) => ({
       id: id(item.Id), code: text(item.CustomerCode || item.Title || item.Id), name: text(item.CustomerName || item.Title || item.CustomerCode || item.Id),
     }));
+    const customerIds = new Set(customers.map((item) => item.id));
     const projects = projectItems.filter((item) => !["inactive", "expired"].includes(text(item.Status).toLowerCase())).map((item) => ({
       id: id(item.Id), customerId: lookupId(item, "CustomerIdId", "CustomerId"),
       code: text(item.ProjectCode || item.Title || item.Id), name: text(item.ProjectName || item.Title || item.ProjectCode || item.Id),
-    }));
+    })).filter((item) => customerIds.has(item.customerId));
+    const projectIds = new Set(projects.map((item) => item.id));
     const devices = deviceItems.filter((item) => !["retired", "returned"].includes(text(item.Status).toLowerCase())).map((item) => ({
       id: id(item.Id), projectId: lookupId(item, "ProjectIdId", "SupportProjectIdId", "ProjectId", "SupportProjectId"),
       code: text(item.DeviceCode || item.Title || item.Id), name: text(item.DeviceName || item.Title || item.DeviceCode || item.Id),
       serial: text(item.SerialNumberNormalized || item.SerialNumber),
-    }));
+    })).filter((item) => projectIds.has(item.projectId));
     const severities = severityItems.map((item) => ({
       id: id(item.Id), code: text(item.SeverityCode || item.Title || item.Id), level: text(item.Level || item.SeverityName || item.Title),
     }));
