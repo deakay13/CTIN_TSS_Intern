@@ -9,7 +9,6 @@ import type {
   ISlaPublishCommand,
 } from "../../models/ISlaPolicyAdministration";
 import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
-import type { TicketSeverity } from "@features/supportCore";
 import {
   fromDateTimeLocalInput,
   getSlaDisplayTimeZone,
@@ -22,7 +21,7 @@ import {
   minutesToHours,
 } from "../../services/SlaDurationUnitPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
-import { slaCatalogStatusLabel, slaSeverityLabel } from "../SlaUiLabels";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "./SlaForms.module.scss";
 
 const NOW = (): string => new Date().toISOString();
@@ -33,13 +32,10 @@ const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
 const defaultDraft = (): ISlaPolicyDraftInput => ({
   code: "",
   name: "",
-  severity: "Medium",
   calendarType: "BusinessHours",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: NOW(),
-  priority: 10,
-  isDefault: false,
   status: "Draft",
 });
 
@@ -49,18 +45,14 @@ const toDraft = (
   code: seed.code,
   name: seed.name,
   description: seed.description,
-  severity: seed.severity,
   calendarType: seed.calendarType,
   businessCalendarId: seed.businessCalendarId,
   responseMinutes: seed.responseMinutes,
   onsiteMinutes: seed.onsiteMinutes,
   workaroundMinutes: seed.workaroundMinutes,
   resolutionMinutes: seed.resolutionMinutes,
-  updateMinutes: seed.updateMinutes,
   effectiveFrom: seed.effectiveFrom,
   effectiveTo: seed.effectiveTo,
-  priority: seed.priority,
-  isDefault: seed.isDefault,
   status: seed.status,
 } : defaultDraft();
 
@@ -68,10 +60,9 @@ export const SlaDefinitionFlow: React.FC<{
   open: boolean;
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
-  severityOptions: readonly string[];
   onCancel: () => void;
   onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
-}> = ({ open, seed, calendars, severityOptions, onCancel, onPublish }) => {
+}> = ({ open, seed, calendars, onCancel, onPublish }) => {
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -96,7 +87,6 @@ export const SlaDefinitionFlow: React.FC<{
     ? "Mã SLA chỉ được chứa chữ, số, dấu gạch ngang hoặc gạch dưới."
     : undefined;
   const canSubmit = !!draft.code.trim() &&
-    !!draft.severity &&
     !!draft.effectiveFrom &&
     !effectiveError &&
     !codeError &&
@@ -189,15 +179,6 @@ export const SlaDefinitionFlow: React.FC<{
               rows={3}
               value={draft.description || ""}
               onChange={(value) => updateDraft({ description: value || undefined })}
-            />
-            <DropdownField
-              label="Mức độ nghiêm trọng"
-              options={severityOptions.map((value) => ({ value, label: slaSeverityLabel(value) }))}
-              required
-              value={draft.severity}
-              onChange={(value) => updateDraft({
-                severity: value as TicketSeverity,
-              })}
             />
             <CustomTextField
               label={`Bắt đầu hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}

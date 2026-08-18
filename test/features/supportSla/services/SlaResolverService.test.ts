@@ -2,7 +2,7 @@ import SlaResolverService from "@features/supportSla/services/SlaResolverService
 import type { ISlaPolicyAdministrationRecord } from "@features/supportSla/models/ISlaPolicyAdministration";
 
 const resolver = new SlaResolverService();
-const policy = (id: number): ISlaPolicyAdministrationRecord => ({ id, code: `SLA-${id}`, name: "SLA", severity: "High", calendarType: "AlwaysOn", responseMinutes: 60, effectiveFrom: "2026-01-01T00:00:00.000Z", priority: 100, isDefault: false, revisionLabel: "1.0", version: 1, status: "Published" });
+const policy = (id: number): ISlaPolicyAdministrationRecord => ({ id, code: `SLA-${id}`, name: "SLA", calendarType: "AlwaysOn", responseMinutes: 60, effectiveFrom: "2026-01-01T00:00:00.000Z", revisionLabel: "1.0", version: 1, status: "Published" });
 const mapping = (id: number, slaDefinitionId: number) => ({ id, projectId: 1, severity: "High" as const, slaDefinitionId, effectiveFrom: "2026-01-01" });
 
 describe("SlaResolverService", () => {

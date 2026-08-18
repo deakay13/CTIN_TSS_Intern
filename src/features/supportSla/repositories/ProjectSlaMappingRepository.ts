@@ -111,21 +111,6 @@ export default class ProjectSlaMappingRepository
     return { ...persisted, id: created.Id };
   }
 
-  public async getProjectDefaultSlaDefinitionId(
-    projectId: number,
-  ): Promise<number | undefined> {
-    const project = await this.getItemById<IMappingItem>(
-      ENV_TSS_PROJECTS_LIST_TITLE,
-      projectId,
-      {
-        select: ["Id", "SlaDefinitionId/Id"],
-        expand: ["SlaDefinitionId"],
-      },
-    );
-    const definitionId = project ? this.lookupId(project.SlaDefinitionId) : 0;
-    return definitionId > 0 ? definitionId : undefined;
-  }
-
   private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }
   private async resolveProjectId(projectId: number): Promise<number> {
     if (!ENV_TSS_PROJECTS_LIST_TITLE) {

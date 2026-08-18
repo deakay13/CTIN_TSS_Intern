@@ -115,9 +115,7 @@ export const SlaWarningsSection: React.FC<{
       id: "threshold",
       title: "Ngưỡng cảnh báo",
       width: "110px",
-      render: (warning) => `${warning.thresholdValue}${warning.thresholdType === "Percent"
-        ? "%"
-        : warning.thresholdType === "Days" ? " ngày" : " phút"}`,
+      render: (warning) => `${warning.thresholdMinutes} phút`,
     },
     {
       id: "action",

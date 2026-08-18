@@ -566,7 +566,6 @@ implements ISlaTicketAdministrationWorkspace {
       onsite: policy.onsiteMinutes,
       workaround: policy.workaroundMinutes,
       resolution: policy.resolutionMinutes,
-      update: policy.updateMinutes,
     };
     const clocks = TICKET_SLA_TARGETS.reduce<ITicketSla["clocks"]>((result, target) => {
       const minutes = targetMinutes[target];

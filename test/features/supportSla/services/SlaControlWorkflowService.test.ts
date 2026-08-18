@@ -14,13 +14,10 @@ const policyV1: ISlaPolicyAdministrationRecord = {
   id: 1,
   code: "SLA-CRIT",
   name: "Critical v1",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   status: "Published",
@@ -40,9 +37,7 @@ const mappingV1: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: 1,
-  priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 const mappingV2: ISlaProjectSlaMapping = {
   ...mappingV1,

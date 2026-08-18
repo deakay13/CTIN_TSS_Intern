@@ -9,7 +9,6 @@ export { default as TicketSlaLifecycleService } from "./services/TicketSlaLifecy
 export { default as SlaControlWorkflowService } from "./services/SlaControlWorkflowService";
 export { default as SlaNotificationAutomationService } from "./services/SlaNotificationAutomationService";
 export { default as createSlaProjectionCalendar } from "./services/SlaProjectionCalendarFactory";
-export { default as SlaPolicyRepository } from "./repositories/SlaPolicyRepository";
 export { default as SlaPolicyAdministrationRepository } from "./repositories/SlaPolicyAdministrationRepository";
 export { default as SlaVersionHistoryReader } from "./integration/SlaVersionHistoryReader";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
@@ -174,9 +173,7 @@ export {
   type ISlaRecipientPermissionSetReference,
   type SlaWarningAction,
   type SlaWarningMilestone,
-  type SlaWarningThresholdType,
   type SlaWarningNotificationChannel,
-  SLA_WARNING_THRESHOLD_TYPES,
   SLA_WARNING_NOTIFICATION_CHANNELS,
 } from "./models/ISlaPolicyAdministration";
 export type { ISlaMonitoringResult, ISlaTargetMonitoringResult } from "./services/SlaMonitoringService";

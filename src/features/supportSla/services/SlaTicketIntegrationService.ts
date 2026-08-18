@@ -23,7 +23,7 @@ export default class SlaTicketIntegrationService {
     const aggregate = this.lifecycle.start(input);
     if (aggregate.snapshot.state === "NotConfigured" || !aggregate.snapshot.policyCode) {
       throw new Error(
-        `No Published SLA Definition maps Project #${input.projectId} and Severity ${input.severity}, including the Project default SLA.`,
+        `No Published SLA Definition maps Project #${input.projectId} and Severity ${input.severity}.`,
       );
     }
     return this.persist(aggregate);

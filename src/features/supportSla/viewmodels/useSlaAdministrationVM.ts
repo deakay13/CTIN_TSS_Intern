@@ -175,9 +175,7 @@ export const useSlaAdministrationVM = (
         const loadedSeverities = configuredSeverities
           .map((value) => value.trim())
           .filter((value, index, values) => !!value && values.indexOf(value) === index);
-        setSeverityOptions(loadedSeverities.length > 0
-          ? loadedSeverities
-          : Array.from(new Set(snapshot.policies.map((item) => item.severity))));
+        setSeverityOptions(loadedSeverities);
         setTicketSla(selectedTicketSla);
         setTicketSlas(visibleTicketSlas);
         setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(

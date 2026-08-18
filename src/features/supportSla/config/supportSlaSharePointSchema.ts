@@ -23,7 +23,6 @@ export const SLA_DEFINITION_FIELDS = {
   effectiveTo: "EffectiveTo",
   legacyVersion: "VersionSLA",
   legacyVersionKey: "SlaCodeVersion",
-  severityLookup: "SeverityId",
   calendarLookup: "CalendarId",
   description: "Description",
   responseMinutes: "ResponseMinutes",
@@ -368,8 +367,8 @@ export const SLA_NOTIFICATION_LOG_FIELDS = {
  * the SharePoint owner refreshes and approves a newer inspection result.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
-  definitions: ["SlaCode", "Description", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
-  warnings: ["ThresholdValue", "ThresholdType", "ActionType"],
+  definitions: ["SlaCode", "Description", "CalendarId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
+  warnings: ["MilestoneType", "ThresholdMinutes", "ActionType"],
   calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
   calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
