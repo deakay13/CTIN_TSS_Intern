@@ -5,7 +5,10 @@ import {
 import type { ISlaProjectSlaMapping, ISlaResolutionResult } from "../models/ISlaMapping";
 import type { ISlaPolicyAdministrationRecord } from "../models/ISlaPolicyAdministration";
 import type { TicketSeverity } from "@features/supportCore";
-import { isSlaEffectiveAt } from "./SlaEffectivePeriodPolicy";
+import {
+  doSlaEffectivePeriodsOverlap,
+  isSlaEffectiveAt,
+} from "./SlaEffectivePeriodPolicy";
 
 export default class SlaResolverService {
   public validateCalendar(calendar: IBusinessCalendar): void {
@@ -63,10 +66,36 @@ export default class SlaResolverService {
     const mappingEffective = (from: string, to?: string): boolean =>
       from <= date && (!to || date < to);
     const choices = mappings.filter((mapping) => mapping.projectId === projectId && mapping.severity === severity && mappingEffective(mapping.effectiveFrom, mapping.effectiveTo)).map((mapping) => ({ mapping, policy: policies.find((policy) => policy.id === mapping.slaDefinitionId) })).filter((item): item is { mapping: ISlaProjectSlaMapping; policy: ISlaPolicyAdministrationRecord } => !!item.policy && item.policy.status === "Published" && isSlaEffectiveAt(item.policy.effectiveFrom, item.policy.effectiveTo, asOf));
-    if (choices.length > 1) {
-      throw new Error("Multiple effective SLA mappings match the same project and severity.");
+    choices.sort((left, right) => left.mapping.priority - right.mapping.priority);
+    if (choices.length > 1 && choices[0].mapping.priority === choices[1].mapping.priority) {
+      throw new Error("Multiple effective SLA mappings have the same highest Priority for the project and severity.");
     }
     if (choices.length) return { kind: "Resolved", mapping: choices[0].mapping, policy: choices[0].policy };
     return { kind: "NotConfigured" };
+  }
+
+  public validateMappingPriorities(
+    policies: readonly ISlaPolicyAdministrationRecord[],
+    mappings: readonly ISlaProjectSlaMapping[],
+  ): void {
+    mappings.forEach((mapping, index) => {
+      const policy = policies.find((item) => item.id === mapping.slaDefinitionId);
+      if (!policy || policy.status !== "Published") return;
+      mappings.slice(index + 1).forEach((other) => {
+        const otherPolicy = policies.find((item) => item.id === other.slaDefinitionId);
+        if (!otherPolicy || otherPolicy.status !== "Published") return;
+        if (mapping.projectId === other.projectId &&
+          mapping.severity === other.severity &&
+          mapping.priority === other.priority &&
+          doSlaEffectivePeriodsOverlap(
+            mapping.effectiveFrom,
+            mapping.effectiveTo,
+            other.effectiveFrom,
+            other.effectiveTo,
+          )) {
+          throw new Error("SLA mappings with the same Project, Severity and Priority cannot overlap.");
+        }
+      });
+    });
   }
 }

@@ -8,6 +8,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 8,
   severity: "High",
   slaDefinitionId: 21,
+  priority: 10,
   effectiveFrom: "2026-07-30",
 };
 
@@ -32,6 +33,7 @@ describe("ProjectSlaMappingRepository", () => {
       ProjectId: { Id: 8 },
       SeverityId: { Id: 3, Level: "High" },
       SlaDefinitionId: { Id: 21 },
+      Priority: 10,
       EffectiveFrom: "2026-07-30T00:00:00Z",
       EffectiveTo: "9999-12-31T23:59:59Z",
     }]);
@@ -53,6 +55,7 @@ describe("ProjectSlaMappingRepository", () => {
       ProjectId: { Id: 8 },
       SeverityId: { Id: 4, Level: "Major", SeverityCode: "SVRT-04" },
       SlaDefinitionId: { Id: 22 },
+      Priority: 10,
       EffectiveFrom: "2026-07-30T00:00:00Z",
       EffectiveTo: "9999-12-31T23:59:59Z",
     }]);
@@ -77,6 +80,7 @@ describe("ProjectSlaMappingRepository", () => {
     await expect(repository.getAll()).resolves.toEqual([
       expect.objectContaining({
         id: 7,
+        priority: 100,
         effectiveFrom: "2026-07-30",
         effectiveTo: undefined,
       }),
@@ -100,6 +104,7 @@ describe("ProjectSlaMappingRepository", () => {
         ProjectIdId: 8,
         SeverityIdId: 3,
         SlaDefinitionIdId: 21,
+        Priority: 10,
         EffectiveFrom: "2026-07-30",
         EffectiveTo: "9999-12-31T23:59:59Z",
       }),

@@ -25,6 +25,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: 10,
+  priority: 10,
   effectiveFrom: "2026-01-01",
 };
 const openedAt = new Date("2026-07-30T00:00:00.000Z");

@@ -24,6 +24,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: 1,
+  priority: 10,
   effectiveFrom: "2026-01-01",
 };
 const rules: readonly ISlaWarningPolicyDefinition[] = [

@@ -368,8 +368,12 @@ export const useSlaAdministrationVM = (
         : {
           ...mapping,
           projectCode: projects.find((project) => project.id === mapping.projectId)?.code,
-        };
+      };
       requireMappingManager(scopedMapping);
+      resolverRef.current!.validateMappingPriorities(
+        policies,
+        [...mappings.filter((item) => item.id !== mapping.id), mapping],
+      );
       const saved = await dataSource.saveMapping(mapping);
       setMappings((current) => [
         ...current.filter((item) => item.id !== saved.id),
@@ -381,7 +385,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu SLA mapping."));
       return false;
     }
-  }, [dataSource, projects, requireMappingManager]);
+  }, [dataSource, mappings, policies, projects, requireMappingManager]);
 
   const preview = React.useCallback((
     projectId: number,

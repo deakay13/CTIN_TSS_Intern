@@ -332,6 +332,7 @@ export const PROJECT_SLA_MAPPING_FIELDS = {
   projectLookup: "ProjectId",
   severityLookup: "SeverityId",
   slaDefinitionLookup: "SlaDefinitionId",
+  priority: "Priority",
 } as const;
 
 export const TICKET_SLA_FIELDS = {
@@ -372,7 +373,7 @@ export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
   calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
-  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
+  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
   ticketSlaEvents: ["TicketSLAId", "EventType"],
   notificationLogs: ["EntityKey", "Channel"],

@@ -24,6 +24,7 @@ const mapping: ISlaProjectSlaMapping = {
   projectId: 7,
   severity: "Critical",
   slaDefinitionId: policy.id,
+  priority: 10,
   effectiveFrom: "2026-01-01",
 };
 
