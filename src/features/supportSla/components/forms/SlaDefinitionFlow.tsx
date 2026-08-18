@@ -82,21 +82,16 @@ export const SlaDefinitionFlow: React.FC<{
     draft.effectiveTo <= draft.effectiveFrom
     ? "Thời gian kết thúc hiệu lực phải sau thời gian bắt đầu."
     : undefined;
-  const codeError = draft.code.trim() &&
-    !/^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/i.test(draft.code.trim())
-    ? "Mã SLA chỉ được chứa chữ, số, dấu gạch ngang hoặc gạch dưới."
-    : undefined;
   const canSubmit = !!draft.code.trim() &&
     !!draft.effectiveFrom &&
     !effectiveError &&
-    !codeError &&
     draft.responseMinutes > 0 &&
     (draft.resolutionMinutes || 0) > 0 &&
     (draft.onsiteMinutes === undefined || draft.onsiteMinutes > 0) &&
     (draft.workaroundMinutes === undefined || draft.workaroundMinutes > 0) &&
     !!draft.businessCalendarId &&
     !!draft.status;
-  const normalizedCode = draft.code.trim().toUpperCase();
+  const normalizedCode = draft.code.trim();
 
   const submit = async (): Promise<void> => {
     setIsSubmitting(true);
@@ -165,12 +160,11 @@ export const SlaDefinitionFlow: React.FC<{
           <div className={styles.formGrid}>
             <CustomTextField
               disabled={!!seed}
-              error={codeError}
               label="Mã SLA"
               required
               value={draft.code}
               onChange={(value) => updateDraft({
-                code: value.trimStart().toUpperCase(),
+                code: value.trimStart(),
               })}
             />
             <CustomTextField
@@ -207,6 +201,17 @@ export const SlaDefinitionFlow: React.FC<{
                 status: value as ISlaPolicyDraftInput["status"],
               })}
             />
+            <DropdownField
+              label="Lịch chính sách"
+              options={calendarOptions}
+              required
+              searchable
+              value={draft.businessCalendarId ? String(draft.businessCalendarId) : ""}
+              onChange={(value) => updateDraft({
+                calendarType: "BusinessHours",
+                businessCalendarId: Number(value) || undefined,
+              })}
+            />
           </div>
         </section>
 
@@ -241,26 +246,6 @@ export const SlaDefinitionFlow: React.FC<{
               type="number"
               value={String(minutesToHours(draft.workaroundMinutes) || "")}
               onChange={(value) => updateDraft({ workaroundMinutes: hoursToMinutes(value ? Number(value) : undefined) })}
-            />
-          </div>
-        </section>
-
-        <section className={styles.formSection}>
-          <div className={styles.sectionHeader}>
-            <h3>Lịch áp dụng</h3>
-            <p>Chọn lịch chính sách đã phát hành và có khung giờ hoạt động.</p>
-          </div>
-          <div className={styles.formGrid}>
-            <DropdownField
-              label="Lịch chính sách"
-              options={calendarOptions}
-              required
-              searchable
-              value={draft.businessCalendarId ? String(draft.businessCalendarId) : ""}
-              onChange={(value) => updateDraft({
-                calendarType: "BusinessHours",
-                businessCalendarId: Number(value) || undefined,
-              })}
             />
           </div>
         </section>

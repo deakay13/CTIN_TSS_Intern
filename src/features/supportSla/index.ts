@@ -1,6 +1,15 @@
 export { default as SlaPolicyService } from "./services/SlaPolicyService";
 export { default as SlaPolicyAdministrationService } from "./services/SlaPolicyAdministrationService";
 export {
+  default as SlaDatabaseImportService,
+  type ISlaDatabaseImportOptions,
+  type ISlaDatabaseImportResult,
+  type ISlaDatabaseImportRow,
+  type ISlaDatabaseExportArtifact,
+  type ISlaWarningImportOptions,
+  type ISlaWarningImportResult,
+} from "./services/SlaDatabaseImportService";
+export {
   normalizeSlaCode,
   SlaCodeAlreadyExistsError,
 } from "./services/SlaCodePolicy";

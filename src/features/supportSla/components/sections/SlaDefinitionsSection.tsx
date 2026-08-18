@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { saveAs } from "file-saver";
+
 import {
   Layer,
   MessageBar,
@@ -43,6 +45,12 @@ const formatDays = (value?: number): string => {
     : "-";
 };
 
+const plainDescription = (value?: string): string => {
+  if (!value) return "-";
+  const parsed = new DOMParser().parseFromString(value, "text/html");
+  return (parsed.body.textContent || "").replace(/\s+/g, " ").trim() || "-";
+};
+
 export const SlaDefinitionsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
@@ -53,6 +61,8 @@ export const SlaDefinitionsSection: React.FC<{
   const [searchText, setSearchText] = React.useState("");
   const [selectedMonth, setSelectedMonth] = React.useState("all");
   const [selectedYear, setSelectedYear] = React.useState("all");
+  const [isImporting, setIsImporting] = React.useState(false);
+  const importInputRef = React.useRef<HTMLInputElement>(null);
 
   const years = React.useMemo(() => Array.from(new Set(vm.policies
     .map((policy) => policy.effectiveFrom.slice(0, 4))
@@ -84,6 +94,15 @@ export const SlaDefinitionsSection: React.FC<{
       width: "150px",
       sortAccessor: (policy) => policy.code,
       render: (policy) => <strong>{policy.code}</strong>,
+    },
+    {
+      id: "calendar",
+      title: "Lịch chính sách",
+      width: "180px",
+      render: (policy) => {
+        const calendar = vm.calendars.find((item) => item.id === policy.businessCalendarId);
+        return calendar ? calendar.name : "-";
+      },
     },
     {
       id: "response",
@@ -145,6 +164,13 @@ export const SlaDefinitionsSection: React.FC<{
       ),
     },
     {
+      id: "description",
+      title: "Mô tả",
+      width: "220px",
+      wrapText: true,
+      render: (policy) => plainDescription(policy.description),
+    },
+    {
       id: "actions",
       title: "Thao tác",
       sticky: "right",
@@ -176,7 +202,7 @@ export const SlaDefinitionsSection: React.FC<{
         />
       ),
     },
-  ], [vm.canManageCatalog, vm.openPolicyHistory]);
+  ], [vm.calendars, vm.canManageCatalog, vm.openPolicyHistory]);
 
   return (
     <>
@@ -212,6 +238,56 @@ export const SlaDefinitionsSection: React.FC<{
           </select>
         </div>
         <div className={styles.definitionsActions}>
+          <input
+            ref={importInputRef}
+            accept=".xlsx"
+            aria-label="Chọn file Excel SLA"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              const calendar = vm.calendars.find((item) => item.status === "Published" || item.isActive);
+              if (!calendar) {
+                toast.error("Không có Business Calendar đang hoạt động để nhập SLA.");
+                return;
+              }
+              setIsImporting(true);
+              void vm.importDefinitions(file, {
+                calendarId: calendar.id,
+                status: "Published",
+                skipExisting: true,
+              }).then((result) => {
+                toast.success(`Đã nhập ${result.imported.length} SLA; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
+              }).catch((error) => {
+                toast.error(error instanceof Error ? error.message : "Không thể nhập file Excel SLA.");
+              }).finally(() => setIsImporting(false));
+            }}
+            style={{ display: "none" }}
+            type="file"
+          />
+          <ActionButton
+            disabled={isImporting || !vm.canPublishCatalog}
+            iconName="Upload"
+            label="Nhập Excel"
+            loading={isImporting}
+            onClick={() => importInputRef.current?.click()}
+            variant="full"
+          />
+          <ActionButton
+            disabled={!vm.policies.length}
+            iconName="ExcelDocument"
+            label="Xuất Excel"
+            onClick={() => {
+              void vm.exportDefinitions().then((artifact) => {
+                const blobBuffer = new ArrayBuffer(artifact.bytes.byteLength);
+                new Uint8Array(blobBuffer).set(artifact.bytes);
+                saveAs(new Blob([blobBuffer], { type: artifact.mimeType }), artifact.fileName);
+              }).catch((error) => {
+                toast.error(error instanceof Error ? error.message : "Không thể xuất Excel SLA.");
+              });
+            }}
+            variant="ghost"
+          />
           <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
         {vm.canManageCatalog && (
           <ActionButton

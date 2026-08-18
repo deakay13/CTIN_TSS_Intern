@@ -23,6 +23,13 @@ import type {
   ISlaNotificationOutboxRecord,
 } from "../models/ISlaNotification";
 import SlaControlWorkflowService from "../services/SlaControlWorkflowService";
+import SlaDatabaseImportService from "../services/SlaDatabaseImportService";
+import type {
+  ISlaDatabaseExportArtifact,
+  ISlaDatabaseImportOptions,
+  ISlaDatabaseImportResult,
+  ISlaWarningImportResult,
+} from "../services/SlaDatabaseImportService";
 import SlaNotificationAutomationService from "../services/SlaNotificationAutomationService";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
 import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFactory";
@@ -65,12 +72,16 @@ export const useSlaAdministrationVM = (
   const lifecycleRef = React.useRef<TicketSlaLifecycleService>();
   const controlRef = React.useRef<SlaControlWorkflowService>();
   const notificationRef = React.useRef<SlaNotificationAutomationService>();
+  const databaseImportRef = React.useRef<SlaDatabaseImportService>();
   if (!serviceRef.current) serviceRef.current = new SlaPolicyAdministrationService();
   if (!resolverRef.current) resolverRef.current = new SlaResolverService();
   if (!lifecycleRef.current) lifecycleRef.current = new TicketSlaLifecycleService();
   if (!controlRef.current) controlRef.current = new SlaControlWorkflowService();
   if (!notificationRef.current) {
     notificationRef.current = new SlaNotificationAutomationService();
+  }
+  if (!databaseImportRef.current) {
+    databaseImportRef.current = new SlaDatabaseImportService(dataSource);
   }
 
   const actorAccess = React.useMemo(() => resolveSlaActorAccess(access), [access]);
@@ -254,6 +265,32 @@ export const useSlaAdministrationVM = (
       return false;
     }
   }, [dataSource]);
+
+  const importDefinitions = React.useCallback(async (
+    file: File,
+    options: ISlaDatabaseImportOptions,
+  ): Promise<ISlaDatabaseImportResult> => {
+    requireCatalogPublisher();
+    const result = await databaseImportRef.current!.importFile(file, options);
+    await refreshDefinitions();
+    return result;
+  }, [refreshDefinitions, requireCatalogPublisher]);
+
+  const exportDefinitions = React.useCallback((): Promise<ISlaDatabaseExportArtifact> =>
+    SlaDatabaseImportService.exportPolicies(policies), [policies]);
+
+  const importWarnings = React.useCallback(async (file: File): Promise<ISlaWarningImportResult> => {
+    if (!canManageNotifications) throw new Error("SLA escalation permission is required.");
+    const result = await databaseImportRef.current!.importWarnings(file, {
+      policies,
+      existingWarnings: warnings,
+      recipientPermissionSets,
+      notificationChannels: ["Email"],
+      skipExisting: true,
+    });
+    setWarnings((current) => [...current, ...result.imported]);
+    return result;
+  }, [canManageNotifications, policies, recipientPermissionSets, warnings]);
 
   const openPolicyHistory = React.useCallback(async (
     policy: ISlaPolicyAdministrationRecord,
@@ -564,29 +601,70 @@ export const useSlaAdministrationVM = (
 
       for (const aggregate of ticketSlas) {
         const projection = aggregate.snapshot.projection;
-        const rules = projection
-          ? warnings.filter((warning) => warning.isActive && warning.slaDefinitionId === projection.policy.id)
-          : [];
-        if (!projection || aggregate.snapshot.actuals.resolvedAt || projection.pauseReason || !rules.length) {
+        if (!projection) {
           summary.skippedTickets += 1;
           continue;
         }
+        let evaluatedAggregate = aggregate;
         try {
+          // Warning evaluation also acts as the SLA maintenance tick. This
+          // persists Breached/SLA_BREACHED for open tickets before creating
+          // notification candidates, so the two read models stay aligned.
           const calendar = getProjectionCalendar(aggregate);
           if (projection.calendarType === "BusinessHours" && !calendar) {
             throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
           }
-          const readModel = lifecycleRef.current!.toReadModel(aggregate, asOf, calendar);
-          const permissionSetIds = Array.from(new Set(rules.reduce<number[]>((ids, warning) =>
+          const evaluated = lifecycleRef.current!.evaluate(
+            aggregate,
+            asOf,
+            "SLA Monitor",
+            calendar,
+          );
+          if (
+            evaluated.snapshot.state !== aggregate.snapshot.state ||
+            evaluated.events.length !== aggregate.events.length
+          ) {
+            evaluatedAggregate = await dataSource.saveTicketSla(evaluated);
+            setTicketSlas((current) => current.map((item) =>
+              item.snapshot.ticketId === evaluatedAggregate.snapshot.ticketId
+                ? evaluatedAggregate
+                : item));
+          } else {
+            evaluatedAggregate = evaluated;
+          }
+        } catch (caught) {
+          summary.failedTickets += 1;
+          console.error("[SLA_TICKET_STATUS_EVALUATION_FAILED]", {
+            ticketId: aggregate.snapshot.ticketId,
+            error: caught,
+          });
+          continue;
+        }
+
+        const evaluatedProjection = evaluatedAggregate.snapshot.projection;
+        const evaluatedRules = evaluatedProjection
+          ? warnings.filter((warning) => warning.isActive && warning.slaDefinitionId === evaluatedProjection.policy.id)
+          : [];
+        if (evaluatedAggregate.snapshot.actuals.resolvedAt || evaluatedProjection?.pauseReason || !evaluatedRules.length) {
+          summary.skippedTickets += 1;
+          continue;
+        }
+        try {
+          const calendar = getProjectionCalendar(evaluatedAggregate);
+          if (projection.calendarType === "BusinessHours" && !calendar) {
+            throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
+          }
+          const readModel = lifecycleRef.current!.toReadModel(evaluatedAggregate, asOf, calendar);
+          const permissionSetIds = Array.from(new Set(evaluatedRules.reduce<number[]>((ids, warning) =>
             ids.concat(warning.recipientPermissionSets.map((item) => item.id)), [])));
           const recipients = await dataSource.getNotificationRecipients(
-            aggregate.snapshot.ticketId,
+            evaluatedAggregate.snapshot.ticketId,
             permissionSetIds,
           );
           const evaluation = notificationRef.current!.evaluate({
-            aggregate,
+            aggregate: evaluatedAggregate,
             readModel,
-            rules,
+            rules: evaluatedRules,
             recipients,
             asOf,
           });
@@ -723,6 +801,9 @@ export const useSlaAdministrationVM = (
     policyHistory,
     publish,
     refreshDefinitions,
+    importDefinitions,
+    exportDefinitions,
+    importWarnings,
     openPolicyHistory,
     retryPolicyHistory,
     closePolicyHistory,

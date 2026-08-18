@@ -5,15 +5,16 @@ import {
 
 describe("SlaCodePolicy", () => {
   it("normalizes one stable SLA code", () => {
-    expect(normalizeSlaCode(" sla-crit_1 ")).toBe("SLA-CRIT_1");
+    expect(normalizeSlaCode(" sla-crit_1 ")).toBe("sla-crit_1");
   });
 
-  it("accepts a stable code without an SLA prefix", () => {
-    expect(normalizeSlaCode(" customer-critical_1 ")).toBe("CUSTOMER-CRITICAL_1");
+  it("accepts codes without a technical-character restriction", () => {
+    expect(normalizeSlaCode("  VNPT-Bảo hành-Mức Nghiêm trọng-A-2h  "))
+      .toBe("VNPT-Bảo hành-Mức Nghiêm trọng-A-2h");
   });
 
-  it("rejects invalid technical codes", () => {
-    expect(() => normalizeSlaCode("crit 1")).toThrow("Mã SLA");
+  it("rejects blank codes", () => {
+    expect(() => normalizeSlaCode("   ")).toThrow("Mã SLA");
   });
 
   it("directs duplicate codes to the existing stable item", () => {

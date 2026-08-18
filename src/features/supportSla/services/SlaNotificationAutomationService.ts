@@ -8,7 +8,7 @@ import type {
   ISlaRetryPolicy,
 } from "../models/ISlaNotification";
 import type { ISlaWarningPolicyDefinition, SlaWarningMilestone } from "../models/ISlaPolicyAdministration";
-import type { TicketSlaTarget } from "../models/ITicketSla";
+import type { ITicketSlaTargetClock, TicketSlaTarget } from "../models/ITicketSla";
 import { SLA_WORKING_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
@@ -172,7 +172,12 @@ export default class SlaNotificationAutomationService {
           "Email",
         );
         if (!clock || completed.has(keyPrefix)) return dates;
-        const actionAt = new Date(clock.dueAt.getTime() - rule.thresholdMinutes * MINUTE_IN_MILLISECONDS);
+        const actionAt = this.actionAt(
+          clock,
+          projection.calendarType,
+          rule.thresholdMinutes,
+          input.calendar,
+        );
         dates.push(actionAt <= input.asOf ? input.asOf : actionAt);
         return dates;
       }, [])
@@ -180,7 +185,22 @@ export default class SlaNotificationAutomationService {
   }
 
   private thresholdReached(rule: ISlaWarningPolicyDefinition, targetMinutes: number, remainingMinutes: number): boolean {
-    return remainingMinutes <= rule.thresholdMinutes;
+    const elapsedMinutes = Math.max(0, targetMinutes - remainingMinutes);
+    return elapsedMinutes >= rule.thresholdMinutes;
+  }
+
+  private actionAt(
+    clock: ITicketSlaTargetClock,
+    calendarType: "AlwaysOn" | "BusinessHours",
+    thresholdMinutes: number,
+    calendar: ISlaNextActionInput["calendar"],
+  ): Date {
+    if (calendarType === "BusinessHours") {
+      return this.addBusinessMinutes(clock.clock.startedAt, thresholdMinutes, calendar);
+    }
+    return new Date(
+      clock.dueAt.getTime() - (clock.targetMinutes - thresholdMinutes) * MINUTE_IN_MILLISECONDS,
+    );
   }
 
   private resolveRecipients(

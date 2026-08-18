@@ -29,8 +29,8 @@ const mapping: ISlaProjectSlaMapping = {
 };
 const rules: readonly ISlaWarningPolicyDefinition[] = [
   { id: 10, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn", recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Agent" }], notificationChannels: ["Email"], isActive: true, warningKey: "10" },
-  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 20, action: "L2", recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
-  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdMinutes: 30, action: "Leadership", recipientPermissionSets: [{ id: 3, code: "ADM_SYS_ADMIN", title: "Admin" }], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
+  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 80, action: "L2", recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
+  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdMinutes: 100, action: "Leadership", recipientPermissionSets: [{ id: 3, code: "ADM_SYS_ADMIN", title: "Admin" }], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
 ];
 const openedAt = new Date("2026-07-30T00:00:00.000Z");
 const aggregate = () => new TicketSlaLifecycleService().start({
