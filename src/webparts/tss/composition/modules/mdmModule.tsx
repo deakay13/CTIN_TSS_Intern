@@ -16,6 +16,7 @@ import {
 } from "@features/supportCatalog";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
+import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
 
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 
@@ -117,11 +118,28 @@ export const useMdmPageModule = (
             </MdmPageShell>
           </MdmRouteGate>
         ),
+        projectDataImport: (
+          <MdmRouteGate
+            action={MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE}
+            resourceCode="MDM_DATA_IMPORT"
+            message="Bạn không có quyền thực hiện import dữ liệu."
+          >
+            <MdmPageShell>
+              {context ? (
+                <ProjectDataImportPage spHttpClient={context.spHttpClient} siteUrl={context.pageContext.web.absoluteUrl} />
+              ) : (
+                <PageState kind="error" message="Không tìm thấy context SharePoint để thực thi import." />
+              )}
+            </MdmPageShell>
+          </MdmRouteGate>
+        ),
       },
     }),
     [
       catalog,
       runtime.platform.operationsRuntime,
+      context,
+      runtime.adm.access,
     ],
   );
 };
