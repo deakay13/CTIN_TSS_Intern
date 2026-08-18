@@ -1,0 +1,42 @@
+
+require("./Tss.module.css");
+const styles = {
+  tss: 'tss_6e50cdb8',
+  inTeams: 'inTeams_6e50cdb8',
+  contentArea: 'contentArea_6e50cdb8',
+  homeShell: 'homeShell_6e50cdb8',
+  homeHeader: 'homeHeader_6e50cdb8',
+  homeTitle: 'homeTitle_6e50cdb8',
+  handWave: 'handWave_6e50cdb8',
+  homeSubtitle: 'homeSubtitle_6e50cdb8',
+  searchForm: 'searchForm_6e50cdb8',
+  searchInput: 'searchInput_6e50cdb8',
+  searchButton: 'searchButton_6e50cdb8',
+  featureGrid: 'featureGrid_6e50cdb8',
+  featureCard: 'featureCard_6e50cdb8',
+  featureCardComingSoon: 'featureCardComingSoon_6e50cdb8',
+  featureIcon: 'featureIcon_6e50cdb8',
+  featureName: 'featureName_6e50cdb8',
+  featureDescription: 'featureDescription_6e50cdb8',
+  featureBadge: 'featureBadge_6e50cdb8',
+  noResult: 'noResult_6e50cdb8',
+  featureShell: 'featureShell_6e50cdb8',
+  home: 'home_6e50cdb8',
+  featureContent: 'featureContent_6e50cdb8',
+  featureHeader: 'featureHeader_6e50cdb8',
+  backButton: 'backButton_6e50cdb8',
+  backIcon: 'backIcon_6e50cdb8',
+  featureHeading: 'featureHeading_6e50cdb8',
+  featureTitle: 'featureTitle_6e50cdb8',
+  featureSubtitle: 'featureSubtitle_6e50cdb8',
+  comingSoon: 'comingSoon_6e50cdb8',
+  comingSoonIcon: 'comingSoonIcon_6e50cdb8',
+  comingSoonTitle: 'comingSoonTitle_6e50cdb8',
+  comingSoonDescription: 'comingSoonDescription_6e50cdb8',
+  layoutWithSidebar: 'layoutWithSidebar_6e50cdb8',
+  mainContent: 'mainContent_6e50cdb8',
+  sidebarOverlay: 'sidebarOverlay_6e50cdb8',
+  open: 'open_6e50cdb8'
+};
+
+export default styles;

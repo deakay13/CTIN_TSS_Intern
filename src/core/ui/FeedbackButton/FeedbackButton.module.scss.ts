@@ -1,0 +1,42 @@
+
+require("./FeedbackButton.module.css");
+const styles = {
+  fab: 'fab_9b6f0392',
+  fabOpen: 'fabOpen_9b6f0392',
+  fabIcon: 'fabIcon_9b6f0392',
+  fabLabel: 'fabLabel_9b6f0392',
+  pulseRing: 'pulseRing_9b6f0392',
+  panel: 'panel_9b6f0392',
+  fadeInScale: 'fadeInScale_9b6f0392',
+  closing: 'closing_9b6f0392',
+  fadeOutScale: 'fadeOutScale_9b6f0392',
+  panelHeader: 'panelHeader_9b6f0392',
+  panelHeaderLeft: 'panelHeaderLeft_9b6f0392',
+  panelHeaderIcon: 'panelHeaderIcon_9b6f0392',
+  panelTitle: 'panelTitle_9b6f0392',
+  panelSubtitle: 'panelSubtitle_9b6f0392',
+  panelClose: 'panelClose_9b6f0392',
+  panelBody: 'panelBody_9b6f0392',
+  ratingSection: 'ratingSection_9b6f0392',
+  ratingLabel: 'ratingLabel_9b6f0392',
+  ratingStars: 'ratingStars_9b6f0392',
+  starBtn: 'starBtn_9b6f0392',
+  starActive: 'starActive_9b6f0392',
+  textareaWrapper: 'textareaWrapper_9b6f0392',
+  textarea: 'textarea_9b6f0392',
+  attachmentRow: 'attachmentRow_9b6f0392',
+  attachBtn: 'attachBtn_9b6f0392',
+  fileChip: 'fileChip_9b6f0392',
+  fileChipName: 'fileChipName_9b6f0392',
+  fileChipRemove: 'fileChipRemove_9b6f0392',
+  panelFooter: 'panelFooter_9b6f0392',
+  btnCancel: 'btnCancel_9b6f0392',
+  btnSubmit: 'btnSubmit_9b6f0392',
+  successState: 'successState_9b6f0392',
+  successIcon: 'successIcon_9b6f0392',
+  successTitle: 'successTitle_9b6f0392',
+  successMsg: 'successMsg_9b6f0392',
+  hiddenInput: 'hiddenInput_9b6f0392'
+};
+
+export default styles;
