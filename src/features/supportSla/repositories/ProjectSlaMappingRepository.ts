@@ -37,6 +37,7 @@ export default class ProjectSlaMappingRepository
         "Id",
         "ProjectId/Id",
         "ProjectId/ProjectCode",
+        "SeverityId/Id",
         "SeverityId/SeverityCode",
         "SeverityId/Level",
         "SlaDefinitionId/Id",
@@ -62,7 +63,19 @@ export default class ProjectSlaMappingRepository
           effectiveTo: this.effectiveTo(item),
         });
       } catch (caught) {
-
+        console.warn("[SLA_MAPPING_INVALID_ITEM]", JSON.stringify({
+          id: item.Id,
+          projectLookup: item.ProjectId,
+          severityLookup: item.SeverityId,
+          slaDefinitionLookup: item.SlaDefinitionId,
+          error: caught instanceof Error
+            ? {
+              name: caught.name,
+              message: caught.message,
+              stack: caught.stack,
+            }
+            : String(caught),
+        }));
       }
       return mappings;
     }, []);

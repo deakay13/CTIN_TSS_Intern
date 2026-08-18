@@ -139,10 +139,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
 
   const severityConfigurationWarning = React.useMemo(() => {
-    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length === 0) return undefined;
-    const issue = catalog.severityConfigurationIssues[0];
+    const selectedSeverityId = vm.values.severityId;
+    if (
+      !activeProjectId ||
+      selectedSeverityId === undefined ||
+      catalog.isLoadingSeverities ||
+      catalog.severities.length === 0
+    ) return undefined;
+    const issue = catalog.severityConfigurationIssues.find(
+      (candidate) => candidate.severityId === selectedSeverityId,
+    );
     return issue ? `Một số mức độ nghiêm trọng chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
-  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues, vm.values.severityId]);
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>

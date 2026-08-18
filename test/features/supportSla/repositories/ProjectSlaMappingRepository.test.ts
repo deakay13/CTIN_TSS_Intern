@@ -28,7 +28,7 @@ describe("ProjectSlaMappingRepository", () => {
   it("maps verified project, severity and SLA lookups", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getItemById").mockResolvedValue({ Id: 8 });
-    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([{
       Id: 5,
       ProjectId: { Id: 8 },
       SeverityId: { Id: 3, Level: "High" },
@@ -46,6 +46,12 @@ describe("ProjectSlaMappingRepository", () => {
       severity: "High",
       slaDefinitionId: 21,
     }));
+    expect(getAllItems).toHaveBeenCalledWith(
+      "TSS_ProjectSLAMappings",
+      expect.objectContaining({
+        select: expect.arrayContaining(["SeverityId/Id"]),
+      }),
+    );
   });
 
   it("maps Major from the shared severity catalog", async () => {

@@ -11,7 +11,7 @@ jest.mock("@core/ui/buttons", () => ({
 }));
 
 jest.mock("@core/ui/InlineAlert", () => ({
-  InlineAlert: () => null,
+  InlineAlert: (props: { message?: string }) => React.createElement("inline-alert", props),
 }));
 
 jest.mock("@core/ui/fields", () => ({
@@ -164,6 +164,54 @@ describe("TicketForm", () => {
     expect(severityField!.props.options).toEqual([
       { value: "2", label: "Medium" },
     ]);
+  });
+
+  it("does not warn when the selected severity is covered but another severity is missing", async () => {
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
+      loadProjects: jest.fn().mockResolvedValue([{ id: 10, label: "Project A", customerId: 20, isActive: true }]),
+      loadDevices: jest.fn().mockResolvedValue([]),
+      loadSeverities: jest.fn().mockResolvedValue([]),
+      loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+        projectId: 10,
+        severities: [{ id: 2, code: "SVRT-02", level: "Medium" }],
+        issues: [{ severityId: 3, code: "NoMapping", message: "Missing mapping" }],
+      }),
+      loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+      loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Incident" }]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      resolveSlaConfiguration: jest.fn().mockResolvedValue({
+        policyCode: "SLA-01",
+        policyRevisionLabel: "1.0",
+        responseMinutes: 30,
+        resolutionMinutes: 480,
+      }),
+    };
+
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "Covered severity",
+        description: "",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        serial: "",
+      },
+      catalogAdapter: catalogAdapter as any,
+      onSubmit: jest.fn(),
+    }));
+
+    await act(async () => {
+      for (let index = 0; index < 12; index += 1) await Promise.resolve();
+    });
+
+    expect(renderer.root.findAll((node) =>
+      (node.type as unknown as string) === "inline-alert" && node.props.type === "warning",
+    )).toHaveLength(0);
   });
 
   it("does not restart ADM routing when routing state re-renders the Create form", async () => {
