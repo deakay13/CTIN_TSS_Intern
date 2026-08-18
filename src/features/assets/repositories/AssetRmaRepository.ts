@@ -32,6 +32,20 @@ export default class AssetRmaRepository extends ListRepository {
     return item ? AssetRmaMapper.mapCase(item) : undefined;
   }
 
+  public async getAllCases(): Promise<IAssetRmaCase[]> {
+    let items: IAssetRmaListItem[] = [];
+    try {
+      items = await this.getAllItems<IAssetRmaListItem>(this.getConfiguredListTitle(), {
+        select: Object.values(ASSET_RMA_FIELDS),
+        top: 4000,
+      });
+    } catch (e) {
+      console.warn("Failed to fetch all RMA cases", e);
+      return [];
+    }
+    return items.map((i) => AssetRmaMapper.mapCase(i));
+  }
+
   public async create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase> {
     return this.commandRepo.create(input);
   }

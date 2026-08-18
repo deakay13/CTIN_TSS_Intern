@@ -23,7 +23,7 @@ export type {
   ISupportCategoryDraft,
   ISupportProjectDraft,
 } from "./models/ISupportCatalogManagement";
-export type { IDeviceReplacement, IDeviceReplacementDraft } from "./models/IDeviceReplacement";
+
 
 export {
   MDM_PERMISSION_ACTION_CODES,

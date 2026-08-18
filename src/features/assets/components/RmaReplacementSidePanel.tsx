@@ -1,64 +1,113 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import Modal from "@core/ui/Modal/Modal";
+import SidePanel from "@core/ui/SidePanel/SidePanel";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import DateField from "@core/ui/DateField/DateField";
 import Textarea from "@core/ui/fields/Textarea";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { type IAsset } from "../../models/IAsset";
+import { type IAsset } from "@features/supportCatalog/models/IAsset";
 import { SearchableDropdown } from "@core/ui/SearchableDropdown/SearchableDropdown";
 
-export interface IRmaReplacementModalProps {
+export interface IRmaReplacementSidePanelProps {
   isOpen: boolean;
   onClose: () => void;
-  rmaTargetAsset: IAsset | null;
-  newSerial: string;
-  setNewSerial: (val: string) => void;
-  replacementAt: string;
-  setReplacementAt: (val: string) => void;
-  rmaCaseNo: string;
-  setRmaCaseNo: (val: string) => void;
-  ticketId: string;
-  setTicketId: (val: string) => void;
+  asset: IAsset | null;
   ticketOptions: any[];
-  note: string;
-  setNote: (val: string) => void;
-  owner: string;
-  setOwner: (val: string) => void;
-  employeeOptions?: any[];
-  rmaCreatedAt: string;
-  setRmaCreatedAt: (val: string) => void;
-  receivedAt: string;
-  setReceivedAt: (val: string) => void;
-  defectReceivedAt: string;
-  setDefectReceivedAt: (val: string) => void;
-  defectReturnedAt: string;
-  setDefectReturnedAt: (val: string) => void;
-  rmaError?: string;
-  rmaSaving: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  employeeOptions: any[];
+  onSubmit: (draft: any) => Promise<void>;
   isMobile: boolean;
-  rmaHistory?: any[];
+  allAssets: readonly IAsset[];
 }
 
-export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
-  isOpen, onClose, rmaTargetAsset, newSerial, setNewSerial,
-  replacementAt, setReplacementAt, rmaCaseNo, setRmaCaseNo,
-  ticketId, setTicketId, ticketOptions, note, setNote,
-  owner, setOwner, employeeOptions = [], rmaCreatedAt, setRmaCreatedAt,
-  receivedAt, setReceivedAt, defectReceivedAt, setDefectReceivedAt,
-  defectReturnedAt, setDefectReturnedAt,
-  rmaError, rmaSaving, onSubmit, isMobile, rmaHistory = []
+export const RmaReplacementSidePanel: React.FC<IRmaReplacementSidePanelProps> = ({
+  isOpen, onClose, asset, ticketOptions = [], employeeOptions = [], onSubmit, isMobile, allAssets = []
 }) => {
+  const [newSerial, setNewSerial] = React.useState("");
+  const [replacementAt, setReplacementAt] = React.useState(new Date().toISOString().slice(0, 10));
+  const [rmaCaseNo, setRmaCaseNo] = React.useState("");
+  const [ticketId, setTicketId] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [owner, setOwner] = React.useState("");
+  const [rmaCreatedAt, setRmaCreatedAt] = React.useState(new Date().toISOString().slice(0, 10));
+  const [receivedAt, setReceivedAt] = React.useState("");
+  const [defectReceivedAt, setDefectReceivedAt] = React.useState("");
+  const [defectReturnedAt, setDefectReturnedAt] = React.useState("");
+  const [rmaError, setRmaError] = React.useState<string>();
+  const [rmaSaving, setRmaSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen && asset) {
+      setNewSerial("");
+      setReplacementAt(new Date().toISOString().slice(0, 10));
+      setRmaCaseNo("");
+      setTicketId("");
+      setNote("");
+      setOwner("");
+      setRmaCreatedAt(new Date().toISOString().slice(0, 10));
+      setReceivedAt("");
+      setDefectReceivedAt("");
+      setDefectReturnedAt("");
+      setRmaError(undefined);
+    }
+  }, [isOpen, asset]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!asset) return;
+    const cleanNewSerial = newSerial.trim().toUpperCase();
+    
+    if (!cleanNewSerial) { setRmaError("Vui lòng nhập Số Serial mới."); return; }
+    if (!/^[A-Z0-9_-]{3,50}$/i.test(cleanNewSerial)) {
+      setRmaError("Số Serial mới chỉ được chứa chữ cái, chữ số, dấu gạch ngang (từ 3 đến 50 ký tự).");
+      return;
+    }
+    if (asset.serialNumber && cleanNewSerial === asset.serialNumber.trim().toUpperCase()) {
+      setRmaError("Số Serial mới không được trùng với Serial cũ hiện tại.");
+      return;
+    }
+    
+    const duplicateAsset = allAssets.find((a) => a.id !== asset.id && a.serialNumber && a.serialNumber.trim().toUpperCase() === cleanNewSerial);
+    if (duplicateAsset) {
+      setRmaError(`Số Serial "${cleanNewSerial}" đã tồn tại cho thiết bị "${duplicateAsset.assetCode}" trên hệ thống!`);
+      return;
+    }
+
+    if (!replacementAt.trim()) { setRmaError("Vui lòng chọn Ngày thay thế."); return; }
+    
+    setRmaSaving(true);
+    setRmaError(undefined);
+    try {
+      await onSubmit({
+        assetId: asset.id,
+        assetCode: asset.assetCode,
+        originalSerialNumber: asset.serialNumber || "",
+        replacementSerialNumber: cleanNewSerial,
+        openedAt: new Date(replacementAt),
+        vendorCaseReference: rmaCaseNo.trim() || undefined,
+        ticketId: ticketId.trim() || undefined,
+        note: note.trim() || undefined,
+        owner: owner || undefined,
+        rmaCreatedAt: rmaCreatedAt ? new Date(rmaCreatedAt) : undefined,
+        receivedAt: receivedAt ? new Date(receivedAt) : undefined,
+        defectReceivedAt: defectReceivedAt ? new Date(defectReceivedAt) : undefined,
+        defectReturnedAt: defectReturnedAt ? new Date(defectReturnedAt) : undefined,
+      });
+      onClose();
+    } catch (err: any) {
+      setRmaError(err.message || String(err));
+    } finally {
+      setRmaSaving(false);
+    }
+  };
+
   return (
-    <Modal
+    <SidePanel
       isOpen={isOpen}
       onClose={onClose}
       title="Thay thế Serial Number / RMA"
-      size={isMobile ? "fullscreen" : "medium"}
+      width="medium"
       headerIcon="Refresh"
-      closeOnOverlayClick={false}
       footer={
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
           <ActionButton
@@ -81,14 +130,14 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
         </div>
       )}
 
-      {rmaTargetAsset && (
-        <form id="asset-rma-modal-form" onSubmit={onSubmit}>
+      {asset && (
+        <form id="asset-rma-modal-form" onSubmit={handleSubmit}>
           <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <div style={{ background: "#f3f2f1", padding: "12px", borderRadius: "4px" }}>
               <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>THÔNG TIN THIẾT BỊ CŨ</div>
-              <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>{rmaTargetAsset.assetCode} - {rmaTargetAsset.assetName || "Thiết bị"}</div>
+              <div style={{ fontWeight: 600, fontSize: "14px", marginTop: "2px" }}>{asset.assetCode} - {asset.assetName || "Thiết bị"}</div>
               <div style={{ fontSize: "13px", color: "#a80000", marginTop: "4px" }}>
-                Serial Number cũ: <strong>{rmaTargetAsset.serialNumber || "(Chưa có)"}</strong>
+                Serial Number cũ: <strong>{asset.serialNumber || "(Chưa có)"}</strong>
               </div>
             </div>
 
@@ -129,33 +178,6 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
           </div>
         </form>
       )}
-
-      {rmaTargetAsset && rmaHistory && (
-        <div style={{ marginTop: "24px", paddingTop: "20px", borderTop: "1px solid #edebe9" }}>
-          <div style={{ fontWeight: 600, fontSize: "16px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Icon iconName="History" /> Lịch sử thay thế Serial / RMA
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {(() => {
-              const records = rmaHistory.filter(r => r.oldDeviceId === rmaTargetAsset.id);
-              if (records.length === 0) {
-                return <div style={{ fontStyle: "italic", color: "#a19f9d", fontSize: "13px" }}>Chưa có lịch sử thay thế nào.</div>;
-              }
-              return records.map(record => (
-                <div key={record.id} style={{ background: "#f8f8f8", padding: "12px", borderRadius: "4px", borderLeft: "3px solid #0078d4" }}>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: "#323130", marginBottom: "4px" }}>
-                    {record.replacementAt ? new Date(record.replacementAt).toLocaleDateString("vi-VN") : "N/A"} - {record.rmaCaseNo || "(Không mã RMA)"}
-                  </div>
-                  <div style={{ fontSize: "13px", color: "#605e5c" }}>
-                    S/N cũ: <strong>{record.oldSerialNumber || "(Chưa có)"}</strong> → S/N mới: <strong>{record.newSerial}</strong>
-                  </div>
-                  {record.ticketId && <div style={{ fontSize: "12px", color: "#a19f9d", marginTop: "4px" }}>Ticket liên kết: {record.ticketId}</div>}
-                </div>
-              ));
-            })()}
-          </div>
-        </div>
-      )}
-    </Modal>
+    </SidePanel>
   );
 };

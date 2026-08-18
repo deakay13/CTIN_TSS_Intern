@@ -37,6 +37,7 @@ export interface IAssetTableProps {
   canReplaceSerial: boolean;
   onEdit: (asset: IAsset) => void;
   onRma: (asset: IAsset) => void;
+  onRmaHistory: (asset: IAsset) => void;
   getProjectHref?: (asset: IAsset) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -51,6 +52,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   canReplaceSerial,
   onEdit,
   onRma,
+  onRmaHistory,
   getProjectHref,
   emptyTitle,
   emptyDescription,
@@ -69,39 +71,6 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       width: "180px",
       sortAccessor: (item) => item.assetName || item.assetCode,
       render: (item) => item.assetName || item.assetCode,
-    },
-    {
-      id: "supportProjectId",
-      title: "Mã hợp đồng",
-      width: "160px",
-      sortAccessor: (item) => item.projectCode || projectMap.get(item.supportProjectId) || "",
-      render: (item) => {
-        const code = item.projectCode || projectMap.get(item.supportProjectId) || (item.supportProjectId ? `Mã hợp đồng #${item.supportProjectId}` : undefined);
-        return code ? (
-          <MdmRecordLink
-            to={getProjectHref?.(item)}
-            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode}`}
-          >
-            {code}
-          </MdmRecordLink>
-        ) : <span style={{ color: "#a19f9d" }}>-</span>;
-      },
-    },
-    {
-      id: "projectName",
-      title: "Tên hợp đồng",
-      width: "180px",
-      sortAccessor: (item) => item.projectName || projectNameMap.get(item.supportProjectId) || "",
-      render: (item) => {
-        const name = item.projectName || projectNameMap.get(item.supportProjectId);
-        return name ? <span>{name}</span> : <span style={{ color: "#a19f9d" }}>-</span>;
-      },
-    },
-    {
-      id: "assetType", title: "Loại", width: "120px", sortAccessor: (item) => item.assetType || "", render: (item) => item.assetType || "-",
-    },
-    {
-      id: "techGroup", title: "Nhóm công nghệ", width: "150px", sortAccessor: (item) => item.techGroup || "", render: (item) => item.techGroup || "-",
     },
     {
       id: "vendorName",
@@ -128,36 +97,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       sortAccessor: (item) => item.serialNumber,
       render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.serialNumber}</span>,
     },
-    {
-      id: "installationLocation", title: "Vị trí", width: "150px", sortAccessor: (item) => item.installationLocation || "", render: (item) => item.installationLocation || "-",
-    },
-    {
-      id: "warrantyPeriod",
-      title: "Thời hạn hỗ trợ",
-      width: "180px",
-      sortAccessor: (item) => item.warrantyEndAt,
-      render: (item) => (
-        <div style={{ fontSize: "13px", lineHeight: "1.5" }}>
-          <div>Từ {formatDateDisplay(item.warrantyStartAt)}</div>
-          <div style={{ color: "#605e5c" }}>đến {formatDateDisplay(item.warrantyEndAt)}</div>
-        </div>
-      ),
-    },
-    {
-      id: "status",
-      title: "Trạng thái",
-      width: "130px",
-      sortAccessor: (item) => item.status,
-      render: (item) => {
-        const style = STATUS_COLORS[item.status] || { color: "#323130", bg: "#f3f2f1" };
-        return (
-          <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: 600, color: style.color, backgroundColor: style.bg, whiteSpace: "nowrap" }}>
-            {STATUS_LABELS[item.status] || item.status}
-          </span>
-        );
-      },
-    },
-    ...(hasManageRole || canReplaceSerial ? [{
+    ...(hasManageRole ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -168,7 +108,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
           <CatalogOverflowActions
             actions={[
               ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
-              ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
+              { key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) }
             ]}
             ariaLabel="Thao tác"
           />

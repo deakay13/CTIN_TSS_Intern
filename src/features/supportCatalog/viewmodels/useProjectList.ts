@@ -19,6 +19,8 @@ export const useProjectList = (
   context: IMdmListContextFilter = {},
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
+  const [selectedRegion, setSelectedRegion] = React.useState("");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
 
@@ -69,6 +71,24 @@ export const useProjectList = (
         matchesSearch(project.deviceName, term) ||
         matchesSearch(project.poCode, term);
 
+      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
+
+      let computedStatus = "active";
+      const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      const isExpiredByDate = project.customerServiceEndAt && new Date(project.customerServiceEndAt) < today;
+
+      if (isExpiredByDate) {
+        computedStatus = "expired";
+      } else if (!project.isActive) {
+        computedStatus = "inactive";
+      } else if (project.status?.toLowerCase() === "draft") {
+        computedStatus = "draft";
+      } else {
+        computedStatus = "active";
+      }
+
+      const matchStatus = selectedStatus === "all" || selectedStatus === computedStatus;
+
       const filterStart = parseDateFilter(startDate);
       const filterEnd = parseDateFilter(endDate);
       const filterEndDay = filterEnd ? new Date(filterEnd.getFullYear(), filterEnd.getMonth(), filterEnd.getDate(), 23, 59, 59) : null;
@@ -80,12 +100,14 @@ export const useProjectList = (
       const matchStartDate = !filterStart || (projectDate ? projectDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (projectDate ? projectDate <= filterEndDay : true);
 
-      return matchSearch && matchStartDate && matchEndDate;
+      return matchSearch && matchRegion && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextProjects, debouncedSearchTerm, startDate, endDate, dynamicCategories]);
+  }, [contextProjects, debouncedSearchTerm, selectedRegion, selectedStatus, startDate, endDate, dynamicCategories]);
 
   return {
     searchTerm, setSearchTerm,
+    selectedRegion, setSelectedRegion,
+    selectedStatus, setSelectedStatus,
     startDate, setStartDate,
     endDate, setEndDate,
     filteredProjects,

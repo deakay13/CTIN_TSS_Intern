@@ -46,7 +46,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
         </div>
 
-        {vendorOptions.length > 1 && (
+        {vendorOptions.length > 0 && (
           <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>

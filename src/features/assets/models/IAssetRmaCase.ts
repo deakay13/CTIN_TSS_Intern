@@ -10,13 +10,21 @@ export type AssetRmaStatus = (typeof ASSET_RMA_STATUSES)[number];
 
 export interface IAssetRmaCase {
   id: number;
-  ticketId: number;
+  ticketId?: number | string;
   assetId: number;
+  assetCode?: string;
   originalSerialNumber: string;
   replacementSerialNumber?: string;
   vendorCaseReference?: string;
   status: AssetRmaStatus;
-  openedAt: Date;
+  openedAt: Date | string;
+  
+  // New fields unified from SupportCatalog's IDeviceReplacement
+  note?: string;
+  owner?: string;
+  receivedAt?: Date | string;
+  defectReceivedAt?: Date | string;
+  defectReturnedAt?: Date | string;
 }
 
 export interface IAssetRmaEvent {
