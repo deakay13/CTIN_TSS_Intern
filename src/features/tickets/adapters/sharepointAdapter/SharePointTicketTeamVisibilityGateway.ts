@@ -25,7 +25,7 @@ interface ITeamMemberRow {
 interface ITeamRow { Id?: unknown; IsActive?: unknown; }
 interface IEmployeeRow { Email?: unknown; Title?: unknown; IsTssActive?: unknown; }
 
-const ACTIVE_ROLES = ["PrimaryLeader", "Member", "Backup"] as const;
+const ACTIVE_SHAREPOINT_ROLES = ["Leader", "PrimaryLeader", "Member", "Backup"] as const;
 
 /** Resolves current active support-team membership for Ticket visibility and notifications. */
 export class SharePointTicketTeamVisibilityGateway
@@ -57,9 +57,12 @@ export class SharePointTicketTeamVisibilityGateway
     const activeTeams = await this.activeTeamIds([teamId]);
     if (activeTeams.length === 0) return [];
     const members = await this.memberRows(
-      `TeamIdId eq ${teamId} and (${ACTIVE_ROLES.map((role) => `MemberRole eq '${role}'`).join(" or ")})`,
+      `TeamIdId eq ${teamId} and (${ACTIVE_SHAREPOINT_ROLES.map((role) => `MemberRole eq '${role}'`).join(" or ")})`,
     );
-    const employees = await this.activeEmployees();
+    const memberEmails = members
+      .map((member) => this.normalizeEmail(member.EmployeeId?.EMail))
+      .filter(Boolean);
+    const employees = await this.activeEmployees(memberEmails);
     const employeeByEmail = new Map(employees
       .map((employee) => {
         const email = this.normalizeEmail(employee.Email);
@@ -101,25 +104,31 @@ export class SharePointTicketTeamVisibilityGateway
     return rows.map((row) => this.number(row.Id)).filter((id): id is number => id !== undefined);
   }
 
-  private async activeEmployees(emails: readonly string[] = []): Promise<readonly IEmployeeRow[]> {
+  private async activeEmployees(emails: readonly string[]): Promise<readonly IEmployeeRow[]> {
     const listTitle = this.requiredConfig(ENV_TSS_EMPLOYEES_LIST_TITLE, "TSS_EMPLOYEES_LIST_TITLE");
     const normalized = Array.from(new Set(emails.map((email) => this.normalizeEmail(email)).filter(Boolean)));
-    const emailFilter = normalized.length === 0
-      ? undefined
-      : normalized.length === 1
-        ? `Email eq '${this.escape(normalized[0])}'`
-        : `(${normalized.map((email) => `Email eq '${this.escape(email)}'`).join(" or ")})`;
-    return this.getAllItems<IEmployeeRow>(listTitle, {
-      select: ["Email", "Title", "IsTssActive"],
-      filter: emailFilter ? `IsTssActive eq 1 and ${emailFilter}` : "IsTssActive eq 1",
-      top: 200,
-    });
+    if (normalized.length === 0) return [];
+    const batches: string[][] = [];
+    for (let offset = 0; offset < normalized.length; offset += 50) {
+      batches.push(normalized.slice(offset, offset + 50));
+    }
+    const results = await Promise.all(batches.map((batch) => {
+      const emailFilter = batch.length === 1
+        ? `Email eq '${this.escape(batch[0])}'`
+        : `(${batch.map((email) => `Email eq '${this.escape(email)}'`).join(" or ")})`;
+      return this.getAllItems<IEmployeeRow>(listTitle, {
+        select: ["Email", "Title", "IsTssActive"],
+        filter: `IsTssActive eq 1 and ${emailFilter}`,
+        top: 50,
+      });
+    }));
+    return results.reduce<IEmployeeRow[]>((rows, batch) => rows.concat(batch), []);
   }
 
   private role(value: unknown): ITicketTeamRecipient["role"] | undefined {
-    return ACTIVE_ROLES.includes(value as ITicketTeamRecipient["role"])
-      ? value as ITicketTeamRecipient["role"]
-      : undefined;
+    if (value === "Leader" || value === "PrimaryLeader") return "PrimaryLeader";
+    if (value === "Member" || value === "Backup") return value;
+    return undefined;
   }
 
   private lookupId(value: { Id?: unknown } | undefined): number | undefined {

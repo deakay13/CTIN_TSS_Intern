@@ -1,6 +1,6 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE } from "@config/EnvConfig";
+import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { AuthorizationPolicy } from "@features/supportAccess/domain/policies/AuthorizationPolicy";
 import type { EffectiveDataScopeExpression, IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
@@ -26,6 +26,7 @@ import SharePointTicketParticipantRepository from "./SharePointTicketParticipant
 import { ticketDiagnosticInfo } from "../../services/ticketDiagnostics";
 import TicketRuntimeAccessResolver from "./TicketRuntimeAccessResolver";
 import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
+import { SharePointTicketPendingAssignmentResolver } from "./SharePointTicketPendingAssignmentResolver";
 
 class TicketScopeResourceResolver extends ListRepository {
   private readonly regionRequests = new Map<number, Promise<string | undefined>>();
@@ -69,21 +70,6 @@ class TicketScopeResourceResolver extends ListRepository {
   }
 }
 
-/** Pending assignment effects must not grant stale Participating scope. */
-class TicketPendingAssignmentResolver extends ListRepository {
-  public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
-
-  public async ticketIds(ids: readonly number[]): Promise<ReadonlySet<number>> {
-    const distinct = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
-    if (distinct.length === 0) return new Set();
-    const rows = await this.getAllItems<{ TicketIdId?: unknown }>(ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE, {
-      select: ["TicketIdId"],
-      filter: `(${distinct.map((id) => `TicketIdId eq ${id}`).join(" or ")}) and ActivityType eq 'Assign' and PersistenceState eq 'Pending'`,
-      top: 200,
-    });
-    return new Set(rows.map((row) => Number(row.TicketIdId)).filter((id) => Number.isInteger(id) && id > 0));
-  }
-}
 /**
  * TKT authorization adapter. It evaluates the complete TKT action catalog in
  * one RBAC v2 snapshot and applies the selected action's own data scope to a
@@ -93,7 +79,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
   private readonly authorizationPolicy = new AuthorizationPolicy();
   private readonly scopeResourceResolver: TicketScopeResourceResolver;
   private readonly participantRepository: SharePointTicketParticipantRepository;
-  private readonly pendingAssignmentResolver: TicketPendingAssignmentResolver;
+  private readonly pendingAssignmentResolver: SharePointTicketPendingAssignmentResolver;
   private readonly runtimeAccessResolver: TicketRuntimeAccessResolver;
   private readonly teamVisibility: SharePointTicketTeamVisibilityGateway;
 
@@ -107,7 +93,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     this.runtimeAccessResolver = new TicketRuntimeAccessResolver(authorizationService, teamMembershipProvider);
     this.scopeResourceResolver = new TicketScopeResourceResolver(context);
     this.participantRepository = new SharePointTicketParticipantRepository(context);
-    this.pendingAssignmentResolver = new TicketPendingAssignmentResolver(context);
+    this.pendingAssignmentResolver = new SharePointTicketPendingAssignmentResolver(context);
     this.teamVisibility = new SharePointTicketTeamVisibilityGateway(context);
   }
 

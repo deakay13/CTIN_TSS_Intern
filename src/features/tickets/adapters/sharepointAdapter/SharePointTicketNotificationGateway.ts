@@ -119,7 +119,9 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
       candidates.push(...teamRecipients.map((recipient) => ({ ...recipient })));
     }
     const participants = await this.participants.list(ticket.id);
-    candidates.push(...participants.filter((item) => item.isActive).map((item) => ({
+    candidates.push(...participants
+      .filter((item) => item.isActive && (item.role === "Assignee" || item.role === "Collaborator"))
+      .map((item) => ({
       email: item.login,
       displayName: item.login,
       role: item.role,
