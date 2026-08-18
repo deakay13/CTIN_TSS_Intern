@@ -15,11 +15,10 @@ import { ExcelImportModal } from "./ExcelImportModal";
 import { useAssetForm, EMPTY_DRAFT } from "../viewmodels/useAssetForm";
 import { useAssetList } from "../viewmodels/useAssetList";
 import { formatDateDisplay } from "../helpers/utils";
-import { useRmaReplacement, type IRmaReplacementRecord } from "../viewmodels/useRmaReplacement";
+import { RmaReplacementModal, RmaSidePanel, type IAssetRmaRepository, type IAssetRmaCase } from "../../assets";
 import { AssetTable } from "./AssetManager/AssetTable";
 import { AssetFilterBar } from "./AssetManager/AssetFilterBar";
 import { AssetFormModal } from "./AssetManager/AssetFormModal";
-import { RmaReplacementModal } from "./AssetManager/RmaReplacementModal";
 import DataTable from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DateField from "@core/ui/DateField/DateField";
@@ -75,7 +74,8 @@ export interface IAssetCatalogManagerProps {
   readonly canViewProjects?: boolean;
   readonly canCreateDevices?: boolean;
   readonly guidedIntent?: MdmGuidedCreationIntent;
-  clearGuidedIntent?(): void;
+  clearGuidedIntent(): void;
+  rmaRepository?: IAssetRmaRepository;
 }
 
 export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
@@ -88,6 +88,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   canCreateDevices = false,
   guidedIntent,
   clearGuidedIntent = () => undefined,
+  rmaRepository,
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
@@ -181,8 +182,43 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     listVM.contextProjectCode ||
     (contextFilter.projectId ? `#${contextFilter.projectId}` : "")
   }`;
-  const rmaVM = useRmaReplacement(catalog, vm, addToast, (draft, id) => service.replaceSerial(draft, id));
+  const [ticketOptions, setTicketOptions] = React.useState<any[]>([]);
+  const [employeeOptions, setEmployeeOptions] = React.useState<any[]>([]);
 
+  React.useEffect(() => {
+    if (catalog.getTicketOptions) catalog.getTicketOptions().then(setTicketOptions).catch(() => {});
+    if (catalog.getEmployeeOptions) catalog.getEmployeeOptions().then(setEmployeeOptions).catch(() => {});
+  }, [catalog]);
+
+  const [isRmaFormOpen, setIsRmaFormOpen] = React.useState(false);
+  const [rmaTargetAsset, setRmaTargetAsset] = React.useState<IAsset | null>(null);
+  
+  const [isRmaHistoryOpen, setIsRmaHistoryOpen] = React.useState(false);
+  const [rmaCases, setRmaCases] = React.useState<readonly IAssetRmaCase[]>([]);
+
+  React.useEffect(() => {
+    if (rmaRepository) {
+      rmaRepository.getAllCases().then(setRmaCases).catch(() => {});
+    }
+  }, [rmaRepository]);
+
+  const openRmaModal = (asset: IAsset) => {
+    setRmaTargetAsset(asset);
+    setIsRmaFormOpen(true);
+  };
+  
+  const openRmaHistory = (asset: IAsset) => {
+    setRmaTargetAsset(asset);
+    setIsRmaHistoryOpen(true);
+  };
+
+  const handleRmaSubmit = async (draft: any) => {
+    if (!rmaRepository) throw new Error("RMA functionality is currently unavailable.");
+    await rmaRepository.create(draft);
+    const newCases = await rmaRepository.getAllCases();
+    setRmaCases(newCases);
+    vm.reload();
+  };
   const rawVendorOptions = dynamicVendorOptions.map(v => ({ value: v.vendorName || v.label, label: v.label })).filter(o => !!o.value);
   const uniqueFilterOptions = Array.from(new Map(rawVendorOptions.map(item => [item.value, item])).values());
   const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueFilterOptions];
@@ -214,7 +250,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           serialNumber: row.serialNumber || "",
           vendorName: row.vendorName || row.vendor || "",
           partNumber: row.partNumber || "PN-GENERIC",
-          installationLocation: row.installationLocation || "",
           supportProjectId: undefined,
           warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
           warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
@@ -335,7 +370,8 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           hasManageRole={hasManageRole}
           canReplaceSerial={canReplaceSerial}
           onEdit={handleEdit}
-          onRma={rmaVM.openRmaModal}
+          onRma={openRmaModal}
+          onRmaHistory={openRmaHistory}
           getProjectHref={
             canViewProjects
               ? (asset) => buildProjectPath(asset.supportProjectId)
@@ -372,16 +408,22 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
       />
 
       <RmaReplacementModal
-        isOpen={rmaVM.isRmaModalOpen} onClose={() => rmaVM.setIsRmaModalOpen(false)} rmaTargetAsset={rmaVM.rmaTargetAsset}
-        newSerial={rmaVM.newSerial} setNewSerial={rmaVM.setNewSerial} replacementAt={rmaVM.replacementAt} setReplacementAt={rmaVM.setReplacementAt}
-        rmaCaseNo={rmaVM.rmaCaseNo} setRmaCaseNo={rmaVM.setRmaCaseNo} ticketId={rmaVM.ticketId} setTicketId={rmaVM.setTicketId}
-        ticketOptions={rmaVM.ticketOptions} note={rmaVM.note} setNote={rmaVM.setNote} rmaError={rmaVM.rmaError} rmaSaving={rmaVM.rmaSaving}
-        owner={rmaVM.owner} setOwner={rmaVM.setOwner} employeeOptions={rmaVM.employeeOptions}
-        rmaCreatedAt={rmaVM.rmaCreatedAt} setRmaCreatedAt={rmaVM.setRmaCreatedAt}
-        receivedAt={rmaVM.receivedAt} setReceivedAt={rmaVM.setReceivedAt} defectReceivedAt={rmaVM.defectReceivedAt} setDefectReceivedAt={rmaVM.setDefectReceivedAt}
-        defectReturnedAt={rmaVM.defectReturnedAt} setDefectReturnedAt={rmaVM.setDefectReturnedAt}
-        onSubmit={rmaVM.handleRmaSubmit} isMobile={isMobile}
-        rmaHistory={rmaVM.rmaHistory}
+        isOpen={isRmaFormOpen}
+        onClose={() => setIsRmaFormOpen(false)}
+        asset={rmaTargetAsset}
+        allAssets={vm.records}
+        ticketOptions={ticketOptions}
+        employeeOptions={employeeOptions}
+        onSubmit={handleRmaSubmit}
+        isMobile={isMobile}
+      />
+
+      <RmaSidePanel
+        isOpen={isRmaHistoryOpen}
+        onClose={() => setIsRmaHistoryOpen(false)}
+        assetId={rmaTargetAsset?.id || 0}
+        assetCode={rmaTargetAsset?.assetCode || ""}
+        history={rmaTargetAsset ? rmaCases.filter(c => c.assetId === rmaTargetAsset.id) : []}
       />
 
       <ExcelImportModal

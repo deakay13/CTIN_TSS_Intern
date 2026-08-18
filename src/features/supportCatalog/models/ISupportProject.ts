@@ -20,4 +20,7 @@ export interface ISupportProject {
   vendorID?: string;
   customerWarning?: string;
   vendorWarning?: string;
+  owningRegion?: string;
+  isActive?: boolean;
+  status?: string;
 }

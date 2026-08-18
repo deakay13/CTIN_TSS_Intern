@@ -9,8 +9,6 @@ import DateField from "@core/ui/DateField/DateField";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
-import type { IAssetRmaCase, IAssetRmaEvent, AssetRmaStatus } from "../../assets";
-import { RmaCasePanel } from "../../assets";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { AssetCatalogManager } from "../components/AssetCatalogManager";
 import { MdmContextFilter } from "../ui/MdmContextFilter";
@@ -25,13 +23,13 @@ import {
 
 import type { ISupportAccess } from "@features/supportAccess";
 
+import type { IAssetRmaRepository } from "../../assets";
+
 export interface IAssetsPageProps {
   assets?: readonly IAsset[];
-  rmaCases?: readonly IAssetRmaCase[];
-  rmaEventsByCaseId?: Readonly<Record<number, readonly IAssetRmaEvent[]>>;
-  onTransitionRma?(rmaCaseId: number, status: AssetRmaStatus, replacementSerialNumber?: string): Promise<void> | void;
   catalog?: ISupportCatalogManagement;
   access?: ISupportAccess;
+  rmaRepository?: IAssetRmaRepository;
 }
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
@@ -92,14 +90,8 @@ interface IAssetNavigationProps {
 
 const ReadOnlyAssets: React.FC<{
   assets: readonly IAsset[];
-  rmaCases?: readonly IAssetRmaCase[];
-  rmaEventsByCaseId?: Readonly<Record<number, readonly IAssetRmaEvent[]>>;
-  onTransitionRma?(rmaCaseId: number, status: AssetRmaStatus, replacementSerialNumber?: string): Promise<void> | void;
 } & IAssetNavigationProps> = ({
   assets,
-  rmaCases = [],
-  rmaEventsByCaseId = {},
-  onTransitionRma,
   contextFilter,
   hasContext,
   onClearContext,
@@ -256,24 +248,20 @@ const ReadOnlyAssets: React.FC<{
         </span>
       ),
     },
+
     {
-      id: "installationLocation",
-      title: "Vị trí thiết bị",
-      width: "150px",
-      sortAccessor: (item) => item.installationLocation || "",
-      render: (item) => item.installationLocation || "-",
+      id: "warrantyStart",
+      title: "Bắt đầu hỗ trợ",
+      width: "140px",
+      sortAccessor: (item) => item.warrantyStartAt,
+      render: (item) => formatDateDisplay(item.warrantyStartAt),
     },
     {
-      id: "warrantyPeriod",
-      title: "Thời hạn hỗ trợ",
-      width: "180px",
+      id: "warrantyEnd",
+      title: "Kết thúc hỗ trợ",
+      width: "140px",
       sortAccessor: (item) => item.warrantyEndAt,
-      render: (item) => (
-        <div style={{ fontSize: "13px" }}>
-          <div>{formatDateDisplay(item.warrantyStartAt)}</div>
-          <div style={{ fontSize: "12px", color: "#605e5c" }}>đến {formatDateDisplay(item.warrantyEndAt)}</div>
-        </div>
-      ),
+      render: (item) => formatDateDisplay(item.warrantyEndAt),
     },
     {
       id: "status",
@@ -504,33 +492,16 @@ const ReadOnlyAssets: React.FC<{
         />
       </div>
 
-      {/* Modern RMA Case Panel History */}
-      {rmaCases.length > 0 && (
-        <div style={{ marginTop: "0px", background: "#ffffff", padding: "20px", borderRadius: "8px", border: "1px solid #e1dfdd", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
-          <h3 style={{ marginTop: 0, marginBottom: "16px", fontSize: "16px", fontWeight: 600 }}>
-            Hồ sơ Bảo hành & Thay thế RMA ({rmaCases.length})
-          </h3>
-          {rmaCases.map((rmaCase) => (
-            <RmaCasePanel
-              key={rmaCase.id}
-              rmaCase={rmaCase}
-              events={rmaEventsByCaseId[rmaCase.id] || []}
-              onTransition={onTransitionRma}
-            />
-          ))}
-        </div>
-      )}
+
     </>
   );
 };
 
 export const AssetsPage: React.FC<IAssetsPageProps> = ({
   assets = [],
-  rmaCases = [],
-  rmaEventsByCaseId = {},
-  onTransitionRma,
   catalog,
   access,
+  rmaRepository,
 }) => {
   const query = useMdmContextQuery();
   const { pendingIntent, clearPendingIntent } = useMdmGuidedCreationIntent();
@@ -557,14 +528,12 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
         <AssetCatalogManager
           catalog={catalog}
           access={access}
+          rmaRepository={rmaRepository}
           {...navigationProps}
         />
       ) : (
         <ReadOnlyAssets
           assets={assets}
-          rmaCases={rmaCases}
-          rmaEventsByCaseId={rmaEventsByCaseId}
-          onTransitionRma={onTransitionRma}
           {...navigationProps}
         />
       )}

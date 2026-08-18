@@ -37,6 +37,7 @@ import { ProjectTable } from "../components/ProjectManager/ProjectTable";
 import { ProjectFilterBar } from "../components/ProjectManager/ProjectFilterBar";
 import { ProjectFormModal } from "../components/ProjectManager/ProjectFormModal";
 import { parseDateFilter, formatDateDisplay } from "../helpers/utils";
+import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
 
 export interface ISupportProjectsPageProps {
   projects?: readonly ISupportProject[];
@@ -92,6 +93,9 @@ const ReadOnlyProjects: React.FC<
 
   const totalCount = projects.length;
 
+  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
+
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
@@ -109,7 +113,17 @@ const ReadOnlyProjects: React.FC<
             onClear={onClearContext}
           />
         )}
-        <ProjectFilterBar isMobile={isMobile} searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm} />
+        <ProjectFilterBar 
+          isMobile={isMobile} 
+          searchTerm={listVM.searchTerm} 
+          setSearchTerm={listVM.setSearchTerm} 
+          selectedRegion={listVM.selectedRegion}
+          setSelectedRegion={listVM.setSelectedRegion}
+          regionOptions={regionOptions}
+          selectedStatus={listVM.selectedStatus}
+          setSelectedStatus={listVM.setSelectedStatus}
+          statusOptions={statusOptions}
+        />
         <ProjectTable
           projects={pagination.paginatedItems}
           hasManageRole={false}
@@ -348,12 +362,9 @@ const ManagedProjects: React.FC<
           customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
           vendorServiceStartAt: firstRow.vendorServiceStartAt || firstRow.supStartDate ? new Date(firstRow.vendorServiceStartAt || firstRow.supStartDate) : undefined,
           vendorServiceEndAt: firstRow.vendorServiceEndAt || firstRow.supEndDate ? new Date(firstRow.vendorServiceEndAt || firstRow.supEndDate) : undefined,
-          deviceId: firstRow.deviceId || "",
-          deviceName: firstRow.deviceName || "",
-          devicePartNumber: firstRow.devicePartNumber || firstRow.partNumber || "",
           deviceSerialNumber: firstRow.deviceSerialNumber || firstRow.serialNumber || "",
-          poId: firstRow.poId || firstRow.poCode || "",
-          vendorId: firstRow.vendorId || firstRow.vendorID || "",
+          poCode: firstRow.poId || firstRow.poCode || "",
+          vendorID: firstRow.vendorId || firstRow.vendorID || "",
           customerWarning: firstRow.customerWarning || "",
           vendorWarning: firstRow.vendorWarning || "",
         });
@@ -373,7 +384,13 @@ const ManagedProjects: React.FC<
     if (successCount > 0) {
       addToast("success", "Thành công", `Đã nhập thành công ${successCount} dự án vào hệ thống!`);
     }
+    if (errorsList.length > 0) {
+      addToast("error", "Lỗi", `Có ${errorsList.length} dự án lỗi: ${errorsList.slice(0, 3).join(", ")}${errorsList.length > 3 ? "..." : ""}`);
+    }
   };
+
+  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
@@ -412,6 +429,12 @@ const ManagedProjects: React.FC<
           isMobile={isMobile}
           searchTerm={listVM.searchTerm}
           setSearchTerm={listVM.setSearchTerm}
+          selectedRegion={listVM.selectedRegion}
+          setSelectedRegion={listVM.setSelectedRegion}
+          regionOptions={regionOptions}
+          selectedStatus={listVM.selectedStatus}
+          setSelectedStatus={listVM.setSelectedStatus}
+          statusOptions={statusOptions}
           actionButtons={
             hasManageRole || canImport ? (
               <>

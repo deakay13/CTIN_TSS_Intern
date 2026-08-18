@@ -22,6 +22,7 @@ describe("ProjectDataImportService", () => {
   it("imports valid rows in dependency order and returns row outcomes", async () => {
     const repository = createRepository();
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
 
     const result = await service.importData([record(2, "PRJ-01")], jest.fn());
 
@@ -31,6 +32,8 @@ describe("ProjectDataImportService", () => {
     expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ serialNumber: "SN-2" }), 2);
     expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, poId: 3, deviceId: 4 });
     expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [] });
+    expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
+    consoleInfo.mockRestore();
   });
 
   it("continues after invalid or failing rows", async () => {
@@ -38,6 +41,8 @@ describe("ProjectDataImportService", () => {
     repository.upsertProject.mockRejectedValueOnce(new Error("SharePoint lỗi"));
     const invalid = { ...record(3, ""), projectName: "" };
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     const result = await service.importData([record(2, "PRJ-01"), invalid, record(4, "PRJ-02")], jest.fn());
 
@@ -47,5 +52,9 @@ describe("ProjectDataImportService", () => {
       expect.objectContaining({ sourceRow: 2, message: "SharePoint lỗi" }),
       expect.objectContaining({ sourceRow: 3, message: expect.stringContaining("Mã dự án") }),
     ]);
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"sourceRow":2'));
+    consoleInfo.mockRestore();
+    consoleError.mockRestore();
   });
 });
