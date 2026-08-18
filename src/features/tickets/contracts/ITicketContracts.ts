@@ -24,7 +24,7 @@ export type TktWaitingReason = (typeof TKT_WAITING_REASONS)[number];
 export const TKT_APPROVAL_STATUSES = ["NotRequired", "Pending", "Approved", "Rejected"] as const;
 export type TktApprovalStatus = (typeof TKT_APPROVAL_STATUSES)[number];
 
-export const TKT_CHANNELS = ["Email", "Chat", "Hotline", "Manual", "Portal"] as const;
+export const TKT_CHANNELS = ["Email", "Chat", "Hotline", "Manual", "Portal", "Telegram"] as const;
 export type TktChannel = (typeof TKT_CHANNELS)[number];
 
 export type TicketPriority = string;
@@ -213,7 +213,6 @@ export interface ITicketReadModel {
   readonly severityCode?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
-  readonly technologyKey?: string;
   readonly serialNumber?: string;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
@@ -312,7 +311,6 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketType: string;
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
-  readonly technologyKey?: string;
   readonly routingScopeType?: import("./ITicketDependencyGateways").TicketRoutingScopeType;
   readonly routingScopeValue?: string;
 }

@@ -36,6 +36,13 @@ describe('Mock Repositories', () => {
     expect(set!.actionCodes).toContain('ticket.read');
   });
 
+  it('should not hard-code SLA grants in mock permission sets', async () => {
+    const repo = new MockPermissionSetRepository();
+    const sets = await repo.getPermissionSets();
+
+    expect(sets.flatMap(set => set.actionCodes).some(code => code.startsWith('sla.'))).toBe(false);
+  });
+
   it('should return null for unknown permission set code', async () => {
     const repo = new MockPermissionSetRepository();
     const set = await repo.getPermissionSetByCode('UNKNOWN');

@@ -115,9 +115,7 @@ export const SlaWarningsSection: React.FC<{
       id: "threshold",
       title: "Ngưỡng cảnh báo",
       width: "110px",
-      render: (warning) => warning.thresholdPercent
-        ? `${warning.thresholdPercent}%`
-        : `${warning.thresholdMinutes} phút`,
+      render: (warning) => `${warning.thresholdMinutes} phút`,
     },
     {
       id: "action",

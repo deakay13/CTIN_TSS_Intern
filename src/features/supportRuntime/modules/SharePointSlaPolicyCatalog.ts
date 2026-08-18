@@ -45,11 +45,8 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
       policy.severity === severity,
     ).filter((policy) =>
       isSlaEffectiveAt(policy.effectiveFrom || new Date(0).toISOString(), policy.effectiveTo, asOf),
-    ).sort((left, right) =>
-      (left.priority || Number.MAX_SAFE_INTEGER) - (right.priority || Number.MAX_SAFE_INTEGER) ||
-      (right.effectiveFrom || "").localeCompare(left.effectiveFrom || "") ||
-      right.version - left.version,
     );
+    if (matches.length > 1) throw new Error("Multiple effective SLA mappings match the same project and severity.");
     return matches[0];
   }
 
@@ -68,35 +65,32 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
     return mappings.reduce<ISlaPolicy[]>((result, mapping) => {
       const definition = definitions.find((candidate) =>
         candidate.id === mapping.slaDefinitionId &&
-        candidate.status === "Published" &&
-        candidate.severity === mapping.severity,
+        candidate.status === "Published",
       );
       if (!definition) return result;
-      if (!definition.severityId || definition.severityId <= 0) {
+      if (!mapping.severityId || mapping.severityId <= 0) {
         throw new Error(
-          `Published SLA '${definition.code}' has no valid SeverityId lookup.`,
+          `SLA mapping #${mapping.id} has no valid SeverityId lookup.`,
         );
       }
       result.push({
         id: definition.id,
         code: definition.code,
         supportProjectId: mapping.projectId,
-        severityId: definition.severityId,
-        severity: definition.severity,
-        severityLevel: definition.severity,
+        severityId: mapping.severityId,
+        severity: mapping.severity,
+        severityLevel: mapping.severity,
         calendarType: definition.calendarType,
         businessCalendarId: definition.businessCalendarId,
         responseMinutes: definition.responseMinutes,
         onsiteMinutes: definition.onsiteMinutes,
         workaroundMinutes: definition.workaroundMinutes,
         resolutionMinutes: definition.resolutionMinutes,
-        updateMinutes: definition.updateMinutes,
         warningPercent: DEFAULT_WARNING_PERCENT,
         riskPercent: DEFAULT_RISK_PERCENT,
         revisionLabel: definition.revisionLabel,
         version: definition.version,
         isActive: true,
-        priority: mapping.priority,
         effectiveFrom: mapping.effectiveFrom,
         effectiveTo: mapping.effectiveTo,
       });

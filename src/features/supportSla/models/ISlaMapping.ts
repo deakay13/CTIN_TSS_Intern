@@ -11,10 +11,10 @@ export interface ISlaProjectSlaMapping {
   severityId?: number;
   severity: TicketSeverity;
   slaDefinitionId: number;
+  /** Lower number wins when Project + Severity has multiple effective mappings. */
   priority: number;
   effectiveFrom: string;
   effectiveTo?: string;
-  isDefault: boolean;
 }
 
 export interface ISlaResolutionResult {

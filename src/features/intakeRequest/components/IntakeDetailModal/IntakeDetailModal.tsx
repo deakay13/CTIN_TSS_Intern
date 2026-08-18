@@ -6,6 +6,7 @@ import InlineAlert, { type InlineAlertType } from "@core/ui/InlineAlert/InlineAl
 import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import styles from "./IntakeDetailModal.module.scss";
 
@@ -63,6 +64,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   const hasEditBtn = access.can('intake.review') && !!onOpenEdit && item.status === "InReview";
   const hasAcknowledgeBtn = access.can('intake.confirm') && item.status === "New" && !!onAcknowledge;
   const hasReplyBtn = !!onOpenReply && item.status === "Confirmed" && !item.isReplied;
+  const displayNote = getIntakeNoteDisplay(item.note);
 
   const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasAcknowledgeBtn || hasReplyBtn;
 
@@ -261,7 +263,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.fieldBlock} style={{ marginTop: 12 }}>
             <span className={styles.fieldSubLabel}>Ghi chú nội bộ (Note):</span>
             <div className={styles.contentBody} style={{ background: "#fff", borderStyle: "dashed" }}>
-              {item.note ? item.note : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
+              {displayNote ? displayNote : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
             </div>
           </div>
         </div>

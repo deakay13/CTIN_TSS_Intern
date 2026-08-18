@@ -84,7 +84,6 @@ export type {
   ITicketRoutingContext,
   ITicketRoutingRecommendation,
   ITicketRoutingTeamMatch,
-  ITicketTechnologyOption,
   ITicketSlaGateway,
   IMasterDataSnapshot,
   ITicketCatalogGateway,

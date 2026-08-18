@@ -131,12 +131,7 @@ export interface ITicketSlaReadGateway {
   getMany?(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult>;
 }
 
-export interface ITicketTechnologyOption {
-  readonly key: string;
-  readonly label: string;
-}
-
-export type TicketRoutingScopeType = "Project" | "Customer" | "Technology" | "Region" | "SLA" | "Severity";
+export type TicketRoutingScopeType = "Project" | "Customer" | "Region" | "SLA" | "Severity";
 
 export interface ITicketRoutingScopeOption {
   readonly type: TicketRoutingScopeType;
@@ -148,7 +143,6 @@ export interface ITicketRoutingScopeOption {
 export interface ITicketRoutingContext {
   readonly customerKey?: string;
   readonly projectKey?: string;
-  readonly technologyKey?: string;
   readonly region?: string;
   readonly slaKey?: string;
   readonly severity?: string;
@@ -222,9 +216,13 @@ export interface ITicketAccessGateway {
 }
 
 export interface ITicketRoutingGateway {
-  listActiveTechnologies(): Promise<readonly ITicketTechnologyOption[]>;
   listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]>;
   suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
+}
+
+/** Resolves current active team membership for Ticket read visibility. */
+export interface ITicketTeamVisibilityGateway {
+  listActiveTeamIdsForUser(email: string): Promise<readonly number[]>;
 }
 
 export interface ITicketSlaGateway {

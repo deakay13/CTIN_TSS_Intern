@@ -5,9 +5,9 @@ export const SLA_POLICY_FIELDS = {
   severityLookup: "SeverityId",
   calendarType: "CalendarType",
   responseMinutes: "ResponseMinutes",
-  onsiteMinutes: "OnsiteMinutes",
-  workaroundMinutes: "WorkaroundMinutes",
-  resolutionMinutes: "ResolutionMinutes",
+  onsiteMinutes: "OnsiteHours",
+  workaroundMinutes: "WorkaroundHours",
+  resolutionMinutes: "ResolutionDays",
   updateMinutes: "UpdateMinutes",
   warningPercent: "WarningPercent",
   riskPercent: "RiskPercent",
@@ -23,12 +23,12 @@ export const SLA_DEFINITION_FIELDS = {
   effectiveTo: "EffectiveTo",
   legacyVersion: "VersionSLA",
   legacyVersionKey: "SlaCodeVersion",
-  severityLookup: "SeverityId",
   calendarLookup: "CalendarId",
+  description: "Description",
   responseMinutes: "ResponseMinutes",
-  onsiteMinutes: "OnsiteMinutes",
-  workaroundMinutes: "WorkaroundMinutes",
-  resolutionMinutes: "ResolutionMinutes",
+  onsiteHours: "OnsiteHours",
+  workaroundHours: "WorkaroundHours",
+  resolutionDays: "ResolutionDays",
 } as const;
 
 export const BUSINESS_CALENDAR_FIELDS = {
@@ -332,6 +332,7 @@ export const PROJECT_SLA_MAPPING_FIELDS = {
   projectLookup: "ProjectId",
   severityLookup: "SeverityId",
   slaDefinitionLookup: "SlaDefinitionId",
+  priority: "Priority",
 } as const;
 
 export const TICKET_SLA_FIELDS = {
@@ -367,12 +368,12 @@ export const SLA_NOTIFICATION_LOG_FIELDS = {
  * the SharePoint owner refreshes and approves a newer inspection result.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
-  definitions: ["SlaCode", "VersionSLA", "SlaCodeVersion", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteMinutes", "WorkaroundMinutes", "ResolutionMinutes", "Status", "EffectiveFrom", "EffectiveTo"],
-  warnings: ["ThresholdPercent", "ActionType"],
+  definitions: ["SlaCode", "Description", "CalendarId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
+  warnings: ["MilestoneType", "ThresholdMinutes", "ActionType"],
   calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
   calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
-  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId"],
+  mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
   ticketSlaEvents: ["TicketSLAId", "EventType"],
   notificationLogs: ["EntityKey", "Channel"],

@@ -153,8 +153,9 @@ export const useTktPageModule = (
       load: async (id: number) => {
         const intake = await service.getIntakeForConversion(id);
         if (!intake) return undefined;
+        const sharePointIntakeId = await commandRepo.ensureSharePointIntake(intake);
         return {
-          id: intake.id,
+          id: sharePointIntakeId,
           status: intake.status,
           confirmedTicketId: intake.confirmedTicketId,
           initialValues: mapIntakeToTicketForm(intake),
@@ -192,9 +193,10 @@ export const useTktPageModule = (
                     ticketId: Number(ticketId),
                     ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
                     severityId: Number(values.severityId),
-                    technologyKey: values.technologyKey,
-                    routingScopeType: values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType,
-                    routingScopeValue: values.routingScopeValue,
+                    routingScopeType: values.routingScopeType
+                      ? values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType
+                      : undefined,
+                    routingScopeValue: values.routingScopeValue || undefined,
                     ticketType: values.ticketType,
                     priority: values.priority || undefined,
                   });
@@ -346,9 +348,10 @@ export const useTktPageModule = (
                   ticketId,
                   ...commandMeta(`tkt-triage-${ticketId}-${Date.now()}`, expectedVersion),
                   severityId: Number(values.severityId),
-                  technologyKey: values.technologyKey,
-                  routingScopeType: values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType,
-                  routingScopeValue: values.routingScopeValue,
+                  routingScopeType: values.routingScopeType
+                    ? values.routingScopeType as import("@features/tickets/contracts/ITicketDependencyGateways").TicketRoutingScopeType
+                    : undefined,
+                  routingScopeValue: values.routingScopeValue || undefined,
                   ticketType: values.ticketType,
                   priority: values.priority || undefined,
                 }),

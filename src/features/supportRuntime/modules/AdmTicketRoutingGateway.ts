@@ -3,7 +3,6 @@ import type {
   ITicketRoutingGateway,
   ITicketRoutingRecommendation,
   ITicketRoutingTeamMatch,
-  ITicketTechnologyOption,
   ITicketRoutingScopeOption,
 } from "@features/tickets/contracts/ITicketDependencyGateways";
 import type { ITeamMatchScore } from "@features/supportOrganization/domain/models/RoutingContext";
@@ -13,22 +12,11 @@ import { RoutingService } from "@features/supportOrganization/services/RoutingSe
 export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
   public constructor(private readonly routingService: RoutingService) {}
 
-  public async listActiveTechnologies(): Promise<readonly ITicketTechnologyOption[]> {
-    const scopes = await this.routingService.getActiveTeamScopes();
-    const technologies = new Map<string, ITicketTechnologyOption>();
-    scopes.forEach((scope) => {
-      if (scope.scopeType !== "Technology" || !scope.scopeValueKey) return;
-      const key = scope.scopeValueKey.trim().toUpperCase();
-      if (key && !technologies.has(key)) technologies.set(key, { key, label: key });
-    });
-    return Array.from(technologies.values()).sort((left, right) => left.label.localeCompare(right.label));
-  }
-
   public async listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]> {
     const scopes = await this.routingService.getActiveTeamScopes();
     const options = new Map<string, ITicketRoutingScopeOption>();
     scopes.forEach((scope) => {
-      if (scope.scopeType === "Default" || !scope.scopeValueKey) return;
+      if (scope.scopeType === "Default" || scope.scopeType === "Technology" || !scope.scopeValueKey) return;
       const value = scope.scopeValueKey.trim();
       if (!value) return;
       const key = `${scope.scopeType}:${value.toUpperCase()}`;
@@ -45,7 +33,6 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
     const result = await this.routingService.suggestTeamForTicket({
       customerKey: normalize(context.customerKey),
       projectKey: normalize(context.projectKey),
-      technologyKey: normalize(context.technologyKey),
       region: normalize(context.region),
       slaKey: normalize(context.slaKey),
       severity: normalize(context.severity),

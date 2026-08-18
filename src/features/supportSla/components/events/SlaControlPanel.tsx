@@ -24,7 +24,7 @@ type PauseDecision = "approve" | "reject" | "resume";
 
 const slaTargetLabel: Record<string, string> = {
   response: "Phản hồi đầu tiên",
-  onsite: "Làm trực tiếp",
+  onsite: "Xử lý trực tiếp",
   workaround: "Khắc phục tạm thời",
   resolution: "Xử lý hoàn tất",
   update: "Cập nhật",
@@ -148,7 +148,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
       }
       : {
         title: "Tiếp tục SLA?",
-        message: "Thời hạn sẽ được cộng bù theo thời gian tạm dừng và bản chụp lịch tính SLA.",
+        message: "Thời hạn sẽ được cộng bù theo thời gian tạm dừng và bản chụp lịch chính sách.",
         label: "Tiếp tục",
       };
 
@@ -381,8 +381,8 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
               value: slaStateLabel(vm.ticketSlaReadModel.state),
             },
             {
-              label: "Lịch tính SLA",
-              value: `${vm.ticketSlaReadModel.calendarName || "—"} · ${vm.ticketSlaReadModel.timeZone || "—"}`,
+              label: "Lịch chính sách",
+              value: `${vm.ticketSlaReadModel.calendarName || "-"} · ${vm.ticketSlaReadModel.timeZone || "-"}`,
             },
           ]} />
         )}

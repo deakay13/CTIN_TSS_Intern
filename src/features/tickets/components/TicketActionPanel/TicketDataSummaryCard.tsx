@@ -71,7 +71,6 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
             <strong>Kênh tiếp nhận:</strong> <span>{ticket.source || "Portal"}</span>
           </div>
           <div className={styles.detailRow}>
-            <strong>Công nghệ:</strong> <span>{ticket.technologyKey || "Chưa phân loại"}</span>
           </div>
           {ticket.description && (
             <div className={styles.detailBlock}>

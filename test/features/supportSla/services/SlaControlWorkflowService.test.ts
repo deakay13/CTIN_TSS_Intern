@@ -14,13 +14,10 @@ const policyV1: ISlaPolicyAdministrationRecord = {
   id: 1,
   code: "SLA-CRIT",
   name: "Critical v1",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "1.0",
   version: 1,
   status: "Published",
@@ -42,7 +39,6 @@ const mappingV1: ISlaProjectSlaMapping = {
   slaDefinitionId: 1,
   priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 const mappingV2: ISlaProjectSlaMapping = {
   ...mappingV1,
@@ -185,7 +181,7 @@ describe("SlaControlWorkflowService", () => {
     })).toThrow("không có yêu cầu tạm dừng đã được phê duyệt");
   });
 
-  it("freezes remaining time while paused and restores the pre-pause risk state after resume", () => {
+  it("freezes remaining time while paused and recalculates the risk state after resume", () => {
     const service = new SlaControlWorkflowService();
     const lifecycle = new TicketSlaLifecycleService();
     const requested = service.requestPause(aggregate(), {
@@ -212,12 +208,12 @@ describe("SlaControlWorkflowService", () => {
     );
 
     expect(pausedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "OnTrack",
+      state: "AtRisk",
       remainingMinutes: 8,
     }));
-    expect(resumed.snapshot.state).toBe("OnTrack");
+    expect(resumed.snapshot.state).toBe("AtRisk");
     expect(resumedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
-      state: "OnTrack",
+      state: "AtRisk",
       remainingMinutes: 8,
     }));
     expect(responded.snapshot.actuals.responseMinutesActual).toBe(32);

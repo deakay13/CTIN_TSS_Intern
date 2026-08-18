@@ -58,7 +58,6 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
     void routingAdapter.suggestTeam({
       customerKey: ticket.customerSnapshot?.code,
       projectKey: ticket.projectSnapshot?.code,
-      technologyKey: ticket.technologyKey,
       region: ticket.region,
       slaKey: ticket.slaSnapshot?.policyCode,
       severity: ticket.severityCode || ticket.severity,

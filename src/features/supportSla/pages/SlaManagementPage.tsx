@@ -15,21 +15,17 @@ import {
   SlaMappingsSection,
   SlaWarningsSection,
 } from "../components/sections";
-import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
-import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
-import { useSlaAdministrationVM } from "../viewmodels/useSlaAdministrationVM";
+import type { ISlaAdministrationViewModel } from "../viewmodels/useSlaAdministrationVM";
 import styles from "./SlaManagementPage.module.scss";
 
 export interface ISlaManagementPageProps {
-  access: ISlaRuntimeAccess;
-  dataSource: ISlaAdministrationDataSource;
+  viewModel: ISlaAdministrationViewModel;
 }
 
 export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
-  access,
-  dataSource,
+  viewModel,
 }) => {
-  const vm = useSlaAdministrationVM(access, dataSource);
+  const vm = viewModel;
   const toast = useToast();
   const [active, setActive] = React.useState<SlaSection>("definitions");
   const lastToastError = React.useRef<string>();
@@ -44,16 +40,6 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
       lastToastError.current = vm.error;
     }
   }, [toast, vm.error]);
-  if (vm.isLoading) {
-    return (
-      <section className={styles.workspace} aria-label="Quản trị SLA">
-        <div className={styles.stateSurface}>
-          <PageState kind="loading" message="Đang tải dữ liệu SLA..." />
-        </div>
-      </section>
-    );
-  }
-
   if (vm.error && vm.ticketSla.snapshot.ticketId === 0) {
     return (
       <section className={styles.workspace} aria-label="Quản trị SLA">

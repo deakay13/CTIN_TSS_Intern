@@ -50,6 +50,7 @@ const createFixture = () => {
   };
   const commandRepository: jest.Mocked<IIntakeCommandRepository> = {
     createIntake: jest.fn(),
+    ensureSharePointIntake: jest.fn(),
     updateIntake: jest.fn().mockResolvedValue(undefined),
   };
   const logRepository: jest.Mocked<IIntakeLogRepository> = {

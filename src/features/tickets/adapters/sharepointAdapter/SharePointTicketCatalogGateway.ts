@@ -24,8 +24,24 @@ import type {
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
 interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; IsActive?: unknown; }
-interface IProjectRow { Id?: unknown; CustomerId?: ILookup; CustomerIdId?: unknown; ProjectCode?: unknown; ProjectName?: unknown; Status?: unknown; ServiceStartDate?: unknown; ServiceEndDate?: unknown; }
-interface IDeviceRow { Id?: unknown; ProjectId?: ILookup; ProjectIdId?: unknown; DeviceCode?: unknown; SerialNumberNormalized?: unknown; Status?: unknown; }
+interface IProjectRow {
+  Id?: unknown;
+  CustomerId?: ILookup;
+  CustomerIdId?: unknown;
+  ProjectCode?: unknown;
+  ProjectName?: unknown;
+  DeviceId?: ILookup;
+  DeviceIdId?: unknown;
+  ServiceStartDate?: unknown;
+  ServiceEndDate?: unknown;
+}
+interface IDeviceRow {
+  Id?: unknown;
+  DeviceCode?: unknown;
+  DeviceName?: unknown;
+  SerialNumberNormalized?: unknown;
+  Status?: unknown;
+}
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface ITeamRow { Id?: unknown; TeamCode?: unknown; TeamName?: unknown; Title?: unknown; IsActive?: unknown; }
 interface ITeamMemberRow { Id?: unknown; TeamId?: ILookup; TeamIdId?: unknown; EmployeeId?: IEmployeeLookup; EmployeeIdId?: unknown; MemberRole?: unknown; }
@@ -56,64 +72,86 @@ export class SharePointTicketCatalogGateway
 
   public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
-    // Existing production rows still use the verified legacy choice while new rows use the canonical choice.
-    const activeStatusFilter = "(Status eq 'Active' or Status eq 'Đang áp dụng')";
-    const filter = customerId > 0
-      ? `${activeStatusFilter} and CustomerIdId eq ${customerId}`
-      : activeStatusFilter;
+    const filter = customerId > 0 ? `CustomerIdId eq ${customerId}` : undefined;
     const items = await this.getAllItems<IProjectRow>(listTitle, {
-      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Status", "ServiceStartDate", "ServiceEndDate"],
-      expand: ["CustomerId"],
+      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+      expand: ["CustomerId", "DeviceId"],
       filter,
       top: 200,
     });
+    const now = Date.now();
     return items
       .map((item) => ({
         id: this.requiredId(item.Id, "Project"),
         customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
-        isActive: item.Status === "Active" || item.Status === "Đang áp dụng",
+        isActive: this.inRange(item.ServiceStartDate, item.ServiceEndDate, now),
       }))
       .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));
   }
 
   public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]> {
-    const listTitle = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
-    const items = await this.getAllItems<IDeviceRow>(listTitle, {
-      select: ["Id", "ProjectId/Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-      expand: ["ProjectId"],
-      filter: "Status eq 'Operating'",
-      top: 200,
+    if (!projectId || projectId <= 0) return [];
+    const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
+    const project = await this.getItemById<IProjectRow>(projectList, projectId, {
+      select: ["Id", "DeviceId/Id"],
+      expand: ["DeviceId"],
     });
-    return items
-      .map((item) => ({
-        id: this.requiredId(item.Id, "Device"),
-        projectId: this.requiredLookupId(item.ProjectId, item.ProjectIdId, "Device.ProjectId"),
-        code: this.requiredText(item.DeviceCode, "DeviceCode"),
-        serialNumber: this.optionalText(item.SerialNumberNormalized) || "",
-        isActive: item.Status === "Operating",
-      }))
-      .filter((item) => !projectId || item.projectId === projectId);
+    const deviceId = project && this.lookupId(project.DeviceId, project.DeviceIdId);
+    if (!deviceId) return [];
+
+    const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
+    const device = await this.getItemById<IDeviceRow>(deviceList, deviceId, {
+      select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+    });
+    if (!device || device.Status !== "Đang hoạt động") return [];
+
+    return [{
+      id: this.requiredId(device.Id, "Device"),
+      projectId,
+      code: this.requiredText(device.DeviceCode, "DeviceCode"),
+      serialNumber: this.optionalText(device.SerialNumberNormalized) || "",
+      isActive: true,
+    }];
   }
 
   public async resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined> {
     const normalized = serialNumber.trim();
     if (!normalized) return undefined;
-    const listTitle = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
+    const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
     const escaped = normalized.replace(/'/g, "''");
-    const items = await this.getAllItems<IDeviceRow>(listTitle, {
-      select: ["Id", "ProjectId/Id", "SerialNumberNormalized", "Status"],
-      expand: ["ProjectId"],
-      filter: `Status eq 'Operating' and SerialNumberNormalized eq '${escaped}'`,
+    const devices = await this.getAllItems<IDeviceRow>(deviceList, {
+      select: ["Id", "DeviceCode", "SerialNumberNormalized", "Status"],
+      filter: `Status eq 'Đang hoạt động' and SerialNumberNormalized eq '${escaped}'`,
       top: 2,
     });
-    if (items.length > 1) throw new Error(`Multiple operating devices use serial number '${normalized}'.`);
-    if (!items[0]) return undefined;
+    if (devices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);
+    const device = devices[0];
+    if (!device) return undefined;
+
+    const deviceId = this.requiredId(device.Id, "Device");
+    const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
+    const projects = await this.getAllItems<IProjectRow>(projectList, {
+      select: ["Id", "ProjectCode", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+      expand: ["DeviceId"],
+      filter: `DeviceIdId eq ${deviceId}`,
+      top: 50,
+    });
+    const now = Date.now();
+    const activeProjects = projects.filter((p) => this.inRange(p.ServiceStartDate, p.ServiceEndDate, now));
+    if (activeProjects.length > 1) {
+      throw new Error(`Multiple active projects point to device with serial number '${normalized}'.`);
+    }
+    const matchedProject = activeProjects[0];
+    if (!matchedProject) {
+      return undefined;
+    }
+
     return {
-      id: this.requiredId(items[0].Id, "Device"),
-      projectId: this.requiredLookupId(items[0].ProjectId, items[0].ProjectIdId, "Device.ProjectId"),
-      serialNumber: this.requiredText(items[0].SerialNumberNormalized, "SerialNumberNormalized"),
+      id: deviceId,
+      projectId: this.requiredId(matchedProject.Id, "Project"),
+      serialNumber: this.requiredText(device.SerialNumberNormalized, "SerialNumberNormalized"),
     };
   }
 
@@ -260,5 +298,15 @@ export class SharePointTicketCatalogGateway
   private requiredLookupId(value: unknown, valueId: unknown, field: string): number {
     const lookup = value && typeof value === "object" ? value as ILookup : undefined;
     return this.requiredId(lookup?.Id ?? valueId, field);
+  }
+
+  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
+    if (!start || !end) return false;
+    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
+    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
+    const nowDate = typeof now === "number" ? new Date(now) : now;
+    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
+    if (!startStr || !endStr || !todayStr) return false;
+    return startStr <= todayStr && todayStr <= endStr;
   }
 }

@@ -9,6 +9,7 @@ release/
 .vscode/
 .idea/
 .npmrc
+.env.local
 *.sppkg
 *.local.json
 *.log

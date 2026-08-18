@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 
 import type { IBusinessCalendar } from "../../models/IBusinessCalendar";
@@ -10,15 +9,19 @@ import type {
   ISlaPublishCommand,
 } from "../../models/ISlaPolicyAdministration";
 import { SLA_POLICY_LIFECYCLE_STATUSES } from "../../models/ISlaPolicyAdministration";
-import type { TicketSeverity } from "@features/supportCore";
 import {
   fromDateTimeLocalInput,
   getSlaDisplayTimeZone,
   toDateTimeLocalInput,
 } from "../../services/SlaEffectivePeriodPolicy";
+import {
+  daysToMinutes,
+  hoursToMinutes,
+  minutesToDays,
+  minutesToHours,
+} from "../../services/SlaDurationUnitPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
-import { slaCatalogStatusLabel, slaSeverityLabel } from "../SlaUiLabels";
-import { SlaDurationField } from "./SlaDurationField";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "./SlaForms.module.scss";
 
 const NOW = (): string => new Date().toISOString();
@@ -26,26 +29,13 @@ const DISPLAY_TIME_ZONE = getSlaDisplayTimeZone();
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: slaCatalogStatusLabel(value) }));
 
-type DurationFieldKey = "response" | "onsite" | "workaround" | "resolution" | "update";
-
-const validDurationFields = (): Record<DurationFieldKey, boolean> => ({
-  response: true,
-  onsite: true,
-  workaround: true,
-  resolution: true,
-  update: true,
-});
-
 const defaultDraft = (): ISlaPolicyDraftInput => ({
   code: "",
   name: "",
-  severity: "Medium",
   calendarType: "BusinessHours",
   responseMinutes: 30,
   resolutionMinutes: 480,
   effectiveFrom: NOW(),
-  priority: 10,
-  isDefault: false,
   status: "Draft",
 });
 
@@ -54,18 +44,15 @@ const toDraft = (
 ): ISlaPolicyDraftInput => seed ? {
   code: seed.code,
   name: seed.name,
-  severity: seed.severity,
+  description: seed.description,
   calendarType: seed.calendarType,
   businessCalendarId: seed.businessCalendarId,
   responseMinutes: seed.responseMinutes,
   onsiteMinutes: seed.onsiteMinutes,
   workaroundMinutes: seed.workaroundMinutes,
   resolutionMinutes: seed.resolutionMinutes,
-  updateMinutes: seed.updateMinutes,
   effectiveFrom: seed.effectiveFrom,
   effectiveTo: seed.effectiveTo,
-  priority: seed.priority,
-  isDefault: seed.isDefault,
   status: seed.status,
 } : defaultDraft();
 
@@ -73,21 +60,17 @@ export const SlaDefinitionFlow: React.FC<{
   open: boolean;
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
-  severityOptions: readonly string[];
   onCancel: () => void;
   onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
-}> = ({ open, seed, calendars, severityOptions, onCancel, onPublish }) => {
+}> = ({ open, seed, calendars, onCancel, onPublish }) => {
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [durationValidity, setDurationValidity] =
-    React.useState<Record<DurationFieldKey, boolean>>(validDurationFields);
 
   React.useEffect(() => {
     if (!open) return;
     setDraft(toDraft(seed));
     setIsDirty(false);
-    setDurationValidity(validDurationFields());
   }, [open, seed]);
 
   const updateDraft = (patch: Partial<ISlaPolicyDraftInput>): void => {
@@ -100,19 +83,17 @@ export const SlaDefinitionFlow: React.FC<{
     ? "Thời gian kết thúc hiệu lực phải sau thời gian bắt đầu."
     : undefined;
   const codeError = draft.code.trim() &&
-    !/^SLA-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i.test(draft.code.trim())
-    ? "Mã SLA phải theo định dạng SLA-x (ví dụ: SLA-GOLD, SLA-24H)."
+    !/^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/i.test(draft.code.trim())
+    ? "Mã SLA chỉ được chứa chữ, số, dấu gạch ngang hoặc gạch dưới."
     : undefined;
   const canSubmit = !!draft.code.trim() &&
-    !!draft.severity &&
     !!draft.effectiveFrom &&
     !effectiveError &&
     !codeError &&
-    draft.priority > 0 &&
     draft.responseMinutes > 0 &&
     (draft.resolutionMinutes || 0) > 0 &&
-    Object.keys(durationValidity).every((key) =>
-      durationValidity[key as DurationFieldKey]) &&
+    (draft.onsiteMinutes === undefined || draft.onsiteMinutes > 0) &&
+    (draft.workaroundMinutes === undefined || draft.workaroundMinutes > 0) &&
     !!draft.businessCalendarId &&
     !!draft.status;
   const normalizedCode = draft.code.trim().toUpperCase();
@@ -192,14 +173,12 @@ export const SlaDefinitionFlow: React.FC<{
                 code: value.trimStart().toUpperCase(),
               })}
             />
-            <DropdownField
-              label="Mức độ nghiêm trọng"
-              options={severityOptions.map((value) => ({ value, label: slaSeverityLabel(value) }))}
-              required
-              value={draft.severity}
-              onChange={(value) => updateDraft({
-                severity: value as TicketSeverity,
-              })}
+            <CustomTextField
+              label="Mô tả"
+              multiline
+              rows={3}
+              value={draft.description || ""}
+              onChange={(value) => updateDraft({ description: value || undefined })}
             />
             <CustomTextField
               label={`Bắt đầu hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
@@ -219,13 +198,6 @@ export const SlaDefinitionFlow: React.FC<{
                 effectiveTo: value ? fromDateTimeLocalInput(value) : undefined,
               })}
             />
-            <CustomTextField
-              label="Độ ưu tiên"
-              required
-              type="number"
-              value={String(draft.priority)}
-              onChange={(value) => updateDraft({ priority: Number(value) })}
-            />
             <DropdownField
               label="Trạng thái"
               options={STATUS_OPTIONS}
@@ -235,59 +207,40 @@ export const SlaDefinitionFlow: React.FC<{
                 status: value as ISlaPolicyDraftInput["status"],
               })}
             />
-            <label className={styles.checkField}>
-              <CustomCheckbox
-                ariaLabel="Dùng làm SLA mặc định"
-                checked={draft.isDefault}
-                onChange={(_, checked) => updateDraft({ isDefault: !!checked })}
-              />
-              Dùng làm SLA mặc định
-            </label>
           </div>
         </section>
 
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Mục tiêu thời gian</h3>
-            <p>Nhập thời lượng theo giờ và phút; hệ thống tự quy đổi sang tổng phút làm việc.</p>
+            <p>Nhập đúng đơn vị nghiệp vụ: phản hồi theo phút, xử lý trực tiếp và xử lý tạm thời theo giờ, xử lý triệt để theo ngày.</p>
           </div>
           <div className={styles.formGrid}>
-            <SlaDurationField
-              key={`response-${open}-${seed?.id || "new"}`}
-              label="Phản hồi đầu tiên"
+            <CustomTextField
+              label="Phản hồi đầu tiên (phút)"
               required
-              value={draft.responseMinutes}
-              onChange={(value) => updateDraft({ responseMinutes: value || 0 })}
-              onValidationChange={(isValid) => setDurationValidity((current) => ({ ...current, response: isValid }))}
+              type="number"
+              value={String(draft.responseMinutes)}
+              onChange={(value) => updateDraft({ responseMinutes: Number(value) })}
             />
-            <SlaDurationField
-              key={`resolution-${open}-${seed?.id || "new"}`}
-              label="Xử lý hoàn tất"
+            <CustomTextField
+              label="Xử lý triệt để (ngày)"
               required
-              value={draft.resolutionMinutes}
-              onChange={(value) => updateDraft({ resolutionMinutes: value })}
-              onValidationChange={(isValid) => setDurationValidity((current) => ({ ...current, resolution: isValid }))}
+              type="number"
+              value={String(minutesToDays(draft.resolutionMinutes) || "")}
+              onChange={(value) => updateDraft({ resolutionMinutes: daysToMinutes(value ? Number(value) : undefined) })}
             />
-            <SlaDurationField
-              key={`onsite-${open}-${seed?.id || "new"}`}
-              label="Có mặt tại hiện trường"
-              value={draft.onsiteMinutes}
-              onChange={(value) => updateDraft({ onsiteMinutes: value })}
-              onValidationChange={(isValid) => setDurationValidity((current) => ({ ...current, onsite: isValid }))}
+            <CustomTextField
+              label="Xử lý trực tiếp (giờ)"
+              type="number"
+              value={String(minutesToHours(draft.onsiteMinutes) || "")}
+              onChange={(value) => updateDraft({ onsiteMinutes: hoursToMinutes(value ? Number(value) : undefined) })}
             />
-            <SlaDurationField
-              key={`workaround-${open}-${seed?.id || "new"}`}
-              label="Khắc phục tạm thời"
-              value={draft.workaroundMinutes}
-              onChange={(value) => updateDraft({ workaroundMinutes: value })}
-              onValidationChange={(isValid) => setDurationValidity((current) => ({ ...current, workaround: isValid }))}
-            />
-            <SlaDurationField
-              key={`update-${open}-${seed?.id || "new"}`}
-              label="Chu kỳ cập nhật"
-              value={draft.updateMinutes}
-              onChange={(value) => updateDraft({ updateMinutes: value })}
-              onValidationChange={(isValid) => setDurationValidity((current) => ({ ...current, update: isValid }))}
+            <CustomTextField
+              label="Xử lý tạm thời (giờ)"
+              type="number"
+              value={String(minutesToHours(draft.workaroundMinutes) || "")}
+              onChange={(value) => updateDraft({ workaroundMinutes: hoursToMinutes(value ? Number(value) : undefined) })}
             />
           </div>
         </section>
@@ -295,11 +248,11 @@ export const SlaDefinitionFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Lịch áp dụng</h3>
-            <p>Chọn lịch tính SLA đã phát hành và có khung giờ tính SLA.</p>
+            <p>Chọn lịch chính sách đã phát hành và có khung giờ hoạt động.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
-              label="Lịch tính SLA"
+              label="Lịch chính sách"
               options={calendarOptions}
               required
               searchable

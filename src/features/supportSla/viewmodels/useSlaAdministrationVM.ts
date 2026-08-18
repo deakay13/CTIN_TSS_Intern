@@ -75,6 +75,9 @@ export const useSlaAdministrationVM = (
 
   const actorAccess = React.useMemo(() => resolveSlaActorAccess(access), [access]);
   const commandActor: ISlaCommandActor = actorAccess.actor;
+  const mappingReadActionCode = actorAccess.canManageMapping
+    ? SLA_PERMISSION_ACTION_CODES.mappingManage
+    : SLA_PERMISSION_ACTION_CODES.view;
 
   const [policies, setPolicies] =
     React.useState<readonly ISlaPolicyAdministrationRecord[]>([]);
@@ -126,6 +129,11 @@ export const useSlaAdministrationVM = (
     let disposed = false;
     setIsLoading(true);
     setError(undefined);
+    if (!access || !access.can(SLA_PERMISSION_ACTION_CODES.view)) {
+      return () => {
+        disposed = true;
+      };
+    }
     Promise.all([
       dataSource.load(),
       dataSource.getProjectOptions
@@ -142,7 +150,7 @@ export const useSlaAdministrationVM = (
         setRecipientPermissionSets(snapshot.recipientPermissionSets);
         setCalendars(snapshot.calendars);
         const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
-          SLA_PERMISSION_ACTION_CODES.mappingManage,
+          mappingReadActionCode,
           { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
         ));
         const visibleTicketSlas = (snapshot.ticketSlas || [snapshot.ticketSla]).filter((aggregate) =>
@@ -160,16 +168,14 @@ export const useSlaAdministrationVM = (
         const loadedProjects = projectOptions as readonly ISlaProjectOption[];
         setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
           isResourceAllowed(
-            SLA_PERMISSION_ACTION_CODES.mappingManage,
+            mappingReadActionCode,
             { id: project.id, projectKey: project.code },
           )));
         const configuredSeverities = severities as readonly string[];
         const loadedSeverities = configuredSeverities
           .map((value) => value.trim())
           .filter((value, index, values) => !!value && values.indexOf(value) === index);
-        setSeverityOptions(loadedSeverities.length > 0
-          ? loadedSeverities
-          : Array.from(new Set(snapshot.policies.map((item) => item.severity))));
+        setSeverityOptions(loadedSeverities);
         setTicketSla(selectedTicketSla);
         setTicketSlas(visibleTicketSlas);
         setNotificationLogs(snapshot.notificationLogs.filter((log) => isResourceAllowed(
@@ -186,7 +192,7 @@ export const useSlaAdministrationVM = (
     return () => {
       disposed = true;
     };
-  }, [dataSource, isResourceAllowed]);
+  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
 
   const canManageCatalog = actorAccess.canManageCatalog;
   const canPublishCatalog = actorAccess.canPublishCatalog;
@@ -362,8 +368,12 @@ export const useSlaAdministrationVM = (
         : {
           ...mapping,
           projectCode: projects.find((project) => project.id === mapping.projectId)?.code,
-        };
+      };
       requireMappingManager(scopedMapping);
+      resolverRef.current!.validateMappingPriorities(
+        policies,
+        [...mappings.filter((item) => item.id !== mapping.id), mapping],
+      );
       const saved = await dataSource.saveMapping(mapping);
       setMappings((current) => [
         ...current.filter((item) => item.id !== saved.id),
@@ -375,7 +385,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể lưu SLA mapping."));
       return false;
     }
-  }, [dataSource, projects, requireMappingManager]);
+  }, [dataSource, mappings, policies, projects, requireMappingManager]);
 
   const preview = React.useCallback((
     projectId: number,
@@ -564,7 +574,7 @@ export const useSlaAdministrationVM = (
         try {
           const calendar = getProjectionCalendar(aggregate);
           if (projection.calendarType === "BusinessHours" && !calendar) {
-            throw new Error("Lịch tính SLA chưa có khung giờ hợp lệ.");
+            throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
           }
           const readModel = lifecycleRef.current!.toReadModel(aggregate, asOf, calendar);
           const permissionSetIds = Array.from(new Set(rules.reduce<number[]>((ids, warning) =>
@@ -735,6 +745,8 @@ export const useSlaAdministrationVM = (
     replayNotification,
   };
 };
+
+export type ISlaAdministrationViewModel = ReturnType<typeof useSlaAdministrationVM>;
 
 const thisError = (caught: unknown, fallback: string): string =>
   caught instanceof Error ? caught.message : fallback;

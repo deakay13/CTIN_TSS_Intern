@@ -202,7 +202,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
       return this.failure(
         "SlaNotConfigured",
-        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}, including the Project default SLA.`,
+        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}.`,
       );
     }
 
@@ -274,17 +274,19 @@ export class TicketCommandService implements ITicketCommandService {
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
-    const routingScopeType = command.routingScopeType || "Technology";
-    const routingScopeValue = (command.routingScopeValue || command.technologyKey || "").trim();
-    if (!routingScopeValue) return this.failure("ValidationFailed", "Routing scope is required for triage.");
-    if (!this.routing) return this.failure("DependencyUnavailable", "Ticket routing is not configured.");
-    try {
-      const scopes = await this.routing.listActiveRoutingScopes();
-      if (!scopes.some((scope) => scope.type === routingScopeType && scope.value.trim().toUpperCase() === routingScopeValue.toUpperCase())) {
-        return this.failure("ValidationFailed", `Routing scope '${routingScopeType}: ${routingScopeValue}' is not active in TeamScopes.`);
+    const routingScopeType = command.routingScopeType;
+    const routingScopeValue = (command.routingScopeValue || "").trim();
+    if (routingScopeType && !routingScopeValue) return this.failure("ValidationFailed", "Routing scope value is required when a routing scope is selected.");
+    if (routingScopeType) {
+      if (!this.routing) return this.failure("DependencyUnavailable", "Ticket routing is not configured.");
+      try {
+        const scopes = await this.routing.listActiveRoutingScopes();
+        if (!scopes.some((scope) => scope.type === routingScopeType && scope.value.trim().toUpperCase() === routingScopeValue.toUpperCase())) {
+          return this.failure("ValidationFailed", `Routing scope '${routingScopeType}: ${routingScopeValue}' is not active in TeamScopes.`);
+        }
+      } catch (error) {
+        return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Routing scope catalog could not be loaded.");
       }
-    } catch (error) {
-      return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Routing scope catalog could not be loaded.");
     }
     try {
       await this.masterData.validateAndSnapshot({
@@ -303,12 +305,11 @@ export class TicketCommandService implements ITicketCommandService {
       status: "Triage",
       severityId: command.severityId,
       ticketType: command.ticketType,
-      technologyKey: routingScopeType === "Technology" ? routingScopeValue.toUpperCase() : current.technologyKey,
       priority: command.priority || current.priority,
       version: nextTicketVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Scope ${routingScopeType}: ${routingScopeValue}, Type ${command.ticketType}`);
+    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}${routingScopeType ? `, Scope ${routingScopeType}: ${routingScopeValue}` : ""}, Type ${command.ticketType}`);
     await this.notify(updated.id, "Triaged", command.actor.userId);
 
     return { ok: true, value: updated };

@@ -16,12 +16,8 @@ import styles from "./SlaForms.module.scss";
 
 const MILESTONE_OPTIONS = ["Response", "Onsite", "Workaround", "Resolution"]
   .map((value) => ({ value, label: slaWarningMilestoneLabel(value) }));
-const ACTION_OPTIONS = ["Warn", "EscalateL1", "EscalateL2", "EscalateL3", "Leadership"]
+const ACTION_OPTIONS = ["Warn", "L1", "L2", "L3", "Leadership"]
   .map((value) => ({ value, label: slaWarningActionLabel(value) }));
-const THRESHOLD_OPTIONS = [
-  { value: "Percent", label: "Phần trăm thời gian SLA" },
-  { value: "Minutes", label: "Số phút còn lại" },
-];
 const CHANNEL_OPTIONS = [
   { value: "Email", label: "Thư điện tử" },
   { value: "Teams", label: "Microsoft Teams" },
@@ -31,8 +27,7 @@ const emptyWarning = (): ISlaWarningPolicyDefinition => ({
   id: 0,
   slaDefinitionId: 0,
   milestone: "Response",
-  thresholdType: "Percent",
-  thresholdPercent: 30,
+  thresholdMinutes: 10,
   action: "Warn",
   recipientPermissionSets: [],
   notificationChannels: ["Email"],
@@ -70,11 +65,7 @@ export const SlaWarningFlow: React.FC<{
     setWarning((current) => ({ ...current, ...patch }));
     setIsDirty(true);
   };
-  const thresholdValue = warning.thresholdType === "Percent"
-    ? warning.thresholdPercent
-    : warning.thresholdMinutes;
-  const thresholdValid = thresholdValue !== undefined && thresholdValue > 0 &&
-    (warning.thresholdType !== "Percent" || thresholdValue <= 100);
+  const thresholdValid = Number.isInteger(warning.thresholdMinutes) && warning.thresholdMinutes > 0;
   const valid = warning.slaDefinitionId > 0 && thresholdValid &&
     warning.recipientPermissionSets.length > 0 && warning.notificationChannels.length === 1;
 
@@ -140,31 +131,17 @@ export const SlaWarningFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Ngưỡng và hành động</h3>
-            <p>Mặc định cảnh báo theo phần trăm; có thể chuyển sang số phút còn lại khi nghiệp vụ yêu cầu.</p>
+            <p>Thiết lập số phút cảnh báo trước deadline của mốc SLA.</p>
           </div>
           <div className={styles.formGrid}>
-            <DropdownField
-              label="Loại ngưỡng"
-              options={THRESHOLD_OPTIONS}
-              required value={warning.thresholdType}
-              onChange={(value) => updateWarning({
-                thresholdType: value as ISlaWarningPolicyDefinition["thresholdType"],
-                thresholdPercent: value === "Percent" ? (warning.thresholdPercent || 30) : undefined,
-                thresholdMinutes: value === "Minutes" ? warning.thresholdMinutes : undefined,
-              })}
-            />
             <CustomTextField
               error={(attemptedSubmit || isDirty) && !thresholdValid
-                ? warning.thresholdType === "Percent"
-                  ? "Nhập giá trị từ 1 đến 100."
-                  : "Nhập số phút lớn hơn 0."
+                ? "Nhập số phút nguyên dương."
                 : undefined}
-              label={warning.thresholdType === "Percent" ? "Ngưỡng cảnh báo (%)" : "Số phút còn lại"}
+              label="Cảnh báo trước deadline (phút)"
               required type="number"
-              value={thresholdValue === undefined ? "" : String(thresholdValue)}
-              onChange={(value) => updateWarning(warning.thresholdType === "Percent"
-                ? { thresholdPercent: value ? Number(value) : undefined }
-                : { thresholdMinutes: value ? Number(value) : undefined })}
+              value={String(warning.thresholdMinutes)}
+              onChange={(value) => updateWarning({ thresholdMinutes: Number(value) })}
             />
             <DropdownField
               label="Hành động"

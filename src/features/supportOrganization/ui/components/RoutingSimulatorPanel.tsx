@@ -49,7 +49,6 @@ const REGION_OPTIONS: IDropdownOption[] = [
 const MANUAL_SCOPE_OPTIONS: IDropdownOption[] = [
   { key: 'Project', text: 'Dự án' },
   { key: 'Customer', text: 'Khách hàng' },
-  { key: 'Technology', text: 'Công nghệ' },
   { key: 'Region', text: 'Khu vực' },
   { key: 'SLA', text: 'Cam kết dịch vụ' },
   { key: 'Severity', text: 'Mức độ sự cố' },
@@ -71,7 +70,6 @@ const MODE_OPTIONS: IChoiceGroupOption[] = [
 const CONTEXT_LABELS: Array<{ key: keyof ITicketRoutingContext; label: string }> = [
   { key: 'projectKey', label: 'Mã dự án' },
   { key: 'customerKey', label: 'Mã khách hàng' },
-  { key: 'technologyKey', label: 'Công nghệ' },
   { key: 'region', label: 'Khu vực' },
   { key: 'slaKey', label: 'Mức cam kết dịch vụ' },
   { key: 'severity', label: 'Mức độ sự cố' },
@@ -136,7 +134,6 @@ const BADGE_STYLE: React.CSSProperties = {
 const scopeValuePlaceholderByType: Record<ManualRoutingScopeType, string> = {
   Project: 'Ví dụ: PRJ01',
   Customer: 'Ví dụ: CUST-EVN',
-  Technology: 'Ví dụ: TECH-ORACLE',
   Region: 'Chọn khu vực',
   SLA: 'Ví dụ: SLA-24H',
   Severity: 'Ví dụ: High',
@@ -296,7 +293,6 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       </span>
       <TextField label="Mã dự án" placeholder="Ví dụ: PRJ01" value={viewModel.context.projectKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ projectKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mã khách hàng" placeholder="Ví dụ: CUST-EVN" value={viewModel.context.customerKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ customerKey: value || undefined }); forceUpdate(); }} />
-      <TextField label="Công nghệ" placeholder="Ví dụ: TECH-ORACLE" value={viewModel.context.technologyKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ technologyKey: value || undefined }); forceUpdate(); }} />
       <Dropdown label="Khu vực" selectedKey={viewModel.context.region || ''} options={REGION_OPTIONS} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ region: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
       <TextField label="Mức cam kết dịch vụ" placeholder="Ví dụ: SLA-24H" value={viewModel.context.slaKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ slaKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mức độ sự cố" placeholder="Ví dụ: High" value={viewModel.context.severity || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ severity: value || undefined }); forceUpdate(); }} />

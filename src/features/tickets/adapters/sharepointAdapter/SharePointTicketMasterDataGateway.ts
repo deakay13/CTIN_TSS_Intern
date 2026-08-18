@@ -14,9 +14,25 @@ import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contra
 
 interface ILookup { Id?: number; }
 interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; IsActive?: unknown; }
-interface IProjectRow { Id?: unknown; CustomerId?: ILookup; CustomerIdId?: unknown; ProjectCode?: unknown; ProjectName?: unknown; Status?: unknown; ServiceStartDate?: unknown; ServiceEndDate?: unknown; }
+interface IProjectRow {
+  Id?: unknown;
+  CustomerId?: ILookup;
+  CustomerIdId?: unknown;
+  ProjectCode?: unknown;
+  ProjectName?: unknown;
+  DeviceId?: ILookup;
+  DeviceIdId?: unknown;
+  ServiceStartDate?: unknown;
+  ServiceEndDate?: unknown;
+}
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
-interface IDeviceRow { Id?: unknown; ProjectId?: ILookup; ProjectIdId?: unknown; DeviceCode?: unknown; DeviceName?: unknown; SerialNumberNormalized?: unknown; Status?: unknown; }
+interface IDeviceRow {
+  Id?: unknown;
+  DeviceCode?: unknown;
+  DeviceName?: unknown;
+  SerialNumberNormalized?: unknown;
+  Status?: unknown;
+}
 
 export class SharePointTicketMasterDataGateway extends ListRepository implements ITicketMasterDataGateway {
   public constructor(context: WebPartContext) {
@@ -40,8 +56,8 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     const [customer, project, severity, priorities, ticketTypes] = await Promise.all([
       this.getItemById<ICustomerRow>(customerList, input.customerId, { select: ["Id", "CustomerCode", "CustomerName", "IsActive"] }),
       this.getItemById<IProjectRow>(projectList, input.projectId, {
-        select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Status", "ServiceStartDate", "ServiceEndDate"],
-        expand: ["CustomerId"],
+        select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+        expand: ["CustomerId", "DeviceId"],
       }),
       this.getItemById<ISeverityRow>(severityList, input.severityId, { select: ["Id", "SeverityCode", "Level"] }),
       this.getFieldChoices(ticketsList, "Priority"),
@@ -49,25 +65,31 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     ]);
 
     if (!customer || customer.IsActive !== true) throw new Error(`Customer #${input.customerId} is not active.`);
-    if (!project || !this.isActiveProjectStatus(project.Status)) {
-      throw new Error(`Project #${input.projectId} is not in an active status.`);
+    if (!project) throw new Error(`Project #${input.projectId} was not found.`);
+    if (this.lookupId(project.CustomerId, project.CustomerIdId) !== input.customerId) {
+      throw new Error(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`);
     }
-    if (this.lookupId(project.CustomerId, project.CustomerIdId) !== input.customerId) throw new Error(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`);
+    const now = Date.now();
+    if (!this.inRange(project.ServiceStartDate, project.ServiceEndDate, now)) {
+      throw new Error(`Project #${input.projectId} is outside its service period.`);
+    }
+
     if (!severity) throw new Error(`Severity #${input.severityId} was not found.`);
     if (!priorities.includes(input.priority)) throw new Error(`Priority '${input.priority}' is not a configured Ticket choice.`);
     if (!ticketTypes.includes(input.ticketType)) throw new Error(`TicketType '${input.ticketType}' is not a configured Ticket choice.`);
 
-    const now = Date.now();
-    if (!this.inRange(project.ServiceStartDate, project.ServiceEndDate, now)) throw new Error(`Project #${input.projectId} is outside its service period.`);
-
     let device: IDeviceRow | undefined;
     if (input.deviceId) {
       device = await this.getItemById<IDeviceRow>(deviceList, input.deviceId, {
-        select: ["Id", "ProjectId/Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-        expand: ["ProjectId"],
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
       });
-      if (!device || device.Status !== "Operating") throw new Error(`Device #${input.deviceId} is not Operating.`);
-      if (this.lookupId(device.ProjectId, device.ProjectIdId) !== input.projectId) throw new Error(`Device #${input.deviceId} does not belong to Project #${input.projectId}.`);
+      if (!device || device.Status !== "Đang hoạt động") {
+        throw new Error(`Device #${input.deviceId} is not active.`);
+      }
+      const projectDeviceId = this.lookupId(project.DeviceId, project.DeviceIdId);
+      if (projectDeviceId !== input.deviceId) {
+        throw new Error(`Device #${input.deviceId} does not belong to Project #${input.projectId}.`);
+      }
     }
 
     return {
@@ -104,13 +126,13 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     return Number.isInteger(number) && number > 0 ? number : undefined;
   }
 
-  private inRange(start: unknown, end: unknown, now: number): boolean {
-    const startAt = typeof start === "string" ? new Date(start).getTime() : NaN;
-    const endAt = typeof end === "string" ? new Date(end).getTime() : NaN;
-    return Number.isFinite(startAt) && Number.isFinite(endAt) && startAt <= now && now <= endAt;
-  }
-
-  private isActiveProjectStatus(value: unknown): boolean {
-    return value === "Active" || value === "Đang áp dụng";
+  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
+    if (!start || !end) return false;
+    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
+    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
+    const nowDate = typeof now === "number" ? new Date(now) : now;
+    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
+    if (!startStr || !endStr || !todayStr) return false;
+    return startStr <= todayStr && todayStr <= endStr;
   }
 }

@@ -14,7 +14,6 @@ import type {
   SlaWarningAction,
   SlaWarningMilestone,
   SlaWarningNotificationChannel,
-  SlaWarningThresholdType,
 } from "../models/ISlaPolicyAdministration";
 
 interface ILookupValue {
@@ -49,8 +48,6 @@ implements ISlaWarningPolicyRepository {
         "Id",
         "SlaDefinitionId/Id",
         "MilestoneType",
-        "ThresholdType",
-        "ThresholdPercent",
         "ThresholdMinutes",
         "ActionType",
         "RecipientPermissionSets/Id",
@@ -102,13 +99,7 @@ implements ISlaWarningPolicyRepository {
       Title: this.title(warning),
       SlaDefinitionIdId: warning.slaDefinitionId,
       MilestoneType: warning.milestone,
-      ThresholdType: warning.thresholdType,
-      ThresholdPercent: warning.thresholdType === "Percent"
-        ? warning.thresholdPercent
-        : null,
-      ThresholdMinutes: warning.thresholdType === "Minutes"
-        ? warning.thresholdMinutes
-        : null,
+      ThresholdMinutes: warning.thresholdMinutes,
       ActionType: warning.action,
       RecipientPermissionSetsId: fieldModes.recipientPermissionSetsMultiple
         ? { results: warning.recipientPermissionSets.map((item) => item.id) }
@@ -137,16 +128,11 @@ implements ISlaWarningPolicyRepository {
     if (slaDefinitionId <= 0) {
       throw new Error("SlaDefinitionId is required.");
     }
-    const thresholdType = this.thresholdType(item.ThresholdType);
-    const thresholdPercent = this.optionalNumber(item.ThresholdPercent);
-    const thresholdMinutes = this.optionalNumber(item.ThresholdMinutes);
     const warning: ISlaWarningPolicyDefinition = {
       id: this.optionalNumber(item.Id) || 0,
       slaDefinitionId,
       milestone: this.milestone(item.MilestoneType),
-      thresholdType,
-      thresholdPercent: thresholdType === "Percent" ? thresholdPercent : undefined,
-      thresholdMinutes: thresholdType === "Minutes" ? thresholdMinutes : undefined,
+      thresholdMinutes: this.optionalNumber(item.ThresholdMinutes) || 0,
       action: this.action(item.ActionType),
       recipientPermissionSets: this.lookupValues(item.RecipientPermissionSets),
       notificationChannels: this.channels(item.NotificationChannels),
@@ -158,12 +144,8 @@ implements ISlaWarningPolicyRepository {
 
   private validate(warning: ISlaWarningPolicyDefinition): void {
     if (warning.slaDefinitionId <= 0) throw new Error("Chính sách cảnh báo phải chọn SLA.");
-    if (warning.thresholdType === "Percent") {
-      if (warning.thresholdPercent === undefined || warning.thresholdPercent <= 0 || warning.thresholdPercent > 100) {
-        throw new Error("Ngưỡng phần trăm phải lớn hơn 0 và không vượt quá 100.");
-      }
-    } else if (warning.thresholdMinutes === undefined || warning.thresholdMinutes <= 0) {
-      throw new Error("Ngưỡng phút phải là số lớn hơn 0.");
+    if (!Number.isInteger(warning.thresholdMinutes) || warning.thresholdMinutes <= 0) {
+      throw new Error("Ngưỡng cảnh báo phải là số phút nguyên dương.");
     }
     if (!warning.recipientPermissionSets.length) {
       throw new Error("Chính sách cảnh báo phải chọn ít nhất một nhóm quyền ADM nhận thông báo.");
@@ -201,10 +183,6 @@ implements ISlaWarningPolicyRepository {
     return raw.filter((item): item is SlaWarningNotificationChannel => item === "Email" || item === "Teams");
   }
 
-  private thresholdType(value: unknown): SlaWarningThresholdType {
-    return value === "Minutes" ? "Minutes" : "Percent";
-  }
-
   private milestone(value: unknown): SlaWarningMilestone {
     if (value === "Response" || value === "FirstResponse") return "Response";
     if (value === "Onsite") return "Onsite";
@@ -213,25 +191,19 @@ implements ISlaWarningPolicyRepository {
   }
 
   private action(value: unknown): SlaWarningAction {
-    if (value === "L1" || value === "EscalateL1") return "EscalateL1";
-    if (value === "L2" || value === "EscalateL2") return "EscalateL2";
-    if (value === "L3" || value === "EscalateL3") return "EscalateL3";
+    if (value === "L1" || value === "EscalateL1") return "L1";
+    if (value === "L2" || value === "EscalateL2") return "L2";
+    if (value === "L3" || value === "EscalateL3") return "L3";
     if (value === "Leadership") return "Leadership";
     return "Warn";
   }
 
   private key(warning: ISlaWarningPolicyDefinition): string {
-    const threshold = warning.thresholdType === "Percent"
-      ? warning.thresholdPercent
-      : warning.thresholdMinutes;
-    return [warning.slaDefinitionId, warning.milestone, warning.thresholdType, threshold, warning.action].join(":");
+    return [warning.slaDefinitionId, warning.milestone, warning.thresholdMinutes, warning.action].join(":");
   }
 
   private title(warning: ISlaWarningPolicyDefinition): string {
-    const threshold = warning.thresholdType === "Percent"
-      ? `${warning.thresholdPercent}%`
-      : `${warning.thresholdMinutes} phút`;
-    return `${warning.milestone} - ${threshold} - ${warning.action}`;
+    return `${warning.milestone} - ${warning.thresholdMinutes} phút - ${warning.action}`;
   }
 
   private clone(warning: ISlaWarningPolicyDefinition, id: number, warningKey: string): ISlaWarningPolicyDefinition {

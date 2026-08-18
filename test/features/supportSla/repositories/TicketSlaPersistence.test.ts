@@ -12,15 +12,12 @@ const policy: ISlaPolicyAdministrationRecord = {
   id: 1,
   code: "SLA-CRIT",
   name: "Critical",
-  severity: "Critical",
   calendarType: "AlwaysOn",
   responseMinutes: 30,
   onsiteMinutes: 60,
   workaroundMinutes: 120,
   resolutionMinutes: 480,
   effectiveFrom: "2026-01-01T00:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "2.0",
   version: 2,
   status: "Published",
@@ -32,7 +29,6 @@ const mapping: ISlaProjectSlaMapping = {
   slaDefinitionId: 1,
   priority: 10,
   effectiveFrom: "2026-01-01",
-  isDefault: false,
 };
 
 const aggregate = () => new TicketSlaLifecycleService().start({

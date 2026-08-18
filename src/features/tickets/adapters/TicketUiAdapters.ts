@@ -22,7 +22,6 @@ import type {
   ITicketStoredFormResponse,
   ITicketAccessGateway,
   ITicketRoutingGateway,
-  ITicketTechnologyOption,
   ITicketSlaReadIssue,
   TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
@@ -65,10 +64,15 @@ export interface ITicketSlaConfigurationPreview {
   readonly slaCodeVersion?: string;
   /** @deprecated Compatibility projection derived from policyRevisionLabel. */
   readonly policyVersion?: number;
-  readonly responseMinutes: number;
+  /** Optional legacy duration; live SLA preview is represented by dueAt fields. */
+  readonly responseMinutes?: number;
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
   readonly resolutionMinutes?: number;
+  readonly responseDueAt?: Date;
+  readonly onsiteDueAt?: Date;
+  readonly workaroundDueAt?: Date;
+  readonly resolutionDueAt?: Date;
 }
 
 export type TicketSlaConfigurationIssueCode =
@@ -420,11 +424,6 @@ export class TicketCatalogAdapter {
   public async loadTicketTypes(): Promise<readonly IFormTypeOption[]> {
     const types = await this.runtime.catalogGateway.getTicketTypes();
     return mapCatalogTicketTypes(types);
-  }
-
-  public async loadTechnologies(): Promise<readonly ITicketTechnologyOption[]> {
-    if (!this.runtime.routingGateway) throw new Error("Ticket routing gateway is not configured.");
-    return this.runtime.routingGateway.listActiveTechnologies();
   }
 
   public async loadSupportTeams(): Promise<readonly { value: string; label: string }[]> {

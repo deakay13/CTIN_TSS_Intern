@@ -158,16 +158,12 @@ export class MockTicketAccessGateway implements ITicketAccessGateway {
 }
 
 export class MockTicketRoutingGateway implements ITicketRoutingGateway {
-  public async listActiveTechnologies(): Promise<readonly { key: string; label: string }[]> {
-    return [{ key: "REACTJS", label: "REACTJS" }];
-  }
-
-  public async listActiveRoutingScopes() {
-    return [{ type: "Technology" as const, value: "REACTJS", label: "REACTJS", priority: 10 }];
+  public async listActiveRoutingScopes(): Promise<readonly import("../../contracts/ITicketDependencyGateways").ITicketRoutingScopeOption[]> {
+    return [];
   }
 
   public async suggestTeam(input: import("../../contracts/ITicketDependencyGateways").ITicketRoutingContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketRoutingRecommendation> {
-    const hasContext = Boolean(input.projectKey || input.customerKey || input.technologyKey || input.severity || input.slaKey || input.region);
+    const hasContext = Boolean(input.projectKey || input.customerKey || input.severity || input.slaKey || input.region);
     const suggestedTeam = hasContext ? {
       teamId: 1,
       teamCode: "TEAM-1",

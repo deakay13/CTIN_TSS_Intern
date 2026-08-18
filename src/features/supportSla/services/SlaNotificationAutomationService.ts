@@ -9,6 +9,7 @@ import type {
 } from "../models/ISlaNotification";
 import type { ISlaWarningPolicyDefinition, SlaWarningMilestone } from "../models/ISlaPolicyAdministration";
 import type { TicketSlaTarget } from "../models/ITicketSla";
+import { SLA_WORKING_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
 const MILESTONE_TARGET: Readonly<Record<SlaWarningMilestone, TicketSlaTarget>> = {
@@ -171,12 +172,7 @@ export default class SlaNotificationAutomationService {
           "Email",
         );
         if (!clock || completed.has(keyPrefix)) return dates;
-        const elapsedMinutes = rule.thresholdPercent !== undefined
-          ? Math.ceil(clock.targetMinutes * rule.thresholdPercent / 100)
-          : Math.max(0, clock.targetMinutes - (rule.thresholdMinutes || 0));
-        const actionAt = projection.calendarType === "BusinessHours"
-          ? this.addBusinessMinutes(projection.startedAt, elapsedMinutes, input.calendar)
-          : new Date(projection.startedAt.getTime() + elapsedMinutes * MINUTE_IN_MILLISECONDS);
+        const actionAt = new Date(clock.dueAt.getTime() - rule.thresholdMinutes * MINUTE_IN_MILLISECONDS);
         dates.push(actionAt <= input.asOf ? input.asOf : actionAt);
         return dates;
       }, [])
@@ -184,10 +180,7 @@ export default class SlaNotificationAutomationService {
   }
 
   private thresholdReached(rule: ISlaWarningPolicyDefinition, targetMinutes: number, remainingMinutes: number): boolean {
-    if (rule.thresholdPercent !== undefined) {
-      return (targetMinutes - remainingMinutes) / targetMinutes * 100 >= rule.thresholdPercent;
-    }
-    return remainingMinutes <= (rule.thresholdMinutes || 0);
+    return remainingMinutes <= rule.thresholdMinutes;
   }
 
   private resolveRecipients(

@@ -121,6 +121,24 @@ describe("TicketQueue", () => {
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
   });
 
+  it("does not expose an internal project id when the project snapshot cannot be resolved", () => {
+    const renderer = create(
+      React.createElement(TicketQueue, {
+        isLoading: false,
+        items: [{
+          ...ticket,
+          supportProjectId: 69,
+          projectSnapshot: { id: 69 },
+        }],
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    const labels = renderer.root.findAllByType("span").flatMap((node) => node.children);
+    expect(labels).toContain("Chưa xác định");
+    expect(labels).not.toContain("Dự án #69");
+  });
+
   it("renders canonical Ticket statuses with Vietnamese labels", () => {
     const renderer = create(
       React.createElement(TicketQueue, {

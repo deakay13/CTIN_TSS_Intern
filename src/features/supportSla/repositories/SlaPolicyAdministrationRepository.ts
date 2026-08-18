@@ -1,16 +1,11 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
-  ENV_TSS_SEVERITY_LIST_TITLE,
   ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
-import {
-  TICKET_SEVERITIES,
-  type TicketSeverity,
-} from "@features/supportCore";
 
 import type { ISlaPolicyAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import type {
@@ -22,17 +17,18 @@ import {
   normalizePersistedSlaInstant,
   validateSlaEffectivePeriod,
 } from "../services/SlaEffectivePeriodPolicy";
+import {
+  daysToMinutes,
+  hoursToMinutes,
+  minutesToDays,
+  minutesToHours,
+} from "../services/SlaDurationUnitPolicy";
 
 interface ILookupValue {
   Id: number;
-  SeverityCode?: string;
-  Level?: string;
-  Title?: string;
 }
 
 type ISlaDefinitionItem = Record<string, unknown>;
-
-const DEFAULT_PRIORITY = 100;
 
 /**
  * Administration repository for the live TSS_SLADefinitions schema.
@@ -64,7 +60,6 @@ export default class SlaPolicyAdministrationRepository
 
   private async loadAll():
     Promise<readonly ISlaPolicyAdministrationRecord[]> {
-    const severityField = "SeverityId";
     const calendarField = "CalendarId";
     let items: ISlaDefinitionItem[];
     try {
@@ -72,7 +67,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(true),
-          expand: [severityField, calendarField],
+          expand: [calendarField],
           orderBy: [
             { field: "SlaCode" },
             { field: "EffectiveFrom", ascending: false },
@@ -92,7 +87,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(false),
-          expand: [severityField, calendarField],
+          expand: [calendarField],
           orderBy: [
             { field: "SlaCode" },
             { field: "Created", ascending: false },
@@ -132,7 +127,7 @@ export default class SlaPolicyAdministrationRepository
         id,
         {
           select: this.definitionSelect(true),
-          expand: ["SeverityId", "CalendarId"],
+          expand: ["CalendarId"],
         },
       );
       this.effectiveSchemaReady = true;
@@ -144,7 +139,7 @@ export default class SlaPolicyAdministrationRepository
         id,
         {
           select: this.definitionSelect(false),
-          expand: ["SeverityId", "CalendarId"],
+          expand: ["CalendarId"],
         },
       );
     }
@@ -162,7 +157,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(true),
-          expand: ["SeverityId", "CalendarId"],
+          expand: ["CalendarId"],
           filter: `SlaCode eq '${escapedCode}'`,
           orderBy: [{ field: "EffectiveFrom", ascending: false }],
           top: 200,
@@ -176,7 +171,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(false),
-          expand: ["SeverityId", "CalendarId"],
+          expand: ["CalendarId"],
           filter: `SlaCode eq '${escapedCode}'`,
           orderBy: [{ field: "Created", ascending: false }],
           top: 200,
@@ -209,15 +204,14 @@ export default class SlaPolicyAdministrationRepository
     };
     this.validatePolicy(normalizedPolicy);
     await this.ensureEffectiveSchemaReadyForWrite();
-    const severityId = await this.resolveSeverityId(normalizedPolicy.severity);
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       SlaCode: normalizedPolicy.code,
-      SeverityIdId: severityId,
+      Description: normalizedPolicy.description || null,
       CalendarIdId: normalizedPolicy.businessCalendarId,
       ResponseMinutes: normalizedPolicy.responseMinutes,
-      OnsiteMinutes: normalizedPolicy.onsiteMinutes,
-      WorkaroundMinutes: normalizedPolicy.workaroundMinutes,
-      ResolutionMinutes: normalizedPolicy.resolutionMinutes,
+      OnsiteHours: minutesToHours(normalizedPolicy.onsiteMinutes),
+      WorkaroundHours: minutesToHours(normalizedPolicy.workaroundMinutes),
+      ResolutionDays: minutesToDays(normalizedPolicy.resolutionMinutes),
       EffectiveFrom: normalizedPolicy.effectiveFrom,
       EffectiveTo: normalizedPolicy.effectiveTo || null,
       Status: normalizedPolicy.status,
@@ -253,12 +247,12 @@ export default class SlaPolicyAdministrationRepository
     await this.ensureEffectiveSchemaReadyForWrite();
     await this.updateItemWithEtag(policy.id, {
       SlaCode: normalizeSlaCode(policy.code),
-      SeverityIdId: await this.resolveSeverityId(policy.severity),
+      Description: policy.description || null,
       CalendarIdId: policy.businessCalendarId,
       ResponseMinutes: policy.responseMinutes,
-      OnsiteMinutes: policy.onsiteMinutes,
-      WorkaroundMinutes: policy.workaroundMinutes,
-      ResolutionMinutes: policy.resolutionMinutes,
+      OnsiteHours: minutesToHours(policy.onsiteMinutes),
+      WorkaroundHours: minutesToHours(policy.workaroundMinutes),
+      ResolutionDays: minutesToDays(policy.resolutionMinutes),
       EffectiveFrom: policy.effectiveFrom,
       EffectiveTo: policy.effectiveTo || null,
       Status: policy.status,
@@ -269,7 +263,6 @@ export default class SlaPolicyAdministrationRepository
   }
 
   private map(item: ISlaDefinitionItem): ISlaPolicyAdministrationRecord {
-    const severity = this.severity(item.SeverityId);
     const calendarId = this.lookupId(item.CalendarId);
     const status = this.status(item.Status);
     const code = this.requiredString(item.SlaCode, "SlaCode");
@@ -288,48 +281,23 @@ export default class SlaPolicyAdministrationRepository
       // lookup display value are SlaCode, so a new SLA must not duplicate it
       // into Title.
       name: code,
-      severityId: severity.id,
-      severity: severity.level,
+      description: this.optionalString(item.Description),
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
       businessCalendarId: calendarId,
       responseMinutes: this.requiredNumber(
         item.ResponseMinutes,
         "ResponseMinutes",
       ),
-      onsiteMinutes: this.optionalNumber(item.OnsiteMinutes),
-      workaroundMinutes: this.optionalNumber(item.WorkaroundMinutes),
-      resolutionMinutes: this.optionalNumber(item.ResolutionMinutes),
+      onsiteMinutes: hoursToMinutes(this.optionalNumber(item.OnsiteHours)),
+      workaroundMinutes: hoursToMinutes(this.optionalNumber(item.WorkaroundHours)),
+      resolutionMinutes: daysToMinutes(this.optionalNumber(item.ResolutionDays)),
       effectiveFrom,
       effectiveTo,
-      priority: DEFAULT_PRIORITY,
-      isDefault: false,
       revisionLabel,
       version: this.compatibilityVersion(revisionLabel),
       etag: this.etag(item),
       status,
     };
-  }
-
-  private async resolveSeverityId(severity: TicketSeverity): Promise<number> {
-    if (!ENV_TSS_SEVERITY_LIST_TITLE) {
-      throw new Error("TSS_SEVERITY_LIST_TITLE is not configured.");
-    }
-    const escaped = severity.replace(/'/g, "''");
-    const result = await this.getItems<Record<string, number | string>>(
-      ENV_TSS_SEVERITY_LIST_TITLE,
-      {
-        select: ["Id", "Level"],
-        filter: `Level eq '${escaped}'`,
-        top: 2,
-      },
-    );
-    if (
-      result.items.length !== 1 ||
-      typeof result.items[0].Id !== "number"
-    ) {
-      throw new Error(`Severity '${severity}' could not be resolved.`);
-    }
-    return result.items[0].Id;
   }
 
   private validatePolicy(policy: ISlaPolicyAdministrationRecord): void {
@@ -345,25 +313,6 @@ export default class SlaPolicyAdministrationRepository
         "The current SharePoint schema requires a business calendar.",
       );
     }
-  }
-
-  private severity(
-    value: ISlaDefinitionItem[string],
-  ): { id: number; level: TicketSeverity } {
-    const lookup = typeof value === "object" && value
-      ? value as ILookupValue
-      : undefined;
-    const code = lookup
-      ? lookup.Level || lookup.SeverityCode || lookup.Title
-      : undefined;
-    const id = this.lookupId(value);
-    if (id !== undefined) {
-      if (typeof code === "string" && TICKET_SEVERITIES.indexOf(code as TicketSeverity) >= 0) {
-        return { id, level: code as TicketSeverity };
-      }
-      return { id, level: "UNKNOWN" as TicketSeverity };
-    }
-    throw new Error("SLA definition has an invalid SeverityId lookup.");
   }
 
   private status(value: ISlaDefinitionItem[string]):
@@ -415,6 +364,10 @@ export default class SlaPolicyAdministrationRepository
     return value.replace(/'/g, "''");
   }
 
+  private optionalString(value: unknown): string | undefined {
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+
   private definitionSelect(includeEffectivePeriod: boolean): string[] {
     return [
       "Id",
@@ -425,15 +378,12 @@ export default class SlaPolicyAdministrationRepository
       ...(includeEffectivePeriod
         ? ["EffectiveFrom", "EffectiveTo"]
         : []),
-      "SeverityId/Id",
-      "SeverityId/SeverityCode",
-      "SeverityId/Level",
-      "SeverityId/Title",
       "CalendarId/Id",
+      "Description",
       "ResponseMinutes",
-      "OnsiteMinutes",
-      "WorkaroundMinutes",
-      "ResolutionMinutes",
+      "OnsiteHours",
+      "WorkaroundHours",
+      "ResolutionDays",
       "Status",
     ];
   }

@@ -57,10 +57,9 @@ export default class ProjectSlaMappingRepository
           severityId: this.lookupId(item.SeverityId),
           severity: this.severity(item.SeverityId),
           slaDefinitionId: this.lookupId(item.SlaDefinitionId),
-          priority: this.positiveNumber(item.Priority, "Priority", 100),
+          priority: this.priority(item),
           effectiveFrom: this.effectiveFrom(item),
           effectiveTo: this.effectiveTo(item),
-          isDefault: false,
         });
       } catch (caught) {
 
@@ -72,17 +71,26 @@ export default class ProjectSlaMappingRepository
   public async save(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
-    if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0 || mapping.priority <= 0) throw new Error("Dự án, SLA và độ ưu tiên là bắt buộc.");
+    if (mapping.projectId <= 0 || mapping.slaDefinitionId <= 0) throw new Error("Dự án và SLA là bắt buộc.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
     if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo <= mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải sau ngày hiệu lực.");
+    if (!Number.isInteger(mapping.priority) || mapping.priority <= 0) throw new Error("Priority must be a positive integer.");
     const severityId = await this.resolveSeverityId(mapping.severity);
-    const duplicate = await this.getItems<{ Id?: number }>(this.listTitle(), {
-      select: ["Id"],
-      filter: `ProjectIdId eq ${mapping.projectId} and SeverityIdId eq ${severityId} and SlaDefinitionIdId eq ${mapping.slaDefinitionId} and Priority eq ${mapping.priority} and EffectiveFrom eq datetime'${mapping.effectiveFrom}T00:00:00Z'`,
-      top: 2,
+    const duplicate = await this.getItems<IMappingItem>(this.listTitle(), {
+      select: ["Id", "Priority", "EffectiveFrom", "EffectiveTo"],
+      filter: `ProjectIdId eq ${mapping.projectId} and SeverityIdId eq ${severityId}`,
+      top: 200,
     });
-    if (duplicate.items.some((item) => item.Id !== mapping.id)) {
-      throw new Error("Đã tồn tại ánh xạ SLA giống nhau cho dự án và mức độ này.");
+    const candidateTo = mapping.effectiveTo || "9999-12-31";
+    if (duplicate.items.some((item) => {
+      if (item.Id === mapping.id || Number(item.Priority) !== mapping.priority) return false;
+      const existingFrom = this.dateOnly(item.EffectiveFrom, "EffectiveFrom");
+      const existingTo = item.EffectiveTo
+        ? this.dateOnly(item.EffectiveTo, "EffectiveTo")
+        : "9999-12-31";
+      return existingFrom < candidateTo && mapping.effectiveFrom < existingTo;
+    })) {
+      throw new Error("Khoảng hiệu lực bị chồng với mapping khác của cùng dự án và mức độ.");
     }
     const values = {
       ProjectIdId: await this.resolveProjectId(mapping.projectId),
@@ -107,21 +115,6 @@ export default class ProjectSlaMappingRepository
     return { ...persisted, id: created.Id };
   }
 
-  public async getProjectDefaultSlaDefinitionId(
-    projectId: number,
-  ): Promise<number | undefined> {
-    const project = await this.getItemById<IMappingItem>(
-      ENV_TSS_PROJECTS_LIST_TITLE,
-      projectId,
-      {
-        select: ["Id", "SlaDefinitionId/Id"],
-        expand: ["SlaDefinitionId"],
-      },
-    );
-    const definitionId = project ? this.lookupId(project.SlaDefinitionId) : 0;
-    return definitionId > 0 ? definitionId : undefined;
-  }
-
   private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }
   private async resolveProjectId(projectId: number): Promise<number> {
     if (!ENV_TSS_PROJECTS_LIST_TITLE) {
@@ -144,7 +137,18 @@ export default class ProjectSlaMappingRepository
     const code = value.ProjectCode.trim();
     return code || undefined;
   }
-  private positiveNumber(value: IMappingItem[string], field: string, defaultValue?: number): number { const parsed = typeof value === "number" ? value : Number(value); if (!Number.isFinite(parsed) || parsed <= 0) { if (defaultValue !== undefined) return defaultValue; throw new Error(`Project SLA mapping field '${field}' is invalid.`); } return parsed; }
+  private priority(item: IMappingItem): number {
+    if (item.Priority === undefined || item.Priority === null || item.Priority === "") {
+      // Existing mappings predate the Priority column. Keep them visible and
+      // let the next administrator edit persist an explicit Priority value.
+      return 100;
+    }
+    const priority = Number(item.Priority);
+    if (!Number.isInteger(priority) || priority <= 0) {
+      throw new Error("Project SLA mapping has invalid Priority.");
+    }
+    return priority;
+  }
   private effectiveFrom(item: IMappingItem): string {
     return this.dateOnly(item.EffectiveFrom || item.Created, "EffectiveFrom");
   }
@@ -170,7 +174,7 @@ export default class ProjectSlaMappingRepository
     const items = await this.getAllItems<Record<string, number | string | boolean | undefined>>(
       ENV_TSS_PROJECTS_LIST_TITLE,
       {
-        select: ["Id", "ProjectCode", "ProjectName", "Status"],
+        select: ["Id", "ProjectCode", "ProjectName", "ServiceStartDate", "ServiceEndDate"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
         top: 200,
       },
@@ -179,7 +183,10 @@ export default class ProjectSlaMappingRepository
       const id = Number(item.Id);
       const code = typeof item.ProjectCode === "string" ? item.ProjectCode.trim() : "";
       const name = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
-      const isActive = item.Status === true || item.Status === "Đang áp dụng" || item.Status === "Active";
+      const today = new Date().toISOString().slice(0, 10);
+      const serviceStart = typeof item.ServiceStartDate === "string" ? item.ServiceStartDate.slice(0, 10) : "";
+      const serviceEnd = typeof item.ServiceEndDate === "string" ? item.ServiceEndDate.slice(0, 10) : "";
+      const isActive = (!serviceStart || serviceStart <= today) && (!serviceEnd || today <= serviceEnd);
       if (!Number.isInteger(id) || id <= 0 || !code || !isActive) return projects;
       projects.push({ id, code, name: name || code });
       return projects;

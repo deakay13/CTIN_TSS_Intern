@@ -40,12 +40,7 @@ implements IFrmScopeCatalogPort {
           "IsActive",
         );
       case "Project":
-        return this.existsActive(
-          ENV_TSS_PROJECTS_LIST_TITLE,
-          "ProjectCode",
-          normalized,
-          "Status",
-        );
+        return this.existsActiveProject(normalized);
       case "Severity":
         return this.existsActive(
           ENV_TSS_SEVERITY_LIST_TITLE,
@@ -66,18 +61,38 @@ implements IFrmScopeCatalogPort {
   ): Promise<readonly { key: string; text: string }[]> {
     if (scopeType === "Default") return [];
     switch (scopeType) {
-      case "Customer":
-        return this.listCatalogOptions(
-          ENV_TSS_CUSTOMERS_LIST_TITLE,
-          "CustomerCode",
-          "CustomerName",
-        );
-      case "Project":
-        return this.listCatalogOptions(
-          ENV_TSS_PROJECTS_LIST_TITLE,
-          "ProjectCode",
-          "ProjectName",
-        );
+      case "Customer": {
+        const result = await this.getItems<SharePointItem>(ENV_TSS_CUSTOMERS_LIST_TITLE, {
+          select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+          filter: "IsActive eq 1",
+          top: 100,
+        });
+        return result.items
+          .filter((item) => typeof item.CustomerCode === "string" && String(item.CustomerCode).trim())
+          .map((item) => {
+            const key = String(item.CustomerCode).trim();
+            const label = typeof item.CustomerName === "string" ? item.CustomerName.trim() : "";
+            return { key, text: label ? `${key} - ${label}` : key };
+          });
+      }
+      case "Project": {
+        const result = await this.getItems<SharePointItem>(ENV_TSS_PROJECTS_LIST_TITLE, {
+          select: ["Id", "ProjectCode", "ProjectName", "ServiceStartDate", "ServiceEndDate"],
+          top: 100,
+        });
+        const now = Date.now();
+        return result.items
+          .filter((item) =>
+            typeof item.ProjectCode === "string" &&
+            String(item.ProjectCode).trim() &&
+            this.inRange(item.ServiceStartDate, item.ServiceEndDate, now),
+          )
+          .map((item) => {
+            const key = String(item.ProjectCode).trim();
+            const label = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
+            return { key, text: label ? `${key} - ${label}` : key };
+          });
+      }
       case "Severity": {
         const result = await this.getItems<SharePointItem>(ENV_TSS_SEVERITY_LIST_TITLE, {
           select: ["Id", "SeverityCode", "Level"],
@@ -184,10 +199,33 @@ implements IFrmScopeCatalogPort {
     const value = item[activeField];
     if (typeof value === "boolean") return value;
     if (typeof value === "string") {
-      return ["Inactive", "Closed", "Archived", "Disabled"]
-        .indexOf(value) < 0;
+      return ["Inactive", "Closed", "Archived", "Disabled"].indexOf(value) < 0;
     }
     return false;
+  }
+
+  private async existsActiveProject(projectCode: string): Promise<boolean> {
+    const result = await this.getItems<SharePointItem>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      {
+        select: ["Id", "ProjectCode", "ServiceStartDate", "ServiceEndDate"],
+        filter: equalsText("ProjectCode", projectCode),
+        top: 1,
+      },
+    );
+    const item = result.items[0];
+    if (!item) return false;
+    return this.inRange(item.ServiceStartDate, item.ServiceEndDate, Date.now());
+  }
+
+  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
+    if (!start || !end) return false;
+    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
+    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
+    const nowDate = typeof now === "number" ? new Date(now) : now;
+    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
+    if (!startStr || !endStr || !todayStr) return false;
+    return startStr <= todayStr && todayStr <= endStr;
   }
 }
 

@@ -184,7 +184,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       spHttpClient: {},
     };
 
-    function arrangeGateway(project: { Status: string; ServiceStartDate: string; ServiceEndDate: string }): SharePointTicketMasterDataGateway {
+    function arrangeGateway(project: { ServiceStartDate: string; ServiceEndDate: string; DeviceId?: { Id: number } }): SharePointTicketMasterDataGateway {
       const gateway = new SharePointTicketMasterDataGateway(context);
       jest.spyOn(gateway, "getItemById")
         .mockResolvedValueOnce({ Id: 66, CustomerCode: "VIETTEL-SG", CustomerName: "VIETTEL-SG", IsActive: true })
@@ -193,6 +193,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
           CustomerId: { Id: 66 },
           ProjectCode: "CONMEO",
           ProjectName: "conmeo1",
+          DeviceId: project.DeviceId,
           ...project,
         })
         .mockResolvedValueOnce({ Id: 2, SeverityCode: "SEV-2", Level: "Medium" });
@@ -210,9 +211,8 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       ticketType: "Incident",
     };
 
-    it("accepts the verified SharePoint active status 'Đang áp dụng'", async () => {
+    it("accepts a project within its valid service period", async () => {
       const gateway = arrangeGateway({
-        Status: "Đang áp dụng",
         ServiceStartDate: "2020-01-01T00:00:00.000Z",
         ServiceEndDate: "2099-12-31T23:59:59.000Z",
       });
@@ -225,14 +225,45 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       }));
     });
 
-    it("still rejects an active-status project before its service start date", async () => {
+    it("accepts a project on its exact end date (DateOnly)", async () => {
+      const today = new Date().toISOString().slice(0, 10);
       const gateway = arrangeGateway({
-        Status: "Đang áp dụng",
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: today,
+      });
+
+      await expect(gateway.validateAndSnapshot(input)).resolves.toEqual(expect.objectContaining({
+        customerId: 66,
+        projectId: 61,
+      }));
+    });
+
+    it("rejects a project outside its service period", async () => {
+      const gateway = arrangeGateway({
         ServiceStartDate: "2099-01-01T00:00:00.000Z",
         ServiceEndDate: "2099-12-31T23:59:59.000Z",
       });
 
       await expect(gateway.validateAndSnapshot(input)).rejects.toThrow("Project #61 is outside its service period.");
+    });
+
+    it("rejects when input device does not match Project.DeviceIdId", async () => {
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: "2099-12-31",
+        DeviceId: { Id: 99 },
+      });
+      (gateway.getItemById as jest.Mock).mockResolvedValueOnce({
+        Id: 100,
+        DeviceCode: "DEV-100",
+        DeviceName: "Other Device",
+        Status: "Đang hoạt động",
+      });
+
+      await expect(gateway.validateAndSnapshot({
+        ...input,
+        deviceId: 100,
+      })).rejects.toThrow("Device #100 does not belong to Project #61.");
     });
   });
 });

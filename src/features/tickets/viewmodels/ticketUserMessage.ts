@@ -55,7 +55,7 @@ export const toTicketUserMessage = (
     return "Dữ liệu lưu trên SharePoint không đúng định dạng. Vui lòng tải lại phiếu; nếu lỗi tiếp diễn, liên hệ quản trị viên.";
   }
 
-  if (/No SLA mapping is configured|No Published SLA Definition maps/i.test(message)) {
+  if (/No SLA mapping is configured|No Published SLA Definition maps|No valid SLA mapping/i.test(message)) {
     return "Dự án chưa có cấu hình SLA đã phát hành phù hợp với mức độ nghiêm trọng đã chọn.";
   }
   if (/SLA Definition.*not Published/i.test(message)) {
@@ -64,8 +64,11 @@ export const toTicketUserMessage = (
   if (/SLA .*CalendarId is missing|missing SLADefinition\.CalendarId|SLA CalendarId is missing/i.test(message)) {
     return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
   }
-  if (/SLA configuration.*Priority tie/i.test(message)) {
-    return "Có nhiều cấu hình SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+  if (/Multiple Published SLA Definitions map|Multiple SLA mappings|Multiple effective SLA mappings|SLA configuration.*Priority tie/i.test(message)) {
+    return "Có nhiều cấu hình SLA cùng có hiệu lực cho dự án và mức độ nghiêm trọng này.";
+  }
+  if (/Severity mismatch|SeverityId does not match/i.test(message)) {
+    return "Mức độ nghiêm trọng của SLA không khớp với cấu hình dự án.";
   }
   if (/SLA configuration gateway is not configured/i.test(message)) {
     return "Kết nối cấu hình SLA cho phiếu yêu cầu chưa được thiết lập.";

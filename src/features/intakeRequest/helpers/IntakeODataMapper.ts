@@ -133,6 +133,11 @@ export class IntakeODataMapper {
       const rejectVal = item.RejectionReason ? this.sanitizeText(item.RejectionReason) : undefined;
       const explanationVal = item.RejectExplanation ? this.sanitizeText(item.RejectExplanation) : undefined;
       const noteVal = item.Note ? this.sanitizeText(item.Note) : undefined;
+      let botAnalysis: Record<string, any> | undefined;
+      try {
+        const noteJson = item.Note ? JSON.parse(String(item.Note)) : undefined;
+        if (noteJson?.analysis && typeof noteJson.analysis === "object") botAnalysis = noteJson.analysis;
+      } catch { /* Note may contain normal support text. */ }
 
       const parseIdVal = (val: unknown): number | string | undefined => {
         if (val === null || val === undefined || val === "") return undefined;
@@ -146,7 +151,7 @@ export class IntakeODataMapper {
       const mappedLookup = severityLookupMap[rawSevIdKey];
 
       const severityCodeVal = String(sevLookupObj?.SeverityCode || mappedLookup?.code || "").trim();
-      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || "").trim() || "Medium";
+      const levelVal = String(sevLookupObj?.Level || mappedLookup?.level || botAnalysis?.severityLevel || "").trim() || "Medium";
       const refUrlObj = item.SourceReferenceUrl as { Url?: string } | undefined;
       const refUrlVal = refUrlObj?.Url || (typeof item.SourceReferenceUrl === "string" ? item.SourceReferenceUrl : undefined);
 
@@ -172,28 +177,31 @@ export class IntakeODataMapper {
         content: cleanBody,
         receivedAt: String(item.ReceivedAt || item.Created || new Date().toISOString()),
         status: this.normalizeStatus(item.Status),
-        suggestedCustomerId: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId ? `${(item.SuggestedCustomerId as any).CustomerCode || ""}${(item.SuggestedCustomerId as any).CustomerName ? ` - ${(item.SuggestedCustomerId as any).CustomerName}` : ""}`.trim() || (item.SuggestedCustomerId as any).Title : (parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId)),
+        suggestedCustomerId: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId ? `${(item.SuggestedCustomerId as any).CustomerCode || ""}${(item.SuggestedCustomerId as any).CustomerName ? ` - ${(item.SuggestedCustomerId as any).CustomerName}` : ""}`.trim() || (item.SuggestedCustomerId as any).Title : (botAnalysis?.customerName || botAnalysis?.organization || parseIdVal(item.SuggestedCustomerIdId || item.SuggestedCustomerId) || undefined),
         suggestedCustomerRawId: parseIdVal(item.SuggestedCustomerIdId) as number | undefined,
         suggestedCustomerCode: typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId
           ? String((item.SuggestedCustomerId as Record<string, unknown>).CustomerCode || "").trim() || undefined
           : undefined,
-        suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId)),
+        suggestedProjectId: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId ? `${(item.SuggestedProjectId as any).ProjectCode || ""}${(item.SuggestedProjectId as any).ProjectName ? ` - ${(item.SuggestedProjectId as any).ProjectName}` : ""}`.trim() || (item.SuggestedProjectId as any).Title : (botAnalysis?.projectName || parseIdVal(item.SuggestedProjectIdId || item.SuggestedProjectId) || undefined),
         suggestedProjectRawId: parseIdVal(item.SuggestedProjectIdId) as number | undefined,
         suggestedProjectCode: typeof item.SuggestedProjectId === "object" && item.SuggestedProjectId
           ? String((item.SuggestedProjectId as Record<string, unknown>).ProjectCode || "").trim() || undefined
           : undefined,
-        suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId)),
+        suggestedDeviceId: typeof item.SuggestedDeviceId === "object" && item.SuggestedDeviceId ? `${(item.SuggestedDeviceId as any).DeviceCode || ""}${(item.SuggestedDeviceId as any).DeviceName ? ` - ${(item.SuggestedDeviceId as any).DeviceName}` : ""}`.trim() || (item.SuggestedDeviceId as any).Title : (botAnalysis?.deviceName || parseIdVal(item.SuggestedDeviceIdId || item.SuggestedDeviceId) || undefined),
         suggestedDeviceRawId: parseIdVal(item.SuggestedDeviceIdId) as number | undefined,
-        suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).SerialNumberNormalized || ""}`.trim() || String((item.SuggestedSerial as any).Id || "") : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : undefined),
+        suggestedSerial: typeof item.SuggestedSerial === "object" && item.SuggestedSerial ? `${(item.SuggestedSerial as any).SerialNumberNormalized || ""}`.trim() || String((item.SuggestedSerial as any).Id || "") : (parseIdVal(item.SuggestedSerialId || item.SuggestedSerial) ? String(parseIdVal(item.SuggestedSerialId || item.SuggestedSerial)) : (botAnalysis?.suggestedSerial || undefined)),
         suggestedSerialRawId: parseIdVal(item.SuggestedSerialId) as number | undefined,
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
         rejectionReason: rejectVal,
         rejectExplanation: explanationVal,
-        severityId: parseIdVal(item.SeverityIdId || item.SeverityId) || (sevLookupObj?.Id ? parseIdVal(sevLookupObj.Id) : undefined),
+        severityId: parseIdVal(item.SeverityIdId || item.SeverityId)
+          || (sevLookupObj?.Id ? parseIdVal(sevLookupObj.Id) : undefined)
+          || parseIdVal(botAnalysis?.severityId),
         severityCode: severityCodeVal,
         level: levelVal,
-        ticketType: item.TicketType ? String(item.TicketType) : undefined,
+        ticketType: item.TicketType ? String(item.TicketType) : (botAnalysis?.ticketType || undefined),
+        priorityProposal: botAnalysis?.priorityProposal ? String(botAnalysis.priorityProposal) : undefined,
         note: noteVal,
         isReplied: item.IsReply === true || item.IsReply === "true" || item.IsReply === 1 || String(item.IsReply).toLowerCase() === "yes",
         alerts: computedAlerts.length > 0 ? computedAlerts : [],

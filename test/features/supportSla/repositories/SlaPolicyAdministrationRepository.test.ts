@@ -15,16 +15,16 @@ const fetchMock = fetchWithRetryAndTimeout as jest.MockedFunction<
 const policy: ISlaPolicyAdministrationRecord = {
   id: 22,
   code: "SLA-CRIT",
+  description: "SLA nghiêm trọng",
   name: "SLA-CRIT",
-  severity: "Critical",
   calendarType: "BusinessHours",
   businessCalendarId: 7,
   responseMinutes: 30,
+  onsiteMinutes: 120,
+  workaroundMinutes: 240,
   resolutionMinutes: 480,
   effectiveFrom: "2026-07-30T01:00:00.000Z",
   effectiveTo: "2026-08-30T01:00:00.000Z",
-  priority: 10,
-  isDefault: false,
   revisionLabel: "2.0",
   version: 2,
   etag: '"2"',
@@ -35,13 +35,16 @@ const sharePointItem = (overrides: Record<string, unknown> = {}) => ({
   Id: 12,
   SlaCode: "SLA-CRIT",
   OData__UIVersionString: "3.0",
+  Description: "SLA nghiêm trọng",
   "@odata.etag": '"3"',
   EffectiveFrom: "2026-07-30T01:00:00Z",
   EffectiveTo: "2026-08-30T01:00:00Z",
   SeverityId: { Id: 3, Level: "Critical" },
   CalendarId: { Id: 7 },
   ResponseMinutes: 30,
-  ResolutionMinutes: 480,
+  OnsiteHours: 2,
+  WorkaroundHours: 4,
+  ResolutionDays: 1,
   Status: "Published",
   ...overrides,
 });
@@ -166,7 +169,6 @@ describe("SlaPolicyAdministrationRepository", () => {
     const result = await repository.getAll();
 
     expect(result).toHaveLength(1);
-    expect(result[0].severity).toBe("Major");
   });
 
   it("creates one stable item without writing legacy version columns", async () => {
@@ -184,7 +186,10 @@ describe("SlaPolicyAdministrationRepository", () => {
       "TSS_SLADefinitions",
       expect.objectContaining({
         SlaCode: "SLA-CRIT",
-        SeverityIdId: 3,
+        Description: "SLA nghiêm trọng",
+        OnsiteHours: 2,
+        WorkaroundHours: 4,
+        ResolutionDays: 1,
         CalendarIdId: 7,
         EffectiveFrom: "2026-07-30T01:00:00.000Z",
         EffectiveTo: "2026-08-30T01:00:00.000Z",

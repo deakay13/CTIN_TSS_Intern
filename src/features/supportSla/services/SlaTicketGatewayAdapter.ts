@@ -67,7 +67,7 @@ export default class SlaTicketGatewayAdapter {
     const snapshot = new TicketSlaLifecycleService().start(prepared).snapshot;
     if (snapshot.state === "NotConfigured" || !snapshot.policyCode) {
       throw new Error(
-        `No Published SLA Definition maps Project #${ticket.projectId} and Severity #${ticket.severityId}, including the Project default SLA.`,
+        `No Published SLA Definition maps Project #${ticket.projectId} and Severity #${ticket.severityId}.`,
       );
     }
     return this.toGatewaySnapshot(snapshot);

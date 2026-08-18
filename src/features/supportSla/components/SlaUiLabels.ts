@@ -38,16 +38,16 @@ export const slaSeverityLabel = (severity: string): string => ({
 
 export const slaWarningMilestoneLabel = (milestone: string): string => ({
   Response: "Phản hồi đầu tiên",
-  Onsite: "Có mặt tại hiện trường",
+  Onsite: "Xử lý trực tiếp",
   Workaround: "Khắc phục tạm thời",
   Resolution: "Xử lý hoàn tất",
 })[milestone] || milestone;
 
 export const slaWarningActionLabel = (action: string): string => ({
   Warn: "Gửi cảnh báo",
-  EscalateL1: "Chuyển cấp độ 1",
-  EscalateL2: "Chuyển cấp độ 2",
-  EscalateL3: "Chuyển cấp độ 3",
+  L1: "Chuyển cấp độ 1",
+  L2: "Chuyển cấp độ 2",
+  L3: "Chuyển cấp độ 3",
   Leadership: "Thông báo lãnh đạo",
 })[action] || action;
 

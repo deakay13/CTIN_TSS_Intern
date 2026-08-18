@@ -27,7 +27,6 @@ export interface IResolveAndStartTicketSlaInput {
 export interface ISlaTicketResolutionSource {
   getPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   getMappings(): Promise<readonly ISlaProjectSlaMapping[]>;
-  getProjectDefaultPolicyId(projectId: number): Promise<number | undefined>;
   calendars: IBusinessCalendarRepository;
 }
 
@@ -57,10 +56,9 @@ export default class SlaTicketResolutionFacade {
   private async prepare(
     input: IResolveAndStartTicketSlaInput,
   ): Promise<IStartTicketSlaInput> {
-    const [policies, mappings, projectDefaultPolicyId] = await Promise.all([
+    const [policies, mappings] = await Promise.all([
       this.source.getPolicies(),
       this.source.getMappings(),
-      this.source.getProjectDefaultPolicyId(input.projectId),
     ]);
     const effectiveDate = input.openedAt.toISOString().slice(0, 10);
     const isMappingEffective = (from: string, to?: string): boolean =>
@@ -70,49 +68,31 @@ export default class SlaTicketResolutionFacade {
       mapping.severityId === input.severityId &&
       isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo),
     );
-    const mappedPolicyIds = projectMappings
-      .sort((left, right) => {
-        if (typeof input.priority === "number") {
-          const leftExact = left.priority === input.priority ? 0 : 1;
-          const rightExact = right.priority === input.priority ? 0 : 1;
-          if (leftExact !== rightExact) return leftExact - rightExact;
-        }
-        return left.priority - right.priority;
-      })
-      .map((mapping) => mapping.slaDefinitionId);
-    const policy = policies.find((candidate) =>
-      candidate.status === "Published" &&
-      candidate.severityId === input.severityId &&
-      isSlaEffectiveAt(
-        candidate.effectiveFrom,
-        candidate.effectiveTo,
-        input.openedAt,
-      ) &&
-      mappedPolicyIds.indexOf(candidate.id) >= 0,
-    ) || policies.find((candidate) =>
-      candidate.status === "Published" &&
-      candidate.severityId === input.severityId &&
-      isSlaEffectiveAt(
-        candidate.effectiveFrom,
-        candidate.effectiveTo,
-        input.openedAt,
-      ) &&
-      candidate.id === projectDefaultPolicyId,
-    );
-    const selectedMapping = policy
-      ? projectMappings.find((mapping) => mapping.slaDefinitionId === policy.id)
-      : undefined;
-    const severity = policy?.severity as TicketSeverity | undefined;
-    if (!severity) {
+    const effectiveCandidates = projectMappings.map((mapping) => ({
+      mapping,
+      policy: policies.find((candidate) =>
+        candidate.id === mapping.slaDefinitionId &&
+        candidate.status === "Published" &&
+        isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt)),
+    })).filter((candidate): candidate is {
+      mapping: ISlaProjectSlaMapping;
+      policy: ISlaPolicyAdministrationRecord;
+    } => !!candidate.policy);
+    effectiveCandidates.sort((left, right) => left.mapping.priority - right.mapping.priority);
+    if (effectiveCandidates.length > 1 &&
+      effectiveCandidates[0].mapping.priority === effectiveCandidates[1].mapping.priority) {
       throw new Error(
-        `No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}, including the Project default SLA.`,
+        `Multiple Published SLA Definitions have the same highest Priority for Project #${input.projectId} and Severity #${input.severityId}.`,
       );
     }
-    if (selectedMapping && selectedMapping.severity !== severity) {
+    const selected = effectiveCandidates[0];
+    if (!selected) {
       throw new Error(
-        `Project SLA mapping #${selectedMapping.id} SeverityId does not match SLA Definition #${policy.id} SeverityId.`,
+        `No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}.`,
       );
     }
+    const policy = selected.policy;
+    const severity = selected.mapping.severity as TicketSeverity;
     const businessCalendar = policy.businessCalendarId
       ? await this.source.calendars.getById(policy.businessCalendarId)
       : undefined;
@@ -125,7 +105,6 @@ export default class SlaTicketResolutionFacade {
       actor: input.actor,
       priority: input.priority,
       ticketType: input.ticketType,
-      projectDefaultPolicyId,
       policies,
       mappings,
       businessCalendar,
