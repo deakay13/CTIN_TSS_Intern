@@ -25,6 +25,8 @@ export interface IIntakeAttachment {
  */
 export interface IIntakeRequest {
   id: number;
+  recordOrigin?: "bridge" | "sharepoint";
+  bridgeIntakeId?: number;
   intakeCode: string; // IntakeCode (Text, Required, Unique, Indexed)
   requestNumber: string; // Đồng bộ alias với intakeCode
   sourceType: TicketSource;
@@ -41,6 +43,7 @@ export interface IIntakeRequest {
   suggestedProjectRawId?: number; // Numeric ID for mapping
   suggestedProjectCode?: string; // Verified ProjectCode from expanded lookup
   ticketType?: string; // TicketType (Choice, Indexed)
+  priorityProposal?: string; // Giá trị Priority do Rule Engine đề xuất (P1..P4)
   sourceReferenceUrl?: string; // Link đến bài viết/chat
   contentHash?: string; // ContentHash (Text, Indexed)
 
@@ -122,6 +125,8 @@ export interface IQuickIntakePayload {
   content: string;
   level?: string; // Dùng level thay cho severity
   sourceMessageId?: string;
+  contentHash?: string;
+  receivedAt?: string;
   suggestedSerial?: string;
   sourceReferenceUrl?: string;
   note?: string;

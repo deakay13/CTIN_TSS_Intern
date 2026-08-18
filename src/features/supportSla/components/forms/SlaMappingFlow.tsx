@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
 
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
@@ -17,9 +16,7 @@ const emptyMapping = (): ISlaProjectSlaMapping => ({
   projectId: 0,
   severity: "Medium",
   slaDefinitionId: 0,
-  priority: 10,
   effectiveFrom: TODAY(),
-  isDefault: false,
 });
 
 export const SlaMappingFlow: React.FC<{
@@ -41,8 +38,7 @@ export const SlaMappingFlow: React.FC<{
     policy.status === "Published" &&
     policy.effectiveFrom.slice(0, 10) <= TODAY() &&
     (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
-  const eligiblePolicies = published.filter((policy) =>
-    policy.severity === mapping.severity);
+  const eligiblePolicies = published;
 
   React.useEffect(() => {
     if (!open) return;
@@ -63,7 +59,6 @@ export const SlaMappingFlow: React.FC<{
     : undefined;
   const hasScope = mapping.projectId > 0 && !!mapping.severity;
   const hasRule = mapping.slaDefinitionId > 0 &&
-    mapping.priority > 0 &&
     !!mapping.effectiveFrom &&
     !rangeError;
   const canSubmit = hasScope && hasRule;
@@ -84,7 +79,7 @@ export const SlaMappingFlow: React.FC<{
     <SlaFlowShell
       canContinue={canSubmit}
       currentStep={0}
-      description="Liên kết dự án và mức độ nghiêm trọng với SLA đã phát hành theo độ ưu tiên và thời gian hiệu lực."
+      description="Liên kết dự án và mức độ nghiêm trọng với SLA đã phát hành theo thời gian hiệu lực."
       flowId="SLA-FL-02"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
@@ -135,14 +130,14 @@ export const SlaMappingFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Quy tắc liên kết</h3>
-            <p>Liên kết SLA đã phát hành, độ ưu tiên và khoảng thời gian áp dụng.</p>
+            <p>Liên kết SLA đã phát hành và khoảng thời gian áp dụng.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
               label="SLA đã phát hành"
               options={eligiblePolicies.map((policy) => ({
                 value: String(policy.id),
-                label: `${policy.code} · ${policy.version} · ${slaSeverityLabel(policy.severity)}`,
+                label: `${policy.code} · ${policy.version}`,
               }))}
               required
               searchable
@@ -151,15 +146,6 @@ export const SlaMappingFlow: React.FC<{
                 : ""}
               onChange={(value) => updateMapping({
                 slaDefinitionId: Number(value),
-              })}
-            />
-            <CustomTextField
-              label="Độ ưu tiên"
-              required
-              type="number"
-              value={String(mapping.priority)}
-              onChange={(value) => updateMapping({
-                priority: Number(value),
               })}
             />
             <CustomTextField
@@ -178,16 +164,6 @@ export const SlaMappingFlow: React.FC<{
                 effectiveTo: value || undefined,
               })}
             />
-            <label className={styles.checkField}>
-              <CustomCheckbox
-                ariaLabel="Liên kết mặc định"
-                checked={mapping.isDefault}
-                onChange={(_, checked) => updateMapping({
-                  isDefault: !!checked,
-                })}
-              />
-              Liên kết mặc định
-            </label>
           </div>
         </section>
       </div>

@@ -17,6 +17,7 @@ describe("IntakeConversionService", () => {
 
     commandRepo = {
       createIntake: jest.fn(),
+      ensureSharePointIntake: jest.fn(),
       updateIntake: jest.fn(),
     };
 

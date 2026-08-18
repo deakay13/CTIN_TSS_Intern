@@ -4,7 +4,7 @@ import {
 } from "@features/supportSla";
 
 const record = (): ISlaNotificationOutboxRecord => ({
-  idempotencyKey: "sla:1:2:3:response:EscalateL1:Email",
+  idempotencyKey: "sla:1:2:3:response:L1:Email",
   ticketSlaId: 11,
   ticketId: 10,
   ticketCode: "TSS-10",
@@ -13,7 +13,7 @@ const record = (): ISlaNotificationOutboxRecord => ({
   policyVersion: 2,
   warningRuleId: 14,
   target: "response",
-  action: "EscalateL1",
+  action: "L1",
   channel: "Email",
   recipients: ["lead@example.test"],
   status: "Pending",
@@ -35,7 +35,7 @@ describe("SharePointSlaNotificationRepository", () => {
       SourceModule: "SLA", IdempotencyKey: record().idempotencyKey,
       TicketIdId: 10, TicketSLAIdId: 11, ProjectIdId: 12,
       SLADefinitionIdId: 13, WarningRuleIdId: 14,
-      ActionType: "EscalateL1", Status: "Pending",
+      ActionType: "L1", Status: "Pending",
       RecipientsJson: JSON.stringify(["lead@example.test"]),
     }));
   });

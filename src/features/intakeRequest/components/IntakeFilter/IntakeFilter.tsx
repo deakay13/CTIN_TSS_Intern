@@ -6,7 +6,7 @@ import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IDropdownOption } from "@core/models";
-import type { TicketSource } from "@features/supportCore";
+import { TICKET_SOURCES, type TicketSource } from "@features/supportCore";
 import type { IntakeRequestStatus } from "../../models/IIntakeRequest";
 import styles from "./IntakeFilter.module.scss";
 
@@ -32,13 +32,13 @@ export interface IIntakeFilterProps {
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả kênh tiếp nhận" },
-  { value: "Hotline", label: "Cuộc gọi hotline" },
-  { value: "Email", label: "Email" },
+  ...TICKET_SOURCES.map((source) => ({ value: source, label: source })),
 ];
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   selectedStatus, onSelectStatus, statusCounts,
   selectedSource, onSelectSource,
+  selectedLevel, onSelectLevel,
   dateRange, onDateRangeChange,
   searchKeyword, onSearchChange, onResetFilters,
   currentPage, totalPages, totalItems, onPageChange,
@@ -53,43 +53,70 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
   ], [statusCounts]);
 
-  const hasActiveFilter = selectedStatus !== "All" || selectedSource !== "All" || dateRange[0] !== null || dateRange[1] !== null || searchKeyword.trim() !== "";
+  const hasActiveFilter = selectedStatus !== "All" || selectedSource !== "All" || selectedLevel !== "All" || dateRange[0] !== null || dateRange[1] !== null || searchKeyword.trim() !== "";
 
   return (
-    <div className={styles.filterCard}>
+    <div className={`${styles.filterCard} ${isMobile ? styles.mobile : ""}`}>
       <div className={styles.tabHeaderRow}>
         <TabBar activeId={selectedStatus} tabs={statusTabs} onChange={(tabId: string) => onSelectStatus(tabId as any)} />
       </div>
 
       <div className={styles.filterToolbar}>
         <div className={styles.searchCol}>
-          <SearchBox value={searchKeyword} onChange={onSearchChange} placeholder="Tìm theo mã, người gửi, tiêu đề..." />
+          <SearchBox value={searchKeyword} onChange={onSearchChange} placeholder="Tìm kiếm mã, người gửi, tiêu đề, email..." />
         </div>
         <div className={styles.selectCol}>
-          <DropdownField label="" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as any)} placeholder="Kênh tiếp nhận" />
+          <DropdownField label="Kênh tiếp nhận" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Kênh tiếp nhận" />
         </div>
         <div className={styles.dateCol}>
-          <DateField label="" value={dateRange[0] ? dateRange[0].toISOString().slice(0, 10) : ""} onChange={(str) => onDateRangeChange([str ? new Date(str) : null, dateRange[1]])} />
+          <DateField label="Từ ngày" value={dateRange[0] ? dateRange[0].toISOString() : undefined} onChange={(value) => onDateRangeChange([value ? new Date(value) : null, dateRange[1]])} />
         </div>
         <div className={styles.dateCol}>
-          <DateField label="" value={dateRange[1] ? dateRange[1].toISOString().slice(0, 10) : ""} onChange={(str) => onDateRangeChange([dateRange[0], str ? new Date(str) : null])} />
+          <DateField label="Đến ngày" value={dateRange[1] ? dateRange[1].toISOString() : undefined} onChange={(value) => onDateRangeChange([dateRange[0], value ? new Date(value) : null])} />
         </div>
       </div>
 
       {/* Active Filter Chips & Pager */}
-      <div className={styles.activeChipsRow}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", flex: 1 }}>
+      <div className={styles.secondaryRow}>
+        <div className={styles.activeChipsRow}>
           {hasActiveFilter ? (
             <>
               <span className={styles.chipsLabel}>Đang lọc:</span>
               {selectedStatus !== "All" && (
-                <span className={styles.chipTag}>Trạng thái: <strong>{selectedStatus}</strong> <button type="button" className={styles.chipRemove} onClick={() => onSelectStatus("All")}><Icon iconName="Cancel" /></button></span>
+                <span className={styles.chipTag}>
+                  Trạng thái: <strong>{statusTabs.find((tab) => tab.id === selectedStatus)?.label.split(" (")[0]}</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onSelectStatus("All")} aria-label="Xóa lọc trạng thái"><Icon iconName="Cancel" /></button>
+                </span>
               )}
               {selectedSource !== "All" && (
-                <span className={styles.chipTag}>Kênh: <strong>{selectedSource}</strong> <button type="button" className={styles.chipRemove} onClick={() => onSelectSource("All")}><Icon iconName="Cancel" /></button></span>
+                <span className={styles.chipTag}>
+                  Kênh: <strong>{SOURCE_OPTIONS.find((option) => option.value === selectedSource)?.label}</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onSelectSource("All")} aria-label="Xóa lọc kênh"><Icon iconName="Cancel" /></button>
+                </span>
+              )}
+              {selectedLevel !== "All" && (
+                <span className={styles.chipTag}>
+                  Mức độ: <strong>{selectedLevel}</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onSelectLevel("All")} aria-label="Xóa lọc mức độ"><Icon iconName="Cancel" /></button>
+                </span>
+              )}
+              {dateRange[0] && (
+                <span className={styles.chipTag}>
+                  Từ ngày: <strong>{dateRange[0].toLocaleDateString("vi-VN")}</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onDateRangeChange([null, dateRange[1]])} aria-label="Xóa lọc từ ngày"><Icon iconName="Cancel" /></button>
+                </span>
+              )}
+              {dateRange[1] && (
+                <span className={styles.chipTag}>
+                  Đến ngày: <strong>{dateRange[1].toLocaleDateString("vi-VN")}</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onDateRangeChange([dateRange[0], null])} aria-label="Xóa lọc đến ngày"><Icon iconName="Cancel" /></button>
+                </span>
               )}
               {searchKeyword && (
-                <span className={styles.chipTag}>Từ khóa: <strong>"{searchKeyword}"</strong> <button type="button" className={styles.chipRemove} onClick={() => onSearchChange("")}><Icon iconName="Cancel" /></button></span>
+                <span className={styles.chipTag}>
+                  Từ khóa: <strong>"{searchKeyword}"</strong>
+                  <button type="button" className={styles.chipRemove} onClick={() => onSearchChange("")} aria-label="Xóa từ khóa tìm kiếm"><Icon iconName="Cancel" /></button>
+                </span>
               )}
               <button type="button" className={styles.clearAllChip} onClick={onResetFilters}><Icon iconName="ClearFilter" /> Xóa tất cả lọc</button>
             </>

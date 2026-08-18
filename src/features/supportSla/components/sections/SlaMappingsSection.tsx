@@ -75,13 +75,6 @@ export const SlaMappingsSection: React.FC<{
       },
     },
     {
-      id: "priority",
-      title: "Độ ưu tiên",
-      width: "90px",
-      sortAccessor: (mapping) => mapping.priority,
-      render: (mapping) => mapping.priority,
-    },
-    {
       id: "effectiveFrom",
       title: "Hiệu lực từ",
       width: "120px",
@@ -124,10 +117,6 @@ export const SlaMappingsSection: React.FC<{
           label: "\u0110ang hi\u1ec7u l\u1ef1c",
           value: effectiveMappings.length,
           tone: "success",
-        },
-        {
-          label: "Li\u00ean k\u1ebft m\u1eb7c \u0111\u1ecbnh",
-          value: vm.mappings.filter((item) => item.isDefault).length,
         },
         {
           label: "D\u1ef1 \u00e1n \u0111\u01b0\u1ee3c \u00e1p d\u1ee5ng",

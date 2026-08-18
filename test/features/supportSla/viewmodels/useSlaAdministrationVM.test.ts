@@ -7,7 +7,7 @@ import {
   useSlaAdministrationVM,
 } from "@features/supportSla";
 import { MockSlaAdministrationDataSource } from "@features/supportMock";
-import { renderHook } from "../../../helpers/renderHook";
+import { flushPromises, renderHook } from "../../../helpers/renderHook";
 
 const access = (...granted: string[]): ISlaRuntimeAccess => ({
   context: {
@@ -28,6 +28,27 @@ const adminAccess = (): ISlaRuntimeAccess => access(
 );
 
 describe("useSlaAdministrationVM RBAC and version history", () => {
+  it("waits for runtime access before loading administration data", async () => {
+    const dataSource = new MockSlaAdministrationDataSource();
+    const load = jest.spyOn(dataSource, "load");
+    const hook = await renderHook(
+      (props: { actor?: ISlaRuntimeAccess }) =>
+        useSlaAdministrationVM(props.actor, dataSource),
+      { actor: undefined },
+    );
+
+    expect(load).not.toHaveBeenCalled();
+
+    await hook.rerender({ actor: access() });
+
+    expect(load).not.toHaveBeenCalled();
+
+    await hook.rerender({ actor: access(SLA_PERMISSION_ACTION_CODES.view) });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
+
   it("maps effective SLA permissions to command roles", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(
@@ -70,6 +91,37 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
 
     expect(hook.getResult().policies[0].status).toBe("Published");
     expect(hook.getResult().error).toContain("không có quyền quản lý");
+    hook.unmount();
+  });
+
+  it("keeps project mappings visible for an actor with view-only access", async () => {
+    const dataSource = Object.assign(new MockSlaAdministrationDataSource(), {
+      getProjectOptions: async () => [{ id: 1, code: "1", name: "Project 1" }],
+    });
+    const isResourceAllowed = jest.fn((actionCode: string) =>
+      actionCode === SLA_PERMISSION_ACTION_CODES.view);
+    const readOnlyAccess = {
+      ...access(SLA_PERMISSION_ACTION_CODES.view),
+      isResourceAllowed,
+    };
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      { actor: readOnlyAccess, dataSource },
+    );
+    await act(async () => {
+      await flushPromises();
+    });
+
+    expect(isResourceAllowed).toHaveBeenCalledWith(
+      SLA_PERMISSION_ACTION_CODES.view,
+      expect.objectContaining({ projectKey: "1" }),
+    );
+    expect({
+      mappings: hook.getResult().mappings.length,
+      projects: hook.getResult().projects.length,
+    }).toEqual({ mappings: 1, projects: 1 });
+    expect(hook.getResult().canManageMapping).toBe(false);
     hook.unmount();
   });
 
@@ -124,7 +176,10 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
   });
 
   it("evaluates an idempotent notification outbox and exposes delivery state", async () => {
-    const dataSource = new MockSlaAdministrationDataSource();
+    const dataSource = new MockSlaAdministrationDataSource(
+      undefined,
+      () => new Date("2026-07-30T00:00:00.000Z"),
+    );
     const hook = await renderHook(
       (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
         useSlaAdministrationVM(props.actor, props.dataSource),

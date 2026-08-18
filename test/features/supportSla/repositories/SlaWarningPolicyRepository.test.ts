@@ -11,12 +11,12 @@ describe("SlaWarningPolicyRepository", () => {
       SlaDefinitionId: { Id: 12 },
       MilestoneType: "Response",
       ThresholdType: "Percent",
-      ThresholdPercent: 80,
+      ThresholdValue: 80,
       ActionType: "L2",
       RecipientPermissionSets: [{ Id: 3, Title: "Kỹ sư hỗ trợ", PermissionSetCode: "TKT_AGENT" }],
       NotificationChannels: ["Email"],
       IsActive: true,
-      WarningKey: "12:Response:Percent:80:EscalateL2",
+      WarningKey: "12:Response:Percent:80:L2",
     }]);
 
     const result = await repository.getAll();
@@ -24,7 +24,7 @@ describe("SlaWarningPolicyRepository", () => {
     expect(result[0]).toEqual(expect.objectContaining({
       id: 4,
       slaDefinitionId: 12,
-      action: "EscalateL2",
+      action: "L2",
       recipientPermissionSets: [{ id: 3, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
       isActive: true,
     }));
@@ -40,8 +40,8 @@ describe("SlaWarningPolicyRepository", () => {
       slaDefinitionId: 12,
       milestone: "Resolution",
       thresholdType: "Percent",
-      thresholdPercent: 90,
-      action: "EscalateL3",
+      thresholdValue: 90,
+      action: "L3",
       recipientPermissionSets: [{ id: 3, code: "ADM_TEAM_LEAD", title: "Trưởng nhóm" }],
       notificationChannels: ["Email"],
       isActive: true,
@@ -51,17 +51,16 @@ describe("SlaWarningPolicyRepository", () => {
     const result = await repository.save(warning);
 
     expect(addItem).toHaveBeenCalledWith("TSS_SLAWarnings", {
-      Title: "Resolution - 90% - EscalateL3",
+      Title: "Resolution - 90% - L3",
       SlaDefinitionIdId: 12,
       MilestoneType: "Resolution",
       ThresholdType: "Percent",
-      ThresholdPercent: 90,
-      ThresholdMinutes: null,
-      ActionType: "EscalateL3",
+      ThresholdValue: 90,
+      ActionType: "L3",
       RecipientPermissionSetsId: { results: [3] },
       NotificationChannels: { results: ["Email"] },
       IsActive: true,
-      WarningKey: "12:Resolution:Percent:90:EscalateL3",
+      WarningKey: "12:Resolution:Percent:90:L3",
     });
     expect(result.id).toBe(5);
   });

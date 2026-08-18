@@ -29,6 +29,7 @@ import {
   MdmAccessService,
   MdmAccessProvider,
 } from "@features/supportCatalog";
+import { CatalogSnapshotSyncService } from "@features/supportCatalog/services/CatalogSnapshotSyncService";
 import {
   IntakeAccessService,
 } from "@features/intakeRequest/services/IntakeAccessService";
@@ -206,6 +207,17 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
   const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isSharePointLive) return undefined;
+    const service = new CatalogSnapshotSyncService(context);
+    const sync = (): void => {
+      void service.sync().catch((error) => console.warn("[TSS Catalog Snapshot] Không thể đồng bộ catalog sang bridge.", error));
+    };
+    sync();
+    const timer = window.setInterval(sync, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [context, isSharePointLive]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

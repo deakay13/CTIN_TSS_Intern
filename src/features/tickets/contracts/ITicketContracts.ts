@@ -24,7 +24,7 @@ export type TktWaitingReason = (typeof TKT_WAITING_REASONS)[number];
 export const TKT_APPROVAL_STATUSES = ["NotRequired", "Pending", "Approved", "Rejected"] as const;
 export type TktApprovalStatus = (typeof TKT_APPROVAL_STATUSES)[number];
 
-export const TKT_CHANNELS = ["Email", "Chat", "Hotline", "Manual", "Portal"] as const;
+export const TKT_CHANNELS = ["Email", "Chat", "Hotline", "Manual", "Portal", "Telegram"] as const;
 export type TktChannel = (typeof TKT_CHANNELS)[number];
 
 export type TicketPriority = string;

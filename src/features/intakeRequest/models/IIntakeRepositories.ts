@@ -18,6 +18,7 @@ export interface IIntakeQueryRepository {
 
 export interface IIntakeCommandRepository {
   createIntake(payload: IQuickIntakePayload, severityId?: number): Promise<number>; // Returns new ID
+  ensureSharePointIntake(intake: IIntakeRequest): Promise<number>;
   updateIntake(id: number, payload: Partial<Record<string, unknown>>): Promise<void>;
 }
 

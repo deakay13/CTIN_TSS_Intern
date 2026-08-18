@@ -33,9 +33,6 @@ export default class TicketSlaLifecycleService {
       input.resolveAt || input.openedAt,
       input.policies,
       input.mappings,
-      input.priority,
-      input.ticketType,
-      input.projectDefaultPolicyId,
     );
     if (resolved.kind === "NotConfigured") {
       const snapshot: ITicketSlaSnapshot = {

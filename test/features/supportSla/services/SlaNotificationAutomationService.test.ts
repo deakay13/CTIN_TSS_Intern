@@ -32,9 +32,9 @@ const mapping: ISlaProjectSlaMapping = {
   isDefault: false,
 };
 const rules: readonly ISlaWarningPolicyDefinition[] = [
-  { id: 10, slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdPercent: 50, action: "Warn", recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Agent" }], notificationChannels: ["Email"], isActive: true, warningKey: "10" },
-  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdPercent: 80, action: "EscalateL2", recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
-  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdType: "Minutes", thresholdMinutes: 30, action: "Leadership", recipientPermissionSets: [{ id: 3, code: "ADM_SYS_ADMIN", title: "Admin" }], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
+  { id: 10, slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 50, action: "Warn", recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Agent" }], notificationChannels: ["Email"], isActive: true, warningKey: "10" },
+  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 80, action: "L2", recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
+  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdType: "Minutes", thresholdValue: 30, action: "Leadership", recipientPermissionSets: [{ id: 3, code: "ADM_SYS_ADMIN", title: "Admin" }], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
 ];
 const openedAt = new Date("2026-07-30T00:00:00.000Z");
 const aggregate = () => new TicketSlaLifecycleService().start({
@@ -61,8 +61,8 @@ describe("SlaNotificationAutomationService", () => {
         slaDefinitionId: 1,
         milestone: "Response",
         thresholdType: "Percent",
-        thresholdPercent: 80,
-        action: "EscalateL2",
+        thresholdValue: 80,
+        action: "L2",
         recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }],
         notificationChannels: ["Email"],
         isActive: true,
@@ -73,7 +73,7 @@ describe("SlaNotificationAutomationService", () => {
     });
 
     expect(result.candidates[0]).toEqual(expect.objectContaining({
-      action: "EscalateL2",
+      action: "L2",
       recipients: ["l2@example.test"],
     }));
     expect(result.candidates.map((item) => item.channel)).toEqual(["Email"]);
@@ -98,7 +98,7 @@ describe("SlaNotificationAutomationService", () => {
       asOf: new Date("2026-07-30T00:50:00.000Z"),
     });
 
-    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates).toHaveLength(2);
     expect(result.candidates[0]).toEqual(expect.objectContaining({
       idempotencyKey: "99:2.0:10:response:Warn:Email",
       policyRevisionLabel: "2.0",
@@ -210,7 +210,7 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: current,
       rules,
       asOf: openedAt,
-    })).toEqual(new Date("2026-07-30T00:50:00.000Z"));
+    })).toEqual(new Date("2026-07-30T00:30:00.000Z"));
     expect(service.getNextActionAt({
       aggregate: current,
       rules,

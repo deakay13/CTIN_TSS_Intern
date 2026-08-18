@@ -75,6 +75,9 @@ export const useSlaAdministrationVM = (
 
   const actorAccess = React.useMemo(() => resolveSlaActorAccess(access), [access]);
   const commandActor: ISlaCommandActor = actorAccess.actor;
+  const mappingReadActionCode = actorAccess.canManageMapping
+    ? SLA_PERMISSION_ACTION_CODES.mappingManage
+    : SLA_PERMISSION_ACTION_CODES.view;
 
   const [policies, setPolicies] =
     React.useState<readonly ISlaPolicyAdministrationRecord[]>([]);
@@ -126,6 +129,11 @@ export const useSlaAdministrationVM = (
     let disposed = false;
     setIsLoading(true);
     setError(undefined);
+    if (!access || !access.can(SLA_PERMISSION_ACTION_CODES.view)) {
+      return () => {
+        disposed = true;
+      };
+    }
     Promise.all([
       dataSource.load(),
       dataSource.getProjectOptions
@@ -142,7 +150,7 @@ export const useSlaAdministrationVM = (
         setRecipientPermissionSets(snapshot.recipientPermissionSets);
         setCalendars(snapshot.calendars);
         const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
-          SLA_PERMISSION_ACTION_CODES.mappingManage,
+          mappingReadActionCode,
           { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
         ));
         const visibleTicketSlas = (snapshot.ticketSlas || [snapshot.ticketSla]).filter((aggregate) =>
@@ -160,7 +168,7 @@ export const useSlaAdministrationVM = (
         const loadedProjects = projectOptions as readonly ISlaProjectOption[];
         setProjects(loadedProjects.filter((project: ISlaProjectOption) =>
           isResourceAllowed(
-            SLA_PERMISSION_ACTION_CODES.mappingManage,
+            mappingReadActionCode,
             { id: project.id, projectKey: project.code },
           )));
         const configuredSeverities = severities as readonly string[];
@@ -186,7 +194,7 @@ export const useSlaAdministrationVM = (
     return () => {
       disposed = true;
     };
-  }, [dataSource, isResourceAllowed]);
+  }, [access, dataSource, isResourceAllowed, mappingReadActionCode]);
 
   const canManageCatalog = actorAccess.canManageCatalog;
   const canPublishCatalog = actorAccess.canPublishCatalog;
@@ -735,6 +743,8 @@ export const useSlaAdministrationVM = (
     replayNotification,
   };
 };
+
+export type ISlaAdministrationViewModel = ReturnType<typeof useSlaAdministrationVM>;
 
 const thisError = (caught: unknown, fallback: string): string =>
   caught instanceof Error ? caught.message : fallback;

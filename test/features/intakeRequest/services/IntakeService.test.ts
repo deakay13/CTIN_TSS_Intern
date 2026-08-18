@@ -27,9 +27,11 @@ describe("IntakeService", () => {
       getSeverityIdByLevel: jest.fn(),
       checkDuplicateIntake: jest.fn(),
     };
+    queryRepo.getIntakeById.mockResolvedValue({ id: 1, recordOrigin: "sharepoint" } as unknown as IIntakeRequest);
 
     commandRepo = {
       createIntake: jest.fn(),
+      ensureSharePointIntake: jest.fn(),
       updateIntake: jest.fn(),
     };
 
@@ -111,8 +113,48 @@ describe("IntakeService", () => {
       queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "S", content: "C", source: "Email", senderName: "N" } as unknown as IIntakeRequest);
       commandRepo.updateIntake.mockResolvedValue();
 
-      await service.convertIntakeToTicket({ intakeId: 1, category: "Mạng", priority: "High" } as IIntakeConvertPayload);
-      expect(commandRepo.updateIntake).toHaveBeenCalled();
+      await service.convertIntakeToTicket({ intakeId: 1, category: "Mạng", priority: "High", confirmedTicketId: 50, note: "note" } as IIntakeConvertPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, {
+        Status: "Confirmed",
+        IsReply: false,
+        ConfirmedTicketIdId: 50,
+        Note: "note",
+      });
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({
+        status: "Success",
+        actionType: "Convert",
+      }));
+    });
+  });
+
+  describe("bridge intake ID", () => {
+    it("materializes bridge intake before acknowledging with the SharePoint ID", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({
+        id: 7,
+        recordOrigin: "bridge",
+        sourceMessageId: "telegram:7",
+      } as unknown as IIntakeRequest);
+      commandRepo.ensureSharePointIntake.mockResolvedValue(742);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.acknowledgeRequest(7);
+
+      expect(commandRepo.ensureSharePointIntake).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "InReview" });
+      expect(commandRepo.updateIntake).not.toHaveBeenCalledWith(7, expect.anything());
+    });
+  });
+
+  describe("autoConvertIntake", () => {
+    it("marks as InReview if fields are missing", async () => {
+      queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "" } as unknown as IIntakeRequest);
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.autoConvertIntake({ intakeId: 1 } as IIntakeConvertPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, { Status: "InReview" });
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({ actionType: "AutoConvertInReview" }));
     });
   });
 
@@ -148,12 +190,17 @@ describe("IntakeService", () => {
         source: "Email",
         senderName: "Name",
         level: "Critical",
+        sourceReferenceUrl: "http://test.com",
       });
 
       expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, expect.objectContaining({
         Subject: "Sub",
         BodyOriginal: "Con",
         SenderName: "Name",
+        SenderEmail: "",
+        SenderPhone: "",
+        Note: "",
+        SourceReferenceUrl: { Url: "http://test.com", Description: "Reference URL" },
       }));
     });
   });

@@ -101,12 +101,6 @@ export const SlaDefinitionsSection: React.FC<{
       render: (policy) => formatMinutes(policy.resolutionMinutes),
     },
     {
-      id: "update",
-      title: "Chu kỳ cập nhật",
-      width: "140px",
-      render: (policy) => formatMinutes(policy.updateMinutes),
-    },
-    {
       id: "effectiveFrom",
       title: "Ngày bắt đầu",
       width: "170px",

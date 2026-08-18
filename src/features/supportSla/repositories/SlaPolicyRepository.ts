@@ -16,6 +16,7 @@ import {
   type ISlaPolicy,
   type SlaCalendarType,
 } from "../models/ISlaPolicy";
+import { daysToMinutes, hoursToMinutes } from "../services/SlaDurationUnitPolicy";
 
 interface ISeverityLookupValue {
   Id: number;
@@ -78,9 +79,9 @@ export default class SlaPolicyRepository extends ListRepository {
       severityLevel: severity.level,
       calendarType: this.getCalendarType(item[SLA_POLICY_FIELDS.calendarType]),
       responseMinutes: this.getRequiredNumber(item, SLA_POLICY_FIELDS.responseMinutes),
-      onsiteMinutes: this.getOptionalNumber(item, SLA_POLICY_FIELDS.onsiteMinutes),
-      workaroundMinutes: this.getOptionalNumber(item, SLA_POLICY_FIELDS.workaroundMinutes),
-      resolutionMinutes: this.getOptionalNumber(item, SLA_POLICY_FIELDS.resolutionMinutes),
+      onsiteMinutes: hoursToMinutes(this.getOptionalNumber(item, SLA_POLICY_FIELDS.onsiteMinutes)),
+      workaroundMinutes: hoursToMinutes(this.getOptionalNumber(item, SLA_POLICY_FIELDS.workaroundMinutes)),
+      resolutionMinutes: daysToMinutes(this.getOptionalNumber(item, SLA_POLICY_FIELDS.resolutionMinutes)),
       updateMinutes: this.getOptionalNumber(item, SLA_POLICY_FIELDS.updateMinutes),
       warningPercent: this.getRequiredNumber(item, SLA_POLICY_FIELDS.warningPercent),
       riskPercent: this.getRequiredNumber(item, SLA_POLICY_FIELDS.riskPercent),

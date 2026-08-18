@@ -15,14 +15,13 @@ import {
   validateSlaEffectivePeriod,
 } from "./SlaEffectivePeriodPolicy";
 
-const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", "resolutionMinutes", "updateMinutes"] as const;
+const TARGET_FIELDS = ["responseMinutes", "onsiteMinutes", "workaroundMinutes", "resolutionMinutes"] as const;
 
 /** Pure rules for Phase 02; repositories call this before persisting a draft or publish version. */
 export default class SlaPolicyAdministrationService {
   public validateDraft(input: ISlaPolicyDraftInput): void {
     if (!input.code.trim()) throw new Error("Vui lòng nhập mã SLA.");
     validateSlaEffectivePeriod(input.effectiveFrom, input.effectiveTo);
-    if (!Number.isInteger(input.priority) || input.priority <= 0) throw new Error("Độ ưu tiên phải là số nguyên dương.");
     TARGET_FIELDS.forEach((field) => { const value = input[field]; if (field === "responseMinutes" || value !== undefined) this.ensurePositive(value as number, field); });
     if (input.calendarType === "BusinessHours" && (!input.businessCalendarId || input.businessCalendarId <= 0)) throw new Error("SLA theo lịch tính SLA cần một lịch tính SLA đang hoạt động.");
   }
@@ -139,12 +138,11 @@ export default class SlaPolicyAdministrationService {
   }
 
   public validateWarning(policy: Omit<ISlaWarningPolicyDefinition, "id">): void {
-    if (policy.thresholdType === "Percent") {
-      if (policy.thresholdPercent === undefined || policy.thresholdPercent <= 0 || policy.thresholdPercent > 100) {
-        throw new Error("Ngưỡng phần trăm cảnh báo phải lớn hơn 0 và không vượt quá 100.");
-      }
-    } else if (policy.thresholdMinutes === undefined || policy.thresholdMinutes <= 0) {
-      throw new Error("Ngưỡng phút cảnh báo phải là số dương.");
+    if (!Number.isFinite(policy.thresholdValue) || policy.thresholdValue <= 0) {
+      throw new Error("Giá trị ngưỡng cảnh báo phải là số dương.");
+    }
+    if (policy.thresholdType === "Percent" && policy.thresholdValue > 100) {
+      throw new Error("Ngưỡng phần trăm cảnh báo không được vượt quá 100.");
     }
     if (!policy.recipientPermissionSets.length) {
       throw new Error("Vui lòng chọn ít nhất một nhóm quyền ADM nhận thông báo.");
@@ -183,11 +181,10 @@ export default class SlaPolicyAdministrationService {
     const conflict = existing.some((item) =>
       item.status === "Published" &&
       normalizeSlaCode(item.code) === draft.code &&
-      item.priority === draft.priority &&
       this.overlaps(item, draft));
     if (conflict) {
       throw new Error(
-        "A Published SLA version already overlaps this effective period and priority.",
+        "A Published SLA version already overlaps this effective period.",
       );
     }
   }

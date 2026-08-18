@@ -190,11 +190,11 @@ describe("SlaPolicyAdministrationService", () => {
 
   it("requires one valid warning threshold and recipients", () => {
     expect(() => service.validateWarning({
-      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", action: "Warn",
+      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 0, action: "Warn",
       recipientPermissionSets: [], notificationChannels: ["Email"], isActive: true, warningKey: "",
-    })).toThrow("Ngưỡng phần trăm");
+    })).toThrow("Giá trị ngưỡng");
     expect(() => service.validateWarning({
-      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdPercent: 50, action: "Warn",
+      slaDefinitionId: 1, milestone: "Response", thresholdType: "Percent", thresholdValue: 50, action: "Warn",
       recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
       notificationChannels: ["Email"], isActive: true, warningKey: "",
     })).not.toThrow();
