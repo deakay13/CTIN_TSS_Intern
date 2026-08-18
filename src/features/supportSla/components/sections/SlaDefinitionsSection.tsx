@@ -16,8 +16,9 @@ import DataTable, {
 
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import { formatSlaInstant } from "../../services/SlaEffectivePeriodPolicy";
+import { minutesToDays, minutesToHours } from "../../services/SlaDurationUnitPolicy";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
-import { slaCatalogStatusLabel, slaSeverityLabel } from "../SlaUiLabels";
+import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -26,7 +27,21 @@ import styles from "../../pages/SlaManagementPage.module.scss";
 const formatMinutes = (value?: number): string =>
   typeof value === "number" && Number.isFinite(value) && value > 0
     ? `${value} phút`
-    : "—";
+    : "-";
+
+const formatHours = (value?: number): string => {
+  const hours = minutesToHours(value);
+  return typeof hours === "number" && Number.isFinite(hours) && hours > 0
+    ? `${hours} giờ`
+    : "-";
+};
+
+const formatDays = (value?: number): string => {
+  const days = minutesToDays(value);
+  return typeof days === "number" && Number.isFinite(days) && days > 0
+    ? `${days} ngày`
+    : "-";
+};
 
 export const SlaDefinitionsSection: React.FC<{
   vm: SlaAdministrationVM;
@@ -78,21 +93,21 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "onsite",
-      title: "Có mặt tại hiện trường",
+      title: "Xử lý trực tiếp",
       width: "120px",
-      render: (policy) => formatMinutes(policy.onsiteMinutes),
+      render: (policy) => formatHours(policy.onsiteMinutes),
     },
     {
       id: "workaround",
       title: "Khắc phục tạm thời",
       width: "150px",
-      render: (policy) => formatMinutes(policy.workaroundMinutes),
+      render: (policy) => formatHours(policy.workaroundMinutes),
     },
     {
       id: "resolution",
       title: "Xử lý hoàn tất",
       width: "130px",
-      render: (policy) => formatMinutes(policy.resolutionMinutes),
+      render: (policy) => formatDays(policy.resolutionMinutes),
     },
     {
       id: "effectiveFrom",
@@ -115,13 +130,6 @@ export const SlaDefinitionsSection: React.FC<{
           {formatSlaInstant(policy.effectiveTo)}
         </span>
       ),
-    },
-    {
-      id: "version",
-      title: "Phiên bản",
-      width: "110px",
-      sortAccessor: (policy) => policy.revisionLabel,
-      render: (policy) => policy.revisionLabel,
     },
     {
       id: "status",

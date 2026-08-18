@@ -570,7 +570,7 @@ export const useSlaAdministrationVM = (
         try {
           const calendar = getProjectionCalendar(aggregate);
           if (projection.calendarType === "BusinessHours" && !calendar) {
-            throw new Error("Lịch tính SLA chưa có khung giờ hợp lệ.");
+            throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
           }
           const readModel = lifecycleRef.current!.toReadModel(aggregate, asOf, calendar);
           const permissionSetIds = Array.from(new Set(rules.reduce<number[]>((ids, warning) =>
