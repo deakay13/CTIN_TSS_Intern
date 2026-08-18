@@ -300,9 +300,13 @@ export class SharePointTicketCatalogGateway
     return this.requiredId(lookup?.Id ?? valueId, field);
   }
 
-  private inRange(start: unknown, end: unknown, now: number): boolean {
-    const startAt = typeof start === "string" ? new Date(start).getTime() : NaN;
-    const endAt = typeof end === "string" ? new Date(end).getTime() : NaN;
-    return Number.isFinite(startAt) && Number.isFinite(endAt) && startAt <= now && now <= endAt;
+  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
+    if (!start || !end) return false;
+    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
+    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
+    const nowDate = typeof now === "number" ? new Date(now) : now;
+    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
+    if (!startStr || !endStr || !todayStr) return false;
+    return startStr <= todayStr && todayStr <= endStr;
   }
 }

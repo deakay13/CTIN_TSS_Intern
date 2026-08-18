@@ -69,6 +69,10 @@ export interface ITicketSlaConfigurationPreview {
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
   readonly resolutionMinutes?: number;
+  readonly responseDueAt?: Date;
+  readonly onsiteDueAt?: Date;
+  readonly workaroundDueAt?: Date;
+  readonly resolutionDueAt?: Date;
 }
 
 export type TicketSlaConfigurationIssueCode =

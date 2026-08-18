@@ -309,7 +309,7 @@ describe("SharePointTicketSlaGateway", () => {
     ]));
   });
 
-  it("breaks mapping tie by latest EffectiveFrom date", async () => {
+  it("reports conflict when multiple Published definitions map the same Project and Severity", async () => {
     const gateway = createGateway();
     const getAllItems = jest.spyOn(gateway, "getAllItems");
     getAllItems
@@ -341,8 +341,14 @@ describe("SharePointTicketSlaGateway", () => {
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
     });
 
-    expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
-    expect(coverage.issues).toEqual([]);
+    expect(coverage.severities).toEqual([]);
+    expect(coverage.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        severityId: 3,
+        code: "NotPublished",
+        message: "Multiple Published SLA Definitions map Project #44 and Severity #3.",
+      }),
+    ]));
   });
 
   it("uses the expanded CalendarId lookup when recording FirstResponse", async () => {

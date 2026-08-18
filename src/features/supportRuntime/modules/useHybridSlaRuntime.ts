@@ -116,7 +116,9 @@ export const useHybridSlaRuntime = (
       {
         getPolicies: () => policyRepository.getAll(),
         getMappings: () => mappingRepository.getAll(),
-        getProjectDefaultPolicyId: (projectId) => mappingRepository.getProjectDefaultSlaDefinitionId(projectId),
+        // TSS_Projects has no SlaDefinitionId in the live schema.  Keep the
+        // legacy facade input inert until the SLA feature removes this seam.
+        getProjectDefaultPolicyId: async () => undefined,
         calendars: calendarRepository,
       },
     );

@@ -27,6 +27,8 @@ export interface IUseTicketTriageVMOptions {
     policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
   }>;
   slaConfigurationError?: string;
   onSubmitTriage(values: ITriageFormValues): Promise<void> | void;
@@ -62,6 +64,8 @@ export const useTicketTriageVM = ({
     policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
   } | undefined>();
 
   React.useEffect(() => {

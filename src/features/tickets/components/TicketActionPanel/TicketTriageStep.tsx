@@ -26,6 +26,8 @@ export interface ITicketTriageStepProps {
     policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
   }>;
   slaConfigurationError?: string;
   canAssign?: boolean;
@@ -82,6 +84,11 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   }
 
   const projectCodeDisplay = ticket.projectSnapshot?.code || ticket.projectSnapshot?.name || "—";
+  const formatTarget = (minutes: number | undefined, dueAt?: Date): string | undefined => {
+    if (dueAt) return `Hạn ${dueAt.toLocaleString("vi-VN")}`;
+    if (minutes === undefined) return undefined;
+    return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
+  };
 
   return (
     <div className={styles.stepContentBox}>
@@ -132,8 +139,8 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
         sourceProjectCode={projectCodeDisplay}
         status={vm.slaCheckStatus}
         slaName={vm.slaResolution?.policyCode}
-        firstResponseTarget={vm.slaResolution ? `${vm.slaResolution.responseMinutes} phút` : undefined}
-        resolutionTarget={vm.slaResolution?.resolutionMinutes ? `${vm.slaResolution.resolutionMinutes} phút` : undefined}
+        firstResponseTarget={formatTarget(vm.slaResolution?.responseMinutes, vm.slaResolution?.responseDueAt)}
+        resolutionTarget={formatTarget(vm.slaResolution?.resolutionMinutes, vm.slaResolution?.resolutionDueAt)}
       />
 
       <div className={styles.triageStepCard} aria-live="polite">

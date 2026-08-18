@@ -43,6 +43,8 @@ export interface IUseTicketFormVMOptions {
     policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
   }>;
   resolveRoutingRecommendation?(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
@@ -84,6 +86,8 @@ export const useTicketFormVM = ({
     policyRevisionLabel: string;
     responseMinutes: number;
     resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
   } | undefined>();
   const [isResolvingSla, setIsResolvingSla] = React.useState(false);
   const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
@@ -241,7 +245,8 @@ export const useTicketFormVM = ({
     const cust = supportCustomers.find((c) => c.id === values.customerId);
     const proj = supportProjects.find((p) => p.id === (values.supportProjectId ?? values.projectId));
     const dev = supportDevices.find((d) => d.id === values.deviceId);
-    const formatMinutes = (minutes: number | undefined): string | undefined => {
+    const formatTarget = (minutes: number | undefined, dueAt?: Date): string | undefined => {
+      if (dueAt) return `Hạn ${dueAt.toLocaleString("vi-VN")}`;
       if (minutes === undefined) return undefined;
       return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
     };
@@ -251,8 +256,8 @@ export const useTicketFormVM = ({
       deviceName: dev?.label,
       serialNumber: values.serial,
       slaName: slaResolution?.policyCode,
-      firstResponseTarget: formatMinutes(slaResolution?.responseMinutes),
-      resolutionTarget: formatMinutes(slaResolution?.resolutionMinutes),
+      firstResponseTarget: formatTarget(slaResolution?.responseMinutes, slaResolution?.responseDueAt),
+      resolutionTarget: formatTarget(slaResolution?.resolutionMinutes, slaResolution?.resolutionDueAt),
       recommendedTeam: routingRecommendation?.suggestedTeam
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
