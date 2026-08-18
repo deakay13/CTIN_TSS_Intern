@@ -15,7 +15,7 @@ import { ExcelImportModal } from "./ExcelImportModal";
 import { useAssetForm, EMPTY_DRAFT } from "../viewmodels/useAssetForm";
 import { useAssetList } from "../viewmodels/useAssetList";
 import { formatDateDisplay } from "../helpers/utils";
-import { RmaReplacementSidePanel, RmaSidePanel, type IAssetRmaRepository, type IAssetRmaCase } from "../../assets";
+import { RmaReplacementModal, RmaSidePanel, type IAssetRmaRepository, type IAssetRmaCase } from "../../assets";
 import { AssetTable } from "./AssetManager/AssetTable";
 import { AssetFilterBar } from "./AssetManager/AssetFilterBar";
 import { AssetFormModal } from "./AssetManager/AssetFormModal";
@@ -408,7 +408,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
       />
 
-      <RmaReplacementSidePanel
+      <RmaReplacementModal
         isOpen={isRmaFormOpen}
         onClose={() => setIsRmaFormOpen(false)}
         asset={rmaTargetAsset}

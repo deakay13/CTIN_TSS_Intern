@@ -97,7 +97,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       sortAccessor: (item) => item.serialNumber,
       render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.serialNumber}</span>,
     },
-    ...(hasManageRole ? [{
+    ...(hasManageRole || canReplaceSerial ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -108,6 +108,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
           <CatalogOverflowActions
             actions={[
               ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
+              ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
               { key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) }
             ]}
             ariaLabel="Thao tác"

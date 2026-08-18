@@ -1,5 +1,5 @@
 export { RmaSidePanel } from "./components/RmaSidePanel";
-export { RmaReplacementSidePanel } from "./components/RmaReplacementSidePanel";
+export { RmaReplacementModal } from "./components/RmaReplacementModal";
 export { RmaCaseOpenForm } from "./components/RmaCaseOpenForm";
 export { default as RmaWorkflowService, getAvailableRmaTransitions } from "./services/RmaWorkflowService";
 export { default as AssetRmaRepository } from "./repositories/AssetRmaRepository";
