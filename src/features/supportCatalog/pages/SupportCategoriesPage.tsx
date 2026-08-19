@@ -13,7 +13,6 @@ import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
-import { MdmContextFilter } from "../ui/MdmContextFilter";
 import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
 import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
 import {
@@ -90,15 +89,18 @@ const ReadOnlyCategories: React.FC<
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
-        {hasContext && (
-          <MdmContextFilter
-            message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
-            invalid={contextFilter.invalid}
-            hasMatches={listVM.contextMatchCount > 0}
-            onClear={onClearContext}
-          />
-        )}
-        <CategoryFilterBar isMobile={isMobile} {...listVM} regionOptions={regionOptions} serviceGroupOptions={serviceGroupOptions} statusOptions={statusOptions} />
+        <CategoryFilterBar
+          isMobile={isMobile}
+          {...listVM}
+          regionOptions={regionOptions}
+          serviceGroupOptions={serviceGroupOptions}
+          statusOptions={statusOptions}
+          contextFilter={
+            hasContext
+              ? { message: `Đang xem Khách hàng ${contextFilter.customerCode || ""}`, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
+        />
         <CategoryTable
           categories={pagination.paginatedItems}
           hasManageRole={false}
@@ -261,20 +263,17 @@ const ManagedCategories: React.FC<
             onDismiss={() => setNextCustomer(undefined)}
           />
         )}
-        {hasContext && (
-          <MdmContextFilter
-            message={`Đang xem Khách hàng ${contextFilter.customerCode || ""}`}
-            invalid={contextFilter.invalid}
-            hasMatches={listVM.contextMatchCount > 0}
-            onClear={onClearContext}
-          />
-        )}
         <CategoryFilterBar
           isMobile={isMobile}
           {...listVM}
           regionOptions={regionOptions}
           serviceGroupOptions={serviceGroupOptions}
           statusOptions={statusOptions}
+          contextFilter={
+            hasContext
+              ? { message: `Đang xem Khách hàng ${contextFilter.customerCode || ""}`, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
           actionButtons={
             hasManageRole || canImport ? (
               <>

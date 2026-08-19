@@ -110,6 +110,29 @@ describe("MdmRouteGate", () => {
 });
 
 describe("useMdmPageModule route authorization mapping", () => {
+  it("uses the configured TSS site for project data import", async () => {
+    const runtime = {
+      adm: { access: {} },
+      mdm: { supportCatalog: {} },
+      platform: { operationsRuntime: { rmaCases: [], rmaEventsByCaseId: {}, transitionRma: jest.fn() } },
+    } as never;
+    const context = {
+      spHttpClient: {},
+      pageContext: { web: { absoluteUrl: "https://ctinhn.sharepoint.com" } },
+    } as never;
+    const hook = await renderHook(
+      (props: { runtime: never; context: never }) => useMdmPageModule(props.runtime, props.context),
+      { runtime, context },
+    );
+
+    const routeGate = hook.getResult().pages.projectDataImport as React.ReactElement;
+    const pageShell = routeGate.props.children as React.ReactElement;
+    const importPage = pageShell.props.children as React.ReactElement;
+
+    expect(importPage.props.siteUrl).toBe("https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
+    hook.unmount();
+  });
+
   it("maps every MDM page to its existing page-entry action code", async () => {
     const runtime = {
       adm: { access: {} },

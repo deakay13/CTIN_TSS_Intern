@@ -94,6 +94,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
           <DateField label="Ngày bắt đầu bảo hành" value={draft.warrantyStartAt} minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))} />
           <DateField label="Ngày hết hạn bảo hành" value={draft.warrantyEndAt} minDate={parseDateFilter(draft.warrantyStartAt) ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))} />
           <DropdownField2 label="Trạng thái" className="required-dropdown" placeholder="Chọn Trạng thái..." value={draft.status} options={statusFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, status: val as AssetStatus }))} />
+          <CustomTextField label="Vị trí lắp đặt" value={draft.installationLocation} placeholder="VD: Tủ rack A1, Tầng 3" onChange={(val) => setDraft((curr) => ({ ...curr, installationLocation: val }))} />
         </div>
       </form>
     </Modal>

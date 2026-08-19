@@ -45,13 +45,96 @@ describe("ProjectDataParser", () => {
     expect(records[0]).toEqual(expect.objectContaining({ projectCode: "PRJ-01", supplier: "Cisco", partNumber: "PN-01" }));
   });
 
-  it("reports required device fields without discarding the source row", async () => {
+  it("reports a missing project name without discarding the source row", async () => {
     const [record] = await ProjectDataParser.parse(await createWorkbookFile());
 
-    expect(ProjectDataParser.getValidationErrors({ ...record, deviceName: "", partNumber: "", supplier: "" })).toEqual(expect.arrayContaining([
-      "Thiếu Tên thiết bị.",
-      "Thiếu Mã linh kiện.",
-      "Thiếu Vendor.",
+    expect(ProjectDataParser.getValidationErrors({ ...record, projectName: "" })).toEqual(["Thiếu Tên dự án."]);
+  });
+
+  it("allows records without a PO", async () => {
+    const [record] = await ProjectDataParser.parse(await createWorkbookFile());
+
+    expect(ProjectDataParser.getValidationErrors({ ...record, po: "" })).not.toContain("Thiếu PO.");
+  });
+
+  it("allows records missing device name, part number, serial number, customer, supplier, dates, or warning fields (no longer required on SharePoint)", async () => {
+    const [record] = await ProjectDataParser.parse(await createWorkbookFile());
+
+    const errors = ProjectDataParser.getValidationErrors({
+      ...record,
+      projectCode: "", deviceName: "", partNumber: "", serialNumber: "", customer: "", supplier: "",
+      startDate: "", endDate: "", customerWarning: "", vendorWarning: "",
+    });
+
+    expect(errors).toEqual([]);
+  });
+
+  it("reads the cached result of formula cells for CustomerWarning and VendorWarning", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(headers);
+    sheet.addRow(["1", "PRJ-01", "Dự án 1", "PO-01", "Router", "PN-01", "SN-01", "KH-01", new Date(2021, 4, 15), new Date(2023, 5, 15), "Cisco", "", "", "", "", "Có"]);
+    sheet.getCell("N2").value = { formula: 'IFS(J2="","SERVICE NOT PURCHASED",TRUE,"EXPIRED")', result: "EXPIRED" } as unknown as ExcelJS.CellValue;
+    sheet.getCell("O2").value = { formula: 'IFS(M2="","SERVICE NOT PURCHASED",TRUE,"ACTIVE")', result: "ACTIVE" } as unknown as ExcelJS.CellValue;
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.customerWarning).toBe("EXPIRED");
+    expect(record.vendorWarning).toBe("ACTIVE");
+  });
+
+  it("treats an invalid cached date result as blank instead of NaN-NaN-NaN", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(headers);
+    sheet.addRow(["1", "PRJ-01", "Dự án 1", "PO-01", "Router", "PN-01", "SN-01", "KH-01", "", "", "Cisco", "", "", "", "", "Có"]);
+    sheet.getCell("I2").value = { formula: "J2", result: new Date(NaN) } as unknown as ExcelJS.CellValue;
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.startDate).toBe("");
+  });
+
+  it("reports the matched header for every known field in an XLSX file", async () => {
+    const mapping = await ProjectDataParser.detectColumnMapping(await createWorkbookFile());
+
+    expect(mapping).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: "projectCode", label: "Mã dự án", matchedHeader: "ProjectCode" }),
+      expect.objectContaining({ field: "partNumber", label: "Mã linh kiện", matchedHeader: "PartNumbet" }),
+      expect.objectContaining({ field: "supplier", label: "Vendor", matchedHeader: "Supplier" }),
+    ]));
+  });
+
+  it("flags fields whose column is missing from the file", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(["ProjectCode", "ProjectName", "SerialNumber", "Customer", "StartDate", "EndDate"]);
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const mapping = await ProjectDataParser.detectColumnMapping(file);
+
+    expect(mapping).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: "projectCode", matchedHeader: "ProjectCode" }),
+      expect.objectContaining({ field: "supplier", matchedHeader: undefined }),
+      expect.objectContaining({ field: "partNumber", matchedHeader: undefined }),
+    ]));
+  });
+
+  it("detects column mapping for CSV files", async () => {
+    const csv = ["Supplier,ProjectCode", "Cisco,PRJ-01"].join("\n");
+    const file = { name: "projects.csv", text: async () => csv } as unknown as File;
+
+    const mapping = await ProjectDataParser.detectColumnMapping(file);
+
+    expect(mapping).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: "supplier", matchedHeader: "Supplier" }),
+      expect.objectContaining({ field: "projectCode", matchedHeader: "ProjectCode" }),
+      expect.objectContaining({ field: "customer", matchedHeader: undefined }),
     ]));
   });
 });

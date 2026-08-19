@@ -40,6 +40,7 @@ const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 
 export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
+export interface ITicketAssignmentSubmissionResult { readonly warning?: string; }
 
 export interface ITicketActionPanelProps {
   isOpen: boolean;
@@ -74,7 +75,7 @@ export interface ITicketActionPanelProps {
   onTriage?(ticketId: number | string, selection: ITicketTriageSelection): Promise<void> | void;
   onSubmitTriage?(ticketId: number | string, values: ITriageFormValues, expectedVersion?: string): Promise<void> | void;
   onAssign?(ticketId: number | string, assigneeEmail: string): Promise<void> | void;
-  onSubmitAssignment?(ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
+  onSubmitAssignment?(ticketId: number | string, values: IAssignmentFormValues, expectedVersion?: string): Promise<ITicketAssignmentSubmissionResult | string | void> | ITicketAssignmentSubmissionResult | string | void;
   onChangeStatus?(ticketId: number | string, status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onStatusChange?(ticketId: number | string, nextStatus: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onResolve?(ticketId: number | string, content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
@@ -290,12 +291,19 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const handleAssignmentSubmit = async (values: IAssignmentFormValues): Promise<void> => {
     setError(undefined);
     try {
+      let warning: string | undefined;
       if (onSubmitAssignment) {
-        await onSubmitAssignment(ticket.id, values, ticket.version);
+        const result = await onSubmitAssignment(ticket.id, values, ticket.version);
+        warning = typeof result === "string"
+          ? result
+          : result && typeof result === "object"
+            ? result.warning
+            : undefined;
       } else if (onAssign) {
         await onAssign(ticket.id, String(values.primaryAssigneeId));
       }
       setSuccessMessage("Đã phân bổ nhân sự xử lý thành công.");
+      setWarningMessage(warning);
       setCloseAfterSuccess(true);
     } catch (err) {
       setError(toTicketUserMessage(err, "Không thể phân bổ nhân sự."));

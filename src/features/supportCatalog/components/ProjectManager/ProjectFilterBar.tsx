@@ -1,8 +1,10 @@
 import * as React from "react";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import FeatureDropdownField from "../FeatureDropdownField";
+import DateField from "@core/ui/DateField/DateField";
 import { formatRegionDisplay } from "@features/supportCore";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface IProjectFilterBarProps {
   isMobile: boolean;
@@ -14,6 +16,11 @@ export interface IProjectFilterBarProps {
   selectedStatus: string;
   setSelectedStatus: (val: string) => void;
   statusOptions: any[];
+  startDate?: string;
+  setStartDate?: (val: string) => void;
+  endDate?: string;
+  setEndDate?: (val: string) => void;
+  contextFilter?: IMdmContextFilterProps;
   actionButtons?: React.ReactNode;
 }
 
@@ -27,10 +34,16 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
   selectedStatus,
   setSelectedStatus,
   statusOptions,
+  startDate,
+  setStartDate,
+  endDate,
+  setEndDate,
+  contextFilter,
   actionButtons,
 }) => {
   return (
     <>
+      {contextFilter && <MdmContextFilter {...contextFilter} />}
       <div
         style={{
           display: "flex",
@@ -86,6 +99,16 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
             onChange={setSelectedStatus}
           />
         </div>
+        {setStartDate && (
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+            <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
+          </div>
+        )}
+        {setEndDate && (
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+            <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
+          </div>
+        )}
 
         {actionButtons && (
           <div
@@ -103,7 +126,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         )}
       </div>
 
-      {(!!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all") && (
+      {(!!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all" || !!startDate || !!endDate) && (
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "16px", padding: "8px 12px", backgroundColor: "#faf9f8", borderRadius: "8px", border: "1px solid #f3f2f1", fontSize: "13px" }}>
           <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
           
@@ -128,8 +151,22 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
             </span>
           )}
 
+          {startDate && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+              Từ ngày: <strong>{startDate}</strong>
+              <button onClick={() => setStartDate?.("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
+            </span>
+          )}
+
+          {endDate && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+              Đến ngày: <strong>{endDate}</strong>
+              <button onClick={() => setEndDate?.("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
+            </span>
+          )}
+
           <button
-            onClick={() => { setSearchTerm(""); setSelectedRegion(""); setSelectedStatus("all"); }}
+            onClick={() => { setSearchTerm(""); setSelectedRegion(""); setSelectedStatus("all"); setStartDate?.(""); setEndDate?.(""); }}
             style={{ display: "inline-flex", alignItems: "center", padding: "4px 12px", borderRadius: "16px", border: "1px solid #fde7e9", backgroundColor: "#fdf2f2", color: "#d13438", fontSize: "12px", fontWeight: 600, cursor: "pointer", marginLeft: "auto" }}
           >
             Xóa tất cả

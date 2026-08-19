@@ -64,21 +64,33 @@ export const useAssetList = (
     return map;
   }, [projects]);
 
+  // TSS_Devices has no ProjectId field; the Project -> Device relationship is
+  // owned by TSS_Projects.DeviceId, so the association must be resolved from
+  // the project side rather than from asset.supportProjectId.
+  const deviceProjectMap = React.useMemo(() => {
+    const map = new Map<number, ISupportProject>();
+    projects.forEach((p) => {
+      if (p.deviceId) map.set(p.deviceId, p);
+    });
+    return map;
+  }, [projects]);
+
   const contextAssets = React.useMemo(
     () =>
-      vm.records.filter(
-        (asset: IAsset) =>
-          !context.invalid &&
-          (!context.projectId || asset.supportProjectId === context.projectId),
-      ),
-    [vm.records, context.invalid, context.projectId],
+      vm.records.filter((asset: IAsset) => {
+        if (context.invalid) return false;
+        if (!context.projectId) return true;
+        return deviceProjectMap.get(asset.id)?.id === context.projectId;
+      }),
+    [vm.records, context.invalid, context.projectId, deviceProjectMap],
   );
 
   const filteredAssets = React.useMemo(() => {
     return contextAssets.filter((asset: IAsset) => {
       const term = debouncedSearchTerm.trim();
-      const pName = projectNameMap.get(asset.supportProjectId) || "";
-      const pCode = projectMap.get(asset.supportProjectId) || "";
+      const owningProject = deviceProjectMap.get(asset.id);
+      const pName = owningProject?.projectName || owningProject?.code || "";
+      const pCode = owningProject?.code || "";
 
       const matchSearch =
         !term ||
@@ -88,10 +100,8 @@ export const useAssetList = (
         matchesSearch(asset.partNumber, term) ||
         matchesSearch(asset.installationLocation, term) ||
         matchesSearch(asset.vendorName, term) ||
-        matchesSearch(String(asset.supportProjectId), term) ||
         matchesSearch(pCode, term) ||
         matchesSearch(pName, term);
-
 
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
@@ -108,7 +118,7 @@ export const useAssetList = (
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
       return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
+  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectMap]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();

@@ -34,10 +34,8 @@ export default class AssetRepository extends ListRepository {
           "Id",
           "DeviceCode",
           "DeviceName",
-          "ProjectId/ProjectCode",
-          "ProjectId/ProjectName",
-          "ProjectIdId",
           "SerialNumberNormalized",
+          "VendorId/Id",
           "VendorId/VendorName",
           "VendorId/VendorID",
           "VendorIdId",
@@ -47,27 +45,13 @@ export default class AssetRepository extends ListRepository {
           "SupportEndAt",
           "Status",
         ],
-        expand: ["ProjectId", "VendorId"],
+        expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
     } catch {
-      try {
-        items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-          expand: ["ProjectId", "VendorId"],
-          orderBy: [{ field: "DeviceCode", ascending: true }],
-        });
-      } catch {
-        try {
-          items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-            expand: ["ProjectId"],
-            orderBy: [{ field: "DeviceCode", ascending: true }],
-          });
-        } catch {
-          items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-            orderBy: [{ field: "DeviceCode", ascending: true }],
-          });
-        }
-      }
+      items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+      });
     }
     return items.map((item) => AssetMapper.mapAsset(item));
   }

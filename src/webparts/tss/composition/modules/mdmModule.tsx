@@ -19,7 +19,7 @@ import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
 
-import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
+import { ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 
 export interface IMdmRouteGateProps {
   readonly action: MdmPermissionActionCode;
@@ -128,7 +128,7 @@ export const useMdmPageModule = (
           >
             <MdmPageShell>
               {context ? (
-                <ProjectDataImportPage spHttpClient={context.spHttpClient} siteUrl={context.pageContext.web.absoluteUrl} />
+                <ProjectDataImportPage spHttpClient={context.spHttpClient} siteUrl={ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl} />
               ) : (
                 <PageState kind="error" message="Không tìm thấy context SharePoint để thực thi import." />
               )}

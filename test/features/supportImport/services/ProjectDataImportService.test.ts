@@ -30,7 +30,7 @@ describe("ProjectDataImportService", () => {
     expect(repository.findOrCreateVendor).toHaveBeenCalledWith("Cisco");
     expect(repository.findOrCreateProjectPo).toHaveBeenCalledWith("PO-01");
     expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ serialNumber: "SN-2" }), 2);
-    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, poId: 3, deviceId: 4 });
+    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, poId: 3, deviceId: 4, supStartDate: "", supEndDate: "" });
     expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [] });
     expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
     consoleInfo.mockRestore();
@@ -50,11 +50,25 @@ describe("ProjectDataImportService", () => {
     expect(result.importedRows).toBe(1);
     expect(result.failedRows).toEqual([
       expect.objectContaining({ sourceRow: 2, message: "SharePoint lỗi" }),
-      expect.objectContaining({ sourceRow: 3, message: expect.stringContaining("Mã dự án") }),
+      expect.objectContaining({ sourceRow: 3, message: expect.stringContaining("Tên dự án") }),
     ]);
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"sourceRow":2'));
     consoleInfo.mockRestore();
     consoleError.mockRestore();
   });
+
+  it("imports a row without PO without creating or assigning a PO", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const result = await service.importData([{ ...record(2, "PRJ-01"), po: "" }], jest.fn());
+
+    expect(repository.findOrCreateProjectPo).not.toHaveBeenCalled();
+    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, deviceId: 4, supStartDate: "", supEndDate: "" });
+    expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [] });
+    consoleInfo.mockRestore();
+  });
+
 });

@@ -12,7 +12,6 @@ import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
-import { MdmContextFilter } from "../ui/MdmContextFilter";
 import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
 import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
 import {
@@ -105,24 +104,25 @@ const ReadOnlyProjects: React.FC<
         </div>
       </div>
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
-        {hasContext && (
-          <MdmContextFilter
-            message={contextMessage}
-            invalid={contextFilter.invalid}
-            hasMatches={listVM.contextMatchCount > 0}
-            onClear={onClearContext}
-          />
-        )}
-        <ProjectFilterBar 
-          isMobile={isMobile} 
-          searchTerm={listVM.searchTerm} 
-          setSearchTerm={listVM.setSearchTerm} 
+        <ProjectFilterBar
+          isMobile={isMobile}
+          contextFilter={
+            hasContext
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
+          searchTerm={listVM.searchTerm}
+          setSearchTerm={listVM.setSearchTerm}
           selectedRegion={listVM.selectedRegion}
           setSelectedRegion={listVM.setSelectedRegion}
           regionOptions={regionOptions}
           selectedStatus={listVM.selectedStatus}
           setSelectedStatus={listVM.setSelectedStatus}
           statusOptions={statusOptions}
+          startDate={listVM.startDate}
+          setStartDate={listVM.setStartDate}
+          endDate={listVM.endDate}
+          setEndDate={listVM.setEndDate}
         />
         <ProjectTable
           projects={pagination.paginatedItems}
@@ -417,16 +417,13 @@ const ManagedProjects: React.FC<
             onDismiss={() => setNextProject(undefined)}
           />
         )}
-        {hasContext && (
-          <MdmContextFilter
-            message={contextMessage}
-            invalid={contextFilter.invalid}
-            hasMatches={listVM.contextMatchCount > 0}
-            onClear={onClearContext}
-          />
-        )}
         <ProjectFilterBar
           isMobile={isMobile}
+          contextFilter={
+            hasContext
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
           searchTerm={listVM.searchTerm}
           setSearchTerm={listVM.setSearchTerm}
           selectedRegion={listVM.selectedRegion}
@@ -435,6 +432,10 @@ const ManagedProjects: React.FC<
           selectedStatus={listVM.selectedStatus}
           setSelectedStatus={listVM.setSelectedStatus}
           statusOptions={statusOptions}
+          startDate={listVM.startDate}
+          setStartDate={listVM.setStartDate}
+          endDate={listVM.endDate}
+          setEndDate={listVM.setEndDate}
           actionButtons={
             hasManageRole || canImport ? (
               <>

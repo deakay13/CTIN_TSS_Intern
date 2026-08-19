@@ -1,6 +1,12 @@
 import * as React from "react";
+import { Icon, Spinner, SpinnerSize } from "@fluentui/react";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import DataTable, { Column } from "@core/ui/table/DataTable";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { useIsMobile } from "@core/hooks";
 import { useProjectDataImportVM } from "../viewmodels/useProjectDataImportVM";
 import { SPHttpClient } from "@microsoft/sp-http";
 import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog";
@@ -10,11 +16,192 @@ export interface IProjectDataImportPageProps {
   siteUrl: string;
 }
 
+interface IIssueRow { sourceRow: number; message: string; }
+
+const CARD_STYLE: React.CSSProperties = {
+  background: "#ffffff",
+  borderRadius: "8px",
+  border: "1px solid #e1dfdd",
+  boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)",
+};
+
+// Hover/focus/active feedback and liveness cues that inline styles alone can't express
+// (:hover, :focus-visible, @keyframes). Respects prefers-reduced-motion.
+const PAGE_ANIMATION_STYLE = `
+@keyframes tssImportFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tssImportStripe {
+  0% { background-position: 0 0; }
+  100% { background-position: 28px 0; }
+}
+.tss-import-card {
+  animation: tssImportFadeUp 0.2s ease-out;
+}
+.tss-import-dropzone {
+  cursor: pointer;
+  transition: border-color 0.15s ease-in-out, background-color 0.15s ease-in-out, transform 0.1s ease-in-out;
+}
+.tss-import-dropzone:hover {
+  border-color: #0078d4;
+  background: #f3f9fd;
+}
+.tss-import-dropzone:focus-visible {
+  outline: 2px solid #0078d4;
+  outline-offset: 2px;
+}
+.tss-import-dropzone:active {
+  transform: scale(0.996);
+}
+.tss-import-dropzone[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.tss-progress-fill.is-active {
+  background-image: linear-gradient(135deg, rgba(255,255,255,0.3) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.3) 75%, transparent 75%, transparent);
+  background-size: 14px 14px;
+  animation: tssImportStripe 0.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tss-import-card { animation: none !important; }
+  .tss-progress-fill.is-active { animation: none !important; }
+  .tss-import-dropzone { transition: none !important; }
+}
+`;
+
+const IssueRowsTable: React.FC<{ title: string; icon: string; tone: "error" | "warning"; rows: readonly IIssueRow[]; unit: string }> = ({
+  title,
+  icon,
+  tone,
+  rows,
+  unit,
+}) => {
+  const toneColor = tone === "error" ? "#a80000" : "#8a6d00";
+  const pagination = usePagination<IIssueRow>(rows as IIssueRow[], 10);
+
+  const columns: Column<IIssueRow>[] = [
+    {
+      id: "sourceRow",
+      title: "Dòng",
+      width: "100px",
+      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>Dòng {item.sourceRow}</span>,
+    },
+    {
+      id: "message",
+      title: "Chi tiết",
+      render: (item) => <span style={{ color: toneColor }}>{item.message}</span>,
+    },
+  ];
+
+  return (
+    <section style={{ marginTop: 16 }} aria-label={title}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <Icon iconName={icon} style={{ color: toneColor, fontSize: 15 }} />
+        <h4 style={{ margin: 0, fontSize: 14, color: "#323130" }}>{title}</h4>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: toneColor,
+            background: tone === "error" ? "#fde7e9" : "#fff4ce",
+            borderRadius: 10,
+            padding: "2px 8px",
+          }}
+        >
+          {rows.length}
+        </span>
+      </div>
+      <DataTable items={pagination.paginatedItems} columns={columns} compact wrapperStyle={{ maxHeight: 320, overflowY: "auto" }} />
+      <PaginationControls
+        currentPage={pagination.currentPage}
+        totalPages={pagination.totalPages}
+        pageSize={pagination.pageSize}
+        totalItems={rows.length}
+        pageSizeOptions={[10, 20, 50, 100]}
+        onPageChange={pagination.setCurrentPage}
+        onPageSizeChange={pagination.setPageSize}
+        unit={unit}
+      />
+    </section>
+  );
+};
+
+const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; matchedHeader?: string }[]; isMobile: boolean }> = ({ mapping, isMobile }) => (
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
+      gap: 8,
+    }}
+  >
+    {mapping.map((m) => (
+      <div
+        key={m.field}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "8px 12px",
+          borderRadius: 6,
+          border: `1px solid ${m.matchedHeader ? "#e1dfdd" : "#f7e08a"}`,
+          background: m.matchedHeader ? "#fafafa" : "#fff9e6",
+        }}
+      >
+        <span style={{ fontSize: 13, fontWeight: 600, color: "#323130" }}>{m.label}</span>
+        {m.matchedHeader ? (
+          <span style={{ fontSize: 12, color: "#107c41", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+            <Icon iconName="CheckMark" style={{ fontSize: 11 }} />
+            {m.matchedHeader}
+          </span>
+        ) : (
+          <span style={{ fontSize: 12, color: "#8a6d00", fontWeight: 600, display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>
+            <Icon iconName="Warning" style={{ fontSize: 11 }} />
+            Không tìm thấy
+          </span>
+        )}
+      </div>
+    ))}
+  </div>
+);
+
 const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl }) => {
   const vm = useProjectDataImportVM({ spHttpClient, siteUrl });
   const { isLoading: isAccessLoading, access } = useMdmAccess();
-  
+  const isMobile = useIsMobile(768);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
+
   const canImport = access.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+
+  const conflictRows: IIssueRow[] = React.useMemo(
+    () =>
+      (vm.result?.conflicts || []).map((c) => ({
+        sourceRow: c.sourceRow,
+        message: `${c.entity} · ${c.field} đang là "${c.existingValue}", file là "${c.importValue}".`,
+      })),
+    [vm.result],
+  );
+
+  const validRowCount = vm.records.length - vm.previewErrors.length;
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const droppedFile = e.dataTransfer.files?.[0];
+    if (droppedFile && !vm.isWorking) void vm.handleFileChange(droppedFile);
+  };
 
   return (
     <PageLayout title="Nhập dữ liệu dự án" description="Tải lên tập tin Excel hoặc CSV để đồng bộ Khách hàng, Vendor, PO, Thiết bị và Dự án.">
@@ -24,65 +211,174 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
         <PageState kind="error" message="Bạn không có quyền Import dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
       ) : (
         <>
-          <section style={{ marginBottom: 20 }}>
-            <input 
-              type="file" 
+          <style>{PAGE_ANIMATION_STYLE}</style>
+
+          {/* Upload zone */}
+          <div
+            className="tss-import-dropzone"
+            role="button"
+            tabIndex={vm.isWorking ? -1 : 0}
+            aria-disabled={vm.isWorking}
+            aria-label="Chọn hoặc kéo thả tập tin dữ liệu dự án"
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => !vm.isWorking && fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (vm.isWorking) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            style={{
+              ...CARD_STYLE,
+              border: isDragging ? "2px dashed #0078d4" : "1px dashed #a4b8cc",
+              background: isDragging ? "#deecf9" : "#f8f9fa",
+              padding: isMobile ? 20 : 28,
+              marginBottom: 20,
+              textAlign: "center",
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
               accept=".xlsx,.csv"
               aria-label="Chọn tập tin dữ liệu dự án"
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) void vm.handleFileChange(f);
-              }} 
+              }}
               disabled={vm.isWorking}
+              style={{ display: "none" }}
             />
-          </section>
 
-          {vm.error && <PageState kind="error" message={vm.error} />}
+            {vm.file ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+                <Icon iconName="ExcelDocument" style={{ fontSize: 24, color: "#107c41" }} />
+                <span style={{ fontSize: 14, fontWeight: 600, color: "#0078d4" }}>{vm.file.name}</span>
+                <span style={{ fontSize: 13, color: "#605e5c" }}>({(vm.file.size / 1024).toFixed(1)} KB)</span>
+                {!vm.isWorking && (
+                  <ActionButton
+                    variant="ghost"
+                    iconName="Refresh"
+                    label="Chọn file khác"
+                    onClick={() => fileInputRef.current?.click()}
+                  />
+                )}
+              </div>
+            ) : (
+              <div>
+                <Icon iconName="CloudUpload" style={{ fontSize: isDragging ? 34 : 28, color: "#0078d4", marginBottom: 8, transition: "all 0.15s ease-in-out" }} />
+                <div style={{ fontSize: 15, fontWeight: 600, color: "#323130", marginBottom: 4 }}>
+                  {isDragging ? "Thả tập tin vào đây để tải lên" : "Chọn hoặc kéo thả tập tin vào đây"}
+                </div>
+                <div style={{ fontSize: 13, color: "#605e5c", marginBottom: 14 }}>Hỗ trợ định dạng .xlsx, .csv (tối đa 10 MB)</div>
+                <ActionButton variant="full" iconName="OpenFile" label="Chọn tập tin từ máy tính" onClick={() => fileInputRef.current?.click()} />
+              </div>
+            )}
+          </div>
 
+          {vm.error && <InlineAlert type="error" message={vm.error} />}
+
+          {/* Preview & mapping */}
           {vm.records.length > 0 && !vm.error && (
-            <section style={{ padding: 16, backgroundColor: "#f3f2f1", marginBottom: 20 }}>
-              <h3>Xem trước</h3>
-              <p>Tìm thấy: {vm.records.length} dòng dữ liệu</p>
-              <button 
-                type="button" 
-                disabled={vm.isWorking} 
-                onClick={() => { void vm.startImport(); }}
-                style={{ padding: "8px 16px", cursor: vm.isWorking ? "not-allowed" : "pointer", backgroundColor: "#0078d4", color: "white", border: "none" }}
+            <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20, marginBottom: 20 }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: isMobile ? "column" : "row",
+                  justifyContent: "space-between",
+                  alignItems: isMobile ? "flex-start" : "center",
+                  gap: 8,
+                  marginBottom: 16,
+                  padding: "12px 16px",
+                  backgroundColor: "#eff6fc",
+                  border: "1px solid #c7e0f4",
+                  borderRadius: 6,
+                }}
               >
-                {vm.isWorking ? "Đang xử lý..." : "Bắt đầu Import"}
-              </button>
-            </section>
-          )}
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Icon iconName="Info" style={{ color: "#0078d4" }} />
+                  <span style={{ fontSize: 14, fontWeight: 600, color: "#0078d4" }}>Xem trước dữ liệu</span>
+                </div>
+                <div style={{ fontSize: 13, display: "flex", gap: 16, flexWrap: "wrap" }}>
+                  <span>Tổng số dòng: <strong>{vm.records.length}</strong></span>
+                  <span style={{ color: "#107c41", fontWeight: 600 }}>Hợp lệ: {validRowCount}</span>
+                  <span style={{ color: "#a80000", fontWeight: 600 }}>Lỗi: {vm.previewErrors.length}</span>
+                </div>
+              </div>
 
-          {vm.isWorking && vm.progress > 0 && (
-            <section>
-              <p>{vm.statusMessage}</p>
-              <div style={{ width: "100%", backgroundColor: "#e1dfdd", height: 8, marginTop: 8 }}>
-                <div style={{ width: `${vm.progress}%`, backgroundColor: "#0078d4", height: "100%", transition: "width 0.3s" }} />
+              <h4 style={{ margin: "0 0 10px", fontSize: 14, color: "#323130" }}>Ánh xạ cột</h4>
+              <ColumnMappingGrid mapping={vm.columnMapping} isMobile={isMobile} />
+
+              {vm.previewErrors.length > 0 && (
+                <IssueRowsTable
+                  title="Các dòng có lỗi (sẽ bị bỏ qua khi Import)"
+                  icon="ErrorBadge"
+                  tone="error"
+                  rows={vm.previewErrors}
+                  unit="dòng lỗi"
+                />
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
+                <ActionButton
+                  variant="full"
+                  iconName="CloudImportExport"
+                  label={vm.isWorking ? "Đang xử lý..." : `Xác nhận Import (${validRowCount} dòng)`}
+                  disabled={vm.isWorking || validRowCount === 0}
+                  loading={vm.isWorking}
+                  onClick={() => vm.startImport()}
+                />
               </div>
             </section>
           )}
 
-          {!vm.isWorking && vm.progress === 100 && !vm.error && (
-            <>
-              <PageState kind="empty" message={`Đã nhập thành công ${vm.result?.importedRows || 0} dòng dữ liệu.`} />
-              {vm.result && vm.result.failedRows.length > 0 && (
-                <section aria-label="Các dòng nhập không thành công" style={{ marginTop: 16 }}>
-                  <h3>Các dòng cần kiểm tra</h3>
-                  <ul>
-                    {vm.result.failedRows.map(failure => <li key={`${failure.sourceRow}-${failure.message}`}>Dòng {failure.sourceRow}: {failure.message}</li>)}
-                  </ul>
-                </section>
+          {/* Progress */}
+          {vm.isWorking && vm.progress > 0 && (
+            <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20, marginBottom: 20 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                <Spinner size={SpinnerSize.small} />
+                <p style={{ margin: 0, fontSize: 14, color: "#323130", fontWeight: 600 }}>{vm.statusMessage}</p>
+              </div>
+              <div style={{ width: "100%", backgroundColor: "#e1dfdd", height: 8, borderRadius: 4, overflow: "hidden" }}>
+                <div
+                  className="tss-progress-fill is-active"
+                  style={{ width: `${vm.progress}%`, backgroundColor: "#0078d4", height: "100%", transition: "width 0.3s" }}
+                />
+              </div>
+            </section>
+          )}
+
+          {/* Result */}
+          {!vm.isWorking && vm.progress === 100 && !vm.error && vm.result && (
+            <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20, marginBottom: 20 }}>
+              <InlineAlert
+                type={vm.result.failedRows.length > 0 ? "warning" : "success"}
+                message={`Đã nhập thành công ${vm.result.importedRows} dòng dữ liệu.${vm.result.failedRows.length > 0 ? ` ${vm.result.failedRows.length} dòng cần kiểm tra.` : ""}`}
+              />
+
+              {vm.result.failedRows.length > 0 && (
+                <IssueRowsTable
+                  title="Các dòng cần kiểm tra"
+                  icon="ErrorBadge"
+                  tone="error"
+                  rows={vm.result.failedRows}
+                  unit="dòng lỗi"
+                />
               )}
-              {vm.result && vm.result.conflicts.length > 0 && (
-                <section aria-label="Các dữ liệu xung đột" style={{ marginTop: 16 }}>
-                  <h3>Các dữ liệu xung đột đã giữ nguyên</h3>
-                  <ul>
-                    {vm.result.conflicts.map(conflict => <li key={`${conflict.sourceRow}-${conflict.entity}-${conflict.field}`}>Dòng {conflict.sourceRow}: {conflict.entity} · {conflict.field} đang là “{conflict.existingValue}”, file là “{conflict.importValue}”.</li>)}
-                  </ul>
-                </section>
+
+              {conflictRows.length > 0 && (
+                <IssueRowsTable
+                  title="Các dữ liệu xung đột đã giữ nguyên"
+                  icon="Warning"
+                  tone="warning"
+                  rows={conflictRows}
+                  unit="xung đột"
+                />
               )}
-            </>
+            </section>
           )}
         </>
       )}

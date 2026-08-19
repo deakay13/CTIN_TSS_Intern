@@ -22,6 +22,7 @@ import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SEL
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
+import { SharePointTicketPendingAssignmentResolver } from "./SharePointTicketPendingAssignmentResolver";
 import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 import { buildTicketBusinessFilter, quoteODataLiteral } from "./TicketReadQueryFilterBuilder";
 
@@ -46,6 +47,7 @@ extends ListRepository
 implements IAuthorizedTicketQueryGateway {
   private readonly participants: SharePointTicketParticipantRepository;
   private readonly teamVisibility: SharePointTicketTeamVisibilityGateway;
+  private readonly pendingAssignmentResolver: SharePointTicketPendingAssignmentResolver;
   private readonly inFlight = new Map<string, Promise<ITicketQueryPage>>();
   private readonly countCache = new Map<string, { expiresAt: number; value: ITicketQueueCountResult }>();
 
@@ -56,6 +58,7 @@ implements IAuthorizedTicketQueryGateway {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
     this.teamVisibility = new SharePointTicketTeamVisibilityGateway(context);
+    this.pendingAssignmentResolver = new SharePointTicketPendingAssignmentResolver(context);
   }
 
   public async getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined> {
@@ -467,12 +470,14 @@ implements IAuthorizedTicketQueryGateway {
         ? this.teamVisibility.listActiveTeamIdsForUser(actorEmail)
         : Promise.resolve([] as readonly number[]),
     ]);
+    const pendingParticipantTicketIds = await this.pendingAssignmentResolver.ticketIds(participantTicketIds);
+    const completedParticipantTicketIds = participantTicketIds.filter((id) => !pendingParticipantTicketIds.has(id));
     const clauses = [
       this.idClause(TICKET_FIELDS.customerLookupId, customerIds.concat(regionCustomerIds)),
       this.idClause(TICKET_FIELDS.projectLookupId, projectIds),
       this.idClause(TICKET_FIELDS.assignedTeamLookupId, teamIds),
       this.idClause(TICKET_FIELDS.assignedTeamLookupId, memberTeamIds),
-      this.idClause(TICKET_FIELDS.id, participantTicketIds),
+      this.idClause(TICKET_FIELDS.id, completedParticipantTicketIds),
       scope.dynamicScopes.includes("Own") ? `${"Author"}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
       scope.dynamicScopes.includes("Assigned") ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
     ].filter((value): value is string => Boolean(value));

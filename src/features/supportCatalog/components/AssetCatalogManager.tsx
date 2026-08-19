@@ -22,7 +22,6 @@ import { AssetFormModal } from "./AssetManager/AssetFormModal";
 import DataTable from "@core/ui/table/DataTable";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DateField from "@core/ui/DateField/DateField";
-import { MdmContextFilter } from "../ui/MdmContextFilter";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
@@ -311,17 +310,13 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           </div>
         )}
 
-        {hasContext && (
-          <MdmContextFilter
-            message={contextMessage}
-            invalid={contextFilter.invalid}
-            hasMatches={listVM.contextMatchCount > 0}
-            onClear={onClearContext}
-          />
-        )}
-
         <AssetFilterBar
           isMobile={isMobile}
+          contextFilter={
+            hasContext
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
           searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm}
           selectedVendor={listVM.selectedVendor} setSelectedVendor={listVM.setSelectedVendor} vendorOptions={vendorOptions}
           selectedStatus={listVM.selectedStatus} setSelectedStatus={listVM.setSelectedStatus} statusOptions={statusOptions}
