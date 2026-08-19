@@ -35,7 +35,7 @@ const defaultDraft = (): ISlaPolicyDraftInput => ({
   severity: "Medium",
   calendarType: "BusinessHours",
   responseMinutes: 30,
-  resolutionMinutes: 480,
+  resolutionMinutes: daysToMinutes(1),
   effectiveFrom: NOW(),
   status: "Draft",
 });
