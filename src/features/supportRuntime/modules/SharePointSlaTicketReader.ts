@@ -196,7 +196,9 @@ implements ISlaTicketReader {
       ticketCode,
       projectId: project.Id,
       projectCode: project.ProjectCode,
-      projectName: project.ProjectName,
+      // TSS_Tickets.ProjectId points to TSS_Projects.ProjectCode; the lookup
+      // does not expose ProjectName in the live SharePoint schema.
+      projectName: project.ProjectCode,
       severity: severityLevel,
       status: this.requiredString(item, FIELDS.status),
       assignedTeamId: assignedTeam?.Id,
@@ -218,7 +220,6 @@ implements ISlaTicketReader {
       FIELDS.ticketCode,
       `${FIELDS.project}/Id`,
       `${FIELDS.project}/ProjectCode`,
-      `${FIELDS.project}/ProjectName`,
       `${FIELDS.severity}/Id`,
       `${FIELDS.severity}/SeverityCode`,
       `${FIELDS.severity}/Level`,

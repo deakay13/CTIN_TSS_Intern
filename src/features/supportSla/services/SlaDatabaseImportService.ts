@@ -216,7 +216,10 @@ export default class SlaDatabaseImportService {
     file: File,
     options: ISlaWarningImportOptions,
   ): Promise<ISlaWarningImportResult> {
-    if (!options.recipientPermissionSets.length) {
+    const recipientPermissionSets = options.recipientPermissionSets.filter(
+      SlaDatabaseImportService.isHighLevelWarningRecipient,
+    );
+    if (!recipientPermissionSets.length) {
       throw new Error("Không có nhóm quyền ADM để gán cho chính sách cảnh báo.");
     }
     const rows = await SlaDatabaseImportService.parseWarningFile(file);
@@ -259,7 +262,7 @@ export default class SlaDatabaseImportService {
             milestone: threshold.milestone,
             thresholdMinutes: threshold.thresholdMinutes,
             action: threshold.action,
-            recipientPermissionSets: options.recipientPermissionSets,
+            recipientPermissionSets,
             notificationChannels: channels,
             isActive: true,
             warningKey: "",
@@ -489,6 +492,30 @@ export default class SlaDatabaseImportService {
     const normalized = value.trim().toLowerCase().replace(/\s+/g, " ");
     return TICKET_SEVERITIES.find((severity) =>
       severity.toLowerCase().replace(/\s+/g, " ") === normalized);
+  }
+
+  private static isHighLevelWarningRecipient(
+    permissionSet: ISlaRecipientPermissionSetReference,
+  ): boolean {
+    const code = permissionSet.code.trim().toLowerCase();
+    const title = SlaDatabaseImportService.normalizeRoleText(permissionSet.title);
+    const highLevelTitle = /(admin|quan tri vien he thong|dieu phoi|team lead|truong nhom|lanh dao|leadership)/.test(title);
+    const excluded = /(pop|ky thuat vien|nhan vien ho tro|project owner|pm\/project)/.test(title) ||
+      /(pop|technician|support|project_owner|pm_project)/.test(code);
+    if (excluded) return false;
+    const allowedCodes = new Set([
+      "adm_sys_admin",
+      "adm_coordinator",
+      "adm_team_lead",
+      "adm_leadership",
+      "leadership",
+      "tkt_team_lead",
+    ]);
+    return allowedCodes.has(code) || highLevelTitle;
+  }
+
+  private static normalizeRoleText(value: string): string {
+    return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   }
 
   private static normalizeProjectCode(value: string): string {
