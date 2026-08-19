@@ -1,5 +1,5 @@
 import * as React from "react";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketStepperHeaderProps {
   currentStep: 1 | 2;

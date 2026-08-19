@@ -5,7 +5,7 @@ import type {
   ITicketTriageOption,
 } from "../../models/ITicketTriage";
 import { PriorityComboBoxField } from "../TicketForm/PriorityComboBoxField";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketTechnicalClassificationValues {
   severityId?: number;

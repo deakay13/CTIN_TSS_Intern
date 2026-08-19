@@ -13,7 +13,7 @@ import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;

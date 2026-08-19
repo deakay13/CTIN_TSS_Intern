@@ -16,7 +16,7 @@ import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 const calendarStatus = (calendar: IBusinessCalendar): string =>
   calendar.status || (calendar.isActive ? "Published" : "Draft");

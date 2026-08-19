@@ -2,7 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 
 import type { ITicket } from "../../models/ITicket";
-import styles from "./TicketDetailSummary.module.scss";
+import styles from "../../styles/TicketDetailSummary.module.scss";
 
 export interface ITicketDetailSummaryProps { ticket: ITicket; }
 

@@ -24,7 +24,7 @@ import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 const formatMinutes = (value?: number): string =>
   typeof value === "number" && Number.isFinite(value) && value > 0

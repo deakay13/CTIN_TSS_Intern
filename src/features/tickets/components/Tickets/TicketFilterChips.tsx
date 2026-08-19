@@ -1,5 +1,5 @@
 import * as React from "react";
-import styles from "./Tickets.module.scss";
+import styles from "../../styles/Tickets.module.scss";
 
 export interface ITicketFilterChipItem {
   id: string;

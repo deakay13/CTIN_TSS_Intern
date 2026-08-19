@@ -11,7 +11,7 @@ import type {
   ITicketResolvedDynamicForm,
   ITicketStoredFormResponse,
 } from "../../contracts/ITicketDependencyGateways";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 import { TicketDynamicFormField } from "./TicketDynamicFormField";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import { TicketResolutionContentFields } from "./TicketResolutionContentFields";

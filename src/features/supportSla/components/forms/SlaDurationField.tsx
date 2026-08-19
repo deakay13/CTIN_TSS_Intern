@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { CustomTextField } from "@core/ui/fields";
 
-import styles from "./SlaForms.module.scss";
+import styles from "../../styles/SlaForms.module.scss";
 
 export interface ISlaDurationFieldProps {
   label: string;

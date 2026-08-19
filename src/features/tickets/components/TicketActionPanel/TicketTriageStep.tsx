@@ -12,7 +12,7 @@ import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
 import { TicketTriageSuccessView } from "./TicketTriageSuccessView";
 import { useTicketTriageVM, type ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import { useTicketScopeRecommendationVM } from "../../viewmodels/useTicketScopeRecommendationVM";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketTriageStepProps {
   ticket: ITicket;

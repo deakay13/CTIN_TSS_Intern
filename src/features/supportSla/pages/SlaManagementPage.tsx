@@ -16,7 +16,7 @@ import {
   SlaWarningsSection,
 } from "../components/sections";
 import type { ISlaAdministrationViewModel } from "../viewmodels/useSlaAdministrationVM";
-import styles from "./SlaManagementPage.module.scss";
+import styles from "../styles/SlaManagementPage.module.scss";
 
 export interface ISlaManagementPageProps {
   viewModel: ISlaAdministrationViewModel;

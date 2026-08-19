@@ -13,7 +13,7 @@ import type {
   TicketDynamicFormAnswers,
 } from "../../contracts/ITicketDependencyGateways";
 import { TicketDynamicFormField } from "./TicketDynamicFormField";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import { TicketResolutionContentFields, type TicketResolutionContentMode } from "./TicketResolutionContentFields";
 import {

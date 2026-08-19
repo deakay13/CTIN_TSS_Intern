@@ -16,7 +16,7 @@ import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabe
 import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 const FILTER_STATES: TicketSlaLifecycleState[] = [
   "NotStarted", "OnTrack", "AtRisk", "Breached", "Met",

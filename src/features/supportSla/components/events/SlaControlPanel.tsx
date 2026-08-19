@@ -17,8 +17,8 @@ import {
 } from "../SlaUiLabels";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
-import formStyles from "../forms/SlaForms.module.scss";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import formStyles from "../../styles/SlaForms.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 type PauseDecision = "approve" | "reject" | "resume";
 

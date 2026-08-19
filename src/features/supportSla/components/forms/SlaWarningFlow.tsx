@@ -12,7 +12,7 @@ import type {
 } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaWarningActionLabel, slaWarningMilestoneLabel } from "../SlaUiLabels";
-import styles from "./SlaForms.module.scss";
+import styles from "../../styles/SlaForms.module.scss";
 
 const MILESTONE_OPTIONS = ["Response", "Onsite", "Workaround", "Resolution"]
   .map((value) => ({ value, label: slaWarningMilestoneLabel(value) }));

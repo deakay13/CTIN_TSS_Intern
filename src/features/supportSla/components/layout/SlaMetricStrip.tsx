@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 export interface ISlaMetric {
   label: string;

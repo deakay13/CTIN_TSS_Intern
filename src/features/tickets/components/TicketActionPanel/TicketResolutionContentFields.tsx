@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export type TicketResolutionContentMode = "process" | "resolve" | "close" | "readonly";
 

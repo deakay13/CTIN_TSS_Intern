@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface IAttachmentItem {
   id: string;

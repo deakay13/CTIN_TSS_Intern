@@ -20,7 +20,7 @@ import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignment
 import { TicketActionPanel, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel, type TicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
-import styles from "./TicketWorkflowActions.module.scss";
+import styles from "../../styles/TicketWorkflowActions.module.scss";
 
 export interface ITicketWorkflowActionsProps {
   ticket: ITicket;

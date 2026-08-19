@@ -12,7 +12,7 @@ import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel } from "../TicketActionPanel/TicketStatusAction";
 import { getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
-import styles from "./TicketQueue.module.scss";
+import styles from "../../styles/TicketQueue.module.scss";
 
 export interface ITicketQueueProps {
   isLoading: boolean;
