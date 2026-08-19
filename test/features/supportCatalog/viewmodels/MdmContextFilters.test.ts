@@ -84,6 +84,10 @@ describe("MDM contextual list filters", () => {
   });
 
   it("filters Devices by an exact Project ID and rejects invalid context", async () => {
+    // TSS_Devices has no ProjectId field; the Project -> Device relationship is
+    // owned by TSS_Projects.DeviceId, so the association is set on the project
+    // (project.deviceId), not on the asset (asset.supportProjectId is not a
+    // real SharePoint column and is never populated from Device data).
     const projects: ISupportProject[] = [
       {
         id: 101,
@@ -93,6 +97,7 @@ describe("MDM contextual list filters", () => {
         customerServiceStartAt: new Date("2026-01-01"),
         customerServiceEndAt: new Date("2026-12-31"),
         isActive: true,
+        deviceId: 1,
       },
       {
         id: 102,
@@ -102,6 +107,7 @@ describe("MDM contextual list filters", () => {
         customerServiceStartAt: new Date("2026-01-01"),
         customerServiceEndAt: new Date("2026-12-31"),
         isActive: true,
+        deviceId: 2,
       },
     ];
     const assets: IAsset[] = [
@@ -110,7 +116,6 @@ describe("MDM contextual list filters", () => {
         assetCode: "TB-001",
         assetName: "Thiết bị Một",
         assetType: "Switch",
-        supportProjectId: 101,
         vendorName: "Cisco",
         partNumber: "PN-001",
         status: "Operating",
@@ -120,7 +125,6 @@ describe("MDM contextual list filters", () => {
         assetCode: "TB-002",
         assetName: "Thiết bị Hai",
         assetType: "Switch",
-        supportProjectId: 102,
         vendorName: "Cisco",
         partNumber: "PN-002",
         status: "Operating",

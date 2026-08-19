@@ -3,6 +3,7 @@ import SearchBox from "@core/ui/SearchBox/SearchBox";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { formatRegionDisplay } from "@features/supportCore";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface ICategoryFilterBarProps {
   isMobile: boolean;
@@ -17,6 +18,7 @@ export interface ICategoryFilterBarProps {
   selectedStatus: string;
   setSelectedStatus: (val: string) => void;
   statusOptions: any[];
+  contextFilter?: IMdmContextFilterProps;
   actionButtons?: React.ReactNode;
 }
 
@@ -33,10 +35,12 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
   selectedStatus,
   setSelectedStatus,
   statusOptions,
+  contextFilter,
   actionButtons,
 }) => {
   return (
     <>
+      {contextFilter && <MdmContextFilter {...contextFilter} />}
       <div
         style={{
           display: "flex",
@@ -54,7 +58,7 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
           <label className={formControlStyles.fieldLabel}>
             Tìm kiếm
           </label>
-          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã hoặc tên khách hàng..." />
+          <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên, SĐT, email khách hàng..." />
         </div>
         <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
           <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />

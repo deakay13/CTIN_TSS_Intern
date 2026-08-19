@@ -3,15 +3,11 @@ import * as React from "react";
 import { useIsMobile } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import DataTable, { Column } from "@core/ui/table/DataTable";
-import SearchBox from "@core/ui/SearchBox/SearchBox";
-import DropdownField from "../components/FeatureDropdownFieldWithSearch";
-import DateField from "@core/ui/DateField/DateField";
-import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { AssetCatalogManager } from "../components/AssetCatalogManager";
-import { MdmContextFilter } from "../ui/MdmContextFilter";
+import { AssetFilterBar } from "../components/AssetManager/AssetFilterBar";
 import { MdmRecordLink } from "../ui/MdmRecordLink";
 import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
 import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
@@ -341,130 +337,28 @@ const ReadOnlyAssets: React.FC<{
           overflow: "hidden",
         }}
       >
-        {hasContext && (
-          <MdmContextFilter
-            message={contextMessage}
-            invalid={contextFilter.invalid}
-            hasMatches={contextAssets.length > 0}
-            onClear={onClearContext}
-          />
-        )}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "16px",
-            alignItems: isMobile ? "stretch" : "flex-end",
-            width: "100%",
-            maxWidth: "100%",
-            boxSizing: "border-box",
-          }}
-        >
-          <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 280px", minWidth: isMobile ? "100%" : "260px" }}>
-            <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
-            <SearchBox
-              value={searchTerm}
-              onChange={setSearchTerm}
-              placeholder="Mã thiết bị, tên thiết bị, Serial Number (S/N) và Part Number (P/N)"
-            />
-          </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 180px", minWidth: isMobile ? "100%" : "160px" }}>
-            <DropdownField
-              label="Trạng thái"
-              value={selectedStatus}
-              options={statusOptions}
-              onChange={setSelectedStatus}
-            />
-          </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DateField
-              label="Từ ngày"
-              value={startDate}
-              onChange={setStartDate}
-            />
-          </div>
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 1 160px", minWidth: isMobile ? "100%" : "140px" }}>
-            <DateField
-              label="Đến ngày"
-              value={endDate}
-              onChange={setEndDate}
-            />
-          </div>
-        </div>
-
-        {/* Active Filter Tags Bar */}
-        {(!!searchTerm.trim() || selectedStatus !== "all" || !!startDate || !!endDate) && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "8px",
-              marginBottom: "16px",
-              padding: "8px 12px",
-              backgroundColor: "#faf9f8",
-              borderRadius: "8px",
-              border: "1px solid #f3f2f1",
-              fontSize: "13px",
-            }}
-          >
-            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
-
-            {searchTerm.trim() && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Từ khóa: <strong>"{searchTerm}"</strong>
-                <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ khóa">✕</button>
-              </span>
-            )}
-
-            {selectedStatus !== "all" && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Trạng thái: <strong>{STATUS_LABELS[selectedStatus as AssetStatus] || selectedStatus}</strong>
-                <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
-              </span>
-            )}
-
-            {startDate && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Từ ngày: <strong>{startDate}</strong>
-                <button onClick={() => setStartDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa từ ngày">✕</button>
-              </span>
-            )}
-
-            {endDate && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-                Đến ngày: <strong>{endDate}</strong>
-                <button onClick={() => setEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa đến ngày">✕</button>
-              </span>
-            )}
-
-            <button
-              onClick={() => {
-                setSearchTerm("");
-                setSelectedStatus("all");
-                setStartDate("");
-                setEndDate("");
-              }}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                padding: "4px 12px",
-                borderRadius: "16px",
-                border: "1px solid #fde7e9",
-                backgroundColor: "#fdf2f2",
-                color: "#d13438",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                marginLeft: "auto",
-              }}
-            >
-              Xóa tất cả
-            </button>
-          </div>
-        )}
+        <AssetFilterBar
+          isMobile={isMobile}
+          contextFilter={
+            hasContext
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: contextAssets.length > 0, onClear: onClearContext }
+              : undefined
+          }
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          selectedVendor=""
+          setSelectedVendor={() => {}}
+          vendorOptions={[]}
+          selectedStatus={selectedStatus}
+          setSelectedStatus={setSelectedStatus}
+          statusOptions={statusOptions}
+          startDate={startDate}
+          setStartDate={setStartDate}
+          endDate={endDate}
+          setEndDate={setEndDate}
+          STATUS_LABELS={STATUS_LABELS}
+          onClearAll={() => { setSearchTerm(""); setSelectedStatus("all"); setStartDate(""); setEndDate(""); }}
+        />
 
         <DataTable
           items={pagination.paginatedItems}

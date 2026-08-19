@@ -20,13 +20,24 @@ export interface IParsedProjectRecord {
   snWarranty: string;
 }
 
-const FIELD_ALIASES: Record<keyof Omit<IParsedProjectRecord, "sourceRow">, readonly string[]> = {
+type ProjectRecordField = keyof Omit<IParsedProjectRecord, "sourceRow">;
+
+const FIELD_ALIASES: Record<ProjectRecordField, readonly string[]> = {
   id: ["id"], projectCode: ["projectcode"], projectName: ["projectname"], po: ["po"],
   deviceName: ["devicename"], partNumber: ["partnumbet", "partnumber"], serialNumber: ["serialnumber"],
   customer: ["customer"], startDate: ["startdate"], endDate: ["enddate"], supplier: ["supplier"],
   startDateSup: ["startdatesup"], endDateSup: ["enddatesup"], customerWarning: ["customerwarning"],
   vendorWarning: ["vendorwarning"], snWarranty: ["snwarranty"],
 };
+
+const FIELD_LABELS: Record<ProjectRecordField, string> = {
+  id: "ID", projectCode: "Mã dự án", projectName: "Tên dự án", po: "PO", deviceName: "Tên thiết bị",
+  partNumber: "Mã linh kiện", serialNumber: "Số serial", customer: "Khách hàng", startDate: "Ngày bắt đầu",
+  endDate: "Ngày kết thúc", supplier: "Vendor", startDateSup: "Ngày bắt đầu vendor", endDateSup: "Ngày kết thúc vendor",
+  customerWarning: "Cảnh báo khách hàng", vendorWarning: "Cảnh báo vendor", snWarranty: "S/N warranty",
+};
+
+export interface IColumnMapping { field: ProjectRecordField; label: string; matchedHeader?: string; }
 
 export class ProjectDataParser {
   public static async parse(file: File): Promise<IParsedProjectRecord[]> {
@@ -35,21 +46,26 @@ export class ProjectDataParser {
     throw new Error("Chỉ hỗ trợ tập tin .xlsx hoặc .csv.");
   }
 
+  public static async detectColumnMapping(file: File): Promise<IColumnMapping[]> {
+    const headers = /\.xlsx$/i.test(file.name) ? await this.readXlsxHeaders(file)
+      : /\.csv$/i.test(file.name) ? await this.readCsvHeaders(file)
+      : (() => { throw new Error("Chỉ hỗ trợ tập tin .xlsx hoặc .csv."); })();
+    const headerIndexes = this.headerIndexes(headers);
+    return (Object.keys(FIELD_ALIASES) as ProjectRecordField[]).map(field => {
+      const column = FIELD_ALIASES[field].map(alias => headerIndexes[alias]).find(value => value !== undefined);
+      return { field, label: FIELD_LABELS[field], matchedHeader: column === undefined ? undefined : String(headers[column] ?? "").trim() };
+    });
+  }
+
   public static getValidationErrors(record: IParsedProjectRecord): string[] {
     const requiredFields: Array<[keyof IParsedProjectRecord, string]> = [
-      ["projectCode", "Mã dự án"], ["projectName", "Tên dự án"], ["po", "PO"],
-      ["deviceName", "Tên thiết bị"], ["partNumber", "Mã linh kiện"], ["serialNumber", "Số serial"], ["customer", "Khách hàng"], ["supplier", "Vendor"], ["startDate", "Ngày bắt đầu"],
-      ["endDate", "Ngày kết thúc"], ["customerWarning", "Cảnh báo khách hàng"], ["vendorWarning", "Cảnh báo vendor"],
+      ["projectName", "Tên dự án"],
     ];
     return requiredFields.filter(([field]) => !record[field]).map(([, label]) => `Thiếu ${label}.`);
   }
 
   private static async parseXlsx(file: File): Promise<IParsedProjectRecord[]> {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await file.arrayBuffer());
-    const worksheet = workbook.getWorksheet("Tổng hợp");
-    if (!worksheet) throw new Error('Không tìm thấy worksheet "Tổng hợp" trong tập tin Excel.');
-    const headers = this.rowValues(worksheet.getRow(1).values);
+    const { headers, worksheet } = await this.loadXlsxWorksheet(file);
     const rows: unknown[][] = [];
     worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       if (rowNumber > 1) rows.push(this.rowValues(row.values));
@@ -63,15 +79,37 @@ export class ProjectDataParser {
     return lines.length === 0 ? [] : this.mapRows(this.splitCsvLine(lines[0]), lines.slice(1).map(line => this.splitCsvLine(line)));
   }
 
-  private static mapRows(headers: readonly unknown[], rows: readonly unknown[][]): IParsedProjectRecord[] {
-    const headerIndexes = headers.reduce<Record<string, number>>((indexes, header, index) => {
+  private static async loadXlsxWorksheet(file: File): Promise<{ headers: unknown[]; worksheet: ExcelJS.Worksheet }> {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    const worksheet = workbook.getWorksheet("Tổng hợp");
+    if (!worksheet) throw new Error('Không tìm thấy worksheet "Tổng hợp" trong tập tin Excel.');
+    return { headers: this.rowValues(worksheet.getRow(1).values), worksheet };
+  }
+
+  private static async readXlsxHeaders(file: File): Promise<unknown[]> {
+    return (await this.loadXlsxWorksheet(file)).headers;
+  }
+
+  private static async readCsvHeaders(file: File): Promise<string[]> {
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+    return lines.length === 0 ? [] : this.splitCsvLine(lines[0]);
+  }
+
+  private static headerIndexes(headers: readonly unknown[]): Record<string, number> {
+    return headers.reduce<Record<string, number>>((indexes, header, index) => {
       const normalized = String(header || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
       if (normalized) indexes[normalized] = index;
       return indexes;
     }, {});
+  }
+
+  private static mapRows(headers: readonly unknown[], rows: readonly unknown[][]): IParsedProjectRecord[] {
+    const headerIndexes = this.headerIndexes(headers);
     return rows.map((row, index) => {
       const record = { sourceRow: index + 2 } as IParsedProjectRecord;
-      (Object.keys(FIELD_ALIASES) as Array<keyof typeof FIELD_ALIASES>).forEach(field => {
+      (Object.keys(FIELD_ALIASES) as ProjectRecordField[]).forEach(field => {
         const column = FIELD_ALIASES[field].map(alias => headerIndexes[alias]).find(value => value !== undefined);
         record[field] = column === undefined ? "" : this.toText(row[column]);
       });
@@ -85,11 +123,13 @@ export class ProjectDataParser {
     if (value === undefined || value === null) return "";
     if (value instanceof Date) return this.formatDate(value);
     if (typeof value === "number" && value > 25569) return this.formatDate(new Date((value - 25569) * 86400000));
+    if (typeof value === "object" && "result" in (value as object)) return this.toText((value as { result: unknown }).result);
     if (typeof value === "object" && "text" in (value as object)) return String((value as { text: unknown }).text || "").trim();
     return String(value).trim();
   }
 
   private static formatDate(value: Date): string {
+    if (isNaN(value.getTime())) return "";
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   }
 

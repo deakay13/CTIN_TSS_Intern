@@ -66,10 +66,14 @@ export class ProjectDataImportService {
   private async importRecord(record: IParsedProjectRecord, sourceRow: number): Promise<IProjectImportConflict[]> {
     const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
     const vendor = await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier));
-    const po = await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po));
+    const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
     const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
-    const projectConflicts = await this.importStage(sourceRow, record, "project", () => this.repository.upsertProject(record, { customerId: customer.id, vendorId: vendor.id, poId: po.id, deviceId: device.id }));
-    return [...customer.conflicts, ...vendor.conflicts, ...po.conflicts, ...device.conflicts, ...projectConflicts];
+    const references = {
+      customerId: customer.id, vendorId: vendor.id, deviceId: device.id,
+      supStartDate: record.startDateSup, supEndDate: record.endDateSup, ...(po ? { poId: po.id } : {}),
+    };
+    const projectConflicts = await this.importStage(sourceRow, record, "project", () => this.repository.upsertProject(record, references));
+    return [...customer.conflicts, ...vendor.conflicts, ...(po ? po.conflicts : []), ...device.conflicts, ...projectConflicts];
   }
 
   private async importStage<T>(sourceRow: number, record: IParsedProjectRecord, stage: ProjectDataImportStage, action: () => Promise<T>): Promise<T> {

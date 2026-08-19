@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ProjectDataParser, IParsedProjectRecord } from "../services/ProjectDataParser";
+import { ProjectDataParser, IParsedProjectRecord, IColumnMapping } from "../services/ProjectDataParser";
 import { ProjectDataImportService, IProjectDataImportResult } from "../services/ProjectDataImportService";
 import { SPHttpClient } from "@microsoft/sp-http";
 import { ProjectDataImportRepository } from "../repositories/ProjectDataImportRepository";
@@ -9,11 +9,15 @@ export interface IProjectDataImportVMOptions {
   siteUrl: string;
 }
 
+export interface IProjectDataRowPreview { sourceRow: number; message: string; }
+
 const MAX_IMPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [file, setFile] = React.useState<File | null>(null);
   const [records, setRecords] = React.useState<IParsedProjectRecord[]>([]);
+  const [columnMapping, setColumnMapping] = React.useState<IColumnMapping[]>([]);
+  const [previewErrors, setPreviewErrors] = React.useState<IProjectDataRowPreview[]>([]);
   const [isWorking, setIsWorking] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
   const [statusMessage, setStatusMessage] = React.useState("");
@@ -29,11 +33,27 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setIsWorking(true);
     setError(null);
     setResult(null);
+    setRecords([]);
+    setColumnMapping([]);
+    setPreviewErrors([]);
     setStatusMessage("Đang đọc tập tin...");
     try {
-      const parsed = await ProjectDataParser.parse(selectedFile);
+      const [parsed, mapping] = await Promise.all([
+        ProjectDataParser.parse(selectedFile),
+        ProjectDataParser.detectColumnMapping(selectedFile),
+      ]);
+      const rowErrors: IProjectDataRowPreview[] = [];
+      parsed.forEach(record => {
+        const errors = ProjectDataParser.getValidationErrors(record);
+        if (errors.length === 0) return;
+        const sourceRow = record.sourceRow || 0;
+        rowErrors.push({ sourceRow, message: errors.join(" ") });
+        console.warn(JSON.stringify({ event: "project-data-import-validation", sourceRow, errors, record }));
+      });
       setRecords(parsed);
-      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu. Sẵn sàng nhập.`);
+      setColumnMapping(mapping);
+      setPreviewErrors(rowErrors);
+      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi import.`);
     } catch (err) {
       setError("Không thể đọc tập tin. " + String(err));
     } finally {
@@ -50,7 +70,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
 
     const repository = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
     const service = new ProjectDataImportService(options.spHttpClient, options.siteUrl, repository);
-    
+
     try {
       const importResult = await service.importData(records, (msg, pct) => {
         setStatusMessage(msg);
@@ -68,6 +88,8 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   return {
     file,
     records,
+    columnMapping,
+    previewErrors,
     isWorking,
     progress,
     statusMessage,

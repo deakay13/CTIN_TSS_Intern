@@ -3,6 +3,7 @@ import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField2 from "../FeatureDropdownField2";
 import DateField from "@core/ui/DateField/DateField";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface IAssetFilterBarProps {
   isMobile: boolean;
@@ -20,6 +21,7 @@ export interface IAssetFilterBarProps {
   setEndDate: (val: string) => void;
   STATUS_LABELS: Record<string, string>;
   onClearAll: () => void;
+  contextFilter?: IMdmContextFilterProps;
   actionButtons?: React.ReactNode;
 }
 
@@ -27,12 +29,13 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
   isMobile, searchTerm, setSearchTerm,
   selectedVendor, setSelectedVendor, vendorOptions,
   selectedStatus, setSelectedStatus, statusOptions,
-  startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, actionButtons
+  startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, contextFilter, actionButtons
 }) => {
   const hasActiveFilters = !!searchTerm.trim() || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
 
   return (
     <>
+      {contextFilter && <MdmContextFilter {...contextFilter} />}
       <div
         style={{
           display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap",
