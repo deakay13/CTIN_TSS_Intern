@@ -40,6 +40,14 @@ export default class IntakeService {
     return item.recordOrigin === "bridge" ? this.commandRepo.ensureSharePointIntake(item) : item.id;
   }
 
+  private async cleanupBridgeIntake(item: IIntakeRequest): Promise<void> {
+    try {
+      await this.queryRepo.removeBridgeIntake?.(item);
+    } catch (error) {
+      console.warn("[IntakeService] Không thể xóa Intake bridge sau khi đã lưu SharePoint; giữ lại để retry.", error);
+    }
+  }
+
   public async getIntakeForConversion(id: number): Promise<IIntakeRequest> {
     const item = await this.getIntakeById(id);
     if (!item) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
@@ -86,8 +94,11 @@ export default class IntakeService {
 
   public async acknowledgeRequest(id: number): Promise<void> {
     try {
-      const sharePointId = await this.resolveSharePointIntakeId(id);
+      const intake = await this.queryRepo.getIntakeById(id);
+      if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+      const sharePointId = await this.resolveSharePointIntakeId(id, intake);
       await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
+      await this.cleanupBridgeIntake(intake);
       this.logRepo.addNotificationLog({
         status: "Success",
         intakeId: sharePointId,
@@ -153,7 +164,9 @@ export default class IntakeService {
   public async rejectIntakeRequest(payload: IIntakeRejectPayload): Promise<void> {
     if (!payload.reason.trim()) throw new Error("Vui lòng nhập lý do từ chối hoặc chọn phiếu trùng lặp.");
     try {
-      const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId);
+      const intake = await this.queryRepo.getIntakeById(payload.intakeId);
+      if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+      const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId, intake);
       const statusVal = payload.type === "Duplicate" ? "Duplicate" : "Rejected";
       const updatePayload: Record<string, unknown> = {
         Status: statusVal,
@@ -164,6 +177,7 @@ export default class IntakeService {
       if (payload.masterTicketNumber) updatePayload.MasterTicketNumber = payload.masterTicketNumber;
 
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
+      await this.cleanupBridgeIntake(intake);
       
       this.logRepo.addNotificationLog({
         status: "Success",
@@ -209,7 +223,9 @@ export default class IntakeService {
       throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
     }
     try {
-      const sharePointId = await this.resolveSharePointIntakeId(id);
+      const intake = await this.queryRepo.getIntakeById(id);
+      if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+      const sharePointId = await this.resolveSharePointIntakeId(id, intake);
       const updatePayload: Record<string, unknown> = {
         Subject: payload.subject, BodyOriginal: payload.content, SourceType: payload.source,
         SenderName: payload.senderName, SenderEmail: payload.senderEmail || "", SenderPhone: payload.senderPhone?.trim() || "", Note: payload.note || "",
@@ -222,6 +238,7 @@ export default class IntakeService {
       else updatePayload.SourceReferenceUrl = null;
 
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
+      await this.cleanupBridgeIntake(intake);
 
       if (payload.deletedAttachmentNames && payload.deletedAttachmentNames.length > 0) {
         const deletePromises = payload.deletedAttachmentNames.map((fileName) =>

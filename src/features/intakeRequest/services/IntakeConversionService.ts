@@ -27,6 +27,11 @@ export class IntakeConversionService {
       if (payload.note) updatePayload.Note = payload.note;
       
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
+      try {
+        await this.queryRepo.removeBridgeIntake?.(intake);
+      } catch (error) {
+        console.warn("[IntakeConversionService] Không thể xóa Intake bridge sau khi đã lưu SharePoint; giữ lại để retry.", error);
+      }
 
       this.logRepo.addNotificationLog({
         status: "Success",

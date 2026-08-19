@@ -9,7 +9,7 @@
   "scripts": {
     "clean": "gulp clean",
     "serve": "gulp serve",
-    "bot": "node server/intakeRequest/bridge/index.mjs",
+    "bot": "node server/intakeRequest/telegram/index.mjs",
     "serve:spfx": "npm run serve",
     "serve:bridge": "npm run bot",
     "serve:staging": "gulp clean && gulp serve --env staging",

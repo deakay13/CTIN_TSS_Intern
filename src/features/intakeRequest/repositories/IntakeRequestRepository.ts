@@ -50,6 +50,19 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     }));
   }
 
+  public async removeBridgeIntake(intake: IIntakeRequest): Promise<void> {
+    if (intake.recordOrigin !== "bridge") return;
+    const bridgeId = Number(intake.bridgeIntakeId || Math.abs(intake.id));
+    if (!Number.isSafeInteger(bridgeId) || bridgeId <= 0) return;
+    const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
+    if (!bridgeUrl) return;
+    const response = await fetch(`${bridgeUrl}/api/intake/requests/${bridgeId}`, { method: "DELETE" });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(String(body?.error?.message || `Bridge cleanup tráº£ vá» HTTP ${response.status}`));
+    }
+  }
+
   private async getSharePointIntakeRequests(): Promise<readonly IIntakeRequest[]> {
     if (!this.context || !this.context.spHttpClient) {
       return [];

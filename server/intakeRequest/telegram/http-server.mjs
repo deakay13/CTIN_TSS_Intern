@@ -59,10 +59,12 @@ async function preflightCatalog(payload, catalogRepository, requireSeverity) {
   if (requireSeverity && !severity) throw validationError("analysis.severityLevel không ánh xạ được sang TSS_Severity");
   return {
     ...payload,
-    requester: { ...payload.requester, organization: customer.name },
+    requester: { ...payload.requester, organization: customer.name, email: customer.email || payload.requester.email, phone: customer.phone || payload.requester.phone },
     analysis: {
       ...payload.analysis,
       organization: customer.name,
+      requesterEmail: customer.email || payload.analysis.requesterEmail,
+      requesterPhone: customer.phone || payload.analysis.requesterPhone,
       customerName: customer.name,
       projectName: project.name,
       deviceName: device?.name || "Không áp dụng",
@@ -85,7 +87,7 @@ export function createBridgeServer({ config, repository, catalogRepository = nul
       const allowedBrowserOrigin = requestOrigin && syncOrigins.includes(requestOrigin.replace(/\/$/, "")) ? requestOrigin : "";
       corsHeaders = config.storage === "file" ? {
         ...(allowedBrowserOrigin ? { "access-control-allow-origin": allowedBrowserOrigin } : {}),
-        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
         "access-control-allow-headers": "content-type, x-tss-intake-api-key",
         "access-control-allow-private-network": "true",
         "vary": "Origin",
@@ -153,6 +155,15 @@ export function createBridgeServer({ config, repository, catalogRepository = nul
         }
         const items = await repository.list();
         return response(res, 200, { items }, corsHeaders);
+      }
+      const deleteMatch = url.pathname.match(/^\/api\/intake\/requests\/(\d+)$/);
+      if (req.method === "DELETE" && deleteMatch) {
+        if (!allowedBrowserOrigin) return response(res, 403, { error: { code: "forbidden_origin" } }, corsHeaders);
+        if (typeof repository.removeById !== "function") {
+          return response(res, 409, { error: { code: "delete_not_supported" } }, corsHeaders);
+        }
+        const removed = await repository.removeById(Number(deleteMatch[1]));
+        return response(res, 200, { removed }, corsHeaders);
       }
       if (req.method !== "POST" || url.pathname !== "/api/intake/telegram") {
         return response(res, 404, { error: { code: "not_found" } }, corsHeaders);

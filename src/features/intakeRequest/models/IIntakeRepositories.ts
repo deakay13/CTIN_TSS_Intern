@@ -14,6 +14,7 @@ export interface IIntakeQueryRepository {
   getIntakeById(id: number): Promise<IIntakeRequest | undefined>;
   checkDuplicateIntake(payload: Partial<IQuickIntakePayload>): Promise<boolean>;
   getSeverityIdByLevel(level: string): Promise<number | undefined>;
+  removeBridgeIntake?(intake: IIntakeRequest): Promise<void>;
 }
 
 export interface IIntakeCommandRepository {

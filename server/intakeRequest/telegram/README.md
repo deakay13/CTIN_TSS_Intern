@@ -1,13 +1,13 @@
-# TSS Intake Bridge (TMS Phase 2 → SharePoint)
+# TSS Telegram Intake (TMS_BOT → SharePoint)
 
-Bridge này là boundary backend giữa TMS Phase 2 và TSS.
+Bridge này là boundary backend giữa TMS_BOT và TSS.
 TMS giữ Telegram bot, hội thoại và nút xác nhận; bridge nhận JSON payload đã xác nhận,
 chống ghi trùng theo `eventId`, lưu dữ liệu bền vào file local hoặc map sang SharePoint,
 và trả `intakeCode` cho bot.
 
 ## Chạy local
 
-1. Tạo `server/intakeRequest/bridge/.env.local` từ `.env.example`.
+1. Tạo `server/intakeRequest/telegram/.env.local` từ `.env.example`.
    Mặc định dùng `TSS_INTAKE_STORAGE=file`, không cần Entra ID.
 2. Mở terminal thứ nhất và chạy bot/bridge:
 
@@ -23,7 +23,7 @@ và trả `intakeCode` cho bot.
    npm run serve
    ```
 
-4. Trong `C:\Quyen_CTIN\TMS\tms-phase2\.env.local`, đặt cùng API key:
+4. Trong `C:\Quyen_CTIN\TMS_BOT\.env.local`, đặt cùng API key:
 
    ```text
    TSS_INTAKE_API_URL=http://127.0.0.1:3301/api/intake/telegram
@@ -33,8 +33,13 @@ và trả `intakeCode` cho bot.
 
 5. Chạy TMS bằng `npm run dev`. Không cần chạy một Telegram server thứ hai trong TSS.
 
-File mặc định là `server/intakeRequest/bridge/data/intake-requests.local.json`.
+File mặc định là `server/intakeRequest/telegram/data/intake-requests.local.json`.
 File có hậu tố `.local.json` nên không được Git theo dõi và vẫn còn sau khi restart.
+
+Khi TSS hiển thị Intake từ bridge, bản ghi vẫn được giữ trong JSON để admin xử lý.
+Sau khi thao tác `Xác nhận`, `Từ chối` hoặc `Chuyển thành Ticket` ghi thành công vào
+SharePoint, TSS gọi cleanup theo từng `bridgeIntakeId`; nếu ghi SharePoint hoặc cleanup
+thất bại, bản ghi vẫn được giữ lại để retry.
 
 ## Tuỳ chọn ghi SharePoint trực tiếp
 
@@ -79,16 +84,15 @@ Gửi lại cùng `eventId` trả bản ghi Intake đã có (`replay=true`) thay
 
 Khi dùng `TSS_INTAKE_STORAGE=file`, Intake page đọc danh sách local qua
 `GET /api/intake/requests`; endpoint này trả các item trong
-`server/intakeRequest/bridge/data/intake-requests.local.json`.
+`server/intakeRequest/telegram/data/intake-requests.local.json`.
 
-`TSS_IntakeRequests.SourceType` hiện là choice `Chat` trong schema live; bridge mặc định ghi
-`Chat` để không làm lỗi SharePoint, còn nguồn Telegram và request type nằm trong `Note` JSON.
-Sau khi thêm choice `Telegram` vào list, có thể đặt `TSS_INTAKE_SOURCE_TYPE=Telegram`.
+`TSS_IntakeRequests.SourceType` được cấu hình là choice `Telegram` cho luồng TMS_BOT;
+bridge ghi `TSS_INTAKE_SOURCE_TYPE=Telegram`, còn request type và dữ liệu phân tích nằm trong `Note` JSON.
 
 ## Kiểm thử không gọi SharePoint
 
 Bridge test dùng repository memory chỉ để kiểm tra contract và idempotency:
 
 ```powershell
-node --test server/intakeRequest/bridge/test/bridge.test.mjs
+node --test server/intakeRequest/telegram/test/bridge.test.mjs
 ```

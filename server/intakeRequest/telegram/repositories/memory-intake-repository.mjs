@@ -12,6 +12,14 @@ export class MemoryIntakeRepository {
     return this.items.map((item) => ({ ...item }));
   }
 
+  async removeById(id) {
+    const numericId = Number(id);
+    const index = this.items.findIndex((item) => Number(item.Id) === numericId);
+    if (index < 0) return false;
+    this.items.splice(index, 1);
+    return true;
+  }
+
   async create(fields) {
     const id = this.nextId;
     this.nextId += 1;
