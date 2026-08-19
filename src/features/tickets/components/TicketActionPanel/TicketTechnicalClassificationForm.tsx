@@ -132,7 +132,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
           onChange={(val) => onChange("routingScopeType", val || "")}
           options={[...scopeTypes]}
           placeholder="Chọn loại phạm vi..."
-          required
           value={values.routingScopeType || ""}
         />
 
@@ -143,7 +142,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
           onChange={(val) => onChange("routingScopeValue", val || "")}
           options={[...scopeValues]}
           placeholder="Chọn phạm vi..."
-          required
           searchable
           value={values.routingScopeValue || ""}
         />

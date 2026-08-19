@@ -37,20 +37,22 @@
 }
 
 .headerActions {
-  display: flex;
   align-items: center;
-  gap: 12px;
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 .toolbarRow {
-  align-items: center;
+  align-items: flex-start;
   border-top: 1px solid #f1f5f9;
   display: flex;
   gap: 16px;
   justify-content: space-between;
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  flex-wrap: wrap;
 }
 
 .header {
@@ -86,26 +88,30 @@
   margin-top: 4px;
 }
 
-.action :global(.ms-Button) {
-  min-height: 40px;
-}
+.action {
+  display: contents;
 
-.action :global(.ms-Button--primary) {
-  background-color: #1e40af;
-  border: 1px solid #1e40af;
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.2);
-  transition: all 150ms ease;
-
-  &:hover {
-    background-color: #1d4ed8;
-    border-color: #1d4ed8;
-    transform: translateY(-1px);
+  :global(.ms-Button) {
+    min-height: 40px;
   }
 
-  &:focus-visible {
-    outline: 2px solid #3b82f6;
-    outline-offset: 2px;
+  :global(.ms-Button--primary) {
+    background-color: #1e40af;
+    border: 1px solid #1e40af;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(30, 64, 175, 0.2);
+    transition: all 150ms ease;
+
+    &:hover {
+      background-color: #1d4ed8;
+      border-color: #1d4ed8;
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #3b82f6;
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -171,6 +177,7 @@
 }
 
 .statusBadge {
+  align-self: flex-start;
   border-radius: 9999px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   display: inline-flex;
@@ -179,6 +186,7 @@
   line-height: 18px;
   padding: 4px 14px;
   white-space: nowrap;
+  width: fit-content;
 }
 
 .status_loading,
@@ -710,13 +718,15 @@
 .kpiGrid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .kpiItem {
+  display: flex;
+  height: 100%;
   min-width: 0;
 }
 
@@ -725,13 +735,18 @@
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  height: 100%;
+  justify-content: space-between;
+  min-height: 94px;
   min-width: 0;
   overflow: hidden;
-  padding: 16px 18px;
+  padding: 14px 16px;
   position: relative;
+  width: 100%;
 
   &::before {
     background-color: #3b82f6;
@@ -784,14 +799,18 @@
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .kpiValue {
   color: #0f172a;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kpiAction {
@@ -836,10 +855,14 @@
   }
 }
 
-.reportRegion,
-.phase3FocusShell {
+.reportRegion {
   min-width: 0;
   animation: fadeIn 300ms ease-out backwards;
+}
+
+.phase3FocusShell,
+.phase3ActionShell {
+  display: contents;
 }
 
 .phasePlaceholder {
@@ -851,13 +874,62 @@
   padding: 16px;
 }
 
-@media (min-width: 1025px) {
+@media (min-width: 1366px) {
   .kpiGrid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
+@media (min-width: 1025px) and (max-width: 1365px) {
+  .kpiGrid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
+  .headerRow {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .headerActions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .filterTriggerButton,
+  .filterTriggerButton:global(.ms-Button) {
+    box-sizing: border-box;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 10px;
+    width: 100%;
+
+    :global(.ms-Button-flexContainer) {
+      justify-content: center;
+    }
+  }
+
+  .phase3ActionShell {
+    display: contents;
+  }
+
+  .action,
+  .action :global(.ms-Button) {
+    box-sizing: border-box;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 10px;
+    width: 100%;
+
+    :global(.ms-Button-flexContainer) {
+      justify-content: center;
+    }
+  }
+
   .timeFilterGroup {
     grid-column: span 2;
   }
@@ -867,7 +939,7 @@
   }
 
   .kpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }
 
@@ -883,25 +955,66 @@
   .headerRow {
     align-items: stretch;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+  }
+
+  .headerActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .filterTriggerButton,
+  .filterTriggerButton:global(.ms-Button) {
+    box-sizing: border-box;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 8px;
+    width: 100%;
+
+    :global(.ms-Button-flexContainer) {
+      justify-content: center;
+    }
+  }
+
+  .phase3ActionShell {
+    display: contents;
+  }
+
+  .action,
+  .action :global(.ms-Button) {
+    box-sizing: border-box;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 8px;
+    width: 100%;
+
+    :global(.ms-Button-flexContainer) {
+      justify-content: center;
+    }
   }
 
   .toolbarRow {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
+  }
+
+  .period {
+    width: 100%;
+  }
+
+  .timestampBadge {
+    box-sizing: border-box;
+    margin-top: 6px;
+    max-width: 100%;
   }
 
   .header,
   .toolbar {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .action,
-  .action :global(.ms-Button) {
-    min-height: 44px;
-    width: 100%;
   }
 
   .filterGrid,
@@ -932,6 +1045,12 @@
 
   .kpiGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -982,7 +1101,7 @@
 .kpiSkeletonGrid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   margin-top: 16px;
   margin-bottom: 24px;
 }
@@ -992,10 +1111,13 @@
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 18px;
+  height: 100%;
+  min-height: 94px;
+  padding: 14px 16px;
 }
 
 .phase2SkeletonContainer {
@@ -1015,15 +1137,33 @@
   gap: 16px;
 }
 
+@media (min-width: 1366px) {
+  .kpiSkeletonGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1025px) and (max-width: 1365px) {
+  .kpiSkeletonGrid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
 @media (min-width: 769px) and (max-width: 1024px) {
   .kpiSkeletonGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }
 
 @media (max-width: 768px) {
   .kpiSkeletonGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 481px) and (max-width: 768px) {
+  .kpiSkeletonGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1086,11 +1226,6 @@
   }
 }
 
-.phase3ActionShell {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
 
 .visuallyHidden {
   position: absolute;

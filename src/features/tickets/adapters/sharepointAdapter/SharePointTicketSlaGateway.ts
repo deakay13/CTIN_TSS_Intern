@@ -455,13 +455,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!candidates.length) {
       return { error: `No valid SLA mapping is configured for Project #${projectId} and Severity #${severityId}.` };
     }
-    const sorted = [...candidates].sort((a, b) => {
-      const fromA = this.mappingEffectiveFrom(a.mapping).getTime();
-      const fromB = this.mappingEffectiveFrom(b.mapping).getTime();
-      if (fromB !== fromA) return fromB - fromA;
-      return b.mapping.Id - a.mapping.Id;
-    });
-    return { candidate: sorted[0] };
+    if (candidates.length > 1) {
+      return { error: `Multiple Published SLA Definitions map Project #${projectId} and Severity #${severityId}.` };
+    }
+    return { candidate: candidates[0] };
   }
 
   private async getTicketSla(ticketId: number): Promise<{ row: ITicketSlaRow; definition: ISlaDefinitionRow } | undefined> {

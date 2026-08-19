@@ -36,8 +36,6 @@ export const useAssetList = (
   context: IMdmListContextFilter = {},
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
-  const [selectedType, setSelectedType] = React.useState("");
-  const [selectedTechGroup, setSelectedTechGroup] = React.useState("");
   const [selectedVendor, setSelectedVendor] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
   const [startDate, setStartDate] = React.useState("");
@@ -90,14 +88,11 @@ export const useAssetList = (
         matchesSearch(asset.partNumber, term) ||
         matchesSearch(asset.installationLocation, term) ||
         matchesSearch(asset.vendorName, term) ||
-        matchesSearch(asset.assetType, term) ||
-        matchesSearch(asset.techGroup, term) ||
         matchesSearch(String(asset.supportProjectId), term) ||
         matchesSearch(pCode, term) ||
         matchesSearch(pName, term);
 
-      const matchType = !selectedType || asset.assetType === selectedType;
-      const matchTechGroup = !selectedTechGroup || asset.techGroup === selectedTechGroup;
+
       const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
 
@@ -111,9 +106,9 @@ export const useAssetList = (
 
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
-      return matchSearch && matchType && matchTechGroup && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextAssets, debouncedSearchTerm, selectedType, selectedTechGroup, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
+  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, projectMap, projectNameMap]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
@@ -126,8 +121,6 @@ export const useAssetList = (
 
   return {
     searchTerm, setSearchTerm,
-    selectedType, setSelectedType,
-    selectedTechGroup, setSelectedTechGroup,
     selectedVendor, setSelectedVendor,
     selectedStatus, setSelectedStatus,
     startDate, setStartDate,

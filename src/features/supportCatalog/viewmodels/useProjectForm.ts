@@ -1,31 +1,34 @@
 import * as React from "react";
-import { type SupportRegion } from "@features/supportCore";
 import { type ISupportCategory } from "../models/ISupportCategory";
 
 export interface IProjectFormValues {
   code: string;
   projectName: string;
   customerName: string;
-  owningRegion: "" | SupportRegion;
   customerServiceStartAt: string;
   customerServiceEndAt: string;
-  slaPolicy: string;
-  supportTeam: string;
-  isActive: boolean;
-  status: string;
+  vendorServiceStartAt: string;
+  vendorServiceEndAt: string;
+  deviceId: string;
+  poId: string;
+  vendorId: string;
+  customerWarning: string;
+  vendorWarning: string;
 }
 
 export const EMPTY_DRAFT: IProjectFormValues = {
   code: "",
   projectName: "",
   customerName: "",
-  owningRegion: "",
   customerServiceStartAt: "",
   customerServiceEndAt: "",
-  slaPolicy: "",
-  supportTeam: "",
-  isActive: false,
-  status: "Active",
+  vendorServiceStartAt: "",
+  vendorServiceEndAt: "",
+  deviceId: "",
+  poId: "",
+  vendorId: "",
+  customerWarning: "",
+  vendorWarning: "",
 };
 
 export interface IProjectCreationContext {
@@ -38,12 +41,13 @@ export const useProjectForm = (
   onSave: (draft: any, id?: number) => Promise<any>,
   parseDateFilter: (val?: string) => Date | null,
   formatDateDisplay: (date: any) => string,
-  dynamicSlaOptions: any[],
-  dynamicSupportTeamOptions: any[],
+  dynamicDeviceOptions: any[],
+  dynamicPoOptions: any[],
+  dynamicVendorOptions: any[],
   dynamicCategories: any[],
-  canActivateProject: boolean,
-  setDynamicSlaOptions: any,
-  setDynamicSupportTeamOptions: any,
+  setDynamicDeviceOptions: any,
+  setDynamicPoOptions: any,
+  setDynamicVendorOptions: any,
   catalog: any
 ) => {
   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
@@ -51,8 +55,7 @@ export const useProjectForm = (
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
-  const [creationContext, setCreationContext] =
-    React.useState<IProjectCreationContext>();
+  const [creationContext, setCreationContext] = React.useState<IProjectCreationContext>();
 
   const closeModal = () => {
     setIsModalOpen(false);
@@ -80,14 +83,19 @@ export const useProjectForm = (
   };
 
   const openEditModal = async (project: any) => {
-    let currentSlas = dynamicSlaOptions;
-    if (currentSlas.length === 0 && typeof catalog?.getSlaOptions === "function") {
-      try { currentSlas = await catalog.getSlaOptions(); setDynamicSlaOptions(currentSlas); } catch {}
+    let currentDevices = dynamicDeviceOptions;
+    if (currentDevices.length === 0 && typeof catalog?.getDeviceOptions === "function") {
+      try { currentDevices = await catalog.getDeviceOptions(); setDynamicDeviceOptions(currentDevices); } catch {}
     }
 
-    let currentTeams = dynamicSupportTeamOptions;
-    if (currentTeams.length === 0 && typeof catalog?.getSupportTeamOptions === "function") {
-      try { currentTeams = await catalog.getSupportTeamOptions(); setDynamicSupportTeamOptions(currentTeams); } catch {}
+    let currentPos = dynamicPoOptions;
+    if (currentPos.length === 0 && typeof catalog?.getPoOptions === "function") {
+      try { currentPos = await catalog.getPoOptions(); setDynamicPoOptions(currentPos); } catch {}
+    }
+
+    let currentVendors = dynamicVendorOptions;
+    if (currentVendors.length === 0 && typeof catalog?.getVendorOptions === "function") {
+      try { currentVendors = await catalog.getVendorOptions(); setDynamicVendorOptions(currentVendors); } catch {}
     }
 
     let matchedCustomerId = project.customerName || "";
@@ -96,29 +104,19 @@ export const useProjectForm = (
       if (foundCat) matchedCustomerId = String(foundCat.id);
     }
 
-    let matchedSlaVal = project.slaPolicy || "";
-    if (matchedSlaVal && currentSlas.length > 0) {
-      const foundSla = currentSlas.find((s: any) => s.value?.toLowerCase() === matchedSlaVal.toLowerCase() || s.label?.toLowerCase() === matchedSlaVal.toLowerCase());
-      if (foundSla) matchedSlaVal = foundSla.value;
-    }
-
-    let matchedTeamVal = project.supportTeam || "";
-    if (matchedTeamVal && currentTeams.length > 0) {
-      const foundTeam = currentTeams.find((t: any) => t.value?.toLowerCase() === matchedTeamVal.toLowerCase() || t.label?.toLowerCase() === matchedTeamVal.toLowerCase());
-      if (foundTeam) matchedTeamVal = foundTeam.value;
-    }
-
     setDraft({
-      code: project.code,
-      projectName: project.projectName || project.code,
+      code: project.code || "",
+      projectName: project.projectName || project.code || "",
       customerName: matchedCustomerId,
-      owningRegion: project.owningRegion,
       customerServiceStartAt: formatDateDisplay(project.customerServiceStartAt),
       customerServiceEndAt: formatDateDisplay(project.customerServiceEndAt),
-      slaPolicy: matchedSlaVal,
-      supportTeam: matchedTeamVal,
-      isActive: project.isActive,
-      status: project.status || (project.isActive ? "Active" : "Inactive"),
+      vendorServiceStartAt: formatDateDisplay(project.vendorServiceStartAt),
+      vendorServiceEndAt: formatDateDisplay(project.vendorServiceEndAt),
+      deviceId: project.deviceId ? String(project.deviceId) : "",
+      poId: project.poId ? String(project.poId) : "",
+      vendorId: project.vendorId ? String(project.vendorId) : "",
+      customerWarning: project.customerWarning || "",
+      vendorWarning: project.vendorWarning || "",
     });
     setEditingId(project.id);
     setFormError(undefined);
@@ -128,40 +126,23 @@ export const useProjectForm = (
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const isEditMode = !!editingId;
     
     if (!draft.code.trim()) { setFormError("Vui lòng nhập Mã dự án."); return; }
     if (!draft.projectName.trim()) { setFormError("Vui lòng nhập Tên dự án."); return; }
     if (!draft.customerName.trim()) { setFormError("Vui lòng chọn Khách hàng."); return; }
-    if (!draft.owningRegion) { setFormError("Vui lòng chọn Khu vực."); return; }
-    if (!draft.customerServiceStartAt) { setFormError("Vui lòng chọn Thời hạn Service (Bắt đầu)."); return; }
-    if (!draft.customerServiceEndAt) { setFormError("Vui lòng chọn Thời hạn Service (Kết thúc)."); return; }
-
-    if (draft.isActive) {
-      if (!draft.customerName.trim()) {
-        setFormError("Để kích hoạt Dự án, vui lòng chọn Khách hàng (đang ở trạng thái Hoạt động).");
-        return;
-      }
-      if (!draft.slaPolicy.trim()) {
-        setFormError("Để kích hoạt Dự án, vui lòng chọn Quy định SLA (đã ở trạng thái Ban hành).");
-        return;
-      }
-      if (!draft.supportTeam.trim()) {
-        setFormError("Để kích hoạt Dự án, vui lòng chọn Nhóm hỗ trợ (đang ở trạng thái Hoạt động).");
-        return;
-      }
-    }
     
-    const startObj = parseDateFilter(draft.customerServiceStartAt);
-    const endObj = parseDateFilter(draft.customerServiceEndAt);
-    const todayObj = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-
-    if (startObj && startObj < todayObj && !isEditMode) {
-      setFormError("Ngày bắt đầu thời hạn Service phải từ ngày hiện tại trở đi.");
+    const cStart = parseDateFilter(draft.customerServiceStartAt);
+    const cEnd = parseDateFilter(draft.customerServiceEndAt);
+    const vStart = parseDateFilter(draft.vendorServiceStartAt);
+    const vEnd = parseDateFilter(draft.vendorServiceEndAt);
+    
+    if (cStart && cEnd && cStart >= cEnd) {
+      setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
       return;
     }
-    if (startObj && endObj && startObj >= endObj) {
-      setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
+    
+    if (vStart && vEnd && vStart >= vEnd) {
+      setFormError("Thời hạn Sup: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
       return;
     }
     
@@ -169,13 +150,14 @@ export const useProjectForm = (
     try {
       await onSave({
         ...draft,
-        customerName: creationContext
-          ? String(creationContext.customerId)
-          : draft.customerName,
-        customerServiceStartAt: startObj || new Date(),
-        customerServiceEndAt: endObj || new Date(),
-        isActive: canActivateProject ? draft.isActive : false,
-        status: !(canActivateProject ? draft.isActive : false) ? "Inactive" : "Active",
+        customerName: creationContext ? String(creationContext.customerId) : draft.customerName,
+        customerServiceStartAt: cStart,
+        customerServiceEndAt: cEnd,
+        vendorServiceStartAt: vStart,
+        vendorServiceEndAt: vEnd,
+        deviceId: draft.deviceId ? Number(draft.deviceId) : undefined,
+        poId: draft.poId ? Number(draft.poId) : undefined,
+        vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
       }, editingId);
       closeModal();
     } catch (err: any) {

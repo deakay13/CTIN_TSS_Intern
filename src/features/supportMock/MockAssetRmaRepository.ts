@@ -32,7 +32,7 @@ const getDefaultStorage = (): IKeyValueStore => {
   if (typeof window === "undefined" || !window.localStorage) return memoryStorage;
   return { get: (key) => window.localStorage.getItem(key) || undefined, set: (key, value) => window.localStorage.setItem(key, value) };
 };
-const toStoredCase = (item: IAssetRmaCase): IStoredRmaCase => ({ ...item, openedAt: item.openedAt.toISOString() });
+const toStoredCase = (item: IAssetRmaCase): IStoredRmaCase => ({ ...item, openedAt: (item.openedAt instanceof Date ? item.openedAt : new Date(item.openedAt || Date.now())).toISOString() });
 const fromStoredCase = (item: IStoredRmaCase): IAssetRmaCase => ({ ...item, openedAt: new Date(item.openedAt) });
 const toStoredEvent = (item: IAssetRmaEvent): IStoredRmaEvent => ({ ...item, actor: { ...item.actor }, occurredAt: item.occurredAt.toISOString() });
 const fromStoredEvent = (item: IStoredRmaEvent): IAssetRmaEvent => ({ ...item, actor: { ...item.actor }, occurredAt: new Date(item.occurredAt) });
@@ -52,6 +52,10 @@ export default class MockAssetRmaRepository implements IAssetRmaRepository, IAss
   }
 
   public async getAll(): Promise<readonly IAssetRmaCase[]> { return this.readState().cases.map(fromStoredCase); }
+  public async getAllCases(): Promise<IAssetRmaCase[]> {
+    return Array.from(await this.getAll());
+  }
+
   public async getById(id: number): Promise<IAssetRmaCase | undefined> {
     const item = this.readState().cases.find((entry) => entry.id === id);
     return item ? fromStoredCase(item) : undefined;

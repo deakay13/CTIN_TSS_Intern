@@ -2,6 +2,7 @@ import * as React from "react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { ICurrentUser } from "@core/models";
+import { PowerAutomateEmailService } from "@core/services";
 import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
 import {
   TicketCreateAdapter,
@@ -9,6 +10,8 @@ import {
   TicketDetailAdapter,
   TicketCatalogAdapter,
   type ITicketUiRuntime,
+  type ITicketSlaConfigurationGateway,
+  type ITicketProjectSlaCoverage,
 } from "@features/tickets/adapters/TicketUiAdapters";
 import { TicketRoutingAdapter } from "@features/tickets/adapters/TicketRoutingAdapter";
 import { SharePointTicketAssignmentEligibilityGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketAssignmentEligibilityGateway";
@@ -16,7 +19,6 @@ import {
   SharePointTicketAccessGateway,
   SharePointTicketMasterDataGateway,
   SharePointTicketNotificationGateway,
-  SharePointTicketSlaGateway,
   SharePointTicketAttachmentGateway,
   SharePointTicketActivityAttachmentGateway,
 } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketDependencyAdapters";
@@ -37,7 +39,11 @@ import type { ITicketActor, ITicketReadModel, ITicketSlaSnapshot } from "@featur
 import type { ITicketRuntimeAccess } from "@features/tickets/contracts/TicketAuthorization";
 import type { ITicketClosureFormGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import { FrmTicketClosureFormGateway } from "@features/dynamicForms/adapters/FrmTicketClosureFormGateway";
-import { MockOperationsDashboardDataSource, MockTicketDataSource, MockTicketIntakeDataSource } from "@features/supportMock";
+import { FrmTicketEmailTemplateRenderer } from "@features/dynamicForms/adapters/FrmTicketEmailTemplateRenderer";
+import {
+  MockOperationsDashboardDataSource,
+  MockTicketDataSource,
+} from "@features/supportMock";
 import { useMockOperationsRuntime } from "@features/supportMock/viewmodels/useMockOperationsRuntime";
 
 import { useSharePointAdmRuntime } from "./modules/useSharePointAdmRuntime";
@@ -125,13 +131,6 @@ export const useSharePointTssRuntime = (
     return () => { disposed = true; };
   }, [currentUser.email, ticketAccessGateway]);
 
-  // Keep the configuration/preview gateway separate from the TKT lifecycle
-  // gateway.  Ticket commands must go through the SLA facade so policy
-  // resolution and snapshot persistence stay in the SLA feature.
-  const ticketSlaConfigurationGateway = React.useMemo(
-    () => new SharePointTicketSlaGateway(context),
-    [context],
-  );
   const ticketSlaGateway = React.useMemo<ITicketSlaGateway & {
     validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
     get(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
@@ -170,6 +169,66 @@ export const useSharePointTssRuntime = (
     };
   }, [sla.slaTicketGateway]);
 
+  const ticketSlaConfigurationGateway = React.useMemo<ITicketSlaConfigurationGateway | undefined>(() => {
+    const gateway = sla.slaTicketGateway;
+    if (!gateway) return undefined;
+
+    return {
+      preview: async ({ projectId, severityId, occurredAt }) => {
+        const validated = await gateway.validateConfiguration({
+          id: 0,
+          ticketCode: "PREVIEW",
+          projectId,
+          severityId,
+          createdAt: occurredAt || new Date(),
+        });
+        return {
+          policyCode: validated.policyCode || "",
+          policyRevisionLabel: validated.policyRevisionLabel || "",
+          policyVersion: validated.policyVersion,
+          responseDueAt: validated.responseDueAt,
+          onsiteDueAt: validated.onsiteDueAt,
+          workaroundDueAt: validated.workaroundDueAt,
+          resolutionDueAt: validated.resolutionDueAt,
+        };
+      },
+      getProjectCoverage: async ({ projectId, occurredAt }) => {
+        const severities = await catalogGateway.getSeverities();
+        const validSeverities: { id: number; code: string; level: string }[] = [];
+        const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
+        await Promise.all(severities.map(async (sev) => {
+          try {
+            await gateway.validateConfiguration({
+              id: 0,
+              ticketCode: "VALIDATE",
+              projectId,
+              severityId: sev.id,
+              createdAt: occurredAt || new Date(),
+            });
+            validSeverities.push({ id: sev.id, code: sev.code, level: sev.level });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const code = /Multiple Published SLA Definitions|Multiple SLA mappings|Multiple effective SLA mappings/i.test(msg)
+              ? "PriorityConflict"
+              : /not Published|NotPublished/i.test(msg)
+                ? "NotPublished"
+                : /Severity mismatch|SeverityId does not match/i.test(msg)
+                  ? "SeverityMismatch"
+                  : /not effective|NotEffective/i.test(msg)
+                    ? "NotEffective"
+                    : "NoMapping";
+            issues.push({ severityId: sev.id, code, message: msg });
+          }
+        }));
+        return {
+          projectId,
+          severities: validSeverities.sort((a, b) => a.id - b.id),
+          issues,
+        };
+      },
+    };
+  }, [sla.slaTicketGateway, catalogGateway]);
+
   const closureFormGateway = React.useMemo<ITicketClosureFormGateway | undefined>(() => {
     if (frm.status !== "ready" || !frm.services) return undefined;
     return new FrmTicketClosureFormGateway(
@@ -180,7 +239,13 @@ export const useSharePointTssRuntime = (
 
   const canonicalTicketCommands = React.useMemo(() => {
     const masterData = new SharePointTicketMasterDataGateway(context);
-    const notification = new SharePointTicketNotificationGateway(context);
+    const notification = new SharePointTicketNotificationGateway(
+      context,
+      frm.status === "ready" && frm.services
+        ? new FrmTicketEmailTemplateRenderer(frm.services.runtimeEmailService)
+        : undefined,
+      new PowerAutomateEmailService(context),
+    );
     return new TicketCommandService(
       sharePointTicketStore,
       ticketAccessGateway,
@@ -195,7 +260,7 @@ export const useSharePointTssRuntime = (
       activityAttachmentGateway,
       new SharePointTicketAssignmentEligibilityGateway(context),
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway]);
+  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),
@@ -307,16 +372,6 @@ export const useSharePointTssRuntime = (
     [ticketRoutingGateway],
   );
 
-  const ticketIntakeDataSource = React.useMemo(
-    () =>
-      new MockTicketIntakeDataSource(
-        nonTktMockTicketDataSource,
-        mdm.supportCatalog,
-        { numberPrefix: options.ticketNumberPrefix },
-      ),
-    [nonTktMockTicketDataSource, mdm.supportCatalog, options.ticketNumberPrefix],
-  );
-
   const operationsDashboardDataSource = React.useMemo(
     () => new MockOperationsDashboardDataSource(nonTktMockTicketDataSource),
     [nonTktMockTicketDataSource],
@@ -327,33 +382,25 @@ export const useSharePointTssRuntime = (
     adm.access,
   );
 
-  return {
-    adm,
-    frm,
-    mdm,
-    platform: {
-      operationsDashboardDataSource,
-      operationsRuntime,
-      ticketCommands: canonicalTicketCommands as any,
-      canonicalTicketCommands,
-      ticketDataSource: sharePointTicketStore as any,
-      ticketIntakeDataSource,
+  const platform = {
+    ticketAccessLoading,
+    ticketAccessError,
+    operationsDashboardDataSource,
+    operationsRuntime,
+    canonicalTicketCommands,
 
-      // Canonical services & UI Adapters
-      queryService,
-      catalogGateway,
-      activityQuery,
-      capabilitiesGateway,
-      ticketUiRuntime,
-      ticketCreateAdapter,
-      ticketQueueAdapter,
-      ticketDetailAdapter,
-      ticketCatalogAdapter,
-      ticketRoutingAdapter,
-      ticketAccess: ticketRuntimeAccess,
-      ticketAccessLoading,
-      ticketAccessError,
-    },
-    sla,
+    // Canonical services & UI Adapters
+    queryService,
+    catalogGateway,
+    activityQuery,
+    capabilitiesGateway,
+    ticketUiRuntime,
+    ticketCreateAdapter,
+    ticketQueueAdapter,
+    ticketDetailAdapter,
+    ticketCatalogAdapter,
+    ticketRoutingAdapter,
   };
+
+  return { adm, frm, mdm, platform, sla };
 };

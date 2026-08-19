@@ -139,10 +139,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
 
   const severityConfigurationWarning = React.useMemo(() => {
-    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length === 0) return undefined;
-    const issue = catalog.severityConfigurationIssues[0];
+    const selectedSeverityId = vm.values.severityId;
+    if (
+      !activeProjectId ||
+      selectedSeverityId === undefined ||
+      catalog.isLoadingSeverities ||
+      catalog.severities.length === 0
+    ) return undefined;
+    const issue = catalog.severityConfigurationIssues.find(
+      (candidate) => candidate.severityId === selectedSeverityId,
+    );
     return issue ? `Một số mức độ nghiêm trọng chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
-  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
+  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues, vm.values.severityId]);
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
@@ -262,7 +270,7 @@ function formatSeverityConfigurationIssue(code: string): string {
     case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
     case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
     case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
-    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+    case "PriorityConflict": return "Có nhiều cấu hình SLA cùng có hiệu lực cho dự án và mức độ nghiêm trọng này.";
     case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
     case "NoMapping":
     default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";

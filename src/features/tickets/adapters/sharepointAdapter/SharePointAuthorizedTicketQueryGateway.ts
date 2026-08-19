@@ -21,6 +21,7 @@ import {
 import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
+import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
 import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 import { buildTicketBusinessFilter, quoteODataLiteral } from "./TicketReadQueryFilterBuilder";
 
@@ -44,6 +45,7 @@ export class SharePointAuthorizedTicketQueryGateway
 extends ListRepository
 implements IAuthorizedTicketQueryGateway {
   private readonly participants: SharePointTicketParticipantRepository;
+  private readonly teamVisibility: SharePointTicketTeamVisibilityGateway;
   private readonly inFlight = new Map<string, Promise<ITicketQueryPage>>();
   private readonly countCache = new Map<string, { expiresAt: number; value: ITicketQueueCountResult }>();
 
@@ -53,6 +55,7 @@ implements IAuthorizedTicketQueryGateway {
   ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
+    this.teamVisibility = new SharePointTicketTeamVisibilityGateway(context);
   }
 
   public async getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined> {
@@ -452,7 +455,7 @@ implements IAuthorizedTicketQueryGateway {
   private async authorizationFilter(scope: EffectiveDataScopeExpression, actorEmail: string): Promise<string | undefined> {
     if (scope.all || scope.isSystemAdmin) return `${TICKET_FIELDS.id} gt 0`;
     if (hasAllTicketRegionScope(scope)) return `${TICKET_FIELDS.customerLookupId} gt 0`;
-    const [customerIds, regionCustomerIds, projectIds, teamIds, participantTicketIds] = await Promise.all([
+    const [customerIds, regionCustomerIds, projectIds, teamIds, participantTicketIds, memberTeamIds] = await Promise.all([
       this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "CustomerCode", scope.keyedScopes.Customer || []),
       this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "Region", scope.keyedScopes.Region || []),
       this.resolveIds(ENV_TSS_PROJECTS_LIST_TITLE, "ProjectCode", scope.keyedScopes.Project || []),
@@ -460,11 +463,15 @@ implements IAuthorizedTicketQueryGateway {
       scope.dynamicScopes.includes("Participating")
         ? this.participants.listTicketIdsForActiveParticipant(actorEmail)
         : Promise.resolve([] as readonly number[]),
+      scope.dynamicScopes.includes("Participating")
+        ? this.teamVisibility.listActiveTeamIdsForUser(actorEmail)
+        : Promise.resolve([] as readonly number[]),
     ]);
     const clauses = [
       this.idClause(TICKET_FIELDS.customerLookupId, customerIds.concat(regionCustomerIds)),
       this.idClause(TICKET_FIELDS.projectLookupId, projectIds),
       this.idClause(TICKET_FIELDS.assignedTeamLookupId, teamIds),
+      this.idClause(TICKET_FIELDS.assignedTeamLookupId, memberTeamIds),
       this.idClause(TICKET_FIELDS.id, participantTicketIds),
       scope.dynamicScopes.includes("Own") ? `${"Author"}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
       scope.dynamicScopes.includes("Assigned") ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,

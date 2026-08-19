@@ -14,8 +14,10 @@ import {
   useMdmAccess,
   type MdmPermissionActionCode,
 } from "@features/supportCatalog";
+import { AssetRmaRepository, type IAssetRmaRepository } from "@features/assets";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
+import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
 
 import { ENV_TSS_DATA_SOURCE } from "@config/EnvConfig";
 
@@ -70,6 +72,13 @@ export const useMdmPageModule = (
     return runtime.mdm.supportCatalog;
   }, [context, runtime.mdm.supportCatalog]);
 
+  const rmaRepository = React.useMemo<IAssetRmaRepository | undefined>(() => {
+    if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
+      return new AssetRmaRepository(context);
+    }
+    return undefined; // Or mock if available
+  }, [context]);
+
   return React.useMemo(
     () => ({
       key: "mdm",
@@ -95,13 +104,7 @@ export const useMdmPageModule = (
               <AssetsPage
                 catalog={catalog}
                 access={runtime.adm.access}
-                rmaCases={runtime.platform.operationsRuntime.rmaCases}
-                rmaEventsByCaseId={
-                  runtime.platform.operationsRuntime.rmaEventsByCaseId
-                }
-                onTransitionRma={
-                  runtime.platform.operationsRuntime.transitionRma
-                }
+                rmaRepository={rmaRepository}
               />
             </MdmPageShell>
           </MdmRouteGate>
@@ -117,11 +120,29 @@ export const useMdmPageModule = (
             </MdmPageShell>
           </MdmRouteGate>
         ),
+        projectDataImport: (
+          <MdmRouteGate
+            action={MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE}
+            resourceCode="MDM_DATA_IMPORT"
+            message="Bạn không có quyền thực hiện import dữ liệu."
+          >
+            <MdmPageShell>
+              {context ? (
+                <ProjectDataImportPage spHttpClient={context.spHttpClient} siteUrl={context.pageContext.web.absoluteUrl} />
+              ) : (
+                <PageState kind="error" message="Không tìm thấy context SharePoint để thực thi import." />
+              )}
+            </MdmPageShell>
+          </MdmRouteGate>
+        ),
       },
     }),
     [
       catalog,
+      rmaRepository,
       runtime.platform.operationsRuntime,
+      context,
+      runtime.adm.access,
     ],
   );
 };

@@ -20,6 +20,7 @@ export const getAvailableRmaTransitions = (status: AssetRmaStatus): readonly Ass
 
 export interface IAssetRmaRepository {
   getById(id: number): Promise<IAssetRmaCase | undefined>;
+  getAllCases(): Promise<IAssetRmaCase[]>;
   create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase>;
   update(id: number, changes: Partial<IAssetRmaCase>): Promise<IAssetRmaCase>;
 }
@@ -78,7 +79,7 @@ export default class RmaWorkflowService {
   public async transition(command: ITransitionRmaCaseCommand): Promise<IAssetRmaCase> {
     const current = await this.rmaCases.getById(command.rmaCaseId);
     if (!current) throw new Error(`RMA case #${command.rmaCaseId} was not found.`);
-    const ticket = await this.getAuthorizedTicket(current.ticketId, command.actor);
+    const ticket = current.ticketId ? await this.getAuthorizedTicket(Number(current.ticketId), command.actor) : null;
     this.ensureTransition(current.status, command.status);
     this.ensureReplacementSerial(command);
 
@@ -89,7 +90,9 @@ export default class RmaWorkflowService {
     const updated = await this.rmaCases.update(current.id, changes);
     const occurredAt = command.occurredAt || new Date();
     await this.appendTimelineEvent(updated, command.actor, current.status, command.status, changes, occurredAt);
-    await this.appendEvent(ticket, command.actor, updated, changes, occurredAt);
+    if (ticket) {
+      await this.appendEvent(ticket, command.actor, updated, changes, occurredAt);
+    }
     return updated;
   }
 
@@ -143,7 +146,7 @@ export default class RmaWorkflowService {
   ): Promise<void> {
     await this.timeline.append({
       rmaCaseId: rmaCase.id,
-      ticketId: rmaCase.ticketId,
+      ticketId: rmaCase.ticketId ? Number(rmaCase.ticketId) : 0,
       fromStatus,
       toStatus,
       actor: { email: actor.email, displayName: actor.displayName },

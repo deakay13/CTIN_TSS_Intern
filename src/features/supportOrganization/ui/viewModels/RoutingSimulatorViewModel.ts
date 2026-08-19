@@ -11,7 +11,7 @@ export const MANUAL_ROUTING_PRESET_KEY = 'preset-manual';
 
 export type RoutingSimulationMode = 'singleScope' | 'fullContext';
 export type RoutingSimulationPresetKind = 'defaultFallback' | 'noMatch' | 'scope' | 'manual';
-export type ManualRoutingScopeType = Exclude<ScopeType, 'Default'>;
+export type ManualRoutingScopeType = Exclude<ScopeType, 'Default' | 'Technology'>;
 
 export interface IRoutingSimulationPresetSummary {
   teamId: string;
@@ -33,7 +33,6 @@ export interface IRoutingSimulationPreset {
 const CONTEXT_KEY_BY_SCOPE_TYPE: Record<ManualRoutingScopeType, keyof ITicketRoutingContext> = {
   Project: 'projectKey',
   Customer: 'customerKey',
-  Technology: 'technologyKey',
   Region: 'region',
   SLA: 'slaKey',
   Severity: 'severity',
@@ -270,7 +269,7 @@ export class RoutingSimulatorViewModel {
 
   private createScopePreset(scope: ITeamScope): IRoutingSimulationPreset | null {
     const scopeValueKey = scope.scopeValueKey?.trim();
-    if (scope.scopeType === 'Default' || !scopeValueKey) {
+    if (scope.scopeType === 'Default' || scope.scopeType === 'Technology' || !scopeValueKey) {
       return null;
     }
     const scopeType: ManualRoutingScopeType = scope.scopeType;

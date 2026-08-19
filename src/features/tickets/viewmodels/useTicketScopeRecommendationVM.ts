@@ -13,7 +13,6 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 const SCOPE_LABELS: Record<TicketRoutingScopeType, string> = {
   Project: "Dự án",
   Customer: "Khách hàng",
-  Technology: "Công nghệ",
   Region: "Khu vực",
   SLA: "Cam kết SLA",
   Severity: "Mức độ nghiêm trọng",
@@ -23,7 +22,6 @@ function toRoutingContext(type: TicketRoutingScopeType, value: string): ITicketR
   switch (type) {
     case "Project": return { projectKey: value };
     case "Customer": return { customerKey: value };
-    case "Technology": return { technologyKey: value };
     case "Region": return { region: value };
     case "SLA": return { slaKey: value };
     case "Severity": return { severity: value };
@@ -33,13 +31,11 @@ function toRoutingContext(type: TicketRoutingScopeType, value: string): ITicketR
 export interface IUseTicketScopeRecommendationVMOptions {
   routingAdapter?: TicketRoutingAdapter;
   catalogAdapter?: TicketCatalogAdapter;
-  initialTechnologyKey?: string;
 }
 
 export const useTicketScopeRecommendationVM = ({
   routingAdapter,
   catalogAdapter,
-  initialTechnologyKey,
 }: IUseTicketScopeRecommendationVMOptions) => {
   const [scopes, setScopes] = React.useState<readonly ITicketRoutingScopeOption[]>([]);
   const [scopeType, setScopeType] = React.useState<TicketRoutingScopeType | "">("");
@@ -61,16 +57,11 @@ export const useTicketScopeRecommendationVM = ({
     void routingAdapter.listActiveRoutingScopes().then((loaded) => {
       if (disposed) return;
       setScopes(loaded);
-      const initial = loaded.find((item) => item.type === "Technology" && item.value === initialTechnologyKey) || loaded[0];
-      if (initial) {
-        setScopeType(initial.type);
-        setScopeValue(initial.value);
-      }
     }).catch((reason: unknown) => {
       if (!disposed) setError(toTicketUserMessage(reason, "Không thể tải phạm vi phân bổ đang hoạt động."));
     }).finally(() => { if (!disposed) setIsLoading(false); });
     return () => { disposed = true; };
-  }, [initialTechnologyKey, reloadToken, routingAdapter]);
+  }, [reloadToken, routingAdapter]);
 
   React.useEffect(() => {
     let disposed = false;

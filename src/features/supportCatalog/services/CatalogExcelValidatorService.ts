@@ -26,6 +26,9 @@ export default class CatalogExcelValidatorService {
     customerKeys: Set<string> = new Set(),
     slaKeys: Set<string> = new Set(),
     teamKeys: Set<string> = new Set(),
+    deviceKeys: Set<string> = new Set(),
+    poKeys: Set<string> = new Set(),
+    vendorKeys: Set<string> = new Set(),
     dynamicOptions?: Record<string, readonly string[]>
   ): Promise<ICatalogImportValidationSummary> {
     const template = CatalogExcelTemplateService.getTemplate(entityType);
@@ -42,7 +45,7 @@ export default class CatalogExcelValidatorService {
         const rawRows: string[][] = [];
         worksheet.eachRow({ includeEmpty: false }, (row: ExcelJS.Row) => {
           const rowValues: string[] = [];
-          row.eachCell({ includeEmpty: true }, (cell: ExcelJS.Cell) => {
+          row.eachCell({ includeEmpty: true }, (cell: ExcelJS.Cell, colNumber: number) => {
             let val = "";
             if (cell.value instanceof Date && !isNaN(cell.value.getTime())) {
               const y = cell.value.getFullYear();
@@ -58,10 +61,17 @@ export default class CatalogExcelValidatorService {
                 val = `${y}-${m}-${d}`;
               }
             } else {
-              val = cell.text ? String(cell.text).trim() : (cell.value !== undefined && cell.value !== null ? String(cell.value).trim() : "");
+              if (cell.value && typeof cell.value === "object") {
+                val = JSON.stringify(cell.value);
+              } else {
+                val = cell.text ? String(cell.text).trim() : (cell.value !== undefined && cell.value !== null ? String(cell.value).trim() : "");
+              }
             }
-            rowValues.push(val);
+            rowValues[colNumber - 1] = val;
           });
+          for (let i = 0; i < rowValues.length; i++) {
+            if (rowValues[i] === undefined) rowValues[i] = "";
+          }
           rawRows.push(rowValues);
         });
 
@@ -77,17 +87,24 @@ export default class CatalogExcelValidatorService {
     // Map column header name to key with flexible alias matching
     const HEADER_ALIASES: Record<string, string[]> = {
       vendorName: ["hãng", "hãng sản xuất", "hãng sx", "nhà sản xuất", "vendor", "manufacturer"],
-      projectCode: ["dự án / hợp đồng", "dự án", "mã dự án", "hợp đồng", "project code", "project"],
       assetCode: ["mã thiết bị", "mã tb", "device code", "asset code"],
       assetName: ["tên thiết bị", "tên tb", "device name", "asset name"],
       assetType: ["loại", "loại thiết bị", "device type", "asset type"],
-      techGroup: ["nhóm công nghệ", "nhóm cn", "tech group"],
+      deviceName: ["tên thiết bị", "device name"],
+      devicePartNumber: ["part number", "mã part", "pn", "part", "parnumber"],
+      deviceSerialNumber: ["serial number", "số serial", "serial", "sn", "s/n"],
       serialNumber: ["serial number", "số serial", "serial", "sn"],
       partNumber: ["part number", "mã part", "pn", "part"],
       installationLocation: ["vị trí thiết bị", "vị trí lắp đặt", "vị trí", "location"],
       warrantyStartAt: ["thời hạn support bắt đầu", "ngày bắt đầu support", "hạn hỗ trợ bắt đầu", "warranty start"],
       warrantyEndAt: ["thời hạn support kết thúc", "ngày kết thúc support", "hạn hỗ trợ kết thúc", "warranty end"],
       status: ["trạng thái", "status"],
+      poCode: ["po", "mã po", "đơn hàng"],
+      vendorID: ["nhà cung cấp", "mã nhà cung cấp", "vendor", "hãng"],
+      serviceStartDate: ["dịch vụ bắt đầu", "service start date", "bắt đầu service", "ngày bắt đầu dịch vụ", "thời hạn service bắt đầu", "bắt đầu dự án"],
+      serviceEndDate: ["dịch vụ kết thúc", "service end date", "kết thúc service", "ngày kết thúc dịch vụ", "thời hạn service kết thúc", "kết thúc dự án"],
+      vendorServiceStartAt: ["bảo hành bắt đầu", "vendor service start", "bắt đầu cung cấp", "ngày bắt đầu cung cấp", "vendor start"],
+      vendorServiceEndAt: ["bảo hành kết thúc", "vendor service end", "kết thúc cung cấp", "ngày kết thúc cung cấp", "vendor end"],
     };
 
     const columnMap: Record<number, ICatalogExcelColumn> = {};
@@ -127,7 +144,7 @@ export default class CatalogExcelValidatorService {
       });
 
       // Standardize Date keys to YYYY-MM-DD for clean preview & import
-      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt"];
+      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt", "vendorServiceStartAt", "vendorServiceEndAt"];
       template.columns.forEach((col) => {
         if (dateKeys.includes(col.key) && data[col.key]) {
           const str = data[col.key].trim();
@@ -194,7 +211,7 @@ export default class CatalogExcelValidatorService {
           let found = referencedKeys.has(target);
           if (!found) {
             for (const k of Array.from(referencedKeys)) {
-              if (k.includes(target) || target.includes(k)) {
+              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
                 found = true;
                 break;
               }
@@ -204,54 +221,48 @@ export default class CatalogExcelValidatorService {
             errors.push(`Cột 'Khách hàng': Khách hàng "${data.customerCode}" không tồn tại trên hệ thống hoặc đang ở trạng thái Ngưng áp dụng (IsActive=false).`);
           }
         }
-        if (data.slaPolicy && slaKeys && slaKeys.size > 0) {
-          const target = data.slaPolicy.trim().toLowerCase();
-          let found = slaKeys.has(target);
-          if (!found) {
-            for (const k of Array.from(slaKeys)) {
-              if (k.includes(target) || target.includes(k)) {
-                found = true;
-                break;
-              }
-            }
-          }
-          if (!found) {
-            errors.push(`Cột 'SLA áp dụng': Quy định SLA "${data.slaPolicy}" không tồn tại trên hệ thống hoặc chưa ở trạng thái Phát hành (Status=published).`);
+        
+        if (data.deviceSerialNumber && deviceKeys) {
+          const target = data.deviceSerialNumber.trim().toLowerCase();
+          if (!deviceKeys.has(target)) {
+             errors.push(`Cột 'Serial Number': Thiết bị có S/N "${data.deviceSerialNumber}" không tồn tại trong hệ thống. Vui lòng nhập thông tin thiết bị này bên trang Quản lý Thiết bị trước.`);
           }
         }
-        if (data.supportTeam && teamKeys && teamKeys.size > 0) {
-          const target = data.supportTeam.trim().toLowerCase();
-          let found = teamKeys.has(target);
-          if (!found) {
-            for (const k of Array.from(teamKeys)) {
-              if (k.includes(target) || target.includes(k)) {
+        
+        if (data.poCode && poKeys) {
+          const target = data.poCode.trim().toLowerCase();
+          if (!poKeys.has(target)) {
+            let found = false;
+            for (const k of Array.from(poKeys)) {
+              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
                 found = true;
                 break;
               }
             }
+            if (!found) {
+              errors.push(`Cột 'PO': Đơn hàng PO "${data.poCode}" không tồn tại trên hệ thống.`);
+            }
           }
-          if (!found) {
-            errors.push(`Cột 'Nhóm hỗ trợ': Nhóm hỗ trợ "${data.supportTeam}" không tồn tại trên hệ thống hoặc đang ở trạng thái Ngưng hoạt động (IsActive=false).`);
+        }
+
+        if (data.vendorID && vendorKeys) {
+          const target = data.vendorID.trim().toLowerCase();
+          if (!vendorKeys.has(target)) {
+            let found = false;
+            for (const k of Array.from(vendorKeys)) {
+              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
+                found = true;
+                break;
+              }
+            }
+            if (!found) {
+              errors.push(`Cột 'Nhà cung cấp': Nhà cung cấp "${data.vendorID}" không tồn tại trên hệ thống.`);
+            }
           }
         }
       } else if (entityType === "assets") {
         if (data.serialNumber && !/^[A-Z0-9_\-\/\.\:\#\s]{2,100}$/i.test(data.serialNumber.trim())) {
           errors.push(`Cột 'Serial Number': Số Serial "${data.serialNumber}" không hợp lệ (chỉ được chứa từ 2 đến 100 ký tự).`);
-        }
-        if (data.projectCode && referencedKeys && referencedKeys.size > 0) {
-          const target = data.projectCode.trim().toLowerCase();
-          let found = referencedKeys.has(target);
-          if (!found) {
-            for (const k of Array.from(referencedKeys)) {
-              if (k.includes(target) || target.includes(k)) {
-                found = true;
-                break;
-              }
-            }
-          }
-          if (!found) {
-            errors.push(`Cột 'Dự án / Hợp đồng': Mã/Tên Dự án "${data.projectCode}" không tồn tại dữ liệu trên hệ thống.`);
-          }
         }
       }
 
@@ -264,7 +275,9 @@ export default class CatalogExcelValidatorService {
       if (mainKey) {
         const lowerKey = mainKey.toLowerCase();
         if (fileSeenKeys.has(lowerKey)) {
-          errors.push(`Mã/S/N '${mainKey}' bị trùng lặp trong chính file import này.`);
+          if (entityType !== "projects") {
+            errors.push(`Mã/S/N '${mainKey}' bị trùng lặp trong chính file import này.`);
+          }
         } else {
           fileSeenKeys.add(lowerKey);
         }

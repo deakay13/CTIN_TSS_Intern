@@ -35,8 +35,6 @@ export interface IAssetFormModalProps {
   isMobile: boolean;
   isTablet: boolean;
   projectFormOptions: any[];
-  typeFormOptions: any[];
-  techGroupFormOptions: any[];
   vendorFormOptions: any[];
   statusFormOptions: any[];
   creationContext?: IAssetCreationContext;
@@ -44,7 +42,7 @@ export interface IAssetFormModalProps {
 
 export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, projectFormOptions, typeFormOptions, techGroupFormOptions, vendorFormOptions, statusFormOptions, creationContext
+  isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext
 }) => {
   return (
     <Modal
@@ -87,20 +85,12 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         >
           <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
           <CustomTextField label="Tên Thiết bị" required value={draft.assetName} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
-          {creationContext ? (
-            <MdmLockedRelationField
-              label="Dự án"
-              value={`${creationContext.projectCode}${creationContext.projectName ? ` - ${creationContext.projectName}` : ""}`}
-            />
-          ) : (
-            <DropdownField2 label="Dự án" className="required-dropdown" searchable placeholder="Chọn Dự án..." value={String(draft.supportProjectId)} options={projectFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, supportProjectId: val ? Number(val) : "" }))} />
-          )}
-          <DropdownField2 label="Loại" className="required-dropdown" searchable placeholder="Chọn Loại thiết bị..." value={draft.assetType} options={typeFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, assetType: val }))} />
-          <DropdownField2 label="Nhóm công nghệ" searchable placeholder="Chọn Nhóm công nghệ..." value={draft.techGroup} options={techGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, techGroup: val }))} />
+
+
+
           <DropdownField2 label="Hãng" className="required-dropdown" searchable placeholder="Chọn Hãng sản xuất..." value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />
           <CustomTextField label="Part Number" required value={draft.partNumber} placeholder="VD: C9300-48U-A" onChange={(val) => setDraft((curr) => ({ ...curr, partNumber: val }))} />
           <CustomTextField label="Serial Number" required value={draft.serialNumber} placeholder="VD: FOC2438L0AA" onChange={(val) => setDraft((curr) => ({ ...curr, serialNumber: val }))} />
-          <CustomTextField label="Vị trí thiết bị" value={draft.installationLocation} placeholder="VD: Đột đài Hà Nội - RACK 02" onChange={(val) => setDraft((curr) => ({ ...curr, installationLocation: val }))} />
           <DateField label="Ngày bắt đầu bảo hành" value={draft.warrantyStartAt} minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))} />
           <DateField label="Ngày hết hạn bảo hành" value={draft.warrantyEndAt} minDate={parseDateFilter(draft.warrantyStartAt) ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))} />
           <DropdownField2 label="Trạng thái" className="required-dropdown" placeholder="Chọn Trạng thái..." value={draft.status} options={statusFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, status: val as AssetStatus }))} />

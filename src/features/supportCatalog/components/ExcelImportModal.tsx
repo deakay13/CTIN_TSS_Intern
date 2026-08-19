@@ -19,6 +19,9 @@ export interface IExcelImportModalProps {
   customerKeys?: Set<string>;
   slaKeys?: Set<string>;
   teamKeys?: Set<string>;
+  deviceKeys?: Set<string>;
+  poKeys?: Set<string>;
+  vendorKeys?: Set<string>;
   onImportConfirm: (validRows: readonly Record<string, string>[]) => Promise<void> | void;
   dynamicOptions?: Record<string, readonly string[]>;
 }
@@ -32,6 +35,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
   customerKeys = new Set(),
   slaKeys = new Set(),
   teamKeys = new Set(),
+  deviceKeys = new Set(),
+  poKeys = new Set(),
+  vendorKeys = new Set(),
   onImportConfirm,
   dynamicOptions,
 }) => {
@@ -85,6 +91,9 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         customerKeys,
         slaKeys,
         teamKeys,
+        deviceKeys,
+        poKeys,
+        vendorKeys,
         dynamicOptions
       );
       setValidationSummary(summary);
@@ -199,7 +208,6 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         let colWidth = "170px";
         if (c.key.includes("Name") || c.key.includes("name")) colWidth = "230px";
         else if (c.key.includes("Date") || c.key.includes("At") || c.key.includes("service") || c.key.includes("warranty")) colWidth = "220px";
-        else if (c.key === "installationLocation") colWidth = "230px";
         else if (c.key === "code" || c.key === "assetCode") colWidth = "150px";
 
         return {

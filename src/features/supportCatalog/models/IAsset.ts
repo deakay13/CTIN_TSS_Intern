@@ -5,9 +5,7 @@ export interface IAsset {
   id: number;
   assetCode: string;
   assetName: string;
-  assetType: string;
-  techGroup?: string;
-  supportProjectId: number;
+  supportProjectId?: number;
   projectName?: string;
   projectCode?: string;
   customerName?: string;
@@ -15,6 +13,8 @@ export interface IAsset {
   vendorName: string;
   vendorId?: number;
   partNumber: string;
+  assetType?: string;
+  techGroup?: string;
   installationLocation?: string;
   warrantyStartAt?: Date; // SupportStartAt
   warrantyEndAt?: Date;   // SupportEndAt

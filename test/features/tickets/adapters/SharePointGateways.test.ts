@@ -176,6 +176,40 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         serialNumber: "SN-RTR-12345",
       });
     });
+
+    it("throws when multiple active projects point to the same device by serial number", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const today = new Date().toISOString().slice(0, 10);
+
+      jest.spyOn(catalog, "getAllItems")
+        .mockResolvedValueOnce([
+          {
+            Id: 901,
+            DeviceCode: "DEV-RTR-01",
+            SerialNumberNormalized: "SN-RTR-12345",
+            Status: "Đang hoạt động",
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            Id: 101,
+            ProjectCode: "DA-2026-001",
+            DeviceId: { Id: 901 },
+            ServiceStartDate: "2020-01-01",
+            ServiceEndDate: today,
+          },
+          {
+            Id: 102,
+            ProjectCode: "DA-2026-002",
+            DeviceId: { Id: 901 },
+            ServiceStartDate: today,
+            ServiceEndDate: "2099-12-31",
+          },
+        ]);
+
+      await expect(catalog.resolveDeviceBySerial("SN-RTR-12345"))
+        .rejects.toThrow("Multiple active projects point to device with serial number 'SN-RTR-12345'.");
+    });
   });
 
   describe("SharePointTicketActivityQuery", () => {

@@ -7,6 +7,7 @@ import {
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_CUSTOMERS_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
+  ENV_TSS_EMPLOYEES_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
@@ -15,7 +16,7 @@ export default class CatalogLookupRepository extends ListRepository {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async getVendorOptions(): Promise<{ value: string; label: string; id: number; vendorName?: string; vendorCode?: string }[]> {
+  public async getVendorOptions(): Promise<{ value: string; label: string; id: number; vendorName?: string; vendorCode?: string; vendorID?: string }[]> {
     try {
       let items: any[] = [];
       try {
@@ -27,14 +28,15 @@ export default class CatalogLookupRepository extends ListRepository {
         return items
           .filter((item) => item.IsActive !== false && item.IsActive !== "Inactive" && item.IsActive !== "Ngưng áp dụng")
           .map((item) => {
-            const vName = item.VendorName || item.VendorID || item.VendorCode || String(item.Id);
-            const vCode = item.VendorID || item.VendorCode || item.VendorName;
+            const vName = item.VendorName || item.Title || item.VendorID || item.VendorCode || String(item.Id);
+            const vCode = item.VendorID || item.VendorCode || item.VendorName || item.Title;
             return {
-              value: vName,
+              value: String(item.Id),
               label: vCode && vCode !== vName ? `${vName} (${vCode})` : vName,
               id: item.Id,
-              vendorName: item.VendorName || vName,
+              vendorName: item.VendorName || item.Title || vName,
               vendorCode: vCode,
+              vendorID: vCode,
             };
           });
       }
@@ -57,6 +59,26 @@ export default class CatalogLookupRepository extends ListRepository {
             label: code ? `${code}${summary}` : `Ticket #${item.Id}`,
             id: typeof item.Id === "number" ? item.Id : 0,
             ticketCode: code || (typeof item.Id === "number" ? String(item.Id) : ""),
+          };
+        });
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+  public async getEmployeeOptions(): Promise<{ value: string; label: string; id: number }[]> {
+    try {
+      const listTitle = ENV_TSS_EMPLOYEES_LIST_TITLE || "TSS_Employees";
+      const items = await this.getAllItems<any>(listTitle);
+      if (items && items.length > 0) {
+        return items.map((item) => {
+          const fullName = item.FullName || item.Title || String(item.Id);
+          return {
+            value: String(item.Id),
+            label: fullName,
+            id: typeof item.Id === "number" ? item.Id : 0,
           };
         });
       }
@@ -336,4 +358,29 @@ export default class CatalogLookupRepository extends ListRepository {
     }
     return [];
   }
+  public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
+    return this.getAssetOptions();
+  }
+
+  public async getPoOptions(): Promise<{ value: string; label: string }[]> {
+    try {
+      const items = await this.getAllItems<any>("TSS_ProjectPos");
+      if (items && items.length > 0) {
+        return items.map((item) => {
+          const code = item.POCode || item.Title;
+          const name = item.POName || item.Title;
+          const label = code && code !== name ? `${code} - ${name}` : name || code;
+          return {
+            value: String(item.Id),
+            label,
+          };
+        }).filter(Boolean) as any[];
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
+
 }

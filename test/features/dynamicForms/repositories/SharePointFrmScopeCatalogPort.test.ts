@@ -59,6 +59,29 @@ describe("DynamicForms - SharePointFrmScopeCatalogPort Test Suite", () => {
 
       await expect(port.isActiveScopeKey("Project", "PRJ-EXPIRED")).resolves.toBe(false);
     });
+
+    it("handles DateOnly boundaries: active on exact start date and throughout the end date", async () => {
+      const port = new SharePointFrmScopeCatalogPort(dummyContext);
+      const today = new Date().toISOString().slice(0, 10);
+
+      // Active on exact start date
+      jest.spyOn(port, "getItems").mockResolvedValueOnce({
+        items: [{ Id: 101, ProjectCode: "PRJ-START", ServiceStartDate: today, ServiceEndDate: "2099-12-31" }],
+      });
+      await expect(port.isActiveScopeKey("Project", "PRJ-START")).resolves.toBe(true);
+
+      // Active on exact end date (even late in the day)
+      jest.spyOn(port, "getItems").mockResolvedValueOnce({
+        items: [{ Id: 102, ProjectCode: "PRJ-END", ServiceStartDate: "2020-01-01", ServiceEndDate: today }],
+      });
+      await expect(port.isActiveScopeKey("Project", "PRJ-END")).resolves.toBe(true);
+
+      // Inactive if start date is in the future
+      jest.spyOn(port, "getItems").mockResolvedValueOnce({
+        items: [{ Id: 103, ProjectCode: "PRJ-FUTURE", ServiceStartDate: "2099-01-01", ServiceEndDate: "2099-12-31" }],
+      });
+      await expect(port.isActiveScopeKey("Project", "PRJ-FUTURE")).resolves.toBe(false);
+    });
   });
 
   describe("listScopeOptions", () => {

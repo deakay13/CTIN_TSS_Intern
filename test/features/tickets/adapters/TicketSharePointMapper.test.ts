@@ -82,11 +82,11 @@ describe("mapSharePointTicket", () => {
     expect(ticket.primaryAssigneeName).toBe("Nguyễn Văn Kỹ Sư");
   });
 
-  it("maps and normalizes the live TechnologyKey text field", () => {
+  it("keeps legacy TechnologyKey out of the active TKT model and writes", () => {
     const ticket = mapSharePointTicket({
       Id: 29,
       TicketCode: "TSS-REP-QA-TKT-29",
-      Subject: "Technology routing",
+      Subject: "Legacy technology data",
       Status: "Triage",
       Channel: "Portal",
       CustomerIdId: 1,
@@ -96,8 +96,8 @@ describe("mapSharePointTicket", () => {
       TechnologyKey: "REACTJS",
     });
 
-    expect(ticket.technologyKey).toBe("REACTJS");
-    expect(serializeTicketUpdate({ technologyKey: " reactjs " })).toEqual({ TechnologyKey: "REACTJS" });
+    expect(ticket).not.toHaveProperty("technologyKey");
+    expect(serializeTicketUpdate({ subject: "Updated" })).not.toHaveProperty("TechnologyKey");
   });
 
   it("persists Pending approval state together with PendingApproval status", () => {

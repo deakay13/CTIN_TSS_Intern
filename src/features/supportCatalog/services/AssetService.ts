@@ -26,10 +26,7 @@ export default class AssetService {
 
   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
     const asset = this.normalize(draft);
-    const projects = await this.catalog.listProjects();
-    if (!projects.some((project) => project.id === asset.supportProjectId)) {
-      throw new Error("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này. Vui lòng chọn Dự án hợp lệ!");
-    }
+
 
     const assets = await this.catalog.listAssets();
     if (assets.some((item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase())) {
@@ -56,9 +53,7 @@ export default class AssetService {
     if (!assetName || assetName.length < 2 || assetName.length > 200) {
       throw new Error("Vui lòng nhập Tên Thiết bị (từ 2 đến 200 ký tự).");
     }
-    if (!draft.supportProjectId || draft.supportProjectId <= 0) {
-      throw new Error("Vui lòng chọn Dự án / Hợp đồng sở hữu thiết bị.");
-    }
+
     if (!serialNumber) {
       throw new Error("Vui lòng nhập Số Serial (S/N) của thiết bị.");
     }
@@ -67,9 +62,6 @@ export default class AssetService {
     }
     if (!draft.partNumber || !draft.partNumber.trim()) {
       throw new Error("Vui lòng nhập Part Number của thiết bị.");
-    }
-    if (!draft.assetType || !draft.assetType.trim()) {
-      throw new Error("Vui lòng chọn Loại thiết bị.");
     }
     if (ASSET_STATUSES.indexOf(draft.status) < 0) {
       throw new Error("Trạng thái thiết bị không hợp lệ.");
@@ -84,7 +76,6 @@ export default class AssetService {
       assetName,
       serialNumber,
       partNumber: draft.partNumber.trim(),
-      assetType: draft.assetType.trim(),
       vendorName: draft.vendorName ? draft.vendorName.trim() : "Hãng sản xuất",
       installationLocation: draft.installationLocation ? draft.installationLocation.trim() : undefined,
     };

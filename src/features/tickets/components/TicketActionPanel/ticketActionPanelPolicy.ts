@@ -70,7 +70,7 @@ export const formatSlaConfigurationIssue = (code?: string): string => {
     case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
     case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
     case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
-    case "PriorityConflict": return "Có nhiều SLA cùng mức ưu tiên cho dự án và mức độ nghiêm trọng này.";
+    case "PriorityConflict": return "Có nhiều cấu hình SLA cùng có hiệu lực cho dự án và mức độ nghiêm trọng này.";
     case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
     case "NoMapping":
     default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";

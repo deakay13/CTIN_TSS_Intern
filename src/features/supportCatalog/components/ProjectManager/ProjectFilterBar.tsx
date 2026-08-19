@@ -55,7 +55,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
           <SearchBox
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Mã dự án, tên dự án, khách hàng, nhóm hỗ trợ"
+            placeholder="Mã dự án, tên, thiết bị, PO..."
           />
         </div>
         <div

@@ -213,7 +213,6 @@ export interface ITicketReadModel {
   readonly severityCode?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
-  readonly technologyKey?: string;
   readonly serialNumber?: string;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
@@ -312,7 +311,6 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketType: string;
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
-  readonly technologyKey?: string;
   readonly routingScopeType?: import("./ITicketDependencyGateways").TicketRoutingScopeType;
   readonly routingScopeValue?: string;
 }

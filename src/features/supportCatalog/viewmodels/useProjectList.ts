@@ -3,7 +3,6 @@ import { useDebounce } from "@core/hooks";
 import { type ISupportProject } from "../models/ISupportProject";
 import type { ISupportCategory } from "../models/ISupportCategory";
 import { matchesSearch, parseDateFilter } from "../helpers/utils";
-import { isRegionMatch } from "@features/supportCore";
 import type { IMdmListContextFilter } from "../navigation/mdmNavigation";
 import {
   isProjectForCustomerCode,
@@ -21,7 +20,6 @@ export const useProjectList = (
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedRegion, setSelectedRegion] = React.useState("");
-  const [selectedSla, setSelectedSla] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
@@ -70,15 +68,10 @@ export const useProjectList = (
         matchesSearch(project.customerName, term) ||
         matchesSearch(custName, term) ||
         matchesSearch(custCode, term) ||
-        matchesSearch(project.owningRegion, term) ||
-        matchesSearch(project.slaPolicy, term) ||
-        matchesSearch(project.supportTeam, term);
+        matchesSearch(project.deviceName, term) ||
+        matchesSearch(project.poCode, term);
 
-      const matchRegion = isRegionMatch(project.owningRegion, selectedRegion);
-      const matchSla =
-        !selectedSla ||
-        (project.slaPolicy && project.slaPolicy.toLowerCase().includes(selectedSla.toLowerCase())) ||
-        (!project.slaPolicy && "sla standard 24/7".toLowerCase().includes(selectedSla.toLowerCase()));
+      const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
 
       let computedStatus = "active";
       const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
@@ -107,14 +100,13 @@ export const useProjectList = (
       const matchStartDate = !filterStart || (projectDate ? projectDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (projectDate ? projectDate <= filterEndDay : true);
 
-      return matchSearch && matchRegion && matchSla && matchStatus && matchStartDate && matchEndDate;
+      return matchSearch && matchRegion && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextProjects, debouncedSearchTerm, selectedRegion, selectedSla, selectedStatus, startDate, endDate, dynamicCategories]);
+  }, [contextProjects, debouncedSearchTerm, selectedRegion, selectedStatus, startDate, endDate, dynamicCategories]);
 
   return {
     searchTerm, setSearchTerm,
     selectedRegion, setSelectedRegion,
-    selectedSla, setSelectedSla,
     selectedStatus, setSelectedStatus,
     startDate, setStartDate,
     endDate, setEndDate,

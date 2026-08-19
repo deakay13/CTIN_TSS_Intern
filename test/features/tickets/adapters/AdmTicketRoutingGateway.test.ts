@@ -83,7 +83,6 @@ describe("AdmTicketRoutingGateway", () => {
     expect(routingService.suggestTeamForTicket).toHaveBeenCalledWith({
       customerKey: "CUST-01",
       projectKey: "PRJ-01",
-      technologyKey: undefined,
       region: undefined,
       slaKey: "SLA-24H",
       severity: "High",
@@ -134,22 +133,6 @@ describe("AdmTicketRoutingGateway", () => {
       .rejects.toThrow("invalid TeamId");
   });
 
-  it("derives active Technology choices from ADM TeamScopes", async () => {
-    const routingService = {
-      suggestTeamForTicket: jest.fn(),
-      getActiveTeamScopes: jest.fn().mockResolvedValue([
-        { scopeType: "Technology", scopeValueKey: " reactjs " },
-        { scopeType: "Technology", scopeValueKey: "REACTJS" },
-        { scopeType: "Technology", scopeValueKey: "dotnet" },
-        { scopeType: "Customer", scopeValueKey: "CUST-01" },
-      ]),
-    } as unknown as RoutingService;
-
-    await expect(new AdmTicketRoutingGateway(routingService).listActiveTechnologies()).resolves.toEqual([
-      { key: "DOTNET", label: "DOTNET" },
-      { key: "REACTJS", label: "REACTJS" },
-    ]);
-  });
 
   it("lists allocated routing scopes with their highest configured priority", async () => {
     const routingService = {

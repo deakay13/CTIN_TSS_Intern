@@ -225,6 +225,19 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       }));
     });
 
+    it("accepts a project on its exact end date (DateOnly)", async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: today,
+      });
+
+      await expect(gateway.validateAndSnapshot(input)).resolves.toEqual(expect.objectContaining({
+        customerId: 66,
+        projectId: 61,
+      }));
+    });
+
     it("rejects a project outside its service period", async () => {
       const gateway = arrangeGateway({
         ServiceStartDate: "2099-01-01T00:00:00.000Z",
@@ -232,6 +245,25 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       });
 
       await expect(gateway.validateAndSnapshot(input)).rejects.toThrow("Project #61 is outside its service period.");
+    });
+
+    it("rejects when input device does not match Project.DeviceIdId", async () => {
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: "2099-12-31",
+        DeviceId: { Id: 99 },
+      });
+      (gateway.getItemById as jest.Mock).mockResolvedValueOnce({
+        Id: 100,
+        DeviceCode: "DEV-100",
+        DeviceName: "Other Device",
+        Status: "Đang hoạt động",
+      });
+
+      await expect(gateway.validateAndSnapshot({
+        ...input,
+        deviceId: 100,
+      })).rejects.toThrow("Device #100 does not belong to Project #61.");
     });
   });
 });

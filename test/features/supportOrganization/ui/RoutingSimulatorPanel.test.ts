@@ -502,7 +502,6 @@ describe('RoutingSimulatorPanel', () => {
     expect(labels).toEqual(expect.arrayContaining([
       'Mã dự án',
       'Mã khách hàng',
-      'Công nghệ',
       'Mức cam kết dịch vụ',
       'Mức độ sự cố',
     ]));

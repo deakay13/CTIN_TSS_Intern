@@ -137,7 +137,6 @@ export default class TicketContextResolutionService {
     vendorServiceStatus: ServiceWindowStatus,
   ): TicketContextIssue[] {
     const issues: TicketContextIssue[] = [];
-    if (!supportProject.isActive) issues.push("SupportProjectInactive");
     this.addCustomerServiceIssue(issues, customerServiceStatus);
     this.addVendorServiceIssue(issues, vendorServiceStatus);
     if (!slaPolicy) issues.push("NoMatchingSlaPolicy");
