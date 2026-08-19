@@ -98,7 +98,9 @@ export const useProjectForm = (
       try { currentVendors = await catalog.getVendorOptions(); setDynamicVendorOptions(currentVendors); } catch {}
     }
 
-    let matchedCustomerId = project.customerName || "";
+    let matchedCustomerId = project.customerId
+      ? String(project.customerId)
+      : project.customerName || "";
     if (project.customerId && dynamicCategories.length > 0) {
       const foundCat = dynamicCategories.find((c: any) => String(c.id) === String(project.customerId) || c.code === project.customerCode || c.name === project.customerName);
       if (foundCat) matchedCustomerId = String(foundCat.id);

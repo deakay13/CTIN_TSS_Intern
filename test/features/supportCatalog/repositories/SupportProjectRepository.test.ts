@@ -67,4 +67,5 @@ describe("SupportProjectRepository - Unit Tests", () => {
     expect(project).toBeDefined();
     expect(project?.id).toBe(20);
   });
+
 });

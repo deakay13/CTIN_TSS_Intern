@@ -43,10 +43,15 @@ export default class SupportCategoryManagementService {
       throw new Error("Vui lòng chọn Nhóm dịch vụ hợp lệ.");
     }
 
-    const categories = await this.catalog.listCategories();
-    if (categories.some((category) => category.id !== id && category.code.toLowerCase() === code.toLowerCase())) {
+    const existingCategory = this.catalog.findCategoryByCode
+      ? await this.catalog.findCategoryByCode(code)
+      : (await this.catalog.listCategories()).find(
+        (category) => category.code.toLowerCase() === code.toLowerCase(),
+      );
+    if (existingCategory && existingCategory.id !== id) {
       throw new Error(`Mã Khách hàng "${code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
+    const categories = this.catalog.findCategoryByCode ? [] : await this.catalog.listCategories();
     if (email && categories.some((category) =>
       category.id !== id && category.email?.trim().toLowerCase() === email.toLowerCase(),
     )) {

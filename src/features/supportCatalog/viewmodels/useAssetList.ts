@@ -134,6 +134,15 @@ export const useAssetList = (
     );
   }, [contextAssets, debouncedSearchTerm]);
 
+  const requiresCompleteDataset = Boolean(
+    context.projectId ||
+    debouncedSearchTerm.trim() ||
+    selectedVendor ||
+    selectedStatus !== "all" ||
+    startDate ||
+    endDate,
+  );
+
   return {
     searchTerm, setSearchTerm,
     selectedVendor, setSelectedVendor,
@@ -145,6 +154,7 @@ export const useAssetList = (
     projectMap,
     projectNameMap,
     contextMatchCount: contextAssets.length,
+    requiresCompleteDataset,
     contextProjectCode: context.projectId
       ? contextAssets[0]?.projectCode || projectMap.get(context.projectId)
       : undefined,

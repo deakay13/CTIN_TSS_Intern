@@ -61,6 +61,43 @@ describe("SupportProjectsPage", () => {
     ).toBeDefined();
   });
 
+  it("uses the paged project endpoint and defers the customer catalog", async () => {
+    const listProjectsPage = jest.fn().mockResolvedValue({
+      items: [{
+        id: 21,
+        code: "PRJ-021",
+        projectName: "Dự án phân trang",
+        customerName: "Khách hàng Hai Mốt",
+        customerCode: "KH-021",
+        isActive: true,
+      }],
+      nextLink: "project-page-2",
+    });
+    const listCategories = jest.fn();
+    const pagedCatalog: jest.Mocked<ISupportCatalogManagement> = {
+      ...catalog,
+      listProjects: jest.fn(),
+      listProjectsPage,
+      listCategories,
+    };
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(MemoryRouter, null, React.createElement(SupportProjectsPage, { catalog: pagedCatalog })),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(listProjectsPage).toHaveBeenCalledWith(
+      expect.objectContaining({ nextLink: undefined, pageSize: 10 }),
+    );
+    expect(pagedCatalog.listProjects).not.toHaveBeenCalled();
+    expect(listCategories).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Dự án phân trang");
+  });
+
   it("opens a Project form with a locked active Customer from guided state", async () => {
     catalog.listCategories.mockResolvedValueOnce([
       { id: 10, code: "KH-010", name: "Khách hàng Mười", isActive: true },

@@ -4,7 +4,11 @@ import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/E
 import ListRepository from "@core/repositories/ListRepository";
 
 import type { ISupportCategory } from "../models/ISupportCategory";
-import type { ISupportCategoryDraft } from "../models/ISupportCatalogManagement";
+import type {
+  ICategoryListPage,
+  ICategoryListPageRequest,
+  ISupportCategoryDraft,
+} from "../models/ISupportCatalogManagement";
 
 const CATEGORY_FIELDS = {
   id: "Id",
@@ -41,6 +45,36 @@ export default class SupportCategoryRepository extends ListRepository {
       }
     }
     return items.map((item) => this.mapCategory(item));
+  }
+
+  public async getPage(request: ICategoryListPageRequest): Promise<ICategoryListPage> {
+    const pageSize = Math.min(Math.max(Math.floor(request.pageSize) || 10, 1), 100);
+    const result = request.nextLink
+      ? await this.getItemsByUrl<ICategoryItem>(request.nextLink)
+      : await this.getItems<ICategoryItem>(this.getConfiguredListTitle(), {
+        select: ["Id", "CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail", "Region", "ServiceGroup", "IsActive"],
+        filter: this.buildPageFilter(request),
+        keyword: request.keyword,
+        keywordFields: ["CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail"],
+        orderBy: [{ field: "CustomerCode", ascending: true }],
+        top: pageSize,
+      });
+
+    return {
+      items: result.items.map((item) => this.mapCategory(item)),
+      nextLink: result.nextLink,
+    };
+  }
+
+  public async getByCode(code: string): Promise<ISupportCategory | undefined> {
+    const normalized = code.trim();
+    if (!normalized) return undefined;
+    const result = await this.getItems<ICategoryItem>(this.getConfiguredListTitle(), {
+      select: ["Id", "CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail", "Region", "ServiceGroup", "IsActive"],
+      filter: `CustomerCode eq '${this.escapeODataLiteral(normalized)}'`,
+      top: 1,
+    });
+    return result.items[0] ? this.mapCategory(result.items[0]) : undefined;
   }
 
   public async getServiceGroupChoices(): Promise<string[]> {
@@ -113,6 +147,27 @@ export default class SupportCategoryRepository extends ListRepository {
       throw new Error("TSS_CUSTOMERS_LIST_TITLE is not configured.");
     }
     return ENV_TSS_CUSTOMERS_LIST_TITLE;
+  }
+
+  private buildPageFilter(request: ICategoryListPageRequest): string | undefined {
+    const filters: string[] = [];
+    if (request.customerCode?.trim()) {
+      filters.push(`CustomerCode eq '${this.escapeODataLiteral(request.customerCode.trim())}'`);
+    }
+    if (request.region?.trim()) {
+      filters.push(`Region eq '${this.escapeODataLiteral(request.region.trim())}'`);
+    }
+    if (request.serviceGroup?.trim()) {
+      filters.push(`ServiceGroup eq '${this.escapeODataLiteral(request.serviceGroup.trim())}'`);
+    }
+    if (request.isActive !== undefined) {
+      filters.push(`IsActive eq ${request.isActive ? 1 : 0}`);
+    }
+    return filters.length > 0 ? filters.join(" and ") : undefined;
+  }
+
+  private escapeODataLiteral(value: string): string {
+    return value.replace(/'/g, "''");
   }
 
   private rethrowCustomerEmailDuplicate(error: unknown, email?: string): never {

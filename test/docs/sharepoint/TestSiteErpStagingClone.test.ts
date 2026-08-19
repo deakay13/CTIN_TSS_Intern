@@ -54,6 +54,40 @@ describe("TestSite Erp-Staging clone contract", () => {
     expect(maxActive).toBe(3);
   });
 
+  test("reports TestSite list item counts without reading list fields or items", async () => {
+    const fetchImpl = jest.fn(async (url: string) => {
+      if (url.includes("/sites/TestSite/_api/web/lists?")) {
+        return okResponse({ value: [
+          { Id: "devices", Title: "TSS_Devices", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 7583 },
+          { Id: "tickets", Title: "TSS_Tickets", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 0 },
+          { Id: "documents", Title: "Documents", BaseTemplate: 101, Hidden: false, EnableAttachments: true, ItemCount: 12 },
+        ] });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const result = await helper.inspectTestSiteData({ fetchImpl, origin: "https://ctinhn.sharepoint.com" });
+
+    expect(result).toMatchObject({ checked: true, stopped: false, reason: null, report: { totalLists: 2, listsWithData: 1, emptyLists: 1, totalItems: 7583 } });
+    expect(result.report.lists).toEqual([
+      { listTitle: "TSS_Devices", itemCount: 7583, hasData: true },
+      { listTitle: "TSS_Tickets", itemCount: 0, hasData: false },
+    ]);
+    expect(fetchImpl.mock.calls.some((call: any[]) => String(call[0]).includes("/fields?") || String(call[0]).includes("/items?"))).toBe(false);
+    expect(fetchImpl.mock.calls.some((call: any[]) => ["POST", "MERGE", "DELETE"].includes(String(call[1] && call[1].method || "GET").toUpperCase()))).toBe(false);
+  });
+
+  test("does not report a list as empty when SharePoint omits its ItemCount", async () => {
+    const fetchImpl = jest.fn(async () => okResponse({ value: [
+      { Id: "devices", Title: "TSS_Devices", BaseTemplate: 100, Hidden: false, EnableAttachments: true },
+    ] }));
+
+    const result = await helper.inspectTestSiteData({ fetchImpl, origin: "https://ctinhn.sharepoint.com" });
+
+    expect(result.report).toMatchObject({ totalLists: 1, listsWithData: 0, emptyLists: 0, unknownItemCounts: 1, totalItems: null });
+    expect(result.report.lists).toEqual([{ listTitle: "TSS_Devices", itemCount: null, hasData: null }]);
+  });
+
   test("accepts the nometadata request-digest response shape before a target mutation", async () => {
     const fetchImpl = jest.fn(async (url: string) => url.includes("contextinfo")
       ? okResponse({ FormDigestValue: "digest-value", FormDigestTimeoutSeconds: 1200 })

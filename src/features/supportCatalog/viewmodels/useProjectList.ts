@@ -13,8 +13,7 @@ interface IProjectListSource {
   readonly records: readonly ISupportProject[];
 }
 
-export const useProjectList = (
-  vm: IProjectListSource,
+export const useProjectListFilters = (
   dynamicCategories: readonly ISupportCategory[],
   context: IMdmListContextFilter = {},
 ) => {
@@ -29,9 +28,9 @@ export const useProjectList = (
     .trim()
     .toLowerCase();
 
-  const contextProjects = React.useMemo(
-    () =>
-      vm.records.filter((project) => {
+  const getContextProjects = React.useCallback(
+    (records: readonly ISupportProject[]) =>
+      records.filter((project) => {
         if (context.invalid) return false;
         if (
           normalizedContextCustomerCode &&
@@ -46,7 +45,6 @@ export const useProjectList = (
         return !context.projectId || project.id === context.projectId;
       }),
     [
-      vm.records,
       context.invalid,
       context.projectId,
       dynamicCategories,
@@ -54,8 +52,8 @@ export const useProjectList = (
     ],
   );
 
-  const filteredProjects = React.useMemo(() => {
-    return contextProjects.filter((project) => {
+  const filterRecords = React.useCallback((records: readonly ISupportProject[]) => {
+    return getContextProjects(records).filter((project) => {
       const term = debouncedSearchTerm.trim();
       const resolvedCustomer = resolveProjectCustomer(project, dynamicCategories);
       const custName = resolvedCustomer ? resolvedCustomer.name : project.customerName;
@@ -102,7 +100,17 @@ export const useProjectList = (
 
       return matchSearch && matchRegion && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextProjects, debouncedSearchTerm, selectedRegion, selectedStatus, startDate, endDate, dynamicCategories]);
+  }, [debouncedSearchTerm, dynamicCategories, endDate, getContextProjects, selectedRegion, selectedStatus, startDate]);
+
+  const pageRequest = React.useMemo(() => ({
+    keyword: debouncedSearchTerm.trim() || undefined,
+    customerCode: context.invalid ? "__invalid_context__" : context.customerCode?.trim() || undefined,
+    projectId: context.invalid ? undefined : context.projectId,
+    region: selectedRegion || undefined,
+    status: selectedStatus === "all" ? undefined : selectedStatus as "active" | "inactive" | "expired",
+    serviceStartFrom: startDate || undefined,
+    serviceStartTo: endDate || undefined,
+  }), [context.customerCode, context.invalid, context.projectId, debouncedSearchTerm, endDate, selectedRegion, selectedStatus, startDate]);
 
   return {
     searchTerm, setSearchTerm,
@@ -110,11 +118,37 @@ export const useProjectList = (
     selectedStatus, setSelectedStatus,
     startDate, setStartDate,
     endDate, setEndDate,
-    filteredProjects,
-    contextMatchCount: contextProjects.length,
-    contextProjectCode:
-      context.projectId && contextProjects.length === 1
+    filterRecords,
+    getContextMatchCount: (records: readonly ISupportProject[]) => getContextProjects(records).length,
+    getContextProjectCode: (records: readonly ISupportProject[]) => {
+      const contextProjects = getContextProjects(records);
+      return context.projectId && contextProjects.length === 1
         ? contextProjects[0].code
-        : undefined,
+        : undefined;
+    },
+    pageRequest,
+  };
+};
+
+export const useProjectList = (
+  vm: IProjectListSource,
+  dynamicCategories: readonly ISupportCategory[],
+  context: IMdmListContextFilter = {},
+) => {
+  const filters = useProjectListFilters(dynamicCategories, context);
+  const filteredProjects = React.useMemo(
+    () => filters.filterRecords(vm.records),
+    [filters.filterRecords, vm.records],
+  );
+  const contextProjects = React.useMemo(
+    () => filters.getContextMatchCount(vm.records),
+    [filters, vm.records],
+  );
+
+  return {
+    ...filters,
+    filteredProjects,
+    contextMatchCount: contextProjects,
+    contextProjectCode: filters.getContextProjectCode(vm.records),
   };
 };
