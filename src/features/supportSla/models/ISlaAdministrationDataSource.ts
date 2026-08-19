@@ -47,6 +47,10 @@ export interface ISlaAdministrationDataSource {
   publishPolicy(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord>;
+  updatePolicySeverity?(
+    policy: ISlaPolicyAdministrationRecord,
+    severity: string,
+  ): Promise<ISlaPolicyAdministrationRecord>;
   publishPolicyCommand(
     command: ISlaPublishCommand,
   ): Promise<ISlaPolicyAdministrationRecord>;

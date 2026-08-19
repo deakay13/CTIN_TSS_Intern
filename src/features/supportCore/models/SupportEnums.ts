@@ -110,7 +110,26 @@ export const TICKET_SOURCES = [
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 
-export const TICKET_SEVERITIES = ["Low", "Medium", "High", "Major", "Critical", "Normal"] as const;
+export const TICKET_SEVERITIES = [
+  "Low",
+  "Medium",
+  "High",
+  "Major",
+  "Critical",
+  "Normal",
+  "ASK A QUESTION",
+  "Warranty-Critical-A",
+  "Warranty-Critical-B-6h",
+  "Warranty-Critical-C-24h",
+  "Warranty-Critical-D-48h",
+  "Warranty-High- A- 4h",
+  "Warranty-High-B-24h",
+  "Warranty-High-C,D",
+  "Warranty-Low-A, B",
+  "Warranty-Low-C,D",
+  "HTKT",
+  "Warranty",
+] as const;
 export type TicketSeverity = (typeof TICKET_SEVERITIES)[number];
 
 export const TICKET_STATUSES = [

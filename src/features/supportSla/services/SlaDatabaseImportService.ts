@@ -15,13 +15,22 @@ import type {
   SlaWarningNotificationChannel,
   SlaPolicyLifecycleStatus,
 } from "../models/ISlaPolicyAdministration";
+import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
+import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+import type { TicketSeverity } from "@features/supportCore";
+import { TICKET_SEVERITIES } from "@features/supportCore";
+import { SLA_CALENDAR_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 
 const SHEET_NAME = "SLA";
 const DEFAULT_EFFECTIVE_FROM = (): string => new Date().toISOString();
 
 export interface ISlaDatabaseImportOptions {
-  /** Required because DATABASE_SLA.xlsx has no CalendarId column. */
-  calendarId: number;
+  /** Fallback calendar for legacy imports without weekend routing. */
+  calendarId?: number;
+  weekendCalendarId?: number;
+  businessHoursCalendarId?: number;
+  projects?: readonly ISlaProjectOption[];
+  existingMappings?: readonly ISlaProjectSlaMapping[];
   effectiveFrom?: string;
   effectiveTo?: string;
   status?: SlaPolicyLifecycleStatus;
@@ -35,6 +44,7 @@ export interface ISlaDatabaseImportRow {
   source: {
     projectCodes: string[];
     priority?: string;
+    severity?: TicketSeverity;
     weekendIncluded: boolean;
     warningValues: Record<string, string>;
   };
@@ -44,9 +54,11 @@ export interface ISlaDatabaseImportRow {
 export interface ISlaDatabaseImportResult {
   totalRows: number;
   imported: readonly ISlaPolicyAdministrationRecord[];
+  updated: readonly ISlaPolicyAdministrationRecord[];
   skipped: readonly { rowNumber: number; code: string; reason: string }[];
   invalid: readonly ISlaDatabaseImportRow[];
   ignoredSourceColumns: readonly string[];
+  importedMappings: readonly ISlaProjectSlaMapping[];
 }
 
 export interface ISlaDatabaseExportArtifact {
@@ -85,8 +97,9 @@ type CellValue = ExcelJSModule.Cell["value"];
 
 /**
  * Imports the SLA sheet into the same contract used by SlaDefinitionFlow.
- * Project mappings and warning policies are deliberately not written here;
- * those columns belong to TSS_ProjectSLAMappings and TSS_SLAWarnings.
+ * SLA definitions and project mappings are imported together. Warning policies
+ * remain a separate import because they belong to TSS_SLAWarnings and require
+ * recipient/channel configuration that is not represented by the SLA row.
  */
 export default class SlaDatabaseImportService {
   public constructor(private readonly dataSource: ISlaAdministrationDataSource) {}
@@ -97,17 +110,25 @@ export default class SlaDatabaseImportService {
   ): Promise<ISlaDatabaseImportResult> {
     const rows = await SlaDatabaseImportService.parseFile(file, options);
     const imported: ISlaPolicyAdministrationRecord[] = [];
+    const updated: ISlaPolicyAdministrationRecord[] = [];
+    const importedMappings: ISlaProjectSlaMapping[] = [];
     const invalid = rows.filter((row) => row.error);
     const skipped: { rowNumber: number; code: string; reason: string }[] = [];
+    const existingPolicies = options.skipExisting ? await this.dataSource.loadPolicies() : [];
     const existingCodes = options.skipExisting
-      ? new Set((await this.dataSource.loadPolicies()).map((item) => item.code.trim()))
+      ? new Set(existingPolicies.map((item) => item.code.trim()))
       : new Set<string>();
 
     for (const row of rows) {
       if (!row.draft || row.error) continue;
       const code = row.draft.code;
       if (existingCodes.has(code)) {
-        skipped.push({ rowNumber: row.rowNumber, code, reason: "SLA code đã tồn tại." });
+        const existing = existingPolicies.find((item) => item.code.trim() === code);
+        if (existing && row.source.severity && !existing.severity && this.dataSource.updatePolicySeverity) {
+          updated.push(await this.dataSource.updatePolicySeverity(existing, row.source.severity));
+        } else {
+          skipped.push({ rowNumber: row.rowNumber, code, reason: "SLA code đã tồn tại." });
+        }
         continue;
       }
       const saved = await this.dataSource.publishPolicyCommand({
@@ -116,19 +137,51 @@ export default class SlaDatabaseImportService {
       });
       imported.push(saved);
       existingCodes.add(code);
+      if (row.source.severity && options.projects?.length) {
+        const mappingPriority = 1;
+        for (const projectCode of row.source.projectCodes) {
+          const project = options.projects.find((item) => item.code.trim() === projectCode);
+          if (!project) continue;
+          const duplicate = options.existingMappings?.some((mapping) =>
+            mapping.projectId === project.id &&
+            mapping.severity === row.source.severity &&
+            mapping.priority === mappingPriority &&
+            mapping.slaDefinitionId === saved.id,
+          );
+          if (duplicate) continue;
+          try {
+            importedMappings.push(await this.dataSource.saveMapping({
+              id: 0,
+              projectId: project.id,
+              projectCode: project.code,
+              severity: row.source.severity,
+              slaDefinitionId: saved.id,
+              priority: mappingPriority,
+              effectiveFrom: (options.effectiveFrom || DEFAULT_EFFECTIVE_FROM()).slice(0, 10),
+              effectiveTo: options.effectiveTo,
+            }));
+          } catch (error) {
+            invalid.push({
+              ...row,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+      }
     }
 
     return {
       totalRows: rows.length,
       imported,
+      updated,
       skipped,
       invalid,
       ignoredSourceColumns: [
-        "Project Code → TSS_ProjectSLAMappings (cần ProjectId lookup)",
-        "Priority → TSS_ProjectSLAMappings.Priority / SeverityId lookup",
+        "Project Code → TSS_ProjectSLAMappings nếu không tìm thấy Project/Severity tương ứng",
         "Mức cảnh báo SLA-* → TSS_SLAWarnings",
         "Bao gồm thứ bảy, chủ nhật → cấu hình Business Calendar",
       ],
+      importedMappings,
     };
   }
 
@@ -285,8 +338,9 @@ export default class SlaDatabaseImportService {
     file: File,
     options: ISlaDatabaseImportOptions,
   ): Promise<ISlaDatabaseImportRow[]> {
-    if (!Number.isInteger(options.calendarId) || options.calendarId <= 0) {
-      throw new Error("calendarId phải là ID SharePoint dương của Business Calendar.");
+    if (![options.calendarId, options.weekendCalendarId, options.businessHoursCalendarId]
+      .some((value) => Number.isInteger(value) && (value as number) > 0)) {
+      throw new Error("Cần cấu hình ít nhất một Business Calendar hợp lệ.");
     }
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
@@ -308,11 +362,17 @@ export default class SlaDatabaseImportService {
       const row = worksheet.getRow(rowNumber);
       if (row.cellCount === 0 || !SlaDatabaseImportService.text(row.getCell(headers.get("mãsla")!).value)) continue;
       const code = SlaDatabaseImportService.text(row.getCell(headers.get("mãsla")!).value).trim();
+      const priority = SlaDatabaseImportService.optionalText(row.getCell(headers.get("priority")!).value);
       const source = {
         projectCodes: SlaDatabaseImportService.text(row.getCell(headers.get("projectcode")!).value)
           .split(";").map((value) => value.trim()).filter(Boolean),
-        priority: SlaDatabaseImportService.optionalText(row.getCell(headers.get("priority")!).value),
-        weekendIncluded: SlaDatabaseImportService.cellText(row, headers.get("baogồmthứbảy,chủnhật")).toLowerCase() === "x",
+        priority,
+        severity: SlaDatabaseImportService.parseSeverity(
+          SlaDatabaseImportService.cellText(row, headers.get("severity") || headers.get("mứcdộ")) || priority || "",
+        ),
+        weekendIncluded: ["x", "✓", "yes", "true", "1"].indexOf(
+          SlaDatabaseImportService.cellText(row, headers.get("baogồmthứbảy,chủnhật")).toLowerCase(),
+        ) >= 0,
         warningValues: {
           response: SlaDatabaseImportService.textByHeader(row, headers, "mứccảnhbáosla-respondphút"),
           l1: SlaDatabaseImportService.textByHeader(row, headers, "mứccảnhbáosla-l1day"),
@@ -322,19 +382,28 @@ export default class SlaDatabaseImportService {
       try {
         if (!code) throw new Error("Mã SLA không được để trống.");
         const responseMinutes = SlaDatabaseImportService.requiredNumber(row, headers, "thờigianphảnhồiphút");
-        const resolutionDays = SlaDatabaseImportService.duration(row, headers, "thờigianxửlýtriệtđểday", "day");
-        const onsiteHours = SlaDatabaseImportService.duration(row, headers, "thờigianonsitetiếng", "hour");
-        const workaroundHours = SlaDatabaseImportService.duration(row, headers, "thờigianxửlýtạmthờitiếng", "hour");
+        const resolutionMinutes = SlaDatabaseImportService.durationMinutes(row, headers, "thờigianxửlýtriệtđểday", "day");
+        const onsiteMinutes = SlaDatabaseImportService.durationMinutes(row, headers, "thờigianonsitetiếng", "hour");
+        const workaroundMinutes = SlaDatabaseImportService.durationMinutes(row, headers, "thờigianxửlýtạmthờitiếng", "hour");
+        const calendarId = source.weekendIncluded
+          ? options.weekendCalendarId || options.calendarId
+          : options.businessHoursCalendarId || options.calendarId;
+        if (!calendarId || calendarId <= 0) {
+          throw new Error(source.weekendIncluded
+            ? "Chưa cấu hình lịch 24/7 cho dòng có đánh dấu cuối tuần."
+            : "Chưa cấu hình lịch bảo hành bình thường cho dòng không đánh dấu cuối tuần.");
+        }
         const draft: ISlaPolicyDraftInput = {
           code,
           name: code,
           description: SlaDatabaseImportService.optionalText(SlaDatabaseImportService.cellValue(row, headers.get("description"))),
+          severity: source.severity || source.priority,
           calendarType: "BusinessHours",
-          businessCalendarId: options.calendarId,
+          businessCalendarId: calendarId,
           responseMinutes,
-          onsiteMinutes: onsiteHours === undefined ? undefined : onsiteHours * 60,
-          workaroundMinutes: workaroundHours === undefined ? undefined : workaroundHours * 60,
-          resolutionMinutes: resolutionDays === undefined ? undefined : resolutionDays * 24 * 60,
+          onsiteMinutes,
+          workaroundMinutes,
+          resolutionMinutes,
           effectiveFrom: options.effectiveFrom || DEFAULT_EFFECTIVE_FROM(),
           effectiveTo: options.effectiveTo,
           status: options.status || "Published",
@@ -347,16 +416,22 @@ export default class SlaDatabaseImportService {
     return results;
   }
 
-  private static duration(row: ExcelJSModule.Row, headers: Map<string, number>, key: string, defaultUnit: "day" | "hour"): number | undefined {
+  private static durationMinutes(
+    row: ExcelJSModule.Row,
+    headers: Map<string, number>,
+    key: string,
+    defaultUnit: "day" | "hour",
+  ): number | undefined {
     const raw = SlaDatabaseImportService.optionalText(SlaDatabaseImportService.cellValue(row, headers.get(key)));
     if (!raw) return undefined;
-    const match = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(d|day|days|h|hour|hours)?$/i);
+    const match = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(m|min|minute|minutes|d|day|days|h|hour|hours)?$/i);
     if (!match) throw new Error(`Giá trị thời lượng '${raw}' không hợp lệ.`);
     const value = Number(match[1]);
     const unit = (match[2] || defaultUnit).toLowerCase();
     if (!Number.isFinite(value) || value <= 0) throw new Error(`Giá trị thời lượng '${raw}' phải lớn hơn 0.`);
-    if (defaultUnit === "day") return unit.startsWith("h") ? value / 24 : value;
-    return unit.startsWith("h") ? value : value * 24;
+    if (unit.startsWith("m")) return Math.round(value);
+    if (unit.startsWith("h")) return Math.round(value * 60);
+    return Math.round(value * (defaultUnit === "day" ? SLA_CALENDAR_DAY_MINUTES : 24 * 60));
   }
 
   private static warningThreshold(
@@ -381,6 +456,12 @@ export default class SlaDatabaseImportService {
     const value = raw ? Number(raw) : NaN;
     if (!Number.isFinite(value) || value <= 0) throw new Error(`Cột '${key}' phải là số dương.`);
     return value;
+  }
+
+  private static parseSeverity(value: string): TicketSeverity | undefined {
+    const normalized = value.trim().toLowerCase().replace(/\s+/g, " ");
+    return TICKET_SEVERITIES.find((severity) =>
+      severity.toLowerCase().replace(/\s+/g, " ") === normalized);
   }
 
   private static textByHeader(row: ExcelJSModule.Row, headers: Map<string, number>, key: string): string {

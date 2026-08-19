@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 import { ActionButton } from "@core/ui/buttons";
 import { useToast } from "@core/ui/Toast";
@@ -73,6 +74,7 @@ const renderLines = (lines: readonly string[], emptyText: string): React.ReactNo
 export const SlaCalendarsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
+  const isCompactViewport = useIsMobile(1024);
   const toast = useToast();
   const [seed, setSeed] = React.useState<IBusinessCalendar>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -178,6 +180,13 @@ export const SlaCalendarsSection: React.FC<{
     },
   ], [vm.canManageCalendar]);
 
+  const visibleColumns = React.useMemo(
+    () => isCompactViewport
+      ? columns.filter((column) => ["code", "name", "timezone", "status", "actions"].includes(column.id || ""))
+      : columns,
+    [columns, isCompactViewport],
+  );
+
   return (
     <>
       <SlaMetricStrip metrics={[
@@ -225,7 +234,7 @@ export const SlaCalendarsSection: React.FC<{
       </div>
 
       <DataTable
-        columns={columns}
+        columns={visibleColumns}
         emptyDescription="Tạo lịch chính sách trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
         emptyTitle="Chưa có lịch chính sách"
         items={[...filteredCalendars]}

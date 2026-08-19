@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { saveAs } from "file-saver";
+import { useIsMobile } from "@core/hooks";
 
 import {
   Layer,
@@ -28,20 +29,27 @@ import styles from "../../styles/SlaManagementPage.module.scss";
 
 const formatMinutes = (value?: number): string =>
   typeof value === "number" && Number.isFinite(value) && value > 0
-    ? `${value} phút`
+    ? `${Math.round(value)} phút`
     : "-";
+
+const formatNumber = (value: number): string =>
+  value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
 const formatHours = (value?: number): string => {
   const hours = minutesToHours(value);
   return typeof hours === "number" && Number.isFinite(hours) && hours > 0
-    ? `${hours} giờ`
+    ? `${formatNumber(hours)} giờ`
     : "-";
 };
 
 const formatDays = (value?: number): string => {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0 && value < 24 * 60) {
+    const hours = minutesToHours(value);
+    return `${formatNumber(hours as number)} giờ`;
+  }
   const days = minutesToDays(value);
   return typeof days === "number" && Number.isFinite(days) && days > 0
-    ? `${days} ngày`
+    ? `${formatNumber(days)} ngày`
     : "-";
 };
 
@@ -54,6 +62,7 @@ const plainDescription = (value?: string): string => {
 export const SlaDefinitionsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
+  const isCompactViewport = useIsMobile(1024);
   const toast = useToast();
   const [seed, setSeed] =
     React.useState<ISlaPolicyAdministrationRecord>();
@@ -103,6 +112,12 @@ export const SlaDefinitionsSection: React.FC<{
         const calendar = vm.calendars.find((item) => item.id === policy.businessCalendarId);
         return calendar ? calendar.name : "-";
       },
+    },
+    {
+      id: "severity",
+      title: "Mức độ sự cố",
+      width: "180px",
+      render: (policy) => policy.severity || "-",
     },
     {
       id: "response",
@@ -204,6 +219,13 @@ export const SlaDefinitionsSection: React.FC<{
     },
   ], [vm.calendars, vm.canManageCatalog, vm.openPolicyHistory]);
 
+  const visibleColumns = React.useMemo(
+    () => isCompactViewport
+      ? columns.filter((column) => ["code", "calendar", "response", "status", "actions"].includes(column.id || ""))
+      : columns,
+    [columns, isCompactViewport],
+  );
+
   return (
     <>
       <SlaMetricStrip metrics={[
@@ -246,18 +268,25 @@ export const SlaDefinitionsSection: React.FC<{
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
-              const calendar = vm.calendars.find((item) => item.status === "Published" || item.isActive);
-              if (!calendar) {
-                toast.error("Không có Business Calendar đang hoạt động để nhập SLA.");
+              const activeCalendars = vm.calendars.filter((item) => item.status === "Published" || item.isActive);
+              const calendarKey = (item: typeof vm.calendars[number]): string =>
+                `${item.code} ${item.name}`.toLowerCase().replace(/\s+/g, "");
+              const weekendCalendar = activeCalendars.find((item) => /24[\/x]7/.test(calendarKey(item)));
+              const businessHoursCalendar = activeCalendars.find((item) =>
+                !/24[\/x]7/.test(calendarKey(item)) && /bảohành|business|bìnhthường/.test(calendarKey(item)))
+                || activeCalendars.find((item) => !/24[\/x]7/.test(calendarKey(item)));
+              if (!weekendCalendar || !businessHoursCalendar) {
+                toast.error("Cần có đủ lịch 24/7 và lịch bảo hành bình thường để nhập SLA.");
                 return;
               }
               setIsImporting(true);
               void vm.importDefinitions(file, {
-                calendarId: calendar.id,
+                weekendCalendarId: weekendCalendar.id,
+                businessHoursCalendarId: businessHoursCalendar.id,
                 status: "Published",
                 skipExisting: true,
               }).then((result) => {
-                toast.success(`Đã nhập ${result.imported.length} SLA; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
+                toast.success(`Đã nhập ${result.imported.length} SLA, cập nhật ${result.updated.length} mức độ sự cố và ${result.importedMappings.length} liên kết dự án; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
               }).catch((error) => {
                 toast.error(error instanceof Error ? error.message : "Không thể nhập file Excel SLA.");
               }).finally(() => setIsImporting(false));
@@ -304,7 +333,7 @@ export const SlaDefinitionsSection: React.FC<{
       </div>
 
       <DataTable
-        columns={columns}
+        columns={visibleColumns}
         emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
         emptyTitle="Chưa có chính sách SLA"
         items={policyPagination.paginatedItems}

@@ -41,6 +41,7 @@ export interface IAssetTableProps {
   getProjectHref?: (asset: IAsset) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
+  loading?: boolean;
 }
 
 export const AssetTable: React.FC<IAssetTableProps> = ({
@@ -56,6 +57,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   getProjectHref,
   emptyTitle,
   emptyDescription,
+  loading = false,
 }) => {
   const columns: Column<IAsset>[] = [
     {
@@ -121,6 +123,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   return <DataTable
         items={assets as any[]}
         columns={columns}
+        loading={loading}
         scrollMode="page"
         emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"}
         emptyDescription={

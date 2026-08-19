@@ -2,6 +2,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
   ENV_TSS_SLA_DEFINITIONS_LIST_TITLE,
+  ENV_TSS_SEVERITY_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
@@ -67,7 +68,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(true),
-          expand: [calendarField],
+          expand: [calendarField, "SeverityId"],
           orderBy: [
             { field: "SlaCode" },
             { field: "EffectiveFrom", ascending: false },
@@ -87,7 +88,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(false),
-          expand: [calendarField],
+          expand: [calendarField, "SeverityId"],
           orderBy: [
             { field: "SlaCode" },
             { field: "Created", ascending: false },
@@ -127,7 +128,7 @@ export default class SlaPolicyAdministrationRepository
         id,
         {
           select: this.definitionSelect(true),
-          expand: ["CalendarId"],
+          expand: ["CalendarId", "SeverityId"],
         },
       );
       this.effectiveSchemaReady = true;
@@ -139,7 +140,7 @@ export default class SlaPolicyAdministrationRepository
         id,
         {
           select: this.definitionSelect(false),
-          expand: ["CalendarId"],
+          expand: ["CalendarId", "SeverityId"],
         },
       );
     }
@@ -157,7 +158,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(true),
-          expand: ["CalendarId"],
+          expand: ["CalendarId", "SeverityId"],
           filter: `SlaCode eq '${escapedCode}'`,
           orderBy: [{ field: "EffectiveFrom", ascending: false }],
           top: 200,
@@ -171,7 +172,7 @@ export default class SlaPolicyAdministrationRepository
         this.listTitle(),
         {
           select: this.definitionSelect(false),
-          expand: ["CalendarId"],
+          expand: ["CalendarId", "SeverityId"],
           filter: `SlaCode eq '${escapedCode}'`,
           orderBy: [{ field: "Created", ascending: false }],
           top: 200,
@@ -207,6 +208,9 @@ export default class SlaPolicyAdministrationRepository
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       SlaCode: normalizedPolicy.code,
       Description: normalizedPolicy.description || null,
+      SeverityIdId: normalizedPolicy.severity
+        ? await this.resolveSeverityId(normalizedPolicy.severity)
+        : null,
       CalendarIdId: normalizedPolicy.businessCalendarId,
       ResponseMinutes: normalizedPolicy.responseMinutes,
       OnsiteHours: minutesToHours(normalizedPolicy.onsiteMinutes),
@@ -248,6 +252,9 @@ export default class SlaPolicyAdministrationRepository
     await this.updateItemWithEtag(policy.id, {
       SlaCode: normalizeSlaCode(policy.code),
       Description: policy.description || null,
+      SeverityIdId: policy.severity
+        ? await this.resolveSeverityId(policy.severity)
+        : null,
       CalendarIdId: policy.businessCalendarId,
       ResponseMinutes: policy.responseMinutes,
       OnsiteHours: minutesToHours(policy.onsiteMinutes),
@@ -262,8 +269,23 @@ export default class SlaPolicyAdministrationRepository
     return updated;
   }
 
+  public async updatePolicySeverity(
+    policy: ISlaPolicyAdministrationRecord,
+    severity: string,
+  ): Promise<ISlaPolicyAdministrationRecord> {
+    await this.updateItemWithEtag(
+      policy.id,
+      { SeverityIdId: await this.resolveSeverityId(severity) },
+      policy.etag,
+    );
+    const updated = await this.getById(policy.id);
+    if (!updated) throw new Error("Không thể tải lại SLA sau khi cập nhật mức độ sự cố.");
+    return updated;
+  }
+
   private map(item: ISlaDefinitionItem): ISlaPolicyAdministrationRecord {
     const calendarId = this.lookupId(item.CalendarId);
+    const severity = this.lookupText(item.SeverityId, "Level");
     const status = this.status(item.Status);
     const code = this.requiredString(item.SlaCode, "SlaCode");
     const revisionLabel = this.revisionLabel(item);
@@ -282,6 +304,7 @@ export default class SlaPolicyAdministrationRepository
       // into Title.
       name: code,
       description: this.optionalString(item.Description),
+      severity,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
       businessCalendarId: calendarId,
       responseMinutes: this.requiredNumber(
@@ -333,6 +356,25 @@ export default class SlaPolicyAdministrationRepository
       : undefined;
   }
 
+  private lookupText(value: ISlaDefinitionItem[string], property: string): string | undefined {
+    return typeof value === "object" && value &&
+      typeof (value as Record<string, unknown>)[property] === "string"
+      ? String((value as Record<string, unknown>)[property]).trim() || undefined
+      : undefined;
+  }
+
+  private async resolveSeverityId(level: string): Promise<number> {
+    if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured.");
+    const result = await this.getItems<Record<string, unknown>>(ENV_TSS_SEVERITY_LIST_TITLE, {
+      select: ["Id", "Level"],
+      filter: `Level eq '${this.escapeODataValue(level.trim())}'`,
+      top: 2,
+    });
+    const match = result.items.find((item) => typeof item.Id === "number");
+    if (!match) throw new Error(`Không tìm thấy Severity '${level}'.`);
+    return match.Id as number;
+  }
+
   private requiredString(
     value: ISlaDefinitionItem[string],
     field: string,
@@ -379,6 +421,8 @@ export default class SlaPolicyAdministrationRepository
         ? ["EffectiveFrom", "EffectiveTo"]
         : []),
       "CalendarId/Id",
+      "SeverityId/Id",
+      "SeverityId/Level",
       "Description",
       "ResponseMinutes",
       "OnsiteHours",

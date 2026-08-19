@@ -42,17 +42,10 @@ export default class SupportProjectRepository extends ListRepository {
           "CustomerWarning",
           "VendorWarning",
           "CustomerId/Id",
-          "CustomerId/CustomerName",
           "CustomerId/CustomerCode",
           "DeviceId/Id",
-          "DeviceId/Title",
-          "DeviceId/AssetCode",
-          "DeviceId/DeviceName",
-          "DeviceId/PartNumber",
-          "DeviceId/SerialNumberNormalized",
-          "DeviceId/SerialNumber",
+          "DeviceId/DeviceCode",
           "POId/Id",
-          "POId/Title",
           "POId/POCode",
           "VendorId/VendorID",
         ],
@@ -75,24 +68,18 @@ export default class SupportProjectRepository extends ListRepository {
             "CustomerWarning",
             "VendorWarning",
             "CustomerId/Id",
-            "CustomerId/CustomerName",
-            "CustomerIdId",
+            "CustomerId/CustomerCode",
             "DeviceId/Id",
-            "DeviceId/Title",
-            "DeviceId/PartNumber",
-            "DeviceId/SerialNumberNormalized",
-            "DeviceId/SerialNumber",
-            "DeviceIdId",
+            "DeviceId/DeviceCode",
             "POId/Id",
             "POId/Title",
-            "POIdId",
             "VendorId/VendorID",
-            "VendorIdId",
           ],
           expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
         });
       } catch (err2) {
         console.warn("[SupportProjectRepository] Fallback also failed.", err2);
+        throw err2;
       }
     }
 

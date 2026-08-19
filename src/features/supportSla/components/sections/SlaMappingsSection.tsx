@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 import { ActionButton } from "@core/ui/buttons";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
@@ -18,6 +19,7 @@ import styles from "../../styles/SlaManagementPage.module.scss";
 export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
+  const isCompactViewport = useIsMobile(1024);
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -116,6 +118,13 @@ export const SlaMappingsSection: React.FC<{
     },
   ], [projectLabel, vm.canManageMapping, vm.policies]);
 
+  const visibleColumns = React.useMemo(
+    () => isCompactViewport
+      ? columns.filter((column) => ["project", "severity", "sla", "priority", "actions"].includes(column.id || ""))
+      : columns,
+    [columns, isCompactViewport],
+  );
+
   return (
     <>
       <SlaMetricStrip metrics={[
@@ -154,7 +163,7 @@ export const SlaMappingsSection: React.FC<{
       </div>
 
       <DataTable
-        columns={columns}
+        columns={visibleColumns}
         emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
         emptyTitle="Chưa có liên kết dự án"
         items={mappingPagination.paginatedItems}

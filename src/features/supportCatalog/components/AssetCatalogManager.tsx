@@ -283,6 +283,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
+      {vm.error && (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+          <InlineAlert type="error" message={vm.error} />
+          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ THIẾT BỊ</div>
@@ -359,6 +365,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
 
         <AssetTable
           assets={pagination.paginatedItems}
+          loading={vm.isLoading}
           projectMap={listVM.projectMap}
           projectNameMap={listVM.projectNameMap}
           dynamicVendorOptions={dynamicVendorOptions}

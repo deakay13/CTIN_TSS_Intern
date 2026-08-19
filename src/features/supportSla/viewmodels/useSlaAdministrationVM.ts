@@ -271,10 +271,14 @@ export const useSlaAdministrationVM = (
     options: ISlaDatabaseImportOptions,
   ): Promise<ISlaDatabaseImportResult> => {
     requireCatalogPublisher();
-    const result = await databaseImportRef.current!.importFile(file, options);
+    const result = await databaseImportRef.current!.importFile(file, {
+      ...options,
+      projects: options.projects || projects,
+      existingMappings: options.existingMappings || mappings,
+    });
     await refreshDefinitions();
     return result;
-  }, [refreshDefinitions, requireCatalogPublisher]);
+  }, [mappings, projects, refreshDefinitions, requireCatalogPublisher]);
 
   const exportDefinitions = React.useCallback((): Promise<ISlaDatabaseExportArtifact> =>
     SlaDatabaseImportService.exportPolicies(policies), [policies]);

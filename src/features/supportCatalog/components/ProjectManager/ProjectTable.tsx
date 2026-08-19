@@ -5,6 +5,13 @@ import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 
+const formatDeviceListForTable = (value?: string): string => {
+  if (!value) return "—";
+  const devices = value.split(";").map((device) => device.trim()).filter(Boolean);
+  if (devices.length <= 2) return devices.join("; ");
+  return `${devices.slice(0, 2).join("; ")}; ...`;
+};
+
 export interface IProjectTableProps {
   projects: readonly ISupportProject[];
   hasManageRole: boolean;
@@ -13,6 +20,7 @@ export interface IProjectTableProps {
   getCustomerHref?: (project: ISupportProject) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
+  loading?: boolean;
 }
 
 export const ProjectTable: React.FC<IProjectTableProps> = ({
@@ -23,6 +31,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   getCustomerHref,
   emptyTitle,
   emptyDescription,
+  loading = false,
 }) => {
   const columns: Column<ISupportProject>[] = [
     {
@@ -115,10 +124,15 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     });
   }
 
+  const visibleColumns = columns.filter(
+    (column) => column.id !== "devicePartNumber" && column.id !== "deviceSerialNumber",
+  );
+
   return (
     <DataTable
       items={projects as ISupportProject[]}
-      columns={columns}
+      columns={visibleColumns}
+      loading={loading}
       scrollMode="page"
       emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
       emptyDescription={

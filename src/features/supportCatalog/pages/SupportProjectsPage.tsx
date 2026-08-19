@@ -395,6 +395,12 @@ const ManagedProjects: React.FC<
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
+      {vm.error && (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+          <InlineAlert type="error" message={vm.error} />
+          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
           <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ DỰ ÁN</div>
@@ -472,6 +478,7 @@ const ManagedProjects: React.FC<
         <ProjectTable
           projects={pagination.paginatedItems}
           hasManageRole={hasManageRole}
+          loading={vm.isLoading}
           onEdit={formVM.openEditModal}
           getAssetsHref={
             canViewAssets

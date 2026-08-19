@@ -11,6 +11,7 @@ export interface ISupportProject {
   vendorServiceStartAt?: Date;
   vendorServiceEndAt?: Date;
   deviceId?: number;
+  deviceIds?: number[];
   deviceName?: string;
   devicePartNumber?: string;
   deviceSerialNumber?: string;
