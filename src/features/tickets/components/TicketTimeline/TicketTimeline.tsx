@@ -7,7 +7,7 @@ import type { ITicketStoredFormResponse, TicketDynamicFormValue } from "../../co
 import type { ITicketWorklogInput, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
 import { TicketWorklogCorrectionForm } from "./TicketWorklogCorrectionForm";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
-import styles from "./TicketTimeline.module.scss";
+import styles from "../../styles/TicketTimeline.module.scss";
 
 const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;

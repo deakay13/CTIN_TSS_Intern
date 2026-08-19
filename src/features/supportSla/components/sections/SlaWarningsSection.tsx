@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -21,7 +22,7 @@ import {
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 type NotificationCommand =
   | { kind: "evaluate"; title: string; message: string }
@@ -45,6 +46,7 @@ const formatSlaThreshold = (thresholdMinutes: number): string => {
 export const SlaWarningsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
+  const isCompactViewport = useIsMobile(1024);
   const toast = useToast();
   const [seed, setSeed] =
     React.useState<ISlaWarningPolicyDefinition>();
@@ -187,6 +189,13 @@ export const SlaWarningsSection: React.FC<{
     },
   ], [vm.canManageNotifications, vm.policies]);
 
+  const visibleWarningColumns = React.useMemo(
+    () => isCompactViewport
+      ? warningColumns.filter((column) => ["sla", "milestone", "threshold", "status", "actions"].includes(column.id || ""))
+      : warningColumns,
+    [warningColumns, isCompactViewport],
+  );
+
   const logColumns = React.useMemo<
     Column<ISlaNotificationOutboxRecord>[]
   >(() => [
@@ -283,6 +292,13 @@ export const SlaWarningsSection: React.FC<{
       },
     },
   ], [isRunningCommand, vm.canManageNotifications]);
+
+  const visibleLogColumns = React.useMemo(
+    () => isCompactViewport
+      ? logColumns.filter((column) => ["ticket", "action", "status", "actions"].includes(column.id || ""))
+      : logColumns,
+    [logColumns, isCompactViewport],
+  );
 
   const runCommand = async (): Promise<void> => {
     if (!command) return;
@@ -465,7 +481,7 @@ export const SlaWarningsSection: React.FC<{
             </div>
           )}
           <DataTable
-            columns={logColumns}
+            columns={visibleLogColumns}
             emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
             emptyTitle="Chưa có thông báo dự kiến"
             items={logPagination.paginatedItems}
@@ -473,7 +489,7 @@ export const SlaWarningsSection: React.FC<{
         </>
       ) : (
         <DataTable
-          columns={warningColumns}
+          columns={visibleWarningColumns}
           emptyDescription="Tạo quy tắc cảnh báo hoặc chuyển cấp cho SLA đã phát hành."
           emptyTitle="Chưa có chính sách cảnh báo"
           items={warningPagination.paginatedItems}

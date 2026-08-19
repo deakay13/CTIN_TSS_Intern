@@ -5,7 +5,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
 import { SidePanel } from "@core/ui/SidePanel";
 
-import styles from "./SlaFlowShell.module.scss";
+import styles from "../../styles/SlaFlowShell.module.scss";
 
 export interface ISlaFlowStep {
   id: string;

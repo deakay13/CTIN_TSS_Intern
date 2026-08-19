@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export type SlaCheckStatus = "loading" | "valid" | "mismatch" | "invalid";
 

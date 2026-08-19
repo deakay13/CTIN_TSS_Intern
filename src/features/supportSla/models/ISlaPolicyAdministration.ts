@@ -8,6 +8,8 @@ export interface ISlaPolicyAdministrationRecord {
   code: string;
   name: string;
   description?: string;
+  /** Level from TSS_Severity; persisted through SeverityId lookup. */
+  severity?: string;
   calendarType: SlaCalendarType;
   businessCalendarId?: number;
   responseMinutes: number;

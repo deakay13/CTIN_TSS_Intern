@@ -23,7 +23,7 @@ import {
 import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export type { ITicketCustomerOption, ITicketDeviceOption } from "./TicketScopeFields";
 export type {

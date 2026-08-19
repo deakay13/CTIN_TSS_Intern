@@ -7,7 +7,7 @@ import type { ISlaProjectOption } from "../../models/ISlaProjectCatalog";
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaSeverityLabel } from "../SlaUiLabels";
-import styles from "./SlaForms.module.scss";
+import styles from "../../styles/SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
 

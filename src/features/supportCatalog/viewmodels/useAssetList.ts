@@ -70,7 +70,12 @@ export const useAssetList = (
   const deviceProjectMap = React.useMemo(() => {
     const map = new Map<number, ISupportProject>();
     projects.forEach((p) => {
-      if (p.deviceId) map.set(p.deviceId, p);
+      const deviceIds = p.deviceIds && p.deviceIds.length > 0
+        ? p.deviceIds
+        : p.deviceId
+        ? [p.deviceId]
+        : [];
+      deviceIds.forEach((deviceId) => map.set(deviceId, p));
     });
     return map;
   }, [projects]);

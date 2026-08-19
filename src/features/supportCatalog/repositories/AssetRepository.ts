@@ -48,10 +48,15 @@ export default class AssetRepository extends ListRepository {
         expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
-    } catch {
-      items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-        orderBy: [{ field: "DeviceCode", ascending: true }],
-      });
+    } catch (err) {
+      try {
+        items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+          orderBy: [{ field: "DeviceCode", ascending: true }],
+        });
+      } catch (fallbackError) {
+        console.warn("[AssetRepository] Failed to fetch devices with fallback query.", { err, fallbackError });
+        throw fallbackError;
+      }
     }
     return items.map((item) => AssetMapper.mapAsset(item));
   }

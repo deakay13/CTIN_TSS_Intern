@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { TicketQueueKind } from "../../viewmodels/useTicketListVM";
-import styles from "./Tickets.module.scss";
+import styles from "../../styles/Tickets.module.scss";
 
 export interface ITicketQueueCountsHeader {
   myTickets: number;

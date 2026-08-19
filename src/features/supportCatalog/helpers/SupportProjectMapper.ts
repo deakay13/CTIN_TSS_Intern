@@ -13,7 +13,9 @@ export class SupportProjectMapper {
       customerName = item.CustomerIdId ? `Khách hàng #${item.CustomerIdId}` : "Chưa chọn Khách hàng";
     }
 
-    const customerId = item.CustomerIdId || (typeof item.CustomerId === "number" ? item.CustomerId : undefined);
+    const customerId = item.CustomerIdId
+      || this.lookupIds(item.CustomerId)[0]
+      || (typeof item.CustomerId === "number" ? item.CustomerId : undefined);
     
     const deviceLookups = this.lookupCollection(item.DeviceId);
     const firstDevice = deviceLookups[0];
@@ -21,25 +23,38 @@ export class SupportProjectMapper {
     let devicePartNumber = "";
     let deviceSerialNumber = "";
     if (firstDevice) {
-      deviceName = firstDevice.Title || firstDevice.AssetCode || firstDevice.DeviceName || "";
+      const deviceCodes = deviceLookups
+        .map((device) => device.DeviceCode || device.Title || device.AssetCode || device.DeviceName || "")
+        .filter((code): code is string => Boolean(code));
+      const uniqueDeviceCodes = Array.from(new Set(deviceCodes));
+      deviceName = uniqueDeviceCodes.length > 2
+        ? `${uniqueDeviceCodes.slice(0, 2).join("; ")}; ...`
+        : uniqueDeviceCodes.join("; ");
       devicePartNumber = firstDevice.PartNumber || "";
       deviceSerialNumber = firstDevice.SerialNumberNormalized || firstDevice.SerialNumber || "";
     }
     const deviceId = this.lookupIds(item.DeviceIdId)[0]
       || this.lookupIds(item.DeviceId)[0]
       || (typeof item.DeviceId === "number" ? item.DeviceId : undefined);
+    const deviceIds = this.lookupIds(item.DeviceIdId).length > 0
+      ? this.lookupIds(item.DeviceIdId)
+      : this.lookupIds(item.DeviceId);
 
     let poCode = "";
     if (typeof item.POId === "object" && item.POId) {
       poCode = item.POId.Title || item.POId.POCode || "";
     }
-    const poId = item.POIdId || (typeof item.POId === "number" ? item.POId : undefined);
+    const poId = item.POIdId
+      || this.lookupIds(item.POId)[0]
+      || (typeof item.POId === "number" ? item.POId : undefined);
 
     let vendorID = "";
     if (typeof item.VendorId === "object" && item.VendorId) {
       vendorID = item.VendorId.VendorID || "";
     }
-    const vendorId = item.VendorIdId || (typeof item.VendorId === "number" ? item.VendorId : undefined);
+    const vendorId = item.VendorIdId
+      || this.lookupIds(item.VendorId)[0]
+      || (typeof item.VendorId === "number" ? item.VendorId : undefined);
 
     const customerServiceStartAt = this.getOptionalDate(item, "ServiceStartDate");
     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
@@ -57,6 +72,7 @@ export class SupportProjectMapper {
       vendorServiceStartAt,
       vendorServiceEndAt,
       deviceId,
+      deviceIds,
       deviceName,
       devicePartNumber,
       deviceSerialNumber,

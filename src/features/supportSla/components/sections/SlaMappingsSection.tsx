@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 import { ActionButton } from "@core/ui/buttons";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
@@ -13,11 +14,12 @@ import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
+  const isCompactViewport = useIsMobile(1024);
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -116,6 +118,13 @@ export const SlaMappingsSection: React.FC<{
     },
   ], [projectLabel, vm.canManageMapping, vm.policies]);
 
+  const visibleColumns = React.useMemo(
+    () => isCompactViewport
+      ? columns.filter((column) => ["project", "severity", "sla", "priority", "actions"].includes(column.id || ""))
+      : columns,
+    [columns, isCompactViewport],
+  );
+
   return (
     <>
       <SlaMetricStrip metrics={[
@@ -153,22 +162,25 @@ export const SlaMappingsSection: React.FC<{
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
-        emptyTitle="Chưa có liên kết dự án"
-        items={mappingPagination.paginatedItems}
-      />
-      <PaginationControls
-        currentPage={mappingPagination.currentPage}
-        onPageChange={mappingPagination.setCurrentPage}
-        onPageSizeChange={mappingPagination.setPageSize}
-        pageSize={mappingPagination.pageSize}
-        pageSizeOptions={[10, 20, 50]}
-        totalItems={filteredMappings.length}
-        totalPages={mappingPagination.totalPages}
-        unit="liên kết"
-      />
+      <div className={styles.catalogTableArea}>
+        <DataTable
+          columns={visibleColumns}
+          emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
+          emptyTitle="Chưa có liên kết dự án"
+          items={mappingPagination.paginatedItems}
+        />
+        <PaginationControls
+          className={styles.catalogPagination}
+          currentPage={mappingPagination.currentPage}
+          onPageChange={mappingPagination.setCurrentPage}
+          onPageSizeChange={mappingPagination.setPageSize}
+          pageSize={mappingPagination.pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          totalItems={filteredMappings.length}
+          totalPages={mappingPagination.totalPages}
+          unit="liên kết"
+        />
+      </div>
 
       <SlaMappingFlow
         onCancel={() => setFormOpen(false)}

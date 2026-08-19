@@ -52,7 +52,7 @@
 .categoryTabs {
   min-width: 0;
   padding: 0 24px;
-  overflow: hidden;
+  overflow: visible;
   border-bottom: 1px solid var(--sla-border);
   background: #fff;
 }
@@ -410,6 +410,54 @@
   background: #fff;
   color: #173e5d;
   font-size: 12px;
+}
+
+.catalogTableArea {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+}
+
+.catalogTableArea > div:first-child {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 390px;
+}
+
+.catalogPagination {
+  flex: 0 0 auto;
+}
+
+.catalogPagination > div:nth-child(2) {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.catalogPagination > div:first-child > span:first-child {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  /* Keep the pager controls while removing the redundant "Hiển thị ..." text. */
+  .catalogPagination > div:first-child {
+    display: none;
+  }
+
+  .catalogPagination > div:last-child {
+    position: absolute;
+    right: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .catalogTableArea {
+    min-height: 360px;
+  }
+
+  .catalogTableArea > div:first-child {
+    min-height: 310px;
+  }
 }
 
 .eventSearch {
@@ -1100,9 +1148,123 @@
 }
 
 @media (max-width: 1024px) {
+  .categoryTabs {
+    padding-inline: 12px;
+  }
+
   .content {
     min-height: 580px;
     padding: 20px;
+  }
+
+  .sectionToolbar,
+  .automationHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .definitionsToolbar {
+    align-items: stretch;
+  }
+
+  .definitionsFilters,
+  .definitionsActions,
+  .catalogFilters,
+  .catalogActions,
+  .eventFilters {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .definitionsActions,
+  .catalogActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+  }
+
+  .definitionsActions > *,
+  .catalogActions > * {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .definitionsFilters select,
+  .definitionsActions input,
+  .definitionsActions button,
+  .catalogFilters input,
+  .catalogFilters select,
+  .catalogActions input,
+  .catalogActions button,
+  .eventFilters > *,
+  .eventSearch {
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .eventFilters {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .eventPageHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .eventPageSelector {
+    width: 100%;
+    max-width: none;
+  }
+
+  .eventDateFilters {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .eventDateFilters input {
+    flex: 1 1 180px;
+    min-width: 0;
+    width: auto;
+  }
+
+  .slaEventHistoryFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .slaEventPanelFooter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .slaEventPanelFooterActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compactActions {
+    flex-wrap: wrap;
+  }
+
+  .compactActions button {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .eventSearch input,
+  .eventFilters select,
+  .definitionsFilters select,
+  .definitionsActions input,
+  .catalogFilters input,
+  .catalogFilters select {
+    min-height: 44px;
+  }
+
+  .sectionToolbar button,
+  .automationHeader button {
+    min-height: 44px;
   }
 
   .metricStrip,
@@ -1278,6 +1440,11 @@
   .definitionsFilters,
   .definitionsActions {
     width: 100%;
+  }
+
+  .definitionsActions,
+  .catalogActions {
+    grid-template-columns: 1fr;
   }
 
   .catalogFilters {

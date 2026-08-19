@@ -15,7 +15,7 @@ import {
 } from "../../models/IBusinessCalendar";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
-import styles from "./SlaForms.module.scss";
+import styles from "../../styles/SlaForms.module.scss";
 
 const WEEKDAY_LABEL: Record<BusinessWeekday, string> = {
   Monday: "Thứ 2",

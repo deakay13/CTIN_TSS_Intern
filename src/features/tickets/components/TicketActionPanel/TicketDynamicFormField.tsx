@@ -4,7 +4,7 @@ import type {
   ITicketDynamicFormField,
   TicketDynamicFormValue,
 } from "../../contracts/ITicketDependencyGateways";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketDynamicFormFieldProps {
   field: ITicketDynamicFormField;

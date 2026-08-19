@@ -3,7 +3,7 @@ import * as React from "react";
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketCustomerOption { id: number; label: string; code?: string; }
 export interface ITicketScopeProjectOption {

@@ -4,7 +4,7 @@ import { DropdownField } from "@core/ui/fields";
 import type { TktStatus, TktWaitingReason } from "../../contracts/ITicketContracts";
 import type { ITicket } from "../../models/ITicket";
 import { TKT_WAITING_REASONS } from "../../contracts/ITicketContracts";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 import { getWaitingReasonLabel } from "../ticketStatusPresentation";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 

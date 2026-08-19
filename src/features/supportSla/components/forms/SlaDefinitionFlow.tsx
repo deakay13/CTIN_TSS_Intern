@@ -22,7 +22,7 @@ import {
 } from "../../services/SlaDurationUnitPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
-import styles from "./SlaForms.module.scss";
+import styles from "../../styles/SlaForms.module.scss";
 
 const NOW = (): string => new Date().toISOString();
 const DISPLAY_TIME_ZONE = getSlaDisplayTimeZone();

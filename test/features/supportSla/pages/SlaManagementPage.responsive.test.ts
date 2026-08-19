@@ -5,7 +5,7 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
   const stylesheet = readFileSync(
     join(
       process.cwd(),
-      "src/features/supportSla/pages/SlaManagementPage.module.scss",
+      "src/features/supportSla/styles/SlaManagementPage.module.scss",
     ),
     "utf8",
   );

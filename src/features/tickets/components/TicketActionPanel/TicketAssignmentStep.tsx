@@ -11,7 +11,7 @@ import type { ITicket } from "../../models/ITicket";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketMemberWorkloadCard, type ITeamMemberWorkload } from "./TicketMemberWorkloadCard";
 import { useTicketAssignmentVM, type IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
 

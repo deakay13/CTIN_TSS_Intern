@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketConfirmSummary {
   summary: string;

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { TabBar, type TabItem } from "@core/ui/tabs";
 
-import styles from "../../pages/SlaManagementPage.module.scss";
+import styles from "../../styles/SlaManagementPage.module.scss";
 
 export type SlaSection =
   | "definitions"

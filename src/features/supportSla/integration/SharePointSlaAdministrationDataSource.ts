@@ -34,6 +34,10 @@ export interface ISlaPolicyAdministrationRepository {
   updateDraft(
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord>;
+  updatePolicySeverity?(
+    policy: ISlaPolicyAdministrationRecord,
+    severity: string,
+  ): Promise<ISlaPolicyAdministrationRecord>;
   archive(id: number): Promise<void>;
 }
 
@@ -220,6 +224,13 @@ implements ISlaAdministrationDataSource {
     policy: ISlaPolicyAdministrationRecord,
   ): Promise<ISlaPolicyAdministrationRecord> {
     return this.repositories.policies.publish(policy);
+  }
+
+  public updatePolicySeverity(
+    policy: ISlaPolicyAdministrationRecord,
+    severity: string,
+  ): Promise<ISlaPolicyAdministrationRecord> {
+    return this.repositories.policies.updatePolicySeverity!(policy, severity);
   }
 
   public updateDraft(

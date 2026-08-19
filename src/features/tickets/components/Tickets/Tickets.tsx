@@ -21,7 +21,7 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketMetrics } from "./TicketMetrics";
 import { TicketQueueTabs } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
-import styles from "./Tickets.module.scss";
+import styles from "../../styles/Tickets.module.scss";
 
 export interface ITicketsProps {
   queue: TicketQueueKind;

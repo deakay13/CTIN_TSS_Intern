@@ -4,7 +4,7 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { ActionButton } from "@core/ui/buttons";
 import { DropdownField } from "@core/ui/fields";
 import type { ITicket } from "../../models/ITicket";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export type TicketManualMilestone = "Onsite" | "Workaround";
 

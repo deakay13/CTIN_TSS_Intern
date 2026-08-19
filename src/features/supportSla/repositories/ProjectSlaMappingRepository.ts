@@ -196,11 +196,10 @@ export default class ProjectSlaMappingRepository
       const id = Number(item.Id);
       const code = typeof item.ProjectCode === "string" ? item.ProjectCode.trim() : "";
       const name = typeof item.ProjectName === "string" ? item.ProjectName.trim() : "";
-      const today = new Date().toISOString().slice(0, 10);
-      const serviceStart = typeof item.ServiceStartDate === "string" ? item.ServiceStartDate.slice(0, 10) : "";
-      const serviceEnd = typeof item.ServiceEndDate === "string" ? item.ServiceEndDate.slice(0, 10) : "";
-      const isActive = (!serviceStart || serviceStart <= today) && (!serviceEnd || today <= serviceEnd);
-      if (!Number.isInteger(id) || id <= 0 || !code || !isActive) return projects;
+      // SLA mappings may be imported for historical or expired projects too.
+      // Service dates control operational visibility, not whether a project
+      // can be referenced by an SLA definition from the database import.
+      if (!Number.isInteger(id) || id <= 0 || !code) return projects;
       projects.push({ id, code, name: name || code });
       return projects;
     }, []);

@@ -3,7 +3,7 @@ import { Icon } from "@fluentui/react";
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
   customerName?: string;

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { ActionButton } from "@core/ui/buttons";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketTriageSuccessViewProps {
   ticketNumber: string;

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
 import { TICKET_SOURCES, type TicketSource } from "@features/supportCore";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketRequestValues {
   summary: string;

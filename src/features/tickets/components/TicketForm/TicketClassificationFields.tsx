@@ -3,7 +3,7 @@ import * as React from "react";
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { PriorityComboBoxField } from "./PriorityComboBoxField";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSeverityOption { id: number; code: string; label?: string; }
 export interface ITicketPriorityOption { value: string; label: string; }

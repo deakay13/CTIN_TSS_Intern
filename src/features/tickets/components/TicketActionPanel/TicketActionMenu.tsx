@@ -2,7 +2,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import type { TicketActionType } from "./TicketActionPanel";
 import { getTicketStatusActionLabel, type TicketStatusAction } from "./TicketStatusAction";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketActionMenuProps {
   isNewStatus: boolean;

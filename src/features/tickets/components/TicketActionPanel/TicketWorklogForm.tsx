@@ -4,7 +4,7 @@ import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
 import type { ITicketWorklogInput, IWorklogLink, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
-import styles from "./TicketActionPanel.module.scss";
+import styles from "../../styles/TicketActionPanel.module.scss";
 
 const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;

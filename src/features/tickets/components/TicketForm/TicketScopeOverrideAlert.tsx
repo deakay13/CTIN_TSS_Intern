@@ -1,6 +1,6 @@
 import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import styles from "./TicketForm.module.scss";
+import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketScopeOverrideAlertProps {
   isProjectSelected: boolean;
