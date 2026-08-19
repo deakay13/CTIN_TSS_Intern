@@ -25,7 +25,7 @@ export function loadBridgeConfig() {
     clientId: process.env.TSS_SP_CLIENT_ID || "",
     clientSecret: process.env.TSS_SP_CLIENT_SECRET || "",
     requestTimeoutMs: integer("TSS_INTAKE_BRIDGE_REQUEST_TIMEOUT_MS", 15_000),
-    maxRequestBytes: integer("TSS_INTAKE_BRIDGE_MAX_REQUEST_BYTES", 1024 * 1024),
+    maxRequestBytes: integer("TSS_INTAKE_BRIDGE_MAX_REQUEST_BYTES", 25 * 1024 * 1024),
   };
 }
 

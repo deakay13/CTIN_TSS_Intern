@@ -4,6 +4,8 @@ import path from "node:path";
 const FILE_VERSION = 1;
 const positiveId = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
 const normalizedText = (value) => String(value ?? "").trim();
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 50;
 const invalidSnapshot = (message) => {
   const error = new Error(message);
   error.status = 400;
@@ -52,6 +54,23 @@ function normalizeSnapshot(input, syncedAt = new Date().toISOString()) {
   }
 
   return { version: FILE_VERSION, source: "sharepoint-snapshot", syncedAt, customers, projects, devices, severities };
+}
+
+function pageOf(items, { query = "", page = 1, pageSize = DEFAULT_PAGE_SIZE } = {}) {
+  const normalizedQuery = normalizedText(query).toLocaleLowerCase();
+  const filtered = normalizedQuery
+    ? items.filter((item) => Object.values(item).some((value) => normalizedText(value).toLocaleLowerCase().includes(normalizedQuery)))
+    : items;
+  const safePageSize = Math.min(Math.max(Number(pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+  const safePage = Math.max(Number(page) || 1, 1);
+  const start = (safePage - 1) * safePageSize;
+  return {
+    items: filtered.slice(start, start + safePageSize).map((item) => ({ ...item })),
+    page: safePage,
+    pageSize: safePageSize,
+    total: filtered.length,
+    hasNext: start + safePageSize < filtered.length,
+  };
 }
 
 export class SnapshotCatalogRepository {
@@ -108,6 +127,9 @@ export class SnapshotCatalogRepository {
   async listCustomers() { return this.requireFreshSnapshot().customers.map((item) => ({ ...item })); }
   async listProjects(customerId) { return this.requireFreshSnapshot().projects.filter((item) => item.customerId === Number(customerId)).map((item) => ({ ...item })); }
   async listDevices(projectId) { return this.requireFreshSnapshot().devices.filter((item) => item.projectId === Number(projectId)).map((item) => ({ ...item })); }
+  async listCustomersPage(options) { return pageOf(this.requireFreshSnapshot().customers, options); }
+  async listProjectsPage(customerId, options) { return pageOf(this.requireFreshSnapshot().projects.filter((item) => item.customerId === Number(customerId)), options); }
+  async listDevicesPage(projectId, options) { return pageOf(this.requireFreshSnapshot().devices.filter((item) => item.projectId === Number(projectId)), options); }
   async resolveSeverity(level) { return this.requireFreshSnapshot().severities.find((item) => item.level.toLowerCase() === normalizedText(level).toLowerCase()); }
 }
 
