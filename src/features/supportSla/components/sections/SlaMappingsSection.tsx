@@ -16,6 +16,13 @@ import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
+const formatProjectName = (value: string): string => {
+  const normalized = value.trim().toLocaleLowerCase("vi-VN");
+  return normalized
+    ? normalized.charAt(0).toLocaleUpperCase("vi-VN") + normalized.slice(1)
+    : "";
+};
+
 export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
@@ -34,7 +41,7 @@ export const SlaMappingsSection: React.FC<{
     return project?.name || "Không tìm thấy tên dự án";
   }, [vm.projects]);
   const projectName = React.useCallback((projectId: number): string => {
-    return vm.projects.find((item) => item.id === projectId)?.name || "";
+    return formatProjectName(vm.projects.find((item) => item.id === projectId)?.name || "");
   }, [vm.projects]);
   const filteredMappings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -56,7 +63,7 @@ export const SlaMappingsSection: React.FC<{
       title: "Dự án",
       width: "100px",
       sortAccessor: (mapping) => mapping.projectId,
-       render: (mapping) => projectLabel(mapping.projectId),
+       render: (mapping) => formatProjectName(projectLabel(mapping.projectId)),
     },
     {
       id: "severity",

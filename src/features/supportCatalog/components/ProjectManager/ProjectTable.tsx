@@ -12,6 +12,13 @@ const formatDeviceListForTable = (value?: string): string => {
   return `${devices.slice(0, 2).join("; ")}; ...`;
 };
 
+const formatProjectNameForTable = (value?: string): string => {
+  const normalized = (value || "").trim().toLocaleLowerCase("vi-VN");
+  return normalized
+    ? normalized.charAt(0).toLocaleUpperCase("vi-VN") + normalized.slice(1)
+    : "";
+};
+
 export interface IProjectTableProps {
   projects: readonly ISupportProject[];
   hasManageRole: boolean;
@@ -47,7 +54,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "projectName", title: "Tên Dự án", width: "180px", sortAccessor: (item) => item.projectName || item.code,
-      render: (item) => item.projectName || item.code,
+      render: (item) => formatProjectNameForTable(item.projectName) || item.code,
     },
     {
       id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",

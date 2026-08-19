@@ -32,6 +32,7 @@ const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
 const defaultDraft = (): ISlaPolicyDraftInput => ({
   code: "",
   name: "",
+  severity: "Medium",
   calendarType: "BusinessHours",
   responseMinutes: 30,
   resolutionMinutes: 480,
@@ -45,6 +46,7 @@ const toDraft = (
   code: seed.code,
   name: seed.name,
   description: seed.description,
+  severity: seed.severity,
   calendarType: seed.calendarType,
   businessCalendarId: seed.businessCalendarId,
   responseMinutes: seed.responseMinutes,
@@ -60,9 +62,10 @@ export const SlaDefinitionFlow: React.FC<{
   open: boolean;
   seed?: ISlaPolicyAdministrationRecord;
   calendars: readonly IBusinessCalendar[];
+  severityOptions: readonly string[];
   onCancel: () => void;
   onPublish: (command: ISlaPublishCommand) => Promise<boolean>;
-}> = ({ open, seed, calendars, onCancel, onPublish }) => {
+}> = ({ open, seed, calendars, severityOptions, onCancel, onPublish }) => {
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -254,4 +257,4 @@ export const SlaDefinitionFlow: React.FC<{
   );
 };
 
-export default SlaDefinitionFlow;
+export default SlaDefinitionFlow
