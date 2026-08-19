@@ -51,12 +51,12 @@ describe("ProjectDataImportRepository device creation", () => {
     const customer = await repository.findOrCreateCustomer(first.customer);
     const vendor = await repository.findOrCreateVendor(first.supplier);
     const firstDevice = await repository.findOrCreateDevice(first, vendor.id);
-    await repository.upsertProject(first, { customerId: customer.id, vendorId: vendor.id, deviceId: firstDevice.id, supStartDate: "", supEndDate: "" });
+    await repository.upsertProject(first, { customerId: customer.id, vendorId: vendor.id, deviceIds: [firstDevice.id], supStartDate: "", supEndDate: "" });
 
     const sameCustomer = await repository.findOrCreateCustomer(second.customer);
     const sameVendor = await repository.findOrCreateVendor(second.supplier);
     const secondDevice = await repository.findOrCreateDevice(second, sameVendor.id);
-    await repository.upsertProject(second, { customerId: sameCustomer.id, vendorId: sameVendor.id, deviceId: secondDevice.id, supStartDate: "", supEndDate: "" });
+    await repository.upsertProject(second, { customerId: sameCustomer.id, vendorId: sameVendor.id, deviceIds: [secondDevice.id], supStartDate: "", supEndDate: "" });
 
     expect(sameCustomer.id).toBe(1);
     expect(sameVendor.id).toBe(2);

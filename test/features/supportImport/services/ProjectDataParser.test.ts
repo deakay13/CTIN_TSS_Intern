@@ -85,6 +85,35 @@ describe("ProjectDataParser", () => {
     expect(record.vendorWarning).toBe("ACTIVE");
   });
 
+  it("treats a cached Excel formula error (e.g. #VALUE!) as blank instead of [object Object]", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(headers);
+    sheet.addRow(["1", "PRJ-01", "Dự án 1", "PO-01", "Router", "PN-01", "SN-01", "KH-01", new Date(2021, 4, 15), new Date(2023, 5, 15), "Cisco", "", "", "", "", "Có"]);
+    sheet.getCell("N2").value = { formula: 'IFS(J2="","SERVICE NOT PURCHASED",J2-TODAY()<=0,"EXPIRED")', result: { error: "#VALUE!" } } as unknown as ExcelJS.CellValue;
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.customerWarning).toBe("");
+  });
+
+  it("treats a formula cell with no cached result at all as blank instead of [object Object]", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(headers);
+    sheet.addRow(["1", "PRJ-01", "Dự án 1", "PO-01", "Router", "PN-01", "SN-01", "KH-01", new Date(2021, 4, 15), new Date(2023, 5, 15), "Cisco", "", "", "", "", "Có"]);
+    // No `result` key at all — the formula (depends on an external workbook) was never recalculated before saving.
+    sheet.getCell("P2").value = { formula: "IFERROR(VLOOKUP(G2,'[1]Bảo hành thay thế'!E:F,2,0),\"\")" } as unknown as ExcelJS.CellValue;
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.snWarranty).toBe("");
+  });
+
   it("treats an invalid cached date result as blank instead of NaN-NaN-NaN", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Tổng hợp");

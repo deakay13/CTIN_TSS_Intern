@@ -23,6 +23,14 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [statusMessage, setStatusMessage] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<IProjectDataImportResult | null>(null);
+  const [isCheckingExisting, setIsCheckingExisting] = React.useState(false);
+  const [existingRowCount, setExistingRowCount] = React.useState<number | null>(null);
+
+  const repositoryRef = React.useRef<ProjectDataImportRepository | null>(null);
+  const getRepository = (): ProjectDataImportRepository => {
+    if (!repositoryRef.current) repositoryRef.current = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
+    return repositoryRef.current;
+  };
 
   const handleFileChange = async (selectedFile: File) => {
     if (selectedFile.size > MAX_IMPORT_FILE_SIZE_BYTES) {
@@ -36,6 +44,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setRecords([]);
     setColumnMapping([]);
     setPreviewErrors([]);
+    setExistingRowCount(null);
     setStatusMessage("Đang đọc tập tin...");
     try {
       const [parsed, mapping] = await Promise.all([
@@ -54,10 +63,27 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       setColumnMapping(mapping);
       setPreviewErrors(rowErrors);
       setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi import.`);
+      checkExistingRows(parsed);
     } catch (err) {
       setError("Không thể đọc tập tin. " + String(err));
     } finally {
       setIsWorking(false);
+    }
+  };
+
+  const checkExistingRows = async (parsed: IParsedProjectRecord[]): Promise<void> => {
+    setIsCheckingExisting(true);
+    try {
+      const existingSerials = await getRepository().getExistingSerialNumbers();
+      const count = parsed.filter(record => {
+        const serial = record.serialNumber.trim().toLowerCase();
+        return !!serial && existingSerials.has(serial);
+      }).length;
+      setExistingRowCount(count);
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "project-data-import-existing-check-failed", error: String(err) }));
+    } finally {
+      setIsCheckingExisting(false);
     }
   };
 
@@ -68,7 +94,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setProgress(0);
     setResult(null);
 
-    const repository = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
+    const repository = getRepository();
     const service = new ProjectDataImportService(options.spHttpClient, options.siteUrl, repository);
 
     try {
@@ -95,6 +121,8 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     statusMessage,
     error,
     result,
+    isCheckingExisting,
+    existingRowCount,
     handleFileChange,
     startImport
   };

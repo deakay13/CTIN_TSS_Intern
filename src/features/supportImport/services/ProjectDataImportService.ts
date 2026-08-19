@@ -11,9 +11,21 @@ export interface IProjectDataImportResult {
   importedRows: number;
   failedRows: IProjectDataImportFailure[];
   conflicts: Array<IProjectImportConflict & { sourceRow: number }>;
+  skippedRows: number;
 }
 
 type ProjectDataImportStage = "validation" | "customer" | "vendor" | "po" | "device" | "project";
+
+interface IResolvedRow {
+  sourceRow: number;
+  record: IParsedProjectRecord;
+  customerId: number;
+  vendorId: number;
+  poId?: number;
+  deviceId: number;
+}
+
+const DEFAULT_IMPORT_CONCURRENCY = 5;
 
 export class ProjectDataImportService {
   private readonly repository: IProjectDataImportRepository;
@@ -29,51 +41,98 @@ export class ProjectDataImportService {
   public async importData(
     records: readonly IParsedProjectRecord[],
     onProgress: (message: string, percent: number) => void,
+    concurrency: number = DEFAULT_IMPORT_CONCURRENCY,
   ): Promise<IProjectDataImportResult> {
     const failedRows: IProjectDataImportFailure[] = [];
     const conflicts: Array<IProjectImportConflict & { sourceRow: number }> = [];
     let importedRows = 0;
-    onProgress("Đang nhập dữ liệu dự án...", 5);
 
-    for (let index = 0; index < records.length; index++) {
-      const record = records[index];
-      const sourceRow = record.sourceRow || index + 2;
+    onProgress("Đang kiểm tra dữ liệu đã có trên SharePoint...", 2);
+    const existingSerials = await this.repository.getExistingSerialNumbers();
+    const rowsToImport = records.filter(record => {
+      const serial = record.serialNumber.trim().toLowerCase();
+      return !serial || !existingSerials.has(serial);
+    });
+    const skippedRows = records.length - rowsToImport.length;
+
+    onProgress(`Bỏ qua ${skippedRows} dòng đã có trên SharePoint. Đang xử lý thiết bị cho ${rowsToImport.length} dòng còn lại...`, 5);
+
+    // Phase 1: resolve customer/vendor/po/device per row (cheap, one-off writes — safe to run per row).
+    const resolvedRows: IResolvedRow[] = [];
+    let resolvedCount = 0;
+    const resolveRow = async (record: IParsedProjectRecord): Promise<void> => {
+      const sourceRow = record.sourceRow || 0;
       const validationErrors = ProjectDataParser.getValidationErrors(record);
       if (validationErrors.length > 0) {
         failedRows.push({ sourceRow, message: validationErrors.join(" ") });
-        this.logError({
-          sourceRow,
-          projectCode: record.projectCode,
-          stage: "validation",
-          record,
-          errors: validationErrors,
-        });
+        this.logError({ sourceRow, projectCode: record.projectCode, stage: "validation", record, errors: validationErrors });
       } else {
         try {
-          const rowConflicts = await this.importRecord(record, sourceRow);
-          conflicts.push(...rowConflicts.map(conflict => ({ ...conflict, sourceRow })));
-          importedRows++;
+          const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
+          const vendor = await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier));
+          const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
+          const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
+          conflicts.push(...[...customer.conflicts, ...vendor.conflicts, ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
+          resolvedRows.push({ sourceRow, record, customerId: customer.id, vendorId: vendor.id, poId: po?.id, deviceId: device.id });
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });
         }
       }
-      onProgress(`Đang nhập dữ liệu dự án (${index + 1}/${records.length})`, 5 + ((index + 1) / records.length) * 95);
-    }
+      resolvedCount++;
+      onProgress(`Đang xử lý thiết bị (${resolvedCount}/${rowsToImport.length})`, 5 + (resolvedCount / (rowsToImport.length || 1)) * 70);
+    };
 
-    return { importedRows, failedRows, conflicts };
+    await this.runWithConcurrency(rowsToImport, concurrency, resolveRow);
+
+    // Phase 2: one write per distinct project, carrying every device resolved for it —
+    // avoids re-patching the same project's DeviceId lookup array once per row.
+    const projectGroups = this.groupByProjectCode(resolvedRows);
+    let projectsWritten = 0;
+    const writeProjectGroup = async (group: IResolvedRow[]): Promise<void> => {
+      const representative = group[0];
+      const references = {
+        customerId: representative.customerId, vendorId: representative.vendorId,
+        deviceIds: group.map(row => row.deviceId),
+        supStartDate: representative.record.startDateSup, supEndDate: representative.record.endDateSup,
+        ...(representative.poId !== undefined ? { poId: representative.poId } : {}),
+      };
+      try {
+        const projectConflicts = await this.importStage(representative.sourceRow, representative.record, "project", () => this.repository.upsertProject(representative.record, references));
+        conflicts.push(...projectConflicts.map(conflict => ({ ...conflict, sourceRow: representative.sourceRow })));
+        importedRows += group.length;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        group.forEach(row => failedRows.push({ sourceRow: row.sourceRow, message }));
+      }
+      projectsWritten++;
+      onProgress(`Đang ghi dữ liệu dự án (${projectsWritten}/${projectGroups.length})`, 75 + (projectsWritten / (projectGroups.length || 1)) * 25);
+    };
+
+    await this.runWithConcurrency(projectGroups, concurrency, writeProjectGroup);
+
+    return { importedRows, failedRows, conflicts, skippedRows };
   }
 
-  private async importRecord(record: IParsedProjectRecord, sourceRow: number): Promise<IProjectImportConflict[]> {
-    const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
-    const vendor = await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier));
-    const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
-    const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
-    const references = {
-      customerId: customer.id, vendorId: vendor.id, deviceId: device.id,
-      supStartDate: record.startDateSup, supEndDate: record.endDateSup, ...(po ? { poId: po.id } : {}),
-    };
-    const projectConflicts = await this.importStage(sourceRow, record, "project", () => this.repository.upsertProject(record, references));
-    return [...customer.conflicts, ...vendor.conflicts, ...(po ? po.conflicts : []), ...device.conflicts, ...projectConflicts];
+  private groupByProjectCode(rows: readonly IResolvedRow[]): IResolvedRow[][] {
+    const groups = new Map<string, IResolvedRow[]>();
+    rows.forEach(row => {
+      const key = row.record.projectCode.trim().toLowerCase();
+      const group = groups.get(key) || [];
+      group.push(row);
+      groups.set(key, group);
+    });
+    return Array.from(groups.values());
+  }
+
+  private async runWithConcurrency<T>(items: readonly T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
+    let index = 0;
+    const runners = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+      while (index < items.length) {
+        const current = items[index++];
+        await worker(current);
+      }
+    });
+    await Promise.all(runners);
   }
 
   private async importStage<T>(sourceRow: number, record: IParsedProjectRecord, stage: ProjectDataImportStage, action: () => Promise<T>): Promise<T> {

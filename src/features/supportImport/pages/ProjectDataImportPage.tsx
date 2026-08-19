@@ -184,6 +184,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   );
 
   const validRowCount = vm.records.length - vm.previewErrors.length;
+  const newRowCount = vm.existingRowCount === null ? validRowCount : Math.max(0, validRowCount - vm.existingRowCount);
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
     e.preventDefault();
@@ -306,6 +307,9 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                   <span>Tổng số dòng: <strong>{vm.records.length}</strong></span>
                   <span style={{ color: "#107c41", fontWeight: 600 }}>Hợp lệ: {validRowCount}</span>
                   <span style={{ color: "#a80000", fontWeight: 600 }}>Lỗi: {vm.previewErrors.length}</span>
+                  <span style={{ color: "#605e5c", fontWeight: 600 }}>
+                    Đã có trên SharePoint: {vm.isCheckingExisting ? "đang kiểm tra..." : (vm.existingRowCount ?? 0)}
+                  </span>
                 </div>
               </div>
 
@@ -326,7 +330,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                 <ActionButton
                   variant="full"
                   iconName="CloudImportExport"
-                  label={vm.isWorking ? "Đang xử lý..." : `Xác nhận Import (${validRowCount} dòng)`}
+                  label={vm.isWorking ? "Đang xử lý..." : `Xác nhận Import (${newRowCount} dòng mới)`}
                   disabled={vm.isWorking || validRowCount === 0}
                   loading={vm.isWorking}
                   onClick={() => vm.startImport()}
@@ -356,7 +360,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
             <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20, marginBottom: 20 }}>
               <InlineAlert
                 type={vm.result.failedRows.length > 0 ? "warning" : "success"}
-                message={`Đã nhập thành công ${vm.result.importedRows} dòng dữ liệu.${vm.result.failedRows.length > 0 ? ` ${vm.result.failedRows.length} dòng cần kiểm tra.` : ""}`}
+                message={`Đã nhập thành công ${vm.result.importedRows} dòng dữ liệu.${vm.result.skippedRows > 0 ? ` Bỏ qua ${vm.result.skippedRows} dòng đã có sẵn trên SharePoint.` : ""}${vm.result.failedRows.length > 0 ? ` ${vm.result.failedRows.length} dòng cần kiểm tra.` : ""}`}
               />
 
               {vm.result.failedRows.length > 0 && (

@@ -14,10 +14,18 @@ async function createWorkbookFile(): Promise<File> {
   return { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 }
 
-const ImportProbe: React.FC<{ onReady: (vm: ReturnType<typeof useProjectDataImportVM>) => void }> = ({ onReady }) => {
-  const vm = useProjectDataImportVM({ spHttpClient: {} as any, siteUrl: "https://example.test" });
+const ImportProbe: React.FC<{ onReady: (vm: ReturnType<typeof useProjectDataImportVM>) => void; spHttpClient?: any }> = ({ onReady, spHttpClient }) => {
+  const vm = useProjectDataImportVM({ spHttpClient: spHttpClient || ({} as any), siteUrl: "https://example.test" });
   React.useEffect(() => { onReady(vm); });
   return null;
+};
+
+const waitUntilExistingCheckSettles = async (getLatest: () => ReturnType<typeof useProjectDataImportVM> | undefined): Promise<void> => {
+  await act(async () => {
+    for (let i = 0; i < 20 && getLatest()!.isCheckingExisting; i++) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  });
 };
 
 describe("useProjectDataImportVM", () => {
@@ -36,6 +44,21 @@ describe("useProjectDataImportVM", () => {
     ]));
     expect(latest!.previewErrors).toEqual([expect.objectContaining({ sourceRow: 3, message: expect.stringContaining("Tên dự án") })]);
     expect(latest!.result).toBeNull();
+
+    renderer!.unmount();
+  });
+
+  it("reports how many previewed rows already exist on SharePoint before import is confirmed", async () => {
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [{ Id: 1, SerialNumberNormalized: "SN-01" }] }) });
+    const spHttpClient = { get, post: jest.fn() };
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => { renderer = create(React.createElement(ImportProbe, { spHttpClient, onReady: vm => { latest = vm; } })); });
+
+    await act(async () => { await latest!.handleFileChange(await createWorkbookFile()); });
+    await waitUntilExistingCheckSettles(() => latest);
+
+    expect(latest!.existingRowCount).toBe(1);
 
     renderer!.unmount();
   });

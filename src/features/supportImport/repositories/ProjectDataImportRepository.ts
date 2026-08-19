@@ -4,21 +4,38 @@ import type { IParsedProjectRecord } from "../services/ProjectDataParser";
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
-export interface IProjectImportReferenceIds { customerId: number; vendorId: number; poId?: number; deviceId: number; supStartDate: string; supEndDate: string; }
+export interface IProjectImportReferenceIds { customerId: number; vendorId: number; poId?: number; deviceIds: number[]; supStartDate: string; supEndDate: string; }
 export interface IProjectDataImportRepository {
   findOrCreateCustomer(customerCode: string): Promise<IProjectImportResolution>;
   findOrCreateVendor(vendorCode: string): Promise<IProjectImportResolution>;
   findOrCreateProjectPo(poCode: string): Promise<IProjectImportResolution>;
   findOrCreateDevice(record: IParsedProjectRecord, vendorId: number): Promise<IProjectImportResolution>;
   upsertProject(record: IParsedProjectRecord, references: IProjectImportReferenceIds): Promise<IProjectImportConflict[]>;
+  getExistingSerialNumbers(): Promise<Set<string>>;
 }
 interface ISharePointItem { Id: number; [field: string]: unknown; }
 interface IFieldInput { name: string; label: string; value: unknown; }
 
+class ThrottledError extends Error {
+  public constructor(public readonly retryAfterMs?: number) {
+    super("SharePoint từ chối request do quá tải (429).");
+    // TS compiles to ES5 here, which breaks the prototype chain for classes extending
+    // built-ins like Error — restore it so `instanceof ThrottledError` works correctly.
+    Object.setPrototypeOf(this, ThrottledError.prototype);
+  }
+}
+
 export class ProjectDataImportRepository implements IProjectDataImportRepository {
   private readonly items = new Map<string, Map<string, ISharePointItem>>();
   private readonly loaded = new Set<string>();
+  private readonly locks = new Map<string, Promise<unknown>>();
   public constructor(private readonly spHttpClient: SPHttpClient, private readonly siteUrl: string) {}
+
+  public async getExistingSerialNumbers(): Promise<Set<string>> {
+    await this.findExisting("TSS_Devices", "SerialNumberNormalized", "", ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId"]);
+    const cache = this.items.get("TSS_Devices|SerialNumberNormalized");
+    return new Set(cache ? cache.keys() : []);
+  }
 
   public findOrCreateCustomer(code: string): Promise<IProjectImportResolution> {
     return this.resolve("TSS_Customers", "CustomerCode", code, ["CustomerName", "Region", "ServiceGroup"], [
@@ -47,46 +64,63 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return { id: item.Id, vendorId: Number(item.VendorIdId), supportStartAt: this.valueText(item.SupportStartAt), supportEndAt: this.valueText(item.SupportEndAt) };
   }
 
-  public async upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectImportConflict[]> {
-    const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "SupStartDate", "SupEndDate", "CustomerWarning", "VendorWarning", "CustomerIdId", "VendorIdId", "POIdId", "DeviceIdId"]);
-    const fields: IFieldInput[] = [
-      { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate },
-      { name: "SupStartDate", label: "Ngày bắt đầu vendor", value: refs.supStartDate }, { name: "SupEndDate", label: "Ngày kết thúc vendor", value: refs.supEndDate },
-      { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning }, { name: "VendorWarning", label: "Cảnh báo vendor", value: record.vendorWarning },
-      { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId }, { name: "VendorIdId", label: "Vendor", value: refs.vendorId },
-      ...(refs.poId === undefined ? [] : [{ name: "POIdId", label: "PO", value: refs.poId }]),
-    ];
-    if (!existing) {
-      const payload = this.projectPayload(record, refs);
-      const created = await this.post(this.itemsUrl("TSS_Projects"), payload);
-      this.cacheItem("TSS_Projects", "ProjectCode", record.projectCode, { Id: this.itemId(created, "TSS_Projects"), ...payload });
-      return [];
-    }
-    const { patch, conflicts } = this.fillEmpty("Dự án", existing, fields);
-    const deviceIds = this.lookupIds(existing.DeviceIdId);
-    if (deviceIds.indexOf(refs.deviceId) < 0) patch.DeviceIdId = [...deviceIds, refs.deviceId];
-    if (Object.keys(patch).length > 0) {
-      await this.post(this.itemUrl("TSS_Projects", existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
-      Object.assign(existing, patch);
-    }
-    return conflicts;
+  public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectImportConflict[]> {
+    return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
+      const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "SupStartDate", "SupEndDate", "CustomerWarning", "VendorWarning", "CustomerIdId", "VendorIdId", "POIdId", "DeviceIdId"]);
+      const fields: IFieldInput[] = [
+        { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate },
+        { name: "SupStartDate", label: "Ngày bắt đầu vendor", value: refs.supStartDate }, { name: "SupEndDate", label: "Ngày kết thúc vendor", value: refs.supEndDate },
+        { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning }, { name: "VendorWarning", label: "Cảnh báo vendor", value: record.vendorWarning },
+        { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId }, { name: "VendorIdId", label: "Vendor", value: refs.vendorId },
+        ...(refs.poId === undefined ? [] : [{ name: "POIdId", label: "PO", value: refs.poId }]),
+      ];
+      if (!existing) {
+        const payload = this.projectPayload(record, refs);
+        const created = await this.post(this.itemsUrl("TSS_Projects"), payload);
+        this.cacheItem("TSS_Projects", "ProjectCode", record.projectCode, { Id: this.itemId(created, "TSS_Projects"), ...payload });
+        return [];
+      }
+      const { patch, conflicts } = this.fillEmpty("Dự án", existing, fields);
+      const currentDeviceIds = this.lookupIds(existing.DeviceIdId);
+      const mergedDeviceIds = Array.from(new Set([...currentDeviceIds, ...refs.deviceIds]));
+      if (mergedDeviceIds.length !== currentDeviceIds.length) patch.DeviceIdId = mergedDeviceIds;
+      if (Object.keys(patch).length > 0) {
+        await this.post(this.itemUrl("TSS_Projects", existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
+        Object.assign(existing, patch);
+      }
+      return conflicts;
+    });
   }
 
-  private async resolve(list: string, keyField: string, key: string, fields: readonly string[], inputs: readonly IFieldInput[], create: (key: string) => Record<string, unknown>): Promise<IProjectImportResolution> {
-    const existing = await this.findExisting(list, keyField, key, fields);
-    if (!existing) {
-      const payload = create(key.trim());
-      const created = await this.post(this.itemsUrl(list), payload);
-      const id = this.itemId(created, list);
-      this.cacheItem(list, keyField, key, { Id: id, ...payload });
-      return { id, conflicts: [] };
-    }
-    const { patch, conflicts } = this.fillEmpty(list, existing, inputs);
-    if (Object.keys(patch).length > 0) {
-      await this.post(this.itemUrl(list, existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
-      Object.assign(existing, patch);
-    }
-    return { id: existing.Id, conflicts };
+  private resolve(list: string, keyField: string, key: string, fields: readonly string[], inputs: readonly IFieldInput[], create: (key: string) => Record<string, unknown>): Promise<IProjectImportResolution> {
+    return this.withLock(`entity:${list}|${keyField}|${this.normalize(key)}`, async () => {
+      const existing = await this.findExisting(list, keyField, key, fields);
+      if (!existing) {
+        const payload = create(key.trim());
+        const created = await this.post(this.itemsUrl(list), payload);
+        const id = this.itemId(created, list);
+        this.cacheItem(list, keyField, key, { Id: id, ...payload });
+        return { id, conflicts: [] };
+      }
+      const { patch, conflicts } = this.fillEmpty(list, existing, inputs);
+      if (Object.keys(patch).length > 0) {
+        await this.post(this.itemUrl(list, existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
+        Object.assign(existing, patch);
+      }
+      return { id: existing.Id, conflicts };
+    });
+  }
+
+  /**
+   * Runs `fn` after any previous call queued under the same `key` has settled, so concurrent
+   * callers sharing a business key (e.g. the same ProjectCode) never race on find-then-create/patch.
+   * Different keys run fully in parallel.
+   */
+  private withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.locks.get(key) || Promise.resolve();
+    const next = previous.then(fn, fn);
+    this.locks.set(key, next.catch(() => undefined));
+    return next;
   }
 
   private fillEmpty(entity: string, item: ISharePointItem, fields: readonly IFieldInput[]): { patch: Record<string, unknown>; conflicts: IProjectImportConflict[] } {
@@ -103,9 +137,12 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   private async findExisting(list: string, keyField: string, key: string, fields: readonly string[]): Promise<ISharePointItem | undefined> {
     const cacheKey = `${list}|${keyField}`; const normalized = this.normalize(key);
     if (!this.loaded.has(cacheKey)) {
-      const rows = await this.getAllItems(list, ["Id", keyField, ...fields]); const map = new Map<string, ISharePointItem>();
-      rows.forEach(row => { if (row[keyField] !== undefined) map.set(this.normalize(String(row[keyField])), row); });
-      this.items.set(cacheKey, map); this.loaded.add(cacheKey);
+      await this.withLock(`load:${cacheKey}`, async () => {
+        if (this.loaded.has(cacheKey)) return;
+        const rows = await this.getAllItems(list, ["Id", keyField, ...fields]); const map = new Map<string, ISharePointItem>();
+        rows.forEach(row => { if (row[keyField] !== undefined) map.set(this.normalize(String(row[keyField])), row); });
+        this.items.set(cacheKey, map); this.loaded.add(cacheKey);
+      });
     }
     return this.items.get(cacheKey)!.get(normalized);
   }
@@ -116,21 +153,55 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
 
   private async getAllItems(list: string, select: readonly string[]): Promise<ISharePointItem[]> {
     const rows: ISharePointItem[] = []; let url: string | undefined = `${this.itemsUrl(list)}?$select=${select.join(",")}&$top=500`;
-    while (url) { const response = await this.spHttpClient.get(url, SPHttpClient.configurations.v1); const body = await this.read(response, `đọc danh sách ${list}`) as { value?: ISharePointItem[]; "@odata.nextLink"?: string }; rows.push(...(body.value || [])); url = body["@odata.nextLink"]; }
+    while (url) {
+      const currentUrl = url;
+      const body = await this.withRetry(async () => {
+        const response = await this.spHttpClient.get(currentUrl, SPHttpClient.configurations.v1);
+        return this.read(response, `đọc danh sách ${list}`) as Promise<{ value?: ISharePointItem[]; "@odata.nextLink"?: string }>;
+      });
+      rows.push(...(body.value || [])); url = body["@odata.nextLink"];
+    }
     return rows;
   }
 
   private projectPayload(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Record<string, unknown> {
-    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate, ServiceEndDate: record.endDate, SupStartDate: refs.supStartDate || null, SupEndDate: refs.supEndDate || null, CustomerWarning: record.customerWarning, VendorWarning: record.vendorWarning, CustomerIdId: refs.customerId, VendorIdId: refs.vendorId, ...(refs.poId === undefined ? {} : { POIdId: refs.poId }), DeviceIdId: [refs.deviceId] };
+    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, SupStartDate: refs.supStartDate || null, SupEndDate: refs.supEndDate || null, CustomerWarning: record.customerWarning, VendorWarning: record.vendorWarning, CustomerIdId: refs.customerId, VendorIdId: refs.vendorId, ...(refs.poId === undefined ? {} : { POIdId: refs.poId }), DeviceIdId: refs.deviceIds };
   }
-  private async post(url: string, payload: Record<string, unknown>, headers?: Record<string, string>): Promise<unknown> { const response = await this.spHttpClient.post(url, SPHttpClient.configurations.v1, { body: JSON.stringify(payload), headers } as ISPHttpClientOptions); return this.read(response, "ghi dữ liệu import"); }
-  private async read(response: { ok?: boolean; json(): Promise<unknown>; text?: () => Promise<string> }, action: string): Promise<unknown> {
+  private async post(url: string, payload: Record<string, unknown>, headers?: Record<string, string>): Promise<unknown> {
+    return this.withRetry(async () => {
+      const response = await this.spHttpClient.post(url, SPHttpClient.configurations.v1, { body: JSON.stringify(payload), headers } as ISPHttpClientOptions);
+      return this.read(response, "ghi dữ liệu import");
+    });
+  }
+  private async read(response: { ok?: boolean; status?: number; headers?: { get(name: string): string | null }; json(): Promise<unknown>; text?: () => Promise<string> }, action: string): Promise<unknown> {
+    if (response.status === 429) {
+      const retryAfterHeader = response.headers?.get?.("Retry-After");
+      const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      throw new ThrottledError(isNaN(retryAfterSeconds) ? undefined : retryAfterSeconds * 1000);
+    }
     if (response.ok === false) throw new Error(`Không thể ${action}. ${response.text ? await response.text() : ""}`.trim());
     try {
       return await response.json();
     } catch (error) {
       if (error instanceof SyntaxError) return undefined;
       throw error;
+    }
+  }
+
+  /**
+   * SharePoint Online returns 429 when too many concurrent requests hit the site; retrying after
+   * the server's Retry-After hint (or an exponential backoff) lets the import self-heal instead of
+   * permanently failing rows whenever throttling kicks in.
+   */
+  private async withRetry<T>(action: () => Promise<T>, maxRetries = 5): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await action();
+      } catch (error) {
+        if (!(error instanceof ThrottledError) || attempt >= maxRetries) throw error;
+        const backoffMs = error.retryAfterMs ?? Math.min(500 * 2 ** attempt + Math.random() * 250, 10000);
+        await new Promise(resolve => setTimeout(resolve, backoffMs));
+      }
     }
   }
   private itemsUrl(list: string): string { return `${this.siteUrl}/_api/web/lists/getbytitle('${list}')/items`; }
