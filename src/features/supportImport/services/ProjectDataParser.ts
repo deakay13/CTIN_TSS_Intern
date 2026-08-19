@@ -123,8 +123,12 @@ export class ProjectDataParser {
     if (value === undefined || value === null) return "";
     if (value instanceof Date) return this.formatDate(value);
     if (typeof value === "number" && value > 25569) return this.formatDate(new Date((value - 25569) * 86400000));
+    if (typeof value === "object" && "error" in (value as object)) return "";
     if (typeof value === "object" && "result" in (value as object)) return this.toText((value as { result: unknown }).result);
     if (typeof value === "object" && "text" in (value as object)) return String((value as { text: unknown }).text || "").trim();
+    // Formula cell with no cached result at all (e.g. depends on an external workbook link
+    // that was never recalculated before saving) — treat as blank instead of "[object Object]".
+    if (typeof value === "object" && "formula" in (value as object)) return "";
     return String(value).trim();
   }
 

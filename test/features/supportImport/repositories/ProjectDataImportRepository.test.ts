@@ -25,7 +25,7 @@ describe("ProjectDataImportRepository", () => {
     const customer = await repository.findOrCreateCustomer(record.customer);
     const po = await repository.findOrCreateProjectPo(record.po);
     const device = await repository.findDeviceBySerialNumber(record.serialNumber);
-    await repository.upsertProject(record, { customerId: customer.id, vendorId: device!.vendorId, poId: po.id, deviceId: device!.id, supStartDate: device!.supportStartAt, supEndDate: device!.supportEndAt });
+    await repository.upsertProject(record, { customerId: customer.id, vendorId: device!.vendorId, poId: po.id, deviceIds: [device!.id], supStartDate: device!.supportStartAt, supEndDate: device!.supportEndAt });
 
     expect(device).toMatchObject({ id: 4, vendorId: 2, supportStartAt: "2021-05-15", supportEndAt: "2023-06-15" });
     const payloads = post.mock.calls.map(call => JSON.parse(call[2].body as string));
@@ -64,7 +64,7 @@ describe("ProjectDataImportRepository", () => {
     const post = jest.fn();
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    const conflicts = await repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceId: 4, supStartDate: "", supEndDate: "" });
+    const conflicts = await repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceIds: [4], supStartDate: "", supEndDate: "" });
 
     expect(post).not.toHaveBeenCalled();
     expect(conflicts).toEqual([expect.objectContaining({ entity: "Dự án", field: "Tên dự án", existingValue: "Tên trên SharePoint", importValue: "Dự án 1" })]);
@@ -78,7 +78,7 @@ describe("ProjectDataImportRepository", () => {
     const post = jest.fn().mockResolvedValue(jsonResponse({}));
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    await repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceId: 4, supStartDate: "", supEndDate: "" });
+    await repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceIds: [4], supStartDate: "", supEndDate: "" });
 
     expect(JSON.parse(post.mock.calls[0][2].body as string)).toEqual({ DeviceIdId: [4] });
   });
@@ -88,9 +88,21 @@ describe("ProjectDataImportRepository", () => {
     const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 5 }));
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    await repository.upsertProject({ ...record, po: "" }, { customerId: 1, vendorId: 2, deviceId: 4, supStartDate: "2021-05-15", supEndDate: "2023-06-15" });
+    await repository.upsertProject({ ...record, po: "" }, { customerId: 1, vendorId: 2, deviceIds: [4], supStartDate: "2021-05-15", supEndDate: "2023-06-15" });
 
     expect(JSON.parse(post.mock.calls[0][2].body as string)).not.toHaveProperty("POIdId");
+  });
+
+  it("sends null instead of an empty string for ServiceStartDate/ServiceEndDate on a new project (SharePoint rejects '' for Edm.DateTimeOffset)", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 5 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await repository.upsertProject({ ...record, startDate: "", endDate: "" }, { customerId: 1, vendorId: 2, poId: 3, deviceIds: [4], supStartDate: "", supEndDate: "" });
+
+    const payload = JSON.parse(post.mock.calls[0][2].body as string);
+    expect(payload.ServiceStartDate).toBeNull();
+    expect(payload.ServiceEndDate).toBeNull();
   });
 
   it("does not throw when SharePoint returns 204 No Content with an empty body for a MERGE patch", async () => {
@@ -101,6 +113,90 @@ describe("ProjectDataImportRepository", () => {
     const post = jest.fn().mockResolvedValue({ ok: true, json: async () => { throw new SyntaxError("Unexpected end of JSON input"); } });
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    await expect(repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceId: 4, supStartDate: "", supEndDate: "" })).resolves.toEqual([]);
+    await expect(repository.upsertProject(record, { customerId: 1, vendorId: 2, poId: 3, deviceIds: [4], supStartDate: "", supEndDate: "" })).resolves.toEqual([]);
+  });
+
+  it("retries a read that SharePoint throttled (429), honoring Retry-After", async () => {
+    const throttled = { ok: false, status: 429, headers: { get: (name: string) => (name === "Retry-After" ? "0" : null) }, json: async () => ({}), text: async () => "" };
+    const get = jest.fn()
+      .mockResolvedValueOnce(throttled)
+      .mockResolvedValueOnce(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 1 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const result = await repository.findOrCreateVendor("Cisco");
+
+    expect(result.id).toBe(1);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a write that SharePoint throttled (429) and succeeds once it stops rejecting", async () => {
+    const throttled = { ok: false, status: 429, headers: { get: () => "0" }, json: async () => ({}), text: async () => "" };
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn()
+      .mockResolvedValueOnce(throttled)
+      .mockResolvedValueOnce(jsonResponse({ Id: 9 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const result = await repository.findOrCreateVendor("Cisco");
+
+    expect(result.id).toBe(9);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a genuine failure that is not throttling", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}), text: async () => "Internal Server Error" });
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await expect(repository.findOrCreateVendor("Cisco")).rejects.toThrow();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns the set of existing device serial numbers, normalized", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [
+      { Id: 1, SerialNumberNormalized: "SN-01" },
+      { Id: 2, SerialNumberNormalized: "SN-02" },
+    ] }));
+    const repository = new ProjectDataImportRepository({ get, post: jest.fn() } as any, "https://example.test");
+
+    const serials = await repository.getExistingSerialNumbers();
+
+    expect(serials).toEqual(new Set(["sn-01", "sn-02"]));
+  });
+
+  it("does not create a duplicate SharePoint record when the same new key is resolved concurrently", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 1 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const [first, second] = await Promise.all([
+      repository.findOrCreateCustomer("KH-01"),
+      repository.findOrCreateCustomer("KH-01"),
+    ]);
+
+    expect(first.id).toBe(1);
+    expect(second.id).toBe(1);
+    expect(post.mock.calls.filter(call => String(call[0]).includes("TSS_Customers"))).toHaveLength(1);
+  });
+
+  it("keeps every device association when two rows for the same project upsert concurrently", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 9 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+    const first = { ...record, serialNumber: "SN-01" };
+    const second = { ...record, serialNumber: "SN-02" };
+
+    await Promise.all([
+      repository.upsertProject(first, { customerId: 1, vendorId: 2, deviceIds: [4], supStartDate: "", supEndDate: "" }),
+      repository.upsertProject(second, { customerId: 1, vendorId: 2, deviceIds: [5], supStartDate: "", supEndDate: "" }),
+    ]);
+
+    const projectPosts = post.mock.calls.filter(call => String(call[0]).includes("TSS_Projects"));
+    expect(projectPosts).toHaveLength(2);
+    const patchCall = projectPosts.find(call => (call[2] as { headers?: Record<string, string> })?.headers?.["X-HTTP-Method"] === "MERGE");
+    const patchBody = JSON.parse(patchCall![2].body as string);
+    expect(patchBody.DeviceIdId).toHaveLength(2);
+    expect(patchBody.DeviceIdId).toEqual(expect.arrayContaining([4, 5]));
   });
 });
