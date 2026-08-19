@@ -17,7 +17,7 @@ import type {
 } from "../../models/ITicketTriage";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
-import { TicketActionPanel, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
+import { TicketActionPanel, type ITicketAssignmentSubmissionResult, type TicketActionType } from "../TicketActionPanel/TicketActionPanel";
 import { getTicketStatusAction, getTicketStatusActionLabel, type TicketStatusAction } from "../TicketActionPanel/TicketStatusAction";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "./TicketWorkflowActions.module.scss";
@@ -35,7 +35,7 @@ export interface ITicketWorkflowActionsProps {
   onTriage?(selection: ITicketTriageSelection): Promise<void> | void;
   onSubmitTriage?(values: ITriageFormValues, expectedVersion?: string): Promise<void> | void;
   onAssign?(assigneeEmail: string): Promise<void> | void;
-  onSubmitAssignment?(values: IAssignmentFormValues, expectedVersion?: string): Promise<void> | void;
+  onSubmitAssignment?(values: IAssignmentFormValues, expectedVersion?: string): Promise<ITicketAssignmentSubmissionResult | string | void> | ITicketAssignmentSubmissionResult | string | void;
   onChangeStatus?(status: TktStatus, note?: string, waitingReason?: string, expectedVersion?: string): Promise<void> | void;
   onResolve?(content: ITicketResolutionContent, expectedVersion?: string, closureFormResponseId?: number): Promise<void> | void;
   onUpdateResolutionContent?(content: ITicketResolutionContent, expectedVersion?: string): Promise<void> | void;

@@ -20,6 +20,15 @@ const scope = (regions: readonly string[]): EffectiveDataScopeExpression => ({
   issues: [],
 });
 
+const participatingScope = (): EffectiveDataScopeExpression => ({
+  isSystemAdmin: false,
+  all: false,
+  keyedScopes: {},
+  dynamicScopes: ["Participating"],
+  sources: [],
+  issues: [],
+});
+
 const context = {
   pageContext: {
     web: { absoluteUrl: "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat" },
@@ -141,6 +150,29 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
     expect(second).toEqual(first);
     expect(getItems).toHaveBeenCalledTimes(1);
     expect(getAllItems).toHaveBeenCalledTimes(1);
+  });
+
+  it("bypasses the queue-count cache when forceRefresh is requested", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any);
+    const getItems = jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [], nextLink: undefined } as any);
+
+    await gateway.getReadableQueueCounts(actor);
+    await gateway.getReadableQueueCounts(actor, {}, true);
+
+    expect(getItems).toHaveBeenCalledTimes(2);
+  });
+
+  it("excludes participant access while the assignment activity is Pending", async () => {
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, {} as any) as any;
+    jest.spyOn(gateway, "resolveIds").mockResolvedValue([]);
+    jest.spyOn(gateway.participants, "listTicketIdsForActiveParticipant").mockResolvedValue([101, 102]);
+    jest.spyOn(gateway.teamVisibility, "listActiveTeamIdsForUser").mockResolvedValue([]);
+    jest.spyOn(gateway.pendingAssignmentResolver, "ticketIds").mockResolvedValue(new Set([102]));
+
+    await expect(gateway.authorizationFilter(participatingScope(), actor.email)).resolves.toBe("Id eq 101");
+    expect(gateway.pendingAssignmentResolver.ticketIds).toHaveBeenCalledWith([101, 102]);
   });
 
   it("loads Breached before At Risk from the SLA list and applies TKT authorization", async () => {
