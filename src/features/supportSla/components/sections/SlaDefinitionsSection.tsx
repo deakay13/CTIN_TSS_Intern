@@ -332,22 +332,25 @@ export const SlaDefinitionsSection: React.FC<{
         </div>
       </div>
 
-      <DataTable
-        columns={visibleColumns}
-        emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
-        emptyTitle="Chưa có chính sách SLA"
-        items={policyPagination.paginatedItems}
-      />
-      <PaginationControls
-        currentPage={policyPagination.currentPage}
-        onPageChange={policyPagination.setCurrentPage}
-        onPageSizeChange={policyPagination.setPageSize}
-        pageSize={policyPagination.pageSize}
-        pageSizeOptions={[10, 20, 50]}
-        totalItems={filteredPolicies.length}
-        totalPages={policyPagination.totalPages}
-        unit="chính sách SLA"
-      />
+      <div className={styles.catalogTableArea}>
+        <DataTable
+          columns={visibleColumns}
+          emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
+          emptyTitle="Chưa có chính sách SLA"
+          items={policyPagination.paginatedItems}
+        />
+        <PaginationControls
+          className={styles.catalogPagination}
+          currentPage={policyPagination.currentPage}
+          onPageChange={policyPagination.setCurrentPage}
+          onPageSizeChange={policyPagination.setPageSize}
+          pageSize={policyPagination.pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          totalItems={filteredPolicies.length}
+          totalPages={policyPagination.totalPages}
+          unit="chính sách SLA"
+        />
+      </div>
 
       <SlaDefinitionFlow
         calendars={vm.calendars}

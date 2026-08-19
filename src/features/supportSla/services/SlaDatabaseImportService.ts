@@ -124,10 +124,15 @@ export default class SlaDatabaseImportService {
       const code = row.draft.code;
       if (existingCodes.has(code)) {
         const existing = existingPolicies.find((item) => item.code.trim() === code);
+        let policyForMapping = existing;
         if (existing && row.source.severity && !existing.severity && this.dataSource.updatePolicySeverity) {
-          updated.push(await this.dataSource.updatePolicySeverity(existing, row.source.severity));
+          policyForMapping = await this.dataSource.updatePolicySeverity(existing, row.source.severity);
+          updated.push(policyForMapping);
         } else {
           skipped.push({ rowNumber: row.rowNumber, code, reason: "SLA code đã tồn tại." });
+        }
+        if (policyForMapping) {
+          await this.saveProjectMappings(row, policyForMapping, options, importedMappings, invalid);
         }
         continue;
       }
@@ -137,37 +142,7 @@ export default class SlaDatabaseImportService {
       });
       imported.push(saved);
       existingCodes.add(code);
-      if (row.source.severity && options.projects?.length) {
-        const mappingPriority = 1;
-        for (const projectCode of row.source.projectCodes) {
-          const project = options.projects.find((item) => item.code.trim() === projectCode);
-          if (!project) continue;
-          const duplicate = options.existingMappings?.some((mapping) =>
-            mapping.projectId === project.id &&
-            mapping.severity === row.source.severity &&
-            mapping.priority === mappingPriority &&
-            mapping.slaDefinitionId === saved.id,
-          );
-          if (duplicate) continue;
-          try {
-            importedMappings.push(await this.dataSource.saveMapping({
-              id: 0,
-              projectId: project.id,
-              projectCode: project.code,
-              severity: row.source.severity,
-              slaDefinitionId: saved.id,
-              priority: mappingPriority,
-              effectiveFrom: (options.effectiveFrom || DEFAULT_EFFECTIVE_FROM()).slice(0, 10),
-              effectiveTo: options.effectiveTo,
-            }));
-          } catch (error) {
-            invalid.push({
-              ...row,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
-      }
+      await this.saveProjectMappings(row, saved, options, importedMappings, invalid);
     }
 
     return {
@@ -183,6 +158,58 @@ export default class SlaDatabaseImportService {
       ],
       importedMappings,
     };
+  }
+
+  private async saveProjectMappings(
+    row: ISlaDatabaseImportRow,
+    policy: ISlaPolicyAdministrationRecord,
+    options: ISlaDatabaseImportOptions,
+    importedMappings: ISlaProjectSlaMapping[],
+    invalid: ISlaDatabaseImportRow[],
+  ): Promise<void> {
+    if (!row.source.severity || !options.projects?.length) return;
+    const mappingPriority = 1;
+    for (const rawProjectCode of row.source.projectCodes) {
+      const projectCode = SlaDatabaseImportService.normalizeProjectCode(rawProjectCode);
+      const project = options.projects.find((item) =>
+        SlaDatabaseImportService.normalizeProjectCode(item.code) === projectCode);
+      if (!project) {
+        invalid.push({
+          ...row,
+          error: `Không tìm thấy dự án có mã '${rawProjectCode}'.`,
+        });
+        continue;
+      }
+      const duplicate = options.existingMappings?.some((mapping) =>
+        mapping.projectId === project.id &&
+        mapping.severity === row.source.severity &&
+        mapping.priority === mappingPriority &&
+        mapping.slaDefinitionId === policy.id,
+      ) || importedMappings.some((mapping) =>
+        mapping.projectId === project.id &&
+        mapping.severity === row.source.severity &&
+        mapping.priority === mappingPriority &&
+        mapping.slaDefinitionId === policy.id,
+      );
+      if (duplicate) continue;
+      try {
+        importedMappings.push(await this.dataSource.saveMapping({
+          id: 0,
+          projectId: project.id,
+          projectCode: project.code,
+          severity: row.source.severity,
+          slaDefinitionId: policy.id,
+          priority: mappingPriority,
+          effectiveFrom: (options.effectiveFrom || DEFAULT_EFFECTIVE_FROM()).slice(0, 10),
+          effectiveTo: options.effectiveTo,
+        }));
+      } catch (error) {
+        invalid.push({
+          ...row,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   public async importWarnings(
@@ -365,7 +392,7 @@ export default class SlaDatabaseImportService {
       const priority = SlaDatabaseImportService.optionalText(row.getCell(headers.get("priority")!).value);
       const source = {
         projectCodes: SlaDatabaseImportService.text(row.getCell(headers.get("projectcode")!).value)
-          .split(";").map((value) => value.trim()).filter(Boolean),
+          .split(/[;；]/).map((value) => SlaDatabaseImportService.normalizeProjectCode(value)).filter(Boolean),
         priority,
         severity: SlaDatabaseImportService.parseSeverity(
           SlaDatabaseImportService.cellText(row, headers.get("severity") || headers.get("mứcdộ")) || priority || "",
@@ -462,6 +489,10 @@ export default class SlaDatabaseImportService {
     const normalized = value.trim().toLowerCase().replace(/\s+/g, " ");
     return TICKET_SEVERITIES.find((severity) =>
       severity.toLowerCase().replace(/\s+/g, " ") === normalized);
+  }
+
+  private static normalizeProjectCode(value: string): string {
+    return value.replace(/[\u00a0\u200B]/g, " ").trim().replace(/\s+/g, "").toLowerCase();
   }
 
   private static textByHeader(row: ExcelJSModule.Row, headers: Map<string, number>, key: string): string {

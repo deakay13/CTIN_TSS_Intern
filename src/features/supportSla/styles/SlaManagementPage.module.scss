@@ -412,6 +412,54 @@
   font-size: 12px;
 }
 
+.catalogTableArea {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+}
+
+.catalogTableArea > div:first-child {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 390px;
+}
+
+.catalogPagination {
+  flex: 0 0 auto;
+}
+
+.catalogPagination > div:nth-child(2) {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.catalogPagination > div:first-child > span:first-child {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  /* Keep the pager controls while removing the redundant "Hiển thị ..." text. */
+  .catalogPagination > div:first-child {
+    display: none;
+  }
+
+  .catalogPagination > div:last-child {
+    position: absolute;
+    right: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .catalogTableArea {
+    min-height: 360px;
+  }
+
+  .catalogTableArea > div:first-child {
+    min-height: 310px;
+  }
+}
+
 .eventSearch {
   flex: 0 1 240px;
   width: 240px;

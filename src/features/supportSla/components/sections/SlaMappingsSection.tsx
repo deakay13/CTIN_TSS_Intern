@@ -162,22 +162,25 @@ export const SlaMappingsSection: React.FC<{
         </div>
       </div>
 
-      <DataTable
-        columns={visibleColumns}
-        emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
-        emptyTitle="Chưa có liên kết dự án"
-        items={mappingPagination.paginatedItems}
-      />
-      <PaginationControls
-        currentPage={mappingPagination.currentPage}
-        onPageChange={mappingPagination.setCurrentPage}
-        onPageSizeChange={mappingPagination.setPageSize}
-        pageSize={mappingPagination.pageSize}
-        pageSizeOptions={[10, 20, 50]}
-        totalItems={filteredMappings.length}
-        totalPages={mappingPagination.totalPages}
-        unit="liên kết"
-      />
+      <div className={styles.catalogTableArea}>
+        <DataTable
+          columns={visibleColumns}
+          emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
+          emptyTitle="Chưa có liên kết dự án"
+          items={mappingPagination.paginatedItems}
+        />
+        <PaginationControls
+          className={styles.catalogPagination}
+          currentPage={mappingPagination.currentPage}
+          onPageChange={mappingPagination.setCurrentPage}
+          onPageSizeChange={mappingPagination.setPageSize}
+          pageSize={mappingPagination.pageSize}
+          pageSizeOptions={[10, 20, 50]}
+          totalItems={filteredMappings.length}
+          totalPages={mappingPagination.totalPages}
+          unit="liên kết"
+        />
+      </div>
 
       <SlaMappingFlow
         onCancel={() => setFormOpen(false)}
