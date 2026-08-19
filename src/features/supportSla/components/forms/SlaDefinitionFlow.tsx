@@ -254,7 +254,7 @@ export const SlaDefinitionFlow: React.FC<{
         </section>
       </div>
     </SlaFlowShell>
-  );
+  );  
 };
 
 export default SlaDefinitionFlow
