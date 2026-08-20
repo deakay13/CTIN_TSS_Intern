@@ -155,14 +155,22 @@ export class SupportProjectCommandRepository {
       throw new Error(`Khách hàng "${draft.customerName}" chưa có trên danh sách TSS_Customers của SharePoint.`);
     }
 
-    let deviceId = draft.deviceId;
-    if (!deviceId && (draft.deviceSerialNumber || draft.deviceName)) {
-      deviceId = await SupportProjectLookupHelper.resolveDeviceId(this.repo, draft.deviceSerialNumber || draft.deviceName || "");
+    let deviceIds = Array.isArray(draft.deviceIds) && draft.deviceIds.length > 0
+      ? draft.deviceIds
+      : draft.deviceId ? [draft.deviceId] : [];
+    if (deviceIds.length === 0 && (draft.deviceSerialNumber || draft.deviceName)) {
+      const resolvedDeviceId = await SupportProjectLookupHelper.resolveDeviceId(
+        this.repo,
+        draft.deviceSerialNumber || draft.deviceName || "",
+      );
+      if (resolvedDeviceId) deviceIds = [resolvedDeviceId];
     }
-    if (deviceId) {
+    if (deviceIds.length > 0) {
       // TSS_Projects.DeviceId is a LookupMulti field. SharePoint expects the
       // collection payload rather than a scalar lookup id.
-      payload.DeviceIdId = { results: [deviceId] };
+      payload.DeviceIdId = { results: deviceIds.map((deviceId) => Number(deviceId)).filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0) };
+    } else if (Array.isArray(draft.deviceIds)) {
+      payload.DeviceIdId = { results: [] };
     }
     
     if (draft.poId) {

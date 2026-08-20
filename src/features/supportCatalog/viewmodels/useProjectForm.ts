@@ -10,6 +10,7 @@ export interface IProjectFormValues {
   vendorServiceStartAt: string;
   vendorServiceEndAt: string;
   deviceId: string;
+  deviceIds: string[];
   poId: string;
   vendorId: string;
   customerWarning: string;
@@ -25,6 +26,7 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   vendorServiceStartAt: "",
   vendorServiceEndAt: "",
   deviceId: "",
+  deviceIds: [],
   poId: "",
   vendorId: "",
   customerWarning: "",
@@ -83,11 +85,6 @@ export const useProjectForm = (
   };
 
   const openEditModal = async (project: any) => {
-    let currentDevices = dynamicDeviceOptions;
-    if (currentDevices.length === 0 && typeof catalog?.getDeviceOptions === "function") {
-      try { currentDevices = await catalog.getDeviceOptions(); setDynamicDeviceOptions(currentDevices); } catch {}
-    }
-
     let currentPos = dynamicPoOptions;
     if (currentPos.length === 0 && typeof catalog?.getPoOptions === "function") {
       try { currentPos = await catalog.getPoOptions(); setDynamicPoOptions(currentPos); } catch {}
@@ -113,6 +110,10 @@ export const useProjectForm = (
       vendorServiceStartAt: formatDateDisplay(project.vendorServiceStartAt),
       vendorServiceEndAt: formatDateDisplay(project.vendorServiceEndAt),
       deviceId: project.deviceId ? String(project.deviceId) : "",
+      deviceIds: (project.deviceIds && project.deviceIds.length > 0
+        ? project.deviceIds
+        : project.deviceId ? [project.deviceId] : [])
+        .map((deviceId: number) => String(deviceId)),
       poId: project.poId ? String(project.poId) : "",
       vendorId: project.vendorId ? String(project.vendorId) : "",
       customerWarning: project.customerWarning || "",
@@ -155,7 +156,8 @@ export const useProjectForm = (
         customerServiceEndAt: cEnd,
         vendorServiceStartAt: vStart,
         vendorServiceEndAt: vEnd,
-        deviceId: draft.deviceId ? Number(draft.deviceId) : undefined,
+        deviceId: draft.deviceIds.length > 0 ? Number(draft.deviceIds[0]) : undefined,
+        deviceIds: draft.deviceIds.map((deviceId) => Number(deviceId)),
         poId: draft.poId ? Number(draft.poId) : undefined,
         vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
       }, editingId);

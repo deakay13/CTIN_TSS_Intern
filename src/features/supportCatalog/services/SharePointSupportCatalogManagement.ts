@@ -9,6 +9,7 @@ import type {
   ISupportCatalogManagement,
   ISupportCategoryDraft,
   ISupportProjectDraft,
+  IDeviceOptionPage,
 } from "../models/ISupportCatalogManagement";
 import SupportCategoryRepository from "../repositories/SupportCategoryRepository";
 import SupportProjectRepository from "../repositories/SupportProjectRepository";
@@ -80,6 +81,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
     return this.lookupRepo.getDeviceOptions();
+  }
+
+  public async searchDeviceOptions(keyword: string, selectedIds?: readonly string[], nextLink?: string): Promise<IDeviceOptionPage> {
+    return this.lookupRepo.searchDeviceOptions(keyword, selectedIds, nextLink);
   }
 
   public async getPoOptions(): Promise<{ value: string; label: string }[]> {
