@@ -7,7 +7,9 @@ export interface IFormTemplateCatalogHeaderProps {
   onAdd?(): void;
 }
 
-export const FormTemplateCatalogHeader: React.FC<IFormTemplateCatalogHeaderProps> = ({ onAdd }) => (
+export const FormTemplateCatalogHeader: React.FC<IFormTemplateCatalogHeaderProps> = ({
+  onAdd,
+}) => (
   <div className={mainStyles.header}>
     <div>
       <h1 id="frm-template-catalog-title">Biểu mẫu</h1>

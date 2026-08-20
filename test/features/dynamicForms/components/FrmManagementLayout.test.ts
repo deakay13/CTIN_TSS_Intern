@@ -23,7 +23,7 @@ describe("FrmManagementLayout", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("Nội dung catalog");
     expect(renderer.root.findByProps({ id: "frm-active-management-content" })).toBeDefined();
-    // Removed tabs should not appear
+    // Both FRM management areas are available from the shared header.
     expect(output).not.toContain("Trường biểu mẫu");
     expect(output).not.toContain("Biến email");
     renderer.unmount();
