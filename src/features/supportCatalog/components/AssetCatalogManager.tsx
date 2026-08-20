@@ -447,7 +447,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
             totalItems={listVM.filteredAssets.length}
             onPageChange={pagination.setCurrentPage}
             onPageSizeChange={pagination.setPageSize}
-            unit="thiết bị"
           />
         )}
       </div>

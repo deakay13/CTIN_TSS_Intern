@@ -126,7 +126,6 @@ const ReadOnlyCategories: React.FC<
           totalItems={listVM.filteredCategories.length}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
-          unit="khách hàng"
         />
       </div>
     </PageLayout>
@@ -343,7 +342,6 @@ const ManagedCategories: React.FC<
             currentPage={vm.currentPage}
             pageSize={vm.pageSize}
             itemCount={filteredCategories.length}
-            unit="khách hàng"
             isLoading={vm.isLoading}
             canPrevious={vm.canPreviousPage}
             canNext={vm.canNextPage}
@@ -359,7 +357,6 @@ const ManagedCategories: React.FC<
             totalItems={filteredCategories.length}
             onPageChange={pagination.setCurrentPage}
             onPageSizeChange={pagination.setPageSize}
-            unit="khách hàng"
           />
         )}
       </div>

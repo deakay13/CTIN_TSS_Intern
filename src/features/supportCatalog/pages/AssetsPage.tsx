@@ -382,7 +382,6 @@ const ReadOnlyAssets: React.FC<{
           totalItems={filteredAssets.length}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
-          unit="thiết bị"
         />
       </div>
 

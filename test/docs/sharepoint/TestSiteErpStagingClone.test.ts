@@ -88,6 +88,111 @@ describe("TestSite Erp-Staging clone contract", () => {
     expect(result.report.lists).toEqual([{ listTitle: "TSS_Devices", itemCount: null, hasData: null }]);
   });
 
+  test("plans schema-only provisioning without reading item data or Ledger", async () => {
+    const fetchImpl = jest.fn(async (url: string) => {
+      if (url.includes("/sites/ho-tro-ky-thuat/_api/web/lists?") && !url.includes("getbytitle")) {
+        return okResponse({ value: [{ Id: "customers", Title: "TSS_Customers", BaseTemplate: 100, Hidden: false, EnableAttachments: true }] });
+      }
+      if (url.includes("/sites/TestSite/_api/web/lists?") && !url.includes("getbytitle")) return okResponse({ value: [] });
+      if (url.includes("/sites/ho-tro-ky-thuat/") && url.includes("/fields?")) {
+        return okResponse({ value: [
+          { Id: "title", Title: "Title", InternalName: "Title", StaticName: "Title", TypeAsString: "Text", FromBaseType: true, Hidden: false, ReadOnlyField: false },
+          { Id: "code", Title: "CustomerCode", InternalName: "CustomerCode", StaticName: "CustomerCode", TypeAsString: "Text", FromBaseType: false, Hidden: false, ReadOnlyField: false, SchemaXml: '<Field Type="Text" Name="CustomerCode" />' },
+        ] });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const result = await helper.provisionErpStagingSchemaToTestSite({ fetchImpl, origin: "https://ctinhn.sharepoint.com" });
+
+    expect(result).toMatchObject({ applied: false, stopped: false, reason: null, report: { mode: "schema-only" } });
+    expect(result.plan.listsToCreate).toContainEqual(expect.objectContaining({ title: "TSS_Customers" }));
+    expect(result.plan.ledgerToCreate).toBe(false);
+    expect(fetchImpl.mock.calls.some((call: any[]) => String(call[0]).includes("/items?") || String(call[0]).includes("TSS_ErpStagingMigrationMap"))).toBe(false);
+    expect(fetchImpl.mock.calls.some((call: any[]) => ["POST", "MERGE", "DELETE"].includes(String(call[1] && call[1].method || "GET").toUpperCase()))).toBe(false);
+  });
+
+  test("blocks new child rows that reference an explicitly excluded source list", () => {
+    const projects = { id: "projects", title: "TSS_Projects", itemCount: 43, fields: [] as Array<Record<string, unknown>> };
+    const mappings = {
+      id: "project-sla-mappings",
+      title: "TSS_ProjectSLAMappings",
+      itemCount: 1,
+      fields: [{ internalName: "ProjectId", typeAsString: "Lookup", lookupListId: "projects" }]
+    };
+    const severities = { id: "severities", title: "TSS_Severity", itemCount: 1, fields: [] as Array<Record<string, unknown>> };
+    const itemsByList = new Map([
+      [mappings.id, [{ Id: 91, ProjectId: { Id: 7 } }]],
+      [severities.id, [{ Id: 1, Title: "High" }]],
+    ]);
+
+    const subset = helper.buildDataMigrationSubset([projects, mappings, severities], itemsByList, new Map());
+
+    expect(subset.excludedLists).toContainEqual(expect.objectContaining({ listTitle: "TSS_Projects", reason: "explicit-exclusion" }));
+    expect(subset.blockedLists).toContainEqual(expect.objectContaining({
+      listTitle: "TSS_ProjectSLAMappings",
+      dependencies: [expect.objectContaining({ internalName: "ProjectId", sourceListTitle: "TSS_Projects", affectedItemCount: 1, sampleSourceItemIds: [91] })]
+    }));
+    expect(subset.migratableLists.map((list: { title: string }) => list.title)).toEqual(["TSS_Severity"]);
+  });
+
+  test("blocks new child rows when their lookup source item cannot be mapped", () => {
+    const tickets = { id: "tickets", title: "TSS_Tickets", itemCount: 0, fields: [] as Array<Record<string, unknown>> };
+    const participants = {
+      id: "participants",
+      title: "TSS_TicketParticipants",
+      itemCount: 1,
+      fields: [{ internalName: "TicketId", typeAsString: "Lookup", lookupListId: "tickets" }]
+    };
+    const subset = helper.buildDataMigrationSubset(
+      [tickets, participants],
+      new Map([[participants.id, [{ Id: 5, TicketId: { Id: 99 } }]]]),
+      new Map()
+    );
+
+    expect(subset.blockedLists).toContainEqual(expect.objectContaining({
+      listTitle: "TSS_TicketParticipants",
+      dependencies: [expect.objectContaining({ internalName: "TicketId", sourceListTitle: "TSS_Tickets", reason: "source-item-unavailable", affectedItemCount: 1 })]
+    }));
+  });
+
+  test("plans the other-data migration without reading or auditing excluded device data", async () => {
+    const baseFields = [{ Id: "title", Title: "Title", InternalName: "Title", StaticName: "Title", TypeAsString: "Text", FromBaseType: true, Hidden: false, ReadOnlyField: false }];
+    const fetchImpl = jest.fn(async (url: string) => {
+      if (url.includes("/sites/ho-tro-ky-thuat/_api/web/lists?") && !url.includes("getbytitle")) {
+        return okResponse({ value: [
+          { Id: "customers", Title: "TSS_Customers", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 17 },
+          { Id: "devices", Title: "TSS_Devices", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 37767 },
+          { Id: "severities", Title: "TSS_Severity", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 1 },
+        ] });
+      }
+      if (url.includes("/sites/TestSite/_api/web/lists?") && !url.includes("getbytitle")) {
+        return okResponse({ value: [
+          { Id: "target-customers", Title: "TSS_Customers", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 17 },
+          { Id: "target-devices", Title: "TSS_Devices", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 10522 },
+          { Id: "target-severities", Title: "TSS_Severity", BaseTemplate: 100, Hidden: false, EnableAttachments: true, ItemCount: 0 },
+          { Id: "ledger", Title: "TSS_ErpStagingMigrationMap", BaseTemplate: 100, Hidden: true, EnableAttachments: false, ItemCount: 0 },
+        ] });
+      }
+      if (url.includes("/fields?")) return okResponse({ value: baseFields });
+      if (url.includes("TSS_ErpStagingMigrationMap") && url.includes("/items?")) return okResponse({ value: [] });
+      if (url.includes("/sites/ho-tro-ky-thuat/") && url.includes("TSS_Severity") && url.includes("/items?")) return okResponse({ value: [{ Id: 1, Title: "High", Attachments: false }] });
+      if (url.includes("/sites/TestSite/") && url.includes("TSS_Severity") && url.includes("/items?$select=Id")) return okResponse({ value: [] });
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    const result = await helper.migrateDataExceptDevicesProjectsCustomersToTestSite({ fetchImpl, origin: "https://ctinhn.sharepoint.com" });
+
+    expect(result).toMatchObject({ applied: false, stopped: false, reason: null, report: { mode: "data-excluding-devices-projects-customers", ledgerAudit: [] } });
+    expect(result.plan.excludedLists).toEqual(expect.arrayContaining([
+      expect.objectContaining({ listTitle: "TSS_Customers" }),
+      expect.objectContaining({ listTitle: "TSS_Devices" }),
+    ]));
+    expect(result.plan.itemPlans).toEqual([{ listTitle: "TSS_Severity", sourceItemCount: 1, itemsRead: 1, itemsToCreate: 1, itemsToSkip: 0, resume: 0 }]);
+    expect(fetchImpl.mock.calls.some((call: any[]) => String(call[0]).includes("TSS_Devices") && String(call[0]).includes("/items?"))).toBe(false);
+    expect(fetchImpl.mock.calls.some((call: any[]) => String(call[0]).includes("TSS_Customers") && String(call[0]).includes("/items?"))).toBe(false);
+  });
+
   test("accepts the nometadata request-digest response shape before a target mutation", async () => {
     const fetchImpl = jest.fn(async (url: string) => url.includes("contextinfo")
       ? okResponse({ FormDigestValue: "digest-value", FormDigestTimeoutSeconds: 1200 })
@@ -200,6 +305,15 @@ describe("TestSite Erp-Staging clone data mapping", () => {
     expect(payload).toEqual({ Title: "T-1", Active: true });
   });
 
+  test("uses JSON arrays for nometadata multi-choice payloads", () => {
+    const payload = helper.buildScalarItemPayload({ Title: "T-1", Channels: { results: ["Email", "Portal"] } }, [
+      { internalName: "Title", typeAsString: "Text", fromBaseType: true, hidden: false, readOnly: false },
+      { internalName: "Channels", typeAsString: "MultiChoice", fromBaseType: false, hidden: false, readOnly: false }
+    ]);
+
+    expect(payload).toEqual({ Title: "T-1", Channels: ["Email", "Portal"] });
+  });
+
   test("skips source rows already represented by a ledger mapping", () => {
     const plan = helper.buildDataPlan([{ Id: 7, Title: "T-7" }], new Map([["tickets:7", { targetItemId: 71, status: "AttachmentsComplete" }]]), customerList.fields, "tickets");
 
@@ -268,6 +382,19 @@ describe("TestSite Erp-Staging clone data mapping", () => {
     expect(ordered.map((list: { title: string }) => list.title)).toEqual(["TSS_Customers", "TSS_Tickets"]);
     expect(client.ensureUser).toHaveBeenCalledWith("engineer@ctin.vn");
     expect(payload).toEqual({ OwnerId: 91, CustomerIdId: 44 });
+  });
+
+  test("uses JSON arrays for nometadata multi-user and multi-lookup payloads", async () => {
+    const client = { ensureUser: jest.fn(async (email: string) => email === "one@ctin.vn" ? 91 : 92) };
+    const payload = await helper.buildRelationPayload({
+      Approvers: { results: [{ EMail: "one@ctin.vn" }, { EMail: "two@ctin.vn" }] },
+      SeverityIds: { results: [{ Id: 4 }, { Id: 5 }] }
+    }, [
+      { internalName: "Approvers", typeAsString: "UserMulti", required: false },
+      { internalName: "SeverityIds", typeAsString: "LookupMulti", required: false, lookupListId: "severities" }
+    ], { client, ledger: new Map([["severities:4", { targetItemId: 44 }], ["severities:5", { targetItemId: 45 }]]), userIds: new Map() });
+
+    expect(payload).toEqual({ ApproversId: [91, 92], SeverityIdsId: [44, 45] });
   });
 
   test("shares one ensure-user request across concurrent source rows", async () => {
