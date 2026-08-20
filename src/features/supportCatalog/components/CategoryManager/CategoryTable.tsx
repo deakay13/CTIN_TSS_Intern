@@ -12,6 +12,7 @@ export interface ICategoryTableProps {
   getProjectsHref?: (category: ISupportCategory) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
+  loading?: boolean;
 }
 
 export const CategoryTable: React.FC<ICategoryTableProps> = ({
@@ -21,6 +22,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
   getProjectsHref,
   emptyTitle,
   emptyDescription,
+  loading = false,
 }) => {
   const columns: Column<ISupportCategory>[] = [
     {
@@ -79,6 +81,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
     <DataTable
       items={categories as ISupportCategory[]}
       columns={columns}
+      loading={loading}
       scrollMode="page"
       emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
       emptyDescription={

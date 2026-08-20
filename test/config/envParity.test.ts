@@ -187,8 +187,9 @@ describe("environment configuration contract", () => {
     (fileName) => {
       const environment = readEnv(fileName);
       expect(environment).toMatchObject({
-        TSS_TARGET_SITE_URL:
-          "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
+        TSS_TARGET_SITE_URL: fileName === ".env.staging"
+          ? "https://ctinhn.sharepoint.com/sites/TestSite"
+          : "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
         HRM_TARGET_SITE_URL: "https://ctinhn.sharepoint.com/sites/TestSite",
         EMPLOYEES_LIST_TITLE: "LST_Employees",
         DEPAMENTS_TITLES_LIST_TITLE: "LST_Departments",

@@ -35,7 +35,7 @@ export const isProjectForCustomerCode = (
   const normalizedCustomerCode = normalizeIdentity(customerCode);
   if (!normalizedCustomerCode) return true;
 
-  return (
+  return normalizeIdentity(project.customerCode) === normalizedCustomerCode || (
     normalizeIdentity(resolveProjectCustomer(project, categories)?.code) ===
     normalizedCustomerCode
   );

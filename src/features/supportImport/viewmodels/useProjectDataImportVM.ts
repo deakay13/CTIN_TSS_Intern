@@ -11,7 +11,23 @@ export interface IProjectDataImportVMOptions {
 
 export interface IProjectDataRowPreview { sourceRow: number; message: string; }
 
+export type ImportCheckStepId = "parse" | "mapping" | "reconcile";
+export type ImportCheckStepStatus = "pending" | "in_progress" | "completed" | "error";
+
+export interface IImportCheckStep {
+  id: ImportCheckStepId;
+  title: string;
+  status: ImportCheckStepStatus;
+  detail?: string;
+}
+
 const MAX_IMPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+
+const INITIAL_CHECK_STEPS: IImportCheckStep[] = [
+  { id: "parse", title: "Đọc dữ liệu tập tin", status: "pending" },
+  { id: "mapping", title: "Kiểm tra cấu trúc và ánh xạ cột", status: "pending" },
+  { id: "reconcile", title: "Đối soát dữ liệu với SharePoint", status: "pending" },
+];
 
 export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [file, setFile] = React.useState<File | null>(null);
@@ -25,12 +41,18 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [result, setResult] = React.useState<IProjectDataImportResult | null>(null);
   const [isCheckingExisting, setIsCheckingExisting] = React.useState(false);
   const [existingRowCount, setExistingRowCount] = React.useState<number | null>(null);
+  const [isCheckingModalOpen, setIsCheckingModalOpen] = React.useState(false);
+  const [checkSteps, setCheckSteps] = React.useState<IImportCheckStep[]>(INITIAL_CHECK_STEPS);
 
   const repositoryRef = React.useRef<ProjectDataImportRepository | null>(null);
   const getRepository = (): ProjectDataImportRepository => {
     if (!repositoryRef.current) repositoryRef.current = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
     return repositoryRef.current;
   };
+
+  const closeCheckingModal = React.useCallback(() => {
+    setIsCheckingModalOpen(false);
+  }, []);
 
   const handleFileChange = async (selectedFile: File) => {
     if (selectedFile.size > MAX_IMPORT_FILE_SIZE_BYTES) {
@@ -45,12 +67,32 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setColumnMapping([]);
     setPreviewErrors([]);
     setExistingRowCount(null);
+    setProgress(0);
     setStatusMessage("Đang đọc tập tin...");
+
+    setCheckSteps([
+      { id: "parse", title: "Đọc dữ liệu tập tin", status: "in_progress", detail: "Đang đọc và phân tích cấu trúc tập tin..." },
+      { id: "mapping", title: "Kiểm tra cấu trúc và ánh xạ cột", status: "pending" },
+      { id: "reconcile", title: "Đối soát dữ liệu với SharePoint", status: "pending" },
+    ]);
+    setIsCheckingModalOpen(true);
+
+    let activeStep: ImportCheckStepId = "parse";
     try {
-      const [parsed, mapping] = await Promise.all([
-        ProjectDataParser.parse(selectedFile),
-        ProjectDataParser.detectColumnMapping(selectedFile),
-      ]);
+      activeStep = "parse";
+      const parsed = await ProjectDataParser.parse(selectedFile);
+      setRecords(parsed);
+      const parseDetail = `Đã đọc ${parsed.length.toLocaleString("vi-VN")} dòng dữ liệu`;
+      setCheckSteps(prev =>
+        prev.map(step => {
+          if (step.id === "parse") return { ...step, status: "completed", detail: parseDetail };
+          if (step.id === "mapping") return { ...step, status: "in_progress", detail: "Đang kiểm tra tiêu đề cột và dòng dữ liệu..." };
+          return step;
+        })
+      );
+
+      activeStep = "mapping";
+      const mapping = await ProjectDataParser.detectColumnMapping(selectedFile);
       const rowErrors: IProjectDataRowPreview[] = [];
       parsed.forEach(record => {
         const errors = ProjectDataParser.getValidationErrors(record);
@@ -59,31 +101,50 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
         rowErrors.push({ sourceRow, message: errors.join(" ") });
         console.warn(JSON.stringify({ event: "project-data-import-validation", sourceRow, errors, record }));
       });
-      setRecords(parsed);
       setColumnMapping(mapping);
       setPreviewErrors(rowErrors);
-      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi import.`);
-      checkExistingRows(parsed);
-    } catch (err) {
-      setError("Không thể đọc tập tin. " + String(err));
-    } finally {
-      setIsWorking(false);
-    }
-  };
 
-  const checkExistingRows = async (parsed: IParsedProjectRecord[]): Promise<void> => {
-    setIsCheckingExisting(true);
-    try {
+      const matchedCount = mapping.filter(m => !!m.matchedHeader).length;
+      const mappingDetail = `Đã khớp ${matchedCount}/${mapping.length} cột${rowErrors.length > 0 ? ` (${rowErrors.length} dòng lỗi)` : ""}`;
+      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi import.`);
+
+      setCheckSteps(prev =>
+        prev.map(step => {
+          if (step.id === "mapping") return { ...step, status: "completed", detail: mappingDetail };
+          if (step.id === "reconcile") return { ...step, status: "in_progress", detail: "Đang kiểm tra danh sách thiết bị trên SharePoint..." };
+          return step;
+        })
+      );
+
+      activeStep = "reconcile";
+      setIsCheckingExisting(true);
       const existingSerials = await getRepository().getExistingSerialNumbers();
       const count = parsed.filter(record => {
         const serial = record.serialNumber.trim().toLowerCase();
         return !!serial && existingSerials.has(serial);
       }).length;
       setExistingRowCount(count);
-    } catch (err) {
-      console.warn(JSON.stringify({ event: "project-data-import-existing-check-failed", error: String(err) }));
-    } finally {
       setIsCheckingExisting(false);
+
+      const validRowCount = parsed.length - rowErrors.length;
+      const newRowCount = Math.max(0, validRowCount - count);
+      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có, ${newRowCount} dòng mới)`;
+
+      setCheckSteps(prev =>
+        prev.map(step => (step.id === "reconcile" ? { ...step, status: "completed", detail: reconcileDetail } : step))
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 600));
+      setIsCheckingModalOpen(false);
+    } catch (err) {
+      setIsCheckingExisting(false);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError("Không thể đọc tập tin. " + errMsg);
+      setCheckSteps(prev =>
+        prev.map(step => (step.id === activeStep ? { ...step, status: "error", detail: errMsg } : step))
+      );
+    } finally {
+      setIsWorking(false);
     }
   };
 
@@ -123,6 +184,9 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     result,
     isCheckingExisting,
     existingRowCount,
+    isCheckingModalOpen,
+    checkSteps,
+    closeCheckingModal,
     handleFileChange,
     startImport
   };

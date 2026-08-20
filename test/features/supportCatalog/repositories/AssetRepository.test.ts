@@ -1,0 +1,57 @@
+import AssetRepository from "../../../../src/features/supportCatalog/repositories/AssetRepository";
+
+const deviceRow = {
+  Id: 1,
+  DeviceCode: "TB-001",
+  DeviceName: "Thiết bị Một",
+  SerialNumberNormalized: "SN-001",
+  VendorId: { Id: 7, VendorName: "Cisco" },
+  PartNumber: "PN-001",
+  Status: "Operating",
+};
+
+describe("AssetRepository.getPage", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("loads the first page with a bounded size, indexed order, and expanded Vendor lookup", async () => {
+    const repository = new AssetRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [deviceRow],
+      nextLink: "https://tenant/_api/devices?$skiptoken=opaque-page-2",
+    });
+
+    const result = await repository.getPage({ pageSize: 10 });
+
+    expect(result).toEqual({
+      items: [expect.objectContaining({ id: 1, assetCode: "TB-001", vendorName: "Cisco" })],
+      nextLink: "https://tenant/_api/devices?$skiptoken=opaque-page-2",
+    });
+    expect(getItems).toHaveBeenCalledWith("TSS_Devices", expect.objectContaining({
+      select: expect.arrayContaining(["DeviceCode", "VendorId/Id", "VendorId/VendorName"]),
+      expand: ["VendorId"],
+      orderBy: [{ field: "DeviceCode", ascending: true }],
+      top: 10,
+    }));
+  });
+
+  it("uses the SharePoint continuation URL as an opaque nextLink", async () => {
+    const repository = new AssetRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems");
+    const getItemsByUrl = jest.spyOn(repository, "getItemsByUrl").mockResolvedValue({
+      items: [{ ...deviceRow, Id: 2, DeviceCode: "TB-002" }],
+    });
+
+    const result = await repository.getPage({
+      pageSize: 10,
+      nextLink: "https://tenant/_api/devices?$skiptoken=opaque-page-2",
+    });
+
+    expect(result.items.map((item) => item.assetCode)).toEqual(["TB-002"]);
+    expect(getItems).not.toHaveBeenCalled();
+    expect(getItemsByUrl).toHaveBeenCalledWith(
+      "https://tenant/_api/devices?$skiptoken=opaque-page-2",
+    );
+  });
+});

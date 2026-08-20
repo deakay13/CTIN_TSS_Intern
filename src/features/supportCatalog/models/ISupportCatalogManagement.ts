@@ -10,13 +10,62 @@ export interface IDeviceOptionPage {
 export type IAssetDraft = Omit<IAsset, "id"> & { supportProjectId?: number };
 export type ISupportCategoryDraft = Omit<ISupportCategory, "id">;
 
+export interface IAssetListPageRequest {
+  readonly pageSize: number;
+  readonly nextLink?: string;
+}
+
+export interface IAssetListPage {
+  readonly items: readonly IAsset[];
+  readonly nextLink?: string;
+}
+
+export interface ICategoryListPageRequest {
+  readonly pageSize: number;
+  readonly nextLink?: string;
+  readonly keyword?: string;
+  readonly customerCode?: string;
+  readonly region?: string;
+  readonly serviceGroup?: string;
+  readonly isActive?: boolean;
+}
+
+export interface ICategoryListPage {
+  readonly items: readonly ISupportCategory[];
+  readonly nextLink?: string;
+}
+
+export type ProjectListStatus = "active" | "inactive" | "expired";
+
+export interface IProjectListPageRequest {
+  readonly pageSize: number;
+  readonly nextLink?: string;
+  readonly keyword?: string;
+  readonly customerCode?: string;
+  readonly projectId?: number;
+  readonly region?: string;
+  readonly status?: ProjectListStatus;
+  readonly serviceStartFrom?: string;
+  readonly serviceStartTo?: string;
+}
+
+export interface IProjectListPage {
+  readonly items: readonly ISupportProject[];
+  readonly nextLink?: string;
+}
+
 export interface ISupportCatalogManagement {
   listProjects(): Promise<readonly ISupportProject[]>;
+  listProjectsPage?(request: IProjectListPageRequest): Promise<IProjectListPage>;
+  findProjectByCode?(code: string): Promise<ISupportProject | undefined>;
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
+  listAssetsPage?(request: IAssetListPageRequest): Promise<IAssetListPage>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;
   listCategories(): Promise<readonly ISupportCategory[]>;
+  listCategoriesPage?(request: ICategoryListPageRequest): Promise<ICategoryListPage>;
+  findCategoryByCode?(code: string): Promise<ISupportCategory | undefined>;
   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
   getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;
   getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;

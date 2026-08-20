@@ -3,8 +3,10 @@ import type { ISupportProject } from "../models/ISupportProject";
 export class SupportProjectMapper {
   public static mapProject(item: any): ISupportProject {
     let customerName = "";
+    let customerCode = "";
     if (typeof item.CustomerId === "object" && item.CustomerId) {
       customerName = item.CustomerId.Title || item.CustomerId.CustomerName || item.CustomerId.CustomerCode || "";
+      customerCode = item.CustomerId.CustomerCode || "";
     } else if (typeof item.CustomerName === "string" && item.CustomerName.trim()) {
       customerName = item.CustomerName.trim();
     } else if (typeof item.CustomerId === "string" && item.CustomerId.trim()) {
@@ -60,12 +62,16 @@ export class SupportProjectMapper {
     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
     const vendorServiceStartAt = this.getOptionalDate(item, "SupStartDate");
     const vendorServiceEndAt = this.getOptionalDate(item, "SupEndDate");
+    const now = Date.now();
+    const isExpired = Boolean(customerServiceEndAt && customerServiceEndAt.getTime() < now);
+    const isNotStarted = Boolean(customerServiceStartAt && customerServiceStartAt.getTime() > now);
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
       code: typeof item.ProjectCode === "string" ? item.ProjectCode : "",
       projectName: typeof item.ProjectName === "string" ? item.ProjectName : item.ProjectCode || "",
       customerName,
+      customerCode,
       customerId,
       customerServiceStartAt,
       customerServiceEndAt,
@@ -82,6 +88,9 @@ export class SupportProjectMapper {
       vendorID,
       customerWarning: typeof item.CustomerWarning === "string" ? item.CustomerWarning : undefined,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
+      owningRegion: typeof item.Region === "string" ? item.Region : undefined,
+      isActive: !isExpired && !isNotStarted,
+      status: isExpired ? "Expired" : isNotStarted ? "Inactive" : "Active",
     };
   }
 

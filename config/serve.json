@@ -3,5 +3,5 @@
   "port": 4321,
   "https": true,
   "tryCreateDevCertificate": true,
-  "initialPage": "https://ctinhn.sharepoint.com/_layouts/workbench.aspx"
+  "initialPage": "https://ctinhn.sharepoint.com/sites/TestSite/_layouts/workbench.aspx"
 }

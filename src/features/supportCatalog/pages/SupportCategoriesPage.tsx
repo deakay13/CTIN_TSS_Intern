@@ -8,7 +8,7 @@ import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import SupportCategoryManagementService from "../services/SupportCategoryManagementService";
-import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
+import { useCatalogCursorPagedEditorVM } from "../viewmodels/useCatalogCursorPagedEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
@@ -21,10 +21,12 @@ import {
 } from "../navigation/mdmNavigation";
 import { buildCreateProjectForCustomerNavigation } from "../navigation/mdmGuidedCreation";
 import { MdmNextStepPrompt } from "../ui/MdmNextStepPrompt";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useCategoryForm, EMPTY_DRAFT } from "../viewmodels/useCategoryForm";
-import { useCategoryList } from "../viewmodels/useCategoryList";
+import { useCategoryList, useCategoryListFilters } from "../viewmodels/useCategoryList";
+import { CatalogCursorPagination } from "../components/CatalogCursorPagination";
 import { CategoryTable } from "../components/CategoryManager/CategoryTable";
 import { CategoryFilterBar } from "../components/CategoryManager/CategoryFilterBar";
 import { CategoryFormModal } from "../components/CategoryManager/CategoryFormModal";
@@ -124,7 +126,6 @@ const ReadOnlyCategories: React.FC<
           totalItems={listVM.filteredCategories.length}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
-          unit="khách hàng"
         />
       </div>
     </PageLayout>
@@ -155,8 +156,21 @@ const ManagedCategories: React.FC<
     () => new SupportCategoryManagementService(catalog, mdmAccess),
     [catalog, mdmAccess],
   );
-  const editor = React.useMemo(() => ({ list: () => catalog.listCategories(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
+  const listFilters = useCategoryListFilters(contextFilter);
+  const editor = React.useMemo(() => ({
+    list: () => catalog.listCategories(),
+    listPage: catalog.listCategoriesPage
+      ? (request: { pageSize: number; nextLink?: string }) => catalog.listCategoriesPage!({
+        ...listFilters.pageRequest,
+        ...request,
+      })
+      : undefined,
+    save: (draft: any, id?: number) => service.save(draft, id),
+  }), [catalog, listFilters.pageRequest, service]);
+  const vm = useCatalogCursorPagedEditorVM(
+    editor,
+    "Không thể tải danh sách Khách hàng.",
+  );
 
   React.useEffect(() => {
     let isMounted = true;
@@ -202,9 +216,13 @@ const ManagedCategories: React.FC<
     }
   };
 
-  const listVM = useCategoryList(vm, contextFilter);
+  const filteredCategories = React.useMemo(
+    () => listFilters.filterRecords(vm.records),
+    [listFilters.filterRecords, vm.records],
+  );
+  const contextMatchCount = listFilters.getContextMatchCount(vm.records);
   const pagination = usePagination<ISupportCategory>(
-    listVM.filteredCategories,
+    filteredCategories,
     10,
     [contextFilter.customerCode, contextFilter.invalid],
   );
@@ -239,17 +257,23 @@ const ManagedCategories: React.FC<
   return (
     <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
+      {vm.error && (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <InlineAlert type="error" message={vm.error} />
+          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ KHÁCH HÀNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "KHÁCH HÀNG ĐANG HIỂN THỊ" : "TỔNG SỐ KHÁCH HÀNG"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>HOẠT ĐỘNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "HOẠT ĐỘNG TRANG NÀY" : "HOẠT ĐỘNG"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{activeCount}</div>
         </div>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>KHÔNG HOẠT ĐỘNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "KHÔNG HOẠT ĐỘNG TRANG NÀY" : "KHÔNG HOẠT ĐỘNG"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{inactiveCount}</div>
         </div>
       </div>
@@ -265,13 +289,13 @@ const ManagedCategories: React.FC<
         )}
         <CategoryFilterBar
           isMobile={isMobile}
-          {...listVM}
+          {...listFilters}
           regionOptions={regionOptions}
           serviceGroupOptions={serviceGroupOptions}
           statusOptions={statusOptions}
           contextFilter={
             hasContext
-              ? { message: `Đang xem Khách hàng ${contextFilter.customerCode || ""}`, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              ? { message: `Đang xem Khách hàng ${contextFilter.customerCode || ""}`, invalid: contextFilter.invalid, hasMatches: contextMatchCount > 0, onClear: onClearContext }
               : undefined
           }
           actionButtons={
@@ -297,30 +321,44 @@ const ManagedCategories: React.FC<
           }
         />
         <CategoryTable
-          categories={pagination.paginatedItems}
+          categories={vm.isCursorPaging ? filteredCategories : pagination.paginatedItems}
           hasManageRole={hasManageRole}
+          loading={vm.isLoading}
           onEdit={formVM.openEditModal}
           getProjectsHref={getProjectsHref}
           emptyTitle={
-            hasContext && listVM.contextMatchCount === 0
+            hasContext && contextMatchCount === 0
               ? "Không tìm thấy khách hàng theo liên kết"
               : undefined
           }
           emptyDescription={
-            hasContext && listVM.contextMatchCount === 0
+            hasContext && contextMatchCount === 0
               ? "Khách hàng không tồn tại trong phạm vi dữ liệu của bạn."
               : undefined
           }
         />
-        <PaginationControls
-          currentPage={pagination.currentPage}
-          totalPages={pagination.totalPages}
-          pageSize={pagination.pageSize}
-          totalItems={listVM.filteredCategories.length}
-          onPageChange={pagination.setCurrentPage}
-          onPageSizeChange={pagination.setPageSize}
-          unit="khách hàng"
-        />
+        {vm.isCursorPaging ? (
+          <CatalogCursorPagination
+            currentPage={vm.currentPage}
+            pageSize={vm.pageSize}
+            itemCount={filteredCategories.length}
+            isLoading={vm.isLoading}
+            canPrevious={vm.canPreviousPage}
+            canNext={vm.canNextPage}
+            onPrevious={vm.loadPreviousPage}
+            onNext={vm.loadNextPage}
+            onPageSizeChange={vm.setPageSize}
+          />
+        ) : (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            pageSize={pagination.pageSize}
+            totalItems={filteredCategories.length}
+            onPageChange={pagination.setCurrentPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
+        )}
       </div>
 
       <ExcelImportModal isOpen={formVM.isImportModalOpen} onClose={() => formVM.setIsImportModalOpen(false)} entityType="customers" existingKeys={existingCustomerCodes} onImportConfirm={handleImportCategories} />

@@ -64,6 +64,33 @@ describe("SupportCategoriesPage", () => {
     ).toBeDefined();
   });
 
+  it("uses the paged customer endpoint when it is available", async () => {
+    const listCategoriesPage = jest.fn().mockResolvedValue({
+      items: [{ id: 3, code: "CUST-003", name: "Khách hàng Ba", isActive: true }],
+      nextLink: "page-2",
+    });
+    const pagedCatalog: jest.Mocked<ISupportCatalogManagement> = {
+      ...catalog,
+      listCategories: jest.fn(),
+      listCategoriesPage,
+    };
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(MemoryRouter, null, React.createElement(SupportCategoriesPage, { catalog: pagedCatalog })),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(listCategoriesPage).toHaveBeenCalledWith(
+      expect.objectContaining({ nextLink: undefined, pageSize: 10 }),
+    );
+    expect(pagedCatalog.listCategories).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Khách hàng Ba");
+  });
+
   it("shows Import Excel only when the separate import action is granted", async () => {
     mockAllowedActions.add("mdm.import.execute");
     let renderer: ReturnType<typeof create>;

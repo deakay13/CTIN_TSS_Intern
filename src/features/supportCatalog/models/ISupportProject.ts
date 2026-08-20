@@ -5,6 +5,7 @@ export interface ISupportProject {
   code: string;
   projectName?: string;
   customerName: string;
+  customerCode?: string;
   customerId?: number;
   customerServiceStartAt?: Date;
   customerServiceEndAt?: Date;

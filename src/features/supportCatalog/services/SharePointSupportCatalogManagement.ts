@@ -6,6 +6,12 @@ import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportProject } from "../models/ISupportProject";
 import type {
   IAssetDraft,
+  IAssetListPage,
+  IAssetListPageRequest,
+  ICategoryListPage,
+  ICategoryListPageRequest,
+  IProjectListPage,
+  IProjectListPageRequest,
   ISupportCatalogManagement,
   ISupportCategoryDraft,
   ISupportProjectDraft,
@@ -36,6 +42,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.categoryRepo.getAll();
   }
 
+  public async listCategoriesPage(request: ICategoryListPageRequest): Promise<ICategoryListPage> {
+    return this.categoryRepo.getPage(request);
+  }
+
+  public async findCategoryByCode(code: string): Promise<ISupportCategory | undefined> {
+    return this.categoryRepo.getByCode(code);
+  }
+
   public async saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     if (id !== undefined && id > 0) {
       return this.categoryRepo.update(id, draft);
@@ -53,6 +67,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async listProjects(): Promise<readonly ISupportProject[]> {
     return this.projectRepo.getAll();
+  }
+
+  public async listProjectsPage(request: IProjectListPageRequest): Promise<IProjectListPage> {
+    return this.projectRepo.getPage(request);
+  }
+
+  public async findProjectByCode(code: string): Promise<ISupportProject | undefined> {
+    return this.projectRepo.getByCode(code);
   }
 
   public async linkDevicesToProject(projectId: number, serialNumbers: string[]): Promise<void> {
@@ -97,6 +119,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async listAssets(): Promise<readonly IAsset[]> {
     return this.assetRepo.getAll();
+  }
+
+  public async listAssetsPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
+    return this.assetRepo.getPage(request);
   }
 
   public async saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset> {
