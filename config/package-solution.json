@@ -1,8 +1,8 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
   "solution": {
-    "name": "tss-client-side-solution-staging",
-    "id": "f7d83510-d0d5-42d2-8cef-78702fe706f4",
+    "name": "tss-client-side-solution",
+    "id": "b9718047-2a28-4d1e-b510-96942f2ab707",
     "version": "1.0.0.0",
     "includeClientSideAssets": true,
     "skipFeatureDeployment": true,
@@ -29,12 +29,12 @@
       {
         "title": "TSS Feature",
         "description": "Kích hoạt webpart TSS tổng hợp.",
-        "id": "d6369b17-36bd-4fe5-8656-37fc69970e0c",
+        "id": "f5ecba81-f665-42c2-bdf0-2ea829f0e7db",
         "version": "1.0.0.0"
       }
     ]
   },
   "paths": {
-    "zippedPackage": "solution/tss-staging.sppkg"
+    "zippedPackage": "solution/tss.sppkg"
   }
 }

@@ -498,23 +498,55 @@
 }
 
 @mixin compactEmailEditor {
-  .emailFullWidthLayout,
-  .emailTemplateWorkspace,
+  .emailFullWidthLayout {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .emailTemplateWorkspace {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+    display: grid;
+    gap: 12px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0;
+    width: 100%;
+  }
+
   .emailTicketSearch,
   .metadataCard,
   .contentEditorCard,
   .previewSection,
   .editorCard {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     box-sizing: border-box;
+    gap: 12px;
     max-width: 100%;
     min-width: 0;
-    padding: $frm-spacing-md;
+    padding: 12px;
     width: 100%;
   }
 
-  .emailTemplateWorkspace,
-  .emailTicketSearch {
-    padding: $frm-spacing-md;
+  .metadataCardHeader,
+  .previewSectionHeader,
+  .contentEditorHeader {
+    gap: 4px;
+
+    h2 {
+      font-size: 14px;
+    }
+
+    p {
+      font-size: 12px;
+    }
   }
 
   .metadataCardHeader {
@@ -522,6 +554,7 @@
 
     > :global(.ms-Button) {
       max-width: 100%;
+      min-height: 40px;
       width: 100%;
     }
   }
@@ -530,7 +563,9 @@
     grid-template-columns: minmax(0, 1fr);
 
     > :global(.ms-Button) {
+      margin-top: 6px;
       max-width: 100%;
+      min-height: 40px;
       width: 100%;
     }
   }
@@ -541,49 +576,91 @@
 
   .metadataRow {
     display: grid;
-    gap: $frm-spacing-md;
-    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
   .templateSelectField,
-  .nameField,
+  .nameField {
+    grid-column: 1 / -1;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
   .typeField,
   .scopeField,
   .valueKeyField,
   .priorityField,
   .idField,
   .statusField {
+    grid-column: span 1;
     max-width: 100%;
     min-width: 0;
     width: 100%;
+  }
+
+  .statusField {
+    align-self: end;
+    min-height: auto;
+    padding-bottom: 4px;
+  }
+
+  .readOnlyValueText {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 8px 10px;
   }
 
   .actionToolbar {
     align-items: stretch;
+    border-top: 1px solid #f1f5f9;
+    box-sizing: border-box;
+    display: flex;
     flex-direction: column;
-    gap: $frm-spacing-md;
+    gap: 8px;
+    padding-top: 10px;
     width: 100%;
   }
 
-  .previewControls,
   .primaryActionGroup {
     align-items: stretch;
-    flex-direction: column;
-    gap: $frm-spacing-sm;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 8px;
     max-width: 100%;
     min-width: 0;
     width: 100%;
+
+    > button {
+      height: 42px;
+      justify-content: center;
+      min-height: 42px;
+      width: 100%;
+    }
   }
 
-  .previewControls > div,
-  .primaryActionGroup > button {
+  .previewControls {
+    align-items: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     max-width: 100%;
     min-width: 0;
     width: 100%;
+
+    > button {
+      height: 42px;
+      justify-content: center;
+      min-height: 42px;
+      width: 100%;
+    }
   }
 
   .toggleVariablesBar > button {
+    height: 38px;
+    min-height: 38px;
     max-width: 100%;
     width: 100%;
   }
@@ -619,4 +696,23 @@
 
 :global([class*="compactShell"]) {
   @include compactEmailEditor;
+}
+
+@media (max-width: 375px) {
+  .metadataRow {
+    grid-template-columns: 1fr;
+  }
+
+  .typeField,
+  .scopeField,
+  .valueKeyField,
+  .priorityField,
+  .idField,
+  .statusField {
+    grid-column: 1 / -1;
+  }
+
+  .primaryActionGroup {
+    grid-template-columns: 1fr;
+  }
 }
