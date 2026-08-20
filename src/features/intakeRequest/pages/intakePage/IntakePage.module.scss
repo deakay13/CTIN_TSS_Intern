@@ -5,6 +5,22 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 1024px) {
+  :global(.header_2aadef0e) {
+    flex-direction: column;
+  }
+
+  :global(.actions_2aadef0e),
+  .actionHeaderGroup {
+    width: 100%;
+  }
+
+  .actionHeaderGroup {
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+}
+
 .dashboardGrid {
   display: grid;
   grid-template-columns: 1fr;

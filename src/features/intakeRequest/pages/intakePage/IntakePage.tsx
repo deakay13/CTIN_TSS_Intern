@@ -145,7 +145,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         variant="ghost"
         onClick={() => void vm.refresh()}
       />
-      {access.can('intake.create') && (
+      {access.can("intake.create") && (
         <ActionButton
           iconName="Phone"
           label="Tiếp nhận trực tiếp"
