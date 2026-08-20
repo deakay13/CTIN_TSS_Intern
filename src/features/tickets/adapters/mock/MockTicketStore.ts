@@ -67,6 +67,10 @@ export default class MockTicketStore implements ITicketCommandStore {
     return this.activities.filter((item) => item.ticketId === ticketId);
   }
 
+  public async listPendingActivities(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
+    return (await this.listActivities(ticketId)).filter((item) => item.persistenceState === "Pending");
+  }
+
   public async assignPrimaryAssignee(ticketId: number, participantLogin: string): Promise<void> {
     this.participants.filter((item) => item.ticketId === ticketId && item.role === "Assignee").forEach((item) => { item.isActive = false; });
     if (!this.participants.some((item) => item.ticketId === ticketId && item.role === "Assignee" && item.login === participantLogin && item.isActive)) {

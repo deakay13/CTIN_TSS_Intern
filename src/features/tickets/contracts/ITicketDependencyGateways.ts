@@ -7,7 +7,6 @@ import type {
 } from "./ITicketContracts";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess, TicketPermissionActionCode } from "./TicketAuthorization";
 import type { ISharePointAttachment } from "@core/models";
-import type { ITicketWorkflowOperationStore } from "../models/ITicketWorkflowOperation";
 
 export interface ITicketSeverityOption {
   readonly id: number;
@@ -97,6 +96,7 @@ export interface ITicketActivityPage {
 
 export interface ITicketActivityQuery {
   list(ticketId: number, page?: number, pageSize?: number): Promise<readonly ITicketActivityRecord[]>;
+  listPending?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
   listPage?(ticketId: number, pageSize?: number, continuationToken?: string): Promise<ITicketActivityPage>;
   getById?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
 }
@@ -229,14 +229,11 @@ export interface ITicketTeamVisibilityGateway {
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
-  signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void>;
-  pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
-  resume(ticketId: number, occurredAt: Date): Promise<void>;
+  signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
+  pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
+  resume(ticketId: number, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
 }
 
-/** Optional durable saga ledger; required by the SharePoint runtime once the
- * TSS_TicketWorkflowOperations list migration is deployed. */
-export interface ITicketWorkflowOperationsGateway extends ITicketWorkflowOperationStore {}
 
 export type TicketDynamicFormAction = "Resolve" | "Close" | "Approve" | "Escalate";
 export type TicketDynamicFormValue =

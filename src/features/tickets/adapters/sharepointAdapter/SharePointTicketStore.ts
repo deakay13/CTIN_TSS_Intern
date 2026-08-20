@@ -201,6 +201,12 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return this.activityQuery.list(ticketId, 1, 200);
   }
 
+  public async listPendingActivities(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
+    if (this.activityQuery.listPending) return this.activityQuery.listPending(ticketId);
+    const activities = await this.listActivities(ticketId);
+    return activities.filter((activity) => activity.persistenceState === "Pending");
+  }
+
   private listTitle(): string {
     if (!ENV_TSS_TICKETS_LIST_TITLE) throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");
     return ENV_TSS_TICKETS_LIST_TITLE;

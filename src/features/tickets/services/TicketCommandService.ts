@@ -23,6 +23,7 @@ import type {
   ICorrectWorklogCommand,
   IWorklogCommand,
   IRetryWorklogAttachmentsCommand,
+  IReconcilePendingSlaCommand,
   IWorklogAttachmentInput,
   ITicketActivityWriteResult,
   TicketActivityPersistenceState,
@@ -46,6 +47,7 @@ import { hasCompleteClosureContent, mergeResolutionContent, normalizeResolutionT
 import { isExpectedTicketVersion, nextTicketVersion } from "./policies/TicketVersionPolicy";
 import { getTicketCreateRequester, validateTicketCreateInput } from "./policies/TicketCreateInputPolicy";
 import { classifyTicketMasterDataError } from "./policies/TicketMasterDataErrorPolicy";
+import { TicketSlaTransitionCoordinator } from "./TicketSlaTransitionCoordinator";
 
 /** @deprecated Import ITicketCommandStore from contracts/ITicketCommandStore. */
 export type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
@@ -81,12 +83,20 @@ export class TicketCommandService implements ITicketCommandService {
         this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
       nextTicketVersion,
     );
+    this.slaTransitionCoordinator = new TicketSlaTransitionCoordinator({
+      store: this.store,
+      sla: this.sla,
+      appendActivity: (ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState) =>
+        this.appendActivity(ticketId, type, command, previous, next, content, durationMinutes, linksJson, idempotencyKey, persistenceState),
+      canPerform: (action, actor, ticket) => this.isActionAllowed(actor, ticket, action),
+    });
   }
 
   private readonly routing?: ITicketRoutingGateway;
   private readonly now: () => Date;
   private readonly postCommitEffects: TicketPostCommitEffects;
   private readonly assignmentCoordinator: TicketAssignmentCoordinator;
+  private readonly slaTransitionCoordinator: TicketSlaTransitionCoordinator;
 
   private readonly idempotentCreates = new Map<string, ITicketCommandResult<ITicketReadModel>>();
   private readonly inFlightCreates = new Map<string, Promise<ITicketCommandResult<ITicketReadModel>>>();
@@ -324,20 +334,40 @@ export class TicketCommandService implements ITicketCommandService {
     });
     if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = await this.store.update(command.ticketId, {
-      status: command.status,
-      waitingReason: command.status === "Waiting" ? command.waitingReason : undefined,
-      firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
-      version: nextTicketVersion(current),
-    }, command.expectedVersion);
-    if (command.status === "Waiting" && (command.waitingReason === "Customer" || command.waitingReason === "ApprovedHold")) {
-      await this.sla.pause(updated.id, command.waitingReason, command.occurredAt);
+    const waitingPause = command.status === "Waiting" && (command.waitingReason === "Customer" || command.waitingReason === "ApprovedHold");
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: command.status === "Waiting" ? "StatusWaiting" : "StatusInProgress",
+      activityType: "Status",
+      actionCode: "ticket.status.update",
+      targetStatus: command.status,
+      waitingReason: command.waitingReason,
+      changes: {
+        status: command.status,
+        waitingReason: command.status === "Waiting" ? command.waitingReason : undefined,
+        firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
+        version: nextTicketVersion(current),
+      },
+      slaStep: waitingPause
+        ? { kind: "pause", reason: command.waitingReason as string }
+        : current.status === "Waiting" && command.status === "InProgress"
+          ? { kind: "resume" }
+          : command.status === "InProgress" && !current.firstResponseAt
+            ? { kind: "milestone", milestone: "FirstResponse" }
+            : undefined,
+    });
+    if (!result.ok || !result.value) return result;
+    try { await this.notify(result.value.id, "StatusChanged", command.actor.userId); } catch (error) {
+      return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã cập nhật nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
     }
-    if (current.status === "Waiting" && command.status === "InProgress") await this.sla.resume(updated.id, command.occurredAt);
-    if (command.status === "InProgress" && !current.firstResponseAt) await this.sla.signalMilestone(updated.id, "FirstResponse", command.occurredAt);
-    await this.appendActivity(updated.id, "Status", command, current, updated, command.reason);
-    await this.notify(updated.id, "StatusChanged", command.actor.userId);
-    return { ok: true, value: updated };
+    return result;
+  }
+
+  public async reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    return this.slaTransitionCoordinator.reconcile(current, command, command.mode);
   }
 
   public async assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -366,23 +396,28 @@ export class TicketCommandService implements ITicketCommandService {
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
-    const updated = await this.store.update(command.ticketId, {
-      status: "Resolved",
-      approvalStatus: "NotRequired",
-      ...toPersistedResolutionChanges(content),
-      closureFormResponseId: command.closureFormResponseId,
-      resolvedAt: command.occurredAt,
-      version: nextTicketVersion(current),
-    }, command.expectedVersion);
-    return this.postCommitEffects.completeTransition(
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
       command,
-      current,
-      updated,
-      "Resolve",
-      "Resolved",
-      content.resolution,
-      "Resolved",
-    );
+      operationType: "Resolve",
+      activityType: "Status",
+      actionCode: "ticket.resolve",
+      targetStatus: "Resolved",
+      changes: {
+        status: "Resolved",
+        approvalStatus: "NotRequired",
+        ...toPersistedResolutionChanges(content),
+        closureFormResponseId: command.closureFormResponseId,
+        resolvedAt: command.occurredAt,
+        version: nextTicketVersion(current),
+      },
+      slaStep: { kind: "milestone", milestone: "Resolved" },
+    });
+    if (!result.ok || !result.value) return result;
+    try { await this.notify(result.value.id, "Resolved", command.actor.userId); } catch (error) {
+      return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã resolve nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return result;
   }
 
   public async approveResolution(command: IApprovalCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -415,23 +450,28 @@ export class TicketCommandService implements ITicketCommandService {
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
     }
-    const updated = await this.store.update(command.ticketId, {
-      status: "Closed",
-      approvalStatus: "NotRequired",
-      ...toPersistedResolutionChanges(content),
-      closureFormResponseId: command.formResponseId,
-      closedAt: command.occurredAt,
-      version: nextTicketVersion(current),
-    }, command.expectedVersion);
-    return this.postCommitEffects.completeTransition(
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
       command,
-      current,
-      updated,
-      "Close",
-      "Closed",
-      command.reason,
-      "Closed",
-    );
+      operationType: "Close",
+      activityType: "Approval",
+      actionCode: "ticket.close",
+      targetStatus: "Closed",
+      changes: {
+        status: "Closed",
+        approvalStatus: "NotRequired",
+        ...toPersistedResolutionChanges(content),
+        closureFormResponseId: command.formResponseId,
+        closedAt: command.occurredAt,
+        version: nextTicketVersion(current),
+      },
+      slaStep: { kind: "milestone", milestone: "Closed" },
+    });
+    if (!result.ok || !result.value) return result;
+    try { await this.notify(result.value.id, "Closed", command.actor.userId); } catch (error) {
+      return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã đóng nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return result;
   }
 
   public async recordWorklog(command: IWorklogCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -628,12 +668,18 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, current, "ticket.milestone.record"))) return this.failure("Forbidden", "Actor cannot record milestone.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const field = this.milestoneField(command.milestone);
-    const updated = field && !current[field]
-      ? await this.store.update(current.id, { [field]: command.occurredAt, version: nextTicketVersion(current) }, command.expectedVersion)
-      : current;
-    await this.sla.signalMilestone(current.id, command.milestone, command.occurredAt);
-    await this.appendActivity(current.id, command.milestone, command, current, updated);
-    return { ok: true, value: updated };
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: command.milestone,
+      activityType: "Status",
+      actionCode: "ticket.milestone.record",
+      changes: field && !current[field]
+        ? { [field]: command.occurredAt, version: nextTicketVersion(current) }
+        : {},
+      slaStep: { kind: "milestone", milestone: command.milestone },
+    });
+    return result;
   }
 
   public async reopen(command: ITicketActionCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -679,16 +725,26 @@ export class TicketCommandService implements ITicketCommandService {
       if (!decision.allowed) return this.failure("TransitionConflict", decision.reason || "Transition is not allowed.");
     }
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
-    const updated = status ? await this.store.update(command.ticketId, {
-      status,
-      approvalStatus: status === "InProgress" ? "NotRequired" : current.approvalStatus,
-      version: nextTicketVersion(current),
-    }, command.expectedVersion) : current;
-    if (eventType === "Reopened") await this.sla.signalMilestone(updated.id, "Reopen", command.occurredAt);
-    if (eventType === "Cancelled") await this.sla.signalMilestone(updated.id, "Cancel", command.occurredAt);
-    await this.appendActivity(updated.id, eventType, command, current, updated, command.reason);
-    await this.notify(updated.id, eventType, command.actor.userId);
-    return { ok: true, value: updated };
+    if (!status) return { ok: true, value: current };
+    const result = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: eventType,
+      activityType: "Status",
+      actionCode,
+      targetStatus: status,
+      changes: {
+        status,
+        approvalStatus: status === "InProgress" ? "NotRequired" : current.approvalStatus,
+        version: nextTicketVersion(current),
+      },
+      slaStep: { kind: "milestone", milestone: eventType === "Reopened" ? "Reopen" : "Cancel" },
+    });
+    if (!result.ok || !result.value) return result;
+    try { await this.notify(result.value.id, eventType, command.actor.userId); } catch (error) {
+      return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã cập nhật nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    return result;
   }
 
   private async completeApproval(command: IApprovalCommand, approved: boolean): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -715,24 +771,36 @@ export class TicketCommandService implements ITicketCommandService {
         return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "FRM response validation failed.");
       }
     }
+    if (approved) {
+      const result = await this.slaTransitionCoordinator.execute({
+        ticket: current,
+        command,
+        operationType: "ApproveClose",
+        activityType: "Approval",
+        actionCode,
+        targetStatus: "Closed",
+        changes: {
+          status: "Closed",
+          approvalStatus: "Approved",
+          closureFormResponseId: command.formResponseId,
+          closedAt: command.occurredAt,
+          version: nextTicketVersion(current),
+        },
+        slaStep: { kind: "milestone", milestone: "Closed" },
+      });
+      if (!result.ok || !result.value) return result;
+      try { await this.notify(result.value.id, "Closed", command.actor.userId); } catch (error) {
+        return { ...result, code: "CompletedWithWarnings", warning: `Ticket ${result.value.ticketCode} đã duyệt nhưng chưa gửi được thông báo: ${error instanceof Error ? error.message : String(error)}` };
+      }
+      return result;
+    }
     const updated = await this.store.update(command.ticketId, {
-      status: approved ? "Closed" : "InProgress",
-      approvalStatus: approved ? "Approved" : "Rejected",
-      closureFormResponseId: approved ? command.formResponseId : current.closureFormResponseId,
-      closedAt: approved ? command.occurredAt : current.closedAt,
+      status: "InProgress",
+      approvalStatus: "Rejected",
+      closureFormResponseId: current.closureFormResponseId,
+      closedAt: current.closedAt,
       version: nextTicketVersion(current),
     }, command.expectedVersion);
-    if (approved) {
-      return this.postCommitEffects.completeTransition(
-        command,
-        current,
-        updated,
-        "Approval",
-        "Approved",
-        command.reason,
-        "Closed",
-      );
-    }
     await this.appendActivity(updated.id, "RejectApproval", command, current, updated, command.reason);
     await this.notify(updated.id, "Rejected", command.actor.userId);
     return { ok: true, value: updated };

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { ActionButton } from "@core/ui/buttons";
 import { PageState } from "@core/ui/page/PageState";
 import { RmaCaseOpenForm } from "@features/assets";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
@@ -47,6 +48,15 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <InlineAlert type="error" message={vm.error} />
+      <InlineAlert type="warning" message={vm.slaSyncError} />
+      {vm.slaSyncError && vm.slaSyncRetryable && <ActionButton
+        disabled={vm.isRunningCommand}
+        iconName="Sync"
+        label="Thử đồng bộ SLA"
+        loading={vm.isRunningCommand}
+        onClick={() => void vm.reconcilePendingSla()}
+        variant="ghost"
+      />}
       <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && <TicketWorkflowActions
         {...workflowActions}

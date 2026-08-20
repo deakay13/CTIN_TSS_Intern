@@ -367,7 +367,7 @@ describe("TicketCommandService", () => {
     expect(first.value?.id).toBe(second.value?.id);
   });
 
-  it("keeps a resolved Ticket successful when SLA side effects fail after the update", async () => {
+  it("keeps the Ticket unchanged and journals a retry when SLA fails", async () => {
     const store = new MockTicketStore();
     const sla = new MockTicketSlaGateway();
     sla.signalMilestone = async () => { throw new Error("Business calendar unavailable."); };
@@ -414,26 +414,22 @@ describe("TicketCommandService", () => {
       expectedVersion: inProgress.version,
     });
 
-    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
-    expect(result.warning).toContain("SLA");
-    expect((await store.getById(inProgress.id))?.status).toBe("Resolved");
-    expect(store.activities.some((item) => item.type === "Resolve")).toBe(true);
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "RetryRequired" }));
+    expect((await store.getById(inProgress.id))?.status).toBe("InProgress");
+    expect(store.activities.some((item) => item.type === "Status" && item.persistenceState === "Pending")).toBe(true);
 
-    const closed = await service.close({
+    sla.signalMilestone = async () => undefined;
+    const reconciled = await service.reconcilePendingSla({
       actor,
-      occurredAt: new Date("2026-08-01T02:00:00.000Z"),
-      correlationId: "corr-close-side-effect",
+      occurredAt: new Date("2026-08-01T01:05:00.000Z"),
+      correlationId: "corr-resolve-reconcile",
       ticketId: inProgress.id,
-      rootCause: "Cause",
-      workaround: "Workaround",
-      resolution: "Resolution",
-      reason: "Completed",
-      formResponseId: 20,
-      expectedVersion: result.value?.version,
+      mode: "UserConfirmed",
     });
-    expect(closed).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
-    expect((await store.getById(inProgress.id))?.status).toBe("Closed");
-    expect(store.activities.some((item) => item.type === "Close")).toBe(true);
+    expect(reconciled.ok).toBe(true);
+    expect((await store.getById(inProgress.id))?.status).toBe("Resolved");
+    expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(0);
+
   });
 
   it("persists Worklog links and uploads files against the Activity item", async () => {

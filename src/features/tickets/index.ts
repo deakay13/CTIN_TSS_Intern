@@ -41,6 +41,8 @@ export {
   type IWorklogCommand,
   type ICorrectWorklogCommand,
   type IRetryWorklogAttachmentsCommand,
+  type IReconcilePendingSlaCommand,
+  type TicketSlaReconcileMode,
   type IWorklogLink,
   type IWorklogAttachmentInput,
   type ITicketWorklogInput,
