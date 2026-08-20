@@ -50,6 +50,8 @@ const FIELDS: readonly IFormFieldDefinition[] = [{
 const createViewModel = (isDirty: boolean) => ({
   archive: jest.fn(async () => true),
   canArchive: false,
+  canManageTemplates: true,
+  canPublishTemplates: true,
   canReopenAsDraft: true,
   canStartPublish: true,
   canPublish: true,

@@ -4,7 +4,7 @@ import styles from "./FormTemplateCatalog.module.scss";
 import mainStyles from "../DynamicForms.module.scss";
 
 export interface IFormTemplateCatalogHeaderProps {
-  onAdd(): void;
+  onAdd?(): void;
 }
 
 export const FormTemplateCatalogHeader: React.FC<IFormTemplateCatalogHeaderProps> = ({ onAdd }) => (
@@ -13,12 +13,14 @@ export const FormTemplateCatalogHeader: React.FC<IFormTemplateCatalogHeaderProps
       <h1 id="frm-template-catalog-title">Biểu mẫu</h1>
       <p>Quản lý và kiểm soát các biểu mẫu được sử dụng trong hệ thống.</p>
     </div>
-    <div className={`${mainStyles.desktopOnly} ${styles.primaryAddButton}`}>
-      <PrimaryButton
-        text="Thêm biểu mẫu"
-        iconProps={{ iconName: "Add" }}
-        onClick={onAdd}
-      />
-    </div>
+    {onAdd && (
+      <div className={`${mainStyles.desktopOnly} ${styles.primaryAddButton}`}>
+        <PrimaryButton
+          text="Thêm biểu mẫu"
+          iconProps={{ iconName: "Add" }}
+          onClick={onAdd}
+        />
+      </div>
+    )}
   </div>
 );

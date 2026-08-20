@@ -47,6 +47,7 @@ export interface IFormTemplateDesignerProps {
   findings?: readonly IFrmFinding[];
   isSaving?: boolean;
   isDirty?: boolean;
+  canManageTemplates?: boolean;
   canReopenAsDraft?: boolean;
   canStartPublish?: boolean;
   canPublish?: boolean;
@@ -68,6 +69,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   findings = [],
   isSaving,
   isDirty = false,
+  canManageTemplates = true,
   canReopenAsDraft = true,
   canStartPublish = true,
   canPublish = true,
@@ -172,7 +174,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           <div className={mainStyles.actions}>
             <DefaultButton className={styles.headerActionButton} text="Hủy" onClick={onCancel} disabled={isSaving} />
             <DefaultButton className={styles.headerActionButton} text="Xem trước" onClick={onPreview} disabled={isSaving} />
-            {template.status === "Draft" && (
+            {template.status === "Draft" && canManageTemplates && (
               <DefaultButton
                 className={styles.headerActionButton}
                 text="Lưu bản nháp"
@@ -228,6 +230,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             </div>
             <div className={styles.effectivePeriodGrid}>
               <TextField
+                disabled={!canManageTemplates}
                 label="Hiệu lực từ"
                 type="datetime-local"
                 value={toLocalInput(template.effectiveFrom)}
@@ -237,6 +240,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 })}
               />
               <TextField
+                disabled={!canManageTemplates}
                 label="Hiệu lực đến"
                 type="datetime-local"
                 value={toLocalInput(template.effectiveTo)}
@@ -263,7 +267,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             ) : (
               <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
             )}
-            {template.status === "Draft" && (
+            {template.status === "Draft" && canManageTemplates && (
               <DefaultButton
                 text="Thêm trường"
                 iconProps={{ iconName: "Add" }}
@@ -277,7 +281,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               field={selectedField}
               index={selectedIndex}
               total={fields.length}
-              disabled={template.status !== "Draft"}
+              disabled={template.status !== "Draft" || !canManageTemplates}
               onChange={(changes) => updateField(selectedIndex, changes)}
               onMoveUp={() => moveSelectedField(-1)}
               onMoveDown={() => moveSelectedField(1)}

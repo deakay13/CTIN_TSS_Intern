@@ -35,7 +35,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
   };
 
   const handlePreview = (): void => {
-    if (vm.isDirty) {
+    if (vm.canManageTemplates && vm.isDirty) {
       setPreviewConfirmationOpen(true);
       return;
     }
@@ -88,6 +88,7 @@ export const FormTemplateDesignerRoutePage: React.FC<IFormTemplateDesignerRouteP
         findings={vm.publishFindings}
         isSaving={vm.isSaving}
         isDirty={vm.isDirty}
+        canManageTemplates={vm.canManageTemplates}
         canReopenAsDraft={vm.canReopenAsDraft}
         canStartPublish={vm.canStartPublish}
         canPublish={vm.canPublish}

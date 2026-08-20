@@ -133,6 +133,62 @@ describe("FormTemplateCatalog", () => {
     renderer.unmount();
   });
 
+  it("hides management actions when mutation callbacks are not provided", () => {
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "",
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onPreview: jest.fn(),
+      onHistory: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const addButtons = renderer.root.findAll((node) =>
+      node.props.iconProps?.iconName === "Add" &&
+      typeof node.props.onClick === "function");
+    expect(addButtons).toHaveLength(0);
+
+    const actionMenus = renderer.root.findAll((node) =>
+      Array.isArray(node.props.menuProps?.items));
+    expect(actionMenus.length).toBeGreaterThan(0);
+    actionMenus.forEach((actionMenu) => {
+      expect(actionMenu.props.menuProps.items.map(
+        (menuItem: { key: string }) => menuItem.key,
+      )).toEqual(["view", "history", "preview"]);
+    });
+    renderer.unmount();
+  });
+
+  it("applies management capability per template scope and status", () => {
+    const renderer = create(React.createElement(FormTemplateCatalog, {
+      templates: TEMPLATES,
+      search: "",
+      onSearch: jest.fn(),
+      onOpen: jest.fn(),
+      onEdit: jest.fn(),
+      onArchive: jest.fn(),
+      canEditTemplate: (template) => template.scope.type === "Default",
+      canArchiveTemplate: (template) => template.status === "Published",
+      onAdd: jest.fn(),
+      onEmailTemplates: jest.fn(),
+    }));
+
+    const closeMenu = renderer.root.findAll((node) =>
+      Array.isArray(node.props.menuProps?.items) &&
+      String(node.props.title).includes("CLOSE-DEFAULT"))[0];
+    const escalationMenu = renderer.root.findAll((node) =>
+      Array.isArray(node.props.menuProps?.items) &&
+      String(node.props.title).includes("ESC-CRIT"))[0];
+    expect(closeMenu.props.menuProps.items.map(
+      (menuItem: { key: string }) => menuItem.key,
+    )).toEqual(["view", "edit", "archive"]);
+    expect(escalationMenu.props.menuProps.items.map(
+      (menuItem: { key: string }) => menuItem.key,
+    )).toEqual(["view"]);
+    renderer.unmount();
+  });
+
   it("renders an empty page state when no templates match the criteria", () => {
     const renderer = create(React.createElement(FormTemplateCatalog, {
       templates: [],

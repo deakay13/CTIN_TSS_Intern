@@ -33,7 +33,9 @@ export interface IFormTemplateCatalogProps {
   onPreview?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
-  onAdd(): void;
+  canEditTemplate?(template: IFormTemplateVersion): boolean;
+  canArchiveTemplate?(template: IFormTemplateVersion): boolean;
+  onAdd?(): void;
   onEmailTemplates(): void;
 }
 
@@ -52,6 +54,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
   onPreview,
   onArchive,
   onHistory,
+  canEditTemplate,
+  canArchiveTemplate,
   onAdd,
   onEmailTemplates,
 }) => {
@@ -167,6 +171,8 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
                 onPreview={onPreview}
                 onArchive={onArchive}
                 onHistory={onHistory}
+                canEditTemplate={canEditTemplate}
+                canArchiveTemplate={canArchiveTemplate}
               />
               {onPageChange && onPageSizeChange && (
                 <PaginationControls
@@ -183,13 +189,15 @@ export const FormTemplateCatalog: React.FC<IFormTemplateCatalogProps> = ({
             </>
           )}
         </div>
-        <div className={`${mainStyles.mobileOnly} ${styles.primaryAddButton}`}>
-          <PrimaryButton
-            text="Thêm biểu mẫu"
-            iconProps={{ iconName: "Add" }}
-            onClick={onAdd}
-          />
-        </div>
+        {onAdd && (
+          <div className={`${mainStyles.mobileOnly} ${styles.primaryAddButton}`}>
+            <PrimaryButton
+              text="Thêm biểu mẫu"
+              iconProps={{ iconName: "Add" }}
+              onClick={onAdd}
+            />
+          </div>
+        )}
       </section>
     </FrmManagementLayout>
   );

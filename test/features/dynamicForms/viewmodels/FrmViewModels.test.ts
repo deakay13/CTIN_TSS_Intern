@@ -48,6 +48,10 @@ describe("DynamicForms - ViewModels Suite", () => {
         throw new Error("TemplateCode là bắt buộc. Phạm vi Project yêu cầu ScopeValueKey.");
       });
       const service = {
+        canArchive: jest.fn(() => false),
+        canManageTemplate: jest.fn(() => false),
+        canManageTemplates: jest.fn(() => false),
+        canPublishTemplates: jest.fn(() => false),
         createNewFamily,
         getCreateFamilyFindingsAsync,
         list,

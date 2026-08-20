@@ -30,6 +30,8 @@ export interface IFormTemplateCatalogResultsProps {
   onPreview?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
+  canEditTemplate?(template: IFormTemplateVersion): boolean;
+  canArchiveTemplate?(template: IFormTemplateVersion): boolean;
 }
 
 const getStatusClassName = (
@@ -107,7 +109,9 @@ const TemplateActionMenu: React.FC<{
   onPreview?(template: IFormTemplateVersion): void;
   onArchive?(template: IFormTemplateVersion): void;
   onHistory?(template: IFormTemplateVersion): void;
-}> = ({ template, onOpen, onEdit, onPreview, onArchive, onHistory }) => (
+  canEditTemplate?(template: IFormTemplateVersion): boolean;
+  canArchiveTemplate?(template: IFormTemplateVersion): boolean;
+}> = ({ template, onOpen, onEdit, onPreview, onArchive, onHistory, canEditTemplate, canArchiveTemplate }) => (
   <IconButton
     className={styles.overflowActionButton}
     iconProps={{ iconName: "MoreVertical" }}
@@ -123,12 +127,14 @@ const TemplateActionMenu: React.FC<{
         },
         {
           key: "edit",
+          hidden: !onEdit || (!!canEditTemplate && !canEditTemplate(template)),
           text: "Chỉnh sửa bản nháp",
           iconProps: { iconName: "Edit" },
           onClick: () => (onEdit ? onEdit(template) : onOpen(template)),
         },
         {
           key: "history",
+          hidden: !onHistory,
           text: "Xem lịch sử",
           iconProps: { iconName: "History" },
           disabled: !template.id,
@@ -136,18 +142,20 @@ const TemplateActionMenu: React.FC<{
         },
         {
           key: "preview",
+          hidden: !onPreview,
           text: "Xem thử biểu mẫu",
           iconProps: { iconName: "ViewAll" },
           onClick: () => onPreview && onPreview(template),
         },
         {
           key: "archive",
+          hidden: !onArchive || (!!canArchiveTemplate && !canArchiveTemplate(template)),
           text: "Lưu trữ",
           iconProps: { iconName: "Archive" },
           disabled: template.status !== "Published",
           onClick: () => onArchive && onArchive(template),
         },
-      ],
+      ].filter((item) => !item.hidden),
     }}
   />
 );
@@ -176,6 +184,8 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
   onPreview,
   onArchive,
   onHistory,
+  canEditTemplate,
+  canArchiveTemplate,
 }) => (
   <>
     <div className={`${styles.tableWrapper} ${styles.desktopTableOnly}`}>
@@ -222,6 +232,8 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                   onPreview={onPreview}
                   onArchive={onArchive}
                   onHistory={onHistory}
+                  canEditTemplate={canEditTemplate}
+                  canArchiveTemplate={canArchiveTemplate}
                 />
               </td>
             </tr>
@@ -252,6 +264,8 @@ export const FormTemplateCatalogResults: React.FC<IFormTemplateCatalogResultsPro
                 onPreview={onPreview}
                 onArchive={onArchive}
                 onHistory={onHistory}
+                canEditTemplate={canEditTemplate}
+                canArchiveTemplate={canArchiveTemplate}
               />
             </div>
           </div>

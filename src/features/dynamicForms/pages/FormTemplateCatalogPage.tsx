@@ -94,33 +94,43 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         onSearch={vm.setSearch}
         onOpen={(template) =>
           navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}`)}
-        onEdit={(template) => void handleEdit(template)}
+        onEdit={vm.canManageTemplates
+          ? (template) => void handleEdit(template)
+          : undefined}
         onPreview={handlePreview}
-        onArchive={(template) => void vm.archiveTemplate(template)}
+        onArchive={vm.canManageTemplates
+          ? (template) => void vm.archiveTemplate(template)
+          : undefined}
         onHistory={handleHistory}
-        onAdd={() => {
-          vm.dismissMutationError();
-          vm.clearDraftFindings();
-          setPanelOpen(true);
-        }}
+        canEditTemplate={vm.canEditTemplate}
+        canArchiveTemplate={vm.canArchiveTemplate}
+        onAdd={vm.canManageTemplates
+          ? () => {
+            vm.dismissMutationError();
+            vm.clearDraftFindings();
+            setPanelOpen(true);
+          }
+          : undefined}
         onEmailTemplates={() => navigate("/admin/email-templates")}
       />
-      <FormTemplateDraftPanel
-        open={panelOpen}
-        isSaving={vm.isSaving}
-        error={vm.mutationError}
-        findings={vm.draftFindings}
-        scopeCatalogPort={(service as unknown as { scopes?: IFrmScopeCatalogPort }).scopes}
-        onDismiss={() => {
-          vm.clearDraftFindings();
-          setPanelOpen(false);
-        }}
-        onDismissError={vm.dismissMutationError}
-        onClearFindings={vm.clearDraftFindings}
-        onCreate={(draft) => {
-          void createFamily(draft);
-        }}
-      />
+      {vm.canManageTemplates && (
+        <FormTemplateDraftPanel
+          open={panelOpen}
+          isSaving={vm.isSaving}
+          error={vm.mutationError}
+          findings={vm.draftFindings}
+          scopeCatalogPort={(service as unknown as { scopes?: IFrmScopeCatalogPort }).scopes}
+          onDismiss={() => {
+            vm.clearDraftFindings();
+            setPanelOpen(false);
+          }}
+          onDismissError={vm.dismissMutationError}
+          onClearFindings={vm.clearDraftFindings}
+          onCreate={(draft) => {
+            void createFamily(draft);
+          }}
+        />
+      )}
       <FormTemplateHistoryPanel
         template={historyTemplate}
         revisions={vm.history}
@@ -131,15 +141,17 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
           if (historyTemplate?.id) void vm.loadHistory(historyTemplate.id);
         }}
       />
-      <ConfirmDialog
-        open={!!reopenTemplate}
-        title="Chỉnh sửa bản nháp"
-        subText="Biểu mẫu sẽ được chuyển về trạng thái Bản nháp và tạm thời không được runtime sử dụng cho tới khi phát hành lại."
-        confirmLabel="Chuyển về bản nháp"
-        cancelLabel="Hủy"
-        onConfirm={() => void confirmReopen()}
-        onCancel={() => setReopenTemplate(undefined)}
-      />
+      {vm.canManageTemplates && (
+        <ConfirmDialog
+          open={!!reopenTemplate}
+          title="Chỉnh sửa bản nháp"
+          subText="Biểu mẫu sẽ được chuyển về trạng thái Bản nháp và tạm thời không được runtime sử dụng cho tới khi phát hành lại."
+          confirmLabel="Chuyển về bản nháp"
+          cancelLabel="Hủy"
+          onConfirm={() => void confirmReopen()}
+          onCancel={() => setReopenTemplate(undefined)}
+        />
+      )}
     </>
   );
 };

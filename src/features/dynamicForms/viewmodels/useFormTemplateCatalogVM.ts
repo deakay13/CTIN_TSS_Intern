@@ -110,6 +110,17 @@ export const useFormTemplateCatalogVM = ({
     validPageIndex * pageSize,
   );
 
+  const canManageTemplates = service.canManageTemplates();
+  const canPublishTemplates = service.canPublishTemplates();
+  const canEditTemplate = React.useCallback(
+    (template: IFormTemplateVersion): boolean => service.canManageTemplate(template),
+    [service],
+  );
+  const canArchiveTemplate = React.useCallback(
+    (template: IFormTemplateVersion): boolean => service.canArchive(template),
+    [service],
+  );
+
   const createFamily = React.useCallback(async (
     input: IFormTemplateDraftInput,
   ): Promise<IFormTemplateVersion | undefined> => {
@@ -176,6 +187,10 @@ export const useFormTemplateCatalogVM = ({
 
   return {
     archiveTemplate,
+    canArchiveTemplate,
+    canEditTemplate,
+    canManageTemplates,
+    canPublishTemplates,
     clearDraftFindings: () => setDraftFindings([]),
     createFamily,
     reopenAsDraft,

@@ -268,6 +268,22 @@ export const useFormTemplateDesignerVM = ({
     [lifecycleService, template],
   );
 
+  const canManageTemplates = React.useMemo(
+    () => typeof lifecycleService?.canManageTemplate === "function"
+      ? lifecycleService.canManageTemplate(template)
+      : false,
+    [lifecycleService, template],
+  );
+
+  const canPublishTemplates = React.useMemo(
+    () => typeof lifecycleService?.canPublishTemplates === "function"
+      ? lifecycleService.canPublishTemplates()
+      : canStartPublish,
+    [canStartPublish, lifecycleService],
+  );
+
+  const canReopenAsDraft = canManageTemplates;
+
   const isDirty = useUnsavedChangesGuard(
     { template, fields },
     savedSnapshot,
@@ -277,7 +293,9 @@ export const useFormTemplateDesignerVM = ({
   return {
     archive,
     canArchive,
-    canReopenAsDraft: true,
+    canManageTemplates,
+    canPublishTemplates,
+    canReopenAsDraft,
     canStartPublish,
     canPublish,
     reopenAsDraft,

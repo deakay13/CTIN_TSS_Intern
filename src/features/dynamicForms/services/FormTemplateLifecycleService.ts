@@ -82,19 +82,34 @@ export default class FormTemplateLifecycleService {
     return true;
   }
 
+  public canManageTemplates(): boolean {
+    return this.authorization.can("ManageTemplates");
+  }
+
+  public canPublishTemplates(): boolean {
+    return this.authorization.can("PublishTemplates")
+      && this.capabilities.canPublishTemplates;
+  }
+
+  public canManageTemplate(
+    template: IFormTemplateVersion | undefined,
+  ): boolean {
+    return !!template
+      && this.canManageTemplates()
+      && isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+  }
+
   public canStartPublish(draft: IFormTemplateVersion | undefined): boolean {
     return !!draft
       && draft.status === "Draft"
-      && this.authorization.can("PublishTemplates")
-      && this.capabilities.canPublishTemplates
+      && this.canPublishTemplates()
       && isFrmScopeAllowed(this.authorization, "PublishTemplates", draft.scope);
   }
 
   public canArchive(template: IFormTemplateVersion | undefined): boolean {
     return !!template
       && template.status === "Published"
-      && this.authorization.can("ManageTemplates")
-      && isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope);
+      && this.canManageTemplate(template);
   }
 
   public async listVersions(

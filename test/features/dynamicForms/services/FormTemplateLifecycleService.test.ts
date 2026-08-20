@@ -66,6 +66,20 @@ describe("FormTemplateLifecycleService", () => {
     expect(leadLifecycle.canArchive(published)).toBe(false);
   });
 
+  it("exposes separate management and publish capabilities for the UI", async () => {
+    const { lifecycleService } = createFrmTestRuntime(manager);
+    const published = await lifecycleService.get("RESOLVE-DEFAULT", 1);
+
+    expect(lifecycleService.canManageTemplates()).toBe(true);
+    expect(lifecycleService.canPublishTemplates()).toBe(true);
+    expect(lifecycleService.canManageTemplate(published)).toBe(true);
+
+    const { lifecycleService: leadLifecycle } = createFrmTestRuntime(regionalLead);
+    expect(leadLifecycle.canManageTemplates()).toBe(false);
+    expect(leadLifecycle.canPublishTemplates()).toBe(false);
+    expect(leadLifecycle.canManageTemplate(published)).toBe(false);
+  });
+
   it("creates and retrieves a valid unreleased Draft", async () => {
     const { lifecycleService } = createFrmTestRuntime(manager);
 

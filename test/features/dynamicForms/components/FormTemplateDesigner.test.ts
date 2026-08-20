@@ -84,6 +84,32 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
+  it("keeps the designer read-only without template-management capability", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      canManageTemplates: false,
+      canStartPublish: false,
+      canPublish: false,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+
+    const output = JSON.stringify(renderer.toJSON());
+    expect(output).not.toContain("Lưu bản nháp");
+    expect(output).not.toContain("Thêm trường");
+    expect(output).not.toContain("Phát hành biểu mẫu");
+    expect(renderer.root.findByType(FormTemplateFieldEditor).props.disabled).toBe(true);
+    renderer.root.findAll((node) => node.props.type === "datetime-local")
+      .forEach((field) => expect(field.props.disabled).toBe(true));
+    renderer.unmount();
+  });
+
   it("selects one field for editing and reorders fields deterministically", () => {
     const onFieldsChange = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
