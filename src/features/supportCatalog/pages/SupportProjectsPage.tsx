@@ -152,7 +152,6 @@ const ReadOnlyProjects: React.FC<
           totalItems={listVM.filteredProjects.length}
           onPageChange={pagination.setCurrentPage}
           onPageSizeChange={pagination.setPageSize}
-          unit="dự án"
         />
       </div>
     </PageLayout>
@@ -559,7 +558,6 @@ const ManagedProjects: React.FC<
             currentPage={vm.currentPage}
             pageSize={vm.pageSize}
             itemCount={filteredProjects.length}
-            unit="dự án"
             isLoading={vm.isLoading}
             canPrevious={vm.canPreviousPage}
             canNext={vm.canNextPage}
@@ -575,7 +573,6 @@ const ManagedProjects: React.FC<
             totalItems={filteredProjects.length}
             onPageChange={pagination.setCurrentPage}
             onPageSizeChange={pagination.setPageSize}
-            unit="dự án"
           />
         )}
       </div>
