@@ -8,8 +8,7 @@ interface ICategoryListSource {
   readonly records: readonly ISupportCategory[];
 }
 
-export const useCategoryList = (
-  vm: ICategoryListSource,
+export const useCategoryListFilters = (
   context: IMdmListContextFilter = {},
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
@@ -20,19 +19,19 @@ export const useCategoryList = (
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const normalizedContextCode = (context.customerCode || "").trim().toLowerCase();
 
-  const contextCategories = React.useMemo(
-    () =>
-      vm.records.filter(
+  const getContextCategories = React.useCallback(
+    (records: readonly ISupportCategory[]) =>
+      records.filter(
         (category) =>
           !context.invalid &&
           (!normalizedContextCode ||
             category.code.trim().toLowerCase() === normalizedContextCode),
       ),
-    [vm.records, context.invalid, normalizedContextCode],
+    [context.invalid, normalizedContextCode],
   );
 
-  const filteredCategories = React.useMemo(() => {
-    return contextCategories.filter((category) => {
+  const filterRecords = React.useCallback((records: readonly ISupportCategory[]) => {
+    return getContextCategories(records).filter((category) => {
       const matchSearch =
         !debouncedSearchTerm.trim() ||
         category.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
@@ -52,14 +51,40 @@ export const useCategoryList = (
 
       return matchSearch && matchRegion && matchServiceGroup && matchStatus;
     });
-  }, [contextCategories, debouncedSearchTerm, selectedRegion, selectedServiceGroup, selectedStatus]);
+  }, [debouncedSearchTerm, getContextCategories, selectedRegion, selectedServiceGroup, selectedStatus]);
+
+  const pageRequest = React.useMemo(() => ({
+    keyword: debouncedSearchTerm.trim() || undefined,
+    customerCode: context.invalid ? "__invalid_context__" : context.customerCode?.trim() || undefined,
+    region: selectedRegion || undefined,
+    serviceGroup: selectedServiceGroup || undefined,
+    isActive: selectedStatus === "all" ? undefined : selectedStatus === "active",
+  }), [context.customerCode, context.invalid, debouncedSearchTerm, selectedRegion, selectedServiceGroup, selectedStatus]);
 
   return {
     searchTerm, setSearchTerm,
     selectedRegion, setSelectedRegion,
     selectedServiceGroup, setSelectedServiceGroup,
     selectedStatus, setSelectedStatus,
+    filterRecords,
+    getContextMatchCount: (records: readonly ISupportCategory[]) => getContextCategories(records).length,
+    pageRequest,
+  };
+};
+
+export const useCategoryList = (
+  vm: ICategoryListSource,
+  context: IMdmListContextFilter = {},
+) => {
+  const filters = useCategoryListFilters(context);
+  const filteredCategories = React.useMemo(
+    () => filters.filterRecords(vm.records),
+    [filters.filterRecords, vm.records],
+  );
+
+  return {
+    ...filters,
     filteredCategories,
-    contextMatchCount: contextCategories.length,
+    contextMatchCount: filters.getContextMatchCount(vm.records),
   };
 };

@@ -3,25 +3,27 @@ import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
-import { type ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
+import {
+  type IAssetListPage,
+  type IAssetListPageRequest,
+  type ISupportCatalogManagement,
+} from "../models/ISupportCatalogManagement";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
-import { type IAsset, ASSET_STATUSES, type AssetStatus } from "../models/IAsset";
+import { type IAsset, ASSET_STATUSES } from "../models/IAsset";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 import AssetService from "../services/AssetService";
-import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
+import type { IMdmActionAuthorizer } from "../services/MdmAccessService";
+import { useAssetPagedEditorVM } from "../viewmodels/useAssetPagedEditorVM";
 import { ExcelImportModal } from "./ExcelImportModal";
-import { useAssetForm, EMPTY_DRAFT } from "../viewmodels/useAssetForm";
+import { useAssetForm } from "../viewmodels/useAssetForm";
 import { useAssetList } from "../viewmodels/useAssetList";
-import { formatDateDisplay } from "../helpers/utils";
 import { RmaReplacementModal, RmaSidePanel, type IAssetRmaRepository, type IAssetRmaCase } from "../../assets";
 import { AssetTable } from "./AssetManager/AssetTable";
 import { AssetFilterBar } from "./AssetManager/AssetFilterBar";
 import { AssetFormModal } from "./AssetManager/AssetFormModal";
-import DataTable from "@core/ui/table/DataTable";
-import SearchBox from "@core/ui/SearchBox/SearchBox";
-import DateField from "@core/ui/DateField/DateField";
+import { AssetCursorPagination } from "./AssetManager/AssetCursorPagination";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
@@ -64,6 +66,13 @@ export const normalizeVendorOptions = (
     : normalize(fallbackNames.map((name) => ({ value: name, label: name })));
 };
 
+export const createAssetPageReader = (
+  catalog: ISupportCatalogManagement,
+): ((request: IAssetListPageRequest) => Promise<IAssetListPage>) | undefined =>
+  catalog.listAssetsPage
+    ? (request) => catalog.listAssetsPage!(request)
+    : undefined;
+
 export interface IAssetCatalogManagerProps {
   readonly catalog: ISupportCatalogManagement;
   readonly access?: any;
@@ -96,13 +105,26 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
   const canReplaceSerial = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_SERIAL_REPLACE);
 
+  const authorizerRef = React.useRef<IMdmActionAuthorizer>(mdmAccess);
+  authorizerRef.current = mdmAccess;
+  const authorizer = React.useMemo<IMdmActionAuthorizer>(() => ({
+    require: (action) => authorizerRef.current.require(action),
+  }), []);
+
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-  const service = React.useMemo(() => new AssetService(catalog, mdmAccess), [catalog, mdmAccess]);
-  const editor = React.useMemo(() => ({ list: () => catalog.listAssets(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
+  const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
+  const editor = React.useMemo(() => ({
+    list: () => catalog.listAssets(),
+    listPage: createAssetPageReader(catalog),
+    save: (draft: any, id?: number) => service.save(draft, id),
+  }), [catalog, service]);
+  const vm = useAssetPagedEditorVM(editor, {
+    initialPageSize: isMobile ? 5 : 10,
+    loadAllInitially: Boolean(contextFilter.projectId),
+  });
 
   const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
@@ -177,6 +199,17 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     10,
     [contextFilter.projectId, contextFilter.invalid],
   );
+
+  const previousRequiresCompleteDataset = React.useRef(listVM.requiresCompleteDataset);
+  React.useEffect(() => {
+    if (previousRequiresCompleteDataset.current === listVM.requiresCompleteDataset) return;
+    previousRequiresCompleteDataset.current = listVM.requiresCompleteDataset;
+    if (listVM.requiresCompleteDataset) {
+      void vm.loadAll();
+      return;
+    }
+    void vm.loadFirstPage();
+  }, [listVM.requiresCompleteDataset, vm.loadAll, vm.loadFirstPage]);
   const contextMessage = `Đang xem Thiết bị của Dự án ${
     listVM.contextProjectCode ||
     (contextFilter.projectId ? `#${contextFilter.projectId}` : "")
@@ -201,7 +234,8 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     }
   }, [rmaRepository]);
 
-  const openRmaModal = (asset: IAsset) => {
+  const openRmaModal = async (asset: IAsset) => {
+    if (vm.isCursorPaging) await vm.loadAll();
     setRmaTargetAsset(asset);
     setIsRmaFormOpen(true);
   };
@@ -291,19 +325,19 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
       )}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ THIẾT BỊ</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "THIẾT BỊ TRÊN TRANG" : "TỔNG SỐ THIẾT BỊ"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐANG HOẠT ĐỘNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "ĐANG HOẠT ĐỘNG (TRANG)" : "ĐANG HOẠT ĐỘNG"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{operatingCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐÃ THAY THẾ / RMA</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "THAY THẾ / RMA (TRANG)" : "ĐÃ THAY THẾ / RMA"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{replacedCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>NGƯNG SỬ DỤNG</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "NGƯNG SỬ DỤNG (TRANG)" : "NGƯNG SỬ DỤNG"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{retiredCount}</div>
         </div>
       </div>
@@ -350,7 +384,10 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
-                  onClick={() => formVM.setIsImportModalOpen(true)}
+                  onClick={async () => {
+                    if (vm.isCursorPaging) await vm.loadAll();
+                    formVM.setIsImportModalOpen(true);
+                  }}
                 />}
                 {hasManageRole && <ActionButton
                   variant="full"
@@ -364,7 +401,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         />
 
         <AssetTable
-          assets={pagination.paginatedItems}
+          assets={vm.isCursorPaging ? listVM.filteredAssets : pagination.paginatedItems}
           loading={vm.isLoading}
           projectMap={listVM.projectMap}
           projectNameMap={listVM.projectNameMap}
@@ -390,15 +427,29 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
               : undefined
           }
         />
-        <PaginationControls
-          currentPage={pagination.currentPage}
-          totalPages={pagination.totalPages}
-          pageSize={pagination.pageSize}
-          totalItems={listVM.filteredAssets.length}
-          onPageChange={pagination.setCurrentPage}
-          onPageSizeChange={pagination.setPageSize}
-          unit="thiết bị"
-        />
+        {vm.isCursorPaging ? (
+          <AssetCursorPagination
+            currentPage={vm.currentPage}
+            pageSize={vm.pageSize}
+            itemCount={listVM.filteredAssets.length}
+            isLoading={vm.isLoading}
+            canPrevious={vm.canPreviousPage}
+            canNext={vm.canNextPage}
+            onPrevious={vm.loadPreviousPage}
+            onNext={vm.loadNextPage}
+            onPageSizeChange={vm.setPageSize}
+          />
+        ) : (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            pageSize={pagination.pageSize}
+            totalItems={listVM.filteredAssets.length}
+            onPageChange={pagination.setCurrentPage}
+            onPageSizeChange={pagination.setPageSize}
+            unit="thiết bị"
+          />
+        )}
       </div>
 
       <AssetFormModal

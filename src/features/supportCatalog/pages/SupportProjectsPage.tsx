@@ -7,7 +7,7 @@ import type { ISupportProject } from "../models/ISupportProject";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import type { ISupportCategory } from "../models/ISupportCategory";
 import SupportProjectService from "../services/SupportProjectService";
-import { useCatalogEditorVM } from "../viewmodels/useCatalogEditorVM";
+import { useCatalogCursorPagedEditorVM } from "../viewmodels/useCatalogCursorPagedEditorVM";
 import { ExcelImportModal } from "../components/ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../ui/MdmAccessContext";
@@ -31,7 +31,8 @@ import { useNavigate } from "react-router-dom";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectForm, EMPTY_DRAFT } from "../viewmodels/useProjectForm";
-import { useProjectList } from "../viewmodels/useProjectList";
+import { useProjectList, useProjectListFilters } from "../viewmodels/useProjectList";
+import { CatalogCursorPagination } from "../components/CatalogCursorPagination";
 import { ProjectTable } from "../components/ProjectManager/ProjectTable";
 import { ProjectFilterBar } from "../components/ProjectManager/ProjectFilterBar";
 import { ProjectFormModal } from "../components/ProjectManager/ProjectFormModal";
@@ -180,7 +181,7 @@ const ManagedProjects: React.FC<
   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<any[]>([]);
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
-  const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(true);
+  const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(false);
   const [categoriesError, setCategoriesError] = React.useState<string>();
 
   const { access: mdmAccess } = useMdmAccess();
@@ -190,16 +191,31 @@ const ManagedProjects: React.FC<
     () => new SupportProjectService(catalog, mdmAccess),
     [catalog, mdmAccess],
   );
-  const editor = React.useMemo(() => ({ list: () => catalog.listProjects(), save: (draft: any, id?: number) => service.save(draft, id) }), [catalog, service]);
-  const vm = useCatalogEditorVM(editor);
+  const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
+  const editor = React.useMemo(() => ({
+    list: () => catalog.listProjects(),
+    listPage: catalog.listProjectsPage
+      ? (request: { pageSize: number; nextLink?: string }) => catalog.listProjectsPage!({
+        ...listFilters.pageRequest,
+        ...request,
+      })
+      : undefined,
+    save: (draft: any, id?: number) => service.save(draft, id),
+  }), [catalog, listFilters.pageRequest, service]);
+  const vm = useCatalogCursorPagedEditorVM(
+    editor,
+    "Không thể tải danh sách Dự án.",
+  );
 
-  const loadCategories = React.useCallback(async () => {
+  const loadCategories = React.useCallback(async (): Promise<boolean> => {
     setIsCategoriesLoading(true);
     setCategoriesError(undefined);
     try {
       setDynamicCategories((await catalog.listCategories()) || []);
+      return true;
     } catch {
       setCategoriesError("Không thể tải danh sách Khách hàng để tạo Dự án.");
+      return false;
     } finally {
       setIsCategoriesLoading(false);
     }
@@ -207,12 +223,11 @@ const ManagedProjects: React.FC<
 
   React.useEffect(() => {
     let mounted = true;
-    loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getDeviceOptions === "function") (catalog as any).getDeviceOptions().then((o: any) => { if (mounted && o?.length) setDynamicDeviceOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     return () => { mounted = false; };
-  }, [catalog, loadCategories]);
+  }, [catalog]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const [nextProject, setNextProject] = React.useState<ISupportProject>();
@@ -220,9 +235,14 @@ const ManagedProjects: React.FC<
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-  const listVM = useProjectList(vm, dynamicCategories, contextFilter);
+  const filteredProjects = React.useMemo(
+    () => listFilters.filterRecords(vm.records),
+    [listFilters.filterRecords, vm.records],
+  );
+  const contextMatchCount = listFilters.getContextMatchCount(vm.records);
+  const contextProjectCode = listFilters.getContextProjectCode(vm.records);
   const pagination = usePagination<ISupportProject>(
-    listVM.filteredProjects,
+    filteredProjects,
     10,
     [
       contextFilter.customerCode,
@@ -231,7 +251,7 @@ const ManagedProjects: React.FC<
     ],
   );
   const contextProjectLabel =
-    listVM.contextProjectCode || `#${contextFilter.projectId || ""}`;
+    contextProjectCode || `#${contextFilter.projectId || ""}`;
   const contextMessage =
     contextFilter.customerCode && contextFilter.projectId
       ? `Đang xem Dự án ${contextProjectLabel} của Khách hàng ${contextFilter.customerCode}`
@@ -247,6 +267,22 @@ const ManagedProjects: React.FC<
     return saved;
   }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, setDynamicVendorOptions, catalog);
 
+  const ensureCategoriesLoaded = React.useCallback(async (): Promise<boolean> => {
+    return dynamicCategories.length > 0 || await loadCategories();
+  }, [dynamicCategories.length, loadCategories]);
+
+  const openAddProject = React.useCallback(async (): Promise<void> => {
+    if (await ensureCategoriesLoaded()) formVM.openAddModal();
+  }, [ensureCategoriesLoaded, formVM.openAddModal]);
+
+  const openEditProject = React.useCallback(async (project: ISupportProject): Promise<void> => {
+    if (await ensureCategoriesLoaded()) await formVM.openEditModal(project);
+  }, [ensureCategoriesLoaded, formVM.openEditModal]);
+
+  const openImportProjects = React.useCallback(async (): Promise<void> => {
+    if (await ensureCategoriesLoaded()) formVM.setIsImportModalOpen(true);
+  }, [ensureCategoriesLoaded, formVM.setIsImportModalOpen]);
+
   React.useEffect(() => {
     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
     if (!canCreateProjects) {
@@ -254,6 +290,10 @@ const ManagedProjects: React.FC<
       return;
     }
     if (isCategoriesLoading || categoriesError) return;
+    if (dynamicCategories.length === 0) {
+      void loadCategories();
+      return;
+    }
     const normalizedCode = guidedIntent.customerCode.trim().toLowerCase();
     if (
       contextFilter.invalid ||
@@ -281,6 +321,7 @@ const ManagedProjects: React.FC<
     formVM.openAddModalForCustomer,
     guidedIntent,
     isCategoriesLoading,
+    loadCategories,
   ]);
 
   const continueToDevice = React.useCallback(() => {
@@ -403,7 +444,7 @@ const ManagedProjects: React.FC<
       )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#ffffff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ DỰ ÁN</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "DỰ ÁN ĐANG HIỂN THỊ" : "TỔNG SỐ DỰ ÁN"}</div>
           <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
         </div>
       </div>
@@ -411,7 +452,7 @@ const ManagedProjects: React.FC<
         {categoriesError && guidedIntent?.kind === "createProjectForCustomer" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={categoriesError} />
-            <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={loadCategories} />
+            <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={() => { void loadCategories(); }} />
           </div>
         )}
         {nextProject && (
@@ -427,21 +468,21 @@ const ManagedProjects: React.FC<
           isMobile={isMobile}
           contextFilter={
             hasContext
-              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: contextMatchCount > 0, onClear: onClearContext }
               : undefined
           }
-          searchTerm={listVM.searchTerm}
-          setSearchTerm={listVM.setSearchTerm}
-          selectedRegion={listVM.selectedRegion}
-          setSelectedRegion={listVM.setSelectedRegion}
+          searchTerm={listFilters.searchTerm}
+          setSearchTerm={listFilters.setSearchTerm}
+          selectedRegion={listFilters.selectedRegion}
+          setSelectedRegion={listFilters.setSelectedRegion}
           regionOptions={regionOptions}
-          selectedStatus={listVM.selectedStatus}
-          setSelectedStatus={listVM.setSelectedStatus}
+          selectedStatus={listFilters.selectedStatus}
+          setSelectedStatus={listFilters.setSelectedStatus}
           statusOptions={statusOptions}
-          startDate={listVM.startDate}
-          setStartDate={listVM.setStartDate}
-          endDate={listVM.endDate}
-          setEndDate={listVM.setEndDate}
+          startDate={listFilters.startDate}
+          setStartDate={listFilters.setStartDate}
+          endDate={listFilters.endDate}
+          setEndDate={listFilters.setEndDate}
           actionButtons={
             hasManageRole || canImport ? (
               <>
@@ -463,23 +504,25 @@ const ManagedProjects: React.FC<
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
-                  onClick={() => formVM.setIsImportModalOpen(true)}
+                  loading={isCategoriesLoading}
+                  onClick={openImportProjects}
                 />}
                 {hasManageRole && <ActionButton
                   variant="full"
                   iconName="Add"
                   label="Thêm dự án mới"
-                  onClick={formVM.openAddModal}
+                  loading={isCategoriesLoading}
+                  onClick={openAddProject}
                 />}
               </>
             ) : undefined
           }
         />
         <ProjectTable
-          projects={pagination.paginatedItems}
+          projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}
           hasManageRole={hasManageRole}
           loading={vm.isLoading}
-          onEdit={formVM.openEditModal}
+          onEdit={openEditProject}
           getAssetsHref={
             canViewAssets
               ? (project) => buildAssetsByProjectPath(project.id)
@@ -492,30 +535,49 @@ const ManagedProjects: React.FC<
                     project,
                     dynamicCategories,
                   );
-                  return customer ? buildCustomerPath(customer.code) : undefined;
+                  return customer
+                    ? buildCustomerPath(customer.code)
+                    : project.customerCode
+                    ? buildCustomerPath(project.customerCode)
+                    : undefined;
                 }
               : undefined
           }
           emptyTitle={
-            hasContext && listVM.contextMatchCount === 0
+            hasContext && contextMatchCount === 0
               ? "Không tìm thấy dự án theo liên kết"
               : undefined
           }
           emptyDescription={
-            hasContext && listVM.contextMatchCount === 0
+            hasContext && contextMatchCount === 0
               ? "Không có Dự án phù hợp trong phạm vi dữ liệu của bạn."
               : undefined
           }
         />
-        <PaginationControls
-          currentPage={pagination.currentPage}
-          totalPages={pagination.totalPages}
-          pageSize={pagination.pageSize}
-          totalItems={listVM.filteredProjects.length}
-          onPageChange={pagination.setCurrentPage}
-          onPageSizeChange={pagination.setPageSize}
-          unit="dự án"
-        />
+        {vm.isCursorPaging ? (
+          <CatalogCursorPagination
+            currentPage={vm.currentPage}
+            pageSize={vm.pageSize}
+            itemCount={filteredProjects.length}
+            unit="dự án"
+            isLoading={vm.isLoading}
+            canPrevious={vm.canPreviousPage}
+            canNext={vm.canNextPage}
+            onPrevious={vm.loadPreviousPage}
+            onNext={vm.loadNextPage}
+            onPageSizeChange={vm.setPageSize}
+          />
+        ) : (
+          <PaginationControls
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            pageSize={pagination.pageSize}
+            totalItems={filteredProjects.length}
+            onPageChange={pagination.setCurrentPage}
+            onPageSizeChange={pagination.setPageSize}
+            unit="dự án"
+          />
+        )}
       </div>
       <ProjectFormModal
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}

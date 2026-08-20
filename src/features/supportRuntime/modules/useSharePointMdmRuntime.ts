@@ -6,7 +6,6 @@ import {
   getMockSupportImportSources,
   MockSupportImportDataSource,
 } from "@features/supportMock";
-import AssetRepository from "@features/supportCatalog/repositories/AssetRepository";
 import SupportCategoryRepository from "@features/supportCatalog/repositories/SupportCategoryRepository";
 import SupportProjectRepository from "@features/supportCatalog/repositories/SupportProjectRepository";
 import SharePointSupportCatalogManagement from "@features/supportCatalog/services/SharePointSupportCatalogManagement";
@@ -27,32 +26,24 @@ export const useSharePointMdmRuntime = (context: WebPartContext) => {
     [context],
   );
 
-  const assetRepo = React.useMemo(
-    () => new AssetRepository(context),
-    [context],
-  );
-
   const [projects, setProjects] = React.useState<any[]>([]);
   const [categories, setCategories] = React.useState<any[]>([]);
-  const [assets, setAssets] = React.useState<any[]>([]);
 
   React.useEffect(() => {
     let active = true;
     void Promise.all([
       projectRepo.getAll().catch(() => []),
       categoryRepo.getAll().catch(() => []),
-      assetRepo.getAll().catch(() => []),
-    ]).then(([projList, catList, assetList]) => {
+    ]).then(([projList, catList]) => {
       if (active) {
         setProjects(projList);
         setCategories(catList);
-        setAssets(assetList);
       }
     });
     return () => {
       active = false;
     };
-  }, [projectRepo, categoryRepo, assetRepo]);
+  }, [projectRepo, categoryRepo]);
 
   const supportImportDataSource = React.useMemo(
     () => new MockSupportImportDataSource(),
@@ -62,7 +53,7 @@ export const useSharePointMdmRuntime = (context: WebPartContext) => {
   const importSources = React.useMemo(getMockSupportImportSources, []);
 
   return {
-    assets: assets as any,
+    assets: [] as any,
     importSchemas,
     importSources,
     supportCatalog,

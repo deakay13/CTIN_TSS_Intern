@@ -62,4 +62,47 @@ describe("useProjectDataImportVM", () => {
 
     renderer!.unmount();
   });
+
+  it("tracks step-by-step progress and closes checking modal upon completion", async () => {
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [{ Id: 1, SerialNumberNormalized: "SN-01" }] }) });
+    const spHttpClient = { get, post: jest.fn() };
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => { renderer = create(React.createElement(ImportProbe, { spHttpClient, onReady: vm => { latest = vm; } })); });
+
+    expect(latest!.isCheckingModalOpen).toBe(false);
+    expect(latest!.checkSteps).toHaveLength(3);
+
+    await act(async () => { await latest!.handleFileChange(await createWorkbookFile()); });
+
+    expect(latest!.checkSteps[0].status).toBe("completed");
+    expect(latest!.checkSteps[0].detail).toContain("2 dòng");
+    expect(latest!.checkSteps[1].status).toBe("completed");
+    expect(latest!.checkSteps[1].detail).toContain("cột");
+    expect(latest!.checkSteps[2].status).toBe("completed");
+    expect(latest!.checkSteps[2].detail).toContain("1 dòng đã có");
+    expect(latest!.isCheckingModalOpen).toBe(false);
+
+    renderer!.unmount();
+  });
+
+  it("marks failed step with error status and keeps checking modal open when an error occurs", async () => {
+    const invalidFile = { name: "invalid.txt", size: 100 } as unknown as File;
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => { renderer = create(React.createElement(ImportProbe, { onReady: vm => { latest = vm; } })); });
+
+    await act(async () => { await latest!.handleFileChange(invalidFile); });
+
+    expect(latest!.isCheckingModalOpen).toBe(true);
+    expect(latest!.error).toContain("Chỉ hỗ trợ tập tin .xlsx hoặc .csv.");
+    expect(latest!.checkSteps[0].status).toBe("error");
+    expect(latest!.checkSteps[0].detail).toContain("Chỉ hỗ trợ tập tin .xlsx hoặc .csv.");
+
+    act(() => { latest!.closeCheckingModal(); });
+    expect(latest!.isCheckingModalOpen).toBe(false);
+
+    renderer!.unmount();
+  });
 });
+

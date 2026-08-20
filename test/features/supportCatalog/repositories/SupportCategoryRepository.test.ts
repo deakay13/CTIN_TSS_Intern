@@ -44,6 +44,54 @@ describe("SupportCategoryRepository - Unit Tests", () => {
     expect(categories[0].isActive).toBe(true);
   });
 
+  it("loads one customer page and preserves SharePoint's nextLink", async () => {
+    jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [{
+        Id: 10,
+        CustomerCode: "CUST-001",
+        CustomerName: "Viettel Telecom",
+        IsActive: true,
+      }],
+      nextLink: "https://contoso.sharepoint.com/page-2",
+    });
+
+    const page = await repository.getPage({
+      pageSize: 25,
+      keyword: "Viettel",
+      region: "Miền Nam",
+      isActive: true,
+    });
+
+    expect(page.items.map((item) => item.code)).toEqual(["CUST-001"]);
+    expect(page.nextLink).toBe("https://contoso.sharepoint.com/page-2");
+    expect(repository.getItems).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        top: 25,
+        keyword: "Viettel",
+        filter: "Region eq 'Miền Nam' and IsActive eq 1",
+      }),
+    );
+  });
+
+  it("uses SharePoint's continuation URL without rebuilding filters", async () => {
+    jest.spyOn(repository, "getItemsByUrl").mockResolvedValue({
+      items: [{ Id: 11, CustomerCode: "CUST-002", CustomerName: "VNPT" }],
+      nextLink: undefined,
+    });
+
+    const page = await repository.getPage({
+      pageSize: 10,
+      nextLink: "https://contoso.sharepoint.com/page-2",
+      keyword: "ignored-on-continuation",
+    });
+
+    expect(page.items.map((item) => item.code)).toEqual(["CUST-002"]);
+    expect(repository.getItemsByUrl).toHaveBeenCalledWith(
+      "https://contoso.sharepoint.com/page-2",
+    );
+  });
+
   it("creates new category sending correct payload", async () => {
     const mockCreated = {
       Id: 12,

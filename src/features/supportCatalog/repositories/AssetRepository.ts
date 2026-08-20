@@ -7,7 +7,11 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import { type IAsset } from "../models/IAsset";
-import type { IAssetDraft } from "../models/ISupportCatalogManagement";
+import type {
+  IAssetDraft,
+  IAssetListPage,
+  IAssetListPageRequest,
+} from "../models/ISupportCatalogManagement";
 import { AssetMapper } from "../helpers/AssetMapper";
 import { AssetCommandRepository } from "./AssetCommandRepository";
 
@@ -24,6 +28,53 @@ export default class AssetRepository extends ListRepository {
       throw new Error("TSS_DEVICES_LIST_TITLE is not configured.");
     }
     return ENV_TSS_DEVICES_LIST_TITLE;
+  }
+
+  public async getPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
+    const pageSize = Math.min(Math.max(Math.floor(request.pageSize) || 10, 1), 100);
+    const result = request.nextLink
+      ? await this.getItemsByUrl<any>(request.nextLink)
+      : await this.getFirstPage(pageSize);
+
+    return {
+      items: result.items.map((item) => AssetMapper.mapAsset(item)),
+      nextLink: result.nextLink,
+    };
+  }
+
+  private async getFirstPage(pageSize: number) {
+    try {
+      return await this.getItems<any>(this.getConfiguredListTitle(), {
+        select: [
+          "Id",
+          "DeviceCode",
+          "DeviceName",
+          "SerialNumberNormalized",
+          "VendorId/Id",
+          "VendorId/VendorName",
+          "VendorId/VendorID",
+          "VendorIdId",
+          "PartNumber",
+          "InstallationLocation",
+          "SupportStartAt",
+          "SupportEndAt",
+          "Status",
+        ],
+        expand: ["VendorId"],
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+        top: pageSize,
+      });
+    } catch (err) {
+      try {
+        return await this.getItems<any>(this.getConfiguredListTitle(), {
+          orderBy: [{ field: "DeviceCode", ascending: true }],
+          top: pageSize,
+        });
+      } catch (fallbackError) {
+        console.warn("[AssetRepository] Failed to fetch device page with fallback query.", { err, fallbackError });
+        throw fallbackError;
+      }
+    }
   }
 
   public async getAll(): Promise<IAsset[]> {

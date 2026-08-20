@@ -19,6 +19,8 @@ export { useCatalogEditorVM, type ICatalogEditor, type ICatalogEditorVM } from "
 export { AssetCatalogManager } from "./components/AssetCatalogManager";
 export type {
   IAssetDraft,
+  IAssetListPage,
+  IAssetListPageRequest,
   ISupportCatalogManagement,
   ISupportCategoryDraft,
   ISupportProjectDraft,

@@ -22,9 +22,12 @@ export default class SupportProjectService {
   private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 
-    const projects = await this.catalog.listProjects();
-    const duplicate = projects.find((item) => item.id !== id && item.code.toLowerCase() === project.code.toLowerCase());
-    if (duplicate) {
+    const duplicate = this.catalog.findProjectByCode
+      ? await this.catalog.findProjectByCode(project.code)
+      : (await this.catalog.listProjects()).find(
+        (item) => item.code.toLowerCase() === project.code.toLowerCase(),
+      );
+    if (duplicate && duplicate.id !== id) {
       throw new Error(`Mã Dự án "${project.code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
     return this.catalog.saveProject(project, id);

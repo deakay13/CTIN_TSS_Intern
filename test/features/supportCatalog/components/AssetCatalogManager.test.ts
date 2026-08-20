@@ -1,4 +1,7 @@
-import { normalizeVendorOptions } from "@features/supportCatalog/components/AssetCatalogManager";
+import {
+  createAssetPageReader,
+  normalizeVendorOptions,
+} from "@features/supportCatalog/components/AssetCatalogManager";
 
 describe("normalizeVendorOptions", () => {
   it("uses fallback manufacturers when the lookup has no usable options", () => {
@@ -16,5 +19,21 @@ describe("normalizeVendorOptions", () => {
     ], ["Cisco", "Juniper"])).toEqual([
       { value: "Cisco", label: "Cisco" },
     ]);
+  });
+
+  it("preserves the catalog instance when calling listAssetsPage", async () => {
+    const catalog = {
+      marker: "catalog-instance",
+      listAssetsPage: async function (this: { marker: string }) {
+        return { items: [] as [], nextLink: this.marker };
+      },
+    } as any;
+
+    const reader = createAssetPageReader(catalog);
+
+    await expect(reader!({ pageSize: 10 })).resolves.toEqual({
+      items: [],
+      nextLink: "catalog-instance",
+    });
   });
 });
