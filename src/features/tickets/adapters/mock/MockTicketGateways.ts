@@ -210,6 +210,7 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
   }
 
   public async pause(ticketId: number, reason: string): Promise<void> {
+    if (reason !== "Customer" && reason !== "ApprovedHold") return;
     this.calls.push(`pause:${ticketId}:${reason}`);
     // Pause is workflow metadata; the SLA status remains the calculated
     // underlying state until the clock resumes.

@@ -85,7 +85,7 @@ export const addBusinessMinutes = (start: Date, minutes: number, calendar: IWork
 export const businessMinutesBetween = (start: Date, end: Date, calendar: IWorkingCalendar): number => {
   if (end.getTime() <= start.getTime()) return 0;
   let cursor = new Date(start.getTime());
-  let total = 0;
+  let totalMilliseconds = 0;
   for (let guard = 0; cursor.getTime() < end.getTime() && guard < 10000; guard += 1) {
     const local = localParts(cursor, calendar.timeZone);
     const period = periodsForDate(local, calendar).find((candidate) => local.minuteOfDay < candidate.endMinuteOfDay);
@@ -94,11 +94,15 @@ export const businessMinutesBetween = (start: Date, end: Date, calendar: IWorkin
       cursor = localToUtc({ ...local, hour: Math.floor(period.startMinuteOfDay / 60), minute: period.startMinuteOfDay % 60, minuteOfDay: period.startMinuteOfDay }, calendar.timeZone);
       continue;
     }
-    const available = Math.min(period.endMinuteOfDay - local.minuteOfDay, Math.max(1, Math.ceil((end.getTime() - cursor.getTime()) / 60000)));
-    total += available;
-    cursor = moveWallMinutes(cursor, calendar.timeZone, available);
+    const availableMilliseconds = Math.min(
+      (period.endMinuteOfDay - local.minuteOfDay) * 60000,
+      end.getTime() - cursor.getTime(),
+    );
+    if (availableMilliseconds <= 0) break;
+    totalMilliseconds += availableMilliseconds;
+    cursor = new Date(cursor.getTime() + availableMilliseconds);
   }
-  return total;
+  return Math.floor(totalMilliseconds / 60000);
 };
 
 export const toWorkingPeriod = (weekdayValue: unknown, startValue: unknown, endValue: unknown, calendarId: number): IWorkingPeriod => {

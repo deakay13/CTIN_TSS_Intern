@@ -312,6 +312,8 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
+    const waitingStatus = reason === "ApprovedHold" ? "ApprovedHold" : reason === "Customer" ? "WaitingCustomer" : undefined;
+    if (!waitingStatus) return;
     const existing = await this.getTicketSla(ticketId);
     if (!existing) throw new Error(`Ticket #${ticketId} has no persisted SLA row.`);
     const requestKey = `${ticketId}:pause:${occurredAt.toISOString()}`;
@@ -334,7 +336,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
           activePause: {
             requestKey,
             status: "PendingApproval",
-            ticketStatus: "WaitingCustomer",
+            ticketStatus: waitingStatus,
             reason,
             requestedBy: {
               id: "tkt-gateway-tkt",

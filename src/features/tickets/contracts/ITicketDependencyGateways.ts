@@ -7,6 +7,7 @@ import type {
 } from "./ITicketContracts";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess, TicketPermissionActionCode } from "./TicketAuthorization";
 import type { ISharePointAttachment } from "@core/models";
+import type { ITicketWorkflowOperationStore } from "../models/ITicketWorkflowOperation";
 
 export interface ITicketSeverityOption {
   readonly id: number;
@@ -232,6 +233,10 @@ export interface ITicketSlaGateway {
   pause(ticketId: number, reason: string, occurredAt: Date): Promise<void>;
   resume(ticketId: number, occurredAt: Date): Promise<void>;
 }
+
+/** Optional durable saga ledger; required by the SharePoint runtime once the
+ * TSS_TicketWorkflowOperations list migration is deployed. */
+export interface ITicketWorkflowOperationsGateway extends ITicketWorkflowOperationStore {}
 
 export type TicketDynamicFormAction = "Resolve" | "Close" | "Approve" | "Escalate";
 export type TicketDynamicFormValue =

@@ -89,6 +89,27 @@ export const TICKET_ACTIVITY_SCHEMA_MIGRATION = {
   rbacAction: "ticket.worklog.correct",
 } as const;
 
+/** Deploy-time contract for the Ticket–SLA saga ledger. The runtime must not
+ * create this list implicitly; provision it and its indexes before wiring the
+ * SharePoint operation adapter. */
+export const TICKET_WORKFLOW_OPERATION_SCHEMA_MIGRATION = {
+  listTitle: "TSS_TicketWorkflowOperations",
+  fields: {
+    operationKey: { internalName: "OperationKey", type: "Text", required: true, unique: true, indexed: true },
+    correlationId: { internalName: "CorrelationId", type: "Text", required: true, indexed: true },
+    ticketLookup: { internalName: "TicketId", type: "Lookup", required: true, indexed: true },
+    operationType: { internalName: "OperationType", type: "Choice", required: true },
+    payloadJson: { internalName: "PayloadJson", type: "NotePlainText", required: true },
+    status: { internalName: "Status", type: "Choice", required: true, indexed: true },
+    attemptCount: { internalName: "AttemptCount", type: "Number", required: true },
+    nextRetryAt: { internalName: "NextRetryAt", type: "DateTime", required: false, indexed: true },
+    lastError: { internalName: "LastError", type: "NotePlainText", required: false },
+    startedAt: { internalName: "StartedAt", type: "DateTime", required: false },
+    completedAt: { internalName: "CompletedAt", type: "DateTime", required: false },
+  },
+  statuses: ["Pending", "Running", "Completed", "RetryPending", "Failed", "DeadLetter"] as const,
+} as const;
+
 export const TICKET_SLA_FIELDS = {
   id: "Id",
   ticketId: "TicketId",
