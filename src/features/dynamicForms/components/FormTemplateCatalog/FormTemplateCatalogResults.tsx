@@ -158,7 +158,7 @@ const TemplateCodeButton: React.FC<{
 }> = ({ template, onOpen }) => (
   <button
     type="button"
-    className={mainStyles.templateRowButton}
+    className={`${mainStyles.templateRowButton} ${styles.templateCodeBtn}`}
     aria-label={`Mở biểu mẫu ${template.templateCode}, ${getFormTemplateVersionLabel(template)}`}
     onClick={() => onOpen(template)}
   >

@@ -332,36 +332,39 @@ export const Tickets: React.FC<ITicketsProps> = ({
     : undefined;
 
   return (
-    <PageLayout
-      title="Phiếu hỗ trợ kỹ thuật"
-      description="Theo dõi và xử lý các phiếu hỗ trợ kỹ thuật theo phạm vi được cấp."
-      actions={(
-        <div className={styles.headerActions}>
-          {lastRefreshedAt && (
-            <span className={styles.lastRefreshed}>
-              Cập nhật: {lastRefreshedAt.toLocaleTimeString("vi-VN")}
-            </span>
-          )}
-          <ActionButton
-            aria-label="Tải lại danh sách"
-            iconName="Refresh"
-            label="Làm mới"
-            onClick={onRetry}
-            variant="ghost"
-          />
-          {canCreateTicket && (
-            <ActionButton
-              aria-label="Tạo phiếu hỗ trợ kỹ thuật"
-              iconName="Add"
-              label="Tạo phiếu hỗ trợ kỹ thuật"
-              onClick={onCreateTicket}
-              size="medium"
-              variant="full"
-            />
-          )}
-        </div>
-      )}
-    >
+    <div className={styles.ticketsContainer}>
+      <PageLayout
+        title="Phiếu hỗ trợ kỹ thuật"
+        description="Theo dõi và xử lý các phiếu hỗ trợ kỹ thuật theo phạm vi được cấp."
+        actions={(
+          <div className={styles.headerActions}>
+            {lastRefreshedAt && (
+              <span className={styles.lastRefreshed}>
+                Cập nhật: {lastRefreshedAt.toLocaleTimeString("vi-VN")}
+              </span>
+            )}
+            <div className={styles.headerActionButtons}>
+              <ActionButton
+                aria-label="Tải lại danh sách"
+                iconName="Refresh"
+                label="Làm mới"
+                onClick={onRetry}
+                variant="ghost"
+              />
+              {canCreateTicket && (
+                <ActionButton
+                  aria-label="Tạo phiếu"
+                  iconName="Add"
+                  label="Tạo phiếu"
+                  onClick={onCreateTicket}
+                  size="medium"
+                  variant="full"
+                />
+              )}
+            </div>
+          </div>
+        )}
+      >
       <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
       {isCountLoading && <div className={styles.lastRefreshed} aria-live="polite">Đang cập nhật số liệu tổng hợp...</div>}
       {countError && (
@@ -526,5 +529,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
         </div>
       </SidePanel>
     </PageLayout>
-  );
+  </div>
+);
 };

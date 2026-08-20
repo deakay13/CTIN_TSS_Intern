@@ -1,19 +1,19 @@
 
 require("./EmailVariablePicker.module.css");
 const styles = {
-  variablePickerCard: 'variablePickerCard_e6c1537e',
-  variablePickerHeader: 'variablePickerHeader_e6c1537e',
-  copyFeedback: 'copyFeedback_e6c1537e',
-  variableGroups: 'variableGroups_e6c1537e',
-  variableGroup: 'variableGroup_e6c1537e',
-  groupTitle: 'groupTitle_e6c1537e',
-  groupHint: 'groupHint_e6c1537e',
-  chipList: 'chipList_e6c1537e',
-  chipItem: 'chipItem_e6c1537e',
-  chipItemBody: 'chipItemBody_e6c1537e',
-  chipToken: 'chipToken_e6c1537e',
-  variableDescription: 'variableDescription_e6c1537e',
-  chipCopyButton: 'chipCopyButton_e6c1537e'
+  variablePickerCard: 'variablePickerCard_a6df8a05',
+  variablePickerHeader: 'variablePickerHeader_a6df8a05',
+  copyFeedback: 'copyFeedback_a6df8a05',
+  variableGroups: 'variableGroups_a6df8a05',
+  variableGroup: 'variableGroup_a6df8a05',
+  groupTitle: 'groupTitle_a6df8a05',
+  groupHint: 'groupHint_a6df8a05',
+  chipList: 'chipList_a6df8a05',
+  chipItem: 'chipItem_a6df8a05',
+  chipItemBody: 'chipItemBody_a6df8a05',
+  chipToken: 'chipToken_a6df8a05',
+  variableDescription: 'variableDescription_a6df8a05',
+  chipCopyButton: 'chipCopyButton_a6df8a05'
 };
 
 export default styles;

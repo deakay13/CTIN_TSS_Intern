@@ -133,7 +133,72 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   onPreviousPage = () => undefined,
   onPageSizeChange = () => undefined,
 }) => {
-  const isMobile = useIsMobile(768);
+  const isCompact = useIsMobile(1024);
+
+  const getTicketActionItems = React.useCallback(
+    (ticket: ITicketQueueItem) => [
+      ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canApprove
+        ? [{
+            key: "approve",
+            text: "Phê duyệt và đóng phiếu",
+            iconProps: { iconName: "Completed" },
+            onClick: () => onActionTicket?.(ticket, "approve"),
+          }]
+        : []),
+      ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canReject
+        ? [{
+            key: "reject",
+            text: "Từ chối phê duyệt",
+            iconProps: { iconName: "Blocked" },
+            onClick: () => onActionTicket?.(ticket, "reject"),
+          }]
+        : []),
+      ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
+        ? [{
+            key: "triage",
+            text: "Phân loại phiếu",
+            iconProps: { iconName: "Tag" },
+            onClick: () => onActionTicket?.(ticket, "triage"),
+          }]
+        : []),
+      ...((ticket.status as string) === "Triage" && ticket.workflowCapabilities?.canAssign
+        ? [{
+            key: "assign",
+            text: "Phân bổ nhân sự",
+            iconProps: { iconName: "Contact" },
+            onClick: () => onActionTicket?.(ticket, "assign"),
+          }]
+        : []),
+      ...getQueueStatusItems(ticket, onActionTicket, canRunStatusAction),
+      ...((ticket.status as string) === "InProgress" && ticket.workflowCapabilities?.canResolve
+        ? [{
+            key: "resolve",
+            text: "Hoàn tất xử lý",
+            iconProps: { iconName: "Completed" },
+            onClick: () => onActionTicket?.(ticket, "resolve"),
+          }]
+        : []),
+      ...((ticket.status as string) === "Resolved" && ticket.workflowCapabilities?.canClose
+        ? [{
+            key: "close",
+            text: "Đóng phiếu yêu cầu",
+            iconProps: { iconName: "Lock" },
+            onClick: () => onActionTicket?.(ticket, "close"),
+          }]
+        : []),
+      {
+        key: "div1",
+        itemType: ContextualMenuItemType.Divider,
+      },
+      {
+        key: "detail",
+        text: "Xem chi tiết đầy đủ",
+        iconProps: { iconName: "NavigateExternalInline" },
+        onClick: () => onOpenTicket(ticket),
+      },
+    ],
+    [canRunStatusAction, onActionTicket, onOpenTicket],
+  );
 
   const columns = React.useMemo<Column<ITicketQueueItem>[]>(
     () => [
@@ -237,75 +302,15 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
             iconProps={{ iconName: "MoreVertical" }}
             menuProps={{
               directionalHint: DirectionalHint.bottomRightEdge,
-              items: [
-                ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canApprove
-                  ? [{
-                      key: "approve",
-                      text: "Phê duyệt và đóng phiếu",
-                      iconProps: { iconName: "Completed" },
-                      onClick: () => onActionTicket?.(ticket, "approve"),
-                    }]
-                  : []),
-                ...((ticket.status as string) === "PendingApproval" && ticket.workflowCapabilities?.canReject
-                  ? [{
-                      key: "reject",
-                      text: "Từ chối phê duyệt",
-                      iconProps: { iconName: "Blocked" },
-                      onClick: () => onActionTicket?.(ticket, "reject"),
-                    }]
-                  : []),
-                ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
-                  ? [{
-                      key: "triage",
-                      text: "Phân loại phiếu",
-                      iconProps: { iconName: "Tag" },
-                      onClick: () => onActionTicket?.(ticket, "triage"),
-                    }]
-                  : []),
-                ...((ticket.status as string) === "Triage" && ticket.workflowCapabilities?.canAssign
-                  ? [{
-                      key: "assign",
-                      text: "Phân bổ nhân sự",
-                      iconProps: { iconName: "Contact" },
-                      onClick: () => onActionTicket?.(ticket, "assign"),
-                    }]
-                  : []),
-                ...getQueueStatusItems(ticket, onActionTicket, canRunStatusAction),
-                ...((ticket.status as string) === "InProgress" && ticket.workflowCapabilities?.canResolve
-                  ? [{
-                      key: "resolve",
-                      text: "Hoàn tất xử lý",
-                      iconProps: { iconName: "Completed" },
-                      onClick: () => onActionTicket?.(ticket, "resolve"),
-                    }]
-                  : []),
-                ...((ticket.status as string) === "Resolved" && ticket.workflowCapabilities?.canClose
-                  ? [{
-                      key: "close",
-                      text: "Đóng phiếu yêu cầu",
-                      iconProps: { iconName: "Lock" },
-                      onClick: () => onActionTicket?.(ticket, "close"),
-                    }]
-                  : []),
-                {
-                  key: "div1",
-                  itemType: ContextualMenuItemType.Divider,
-                },
-                {
-                  key: "detail",
-                  text: "Xem chi tiết đầy đủ",
-                  iconProps: { iconName: "NavigateExternalInline" },
-                  onClick: () => onOpenTicket(ticket),
-                },
-              ],
+              items: getTicketActionItems(ticket),
             }}
             title="Thao tác nhanh"
           />
         ),
       },
     ],
-    [canRunStatusAction, executingTicketId, onOpenTicket, onActionTicket],
-);
+    [executingTicketId, getTicketActionItems, onOpenTicket],
+  );
 
   if (isLoading) {
     return <PageState kind="loading" message="Đang tải danh sách phiếu yêu cầu..." />;
@@ -324,7 +329,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
     );
   }
 
-  if (!isMobile) {
+  if (!isCompact) {
     return (
       <div className={styles.queue}>
         <DataTable
@@ -335,6 +340,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           onRowClick={onOpenTicket}
         />
         <PaginationControls
+          className={styles.paginationShell}
           mode="cursor"
           canNext={hasNextPage}
           canPrevious={currentPage > 1}
@@ -355,37 +361,87 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
   return (
     <div className={styles.queue}>
       <div className={styles.mobileCards}>
-        {items.map((ticket) => (
-          <button
-            aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
-            className={styles.ticketCard}
-            key={ticket.id}
-            onClick={() => onOpenTicket(ticket)}
-            type="button"
-          >
-            <span className={styles.cardHeader}>
-              <strong>{ticket.ticketNumber}</strong>
-              <Badge
-                label={getTicketStatusPresentation(ticket.status).label}
-                tone={getTicketStatusPresentation(ticket.status).tone}
-                iconName="CircleFill"
-              />
-            </span>
-            <span className={styles.summary}>{ticket.summary}</span>
-            <span className={styles.cardMeta}>
-              <span>{ticket.assigneeEmail || "Chưa gán chuyên viên"}</span>
-              <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
-                <Badge
-                  label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}`}
-                  tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
-                  iconName="Clock"
-                />
+        {items.map((ticket) => {
+          const presentation = getTicketStatusPresentation(ticket.status);
+          const scopeCustomer = ticket.customerSnapshot?.name || (ticket.customerId ? `KH #${ticket.customerId}` : "");
+          const scopeProject = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "";
+          const hasScope = Boolean(scopeCustomer || scopeProject);
+
+          return (
+            <article
+              aria-label={`Phiếu ${ticket.ticketNumber}: ${ticket.summary}`}
+              className={styles.ticketCard}
+              key={ticket.id}
+            >
+              <div className={styles.cardHeader}>
+                <button
+                  aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
+                  className={styles.ticketLink}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenTicket(ticket);
+                  }}
+                  type="button"
+                >
+                  {ticket.ticketNumber}
+                </button>
+                <div className={styles.cardHeaderActions}>
+                  <Badge
+                    label={presentation.label}
+                    tone={presentation.tone}
+                    iconName="CircleFill"
+                  />
+                  <div className={styles.cardActionWrapper}>
+                    <IconButton
+                      ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
+                      className={styles.overflowActionButton}
+                      disabled={executingTicketId === ticket.id}
+                      iconProps={{ iconName: "MoreVertical" }}
+                      menuProps={{
+                        directionalHint: DirectionalHint.bottomRightEdge,
+                        items: getTicketActionItems(ticket),
+                      }}
+                      title="Thao tác nhanh"
+                    />
+                  </div>
+                </div>
+              </div>
+              <span
+                className={styles.summary}
+                data-ticket-summary={ticket.ticketNumber}
+                title={ticket.summary}
+              >
+                {ticket.summary}
               </span>
-            </span>
-          </button>
-        ))}
+              {hasScope && (
+                <div className={styles.cardScope}>
+                  {scopeCustomer && <span className={styles.scopeCustomer}>{scopeCustomer}</span>}
+                  {scopeCustomer && scopeProject && <span className={styles.scopeDivider}> • </span>}
+                  {scopeProject && <span className={styles.scopeProject}>{scopeProject}</span>}
+                </div>
+              )}
+              <div className={styles.cardMeta}>
+                <span className={styles.assignee}>
+                  {ticket.assigneeEmail ? (
+                    ticket.assigneeEmail
+                  ) : (
+                    <span className={styles.assigneeEmpty}>Chưa phân công</span>
+                  )}
+                </span>
+                <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
+                  <Badge
+                    label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}`}
+                    tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
+                    iconName="Clock"
+                  />
+                </span>
+              </div>
+            </article>
+          );
+        })}
       </div>
       <PaginationControls
+        className={styles.paginationShell}
         mode="cursor"
         canNext={hasNextPage}
         canPrevious={currentPage > 1}

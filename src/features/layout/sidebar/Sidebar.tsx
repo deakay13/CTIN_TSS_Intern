@@ -280,7 +280,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className={styles.hamburgerIcon}
           />
         </button>
-        {!collapsed && <h3 className={styles.sidebarTitle}>TSS</h3>}
       </div>
 
       <nav className={styles.sidebarNav} aria-label="Menu chính">

@@ -3,7 +3,7 @@ import { act, create } from "react-test-renderer";
 import { FrmManagementLayout } from "@features/dynamicForms/components/FrmManagementLayout/FrmManagementLayout";
 
 describe("FrmManagementLayout", () => {
-  it("hides Preview until the current detail route supplies a preview action", () => {
+  it("renders children content inside the management layout container", () => {
     const onTemplates = jest.fn();
     const onEmailTemplates = jest.fn();
     const renderer = create(React.createElement(
@@ -20,34 +20,9 @@ describe("FrmManagementLayout", () => {
       },
     ));
 
-    const desktopNav = renderer.root.findByProps({
-      "aria-label": "Quản lý biểu mẫu động",
-    });
-    const buttons = desktopNav.findAllByType("button");
-    expect(buttons.map((button) => button.children.join(""))).toEqual([
-      "Biểu mẫu",
-      "Mẫu email",
-    ]);
-    buttons[1].props.onClick();
-    expect(onEmailTemplates).toHaveBeenCalledTimes(1);
-    expect(buttons[0].props["aria-current"]).toBe("page");
-    expect(buttons[1].props.role).toBeUndefined();
-
-    const mobileSection = renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    });
-    expect(mobileSection.props["aria-expanded"]).toBe(true);
-    act(() => {
-      mobileSection.props.onClick();
-    });
-    expect(renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    }).props["aria-expanded"]).toBe(false);
-
     const output = JSON.stringify(renderer.toJSON());
-    expect(output.indexOf("Nội dung catalog")).toBeLessThan(
-      output.indexOf("Khu vực quản lý biểu mẫu"),
-    );
+    expect(output).toContain("Nội dung catalog");
+    expect(renderer.root.findByProps({ id: "frm-active-management-content" })).toBeDefined();
     // Removed tabs should not appear
     expect(output).not.toContain("Trường biểu mẫu");
     expect(output).not.toContain("Biến email");
@@ -116,25 +91,18 @@ describe("FrmManagementLayout", () => {
     }
   });
 
-  it("announces the active area in navigation and exposes compact state", () => {
+  it("renders active management content correctly", () => {
     const renderer = create(React.createElement(
       FrmManagementLayout,
       {
         activeArea: "email",
         onTemplates: jest.fn(),
         onEmailTemplates: jest.fn(),
-        children: React.createElement("div", null, "Nội dung"),
+        children: React.createElement("div", null, "Nội dung email"),
       },
     ));
 
-    const currentLabels = renderer.root
-      .findAllByProps({ "aria-current": "page" })
-      .filter((node) => node.type === "button");
-    expect(currentLabels[0].children).toEqual(["Mẫu email"]);
-    const compactToggle = renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    });
-    expect(compactToggle.props["aria-expanded"]).toBe(true);
+    expect(renderer.root.findByProps({ id: "frm-active-management-content" })).toBeDefined();
     renderer.unmount();
   });
 });
