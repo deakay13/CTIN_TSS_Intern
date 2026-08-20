@@ -201,6 +201,7 @@ describe("TicketQueue", () => {
     const empty = create(React.createElement(TicketQueue, { isLoading: false, items: [], onOpenTicket: jest.fn() }));
 
     expect(loading.root.findAll((node) => node.props.label === "Đang tải danh sách phiếu yêu cầu...")).not.toHaveLength(0);
+
     expect(error.root.findByProps({ role: "alert" }).findByType("p").children).toContain("Không thể tải");
     expect(empty.root.findByProps({ role: "status" }).findByType("p").children).toContain("Hiện chưa có phiếu yêu cầu nào trong danh sách.");
   });
@@ -265,5 +266,58 @@ describe("TicketQueue", () => {
     }));
     const waitStatusItem = inProgress.root.findByProps({ "data-component": "icon-button" }).props.menuProps.items.find((item: { key: string }) => item.key === "status");
     expect(waitStatusItem.text).toBe("Chuyển sang chờ");
+  });
+
+  it("renders mobile cards with overflow action menu and scope details when on mobile", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn().mockImplementation((query) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+
+    try {
+      const onOpenTicket = jest.fn();
+      const onActionTicket = jest.fn();
+      const mobileTicket: ITicketQueueItem = {
+        ...ticket,
+        customerSnapshot: { id: 10, name: "VNPT Hà Nội" },
+        projectSnapshot: { id: 20, name: "Dự án Chuyển đổi số", code: "PRJ-CDS" },
+        assigneeEmail: "engineer@ctin.vn",
+      };
+
+      const renderer = create(
+        React.createElement(TicketQueue, {
+          isLoading: false,
+          items: [mobileTicket],
+          onOpenTicket,
+          onActionTicket,
+        }),
+      );
+
+      const card = renderer.root.findByProps({
+        "aria-label": `Phiếu ${mobileTicket.ticketNumber}: ${mobileTicket.summary}`,
+      });
+      expect(card).toBeDefined();
+
+      const summary = renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" });
+      expect(summary.children).toContain("Mất kết nối");
+
+      const spans = renderer.root.findAllByType("span").flatMap((s) => s.children);
+      expect(spans).toContain("VNPT Hà Nội");
+      expect(spans).toContain("Dự án Chuyển đổi số");
+      expect(spans).toContain("engineer@ctin.vn");
+
+      const actionButton = renderer.root.findByProps({ "data-component": "icon-button" });
+      expect(actionButton.props.className).toBe("overflowActionButton");
+      expect(actionButton.props.ariaLabel).toBe("Thao tác cho phiếu TSS-0001");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

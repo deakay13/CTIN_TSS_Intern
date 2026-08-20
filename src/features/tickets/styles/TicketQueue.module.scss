@@ -28,7 +28,7 @@
   text-underline-offset: 3px;
 }
 .ticketLink:hover { color: #106ebe; }
-.ticketLink:focus-visible, .ticketCard:focus-visible { outline: 2px solid #0078d4; outline-offset: 2px; }
+.ticketLink:focus-visible { outline: 2px solid #0078d4; outline-offset: 2px; }
 
 .overflowActionButton {
   align-items: center;
@@ -103,17 +103,60 @@
   background: #fff;
   border: 1px solid #e1dfdd;
   border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   color: inherit;
-  cursor: pointer;
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
   text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.ticketCard:hover { background: #f8fafc; border-color: #b9d8ef; }
-.cardHeader, .cardMeta { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+.ticketCard:hover {
+  background: #f8fafc;
+  border-color: #b9d8ef;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+.cardHeader {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
 .cardHeader strong { color: #0078d4; }
-.cardMeta { border-top: 1px solid #edebe9; color: #616161; font-size: 12px; padding-top: 10px; }
+.cardHeaderActions {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.cardActionWrapper {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+.cardScope {
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scopeCustomer { font-weight: 500; }
+.scopeDivider { color: #94a3b8; }
+.scopeProject { color: #64748b; }
+.cardMeta {
+  align-items: center;
+  border-top: 1px solid #edebe9;
+  color: #616161;
+  display: flex;
+  font-size: 12px;
+  gap: 8px;
+  justify-content: space-between;
+  padding-top: 8px;
+}
 
 .paginationShell {
   box-sizing: border-box;
@@ -135,6 +178,16 @@
 
 @media (max-width: 768px) {
   .queue { min-height: clamp(420px, calc(100vh - 360px), 680px); }
-  .cardMeta { align-items: flex-start; flex-direction: column; }
-  .summary, .scopeText { white-space: normal; }
+  .ticketCard { padding: 12px 14px; gap: 8px; }
+  .cardHeader { gap: 6px; }
+  .cardHeaderActions { gap: 4px; }
+  .cardMeta { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .summary, .scopeText, .cardScope { white-space: normal; }
+  .overflowActionButton {
+    height: 44px;
+    min-height: 44px;
+    min-width: 44px;
+    width: 44px;
+  }
 }
+

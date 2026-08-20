@@ -1,7 +1,17 @@
+.ticketsContainer {
+  width: 100%;
+}
+
 .headerActions {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.headerActionButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .lastRefreshed {
@@ -56,6 +66,19 @@
 
 .content { padding: 20px; }
 
+.queueNavigationWrapper {
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.mobileQueueSelectWrapper {
+  display: none;
+}
+
+.mobileQueueDropdown {
+  width: 100%;
+}
+
 .queueNavigation {
   display: flex;
   gap: 4px;
@@ -76,6 +99,7 @@
   gap: 8px;
   font: inherit;
   font-weight: 600;
+  min-height: 44px;
   padding: 12px 16px 10px;
 }
 
@@ -163,6 +187,7 @@
   border-radius: 16px;
   font-size: 12px;
   color: #1e293b;
+  min-height: 32px;
   padding: 3px 10px;
 }
 
@@ -172,11 +197,18 @@
   border: 0;
   color: #64748b;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 14px;
   font-weight: bold;
+  height: 24px;
   line-height: 1;
+  min-width: 24px;
   padding: 0;
 }
+.chip button:hover { color: #0f172a; }
+.chip button:focus-visible { outline: 2px solid #0078d4; outline-offset: 1px; border-radius: 4px; }
 
 .clearAllBtn {
   appearance: none;
@@ -184,11 +216,16 @@
   border: 0;
   color: #0078d4;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
   font-size: 12px;
   font-weight: 600;
+  min-height: 32px;
   text-decoration: underline;
   padding: 4px 8px;
 }
+.clearAllBtn:hover { color: #106ebe; }
+.clearAllBtn:focus-visible { outline: 2px solid #0078d4; outline-offset: 2px; border-radius: 4px; }
 
 .filterPanel { display: grid; gap: 16px; }
 .filterDateGrid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -196,17 +233,93 @@
 .filterActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
 
 @media (max-width: 1024px) {
+  .ticketsContainer :global(header) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px 20px;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+
   .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .toolbar { grid-template-columns: minmax(220px, 1fr) minmax(160px, 190px); }
+  .queueNavigation { display: none; }
+  .mobileQueueSelectWrapper {
+    display: block;
+    margin-bottom: 16px;
+    width: 100%;
+  }
 }
 
 @media (max-width: 768px) {
-  .metrics { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metricCard { min-height: auto; padding: 14px 16px; }
+  .ticketsContainer :global(header) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .ticketsContainer :global(header) h1 {
+    font-size: 18px;
+    line-height: 1.3;
+  }
+
+  .ticketsContainer :global(header) p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .headerActions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .lastRefreshed {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .headerActionButtons {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+
+    :global(button) {
+      flex: 1 1 0;
+      min-width: 0;
+      justify-content: center;
+      min-height: 42px;
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+  }
+
+  .metrics { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metricCard { min-height: auto; padding: 12px 14px; }
+  .metricCard strong { font-size: 22px; }
   .content { padding: 14px; }
-  .queueNavigation { overflow-x: auto; }
-  .queueTab, .queueActive { flex: 1 0 max-content; text-align: center; }
-  .toolbar { grid-template-columns: 1fr; padding: 12px; }
+  .toolbar { grid-template-columns: 1fr; padding: 12px; gap: 10px; }
   .filterDateGrid { grid-template-columns: 1fr; }
   .filterActions { align-items: stretch; flex-direction: column-reverse; }
+}
+
+@media (max-width: 375px) {
+  .metrics { grid-template-columns: 1fr; }
+  .headerActionButtons {
+    flex-direction: column;
+
+    :global(button) {
+      width: 100%;
+    }
+  }
 }

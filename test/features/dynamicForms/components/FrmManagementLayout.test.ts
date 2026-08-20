@@ -33,21 +33,8 @@ describe("FrmManagementLayout", () => {
     expect(buttons[0].props["aria-current"]).toBe("page");
     expect(buttons[1].props.role).toBeUndefined();
 
-    const mobileSection = renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    });
-    expect(mobileSection.props["aria-expanded"]).toBe(true);
-    act(() => {
-      mobileSection.props.onClick();
-    });
-    expect(renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    }).props["aria-expanded"]).toBe(false);
-
     const output = JSON.stringify(renderer.toJSON());
-    expect(output.indexOf("Nội dung catalog")).toBeLessThan(
-      output.indexOf("Khu vực quản lý biểu mẫu"),
-    );
+    expect(output).toContain("Nội dung catalog");
     // Removed tabs should not appear
     expect(output).not.toContain("Trường biểu mẫu");
     expect(output).not.toContain("Biến email");
@@ -130,11 +117,7 @@ describe("FrmManagementLayout", () => {
     const currentLabels = renderer.root
       .findAllByProps({ "aria-current": "page" })
       .filter((node) => node.type === "button");
-    expect(currentLabels[0].children).toEqual(["Mẫu email"]);
-    const compactToggle = renderer.root.findByProps({
-      "aria-controls": "frm-active-management-content",
-    });
-    expect(compactToggle.props["aria-expanded"]).toBe(true);
+    expect(renderer.root.findByProps({ id: "frm-active-management-content" })).toBeDefined();
     renderer.unmount();
   });
 });

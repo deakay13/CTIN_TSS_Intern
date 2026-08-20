@@ -83,7 +83,7 @@ describe("Tickets", () => {
     });
     expect(layout.props.title).toBe("Phiếu hỗ trợ kỹ thuật");
     const actions = create(layout.props.actions);
-    expect(actions.root.findByProps({ label: "Tạo phiếu hỗ trợ kỹ thuật" }))
+    expect(actions.root.findByProps({ label: "Tạo phiếu" }))
       .toBeDefined();
     expect(renderer.root.findByProps({
       "aria-label": "Danh sách phiếu hỗ trợ kỹ thuật",
@@ -190,5 +190,62 @@ describe("Tickets", () => {
       release?.();
       await Promise.resolve();
     });
+  });
+
+  it("allows switching queues via mobile dropdown selector", async () => {
+    const onQueueChange = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        onQueueChange,
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const queueDropdown = renderer.root.findByProps({ label: "Hàng đợi" });
+    expect(queueDropdown).toBeDefined();
+    await act(async () => {
+      queueDropdown.props.onChange("sla_risk");
+    });
+    expect(onQueueChange).toHaveBeenCalledWith("sla_risk");
+    renderer.unmount();
+  });
+
+  it("renders both refresh and create action buttons in header actions", () => {
+    const onRetry = jest.fn();
+    const onCreateTicket = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        canCreateTicket: true,
+        lastRefreshedAt: new Date("2026-08-20T08:56:36"),
+        onRetry,
+        onCreateTicket,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+      }),
+    );
+
+    const layout = renderer.root.findByProps({ title: "Phiếu hỗ trợ kỹ thuật" });
+    const actions = create(layout.props.actions);
+    const refreshBtn = actions.root.findByProps({ label: "Làm mới" });
+    const createBtn = actions.root.findByProps({ label: "Tạo phiếu" });
+    expect(refreshBtn).toBeDefined();
+    expect(createBtn).toBeDefined();
+
+    act(() => {
+      refreshBtn.props.onClick();
+      createBtn.props.onClick();
+    });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onCreateTicket).toHaveBeenCalledTimes(1);
+
+    actions.unmount();
+    renderer.unmount();
   });
 });

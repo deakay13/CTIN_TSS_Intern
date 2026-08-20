@@ -260,17 +260,39 @@
   color: $frm-color-status-archived-text;
 }
 
+.templateCodeBtn {
+  background: transparent;
+  border: 0;
+  color: #0066cc;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0;
+  text-align: left;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  min-width: 0;
+  max-width: 100%;
+
+  &:hover,
+  &:focus-visible {
+    color: #004c99;
+    text-decoration: underline;
+  }
+}
+
 .mobileCardList {
   display: none;
   gap: $frm-spacing-md;
 
-  @include frm-mobile {
+  @media (max-width: 1024px) {
     display: grid;
   }
 }
 
 .desktopTableOnly {
-  @include frm-mobile {
+  @media (max-width: 1024px) {
     display: none;
   }
 }
@@ -290,14 +312,19 @@
   align-items: center;
   border-bottom: 1px solid #f1f5f9;
   display: flex;
+  gap: 8px;
   justify-content: space-between;
+  min-width: 0;
   padding-bottom: 8px;
 }
 
 .mobileCodeBadgeGroup {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .versionBadge {
@@ -307,11 +334,13 @@
   font-size: 11px;
   font-weight: 600;
   padding: 1px 6px;
+  white-space: nowrap;
 }
 
 .mobileCardHeaderActions {
   align-items: center;
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
 }
 
@@ -319,6 +348,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .mobileDetailGrid {
@@ -331,6 +361,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .mobileDetailLabel {
@@ -343,6 +375,29 @@
   color: #0f172a;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .filterRow {
+    align-items: end;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .searchBoxWrapper,
+  .filterItem,
+  .filterAction {
+    max-width: none;
+    min-width: 0;
+    width: auto;
+  }
+
+  .filterAction {
+    justify-self: start;
+  }
 }
 
 @include frm-mobile {
@@ -352,29 +407,83 @@
 
   .catalogCard {
     padding: $frm-spacing-md;
+    gap: 12px;
   }
 
   .filterRow {
     align-items: stretch;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
 
-  .searchBoxWrapper,
-  .filterItem,
-  .filterAction,
-  .filterAction > button {
+  .searchBoxWrapper {
+    grid-column: 1 / -1;
     max-width: 100%;
+    min-width: 0;
     width: 100%;
   }
 
-  .primaryAddButton {
-    margin-top: 12px;
+  .filterItem {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+
+    :global(.ms-Dropdown-title) {
+      height: 40px;
+      line-height: 38px;
+      min-height: 40px;
+      font-size: 13px;
+      padding: 0 28px 0 10px;
+    }
+
+    :global(.ms-Dropdown-caretDownWrapper) {
+      height: 38px;
+      line-height: 38px;
+      right: 8px;
+    }
+
+    :global(.ms-Label) {
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+  }
+
+  .filterAction {
+    grid-column: 1 / -1;
     width: 100%;
 
     :global(.ms-Button) {
+      height: 40px;
+      min-height: 40px;
       justify-content: center;
       width: 100%;
     }
+  }
+
+  .overflowActionButton {
+    height: 40px;
+    min-height: 40px;
+    min-width: 40px;
+    width: 40px;
+  }
+
+  .primaryAddButton {
+    margin-top: 10px;
+    width: 100%;
+
+    :global(.ms-Button) {
+      height: 42px;
+      min-height: 42px;
+      justify-content: center;
+      width: 100%;
+    }
+  }
+}
+
+@media (max-width: 375px) {
+  .mobileDetailGrid {
+    grid-template-columns: 1fr;
   }
 }

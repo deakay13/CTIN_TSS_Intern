@@ -10,19 +10,19 @@ jest.mock("@core/ui/buttons", () => ({
   ActionButton: () => null,
 }));
 
-jest.mock("@core/ui/InlineAlert", () => ({
-  InlineAlert: (props: { message?: string }) => React.createElement("inline-alert", props),
-}));
-
 jest.mock("@core/ui/fields", () => ({
   DropdownField: (props: { label: string; options: readonly unknown[]; onChange(value: string): void }) =>
     React.createElement("dropdown-field", props),
 }));
 
+jest.mock("@core/ui/InlineAlert", () => ({
+  InlineAlert: (props: { message?: string }) => React.createElement("inline-alert", props),
+}));
+
 describe("TicketForm", () => {
   it("uses one full-width responsive surface at the approved layout checkpoints", () => {
     const stylesheet = readFileSync(
-      join(process.cwd(), "src/features/tickets/components/TicketForm/TicketForm.module.scss"),
+      join(process.cwd(), "src/features/tickets/styles/TicketForm.module.scss"),
       "utf8",
     );
 

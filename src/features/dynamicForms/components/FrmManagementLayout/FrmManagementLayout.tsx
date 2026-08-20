@@ -22,19 +22,6 @@ interface IManagementItem {
   onClick(): void;
 }
 
-const getAreaLabel = (area: FrmManagementArea): string => {
-  switch (area) {
-    case "designer":
-      return "Trường biểu mẫu";
-    case "email":
-      return "Mẫu email";
-    case "preview":
-      return "Bản xem trước";
-    default:
-      return "Biểu mẫu";
-  }
-};
-
 const FrmManagementTopNav: React.FC<{
   activeArea: FrmManagementArea;
   items: readonly IManagementItem[];
@@ -59,31 +46,12 @@ const FrmManagementTopNav: React.FC<{
   </nav>
 );
 
-const FrmMobileNavigation: React.FC<{
-  activeArea: "templates" | "email";
-  items: readonly IManagementItem[];
-}> = ({ activeArea, items }) => (
-  <nav className={styles.mobileNavigation} aria-label="Khu vực quản lý biểu mẫu">
-    {items
-      .filter((item) => item.key !== activeArea)
-      .map((item) => (
-        <details className={styles.mobileNavigationGroup} key={item.key}>
-          <summary>{item.label}</summary>
-          <button type="button" onClick={item.onClick}>
-            Mở {item.label.toLocaleLowerCase("vi")}
-          </button>
-        </details>
-      ))}
-  </nav>
-);
-
 export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
   activeArea,
   children,
   onTemplates,
   onEmailTemplates,
 }) => {
-  const [isActiveExpanded, setIsActiveExpanded] = React.useState(true);
   const [isCompactContainer, setIsCompactContainer] = React.useState(false);
   const shellRef = React.useRef<HTMLElement | null>(null);
 
@@ -127,27 +95,12 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
         <FrmManagementTopNav activeArea={activeManagementArea} items={items} />
 
         <div className={styles.contentFullWidth}>
-          <button
-            type="button"
-            className={styles.mobileSectionTitle}
-            aria-controls="frm-active-management-content"
-            aria-expanded={isActiveExpanded}
-            onClick={() => setIsActiveExpanded((current) => !current)}
-          >
-            <span>{getAreaLabel(activeArea)}</span>
-            <span aria-hidden="true">{isActiveExpanded ? "⌃" : "⌄"}</span>
-          </button>
-
           <div
             id="frm-active-management-content"
-            className={`${styles.activeManagementContent} ${
-              isActiveExpanded ? "" : styles.mobileContentCollapsed
-            }`}
+            className={styles.activeManagementContent}
           >
             {children}
           </div>
-
-          <FrmMobileNavigation activeArea={activeManagementArea} items={items} />
         </div>
       </div>
     </section>
