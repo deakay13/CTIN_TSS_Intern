@@ -418,6 +418,106 @@
   min-height: 440px;
 }
 
+.slaMobileCards {
+  display: none;
+}
+
+.slaDesktopTable {
+  display: block;
+}
+
+.slaMobileCard {
+  padding: 14px;
+  border: 1px solid var(--sla-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.slaMobileCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.slaMobileCardHeading {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slaMobileCardHeading strong {
+  color: #173e5d;
+  overflow-wrap: anywhere;
+}
+
+.slaMobileCardHeading span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.slaMobileCardActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.slaMobileCardFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding-top: 12px;
+}
+
+.slaMobileCardField {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.slaMobileCardField > span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.slaMobileCardField > strong {
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+  .slaDesktopTable {
+    display: none;
+  }
+
+  .ticketTableWrap.slaDesktopTable {
+    display: none;
+  }
+
+  .slaMobileCards {
+    display: grid;
+    gap: 10px;
+  }
+
+  .slaMobileCards + .catalogPagination {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  .slaMobileCardFields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .catalogTableArea > div:first-child {
   display: flex;
   flex: 1 1 auto;
@@ -1515,5 +1615,14 @@
   .eventPageSelector {
     width: 100%;
     max-width: none;
+  }
+}
+
+/* The catalog shell gives its first child a stronger flex rule; keep the
+   desktop table hidden when the FRM-style mobile cards are active. */
+@media (max-width: 1024px) {
+  .catalogTableArea > .slaDesktopTable,
+  .ticketTableWrap.slaDesktopTable {
+    display: none;
   }
 }

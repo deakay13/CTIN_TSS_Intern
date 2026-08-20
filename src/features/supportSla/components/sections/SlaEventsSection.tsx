@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
 import { CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
@@ -14,6 +15,7 @@ import type {
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
@@ -81,6 +83,7 @@ export const SlaEventsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
   const toast = useToast();
+  const isCompactViewport = useIsMobile(1024);
   const [keyword, setKeyword] = React.useState("");
   const [state, setState] =
     React.useState<"All" | TicketSlaLifecycleState>("All");
@@ -207,7 +210,7 @@ export const SlaEventsSection: React.FC<{
                 />
               </div>
             </div>
-            <div className={styles.ticketTableWrap}>
+            {!isCompactViewport && <div className={`${styles.ticketTableWrap} ${styles.slaDesktopTable}`}>
               <table className={styles.ticketTable}>
                 <caption>Thông tin phiếu yêu cầu và SLA</caption>
                 <thead>
@@ -278,7 +281,36 @@ export const SlaEventsSection: React.FC<{
                   )}
                 </tbody>
               </table>
-            </div>
+            </div>}
+            {isCompactViewport && <SlaMobileCardList
+              cards={ticketPagination.paginatedItems.map(({ aggregate, readModel }) => ({
+                key: String(aggregate.snapshot.ticketId),
+                title: readModel.ticketCode,
+                subtitle: aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—",
+                status: (
+                  <span className={styles.statusPill} data-status={readModel.state} aria-label={slaStateLabel(readModel.state)}>
+                    {slaStateLabel(readModel.state)}
+                  </span>
+                ),
+                actions: (
+                  <SlaOverflowActions
+                    ariaLabel={`Thao tác với ${readModel.ticketCode}`}
+                    actions={[
+                      { key: "controls", text: "Điều khiển SLA", iconName: "Settings", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
+                      { key: "history", text: "Lịch sử sự kiện", iconName: "History", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); } },
+                    ]}
+                  />
+                ),
+                fields: [
+                  { label: "Mức độ", value: slaSeverityLabel(aggregate.snapshot.severity) },
+                  { label: "Bản chụp SLA", value: readModel.policyCode || "Chưa cấu hình" },
+                  { label: "Thời điểm tạo", value: aggregate.snapshot.createdAt.toLocaleString() },
+                  { label: "Hạn phản hồi", value: (readModel.targets.find((target) => target.target === "response")?.dueAt || aggregate.snapshot.persistedDueAt?.response)?.toLocaleString() || "—" },
+                  { label: "Hạn xử lý", value: (readModel.targets.find((target) => target.target === "resolution")?.dueAt || aggregate.snapshot.persistedDueAt?.resolution)?.toLocaleString() || "—" },
+                ],
+                item: aggregate,
+              }))}
+            />}
             <PaginationControls
               currentPage={ticketPagination.currentPage}
               onPageChange={ticketPagination.setCurrentPage}

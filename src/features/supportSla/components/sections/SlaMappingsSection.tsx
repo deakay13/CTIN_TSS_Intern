@@ -13,6 +13,7 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -170,12 +171,35 @@ export const SlaMappingsSection: React.FC<{
       </div>
 
       <div className={styles.catalogTableArea}>
-        <DataTable
-          columns={visibleColumns}
-          emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
-          emptyTitle="Chưa có liên kết dự án"
-          items={mappingPagination.paginatedItems}
-        />
+        {!isCompactViewport && <div className={styles.slaDesktopTable}>
+          <DataTable
+            columns={visibleColumns}
+            emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
+            emptyTitle="Chưa có liên kết dự án"
+            items={mappingPagination.paginatedItems}
+          />
+        </div>}
+        {isCompactViewport && <SlaMobileCardList
+          cards={mappingPagination.paginatedItems.map((mapping) => ({
+            key: String(mapping.id),
+            title: formatProjectName(projectLabel(mapping.projectId)),
+            subtitle: slaSeverityLabel(mapping.severity),
+            actions: vm.canManageMapping ? (
+              <SlaOverflowActions
+                ariaLabel={`Thao tác với liên kết ${mapping.projectId}`}
+                actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(mapping); setFormOpen(true); } }]}
+              />
+            ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+            fields: [
+              { label: "Mức độ", value: slaSeverityLabel(mapping.severity) },
+              { label: "Áp dụng SLA", value: vm.policies.find((item) => item.id === mapping.slaDefinitionId)?.code || "Không tìm thấy SLA" },
+              { label: "Ưu tiên", value: String(mapping.priority) },
+              { label: "Hiệu lực từ", value: mapping.effectiveFrom },
+              { label: "Hiệu lực đến", value: mapping.effectiveTo || "Không giới hạn" },
+            ],
+            item: mapping,
+          }))}
+        />}
         <PaginationControls
           className={styles.catalogPagination}
           currentPage={mappingPagination.currentPage}

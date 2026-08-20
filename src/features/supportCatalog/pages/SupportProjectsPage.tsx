@@ -19,15 +19,10 @@ import {
   buildCustomerPath,
   type IMdmListContextFilter,
 } from "../navigation/mdmNavigation";
-import {
-  buildCreateDeviceForProjectNavigation,
-  type MdmGuidedCreationIntent,
-} from "../navigation/mdmGuidedCreation";
+import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
 import { resolveProjectCustomer } from "../helpers/projectCustomerResolver";
 import { useMdmGuidedCreationIntent } from "../viewmodels/useMdmGuidedCreationIntent";
-import { MdmNextStepPrompt } from "../ui/MdmNextStepPrompt";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { useNavigate } from "react-router-dom";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectForm, EMPTY_DRAFT } from "../viewmodels/useProjectForm";
@@ -52,7 +47,6 @@ interface IProjectNavigationProps {
   readonly canViewAssets: boolean;
   readonly canViewCustomers: boolean;
   readonly canCreateProjects: boolean;
-  readonly canCreateDevices: boolean;
   readonly guidedIntent?: MdmGuidedCreationIntent;
   clearGuidedIntent(): void;
 }
@@ -66,7 +60,6 @@ const ReadOnlyProjects: React.FC<
   onClearContext,
   canViewAssets,
   canCreateProjects: _canCreateProjects,
-  canCreateDevices: _canCreateDevices,
   guidedIntent: _guidedIntent,
   clearGuidedIntent: _clearGuidedIntent,
 }) => {
@@ -170,7 +163,6 @@ const ManagedProjects: React.FC<
   canViewAssets,
   canViewCustomers,
   canCreateProjects,
-  canCreateDevices,
   guidedIntent,
   clearGuidedIntent,
 }) => {
@@ -229,8 +221,6 @@ const ManagedProjects: React.FC<
   }, [catalog]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
-  const [nextProject, setNextProject] = React.useState<ISupportProject>();
-  const navigate = useNavigate();
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
@@ -261,7 +251,6 @@ const ManagedProjects: React.FC<
     const saved = await vm.save(draft, id);
     if (saved) {
       addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
-      if (!id && canCreateDevices && saved.id) setNextProject(saved);
     }
     return saved;
   }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, setDynamicVendorOptions, catalog);
@@ -332,13 +321,6 @@ const ManagedProjects: React.FC<
     isCategoriesLoading,
     loadCategories,
   ]);
-
-  const continueToDevice = React.useCallback(() => {
-    if (!nextProject) return;
-    const target = buildCreateDeviceForProjectNavigation(nextProject.id);
-    setNextProject(undefined);
-    if (target) navigate(target.path, { state: target.state });
-  }, [navigate, nextProject]);
 
   useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
@@ -463,15 +445,6 @@ const ManagedProjects: React.FC<
             <InlineAlert type="error" message={categoriesError} />
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={() => { void loadCategories(); }} />
           </div>
-        )}
-        {nextProject && (
-          <MdmNextStepPrompt
-            step={2}
-            recordLabel={`Dự án ${nextProject.code} đã được tạo.`}
-            actionLabel="Tạo thiết bị"
-            onContinue={continueToDevice}
-            onDismiss={() => setNextProject(undefined)}
-          />
         )}
         <ProjectFilterBar
           isMobile={isMobile}
@@ -622,7 +595,6 @@ export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({
     canViewDevices,
     canViewCustomers,
     canCreateProjects,
-    canCreateDevices,
   } = useMdmDestinationAccessVM();
   React.useEffect(() => {
     if (!catalog && pendingIntent) clearPendingIntent();
@@ -642,7 +614,6 @@ export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({
     canViewAssets: canViewDevices,
     canViewCustomers,
     canCreateProjects,
-    canCreateDevices,
     guidedIntent: pendingIntent,
     clearGuidedIntent: clearPendingIntent,
   };
