@@ -24,6 +24,14 @@ const lookupId = (item: SharePointItem, ...fields: string[]): number => {
   }
   return 0;
 };
+const lookupIds = (value: unknown): number[] => {
+  const values = Array.isArray(value) ? value : [value];
+  return values.flatMap((entry) => {
+    if (entry && typeof entry === "object" && Array.isArray((entry as any).results)) return lookupIds((entry as any).results);
+    const parsed = id(entry && typeof entry === "object" ? (entry as any).Id : entry);
+    return parsed ? [parsed] : [];
+  });
+};
 
 export class CatalogSnapshotSyncService {
   private readonly repository: ListRepository;
@@ -38,25 +46,29 @@ export class CatalogSnapshotSyncService {
     if (!this.bridgeUrl) return;
     const [customerItems, projectItems, deviceItems, severityItems] = await Promise.all([
       this.repository.getAllItems<SharePointItem>(ENV_TSS_CUSTOMERS_LIST_TITLE || "TSS_Customers"),
-      this.repository.getAllItems<SharePointItem>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects"),
+      this.repository.getAllItems<SharePointItem>(ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects", { select: ["Id", "ProjectCode", "ProjectName", "Title", "CustomerIdId", "DeviceId/Id"], expand: ["DeviceId"] }),
       this.repository.getAllItems<SharePointItem>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices"),
       this.repository.getAllItems<SharePointItem>(ENV_TSS_SEVERITY_LIST_TITLE || "TSS_Severity"),
     ]);
 
     const customers = customerItems.filter((item) => item.IsActive !== false).map((item) => ({
-      id: id(item.Id), code: text(item.CustomerCode || item.Title || item.Id), name: text(item.CustomerName || item.Title || item.CustomerCode || item.Id),
+      id: id(item.Id), code: text(item.CustomerCode || item.Title || item.Id), name: text(item.CustomerName || item.Title || item.CustomerCode || item.Id), phone: text(item.CustomerPhone), email: text(item.CustomerEmail),
     }));
     const customerIds = new Set(customers.map((item) => item.id));
-    const projects = projectItems.filter((item) => !["inactive", "expired"].includes(text(item.Status).toLowerCase())).map((item) => ({
+    const projects = projectItems.map((item) => ({
       id: id(item.Id), customerId: lookupId(item, "CustomerIdId", "CustomerId"),
-      code: text(item.ProjectCode || item.Title || item.Id), name: text(item.ProjectName || item.Title || item.ProjectCode || item.Id),
+      code: text(item.ProjectCode || item.Title || item.Id), name: text(item.ProjectName || item.Title || item.ProjectCode || item.Id), deviceIds: Array.from(new Set([...lookupIds(item.DeviceIdId), ...lookupIds(item.DeviceId)])),
     })).filter((item) => customerIds.has(item.customerId));
     const projectIds = new Set(projects.map((item) => item.id));
+    const projectDeviceIds = new Set(projects.flatMap((item) => item.deviceIds));
     const devices = deviceItems.filter((item) => !["retired", "returned"].includes(text(item.Status).toLowerCase())).map((item) => ({
-      id: id(item.Id), projectId: lookupId(item, "ProjectIdId", "SupportProjectIdId", "ProjectId", "SupportProjectId"),
+      id: id(item.Id),
       code: text(item.DeviceCode || item.Title || item.Id), name: text(item.DeviceName || item.Title || item.DeviceCode || item.Id),
       serial: text(item.SerialNumberNormalized || item.SerialNumber),
-    })).filter((item) => projectIds.has(item.projectId));
+    })).map((item) => ({
+      ...item,
+      projectId: projects.find((project) => project.deviceIds.includes(item.id))?.id || 0,
+    })).filter((item) => projectIds.has(item.projectId) || projectDeviceIds.has(item.id));
     const severities = severityItems.map((item) => ({
       id: id(item.Id), code: text(item.SeverityCode || item.Title || item.Id), level: text(item.Level || item.SeverityName || item.Title),
     }));

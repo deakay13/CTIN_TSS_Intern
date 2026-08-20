@@ -222,7 +222,7 @@ const ManagedProjects: React.FC<
 
   React.useEffect(() => {
     let mounted = true;
-    if (typeof (catalog as any).getDeviceOptions === "function") (catalog as any).getDeviceOptions().then((o: any) => { if (mounted && o?.length) setDynamicDeviceOptions(o); }).catch(() => {});
+    loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     return () => { mounted = false; };
@@ -281,6 +281,16 @@ const ManagedProjects: React.FC<
   const openImportProjects = React.useCallback(async (): Promise<void> => {
     if (await ensureCategoriesLoaded()) formVM.setIsImportModalOpen(true);
   }, [ensureCategoriesLoaded, formVM.setIsImportModalOpen]);
+
+  React.useEffect(() => {
+    if (!formVM.isImportModalOpen || dynamicDeviceOptions.length > 0) return;
+    if (typeof (catalog as any).getDeviceOptions !== "function") return;
+    let mounted = true;
+    (catalog as any).getDeviceOptions()
+      .then((options: any[]) => { if (mounted && options?.length) setDynamicDeviceOptions(options); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [catalog, dynamicDeviceOptions.length, formVM.isImportModalOpen]);
 
   React.useEffect(() => {
     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
@@ -580,7 +590,11 @@ const ManagedProjects: React.FC<
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
-        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions} creationContext={formVM.creationContext}
+        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions}
+        loadDeviceOptions={typeof (catalog as any).searchDeviceOptions === "function"
+          ? (keyword: string, selectedIds: readonly string[], nextLink?: string) => (catalog as any).searchDeviceOptions(keyword, selectedIds, nextLink)
+          : undefined}
+        creationContext={formVM.creationContext}
       />
       <ExcelImportModal
         isOpen={formVM.isImportModalOpen}

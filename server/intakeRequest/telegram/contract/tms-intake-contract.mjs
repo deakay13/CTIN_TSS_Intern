@@ -158,9 +158,7 @@ export function mapTmsPayloadToSharePoint(payload, { sourceType = "Chat" } = {})
     sourceMessageId: payload.eventId,
     contentHash: payload.request.contentHash,
     fields: {
-      // The current TSS_IntakeRequests choice column has Chat, not Telegram.
-      // Keep the origin in Note and make the SharePoint choice configurable so
-      // it can be switched to Telegram after that choice is added to the list.
+      // Telegram is the configured SourceType for the TMS_BOT intake flow.
       SourceType: sourceType,
       SourceMessageId: payload.eventId,
       ContentHash: payload.request.contentHash,

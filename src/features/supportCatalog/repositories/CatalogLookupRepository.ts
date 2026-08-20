@@ -362,6 +362,55 @@ export default class CatalogLookupRepository extends ListRepository {
     return this.getAssetOptions();
   }
 
+  public async searchDeviceOptions(keyword: string, selectedIds: readonly string[] = [], nextLink?: string): Promise<{ options: { value: string; label: string; subtitle?: string; serial?: string }[]; nextLink?: string }> {
+    let items: any[];
+    let responseNextLink: string | undefined;
+    if (nextLink) {
+      const page = await this.getItemsByUrl<any>(nextLink);
+      items = page.items;
+      responseNextLink = page.nextLink;
+    } else {
+    const normalizedKeyword = keyword.trim().replace(/'/g, "''");
+    const validSelectedIds = selectedIds
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0);
+    const keywordFilter = normalizedKeyword
+      ? `(substringof('${normalizedKeyword}',DeviceCode) or substringof('${normalizedKeyword}',DeviceName) or substringof('${normalizedKeyword}',SerialNumberNormalized))`
+      : "";
+    const selectedFilter = validSelectedIds.length > 0
+      ? `(${validSelectedIds.map((id) => `Id eq ${id}`).join(" or ")})`
+      : "";
+    const filter = keywordFilter && selectedFilter
+      ? `(${keywordFilter} or ${selectedFilter})`
+      : keywordFilter || selectedFilter || undefined;
+
+      const page = await this.getItems<any>("TSS_Devices", {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"],
+        filter,
+        top: 50,
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+      });
+      items = page.items;
+      responseNextLink = page.nextLink;
+    }
+
+    const options = items
+      .map((item) => {
+        const code = item.DeviceCode || item.Title;
+        const name = item.DeviceName || item.Title;
+        const serial = item.SerialNumberNormalized || "";
+        if (!code && !name) return null;
+        return {
+          value: String(item.Id),
+          label: code && name && code !== name ? `${code} - ${name}` : code || name,
+          subtitle: serial ? `SN: ${serial}` : undefined,
+          serial,
+        };
+      })
+      .filter(Boolean) as { value: string; label: string; subtitle?: string; serial?: string }[];
+    return { options, nextLink: responseNextLink };
+  }
+
   public async getPoOptions(): Promise<{ value: string; label: string }[]> {
     try {
       const items = await this.getAllItems<any>("TSS_ProjectPos");

@@ -22,7 +22,7 @@ function normalizeSnapshot(input, syncedAt = new Date().toISOString()) {
   }
 
   const customers = input.customers.map((item) => ({
-    id: Number(item.id), code: normalizedText(item.code), name: normalizedText(item.name),
+    id: Number(item.id), code: normalizedText(item.code), name: normalizedText(item.name), phone: normalizedText(item.phone), email: normalizedText(item.email),
   }));
   const projects = input.projects.map((item) => ({
     id: Number(item.id), customerId: Number(item.customerId), code: normalizedText(item.code), name: normalizedText(item.name),

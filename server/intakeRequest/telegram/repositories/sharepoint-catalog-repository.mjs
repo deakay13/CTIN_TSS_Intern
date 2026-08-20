@@ -17,9 +17,9 @@ export class SharePointCatalogRepository {
 
   async listCustomers() {
     const title = titlePath(this.config.customersListTitle);
-    const body = await this.client.api(`/web/lists/getbytitle('${title}')/items?$select=Id,CustomerCode,CustomerName,Title,IsActive&$orderby=CustomerCode&$top=5000`);
+    const body = await this.client.api(`/web/lists/getbytitle('${title}')/items?$select=Id,CustomerCode,CustomerName,CustomerPhone,CustomerEmail,Title,IsActive&$orderby=CustomerCode&$top=5000`);
     return (body.value || []).filter((item) => item.IsActive !== false).map((item) => ({
-      id: Number(item.Id), code: String(item.CustomerCode || item.Title || item.Id), name: String(item.CustomerName || item.Title || item.CustomerCode || item.Id),
+      id: Number(item.Id), code: String(item.CustomerCode || item.Title || item.Id), name: String(item.CustomerName || item.Title || item.CustomerCode || item.Id), phone: String(item.CustomerPhone || ""), email: String(item.CustomerEmail || ""),
     }));
   }
 
@@ -45,8 +45,8 @@ export class SharePointCatalogRepository {
     const { query, page, pageSize } = pageOptions(options);
     const title = titlePath(this.config.customersListTitle);
     const search = query ? `&$filter=${encodeURIComponent(`IsActive ne 0 and (substringof('${queryText(query)}',CustomerCode) or substringof('${queryText(query)}',CustomerName) or substringof('${queryText(query)}',Title))`)}` : "&$filter=IsActive ne 0";
-    const body = await this.client.api(`/web/lists/getbytitle('${title}')/items?$select=Id,CustomerCode,CustomerName,Title,IsActive&$orderby=CustomerCode&$top=${pageSize + 1}&$skip=${(page - 1) * pageSize}${search}`);
-    const items = (body.value || []).filter((item) => item.IsActive !== false).map((item) => ({ id: Number(item.Id), code: String(item.CustomerCode || item.Title || item.Id), name: String(item.CustomerName || item.Title || item.CustomerCode || item.Id) }));
+    const body = await this.client.api(`/web/lists/getbytitle('${title}')/items?$select=Id,CustomerCode,CustomerName,CustomerPhone,CustomerEmail,Title,IsActive&$orderby=CustomerCode&$top=${pageSize + 1}&$skip=${(page - 1) * pageSize}${search}`);
+    const items = (body.value || []).filter((item) => item.IsActive !== false).map((item) => ({ id: Number(item.Id), code: String(item.CustomerCode || item.Title || item.Id), name: String(item.CustomerName || item.Title || item.CustomerCode || item.Id), phone: String(item.CustomerPhone || ""), email: String(item.CustomerEmail || "") }));
     return pageResult(items, page, pageSize);
   }
 

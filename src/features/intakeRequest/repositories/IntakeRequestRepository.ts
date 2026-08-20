@@ -50,6 +50,19 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     }));
   }
 
+  public async removeBridgeIntake(intake: IIntakeRequest): Promise<void> {
+    if (intake.recordOrigin !== "bridge") return;
+    const bridgeId = Number(intake.bridgeIntakeId || Math.abs(intake.id));
+    if (!Number.isSafeInteger(bridgeId) || bridgeId <= 0) return;
+    const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
+    if (!bridgeUrl) return;
+    const response = await fetch(`${bridgeUrl}/api/intake/requests/${bridgeId}`, { method: "DELETE" });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(String(body?.error?.message || `Bridge cleanup tráº£ vá» HTTP ${response.status}`));
+    }
+  }
+
   private async getSharePointIntakeRequests(): Promise<readonly IIntakeRequest[]> {
     if (!this.context || !this.context.spHttpClient) {
       return [];
@@ -133,7 +146,20 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     const dataSource = String(ENV_TSS_INTAKE_DATA_SOURCE || ENV_TSS_DATA_SOURCE).trim().toLowerCase();
 
     if (dataSource === "bridge") {
-      return IntakeFilterHelper.filterList(await this.getBridgeIntakeRequests(), filter);
+      try {
+        return IntakeFilterHelper.filterList(await this.getBridgeIntakeRequests(), filter);
+      } catch (bridgeError) {
+        // The local Telegram bridge is optional. Keep the notification panel
+        // usable by falling back to SharePoint instead of turning an empty or
+        // unavailable bridge into a page-level error.
+        console.warn("[IntakeRepository] Telegram bridge unavailable; falling back to SharePoint.", bridgeError);
+        try {
+          return IntakeFilterHelper.filterList(await this.getSharePointIntakeRequests(), filter);
+        } catch (sharePointError) {
+          console.warn("[IntakeRepository] SharePoint Intake source unavailable; showing an empty list.", sharePointError);
+          return [];
+        }
+      }
     }
 
     if (dataSource === "hybrid" || dataSource === "bridge+sharepoint") {
@@ -149,6 +175,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       }
       if (sharePointResult.status === "rejected") {
         console.warn("[IntakeRepository] SharePoint source unavailable; showing Telegram JSON data only.", sharePointResult.reason);
+      }
+      if (bridgeResult.status === "rejected" && sharePointResult.status === "rejected") {
+        console.warn("[IntakeRepository] Telegram JSON and SharePoint sources unavailable; showing an empty Intake list.");
+        return [];
       }
       if (bridgeResult.status === "rejected" && sharePointResult.status === "rejected") {
         throw new Error("Không thể đọc dữ liệu Intake từ Telegram JSON hoặc SharePoint.");
