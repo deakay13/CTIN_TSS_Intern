@@ -184,7 +184,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       spHttpClient: {},
     };
 
-    function arrangeGateway(project: { ServiceStartDate: string; ServiceEndDate: string; DeviceId?: { Id: number } }): SharePointTicketMasterDataGateway {
+    function arrangeGateway(project: { ServiceStartDate: string; ServiceEndDate: string; DeviceId?: { Id: number } | readonly { Id: number }[] }): SharePointTicketMasterDataGateway {
       const gateway = new SharePointTicketMasterDataGateway(context);
       jest.spyOn(gateway, "getItemById")
         .mockResolvedValueOnce({ Id: 66, CustomerCode: "VIETTEL-SG", CustomerName: "VIETTEL-SG", IsActive: true })
@@ -264,6 +264,29 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         ...input,
         deviceId: 100,
       })).rejects.toThrow("Device #100 does not belong to Project #61.");
+    });
+
+    it("accepts a device that belongs to Project.DeviceId LookupMulti", async () => {
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: "2099-12-31",
+        DeviceId: [{ Id: 99 }, { Id: 100 }],
+      });
+      (gateway.getItemById as jest.Mock).mockResolvedValueOnce({
+        Id: 100,
+        DeviceCode: "DEV-100",
+        DeviceName: "Second Device",
+        SerialNumberNormalized: "SN-100",
+        Status: "Đang hoạt động",
+      });
+
+      await expect(gateway.validateAndSnapshot({
+        ...input,
+        deviceId: 100,
+      })).resolves.toMatchObject({
+        deviceId: 100,
+        deviceCode: "DEV-100",
+      });
     });
   });
 });

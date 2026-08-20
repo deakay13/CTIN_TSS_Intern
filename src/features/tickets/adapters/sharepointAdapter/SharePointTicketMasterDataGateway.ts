@@ -10,6 +10,8 @@ import {
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
+import { getProjectDeviceIds } from "./projectDeviceLookup";
+
 import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contracts/ITicketDependencyGateways";
 
 interface ILookup { Id?: number; }
@@ -20,7 +22,7 @@ interface IProjectRow {
   CustomerIdId?: unknown;
   ProjectCode?: unknown;
   ProjectName?: unknown;
-  DeviceId?: ILookup;
+  DeviceId?: ILookup | readonly ILookup[] | { results?: readonly ILookup[] };
   DeviceIdId?: unknown;
   ServiceStartDate?: unknown;
   ServiceEndDate?: unknown;
@@ -86,8 +88,8 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       if (!device || device.Status !== "Đang hoạt động") {
         throw new Error(`Device #${input.deviceId} is not active.`);
       }
-      const projectDeviceId = this.lookupId(project.DeviceId, project.DeviceIdId);
-      if (projectDeviceId !== input.deviceId) {
+      const projectDeviceIds = getProjectDeviceIds(project.DeviceId, project.DeviceIdId);
+      if (projectDeviceIds.indexOf(input.deviceId) < 0) {
         throw new Error(`Device #${input.deviceId} does not belong to Project #${input.projectId}.`);
       }
     }

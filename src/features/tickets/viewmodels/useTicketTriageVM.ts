@@ -8,8 +8,6 @@ import type { SlaCheckStatus } from "../components/TicketActionPanel/TicketSlaCh
 export interface ITriageFormValues {
   severityId?: number;
   severity?: TicketSeverity;
-  routingScopeType: string;
-  routingScopeValue: string;
   ticketType: string;
   priority: string;
   categoryCode: string;
@@ -44,8 +42,6 @@ export const useTicketTriageVM = ({
   const [values, setValues] = React.useState<ITriageFormValues>(() => ({
     severityId: ticket.severityId,
     severity: ticket.severity,
-    routingScopeType: "",
-    routingScopeValue: "",
     ticketType: ticket.ticketType || "",
     priority: ticket.priority || "",
     categoryCode: String(ticket.categoryId || ""),
@@ -115,7 +111,6 @@ export const useTicketTriageVM = ({
   const validate = (): boolean => {
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
     if (!values.severityId) nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng.";
-    if (values.routingScopeType && !values.routingScopeValue) nextErrors.routingScopeValue = "Vui lòng chọn phạm vi phân bổ.";
     if (!values.ticketType) nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
     if (slaCheckStatus === "loading") {
       nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình chính sách dịch vụ. Vui lòng chờ.";

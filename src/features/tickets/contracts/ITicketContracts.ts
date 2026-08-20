@@ -311,8 +311,6 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
   readonly ticketType: string;
   readonly priority?: TicketPriority;
   readonly categoryId?: number;
-  readonly routingScopeType?: import("./ITicketDependencyGateways").TicketRoutingScopeType;
-  readonly routingScopeValue?: string;
 }
 
 export interface ITicketCommandService {

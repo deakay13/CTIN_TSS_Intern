@@ -53,6 +53,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         Id: 52,
         CustomerCode: "CTIN-HN",
         CustomerName: "CTIN Hà Nội",
+        Region: "Bắc",
         IsActive: true,
       }]);
 
@@ -60,12 +61,13 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         id: 52,
         code: "CTIN-HN",
         name: "CTIN Hà Nội",
+        region: "Bắc",
         isActive: true,
       }]);
       expect(getAllItems).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+          select: ["Id", "CustomerCode", "CustomerName", "Region", "IsActive"],
         }),
       );
     });
@@ -116,13 +118,12 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
-    it("loads devices attached to a project via Project.DeviceIdId", async () => {
+    it("loads every active device attached to a project through LookupMulti DeviceId", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       jest.spyOn(catalog, "getItemById")
         .mockResolvedValueOnce({
           Id: 101,
-          DeviceId: { Id: 901 },
-          DeviceIdId: 901,
+          DeviceId: [{ Id: 901 }, { Id: 902 }, { Id: 903 }],
         })
         .mockResolvedValueOnce({
           Id: 901,
@@ -130,6 +131,20 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           DeviceName: "Core Router",
           SerialNumberNormalized: "SN-RTR-12345",
           Status: "Đang hoạt động",
+        })
+        .mockResolvedValueOnce({
+          Id: 902,
+          DeviceCode: "DEV-SW-02",
+          DeviceName: "Access Switch",
+          SerialNumberNormalized: "SN-SW-67890",
+          Status: "Đang hoạt động",
+        })
+        .mockResolvedValueOnce({
+          Id: 903,
+          DeviceCode: "DEV-OLD-03",
+          DeviceName: "Retired Device",
+          SerialNumberNormalized: "SN-OLD-00001",
+          Status: "Ngừng hoạt động",
         });
 
       const devices = await catalog.getDevices(101);
@@ -139,6 +154,13 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           projectId: 101,
           code: "DEV-RTR-01",
           serialNumber: "SN-RTR-12345",
+          isActive: true,
+        },
+        {
+          id: 902,
+          projectId: 101,
+          code: "DEV-SW-02",
+          serialNumber: "SN-SW-67890",
           isActive: true,
         },
       ]);

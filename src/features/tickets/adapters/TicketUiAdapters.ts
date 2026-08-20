@@ -342,7 +342,7 @@ export class TicketCatalogAdapter {
     const customers = await this.runtime.catalogGateway.getCustomers();
     const options = customers
       .filter((c) => c.isActive !== false)
-      .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code }));
+      .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code, region: c.region }));
     options.forEach((option) => this.customerKeys.set(option.id, option.code));
     return this.filterCreateOptions(options, (option) => ({
       id: option.id,

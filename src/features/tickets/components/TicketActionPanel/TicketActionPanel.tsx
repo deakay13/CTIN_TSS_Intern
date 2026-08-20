@@ -35,6 +35,7 @@ import styles from "../../styles/TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
 import { formatSlaConfigurationIssue, getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
+import { buildTicketRoutingContext } from "../../services/policies/TicketRoutingContextPolicy";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -239,6 +240,16 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   }, [closeAfterSuccess, onClose, successMessage]);
 
   if (!ticket) return null;
+
+  const routingCustomer = (catalog.customers || []).find((customer) => customer.id === ticket.customerId);
+  const isRoutingContextReady = !ticket.customerId || Boolean(routingCustomer);
+  const assignmentRoutingContext = buildTicketRoutingContext({
+    customerKey: ticket.customerSnapshot?.code,
+    projectKey: ticket.projectSnapshot?.code,
+    region: routingCustomer?.region,
+    slaKey: ticket.slaSnapshot?.policyCode,
+    severity: ticket.severityCode || ticket.severity,
+  });
 
   const availability = getTicketActionAvailability({
     ticket, capabilities: effectiveCapabilities,
@@ -455,6 +466,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
             ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
             : undefined}
           routingAdapter={routingAdapter}
+          routingRegion={routingCustomer?.region}
+          isRoutingContextReady={isRoutingContextReady}
           ticket={ticket}
           ticketTypes={effectiveTicketTypes}
         />
@@ -466,6 +479,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           availableTeams={effectiveAvailableTeams}
           catalogAdapter={catalogAdapter}
           routingAdapter={routingAdapter}
+          routingContext={assignmentRoutingContext}
+          isRoutingContextReady={isRoutingContextReady}
           onBackToTriage={() => {
             setCurrentWizardStep(1);
             setActiveAction("triage");

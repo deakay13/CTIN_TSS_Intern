@@ -6,11 +6,12 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
-import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
 import type { ITicket } from "../../models/ITicket";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { TicketMemberWorkloadCard, type ITeamMemberWorkload } from "./TicketMemberWorkloadCard";
 import { useTicketAssignmentVM, type IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
+import { useTicketScopeRecommendationVM } from "../../viewmodels/useTicketScopeRecommendationVM";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
 const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
@@ -21,6 +22,8 @@ export interface ITicketAssignmentStepProps {
   teamMembers?: readonly ITeamMemberWorkload[];
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
+  routingContext: ITicketRoutingContext;
+  isRoutingContextReady?: boolean;
   onBackToTriage(): void;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
 }
@@ -31,52 +34,24 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
   teamMembers: fallbackMembers = EMPTY_TEAM_MEMBERS,
   catalogAdapter,
   routingAdapter,
+  routingContext,
+  isRoutingContextReady,
   onBackToTriage,
   onSubmitAssignment,
 }) => {
   const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
-  const [recommendation, setRecommendation] = React.useState<ITicketRoutingRecommendation>();
-  const [isRouting, setIsRouting] = React.useState(false);
-  const [routingError, setRoutingError] = React.useState<string>();
-  const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
-  const routingRequestRef = React.useRef(0);
   const [loadedMembers, setLoadedMembers] = React.useState<readonly ITeamMemberWorkload[]>(fallbackMembers);
   const [isLoadingMembers, setIsLoadingMembers] = React.useState(false);
   const [memberError, setMemberError] = React.useState<string>();
   const memberRequestRef = React.useRef(0);
 
-  React.useEffect(() => {
-    const requestId = routingRequestRef.current + 1;
-    routingRequestRef.current = requestId;
-    setRecommendation(undefined);
-    setRoutingError(undefined);
-    if (!routingAdapter) {
-      setIsRouting(false);
-      return;
-    }
-    setIsRouting(true);
-    void routingAdapter.suggestTeam({
-      customerKey: ticket.customerSnapshot?.code,
-      projectKey: ticket.projectSnapshot?.code,
-      region: ticket.region,
-      slaKey: ticket.slaSnapshot?.policyCode,
-      severity: ticket.severityCode || ticket.severity,
-    }).then((result) => {
-      if (routingRequestRef.current === requestId) setRecommendation(result);
-    }).catch((error: unknown) => {
-      if (routingRequestRef.current === requestId) {
-        setRoutingError(toTicketUserMessage(error, "Không thể lấy gợi ý nhóm hỗ trợ từ ADM."));
-      }
-    }).finally(() => {
-      if (routingRequestRef.current === requestId) setIsRouting(false);
-    });
-  }, [routingAdapter, routingReloadToken, ticket]);
+  const routing = useTicketScopeRecommendationVM({ catalogAdapter, routingAdapter, routingContext, isRoutingContextReady });
 
   const vm = useTicketAssignmentVM({
     ticket,
     availableTeams,
     teamMembers: loadedMembers,
-    proposedTeamId: recommendation?.suggestedTeam?.teamId,
+    proposedTeamId: routing.recommendation?.suggestedTeam?.teamId,
     onSubmitAssignment,
   });
 
@@ -114,7 +89,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
     label: `${member.userName} — ${member.activeTicketCount} Ticket đang xử lý${member.slaRiskCount ? ` (${member.slaRiskCount} rủi ro SLA)` : ""}`,
   }));
 
-  const suggested = recommendation?.suggestedTeam;
+  const suggested = routing.recommendation?.suggestedTeam;
 
   return (
     <div className={styles.stepContentBox}>
@@ -124,7 +99,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
         <div className={styles.admRecommendationBox} aria-live="polite">
           <div className={styles.recommendHeader}>
             <span>Gợi ý định tuyến ADM:</span>
-            <strong>{isRouting ? "Đang tính..." : suggested ? `${suggested.teamName} (${suggested.teamCode})` : "Cần phân bổ thủ công"}</strong>
+            <strong>{routing.isLoading ? "Đang tính..." : suggested ? `${suggested.teamName} (${suggested.teamCode})` : "Cần phân bổ thủ công"}</strong>
           </div>
           {suggested && (
             <>
@@ -138,11 +113,11 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
               )}
             </>
           )}
-          {recommendation?.conflictReason && <InlineAlert type="warning" message={recommendation.conflictReason} />}
-          {routingError && (
+          {routing.recommendation?.conflictReason && <InlineAlert type="warning" message={routing.recommendation.conflictReason} />}
+          {routing.error && (
             <div>
-              <InlineAlert type="warning" message={`${routingError} Bạn vẫn có thể chọn nhóm thủ công.`} />
-              <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={() => setRoutingReloadToken((value) => value + 1)} variant="ghost" />
+              <InlineAlert type="warning" message={`${routing.error} Bạn vẫn có thể chọn nhóm thủ công.`} />
+              <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={routing.retry} variant="ghost" />
             </div>
           )}
         </div>

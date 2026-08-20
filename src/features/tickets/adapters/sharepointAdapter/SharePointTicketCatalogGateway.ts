@@ -14,6 +14,8 @@ import {
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
+import { getProjectDeviceIds } from "./projectDeviceLookup";
+
 import type {
   ITicketCatalogGateway,
   ITicketPriorityOption,
@@ -23,14 +25,14 @@ import type {
 
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
-interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; IsActive?: unknown; }
+interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; Region?: unknown; IsActive?: unknown; }
 interface IProjectRow {
   Id?: unknown;
   CustomerId?: ILookup;
   CustomerIdId?: unknown;
   ProjectCode?: unknown;
   ProjectName?: unknown;
-  DeviceId?: ILookup;
+  DeviceId?: ILookup | readonly ILookup[] | { results?: readonly ILookup[] };
   DeviceIdId?: unknown;
   ServiceStartDate?: unknown;
   ServiceEndDate?: unknown;
@@ -56,16 +58,17 @@ export class SharePointTicketCatalogGateway
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async getCustomers(): Promise<readonly { id: number; code: string; name: string; isActive: boolean }[]> {
+  public async getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_CUSTOMERS_LIST_TITLE, "TSS_CUSTOMERS_LIST_TITLE");
     const items = await this.getAllItems<ICustomerRow>(listTitle, {
-      select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+      select: ["Id", "CustomerCode", "CustomerName", "Region", "IsActive"],
       top: 200,
     });
     return items.map((item) => ({
       id: this.requiredId(item.Id, "Customer"),
       code: this.requiredText(item.CustomerCode, "CustomerCode"),
       name: this.requiredText(item.CustomerName, "CustomerName"),
+      region: this.optionalText(item.Region),
       isActive: item.IsActive === true,
     }));
   }
@@ -98,22 +101,28 @@ export class SharePointTicketCatalogGateway
       select: ["Id", "DeviceId/Id"],
       expand: ["DeviceId"],
     });
-    const deviceId = project && this.lookupId(project.DeviceId, project.DeviceIdId);
-    if (!deviceId) return [];
+    const deviceIds = project
+      ? getProjectDeviceIds(project.DeviceId, project.DeviceIdId)
+      : [];
+    if (deviceIds.length === 0) return [];
 
     const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
-    const device = await this.getItemById<IDeviceRow>(deviceList, deviceId, {
-      select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-    });
-    if (!device || device.Status !== "Đang hoạt động") return [];
+    const devices = await Promise.all(deviceIds.map((deviceId) =>
+      this.getItemById<IDeviceRow>(deviceList, deviceId, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+      }),
+    ));
 
-    return [{
-      id: this.requiredId(device.Id, "Device"),
-      projectId,
-      code: this.requiredText(device.DeviceCode, "DeviceCode"),
-      serialNumber: this.optionalText(device.SerialNumberNormalized) || "",
-      isActive: true,
-    }];
+    return devices.flatMap((device) => {
+      if (!device || device.Status !== "Đang hoạt động") return [];
+      return [{
+        id: this.requiredId(device.Id, "Device"),
+        projectId,
+        code: this.requiredText(device.DeviceCode, "DeviceCode"),
+        serialNumber: this.optionalText(device.SerialNumberNormalized) || "",
+        isActive: true,
+      }];
+    });
   }
 
   public async resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined> {

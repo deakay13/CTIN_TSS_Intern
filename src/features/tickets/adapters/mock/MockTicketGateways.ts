@@ -18,7 +18,7 @@ import type {
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 
 export class MockTicketCatalogGateway implements ITicketCatalogGateway {
-  public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", isActive: true }]; }
+  public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", region: "Bắc", isActive: true }]; }
   public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true }]; }
   public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
   public async resolveDeviceBySerial(serialNumber: string) { return serialNumber === "SN-3" ? { id: 3, projectId: 2, serialNumber } : undefined; }

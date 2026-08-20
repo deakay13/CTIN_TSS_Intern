@@ -10,8 +10,6 @@ import styles from "../../styles/TicketActionPanel.module.scss";
 export interface ITicketTechnicalClassificationValues {
   severityId?: number;
   severity?: TicketSeverity;
-  routingScopeType?: string;
-  routingScopeValue?: string;
   ticketType?: string;
   priority?: string;
   categoryCode?: string;
@@ -22,8 +20,6 @@ export interface ITicketTechnicalClassificationFormProps {
   originalSeverityId?: number;
   originalSeverityLabel?: string;
   severities: readonly { id: number; code: string; label?: string }[];
-  scopeTypes: readonly { value: string; label: string }[];
-  scopeValues: readonly { value: string; label: string }[];
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   disabled?: boolean;
@@ -39,8 +35,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   originalSeverityId,
   originalSeverityLabel,
   severities,
-  scopeTypes,
-  scopeValues,
   ticketTypes,
   priorityOptions = [],
   disabled = false,
@@ -124,27 +118,6 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
             <span>Giá trị mới: <strong>{selectedSeverity?.label || selectedSeverity?.code || `Mức ${values.severityId}`}</strong></span>
           </div>
         )}
-
-        <DropdownField
-          disabled={disabled}
-          error={errors.routingScopeType}
-          label="Loại phạm vi"
-          onChange={(val) => onChange("routingScopeType", val || "")}
-          options={[...scopeTypes]}
-          placeholder="Chọn loại phạm vi..."
-          value={values.routingScopeType || ""}
-        />
-
-        <DropdownField
-          disabled={disabled || !values.routingScopeType}
-          error={errors.routingScopeValue}
-          label="Phạm vi phân bổ"
-          onChange={(val) => onChange("routingScopeValue", val || "")}
-          options={[...scopeValues]}
-          placeholder="Chọn phạm vi..."
-          searchable
-          value={values.routingScopeValue || ""}
-        />
 
         <DropdownField
           disabled={disabled}

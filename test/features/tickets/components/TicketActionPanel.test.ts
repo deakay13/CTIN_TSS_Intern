@@ -12,6 +12,7 @@ jest.mock("@core/ui/InlineAlert", () => {
 jest.mock("@core/ui/buttons", () => ({ ActionButton: (): null => null }));
 jest.mock("@features/tickets/viewmodels/useTicketFormCatalog", () => ({
   useTicketFormCatalog: () => ({
+    customers: [],
     severities: [{ id: 3, code: "SV-03", label: "Medium" }],
     priorities: [{ value: "P2", label: "P2" }],
     ticketTypes: [{ value: "Incident", label: "Incident" }],

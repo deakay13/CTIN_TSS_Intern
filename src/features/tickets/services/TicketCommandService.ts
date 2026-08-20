@@ -274,20 +274,6 @@ export class TicketCommandService implements ITicketCommandService {
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
-    const routingScopeType = command.routingScopeType;
-    const routingScopeValue = (command.routingScopeValue || "").trim();
-    if (routingScopeType && !routingScopeValue) return this.failure("ValidationFailed", "Routing scope value is required when a routing scope is selected.");
-    if (routingScopeType) {
-      if (!this.routing) return this.failure("DependencyUnavailable", "Ticket routing is not configured.");
-      try {
-        const scopes = await this.routing.listActiveRoutingScopes();
-        if (!scopes.some((scope) => scope.type === routingScopeType && scope.value.trim().toUpperCase() === routingScopeValue.toUpperCase())) {
-          return this.failure("ValidationFailed", `Routing scope '${routingScopeType}: ${routingScopeValue}' is not active in TeamScopes.`);
-        }
-      } catch (error) {
-        return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Routing scope catalog could not be loaded.");
-      }
-    }
     try {
       await this.masterData.validateAndSnapshot({
         customerId: current.customerId,
@@ -309,7 +295,7 @@ export class TicketCommandService implements ITicketCommandService {
       version: nextTicketVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}${routingScopeType ? `, Scope ${routingScopeType}: ${routingScopeValue}` : ""}, Type ${command.ticketType}`);
+    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Type ${command.ticketType}`);
     await this.notify(updated.id, "Triaged", command.actor.userId);
 
     return { ok: true, value: updated };

@@ -12,6 +12,7 @@ import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
 import { TicketTriageSuccessView } from "./TicketTriageSuccessView";
 import { useTicketTriageVM, type ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import { useTicketScopeRecommendationVM } from "../../viewmodels/useTicketScopeRecommendationVM";
+import { buildTicketRoutingContext } from "../../services/policies/TicketRoutingContextPolicy";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
 export interface ITicketTriageStepProps {
@@ -19,6 +20,8 @@ export interface ITicketTriageStepProps {
   severities: readonly { id: number; code: string; label?: string }[];
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
+  routingRegion?: string;
+  isRoutingContextReady?: boolean;
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
@@ -42,6 +45,8 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   severities,
   catalogAdapter,
   routingAdapter,
+  routingRegion,
+  isRoutingContextReady,
   ticketTypes,
   priorityOptions,
   resolveSlaConfiguration,
@@ -63,12 +68,17 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   const routing = useTicketScopeRecommendationVM({
     catalogAdapter,
     routingAdapter,
+    routingContext: buildTicketRoutingContext({
+      customerKey: ticket.customerSnapshot?.code,
+      projectKey: ticket.projectSnapshot?.code,
+      region: routingRegion,
+      slaKey: vm.slaResolution?.policyCode || ticket.slaSnapshot?.policyCode,
+      severity: severities.find((severity) => severity.id === vm.values.severityId)?.code
+        || ticket.severityCode
+        || ticket.severity,
+    }),
+    isRoutingContextReady,
   });
-
-  React.useEffect(() => {
-    vm.updateField("routingScopeType", routing.scopeType);
-    vm.updateField("routingScopeValue", routing.scopeValue);
-  }, [routing.scopeType, routing.scopeValue]);
 
   if (vm.isSuccess) {
     return (
@@ -97,29 +107,15 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       <TicketTechnicalClassificationForm
         disabled={vm.isSubmitting}
         errors={vm.errors}
-        onChange={(field, val) => {
-          if (field === "routingScopeType") {
-            routing.setScopeType(String(val || ""));
-            return;
-          }
-          if (field === "routingScopeValue") {
-            routing.setScopeValue(String(val || ""));
-            return;
-          }
-          vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues]);
-        }}
+        onChange={(field, val) => vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues])}
         originalSeverityId={ticket.severityId}
         originalSeverityLabel={ticket.severity}
         priorityOptions={priorityOptions}
         severities={severities}
-        scopeTypes={routing.scopeTypes}
-        scopeValues={routing.scopeValues}
         ticketTypes={ticketTypes}
         values={{
           severityId: vm.values.severityId,
           severity: vm.values.severity,
-          routingScopeType: routing.scopeType,
-          routingScopeValue: routing.scopeValue,
           ticketType: vm.values.ticketType,
           priority: vm.values.priority,
           categoryCode: vm.values.categoryCode,
@@ -162,7 +158,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
               <strong>{routing.recommendation.suggestedTeam.teamName} ({routing.recommendation.suggestedTeam.teamCode})</strong>
             </div>
             <div className={styles.recommendMeta}>
-              Ưu tiên phạm vi {routing.selectedScope?.priority ?? routing.recommendation.suggestedTeam.highestPriority}
+              Ưu tiên {routing.recommendation.suggestedTeam.highestPriority}
             </div>
             {routing.suggestedMember ? (
               <div className={styles.recommendedMember}>

@@ -100,7 +100,7 @@ export const useTicketFormCatalog = ({
       setError(toTicketUserMessage(reason, "Không thể tải danh mục dữ liệu phiếu yêu cầu."));
     };
 
-    if (mode === "create" && customers.length === 0) {
+    if ((mode === "create" || mode === "triage" || mode === "assignment") && customers.length === 0) {
       void catalogAdapter.loadCustomers().then((loaded) => {
         if (isMounted && loaded.length > 0) setCustomers(loaded);
       }).catch(reportError);
