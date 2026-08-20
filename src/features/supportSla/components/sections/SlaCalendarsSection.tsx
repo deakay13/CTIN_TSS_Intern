@@ -16,6 +16,7 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { BusinessCalendarFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -233,12 +234,39 @@ export const SlaCalendarsSection: React.FC<{
         </div>
       </div>
 
-      <DataTable
-        columns={visibleColumns}
-        emptyDescription="Tạo lịch chính sách trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
-        emptyTitle="Chưa có lịch chính sách"
-        items={[...filteredCalendars]}
-      />
+      {!isCompactViewport && <div className={styles.slaDesktopTable}>
+        <DataTable
+          columns={visibleColumns}
+          emptyDescription="Tạo lịch chính sách trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
+          emptyTitle="Chưa có lịch chính sách"
+          items={[...filteredCalendars]}
+        />
+      </div>}
+      {isCompactViewport && <SlaMobileCardList
+        cards={filteredCalendars.map((calendar) => ({
+          key: String(calendar.id),
+          title: calendar.code || "Chưa cấu hình",
+          subtitle: calendar.name || "Chưa cấu hình",
+          status: (
+            <span className={styles.statusBadge} data-status={calendarStatus(calendar)}>
+              {slaCatalogStatusLabel(calendarStatus(calendar))}
+            </span>
+          ),
+          actions: vm.canManageCalendar ? (
+            <SlaOverflowActions
+              ariaLabel={`Thao tác với ${calendar.code}`}
+              actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(calendar); setFormOpen(true); } }]}
+            />
+          ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+          fields: [
+            { label: "Múi giờ", value: calendar.timeZone },
+            { label: "Khung giờ hoạt động", value: renderLines(workingPeriodLines(calendar), "Chưa cấu hình") },
+            { label: "Ngày nghỉ", value: renderLines(exceptionDayLines(calendar.holidays), "Không có") },
+            { label: "Ngày làm bù", value: renderLines(exceptionDayLines(calendar.specialWorkdays || []), "Không có") },
+          ],
+          item: calendar,
+        }))}
+      />}
 
       <BusinessCalendarFlow
         onCancel={() => setFormOpen(false)}

@@ -24,6 +24,7 @@ import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -333,12 +334,46 @@ export const SlaDefinitionsSection: React.FC<{
       </div>
 
       <div className={styles.catalogTableArea}>
-        <DataTable
-          columns={visibleColumns}
-          emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
-          emptyTitle="Chưa có chính sách SLA"
-          items={policyPagination.paginatedItems}
-        />
+        {!isCompactViewport && <div className={styles.slaDesktopTable}>
+          <DataTable
+            columns={visibleColumns}
+            emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
+            emptyTitle="Chưa có chính sách SLA"
+            items={policyPagination.paginatedItems}
+          />
+        </div>}
+        {isCompactViewport && <SlaMobileCardList
+          cards={policyPagination.paginatedItems.map((policy) => ({
+            key: String(policy.id),
+            title: policy.code,
+            subtitle: formatSlaInstant(policy.effectiveFrom),
+            status: (
+              <span className={styles.statusBadge} data-status={policy.status}>
+                {slaCatalogStatusLabel(policy.status)}
+              </span>
+            ),
+            actions: (
+              <SlaOverflowActions
+                ariaLabel={`Thao tác với ${policy.code}`}
+                actions={[
+                  { key: "history", text: "Xem lịch sử phiên bản", iconName: "History", onClick: () => { void vm.openPolicyHistory(policy); } },
+                  ...(vm.canManageCatalog && policy.status !== "Archived" ? [{ key: "update", text: "Cập nhật", iconName: "Edit", onClick: () => { setSeed(policy); setFormOpen(true); } }] : []),
+                ]}
+              />
+            ),
+            fields: [
+              { label: "Lịch chính sách", value: vm.calendars.find((item) => item.id === policy.businessCalendarId)?.name || "-" },
+              { label: "Mức độ sự cố", value: policy.severity || "-" },
+              { label: "Phản hồi", value: formatMinutes(policy.responseMinutes) },
+              { label: "Xử lý trực tiếp", value: formatHours(policy.onsiteMinutes) },
+              { label: "Khắc phục tạm thời", value: formatHours(policy.workaroundMinutes) },
+              { label: "Xử lý hoàn tất", value: formatDays(policy.resolutionMinutes) },
+              { label: "Ngày kết thúc", value: formatSlaInstant(policy.effectiveTo) },
+              { label: "Mô tả", value: plainDescription(policy.description) },
+            ],
+            item: policy,
+          }))}
+        />}
         <PaginationControls
           className={styles.catalogPagination}
           currentPage={policyPagination.currentPage}

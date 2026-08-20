@@ -21,6 +21,7 @@ import {
 } from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
@@ -480,20 +481,73 @@ export const SlaWarningsSection: React.FC<{
               )}
             </div>
           )}
-          <DataTable
-            columns={visibleLogColumns}
-            emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
-            emptyTitle="Chưa có thông báo dự kiến"
-            items={logPagination.paginatedItems}
-          />
+          {!isCompactViewport && <div className={styles.slaDesktopTable}>
+            <DataTable
+              columns={visibleLogColumns}
+              emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
+              emptyTitle="Chưa có thông báo dự kiến"
+              items={logPagination.paginatedItems}
+            />
+          </div>}
+          {isCompactViewport && <SlaMobileCardList
+            cards={logPagination.paginatedItems.map((log) => {
+              const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
+              if (vm.canManageNotifications && (log.status === "Pending" || log.status === "Failed")) {
+                actions.push({ key: "sent", text: "Đánh dấu đã gửi", iconName: "CheckMark", disabled: isRunningCommand, onClick: () => setCommand({ kind: "sent", key: log.idempotencyKey, title: "Đánh dấu đã gửi?", message: `Thông báo của ${log.ticketCode} sẽ chuyển sang trạng thái đã gửi.` }) });
+                actions.push({ key: "fail", text: "Đánh dấu thất bại", iconName: "ErrorBadge", disabled: isRunningCommand, onClick: () => setCommand({ kind: "fail", key: log.idempotencyKey, title: "Đánh dấu gửi thất bại?", message: `Thông báo của ${log.ticketCode} sẽ được ghi nhận gửi thất bại.` }) });
+              }
+              if (vm.canManageNotifications && log.status === "DeadLetter") {
+                actions.push({ key: "replay", text: "Đưa lại vào hàng đợi", iconName: "Refresh", disabled: isRunningCommand, onClick: () => setCommand({ kind: "replay", key: log.idempotencyKey, title: "Đưa lại vào hàng đợi?", message: `Thông báo của ${log.ticketCode} sẽ được đưa lại vào hàng đợi.` }) });
+              }
+              return {
+                key: log.idempotencyKey,
+                title: log.ticketCode,
+                subtitle: slaWarningActionLabel(log.action),
+                status: <span className={styles.deliveryStatus}>{slaNotificationStatusLabel(log.status)}</span>,
+                actions: vm.canManageNotifications ? <SlaOverflowActions ariaLabel={`Thao tác với ${log.ticketCode}`} actions={actions} /> : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+                fields: [
+                  { label: "Mốc SLA", value: slaWarningMilestoneLabel(log.target) },
+                  { label: "Kênh gửi", value: slaNotificationChannelLabel(log.channel) },
+                  { label: "Người nhận", value: log.recipients.join(", ") },
+                  { label: "Số lần thử lại", value: `${log.retryCount}/${log.maxRetries}` },
+                  { label: "Lần gửi tiếp theo", value: log.nextAttemptAt?.toLocaleString() || "—" },
+                  { label: "Lỗi gần nhất", value: log.lastError || "—" },
+                ],
+                item: log,
+              };
+            })}
+          />}
         </>
       ) : (
-        <DataTable
-          columns={visibleWarningColumns}
-          emptyDescription="Tạo quy tắc cảnh báo hoặc chuyển cấp cho SLA đã phát hành."
-          emptyTitle="Chưa có chính sách cảnh báo"
-          items={warningPagination.paginatedItems}
-        />
+        <>
+          {!isCompactViewport && <div className={styles.slaDesktopTable}>
+            <DataTable
+              columns={visibleWarningColumns}
+              emptyDescription="Tạo quy tắc cảnh báo hoặc chuyển cấp cho SLA đã phát hành."
+              emptyTitle="Chưa có chính sách cảnh báo"
+              items={warningPagination.paginatedItems}
+            />
+          </div>}
+          {isCompactViewport && <SlaMobileCardList
+            cards={warningPagination.paginatedItems.map((warning) => {
+            const status = warning.isActive ? "Active" : "Inactive";
+            return {
+              key: String(warning.id),
+              title: vm.policies.find((item) => item.id === warning.slaDefinitionId)?.code || String(warning.slaDefinitionId),
+              subtitle: slaWarningMilestoneLabel(warning.milestone),
+              status: <span className={styles.statusBadge} data-status={status}>{slaCatalogStatusLabel(status)}</span>,
+              actions: vm.canManageNotifications ? <SlaOverflowActions ariaLabel="Thao tác với chính sách cảnh báo" actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => { setSeed(warning); setFormOpen(true); } }]} /> : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
+              fields: [
+                { label: "Ngưỡng cảnh báo", value: formatSlaThreshold(warning.thresholdMinutes) },
+                { label: "Hành động", value: slaWarningActionLabel(warning.action) },
+                { label: "Người tiếp nhận", value: warning.recipientPermissionSets.length ? warning.recipientPermissionSets.map((item) => item.title || item.code).join(", ") : "Chưa cấu hình" },
+                { label: "Kênh gửi", value: warning.notificationChannels.map((channel) => slaNotificationChannelLabel(channel)).join(", ") || "Chưa cấu hình" },
+              ],
+              item: warning,
+            };
+            })}
+          />}
+        </>
       )}
       {!showNotificationLog && (
         <PaginationControls
