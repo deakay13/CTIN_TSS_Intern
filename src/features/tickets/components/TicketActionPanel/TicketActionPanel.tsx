@@ -4,7 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
 import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
-import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketRoutingContext, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
@@ -35,7 +35,7 @@ import styles from "../../styles/TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
 import { formatSlaConfigurationIssue, getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
-import { buildTicketRoutingContext } from "../../services/policies/TicketRoutingContextPolicy";
+import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -135,6 +135,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [warningMessage, setWarningMessage] = React.useState<string | undefined>();
   const [closeAfterSuccess, setCloseAfterSuccess] = React.useState(false);
   const [isStatusSubmitting, setIsStatusSubmitting] = React.useState(false);
+  const [triageRoutingContext, setTriageRoutingContext] = React.useState<Pick<ITicketRoutingContext, "severity" | "slaKey">>();
   const statusSubmissionRef = React.useRef(false);
   const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
   const hasCapability = React.useCallback(
@@ -149,6 +150,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     includeTeamMembers: false,
     severityOptions: severities,
     priorityOptions,
+    activeCustomerId: ticket?.customerId,
     activeProjectId: ticket?.supportProjectId,
     mode: catalogMode,
   });
@@ -218,6 +220,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     setWarningMessage(undefined);
     setCloseAfterSuccess(false);
     setIsStatusSubmitting(false);
+    setTriageRoutingContext(undefined);
     statusSubmissionRef.current = false;
   }, [initialAction, isOpen, ticket?.id]);
 
@@ -242,13 +245,16 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   if (!ticket) return null;
 
   const routingCustomer = (catalog.customers || []).find((customer) => customer.id === ticket.customerId);
-  const isRoutingContextReady = !ticket.customerId || Boolean(routingCustomer);
+  const routingProject = (catalog.projects || []).find((project) => project.id === ticket.supportProjectId);
+  const routingRegion = resolveTicketRoutingRegion(routingProject?.region, routingCustomer?.region);
+  const isRoutingContextReady = (!ticket.customerId || Boolean(routingCustomer))
+    && (!ticket.supportProjectId || catalog.isLoadingProjects !== true);
   const assignmentRoutingContext = buildTicketRoutingContext({
     customerKey: ticket.customerSnapshot?.code,
     projectKey: ticket.projectSnapshot?.code,
-    region: routingCustomer?.region,
-    slaKey: ticket.slaSnapshot?.policyCode,
-    severity: ticket.severityCode || ticket.severity,
+    region: routingRegion,
+    slaKey: triageRoutingContext?.slaKey || ticket.slaSnapshot?.policyCode,
+    severity: triageRoutingContext?.severity || ticket.severityCode || ticket.severity,
   });
 
   const availability = getTicketActionAvailability({
@@ -457,6 +463,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           // Return the Promise so the Triage VM waits for SharePoint persistence
           // before marking the step successful or moving to Assignment.
           onSubmitTriage={handleTriageSubmit}
+          onTriageSaved={setTriageRoutingContext}
           priorityOptions={effectivePriorityOptions}
           resolveSlaConfiguration={catalogAdapter
             ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
@@ -466,7 +473,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
             ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
             : undefined}
           routingAdapter={routingAdapter}
-          routingRegion={routingCustomer?.region}
+          routingRegion={routingRegion}
           isRoutingContextReady={isRoutingContextReady}
           ticket={ticket}
           ticketTypes={effectiveTicketTypes}

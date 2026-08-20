@@ -11,6 +11,7 @@ export interface ITicketScopeProjectOption {
   label: string;
   code?: string;
   customerId?: number;
+  region?: string;
   isActive?: boolean;
 }
 export interface ITicketDeviceOption {

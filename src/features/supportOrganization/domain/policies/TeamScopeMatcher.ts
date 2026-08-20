@@ -1,6 +1,6 @@
 import { ITeamScope, ScopeType } from '../models/TeamScope';
 import { ITicketRoutingContext, ITeamMatchScore } from '../models/RoutingContext';
-import { formatTeamRegionText, ROUTING_SCOPE_WEIGHTS } from '../../constants';
+import { normalizeTeamRegionKey, ROUTING_SCOPE_WEIGHTS } from '../../constants';
 
 export interface ISupportTeamSimple {
   id: string;
@@ -119,8 +119,7 @@ export class TeamScopeMatcher {
           : undefined;
       case 'Region':
         return context.region &&
-          (scope.scopeValueKey === context.region ||
-            formatTeamRegionText(scope.scopeValueKey) === formatTeamRegionText(context.region))
+          normalizeTeamRegionKey(scope.scopeValueKey) === normalizeTeamRegionKey(context.region)
           ? `Khớp Khu vực: ${scope.scopeValueKey}`
           : undefined;
       case 'SLA':

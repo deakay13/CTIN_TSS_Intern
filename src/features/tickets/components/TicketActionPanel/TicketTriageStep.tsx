@@ -37,6 +37,7 @@ export interface ITicketTriageStepProps {
   canOverrideSla?: boolean;
   onClose(): void;
   onSubmitTriage(values: ITriageFormValues): Promise<void> | void;
+  onTriageSaved?(routing: { severity?: string; slaKey?: string }): void;
   onContinueToAssign(): void;
 }
 
@@ -55,6 +56,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   canOverrideSla = false,
   onClose,
   onSubmitTriage,
+  onTriageSaved,
   onContinueToAssign,
 }) => {
   const vm = useTicketTriageVM({
@@ -79,6 +81,17 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
     }),
     isRoutingContextReady,
   });
+
+  const handleSubmitTriage = async (): Promise<void> => {
+    const isSaved = await vm.submitTriage();
+    if (!isSaved) return;
+
+    onTriageSaved?.({
+      severity: severities.find((severity) => severity.id === vm.values.severityId)?.code
+        || vm.values.severity,
+      slaKey: vm.slaResolution?.policyCode || ticket.slaSnapshot?.policyCode,
+    });
+  };
 
   if (vm.isSuccess) {
     return (
@@ -186,7 +199,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
           iconName="Tag"
           label={vm.isSubmitting ? "Đang xử lý..." : "Xác nhận phân loại"}
           loading={vm.isSubmitting}
-          onClick={() => void vm.submitTriage()}
+          onClick={() => void handleSubmitTriage()}
           variant="full"
         />
       </div>

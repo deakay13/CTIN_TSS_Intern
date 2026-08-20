@@ -31,12 +31,13 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { routingAdapter?: unknown; onSubmitTriage(values: unknown): Promise<void> | void; onContinueToAssign(): void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { routingAdapter?: unknown; onSubmitTriage(values: unknown): Promise<void> | void; onTriageSaved?(routing: { severity?: string; slaKey?: string }): void; onContinueToAssign(): void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
         hasRoutingAdapter: Boolean(props.routingAdapter),
-        onSubmit: () => props.onSubmitTriage({
+        onSubmit: async () => {
+          await props.onSubmitTriage({
           severityId: 3,
           severity: "Medium",
           technologyKey: "REACTJS",
@@ -47,7 +48,9 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () 
           categoryCode: "",
           isOverrideSla: false,
           overrideSlaReason: "",
-        }),
+          });
+          props.onTriageSaved?.({ severity: "SV-03", slaKey: "SLA-NEW" });
+        },
         onContinue: props.onContinueToAssign,
       },
     ),
@@ -56,9 +59,9 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketAssignmentStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketAssignmentStep: (props: { onSubmitAssignment(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
+    TicketAssignmentStep: (props: { routingContext: unknown; onSubmitAssignment(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
       "assignment-step",
-      { "data-component": "assignment-step", onSubmit: () => props.onSubmitAssignment({ assignedTeamId: 1, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] }) },
+      { "data-component": "assignment-step", routingContext: props.routingContext, onSubmit: () => props.onSubmitAssignment({ assignedTeamId: 1, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] }) },
     ),
   };
 });
@@ -131,6 +134,8 @@ describe("TicketActionPanel workflow feedback", () => {
     act(() => renderer.root.findByProps({ "data-component": "triage-step" }).props.onContinue());
     expect(renderer.root.findByProps({ "data-component": "ticket-stepper" }).props.currentStep).toBe(2);
     expect(renderer.root.findAllByProps({ "data-component": "assignment-step" })).toHaveLength(1);
+    expect(renderer.root.findByProps({ "data-component": "assignment-step" }).props.routingContext)
+      .toEqual(expect.objectContaining({ severity: "SV-03", slaKey: "SLA-NEW" }));
     renderer.unmount();
   });
 

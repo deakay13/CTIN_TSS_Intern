@@ -32,6 +32,7 @@ interface IProjectRow {
   CustomerIdId?: unknown;
   ProjectCode?: unknown;
   ProjectName?: unknown;
+  Region?: unknown;
   DeviceId?: ILookup | readonly ILookup[] | { results?: readonly ILookup[] };
   DeviceIdId?: unknown;
   ServiceStartDate?: unknown;
@@ -73,11 +74,11 @@ export class SharePointTicketCatalogGateway
     }));
   }
 
-  public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; isActive: boolean }[]> {
+  public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const filter = customerId > 0 ? `CustomerIdId eq ${customerId}` : undefined;
     const items = await this.getAllItems<IProjectRow>(listTitle, {
-      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
       expand: ["CustomerId", "DeviceId"],
       filter,
       top: 200,
@@ -89,6 +90,7 @@ export class SharePointTicketCatalogGateway
         customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
+        region: this.optionalText(item.Region),
         isActive: this.inRange(item.ServiceStartDate, item.ServiceEndDate, now),
       }))
       .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));

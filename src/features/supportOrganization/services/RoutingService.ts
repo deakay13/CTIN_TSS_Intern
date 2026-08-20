@@ -5,6 +5,7 @@ import { ITicketRoutingContext, ITeamRoutingResult } from '../domain/models/Rout
 import { TeamScopeMatcher, ISupportTeamSimple } from '../domain/policies/TeamScopeMatcher';
 import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetector';
 import { RoutingPriorityPolicy } from '../domain/policies/RoutingPriorityPolicy';
+import { normalizeTeamRegionKey } from '../constants';
 import type { IRoutingSuggestionProvider } from './IRoutingSuggestionProvider';
 
 type ITeamScopeConflictCandidate = Omit<ITeamScope, 'id' | 'priority'> & {
@@ -40,33 +41,35 @@ export class RoutingService implements IRoutingSuggestionProvider {
   }
 
   public async addTeamScope(scope: Omit<ITeamScope, 'id'>): Promise<ITeamScope> {
-    RoutingPriorityPolicy.assertValid(scope.priority);
-    const conflictResult = await this.validateScopeConflict(scope);
+    const normalizedScope = this.normalizeScope(scope);
+    RoutingPriorityPolicy.assertValid(normalizedScope.priority);
+    const conflictResult = await this.validateScopeConflict(normalizedScope);
     if (conflictResult.hasConflict) {
       throw new Error(conflictResult.message || 'Phát hiện xung đột scope.');
     }
-    return await this.scopeRepo.addScope(scope);
+    return await this.scopeRepo.addScope(normalizedScope);
   }
 
   public async updateTeamScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
-    if (scope.priority !== undefined) {
-      RoutingPriorityPolicy.assertValid(scope.priority);
+    const normalizedScope = this.normalizeScope(scope);
+    if (normalizedScope.priority !== undefined) {
+      RoutingPriorityPolicy.assertValid(normalizedScope.priority);
     }
 
-    if (scope.teamId && scope.scopeType) {
+    if (normalizedScope.teamId && normalizedScope.scopeType) {
       const scopeToValidate: ITeamScopeConflictCandidate = {
-        teamId: scope.teamId,
-        teamCode: scope.teamCode || scope.teamId,
-        scopeType: scope.scopeType,
-        scopeValueKey: scope.scopeValueKey,
-        isActive: scope.isActive !== false,
+        teamId: normalizedScope.teamId,
+        teamCode: normalizedScope.teamCode || normalizedScope.teamId,
+        scopeType: normalizedScope.scopeType,
+        scopeValueKey: normalizedScope.scopeValueKey,
+        isActive: normalizedScope.isActive !== false,
       };
       const conflictResult = await this.validateScopeConflict(scopeToValidate, id);
       if (conflictResult.hasConflict) {
         throw new Error(conflictResult.message || 'Phát hiện xung đột scope.');
       }
     }
-    return await this.scopeRepo.updateScope(id, scope);
+    return await this.scopeRepo.updateScope(id, normalizedScope);
   }
 
   public async deleteTeamScope(id: string): Promise<boolean> {
@@ -85,11 +88,8 @@ export class RoutingService implements IRoutingSuggestionProvider {
     const duplicateInSameTeam = activeScopes.find(s => 
       (!currentScopeId || s.id !== currentScopeId) &&
       s.teamId === scope.teamId &&
-      s.scopeType === scope.scopeType &&
-      (
-        s.scopeType === 'Default' || 
-        (!!s.scopeValueKey && !!scope.scopeValueKey && s.scopeValueKey.toLowerCase() === scope.scopeValueKey.toLowerCase())
-      )
+        s.scopeType === scope.scopeType &&
+        (s.scopeType === 'Default' || this.scopeValuesEqual(s.scopeType, s.scopeValueKey, scope.scopeValueKey))
     );
 
     if (duplicateInSameTeam) {
@@ -121,11 +121,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
       if (s.scopeType !== scope.scopeType) {
         return false;
       }
-      return (
-        !!s.scopeValueKey &&
-        !!scope.scopeValueKey &&
-        s.scopeValueKey.toLowerCase() === scope.scopeValueKey.toLowerCase()
-      );
+      return this.scopeValuesEqual(s.scopeType, s.scopeValueKey, scope.scopeValueKey);
     });
 
     if (crossTeamConflict) {
@@ -137,5 +133,28 @@ export class RoutingService implements IRoutingSuggestionProvider {
     }
 
     return { hasConflict: false };
+  }
+
+  private normalizeScope<T extends Partial<ITeamScope>>(scope: T): T {
+    if (scope.scopeType !== 'Region' || !scope.scopeValueKey) {
+      return scope;
+    }
+
+    return {
+      ...scope,
+      scopeValueKey: normalizeTeamRegionKey(scope.scopeValueKey),
+    };
+  }
+
+  private scopeValuesEqual(
+    scopeType: ITeamScope['scopeType'],
+    first?: string,
+    second?: string,
+  ): boolean {
+    if (!first || !second) return false;
+    if (scopeType === 'Region') {
+      return normalizeTeamRegionKey(first) === normalizeTeamRegionKey(second);
+    }
+    return first.toLowerCase() === second.toLowerCase();
   }
 }

@@ -9,6 +9,18 @@ export interface ITicketRoutingContextInput {
 }
 
 /**
+ * A project's Region is the most specific routing source.  The Customer
+ * Region remains the backward-compatible fallback for legacy projects that
+ * do not yet carry a Region value.
+ */
+export function resolveTicketRoutingRegion(
+  projectRegion?: string,
+  customerRegion?: string,
+): string | undefined {
+  return normalize(projectRegion) || normalize(customerRegion);
+}
+
+/**
  * Keeps every TKT entry point aligned with the ADM routing contract.
  * Values originate from Ticket snapshots or the Customer master catalog;
  * callers must not add transient UI-only routing criteria here.

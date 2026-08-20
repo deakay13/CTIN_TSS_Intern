@@ -1,4 +1,4 @@
-import { buildTicketRoutingContext } from "@features/tickets/services/policies/TicketRoutingContextPolicy";
+import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "@features/tickets/services/policies/TicketRoutingContextPolicy";
 
 describe("TicketRoutingContextPolicy", () => {
   it("keeps the canonical Customer, Project, Region, SLA and Severity routing inputs", () => {
@@ -25,5 +25,11 @@ describe("TicketRoutingContextPolicy", () => {
       slaKey: undefined,
       severity: undefined,
     });
+  });
+
+  it("uses the Project Region before Customer Region, with Customer as fallback", () => {
+    expect(resolveTicketRoutingRegion(" Miền Bắc ", "Miền Nam")).toBe("Miền Bắc");
+    expect(resolveTicketRoutingRegion(" ", " Miền Nam ")).toBe("Miền Nam");
+    expect(resolveTicketRoutingRegion(undefined, undefined)).toBeUndefined();
   });
 });

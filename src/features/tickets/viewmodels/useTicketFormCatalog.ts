@@ -57,7 +57,7 @@ export const useTicketFormCatalog = ({
     isActive: boolean;
   }[]>([]);
 
-  const [isLoadingProjects, setIsLoadingProjects] = React.useState(false);
+  const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
   const [isLoadingDevices, setIsLoadingDevices] = React.useState(false);
   const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(false);
   const [severityConfigurationIssues, setSeverityConfigurationIssues] = React.useState<ITicketProjectSlaCoverage["issues"]>([]);
@@ -176,7 +176,7 @@ export const useTicketFormCatalog = ({
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.
   React.useEffect(() => {
-    if (!catalogAdapter || mode !== "create" || supportProjects.length > 0) return;
+    if (!catalogAdapter || (mode !== "create" && mode !== "triage" && mode !== "assignment") || supportProjects.length > 0) return;
     let isMounted = true;
 
     if (!activeCustomerId) {

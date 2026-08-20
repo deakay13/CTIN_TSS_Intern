@@ -60,6 +60,20 @@ describe('TeamScopeMatcher', () => {
     expect(results[5]).toMatchObject({ teamCode: 'SLA_TEAM', totalScore: 40 });
   });
 
+  it('matches a legacy upper-case Region rule with the canonical catalog Region', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'north', teamCode: 'TEAM_NORTH', teamName: 'North Team', isActive: true },
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'north-region', teamId: 'north', teamCode: 'TEAM_NORTH', scopeType: 'Region', scopeValueKey: 'MIỀN BẮC', priority: 40, isActive: true },
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { region: 'Miền Bắc' });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ teamCode: 'TEAM_NORTH', totalScore: 50 });
+  });
+
   it('should aggregate multi-scope match scores for a single team', () => {
     const context: ITicketRoutingContext = {
       projectKey: 'PRJ_TSS',

@@ -41,6 +41,25 @@ export const TEAM_REGIONS = {
 
 export type TeamRegion = typeof TEAM_REGIONS[keyof typeof TEAM_REGIONS];
 
+/** Converts legacy and display variants into the canonical ADM Region value. */
+export const normalizeTeamRegionKey = (region?: string): string | undefined => {
+  const trimmed = region?.trim();
+  if (!trimmed) return undefined;
+
+  const token = trimmed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('vi-VN');
+
+  switch (token) {
+    case 'mien bac': case 'north': case 'bac': return TEAM_REGIONS.NORTH;
+    case 'mien trung': case 'central': case 'trung': return TEAM_REGIONS.CENTRAL;
+    case 'mien nam': case 'south': case 'nam': return TEAM_REGIONS.SOUTH;
+    case 'toan quoc': case 'all': return TEAM_REGIONS.ALL;
+    default: return trimmed;
+  }
+};
+
 export const TSS_ROLES = {
   SYSTEM_ADMIN: 'SystemAdmin',
   COORDINATOR: 'Coordinator',

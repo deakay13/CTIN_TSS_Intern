@@ -85,6 +85,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           CustomerId: { Id: 52 },
           ProjectCode: "DA-2026-001",
           ProjectName: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
+          Region: "Miền Bắc",
           ServiceStartDate: past,
           ServiceEndDate: future,
         },
@@ -106,6 +107,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           customerId: 52,
           code: "DA-2026-001",
           name: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
+          region: "Miền Bắc",
           isActive: true,
         },
       ]);
@@ -114,6 +116,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         expect.objectContaining({
           filter: "CustomerIdId eq 52",
           expand: ["CustomerId", "DeviceId"],
+          select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
         }),
       );
     });

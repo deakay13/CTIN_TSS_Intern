@@ -8,7 +8,7 @@ import type { ITicketSystemResolutionValues } from "../components/TicketForm/Tic
 import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfirmDialog";
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
-import { buildTicketRoutingContext } from "../services/policies/TicketRoutingContextPolicy";
+import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
 
 export interface ITicketFormValues {
   summary: string;
@@ -139,7 +139,7 @@ export const useTicketFormVM = ({
     void resolveRoutingRecommendation(buildTicketRoutingContext({
       customerKey: customer.code,
       projectKey: project.code,
-      region: customer.region,
+      region: resolveTicketRoutingRegion(project.region, customer.region),
       severity: severity.code,
       slaKey: slaResolution.policyCode,
     }))
