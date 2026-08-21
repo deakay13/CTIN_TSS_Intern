@@ -53,6 +53,31 @@ describe("SharePointSlaNotificationRepository", () => {
     }));
   });
 
+  it("loads only SLA notification logs", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await repository.getAll();
+
+    expect(getAllItems).toHaveBeenCalledWith("TSS_NotificationLogs", expect.objectContaining({
+      filter: "SourceModule eq 'SLA'",
+      top: 200,
+    }));
+  });
+
+  it("warns once per invalid SLA notification log id", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    const invalidItem = { Id: 99, SourceModule: "SLA" };
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([invalidItem]);
+    const warning = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await repository.getAll();
+    await repository.getAll();
+
+    expect(warning).toHaveBeenCalledTimes(1);
+    warning.mockRestore();
+  });
+
   it("fails closed when a shared notification row is malformed", async () => {
     const repository = new SharePointSlaNotificationRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 1, SourceModule: "SLA", RecipientsJson: "not-json" }] });

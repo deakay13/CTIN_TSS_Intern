@@ -124,7 +124,10 @@ export const SlaEventsSection: React.FC<{
         .indexOf(keyword.toLowerCase()) >= 0) &&
     (state === "All" || event.state === state) &&
     (!from || event.occurredAt >= new Date(`${from}T00:00:00`)) &&
-    (!to || event.occurredAt <= new Date(`${to}T23:59:59`)));
+    (!to || event.occurredAt <= new Date(`${to}T23:59:59`)))
+    .sort((left, right) =>
+      right.occurredAt.getTime() - left.occurredAt.getTime() ||
+      (right.id || 0) - (left.id || 0));
   const ticketPagination = usePagination(ticketItems, 10, [
     keyword,
     state,

@@ -25,10 +25,12 @@ type INotificationItem = Record<
   string | number | ILookupValue | undefined
 >;
 
+const invalidNotificationWarningIds = new Set<number | string>();
+
 /** Durable outbox adapter backed by the existing TSS_NotificationLogs list. */
 export default class SharePointSlaNotificationRepository
   extends ListRepository
-  implements ISlaNotificationRepository {
+implements ISlaNotificationRepository {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -53,6 +55,7 @@ export default class SharePointSlaNotificationRepository
     const items = await this.getAllItems<INotificationItem>(this.listTitle(), {
       select: this.selectFields(),
       expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
+      filter: "SourceModule eq 'SLA'",
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
     });
@@ -152,17 +155,26 @@ export default class SharePointSlaNotificationRepository
   }
 
   private mapItems(items: readonly INotificationItem[]): readonly ISlaNotificationOutboxRecord[] {
-    return items.reduce<ISlaNotificationOutboxRecord[]>((records, item) => {
+    const invalidItems: INotificationItem[] = [];
+    const records = items.reduce<ISlaNotificationOutboxRecord[]>((mapped, item) => {
       try {
-        records.push(this.map(item));
-      } catch (caught) {
-        console.warn("Ignoring invalid SLA notification log item.", {
-          id: item.Id,
-          error: caught,
-        });
+        mapped.push(this.map(item));
+      } catch (_caught) {
+        const warningId = typeof item.Id === "number" || typeof item.Id === "string"
+          ? item.Id
+          : "unknown";
+        if (!invalidNotificationWarningIds.has(warningId)) invalidItems.push(item);
+        invalidNotificationWarningIds.add(warningId);
       }
-      return records;
+      return mapped;
     }, []);
+    if (invalidItems.length) {
+      console.warn("Ignoring invalid SLA notification log items.", {
+        count: invalidItems.length,
+        ids: invalidItems.map((item) => item.Id),
+      });
+    }
+    return records;
   }
 
   private selectFields(): string[] {

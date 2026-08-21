@@ -151,6 +151,15 @@ export default class TicketSlaEventRepository extends ListRepository implements 
     const audit = this.parseAudit(item[TICKET_SLA_EVENT_FIELDS.newValueJson]);
     const previousValueJson = this.optionalJson(item[TICKET_SLA_EVENT_FIELDS.previousValueJson]);
     const newValueJson = this.optionalJson(item[TICKET_SLA_EVENT_FIELDS.newValueJson]);
+    const persistedType = fromSharePointEventType(item[TICKET_SLA_EVENT_FIELDS.eventType]);
+    // START is the legacy SharePoint choice for both SLA_STARTED and
+    // SLA_RECALCULATED. Keep recalculation history readable when an older or
+    // malformed audit payload no longer contains the nested event object.
+    const type = audit.type || (
+      persistedType === "SLA_STARTED" && this.hasRecalculationSnapshot(item[TICKET_SLA_EVENT_FIELDS.newValueJson])
+        ? "SLA_RECALCULATED"
+        : persistedType
+    );
     return {
       id: Number(item.Id),
       eventKey: String(item[TICKET_SLA_EVENT_FIELDS.idempotencyKey] || item.Title),
@@ -158,7 +167,7 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       ticketId: ticketLookup.Id || ticketId,
       ticketCode: ticketCode || String(ticketId),
       projectId: 0,
-      type: audit.type || fromSharePointEventType(item[TICKET_SLA_EVENT_FIELDS.eventType]),
+      type,
       occurredAt: new Date(String(item[TICKET_SLA_EVENT_FIELDS.occurredAt] || item.Created)),
       actor: audit.actor || (typeof author === "object" && author.Title ? author.Title : "System"),
       target: audit.target,
@@ -167,6 +176,15 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       previousValueJson,
       newValueJson,
     };
+  }
+
+  private hasRecalculationSnapshot(value: ITicketSlaEventItem[string]): boolean {
+    if (typeof value !== "string" || !value.trim()) return false;
+    const parsed = this.parseJsonNote(value);
+    if (!parsed || typeof parsed !== "object") return false;
+    const snapshot = (parsed as Record<string, unknown>).snapshot;
+    return !!snapshot && typeof snapshot === "object" &&
+      !!(snapshot as Record<string, unknown>).lastRecalculation;
   }
 
   /** Load the event list once for the SLA Events page; callers group by TicketSLAId. */
