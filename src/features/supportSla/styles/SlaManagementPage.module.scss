@@ -828,20 +828,21 @@
 .slaEventPanelFooter {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
   width: 100%;
 }
 
 .slaEventPanelFooterActions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
   width: 100%;
 }
 
 .slaEventPanelFooterActions > button {
-  width: 100%;
-  min-width: 0;
+  width: auto;
+  min-width: 160px;
   justify-content: center;
 }
 
@@ -1349,8 +1350,8 @@
   }
 
   .slaEventPanelFooterActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    justify-content: flex-end;
   }
 
   .compactActions {
@@ -1504,8 +1505,13 @@
   }
 
   .slaEventPanelFooterActions {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .slaEventPanelFooterActions > button {
+    width: auto;
+    min-width: 160px;
   }
 
   .slaQuickActionFooter > button {
