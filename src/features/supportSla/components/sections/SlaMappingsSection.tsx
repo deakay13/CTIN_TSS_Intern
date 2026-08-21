@@ -30,6 +30,7 @@ export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
   const isCompactViewport = useIsMobile(1024);
+  const isMobile = useIsMobile(768);
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -172,7 +173,7 @@ export const SlaMappingsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {vm.canManageMapping && (
+          {!isMobile && vm.canManageMapping && (
             <ActionButton
               iconName="Add"
               label="Tạo liên kết"

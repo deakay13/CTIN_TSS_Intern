@@ -78,6 +78,7 @@ export const SlaCalendarsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
   const isCompactViewport = useIsMobile(1024);
+  const isMobile = useIsMobile(768);
   const toast = useToast();
   const [seed, setSeed] = React.useState<IBusinessCalendar>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -236,7 +237,7 @@ export const SlaCalendarsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch chính sách" placeholder="Tìm kiếm lịch chính sách..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {vm.canManageCalendar && (
+          {!isMobile && vm.canManageCalendar && (
             <ActionButton
               iconName="Add"
               label="Thêm lịch chính sách"

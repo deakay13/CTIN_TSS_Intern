@@ -50,6 +50,7 @@ export const SlaWarningsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
   const isCompactViewport = useIsMobile(1024);
+  const isMobile = useIsMobile(768);
   const toast = useToast();
   const [seed, setSeed] =
     React.useState<ISlaWarningPolicyDefinition>();
@@ -451,7 +452,7 @@ export const SlaWarningsSection: React.FC<{
           ) : (
             <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           )}
-          {!showNotificationLog && vm.canManageNotifications && (
+          {!isMobile && !showNotificationLog && vm.canManageNotifications && (
             <ActionButton
               iconName="Add"
               label="Tạo cảnh báo"
@@ -459,7 +460,7 @@ export const SlaWarningsSection: React.FC<{
               variant="full"
             />
           )}
-          {!showNotificationLog && vm.canManageNotifications && (
+          {!isMobile && !showNotificationLog && vm.canManageNotifications && (
             <>
               <input
                 ref={warningImportInputRef}
@@ -488,7 +489,7 @@ export const SlaWarningsSection: React.FC<{
               />
             </>
           )}
-          {vm.canManageNotifications && (
+          {!isMobile && vm.canManageNotifications && (
             <ActionButton
               iconName={showNotificationLog ? "Back" : "Processing"}
               label={showNotificationLog ? "Quay lại" : "Đánh giá hàng đợi"}
