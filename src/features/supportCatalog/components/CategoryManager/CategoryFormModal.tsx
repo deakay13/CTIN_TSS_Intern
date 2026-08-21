@@ -23,10 +23,31 @@ export interface ICategoryFormModalProps {
   serviceGroupFormOptions: any[];
 }
 
+function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
+  if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
+  return error;
+}
+
 export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, regionFormOptions, serviceGroupFormOptions
 }) => {
+  const [validationAttempted, setValidationAttempted] = React.useState(false);
+  const fieldErrors = {
+    code: validationAttempted && !draft.code.trim() ? "Vui lòng nhập Mã khách hàng." : getFieldError(formError, ["Mã khách hàng"]),
+    name: validationAttempted && !draft.name.trim() ? "Vui lòng nhập Tên khách hàng." : getFieldError(formError, ["Tên khách hàng"]),
+    region: validationAttempted && !draft.region ? "Vui lòng chọn Khu vực." : getFieldError(formError, ["Khu vực"]),
+  };
+  const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
+  const handleSubmit = (event: React.FormEvent) => {
+    setValidationAttempted(true);
+    onSubmit(event);
+  };
+
+  React.useEffect(() => {
+    if (!isOpen) setValidationAttempted(false);
+  }, [isOpen]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -51,19 +72,19 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
         </div>
       }
     >
-      {(formError || vmError) && (
+      {(vmError || (formError && !hasInlineErrors)) && (
         <div style={{ marginBottom: "16px" }}>
           <InlineAlert type="error" message={formError || vmError || ""} />
         </div>
       )}
 
-      <form id="support-category-modal-form" onSubmit={onSubmit}>
+      <form id="support-category-modal-form" onSubmit={handleSubmit}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", marginBottom: "16px" }}>
-          <CustomTextField label="Mã Khách hàng" required value={draft.code} placeholder="VD: KH-VNPT-01" onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))} disabled={!!editingId} />
-          <CustomTextField label="Tên Khách hàng" required value={draft.name} placeholder="VD: VNPT Hà Nội" onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))} />
+          <CustomTextField label="Mã Khách hàng" required value={draft.code} error={fieldErrors.code} placeholder="VD: KH-VNPT-01" onChange={(val) => setDraft((curr) => ({ ...curr, code: val }))} disabled={!!editingId} />
+          <CustomTextField label="Tên Khách hàng" required value={draft.name} error={fieldErrors.name} placeholder="VD: VNPT Hà Nội" onChange={(val) => setDraft((curr) => ({ ...curr, name: val }))} />
           <CustomTextField label="Số điện thoại" value={draft.phone} placeholder="Nhập số điện thoại liên hệ..." onChange={(val) => setDraft((curr) => ({ ...curr, phone: val }))} />
           <CustomTextField label="Email" value={draft.email} placeholder="Nhập địa chỉ email..." onChange={(val) => setDraft((curr) => ({ ...curr, email: val }))} />
-          <FeatureDropdownField label="Khu vực" required searchable value={draft.region} options={regionFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))} />
+          <FeatureDropdownField label="Khu vực" required searchable value={draft.region} error={fieldErrors.region} options={regionFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, region: val }))} />
           <FeatureDropdownField label="Nhóm dịch vụ" searchable value={draft.serviceGroup} options={serviceGroupFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, serviceGroup: val }))} />
         </div>
 

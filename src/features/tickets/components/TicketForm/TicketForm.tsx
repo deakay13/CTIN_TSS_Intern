@@ -154,13 +154,6 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
-      {Object.keys(vm.errors).length > 0 && (
-        <div className={styles.validationSummary} role="alert" aria-live="assertive">
-          <InlineAlert type="error" message="Vui lòng kiểm tra lại các thông tin bắt buộc còn thiếu." />
-          <ul>{Object.values(vm.errors).filter(Boolean).map((message) => <li key={message}>{message}</li>)}</ul>
-        </div>
-      )}
-
       {vm.submitError && (
         <InlineAlert type="error" message={vm.submitError} />
       )}

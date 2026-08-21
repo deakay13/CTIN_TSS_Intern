@@ -111,9 +111,13 @@ export default class SlaTicketGatewayAdapter {
 
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
+    const waitingReason = reason.trim();
+    // TKT waiting reasons Vendor/InternalBlocker do not pause the SLA timer.
+    // Customer and ApprovedHold are the two pause-capable reasons in the SLA BA.
+    if (waitingReason === "Vendor" || waitingReason === "InternalBlocker") return;
     const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.ticketOperate);
     const requested = this.control.requestPause(aggregate, {
-      ticketStatus: "WaitingCustomer",
+      ticketStatus: waitingReason === "ApprovedHold" ? "ApprovedHold" : "WaitingCustomer",
       reason,
       actor,
       occurredAt,
@@ -123,6 +127,10 @@ export default class SlaTicketGatewayAdapter {
 
   public async resume(ticketId: number, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
+    // TKT can move Waiting -> InProgress even when the waiting reason did
+    // not create an approved SLA pause (for example Vendor/InternalBlocker).
+    // In that case there is no SLA clock to resume.
+    if (!aggregate.snapshot.activePause || aggregate.snapshot.activePause.status !== "Approved") return;
     const resumed = this.control.resume(aggregate, {
       ticketStatus: "InProgress",
       actor: await this.resolveActor("SLA", aggregate, SLA_PERMISSION_ACTION_CODES.resume),

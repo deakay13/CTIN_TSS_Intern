@@ -112,7 +112,7 @@ export const ToastProvider: React.FC<IToastProviderProps> = ({
 
     const error = React.useCallback(
         (message: string, options?: ToastOptions): string => {
-            return addToast("error", message, { duration: 0, ...options }); // Errors don't auto-dismiss by default
+            return addToast("error", message, { duration: 3000, ...options });
         },
         [addToast]
     );

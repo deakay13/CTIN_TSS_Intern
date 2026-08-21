@@ -87,4 +87,17 @@ describe("SlaTicketGatewayAdapter", () => {
     );
     expect(persisted).toHaveLength(0);
   });
+
+  it("does not resume when TKT leaves Waiting without an approved SLA pause", async () => {
+    const persistAggregate = jest.fn();
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      { persistAggregate } as any,
+      { loadByTicketId: async () => aggregate() },
+    );
+
+    await gateway.resume(839, new Date("2026-08-12T10:00:00.000Z"));
+
+    expect(persistAggregate).not.toHaveBeenCalled();
+  });
 });

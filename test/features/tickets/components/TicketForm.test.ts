@@ -96,15 +96,14 @@ describe("TicketForm", () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
 
-    const messages = renderer.root.findAllByType("li").map((item) => String(item.children.join("")));
-    expect(messages.some((message) => message.startsWith("Vui l"))).toBe(true);
-    expect(messages).toContain("Vui lòng nhập tiêu đề yêu cầu.");
-    expect(messages).toHaveLength(8);
-    expect(messages.some((message) => message.includes("khách hàng"))).toBe(true);
-    expect(messages.some((message) => message.includes("dự án"))).toBe(true);
-    expect(messages.some((message) => message.includes("mức độ nghiêm trọng"))).toBe(true);
-    expect(messages.some((message) => message.includes("mức ưu tiên"))).toBe(true);
-    expect(messages.some((message) => message.includes("loại phiếu"))).toBe(true);
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(renderer.root.findAllByType("li")).toHaveLength(0);
+    expect(rendered).toContain("Vui lòng nhập tiêu đề yêu cầu.");
+    expect(rendered).toContain("khách hàng");
+    expect(rendered).toContain("dự án");
+    expect(rendered).toContain("mức độ nghiêm trọng");
+    expect(rendered).toContain("mức ưu tiên");
+    expect(rendered).toContain("loại phiếu");
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

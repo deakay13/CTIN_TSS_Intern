@@ -90,6 +90,7 @@ export const BusinessCalendarFlow: React.FC<{
   const [dayError, setDayError] = React.useState<string>();
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [attemptedSubmit, setAttemptedSubmit] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
@@ -108,6 +109,7 @@ export const BusinessCalendarFlow: React.FC<{
     setDayName("");
     setDayError(undefined);
     setIsDirty(false);
+    setAttemptedSubmit(false);
   }, [open, seed]);
 
   const updateCalendar = (patch: Partial<IBusinessCalendar>): void => {
@@ -170,6 +172,8 @@ export const BusinessCalendarFlow: React.FC<{
   };
 
   const submit = async (): Promise<void> => {
+    setAttemptedSubmit(true);
+    if (!canSubmit) return;
     setIsSubmitting(true);
     try {
       if (await onSave(candidate)) {
@@ -183,7 +187,7 @@ export const BusinessCalendarFlow: React.FC<{
 
   return (
     <SlaFlowShell
-      canContinue={canSubmit}
+      canContinue
       currentStep={0}
       description="Thiết lập mã, múi giờ, khung giờ hoạt động và ngày nghỉ dùng để cộng/trừ thời gian SLA."
       flowId="SLA-CALENDAR"
@@ -210,12 +214,14 @@ export const BusinessCalendarFlow: React.FC<{
               label="Mã lịch chính sách"
               required
               value={calendar.code}
+              error={attemptedSubmit && !calendar.code.trim() ? "Vui lòng nhập Mã lịch chính sách." : undefined}
               onChange={(value) => updateCalendar({ code: value.trimStart().toUpperCase() })}
             />
             <CustomTextField
               label="Tên lịch chính sách"
               required
               value={calendar.name}
+              error={attemptedSubmit && !calendar.name.trim() ? "Vui lòng nhập Tên lịch chính sách." : undefined}
               onChange={(value) => updateCalendar({ name: value })}
             />
             <DropdownField
@@ -223,6 +229,7 @@ export const BusinessCalendarFlow: React.FC<{
               options={TIMEZONE_OPTIONS}
               required
               value={calendar.timeZone}
+              error={attemptedSubmit && !calendar.timeZone.trim() ? "Vui lòng chọn Múi giờ." : undefined}
               onChange={(value) => updateCalendar({ timeZone: value })}
             />
             <DropdownField
@@ -230,6 +237,7 @@ export const BusinessCalendarFlow: React.FC<{
               options={STATUS_OPTIONS}
               required
               value={statusOf(calendar)}
+              error={attemptedSubmit && !statusOf(calendar) ? "Vui lòng chọn Trạng thái." : undefined}
               onChange={(value) => updateCalendar({
                 status: value as BusinessCalendarStatus,
                 isActive: value === "Published",

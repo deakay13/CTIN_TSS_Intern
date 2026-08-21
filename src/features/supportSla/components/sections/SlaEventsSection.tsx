@@ -326,7 +326,6 @@ export const SlaEventsSection: React.FC<{
           <SidePanel
               footer={(
                 <div className={styles.slaEventPanelFooter}>
-                  <ActionButton iconName="Cancel" label="Đóng" onClick={() => setActivePage(undefined)} variant="ghost" />
                   <div className={styles.slaEventPanelFooterActions}>
                     <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy giám sát SLA" onClick={() => runTicketCommand(vm.monitorTicket, "Giám sát SLA đã cập nhật trạng thái.")} variant="ghost" />
                     {vm.canRecalculateSla && (

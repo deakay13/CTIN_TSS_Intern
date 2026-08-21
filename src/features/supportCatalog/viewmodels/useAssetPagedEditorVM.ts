@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 import type { IAsset } from "../models/IAsset";
 import type {
@@ -39,6 +40,8 @@ export const useAssetPagedEditorVM = (
   editor: IAssetPagedEditor,
   options: { initialPageSize?: number; loadAllInitially?: boolean } = {},
 ): IAssetPagedEditorVM => {
+  const isMobile = useIsMobile(768);
+  const initialPageSize = options.initialPageSize || 10;
   const [records, setRecords] = React.useState<readonly IAsset[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
@@ -46,7 +49,7 @@ export const useAssetPagedEditorVM = (
   const [isCursorPaging, setIsCursorPaging] = React.useState(Boolean(editor.listPage));
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSizeState] = React.useState(
-    normalizePageSize(options.initialPageSize || 10),
+    normalizePageSize(initialPageSize === 10 && isMobile ? 5 : initialPageSize),
   );
   const [currentPageLink, setCurrentPageLink] = React.useState<string>();
   const [nextLink, setNextLink] = React.useState<string>();

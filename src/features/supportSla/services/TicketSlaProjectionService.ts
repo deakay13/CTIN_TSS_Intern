@@ -68,11 +68,13 @@ export default class TicketSlaProjectionService {
     if (!projection.pauseReason) throw new Error("Ticket SLA hiện không ở trạng thái tạm dừng.");
 
     return {
-      ...projection,
+        ...projection,
       pauseReason: undefined,
       clocks: this.mapClocks(projection.clocks, (target) => {
         const pausedAt = target.clock.pausedAt;
-        if (!pausedAt) throw new Error("Mốc SLA này chưa được tạm dừng.");
+        // A target may have been added after the pause was approved. It was
+        // never paused, so it must continue with its original deadline.
+        if (!pausedAt) return target;
         const pausedMinutes = this.getPausedMinutes(projection.calendarType, pausedAt, resumedAt, calendar);
         if (pausedMinutes < 0) throw new Error("Không thể tiếp tục SLA trước thời điểm tạm dừng.");
         return {

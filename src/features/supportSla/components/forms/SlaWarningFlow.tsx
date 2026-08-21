@@ -85,7 +85,7 @@ export const SlaWarningFlow: React.FC<{
 
   return (
     <SlaFlowShell
-      canContinue={valid}
+      canContinue
       currentStep={0}
       description="Thiết lập ngưỡng, hành động, nhóm quyền ADM nhận cảnh báo và kênh gửi."
       flowId="SLA-FL-05"

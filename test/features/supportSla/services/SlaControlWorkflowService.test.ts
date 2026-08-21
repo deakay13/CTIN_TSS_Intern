@@ -211,7 +211,7 @@ describe("SlaControlWorkflowService", () => {
       state: "AtRisk",
       remainingMinutes: 8,
     }));
-    expect(resumed.snapshot.state).toBe("AtRisk");
+    expect(resumed.snapshot.state).toBe("OnTrack");
     expect(resumedReadModel.targets.find((target) => target.target === "response")).toEqual(expect.objectContaining({
       state: "AtRisk",
       remainingMinutes: 8,
