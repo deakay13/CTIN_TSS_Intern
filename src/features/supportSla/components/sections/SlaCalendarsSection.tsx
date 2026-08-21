@@ -1,5 +1,7 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
 import { useToast } from "@core/ui/Toast";
@@ -81,6 +83,20 @@ export const SlaCalendarsSection: React.FC<{
   const [formOpen, setFormOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const openCreate = React.useCallback((): void => {
+    setSeed(undefined);
+    setFormOpen(true);
+  }, []);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "sla-calendars:create",
+    label: "Thêm lịch",
+    iconName: "Add",
+    intent: "primary",
+    visible: vm.canManageCalendar,
+    onInvoke: openCreate,
+    ariaLabel: "Thêm lịch chính sách",
+  }], [openCreate, vm.canManageCalendar]);
+  useRegisterMobileActions("sla-calendars", mobileActions);
   const filteredCalendars = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return vm.calendars.filter((calendar) => {
@@ -224,10 +240,7 @@ export const SlaCalendarsSection: React.FC<{
             <ActionButton
               iconName="Add"
               label="Thêm lịch chính sách"
-              onClick={() => {
-                setSeed(undefined);
-                setFormOpen(true);
-              }}
+              onClick={openCreate}
               variant="full"
             />
           )}

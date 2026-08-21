@@ -22,6 +22,8 @@ import {
 import { buildCreateProjectForCustomerNavigation } from "../navigation/mdmGuidedCreation";
 import { MdmNextStepPrompt } from "../ui/MdmNextStepPrompt";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useCategoryForm, EMPTY_DRAFT } from "../viewmodels/useCategoryForm";
@@ -236,6 +238,45 @@ const ManagedCategories: React.FC<
     }
     return saved;
   }, existingCustomerCodes);
+  const categoryAddRef = React.useRef(formVM.openAddModal);
+  const categoryReloadRef = React.useRef(vm.reload);
+  const categoryImportRef = React.useRef(formVM.setIsImportModalOpen);
+  categoryAddRef.current = formVM.openAddModal;
+  categoryReloadRef.current = vm.reload;
+  categoryImportRef.current = formVM.setIsImportModalOpen;
+  const mobileCreateCategory = React.useCallback(() => categoryAddRef.current(), []);
+  const mobileImportCategory = React.useCallback(() => categoryImportRef.current(true), []);
+  const mobileRefreshCategories = React.useCallback(() => categoryReloadRef.current(), []);
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "support-categories:create",
+      label: "Thêm khách hàng mới",
+      iconName: "Add",
+      intent: "primary",
+      visible: hasManageRole,
+      onInvoke: mobileCreateCategory,
+      ariaLabel: "Thêm khách hàng mới",
+    },
+    {
+      id: "support-categories:import",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
+      visible: canImport,
+      onInvoke: mobileImportCategory,
+      ariaLabel: "Import khách hàng từ Excel",
+    },
+    {
+      id: "support-categories:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      disabled: vm.isLoading,
+      loading: vm.isLoading,
+      onInvoke: mobileRefreshCategories,
+      ariaLabel: "Làm mới danh mục khách hàng",
+    },
+  ], [canImport, hasManageRole, mobileCreateCategory, mobileImportCategory, mobileRefreshCategories, vm.isLoading]);
+  useRegisterMobileActions("support-categories", mobileActions);
 
   const continueToProject = React.useCallback(() => {
     if (!nextCustomer) return;
@@ -259,7 +300,7 @@ const ManagedCategories: React.FC<
   return (
     <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && (
+      {vm.error && !isMobile && (
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <InlineAlert type="error" message={vm.error} />
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
@@ -300,7 +341,7 @@ const ManagedCategories: React.FC<
               ? { message: `Đang xem Khách hàng ${contextFilter.customerCode || ""}`, invalid: contextFilter.invalid, hasMatches: contextMatchCount > 0, onClear: onClearContext }
               : undefined
           }
-          actionButtons={
+          actionButtons={isMobile ? undefined : (
             hasManageRole || canImport ? (
               <>
                 <style>{`
@@ -320,7 +361,7 @@ const ManagedCategories: React.FC<
                 {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
               </>
             ) : undefined
-          }
+          )}
         />
         <CategoryTable
           categories={vm.isCursorPaging ? filteredCategories : pagination.paginatedItems}

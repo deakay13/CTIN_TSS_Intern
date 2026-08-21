@@ -1,5 +1,7 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
 import { ConfirmDialog } from "@core/ui/fields";
@@ -62,6 +64,47 @@ export const SlaWarningsSection: React.FC<{
   const [selectedStatus, setSelectedStatus] = React.useState("all");
   const [logSearchText, setLogSearchText] = React.useState("");
   const [selectedLogStatus, setSelectedLogStatus] = React.useState("all");
+  const openCreate = React.useCallback((): void => {
+    setSeed(undefined);
+    setFormOpen(true);
+  }, []);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "sla-warnings:create",
+      label: "Tạo cảnh báo",
+      iconName: "Add",
+      intent: "primary",
+      visible: vm.canManageNotifications && !showNotificationLog,
+      onInvoke: openCreate,
+      ariaLabel: "Tạo chính sách cảnh báo SLA",
+    },
+    {
+      id: "sla-warnings:import",
+      label: "Nhập Excel",
+      iconName: "Upload",
+      visible: vm.canManageNotifications && !showNotificationLog,
+      disabled: isImportingWarnings,
+      loading: isImportingWarnings,
+      onInvoke: () => warningImportInputRef.current?.click(),
+      ariaLabel: "Nhập chính sách cảnh báo SLA từ Excel",
+    },
+    {
+      id: "sla-warnings:evaluate",
+      label: showNotificationLog ? "Quay lại" : "Đánh giá hàng đợi",
+      iconName: showNotificationLog ? "Back" : "Processing",
+      visible: vm.canManageNotifications,
+      loading: isRunningCommand && command?.kind === "evaluate",
+      onInvoke: () => showNotificationLog
+        ? setShowNotificationLog(false)
+        : setCommand({
+          kind: "evaluate",
+          title: "Đánh giá hàng đợi thông báo?",
+          message: "Hệ thống sẽ quét toàn bộ Ticket SLA đang hoạt động, kiểm tra ngưỡng, phân giải người nhận ADM và chỉ tạo thông báo chưa tồn tại.",
+        }),
+      ariaLabel: showNotificationLog ? "Quay lại danh sách cảnh báo" : "Đánh giá hàng đợi thông báo SLA",
+    },
+  ], [command, isImportingWarnings, isRunningCommand, openCreate, showNotificationLog, vm.canManageNotifications]);
+  useRegisterMobileActions("sla-warnings", mobileActions);
   const filteredWarnings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return vm.warnings.filter((warning) => {
@@ -412,10 +455,7 @@ export const SlaWarningsSection: React.FC<{
             <ActionButton
               iconName="Add"
               label="Tạo cảnh báo"
-              onClick={() => {
-                setSeed(undefined);
-                setFormOpen(true);
-              }}
+              onClick={openCreate}
               variant="full"
             />
           )}

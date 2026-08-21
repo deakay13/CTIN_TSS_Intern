@@ -277,7 +277,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     return { projectId: input.projectId, severities, issues };
   }
 
-  public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date): Promise<void> {
+  public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, _correlationId?: string): Promise<void> {
     const existing = await this.getTicketSla(ticketId);
     if (!existing) throw new Error(`Ticket #${ticketId} has no persisted SLA row.`);
     const events = await this.getEvents(existing.row.Id);
@@ -304,17 +304,19 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       ticketId,
       existing.row.Id,
       terminalState === "Breached" ? "BREACH" : "MET",
-      `${ticketId}:${milestone}:${eventState}`,
+      operationKey || `${ticketId}:${milestone}:${eventState}`,
       existing.row.SlaStatus,
       terminalState ? { milestone, state: terminalState } : { milestone },
       occurredAt,
     );
   }
 
-  public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
+  public async pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, _correlationId?: string): Promise<void> {
+    const waitingStatus = reason === "ApprovedHold" ? "ApprovedHold" : reason === "Customer" ? "WaitingCustomer" : undefined;
+    if (!waitingStatus) return;
     const existing = await this.getTicketSla(ticketId);
     if (!existing) throw new Error(`Ticket #${ticketId} has no persisted SLA row.`);
-    const requestKey = `${ticketId}:pause:${occurredAt.toISOString()}`;
+    const requestKey = operationKey || `${ticketId}:pause:${occurredAt.toISOString()}`;
     await this.addEvent(
       ticketId,
       existing.row.Id,
@@ -334,7 +336,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
           activePause: {
             requestKey,
             status: "PendingApproval",
-            ticketStatus: "WaitingCustomer",
+            ticketStatus: waitingStatus,
             reason,
             requestedBy: {
               id: "tkt-gateway-tkt",
@@ -351,10 +353,10 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     );
   }
 
-  public async resume(ticketId: number, occurredAt: Date): Promise<void> {
+  public async resume(ticketId: number, occurredAt: Date, operationKey?: string, _correlationId?: string): Promise<void> {
     const existing = await this.getTicketSla(ticketId);
     if (!existing) throw new Error(`Ticket #${ticketId} has no persisted SLA row.`);
-    await this.addEvent(ticketId, existing.row.Id, "RESUME", `${ticketId}:RESUME:${occurredAt.toISOString()}`, existing.row.SlaStatus, undefined, occurredAt);
+    await this.addEvent(ticketId, existing.row.Id, "RESUME", operationKey || `${ticketId}:RESUME:${occurredAt.toISOString()}`, existing.row.SlaStatus, undefined, occurredAt);
   }
 
   private async prepareConfiguration(input: ISlaResolutionInput): Promise<{

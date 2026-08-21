@@ -10,6 +10,22 @@ import type { IAssetRmaCase } from "../models/IAssetRmaCase";
 import { AssetRmaMapper, ASSET_RMA_FIELDS, type IAssetRmaListItem } from "../helpers/AssetRmaMapper";
 import { AssetRmaCommandRepository } from "./AssetRmaCommandRepository";
 
+const RMA_QUERY_SELECT = [
+  ASSET_RMA_FIELDS.id,
+  "TicketId/Id",
+  ASSET_RMA_FIELDS.assetId,
+  ASSET_RMA_FIELDS.originalSerialNumber,
+  ASSET_RMA_FIELDS.replacementSerialNumber,
+  ASSET_RMA_FIELDS.vendorCaseReference,
+  ASSET_RMA_FIELDS.status,
+  ASSET_RMA_FIELDS.openedAt,
+  ASSET_RMA_FIELDS.note,
+  ASSET_RMA_FIELDS.owner,
+  ASSET_RMA_FIELDS.receivedAt,
+  ASSET_RMA_FIELDS.defectReceivedAt,
+  ASSET_RMA_FIELDS.defectReturnedAt,
+];
+
 export default class AssetRmaRepository extends ListRepository {
   private commandRepo: AssetRmaCommandRepository;
 
@@ -27,7 +43,8 @@ export default class AssetRmaRepository extends ListRepository {
 
   public async getById(id: number): Promise<IAssetRmaCase | undefined> {
     const item = await this.getItemById<IAssetRmaListItem>(this.getConfiguredListTitle(), id, {
-      select: Object.values(ASSET_RMA_FIELDS),
+      select: RMA_QUERY_SELECT,
+      expand: ["TicketId"],
     });
     return item ? AssetRmaMapper.mapCase(item) : undefined;
   }
@@ -36,7 +53,8 @@ export default class AssetRmaRepository extends ListRepository {
     let items: IAssetRmaListItem[] = [];
     try {
       items = await this.getAllItems<IAssetRmaListItem>(this.getConfiguredListTitle(), {
-        select: Object.values(ASSET_RMA_FIELDS),
+        select: RMA_QUERY_SELECT,
+        expand: ["TicketId"],
         top: 4000,
       });
     } catch (e) {

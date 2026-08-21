@@ -69,13 +69,13 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     setCreationContext(undefined);
   };
 
-  const openAddModal = () => {
+  const openAddModal = React.useCallback(() => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext(undefined);
     setIsModalOpen(true);
-  };
+  }, []);
 
   const openAddModalForProject = (project: ISupportProject) => {
     setDraft({ ...EMPTY_DRAFT });

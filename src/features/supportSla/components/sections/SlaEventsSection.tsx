@@ -1,5 +1,7 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
 import { CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
@@ -172,6 +174,17 @@ export const SlaEventsSection: React.FC<{
     vm.selectTicketSla(aggregate);
     setQuickAction(action);
   };
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "sla-events:controls",
+    label: "Điều khiển SLA",
+    iconName: "Settings",
+    intent: "primary",
+    visible: vm.ticketSla.snapshot.ticketId > 0 && (vm.canOperateSla || vm.canRecalculateSla),
+    onInvoke: () => setActivePage("controls"),
+    ariaLabel: "Mở điều khiển SLA cho phiếu đang chọn",
+  }], [vm.canOperateSla, vm.canRecalculateSla, vm.ticketSla.snapshot.ticketId]);
+  useRegisterMobileActions("sla-events", mobileActions);
 
   const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([
     { key: "pause", text: "Gửi yêu cầu tạm dừng", iconName: "Pause", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt, onClick: () => openQuickAction(aggregate, "pause") },

@@ -32,4 +32,5 @@ export interface ITicketCommandStore {
   updateActivityPersistenceState?(activityId: number, state: TicketActivityPersistenceState, expectedVersion?: string): Promise<void>;
   getActivity?(ticketId: number, activityId: number): Promise<ITicketActivityRecord | undefined>;
   listActivities?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
+  listPendingActivities?(ticketId: number): Promise<readonly ITicketActivityRecord[]>;
 }

@@ -34,12 +34,13 @@ const toSharePointEventType = (type: TicketSlaEventType): "START" | "WARN" | "PA
   if (type === "SLA_BREACHED") return "BREACH";
   if (type === "SLA_MET") return "MET";
   if (type === "SLA_RESUMED") return "RESUME";
+  if (type === "FIRST_RESPONSE_RECORDED" || type === "SLA_PAUSE_APPROVED" || type === "SLA_PAUSE_REJECTED") return type === "SLA_PAUSE_APPROVED" ? "PAUSE" : type === "SLA_PAUSE_REJECTED" ? "START" : "MET";
   // The live EventType choice predates milestone events. Keep the durable
   // choice valid and retain the exact milestone in NewValueJson/auditJson.
   if (type === "ONSITE_RECORDED" || type === "WORKAROUND_RECORDED" ||
     type === "TICKET_RESOLVED" || type === "TICKET_CLOSED" ||
     type === "TICKET_REOPENED" || type === "TICKET_CANCELLED") return "START";
-  return "PAUSE";
+  throw new Error(`Unsupported SLA event type '${type}'.`);
 };
 
 const fromSharePointEventType = (value: unknown): TicketSlaEventType => {
@@ -114,11 +115,17 @@ export default class TicketSlaEventRepository extends ListRepository implements 
       top: 1,
     });
     if (existing.items.length) return { ...event, id: Number(existing.items[0].Id) };
+    let persistedEventType: "START" | "WARN" | "PAUSE" | "RESUME" | "BREACH" | "MET";
+    try {
+      persistedEventType = toSharePointEventType(event.type);
+    } catch (error) {
+      throw new Error(`[SLA_EVENT_MAPPING_FAILED] correlationId=${event.eventKey}: ${error instanceof Error ? error.message : String(error)}`);
+    }
     const created = await this.addItem<{ Id?: number }>(this.listTitle(), {
       Title: event.eventKey,
       [`${TICKET_SLA_EVENT_FIELDS.ticketLookup}Id`]: event.ticketId,
       [`${TICKET_SLA_EVENT_FIELDS.ticketSlaLookup}Id`]: event.ticketSlaId,
-      [TICKET_SLA_EVENT_FIELDS.eventType]: toSharePointEventType(event.type),
+      [TICKET_SLA_EVENT_FIELDS.eventType]: persistedEventType,
       [TICKET_SLA_EVENT_FIELDS.idempotencyKey]: event.eventKey,
       [TICKET_SLA_EVENT_FIELDS.occurredAt]: event.occurredAt.toISOString(),
       [TICKET_SLA_EVENT_FIELDS.previousValueJson]: event.previousValueJson || JSON.stringify({ state: event.state }),
@@ -209,18 +216,31 @@ export default class TicketSlaEventRepository extends ListRepository implements 
   }
 
   private parseJsonNote(value: string): unknown {
+    const decodeEntities = (input: string): string => {
+      let decoded = input;
+      for (let pass = 0; pass < 5; pass += 1) {
+        const next = decoded
+          .replace(/&quot;|&#34;/gi, '"')
+          .replace(/&apos;|&#39;/gi, "'")
+          .replace(/&lt;/gi, "<")
+          .replace(/&gt;/gi, ">")
+          .replace(/&#123;/gi, "{")
+          .replace(/&#125;/gi, "}")
+          .replace(/&#91;/gi, "[")
+          .replace(/&#93;/gi, "]")
+          .replace(/&#x7b;/gi, "{")
+          .replace(/&#x7d;/gi, "}")
+          .replace(/&#x5b;/gi, "[")
+          .replace(/&#x5d;/gi, "]")
+          .replace(/&amp;/gi, "&");
+        if (next === decoded) break;
+        decoded = next;
+      }
+      return decoded;
+    };
     const candidates = [
       value.trim(),
-      value
-        .replace(/<[^>]*>/g, "")
-        .replace(/&quot;/g, '"')
-        .replace(/&#34;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&apos;/g, "'")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&amp;/g, "&")
-        .trim(),
+      decodeEntities(value.replace(/<[^>]*>/g, "")).trim(),
     ];
     for (const candidate of candidates) {
       try {

@@ -22,6 +22,7 @@ import { TicketMetrics } from "./TicketMetrics";
 import { TicketQueueTabs } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "../../styles/Tickets.module.scss";
+import { useIsMobile } from "@core/hooks";
 
 export interface ITicketsProps {
   queue: TicketQueueKind;
@@ -48,6 +49,9 @@ export interface ITicketsProps {
   onPreviousPage?(): void;
   onPageSizeChange?(pageSize: number): void;
   loadTicketForAction?(ticketId: number): Promise<ITicketQueueItem | undefined>;
+  isMoreFiltersOpen?: boolean;
+  onMoreFiltersOpen?(): void;
+  onMoreFiltersClose?(): void;
 }
 
 const includesAny = (value: string | undefined | null, candidates: readonly string[]): boolean => {
@@ -84,7 +88,11 @@ export const Tickets: React.FC<ITicketsProps> = ({
   onPreviousPage = () => undefined,
   onPageSizeChange = () => undefined,
   loadTicketForAction,
+  isMoreFiltersOpen: controlledMoreFiltersOpen,
+  onMoreFiltersOpen,
+  onMoreFiltersClose,
 }) => {
+  const isMobile = useIsMobile();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [slaFilter, setSlaFilter] = React.useState("all");
@@ -94,7 +102,16 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [requesterFilter, setRequesterFilter] = React.useState("");
   const [createdFromFilter, setCreatedFromFilter] = React.useState("");
   const [createdToFilter, setCreatedToFilter] = React.useState("");
-  const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
+  const [internalMoreFiltersOpen, setInternalMoreFiltersOpen] = React.useState(false);
+  const isMoreFiltersOpen = controlledMoreFiltersOpen ?? internalMoreFiltersOpen;
+  const openMoreFilters = React.useCallback(() => {
+    if (onMoreFiltersOpen) onMoreFiltersOpen();
+    else setInternalMoreFiltersOpen(true);
+  }, [onMoreFiltersOpen]);
+  const closeMoreFilters = React.useCallback(() => {
+    if (onMoreFiltersClose) onMoreFiltersClose();
+    else setInternalMoreFiltersOpen(false);
+  }, [onMoreFiltersClose]);
   const [activeActionState, setActiveActionState] = React.useState<{ ticket: ITicketQueueItem; action?: TicketActionType } | undefined>();
   const [executingTicketId, setExecutingTicketId] = React.useState<number | undefined>();
   const [quickActionError, setQuickActionError] = React.useState<string | undefined>();
@@ -336,7 +353,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       <PageLayout
         title="Phiếu hỗ trợ kỹ thuật"
         description="Theo dõi và xử lý các phiếu hỗ trợ kỹ thuật theo phạm vi được cấp."
-        actions={(
+        actions={!isMobile && (
           <div className={styles.headerActions}>
             {lastRefreshedAt && (
               <span className={styles.lastRefreshed}>
@@ -412,7 +429,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
             aria-label="Mở bộ lọc thêm"
             iconName="Filter"
             label="Bộ lọc nâng cao"
-            onClick={() => setIsMoreFiltersOpen(true)}
+            onClick={openMoreFilters}
             variant="ghost"
           />
         </div>
@@ -465,7 +482,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       <SidePanel
         headerIcon="Filter"
         isOpen={isMoreFiltersOpen}
-        onClose={() => setIsMoreFiltersOpen(false)}
+        onClose={closeMoreFilters}
         title="Bộ lọc nâng cao"
         width="medium"
       >
@@ -521,7 +538,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
               disabled={Boolean(dateRangeError)}
               onClick={() => {
                 publishServerFilters();
-                setIsMoreFiltersOpen(false);
+                closeMoreFilters();
               }}
               variant="full"
             />

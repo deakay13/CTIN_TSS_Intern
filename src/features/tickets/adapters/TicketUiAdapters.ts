@@ -706,6 +706,16 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     }));
   }
 
+  public reconcilePendingSla(ticketId: number, mode: import("../contracts/ITicketContracts").TicketSlaReconcileMode): Promise<import("../contracts/ITicketContracts").ITicketCommandResult<ITicketReadModel>> {
+    return this.runtime.commandService.reconcilePendingSla({
+      ticketId,
+      mode,
+      actor: this.runtime.actor,
+      occurredAt: new Date(),
+      correlationId: `ticket-sla-reconcile:${ticketId}:${Date.now()}`,
+    });
+  }
+
   private async loadAllActivityPages(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
     if (!this.runtime.activityQuery?.listPage) return [];
     const records: ITicketActivityRecord[] = [];

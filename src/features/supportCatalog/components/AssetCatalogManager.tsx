@@ -27,6 +27,8 @@ import { AssetCursorPagination } from "./AssetManager/AssetCursorPagination";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
@@ -340,10 +342,53 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   const replacedCount = summaryAssets.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
   const retiredCount = summaryAssets.filter((a: IAsset) => a.status === "Retired").length;
 
+  const openImportAssets = React.useCallback(async (): Promise<void> => {
+    if (vm.isCursorPaging) await vm.loadAll();
+    formVM.setIsImportModalOpen(true);
+  }, [formVM.setIsImportModalOpen, vm.isCursorPaging, vm.loadAll]);
+  const assetCreateRef = React.useRef(formVM.openAddModal);
+  const assetImportRef = React.useRef(openImportAssets);
+  const assetReloadRef = React.useRef(vm.reload);
+  assetCreateRef.current = formVM.openAddModal;
+  assetImportRef.current = openImportAssets;
+  assetReloadRef.current = vm.reload;
+  const mobileCreateAsset = React.useCallback(() => assetCreateRef.current(), []);
+  const mobileImportAssets = React.useCallback(() => assetImportRef.current(), []);
+  const mobileRefreshAssets = React.useCallback(() => assetReloadRef.current(), []);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "assets:create",
+      label: "Thêm thiết bị mới",
+      iconName: "Add",
+      intent: "primary",
+      visible: hasManageRole,
+      onInvoke: mobileCreateAsset,
+      ariaLabel: "Thêm thiết bị mới",
+    },
+    {
+      id: "assets:import",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
+      visible: canImport,
+      onInvoke: mobileImportAssets,
+      ariaLabel: "Import thiết bị từ Excel",
+    },
+    {
+      id: "assets:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      disabled: vm.isLoading,
+      loading: vm.isLoading,
+      onInvoke: mobileRefreshAssets,
+      ariaLabel: "Làm mới danh sách thiết bị",
+    },
+  ], [canImport, hasManageRole, mobileCreateAsset, mobileImportAssets, mobileRefreshAssets, vm.isLoading]);
+  useRegisterMobileActions("assets", mobileActions);
+
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && (
+      {vm.error && !isMobile && (
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
           <InlineAlert type="error" message={vm.error} />
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
@@ -389,7 +434,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
           STATUS_LABELS={STATUS_LABELS}
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
-          actionButtons={
+          actionButtons={isMobile ? undefined : (
             hasManageRole || canImport ? (
               <>
                 <style>{`
@@ -410,10 +455,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
-                  onClick={async () => {
-                    if (vm.isCursorPaging) await vm.loadAll();
-                    formVM.setIsImportModalOpen(true);
-                  }}
+                  onClick={openImportAssets}
                 />}
                 {hasManageRole && <ActionButton
                   variant="full"
@@ -423,7 +465,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                 />}
               </>
             ) : undefined
-          }
+          )}
         />
 
         <AssetTable

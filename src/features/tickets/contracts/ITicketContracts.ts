@@ -82,6 +82,13 @@ export interface IChangeTicketStatusCommand extends ITicketCommandMeta {
   readonly reason?: string;
 }
 
+export type TicketSlaReconcileMode = "SafeOnly" | "UserConfirmed";
+
+export interface IReconcilePendingSlaCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly mode: TicketSlaReconcileMode;
+}
+
 export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly ticketId: number;
   readonly teamId: number;
@@ -190,7 +197,9 @@ export interface ITicketCommandResult<T> {
     | "DeviceProjectMismatch"
     | "SeverityNotFound"
     | "SlaNotConfigured"
-    | "TicketCodeAllocationFailed";
+    | "TicketCodeAllocationFailed"
+    | "RetryRequired"
+    | "DataQualityConflict";
   readonly message?: string;
   readonly warning?: string;
 }
@@ -317,6 +326,7 @@ export interface ITicketCommandService {
   create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   assign(command: IAssignTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   updateResolutionContent(command: IUpdateTicketResolutionContentCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   resolve(command: IResolveTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

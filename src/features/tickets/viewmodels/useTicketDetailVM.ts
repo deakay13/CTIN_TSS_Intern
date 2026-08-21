@@ -4,12 +4,14 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
 import type { ITicketStoredFormResponse } from "../contracts/ITicketDependencyGateways";
+import type { ITicketCommandResult, ITicketReadModel, TicketSlaReconcileMode } from "../contracts/ITicketContracts";
 
 export interface ITicketDetailDataSource {
   loadTicket(ticketId: number): Promise<ITicket | undefined>;
   loadEvents(ticketId: number): Promise<readonly ITicketEvent[]>;
   loadWorkflowCapabilities?(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined>;
   loadFormResponse?(ticketId: number, responseId: number): Promise<ITicketStoredFormResponse | undefined>;
+  reconcilePendingSla?(ticketId: number, mode: TicketSlaReconcileMode): Promise<ITicketCommandResult<ITicketReadModel>>;
 }
 
 export interface IUseTicketDetailVMOptions {
@@ -26,6 +28,8 @@ interface ITicketDetailState {
   capabilities?: Readonly<Record<string, boolean>>;
   formResponse?: ITicketStoredFormResponse;
   formResponseError?: string;
+  slaSyncError?: string;
+  slaSyncRetryable?: boolean;
 }
 
 const INITIAL_STATE: ITicketDetailState = {
@@ -43,6 +47,15 @@ export const useTicketDetailVM = ({
   const reload = React.useCallback(async (): Promise<void> => {
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
+      let slaSyncError: string | undefined;
+      let slaSyncRetryable = false;
+      if (dataSource.reconcilePendingSla) {
+        const result = await dataSource.reconcilePendingSla(ticketId, "SafeOnly");
+        if (!result.ok) {
+          slaSyncError = result.message || "SLA đang chờ đồng bộ thủ công.";
+          slaSyncRetryable = result.code === "RetryRequired";
+        }
+      }
       const [ticket, events, capabilities] = await Promise.all([
         dataSource.loadTicket(ticketId),
         dataSource.loadEvents(ticketId),
@@ -65,6 +78,8 @@ export const useTicketDetailVM = ({
         capabilities,
         formResponse,
         formResponseError,
+        slaSyncError,
+        slaSyncRetryable,
       }));
     } catch (error) {
       setState((current) => ({
@@ -74,6 +89,23 @@ export const useTicketDetailVM = ({
       }));
     }
   }, [dataSource, ticketId]);
+
+  const reconcilePendingSla = React.useCallback(async (): Promise<void> => {
+    if (!dataSource.reconcilePendingSla) return;
+    setState((current) => ({ ...current, isRunningCommand: true, slaSyncError: undefined }));
+    try {
+      const result = await dataSource.reconcilePendingSla(ticketId, "UserConfirmed");
+      if (!result.ok) {
+        setState((current) => ({ ...current, slaSyncError: result.message || "Không thể đồng bộ SLA.", slaSyncRetryable: result.code === "RetryRequired" }));
+        return;
+      }
+      await reload();
+    } catch (error) {
+      setState((current) => ({ ...current, slaSyncError: toTicketUserMessage(error, "Không thể đồng bộ SLA."), slaSyncRetryable: true }));
+    } finally {
+      setState((current) => ({ ...current, isRunningCommand: false }));
+    }
+  }, [dataSource, reload, ticketId]);
 
   React.useEffect(() => {
     void reload();
@@ -105,6 +137,7 @@ export const useTicketDetailVM = ({
   return {
     ...state,
     reload,
+    reconcilePendingSla,
     runCommand,
   };
 };

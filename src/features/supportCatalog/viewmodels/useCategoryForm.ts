@@ -30,12 +30,12 @@ export const useCategoryForm = (
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
 
-  const openAddModal = () => {
+  const openAddModal = React.useCallback(() => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
     setIsModalOpen(true);
-  };
+  }, []);
 
   const openEditModal = (category: any) => {
     setDraft({

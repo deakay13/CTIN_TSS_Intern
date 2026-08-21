@@ -2,6 +2,9 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageBar, MessageBarType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
+import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ConfirmDialog } from "@core/ui/fields";
 import { FormTemplateCatalog } from "../components/FormTemplateCatalog/FormTemplateCatalog";
 import { FormTemplateDraftPanel } from "../components/FormTemplateCatalog/FormTemplateDraftPanel";
@@ -19,6 +22,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
 }) => {
   const navigate = useNavigate();
   const vm = useFormTemplateCatalogVM({ service });
+  const isMobile = useIsMobile(768);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [historyTemplate, setHistoryTemplate] = React.useState<typeof vm.templates[number]>();
   const [reopenTemplate, setReopenTemplate] = React.useState<typeof vm.templates[number]>();
@@ -59,6 +63,32 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
   const handlePreview = (template: typeof vm.templates[number]): void => {
     navigate(`/admin/form-templates/${encodeURIComponent(template.templateCode)}/preview`);
   };
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "frm-templates:create",
+      label: "Thêm biểu mẫu",
+      iconName: "Add",
+      intent: "primary",
+      visible: vm.canManageTemplates,
+      onInvoke: () => {
+        vm.dismissMutationError();
+        vm.clearDraftFindings();
+        setPanelOpen(true);
+      },
+      ariaLabel: "Thêm biểu mẫu mới",
+    },
+    {
+      id: "frm-templates:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      onInvoke: vm.reload,
+      loading: vm.isLoading,
+      disabled: vm.isLoading,
+      ariaLabel: "Làm mới danh sách biểu mẫu",
+    },
+  ], [vm.canManageTemplates, vm.clearDraftFindings, vm.dismissMutationError, vm.isLoading, vm.reload]);
+  useRegisterMobileActions("frm-templates", mobileActions);
 
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách biểu mẫu..." />;
   if (vm.loadError) {
@@ -104,7 +134,7 @@ export const FormTemplateCatalogPage: React.FC<IFormTemplateCatalogPageProps> = 
         onHistory={handleHistory}
         canEditTemplate={vm.canEditTemplate}
         canArchiveTemplate={vm.canArchiveTemplate}
-        onAdd={vm.canManageTemplates
+        onAdd={!isMobile && vm.canManageTemplates
           ? () => {
             vm.dismissMutationError();
             vm.clearDraftFindings();

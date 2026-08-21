@@ -8,6 +8,8 @@ import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
 import type { IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
 import { Tickets } from "../../components/Tickets/Tickets";
 import { useTicketListVM, type ITicketQueueDataSource } from "../../viewmodels/useTicketListVM";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import type { ITicketActionPanelProps } from "../../components/TicketActionPanel/TicketActionPanel";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
@@ -21,6 +23,35 @@ export interface ITicketListPageProps {
 export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, actionPanelProps }) => {
   const navigate = useNavigate();
   const vm = useTicketListVM({ access, dataSource });
+  const [isMoreFiltersOpen, setIsMoreFiltersOpen] = React.useState(false);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "tickets:list:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      onInvoke: vm.reload,
+      disabled: vm.isLoading,
+      loading: vm.isLoading,
+      ariaLabel: "Làm mới danh sách yêu cầu",
+    },
+    {
+      id: "tickets:list:create",
+      label: "Tạo phiếu",
+      iconName: "Add",
+      onInvoke: () => navigate("/tickets/new"),
+      visible: vm.canCreateTicket,
+      ariaLabel: "Tạo phiếu yêu cầu mới",
+      intent: "primary",
+    },
+    {
+      id: "tickets:list:advanced-filter",
+      label: "Bộ lọc nâng cao",
+      iconName: "Filter",
+      onInvoke: () => setIsMoreFiltersOpen(true),
+      ariaLabel: "Mở bộ lọc nâng cao",
+    },
+  ], [navigate, setIsMoreFiltersOpen, vm.canCreateTicket, vm.isLoading, vm.reload]);
+  useRegisterMobileActions("tickets:list", mobileActions);
 
   const panelPropsWithReload = React.useMemo(() => {
     if (!actionPanelProps) return undefined;
@@ -150,6 +181,9 @@ export const ListPage: React.FC<ITicketListPageProps> = ({ access, dataSource, a
       onPageSizeChange={vm.setPageSize}
       loadTicketForAction={vm.loadTicketForAction}
       onServerFiltersChange={(filters) => vm.setServerFilters(filters)}
+      isMoreFiltersOpen={isMoreFiltersOpen}
+      onMoreFiltersOpen={() => setIsMoreFiltersOpen(true)}
+      onMoreFiltersClose={() => setIsMoreFiltersOpen(false)}
     />
   );
 };
