@@ -1,6 +1,6 @@
 import * as React from "react";
 import { IconButton, Spinner, SpinnerSize, type IButton } from "@fluentui/react";
-import { keyframes, mergeStyleSets } from "@fluentui/merge-styles";
+import { keyframes, mergeStyleSets } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
 import { useLocation } from "react-router-dom";
 import { useMobileActions } from "./MobileActionProvider";
