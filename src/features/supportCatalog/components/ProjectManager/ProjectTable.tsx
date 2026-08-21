@@ -4,6 +4,7 @@ import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
 const formatDeviceListForTable = (value?: string): string => {
   if (!value) return "—";
@@ -28,6 +29,7 @@ export interface IProjectTableProps {
   emptyTitle?: string;
   emptyDescription?: string;
   loading?: boolean;
+  isMobile?: boolean;
 }
 
 export const ProjectTable: React.FC<IProjectTableProps> = ({
@@ -39,6 +41,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   emptyTitle,
   emptyDescription,
   loading = false,
+  isMobile = false,
 }) => {
   const columns: Column<ISupportProject>[] = [
     {
@@ -129,6 +132,27 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
         </div>
       ),
     });
+  }
+
+  const cards = projects.map((item) => ({
+    key: String(item.id),
+    title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code}</MdmRecordLink>,
+    subtitle: formatProjectNameForTable(item.projectName) || item.code,
+    actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác dự án" /> : undefined,
+    fields: [
+      { label: "PO", value: item.poCode || "—" },
+      { label: "Khách hàng", value: <MdmRecordLink to={getCustomerHref?.(item)} ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}>{item.customerName || "—"}</MdmRecordLink> },
+      { label: "Tên thiết bị", value: item.deviceName || "—" },
+      { label: "Serial Number", value: item.deviceSerialNumber || "—" },
+      { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
+      { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
+      { label: "Vendor", value: item.vendorID || "—" },
+      { label: "Cảnh báo", value: item.customerWarning || item.vendorWarning || "—" },
+    ],
+  }));
+
+  if (isMobile) {
+    return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy dự án nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."} />;
   }
 
   const visibleColumns = columns.filter(

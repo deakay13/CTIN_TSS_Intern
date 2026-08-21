@@ -17,10 +17,7 @@ export interface IFrmManagementLayoutProps {
 }
 
 export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
-  activeArea,
   children,
-  onTemplates,
-  onEmailTemplates,
 }) => {
   const [isCompactContainer, setIsCompactContainer] = React.useState(false);
   const shellRef = React.useRef<HTMLElement | null>(null);
@@ -56,34 +53,6 @@ export const FrmManagementLayout: React.FC<IFrmManagementLayoutProps> = ({
       }`}
     >
       <div className={styles.managementLayoutContainer}>
-        {(onTemplates || onEmailTemplates) && (
-          <nav className={styles.topNavTabs} aria-label="Khu vực quản lý biểu mẫu">
-            <div className={styles.topNavTabsList}>
-              {onTemplates && (
-                <button
-                  type="button"
-                  className={`${styles.tabButton} ${activeArea === "templates" ? styles.tabButtonActive : ""}`}
-                  disabled={activeArea === "templates"}
-                  aria-current={activeArea === "templates" ? "page" : undefined}
-                  onClick={onTemplates}
-                >
-                  Biểu mẫu
-                </button>
-              )}
-              {onEmailTemplates && (
-                <button
-                  type="button"
-                  className={`${styles.tabButton} ${activeArea === "email" ? styles.tabButtonActive : ""}`}
-                  disabled={activeArea === "email"}
-                  aria-current={activeArea === "email" ? "page" : undefined}
-                  onClick={onEmailTemplates}
-                >
-                  Mẫu email
-                </button>
-              )}
-            </div>
-          </nav>
-        )}
         <div className={styles.contentFullWidth}>
           <div
             id="frm-active-management-content"

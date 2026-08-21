@@ -149,6 +149,7 @@ export const useAssetList = (
     selectedStatus, setSelectedStatus,
     startDate, setStartDate,
     endDate, setEndDate,
+    contextAssets,
     filteredAssets,
     exactSnLookupAsset,
     projectMap,

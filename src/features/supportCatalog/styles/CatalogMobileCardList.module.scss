@@ -1,0 +1,69 @@
+.cards {
+  display: grid;
+  gap: 10px;
+}
+
+.card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d5e2ef;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.heading {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.heading strong,
+.field strong {
+  overflow-wrap: anywhere;
+}
+
+.heading strong { color: #075ea8; }
+.heading span { color: #64748b; font-size: 12px; overflow-wrap: anywhere; }
+.actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding-top: 12px;
+}
+
+.field { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.field > span { color: #64748b; font-size: 11px; }
+.field > strong { color: #1e293b; font-size: 12px; font-weight: 500; }
+.empty { padding: 20px 0; }
+
+.loadingCard {
+  height: 150px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f8fafc 25%, #eef2f7 37%, #f8fafc 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingCard { animation: none; }
+}
+

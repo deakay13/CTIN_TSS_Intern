@@ -3,6 +3,7 @@ import DataTable, { Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type IAsset, type AssetStatus } from "../../models/IAsset";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
 const STATUS_LABELS: Record<string, string> = {
   Operating: "Đang hoạt động",
@@ -42,6 +43,7 @@ export interface IAssetTableProps {
   emptyTitle?: string;
   emptyDescription?: string;
   loading?: boolean;
+  isMobile?: boolean;
 }
 
 export const AssetTable: React.FC<IAssetTableProps> = ({
@@ -58,6 +60,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   emptyTitle,
   emptyDescription,
   loading = false,
+  isMobile = false,
 }) => {
   const columns: Column<IAsset>[] = [
     {
@@ -119,6 +122,37 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       ),
     } as Column<IAsset>] : []),
   ];
+
+  const getVendorName = (item: IAsset): string => {
+    let name = item.vendorName || "";
+    if (name.includes("[object Object]")) name = "";
+    if (item.vendorId && dynamicVendorOptions.length > 0) {
+      const found = dynamicVendorOptions.find((option: any) => option.id === item.vendorId);
+      if (found) name = found.vendorName || found.value;
+    }
+    return name || "-";
+  };
+
+  const cards = assets.map((item) => ({
+    key: String(item.id),
+    title: <strong style={{ color: "#0078d4" }}>{item.assetCode}</strong>,
+    subtitle: item.assetName || item.serialNumber,
+    actions: (hasManageRole || canReplaceSerial) ? <CatalogOverflowActions actions={[
+      ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
+      ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
+      { key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) },
+    ]} ariaLabel="Thao tác thiết bị" /> : undefined,
+    fields: [
+      { label: "Hãng", value: getVendorName(item) },
+      { label: "Part Number", value: item.partNumber || "-" },
+      { label: "Serial Number", value: item.serialNumber },
+      { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "-" },
+    ],
+  }));
+
+  if (isMobile) {
+    return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."} />;
+  }
 
   return <DataTable
         items={assets as any[]}

@@ -1,4 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { SPHttpClient } from "@microsoft/sp-http";
 
 import {
   ENV_TSS_DEVICES_LIST_TITLE,
@@ -40,6 +41,26 @@ export default class AssetRepository extends ListRepository {
       items: result.items.map((item) => AssetMapper.mapAsset(item)),
       nextLink: result.nextLink,
     };
+  }
+
+  public async getTotalCount(): Promise<number> {
+    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
+    const response = await this.context.spHttpClient.get(
+      endpoint,
+      SPHttpClient.configurations.v1,
+      { headers: { Accept: "application/json;odata=nometadata" } },
+    );
+    if (!response.ok) {
+      throw new Error(`Không thể tải tổng số thiết bị. Mã lỗi ${response.status}.`);
+    }
+
+    const payload = await response.json();
+    const count = Number(payload?.ItemCount ?? payload?.d?.ItemCount);
+    if (!Number.isInteger(count) || count < 0) {
+      throw new Error("Tổng số thiết bị không hợp lệ.");
+    }
+    return count;
   }
 
   private async getFirstPage(pageSize: number) {

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import {
   type IMdmNavigationItem,
 } from "../viewmodels/useMdmNavigationVM";
-import styles from "./MdmNavigation.module.scss";
+import styles from "../styles/MdmNavigation.module.scss";
 
 export interface IMdmSectionNavProps {
   readonly items: readonly IMdmNavigationItem[];

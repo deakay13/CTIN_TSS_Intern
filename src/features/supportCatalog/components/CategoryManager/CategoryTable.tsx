@@ -4,6 +4,7 @@ import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { formatRegionDisplay } from "@features/supportCore";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
 export interface ICategoryTableProps {
   categories: readonly ISupportCategory[];
@@ -13,6 +14,7 @@ export interface ICategoryTableProps {
   emptyTitle?: string;
   emptyDescription?: string;
   loading?: boolean;
+  isMobile?: boolean;
 }
 
 export const CategoryTable: React.FC<ICategoryTableProps> = ({
@@ -23,6 +25,7 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
   emptyTitle,
   emptyDescription,
   loading = false,
+  isMobile = false,
 }) => {
   const columns: Column<ISupportCategory>[] = [
     {
@@ -75,6 +78,24 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
         </div>
       ),
     });
+  }
+
+  const cards = categories.map((item) => ({
+    key: String(item.id),
+    title: <MdmRecordLink to={getProjectsHref?.(item)} ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}>{item.code}</MdmRecordLink>,
+    subtitle: item.name,
+    actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác khách hàng" /> : undefined,
+    fields: [
+      { label: "Số điện thoại", value: item.phone || "—" },
+      { label: "Email", value: item.email || "—" },
+      { label: "Khu vực", value: formatRegionDisplay(item.region as any) },
+      { label: "Nhóm dịch vụ", value: item.serviceGroup || "Bảo hành" },
+      { label: "Trạng thái", value: item.isActive ? "Hoạt động" : "Không hoạt động" },
+    ],
+  }));
+
+  if (isMobile) {
+    return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc."} />;
   }
 
   return (

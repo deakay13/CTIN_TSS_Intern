@@ -7,6 +7,7 @@ import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import { AssetCatalogManager } from "../components/AssetCatalogManager";
+import { CatalogMobileCardList } from "../components/CatalogMobileCardList";
 import { AssetFilterBar } from "../components/AssetManager/AssetFilterBar";
 import { MdmRecordLink } from "../ui/MdmRecordLink";
 import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
@@ -360,7 +361,26 @@ const ReadOnlyAssets: React.FC<{
           onClearAll={() => { setSearchTerm(""); setSelectedStatus("all"); setStartDate(""); setEndDate(""); }}
         />
 
-        <DataTable
+        {isMobile || isTablet ? (
+          <CatalogMobileCardList
+            cards={pagination.paginatedItems.map((item) => ({
+              key: String(item.id),
+              title: <strong style={{ color: "#0078d4" }}>{item.assetCode}</strong>,
+              subtitle: item.assetName || item.serialNumber,
+              fields: [
+                { label: "Mã hợp đồng", value: item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "-") },
+                { label: "Hãng", value: item.vendorName || "-" },
+                { label: "Part Number", value: item.partNumber || "-" },
+                { label: "Serial Number", value: item.serialNumber || "-" },
+                { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
+                { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
+                { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status },
+              ],
+            }))}
+            emptyTitle={hasContext && contextAssets.length === 0 ? "Không tìm thấy thiết bị theo liên kết" : "Không tìm thấy thiết bị nào"}
+            emptyDescription={hasContext && contextAssets.length === 0 ? "Không có thiết bị phù hợp trong phạm vi dữ liệu của bạn." : "Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."}
+          />
+        ) : <DataTable
           items={pagination.paginatedItems}
           columns={columns}
           scrollMode="page"
@@ -374,7 +394,7 @@ const ReadOnlyAssets: React.FC<{
               ? "Không có Thiết bị phù hợp trong phạm vi dữ liệu của bạn."
               : "Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."
           }
-        />
+        />}
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}
