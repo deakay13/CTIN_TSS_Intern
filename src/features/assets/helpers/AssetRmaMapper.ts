@@ -20,7 +20,7 @@ export const ASSET_RMA_FIELDS = {
   defectReturnedAt: "DefectReturnedAt",
 } as const;
 
-export type IAssetRmaListItem = Record<string, string | number | { Id?: unknown } | undefined>;
+export type IAssetRmaListItem = Record<string, string | number | { Id?: unknown; Title?: unknown; EMail?: unknown } | undefined>;
 
 export class AssetRmaMapper {
   public static mapCase(item: IAssetRmaListItem): IAssetRmaCase {
@@ -97,7 +97,12 @@ export class AssetRmaMapper {
 
   private static getOptionalString(item: IAssetRmaListItem, field: string): string | undefined {
     const value = item[field];
-    return typeof value === "string" && value.trim() ? value : undefined;
+    if (typeof value === "string") return value.trim() || undefined;
+    if (value && typeof value === "object") {
+      const personValue = value.Title || value.EMail;
+      return typeof personValue === "string" && personValue.trim() ? personValue.trim() : undefined;
+    }
+    return undefined;
   }
 
   private static getStatus(value: IAssetRmaListItem[string]): AssetRmaStatus {

@@ -93,7 +93,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "*", 
           "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
           "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
-          "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/ProjectName",
+          // ProjectName is a Note field in the live lookup list and cannot be
+          // selected through a lookup expansion. Title remains a valid
+          // expanded fallback for the intake display mapper.
+          "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/Title",
           "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
           "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
         ],

@@ -65,6 +65,30 @@ describe("SharePointSlaNotificationRepository", () => {
     }));
   });
 
+  it("maps a notification when SharePoint returns only the lookup ID", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{
+      Id: 101,
+      TicketIdId: 10,
+      IdempotencyKey: record().idempotencyKey,
+      Target: "response",
+      ActionType: "L1",
+      Channel: "Email",
+      RecipientsJson: JSON.stringify(record().recipients),
+      Status: "Pending",
+      RetryCount: 0,
+      MaxRetries: 5,
+      NextAttemptAt: "2026-07-30T00:00:00.000Z",
+      Created: "2026-07-30T00:00:00.000Z",
+      Modified: "2026-07-30T00:00:00.000Z",
+    }] });
+
+    await expect(repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 1)).resolves.toMatchObject([
+      { id: 101, ticketId: 10 },
+    ]);
+    expect(getItems).toHaveBeenCalled();
+  });
+
   it("warns once per invalid SLA notification log id", async () => {
     const repository = new SharePointSlaNotificationRepository({} as never);
     const invalidItem = { Id: 99, SourceModule: "SLA" };
@@ -78,10 +102,10 @@ describe("SharePointSlaNotificationRepository", () => {
     warning.mockRestore();
   });
 
-  it("fails closed when a shared notification row is malformed", async () => {
+  it("skips a malformed notification row without blocking the due queue", async () => {
     const repository = new SharePointSlaNotificationRepository({} as never);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 1, SourceModule: "SLA", RecipientsJson: "not-json" }] });
 
-    await expect(repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 1)).rejects.toThrow("SLA_NOTIFICATION_OUTBOX_INVALID");
+    await expect(repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 1)).resolves.toEqual([]);
   });
 });

@@ -20,7 +20,8 @@ const RMA_QUERY_SELECT = [
   ASSET_RMA_FIELDS.status,
   ASSET_RMA_FIELDS.openedAt,
   ASSET_RMA_FIELDS.note,
-  ASSET_RMA_FIELDS.owner,
+  "Owner/Id",
+  "Owner/Title",
   ASSET_RMA_FIELDS.receivedAt,
   ASSET_RMA_FIELDS.defectReceivedAt,
   ASSET_RMA_FIELDS.defectReturnedAt,
@@ -44,7 +45,7 @@ export default class AssetRmaRepository extends ListRepository {
   public async getById(id: number): Promise<IAssetRmaCase | undefined> {
     const item = await this.getItemById<IAssetRmaListItem>(this.getConfiguredListTitle(), id, {
       select: RMA_QUERY_SELECT,
-      expand: ["TicketId"],
+      expand: ["TicketId", "Owner"],
     });
     return item ? AssetRmaMapper.mapCase(item) : undefined;
   }
@@ -54,7 +55,7 @@ export default class AssetRmaRepository extends ListRepository {
     try {
       items = await this.getAllItems<IAssetRmaListItem>(this.getConfiguredListTitle(), {
         select: RMA_QUERY_SELECT,
-        expand: ["TicketId"],
+        expand: ["TicketId", "Owner"],
         top: 4000,
       });
     } catch (e) {

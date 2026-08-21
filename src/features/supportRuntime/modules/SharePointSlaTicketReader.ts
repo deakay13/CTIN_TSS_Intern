@@ -299,7 +299,13 @@ implements ISlaTicketReader {
     ];
     for (const candidate of candidates) {
       try {
-        return JSON.parse(candidate);
+        let parsed: unknown = JSON.parse(candidate);
+        // A few legacy Note values were saved as a JSON string containing the
+        // actual snapshot JSON. Unwrap that representation before validation.
+        for (let depth = 0; depth < 2 && typeof parsed === "string"; depth += 1) {
+          parsed = JSON.parse(parsed);
+        }
+        return parsed;
       } catch (_error) {
         // Try the next representation. Some SharePoint renderers leave
         // whitespace/text around the JSON after removing the HTML wrapper.
