@@ -33,6 +33,8 @@ import { ProjectFilterBar } from "../components/ProjectManager/ProjectFilterBar"
 import { ProjectFormModal } from "../components/ProjectManager/ProjectFormModal";
 import { parseDateFilter, formatDateDisplay } from "../helpers/utils";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 export interface ISupportProjectsPageProps {
   projects?: readonly ISupportProject[];
@@ -270,6 +272,45 @@ const ManagedProjects: React.FC<
   const openImportProjects = React.useCallback(async (): Promise<void> => {
     if (await ensureCategoriesLoaded()) formVM.setIsImportModalOpen(true);
   }, [ensureCategoriesLoaded, formVM.setIsImportModalOpen]);
+  const projectCreateRef = React.useRef(openAddProject);
+  const projectImportRef = React.useRef(openImportProjects);
+  const projectReloadRef = React.useRef(vm.reload);
+  projectCreateRef.current = openAddProject;
+  projectImportRef.current = openImportProjects;
+  projectReloadRef.current = vm.reload;
+  const mobileCreateProject = React.useCallback(() => projectCreateRef.current(), []);
+  const mobileImportProjects = React.useCallback(() => projectImportRef.current(), []);
+  const mobileRefreshProjects = React.useCallback(() => projectReloadRef.current(), []);
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "support-projects:create",
+      label: "Thêm dự án mới",
+      iconName: "Add",
+      intent: "primary",
+      visible: hasManageRole,
+      onInvoke: mobileCreateProject,
+      ariaLabel: "Thêm dự án mới",
+    },
+    {
+      id: "support-projects:import",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
+      visible: canImport,
+      onInvoke: mobileImportProjects,
+      ariaLabel: "Import dự án từ Excel",
+    },
+    {
+      id: "support-projects:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      disabled: vm.isLoading,
+      loading: vm.isLoading,
+      onInvoke: mobileRefreshProjects,
+      ariaLabel: "Làm mới danh sách dự án",
+    },
+  ], [canImport, hasManageRole, mobileCreateProject, mobileImportProjects, mobileRefreshProjects, vm.isLoading]);
+  useRegisterMobileActions("support-projects", mobileActions);
 
   React.useEffect(() => {
     if (!formVM.isImportModalOpen || dynamicDeviceOptions.length > 0) return;
@@ -427,7 +468,7 @@ const ManagedProjects: React.FC<
   return (
     <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && (
+      {vm.error && !isMobile && (
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
           <InlineAlert type="error" message={vm.error} />
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
@@ -465,7 +506,7 @@ const ManagedProjects: React.FC<
           setStartDate={listFilters.setStartDate}
           endDate={listFilters.endDate}
           setEndDate={listFilters.setEndDate}
-          actionButtons={
+          actionButtons={isMobile ? undefined : (
             hasManageRole || canImport ? (
               <>
                 <style>{`
@@ -498,7 +539,7 @@ const ManagedProjects: React.FC<
                 />}
               </>
             ) : undefined
-          }
+          )}
         />
         <ProjectTable
           projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}

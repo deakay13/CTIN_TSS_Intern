@@ -64,13 +64,13 @@ export const useProjectForm = (
     setCreationContext(undefined);
   };
 
-  const openAddModal = () => {
+  const openAddModal = React.useCallback(() => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext(undefined);
     setIsModalOpen(true);
-  };
+  }, []);
 
   const openAddModalForCustomer = (customer: ISupportCategory) => {
     setDraft({ ...EMPTY_DRAFT, customerName: String(customer.id) });

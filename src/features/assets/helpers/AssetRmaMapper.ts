@@ -20,16 +20,20 @@ export const ASSET_RMA_FIELDS = {
   defectReturnedAt: "DefectReturnedAt",
 } as const;
 
-export type IAssetRmaListItem = Record<string, string | number | undefined>;
+export type IAssetRmaListItem = Record<string, string | number | { Id?: unknown } | undefined>;
 
 export class AssetRmaMapper {
   public static mapCase(item: IAssetRmaListItem): IAssetRmaCase {
     // ticketId can be optional now if it's missing or 0
     let ticketId: number | undefined = undefined;
-    if (typeof item[ASSET_RMA_FIELDS.ticketId] === "number" && item[ASSET_RMA_FIELDS.ticketId] !== 0) {
-      ticketId = item[ASSET_RMA_FIELDS.ticketId] as number;
-    } else if (typeof item[ASSET_RMA_FIELDS.ticketId] === "string" && item[ASSET_RMA_FIELDS.ticketId]) {
-      ticketId = parseInt(item[ASSET_RMA_FIELDS.ticketId] as string, 10) || undefined;
+    const ticketValue = item[ASSET_RMA_FIELDS.ticketId];
+    if (ticketValue && typeof ticketValue === "object") {
+      const lookupId = Number(ticketValue.Id);
+      ticketId = Number.isInteger(lookupId) && lookupId > 0 ? lookupId : undefined;
+    } else if (typeof ticketValue === "number" && ticketValue !== 0) {
+      ticketId = ticketValue;
+    } else if (typeof ticketValue === "string" && ticketValue) {
+      ticketId = parseInt(ticketValue, 10) || undefined;
     }
 
     return {

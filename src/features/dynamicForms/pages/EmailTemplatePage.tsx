@@ -13,6 +13,8 @@ import type { IFrmScopeCatalogPort } from "../contracts/IFrmScopeCatalogPort";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
 import { emailVariableValuesFromTicket } from "../models/emailTemplate";
 import { useEmailTemplateVM } from "../viewmodels/useEmailTemplateVM";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 export interface IEmailTemplatePageProps {
   service: EmailTemplateService;
@@ -56,6 +58,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [publishAttempted, setPublishAttempted] = React.useState(false);
+  const [openStartDraftRequest, setOpenStartDraftRequest] = React.useState(0);
   const requestPublish = async (): Promise<void> => {
     setPublishAttempted(true);
     const validationFindings = await vm.validateSelected();
@@ -73,6 +76,57 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
     setPublishOpen(false);
     setPublishAttempted(true);
   };
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "frm-email-templates:create",
+      label: "Thêm mẫu email",
+      iconName: "Add",
+      intent: "primary",
+      disabled: vm.isSaving,
+      onInvoke: () => setOpenStartDraftRequest((current) => current + 1),
+      ariaLabel: "Thêm mẫu email mới",
+    },
+    {
+      id: "frm-email-templates:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      disabled: vm.isLoading || vm.isSaving,
+      loading: vm.isLoading,
+      onInvoke: vm.reload,
+      ariaLabel: "Làm mới danh sách mẫu email",
+    },
+    {
+      id: "frm-email-templates:save",
+      label: "Lưu bản nháp",
+      iconName: "Save",
+      visible: !!vm.selected?.status && vm.selected.status === "Draft" && vm.isDirty,
+      disabled: vm.isSaving,
+      loading: vm.isSaving,
+      onInvoke: vm.save,
+      ariaLabel: "Lưu bản nháp email",
+    },
+    {
+      id: "frm-email-templates:preview",
+      label: "Xem trước",
+      iconName: "Preview",
+      visible: vm.canPreview,
+      disabled: vm.isSaving,
+      onInvoke: () => { vm.previewSelected(); },
+      ariaLabel: "Xem trước mẫu email",
+    },
+    {
+      id: "frm-email-templates:publish",
+      label: "Phát hành",
+      iconName: "PublishContent",
+      intent: "primary",
+      visible: vm.canPublish,
+      disabled: vm.isSaving,
+      onInvoke: () => { void requestPublish(); },
+      ariaLabel: "Phát hành mẫu email",
+    },
+  ], [requestPublish, vm.canPreview, vm.canPublish, vm.isDirty, vm.isLoading, vm.isSaving, vm.previewSelected, vm.reload, vm.save, vm.selected]);
+  useRegisterMobileActions("frm-email-templates", mobileActions);
 
   if (vm.isLoading) return <PageState kind="loading" message="Đang tải danh sách mẫu email..." />;
   if (vm.loadError) {
@@ -138,6 +192,7 @@ export const EmailTemplatePage: React.FC<IEmailTemplatePageProps> = ({
         onPublish={() => {
           void requestPublish();
         }}
+        openStartDraftRequest={openStartDraftRequest}
       />
       <PublishConfirmationDialog
         hidden={!publishOpen}

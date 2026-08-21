@@ -34,6 +34,11 @@ export interface IReportPhase3ActionsProps {
   onDownload(artifact: IReportExportArtifact): void;
 }
 
+export interface IReportPhase3ActionsHandle {
+  openSavedViews(): void;
+  openExport(): void;
+}
+
 const ReportExportRegion: React.FC<{
   readonly exportQuery: IReportQuery;
   readonly reportType: ReportType;
@@ -70,7 +75,7 @@ const actionForReportType = (reportType: ReportType): "report.kpi.view" | "repor
   return "report.kpi.view";
 };
 
-export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
+export const ReportPhase3Actions = React.forwardRef<IReportPhase3ActionsHandle, IReportPhase3ActionsProps>(({
   savedViewsQuery,
   exportQuery,
   options,
@@ -85,7 +90,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   onExportBusyChange,
   onRestore,
   onDownload,
-}) => {
+}, ref) => {
   const [activePanel, setActivePanel] = React.useState<"saved" | "export" | null>(null);
   React.useEffect(() => {
     if (autoPrepareToken !== undefined && autoPrepareToken > 0) setActivePanel("export");
@@ -108,6 +113,11 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
   });
   const can = capabilities?.can || (() => true);
   const canExportReport = canExport !== false && can(actionForReportType(reportType));
+  const openSavedViews = React.useCallback(() => setActivePanel("saved"), []);
+  const openExport = React.useCallback(() => {
+    if (canExportReport) setActivePanel("export");
+  }, [canExportReport]);
+  React.useImperativeHandle(ref, () => ({ openSavedViews, openExport }), [openExport, openSavedViews]);
 
   return (
     <section className={styles.actionBar} aria-label="Thao tác báo cáo" data-report-region="phase3">
@@ -115,7 +125,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
         <DefaultButton
           className={styles.actionButton}
           iconProps={{ iconName: "FavoriteStar" }}
-          onClick={() => setActivePanel("saved")}
+          onClick={openSavedViews}
           text={savedViews.views.length > 0 ? `Bộ lọc đã lưu (${savedViews.views.length})` : "Bộ lọc đã lưu"}
           onRenderText={() => (
             <>
@@ -130,7 +140,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
           <PrimaryButton
             className={styles.exportActionButton}
             iconProps={{ iconName: "Download" }}
-            onClick={() => setActivePanel("export")}
+            onClick={openExport}
             text="Xuất báo cáo"
           />
         )}
@@ -168,6 +178,7 @@ export const ReportPhase3Actions: React.FC<IReportPhase3ActionsProps> = ({
       />
     </section>
   );
-};
+});
+ReportPhase3Actions.displayName = "ReportPhase3Actions";
 
 export default ReportPhase3Actions;
