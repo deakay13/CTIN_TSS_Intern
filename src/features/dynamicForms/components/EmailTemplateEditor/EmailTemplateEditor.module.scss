@@ -11,6 +11,12 @@
   width: 100%;
 }
 
+.desktopAddTemplateButton {
+  @include frm-mobile {
+    display: none;
+  }
+}
+
 .emailFullWidthLayout {
   box-sizing: border-box;
   display: flex;
