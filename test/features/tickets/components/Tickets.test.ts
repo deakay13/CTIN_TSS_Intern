@@ -25,6 +25,9 @@ jest.mock("@core/ui/page/PageLayout", () => {
   const ReactRenderer = require("react");
   return { PageLayout: (props: any) => ReactRenderer.createElement("page-layout", props, props.children) };
 });
+jest.mock("@core/hooks", () => ({
+  useIsMobile: jest.fn(() => false),
+}));
 jest.mock("@features/tickets/components/TicketQueue/TicketQueue", () => {
   const ReactRenderer = require("react");
   return {
@@ -46,6 +49,7 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketActionPanel", ()
 
 import { Tickets } from "@features/tickets/components/Tickets/Tickets";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
+import { useIsMobile } from "@core/hooks";
 
 const tickets: readonly ITicketQueueItem[] = [
   {
@@ -65,6 +69,10 @@ const tickets: readonly ITicketQueueItem[] = [
 ];
 
 describe("Tickets", () => {
+  beforeEach(() => {
+    (useIsMobile as jest.Mock).mockReturnValue(false);
+  });
+
   it("uses the same technical-support-ticket terminology as the sidebar", () => {
     const renderer = create(
       React.createElement(Tickets, {
@@ -246,6 +254,23 @@ describe("Tickets", () => {
     expect(onCreateTicket).toHaveBeenCalledTimes(1);
 
     actions.unmount();
+    renderer.unmount();
+  });
+
+  it("moves the advanced filter action to the mobile action launcher", () => {
+    (useIsMobile as jest.Mock).mockReturnValue(true);
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    expect(renderer.root.findAllByProps({ label: "Bộ lọc nâng cao" })).toHaveLength(0);
     renderer.unmount();
   });
 });

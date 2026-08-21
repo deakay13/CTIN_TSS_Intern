@@ -171,6 +171,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             <p>Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ.</p>
           </div>
           <PrimaryButton
+            className={styles.desktopAddTemplateButton}
             text="Thêm mẫu email"
             iconProps={{ iconName: "Add" }}
             aria-expanded={isStartingDraft}

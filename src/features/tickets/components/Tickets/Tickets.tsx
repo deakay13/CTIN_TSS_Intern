@@ -425,13 +425,15 @@ export const Tickets: React.FC<ITicketsProps> = ({
               publishServerFilters({ status: value });
             }}
           />
-          <ActionButton
-            aria-label="Mở bộ lọc thêm"
-            iconName="Filter"
-            label="Bộ lọc nâng cao"
-            onClick={openMoreFilters}
-            variant="ghost"
-          />
+          {!isMobile && (
+            <ActionButton
+              aria-label="Mở bộ lọc thêm"
+              iconName="Filter"
+              label="Bộ lọc nâng cao"
+              onClick={openMoreFilters}
+              variant="ghost"
+            />
+          )}
         </div>
 
         <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />
