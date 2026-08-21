@@ -58,6 +58,7 @@ const ReadOnlyCategories: React.FC<
   canCreateProjects: _canCreateProjects,
 }) => {
   const isMobile = useIsMobile(768);
+  const isTablet = useIsMobile(1024) && !isMobile;
   const vm = { records: categories };
   const listVM = useCategoryList(vm, contextFilter);
   const pagination = usePagination<ISupportCategory>(
@@ -105,6 +106,7 @@ const ReadOnlyCategories: React.FC<
         />
         <CategoryTable
           categories={pagination.paginatedItems}
+          isMobile={isMobile || isTablet}
           hasManageRole={false}
           onEdit={() => {}}
           getProjectsHref={getProjectsHref}
@@ -322,6 +324,7 @@ const ManagedCategories: React.FC<
         />
         <CategoryTable
           categories={vm.isCursorPaging ? filteredCategories : pagination.paginatedItems}
+          isMobile={isMobile || isTablet}
           hasManageRole={hasManageRole}
           loading={vm.isLoading}
           onEdit={formVM.openEditModal}

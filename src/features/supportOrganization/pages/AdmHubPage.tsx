@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { MessageBar, MessageBarType, Stack } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
@@ -28,7 +29,6 @@ import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
 import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
-import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
 
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
@@ -81,7 +81,8 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     access,
     reload: reloadAccess,
   } = useAdmAccess();
-  const [selectedTab, setSelectedTab] = React.useState<string>("employees");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedTab = searchParams.get("tab") || "employees";
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
@@ -187,9 +188,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   React.useEffect(() => {
     if (admTabItems.length > 0 && !admTabItems.some((item) => item.key === selectedTab)) {
-      setSelectedTab(admTabItems[0].key);
+      const currentTab = searchParams.get("tab");
+      if (currentTab !== admTabItems[0].key) {
+        // The sidebar owns tab navigation; invalid or unavailable tabs fall back to the first allowed tab.
+        setSearchParams({ tab: admTabItems[0].key }, { replace: true });
+      }
     }
-  }, [admTabItems, selectedTab]);
+  }, [admTabItems, searchParams, setSearchParams]);
 
 
   const handleOpenDataScopePreview = React.useCallback((assignment?: PermissionAssignment): void => {
@@ -403,12 +408,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           overflow: "hidden",
         }}
       >
-        <ResponsivePivotHeader
-          selectedKey={selectedTab}
-          onSelectTab={setSelectedTab}
-          items={admTabItems}
-        />
-
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel 

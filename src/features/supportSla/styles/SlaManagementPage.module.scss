@@ -512,12 +512,6 @@
   }
 }
 
-@media (max-width: 520px) {
-  .slaMobileCardFields {
-    grid-template-columns: 1fr;
-  }
-}
-
 .catalogTableArea > div:first-child {
   display: flex;
   flex: 1 1 auto;

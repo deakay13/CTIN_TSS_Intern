@@ -64,6 +64,7 @@ const ReadOnlyProjects: React.FC<
   clearGuidedIntent: _clearGuidedIntent,
 }) => {
   const isMobile = useIsMobile(768);
+  const isTablet = useIsMobile(1024) && !isMobile;
   const vm = { records: projects };
   const listVM = useProjectList(vm, [], contextFilter);
   const pagination = usePagination<ISupportProject>(
@@ -120,6 +121,7 @@ const ReadOnlyProjects: React.FC<
         />
         <ProjectTable
           projects={pagination.paginatedItems}
+          isMobile={isMobile || isTablet}
           hasManageRole={false}
           onEdit={() => {}}
           getAssetsHref={
@@ -502,6 +504,7 @@ const ManagedProjects: React.FC<
         />
         <ProjectTable
           projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}
+          isMobile={isMobile || isTablet}
           hasManageRole={hasManageRole}
           loading={vm.isLoading}
           onEdit={openEditProject}
