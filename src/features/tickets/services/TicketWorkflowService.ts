@@ -7,7 +7,6 @@ import type {
 import type { ISlaPolicy } from "@features/supportSla";
 import type { SlaTicketResolutionFacade } from "@features/supportSla";
 import {
-  SLA_PAUSE_REASONS,
   type ISlaProjectionCalendar,
   type ITicketSla,
 } from "@features/supportSla/models/ITicketSla";
@@ -175,14 +174,9 @@ export default class TicketWorkflowService {
     const action = this.getRequiredAction(command.status);
     const ticket = await this.getAuthorizedTicket(command.ticketId, command.actor, action);
     this.ensureTransition(ticket.status, command.status);
-    const sla = this.projectSlaForStatus(ticket, command.status, command.occurredAt || new Date(), command.slaCalendar);
     const changes: Partial<ITicket> = { status: command.status };
-    if (sla) changes.sla = sla;
 
     const updated = await this.mutate(ticket, command.actor, "StatusChanged", changes, command.occurredAt);
-    if (sla) {
-      await this.appendEvent(ticket.id, command.actor, "SlaUpdated", { sla }, command.occurredAt);
-    }
     return updated;
   }
 
@@ -260,22 +254,6 @@ export default class TicketWorkflowService {
       throw new Error("Selected SLA policy does not match the ticket policy identifier.");
     }
     return this.slaProjection.start(command.slaPolicy, command.occurredAt || new Date(), command.slaCalendar);
-  }
-
-  private projectSlaForStatus(
-    ticket: ITicket,
-    status: TicketStatus,
-    occurredAt: Date,
-    calendar?: ISlaProjectionCalendar,
-  ): ITicketSla | undefined {
-    if (!ticket.sla || !this.slaProjection) return undefined;
-    if (SLA_PAUSE_REASONS.indexOf(status as typeof SLA_PAUSE_REASONS[number]) >= 0) {
-      return this.slaProjection.pause(ticket.sla, status as typeof SLA_PAUSE_REASONS[number], occurredAt);
-    }
-    if (ticket.sla.pauseReason && status === "InProgress") {
-      return this.slaProjection.resume(ticket.sla, occurredAt, calendar);
-    }
-    return undefined;
   }
 
   private async appendEvent(

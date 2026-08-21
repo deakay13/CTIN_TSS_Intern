@@ -845,6 +845,16 @@
   justify-content: center;
 }
 
+.slaQuickActionFooter {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.slaQuickActionFooter > button {
+  min-width: 220px;
+}
+
 .actions button {
   min-height: 44px;
 }
@@ -1496,6 +1506,10 @@
   .slaEventPanelFooterActions {
     display: grid;
     grid-template-columns: 1fr;
+  }
+
+  .slaQuickActionFooter > button {
+    width: 100%;
   }
 
   .actions button,

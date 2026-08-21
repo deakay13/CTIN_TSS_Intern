@@ -223,7 +223,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         })} />
       </section>
 
-      <section className={styles.slaControlSection} aria-labelledby="sla-pause-request-heading">
+      {false && <section className={styles.slaControlSection} aria-labelledby="sla-pause-request-heading">
         <header className={styles.slaControlSectionHeader}>
           <h3 id="sla-pause-request-heading">Yêu cầu tạm dừng SLA</h3>
           <p>Nhập lý do và thời điểm dự kiến tiếp tục để gửi yêu cầu.</p>
@@ -280,9 +280,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             </div>
           )}
         </div>
-      </section>
+      </section>}
 
-      {pause && (
+      {false && pause && (
         <section className={styles.slaControlSection} aria-labelledby="sla-pause-approval-heading">
           <header className={styles.slaControlSectionHeader}>
             <h3 id="sla-pause-approval-heading">Xử lý yêu cầu tạm dừng</h3>
@@ -368,7 +368,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         </section>
       )}
 
-      <SlaFlowShell
+      {false && <SlaFlowShell
         canContinue={!!recalculationReason.trim()}
         currentStep={0}
         description="BR-09: bắt buộc kiểm tra quyền, lý do, xác nhận và ghi nhận giá trị trước/sau."
@@ -407,9 +407,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           value={recalculationReason}
           onChange={setRecalculationReason}
         />
-      </SlaFlowShell>
+      </SlaFlowShell>}
 
-      <ConfirmDialog
+      {false && <ConfirmDialog
         cancelDisabled={isDeciding}
         confirmDisabled={isDeciding}
         confirmLabel={isDeciding ? "Đang xử lý..." : decisionCopy.label}
@@ -418,7 +418,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         title={decisionCopy.title}
         onCancel={() => setDecision(undefined)}
         onConfirm={() => { void runDecision(); }}
-      />
+      />}
     </section>
   );
 };

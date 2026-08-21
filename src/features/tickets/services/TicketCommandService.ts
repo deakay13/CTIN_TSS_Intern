@@ -330,8 +330,8 @@ export class TicketCommandService implements ITicketCommandService {
       firstResponseAt: command.status === "InProgress" && !current.firstResponseAt ? command.occurredAt : current.firstResponseAt,
       version: nextTicketVersion(current),
     }, command.expectedVersion);
-    if (command.status === "Waiting" && command.waitingReason) await this.sla.pause(updated.id, command.waitingReason, command.occurredAt);
-    if (current.status === "Waiting" && command.status === "InProgress") await this.sla.resume(updated.id, command.occurredAt);
+    // Waiting is a Ticket workflow state only. SLA pause is a separate,
+    // auditable request that must be submitted and approved from SLA Events.
     if (command.status === "InProgress" && !current.firstResponseAt) await this.sla.signalMilestone(updated.id, "FirstResponse", command.occurredAt);
     await this.appendActivity(updated.id, "Status", command, current, updated, command.reason);
     await this.notify(updated.id, "StatusChanged", command.actor.userId);
