@@ -274,6 +274,12 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
         </div>
       </header>
 
+      {isMobile && phase3 && (
+        <div aria-hidden="true" className={styles.mobilePhase3Host}>
+          {phase3}
+        </div>
+      )}
+
       {isBuilding && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
       )}
@@ -348,6 +354,7 @@ interface IPhase3Selection {
 
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
   const capabilities = props.capabilities || createUnavailableReportRuntimeAccess(props.access.principalEmail);
+  const isMobile = useIsMobile(768);
   const canViewKpi = capabilities.can("report.kpi.view");
   const canLoadData = canViewKpi ||
     capabilities.can("report.sla_risk.view") ||
@@ -453,6 +460,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
         reportType={effectivePhase3Selection.reportType}
         savedViewsQuery={vm.appliedQuery}
         services={props.services.phase3}
+        showTriggerButtons={!isMobile}
         ref={phase3ActionsRef}
       />
     </div>
