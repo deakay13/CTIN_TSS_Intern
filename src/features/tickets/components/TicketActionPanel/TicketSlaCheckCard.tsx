@@ -3,7 +3,7 @@ import { Icon } from "@fluentui/react/lib/Icon";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
-export type SlaCheckStatus = "loading" | "valid" | "mismatch" | "invalid";
+export type SlaCheckStatus = "loading" | "valid" | "mismatch" | "invalid" | "notConfigured";
 
 export interface ITicketSlaCheckCardProps {
   status: SlaCheckStatus;
@@ -66,6 +66,15 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
             <span><Icon iconName="Timer" /> Phản hồi đầu tiên mới: <strong>{firstResponseTarget || "—"}</strong></span>
             <span><Icon iconName="Wrench" /> Xử lý hoàn tất mới: <strong>{resolutionTarget || "—"}</strong></span>
           </div>
+        </div>
+      )}
+
+      {status === "notConfigured" && (
+        <div className={styles.serviceBadgeWarning}>
+          <InlineAlert
+            type="warning"
+            message="Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Vẫn có thể tiếp tục phân loại; SLA của phiếu sẽ ở trạng thái Chưa cấu hình."
+          />
         </div>
       )}
 

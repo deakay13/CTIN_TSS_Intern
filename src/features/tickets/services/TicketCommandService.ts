@@ -207,13 +207,17 @@ export class TicketCommandService implements ITicketCommandService {
     try {
       preparedSlaSnapshot = await slaValidator.validateConfiguration(draftTicket);
     } catch (error) {
-      return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
+      if (!isMissingSlaConfiguration(error)) {
+        return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
+      }
+      preparedSlaSnapshot = { state: "NotConfigured" };
     }
-    if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
-      return this.failure(
-        "SlaNotConfigured",
-        `No Published SLA Definition maps Project #${draftTicket.projectId} and Severity #${draftTicket.severityId}.`,
-      );
+
+    // A successful preflight must either resolve a concrete policy or return
+    // the explicit NotConfigured state. An empty/partial snapshot is a
+    // technical contract failure and must not be allowed to reach creation.
+    if (preparedSlaSnapshot.state !== "NotConfigured" && !preparedSlaSnapshot.policyCode) {
+      return this.failure("SlaNotConfigured", "SLA preflight không trả về SLA đã phát hành hợp lệ.");
     }
 
     const ticket: ITicketReadModel = { ...draftTicket, slaSnapshot: preparedSlaSnapshot };
@@ -224,9 +228,13 @@ export class TicketCommandService implements ITicketCommandService {
     const failedSideEffects: string[] = [];
 
     try {
-      const slaSnapshotResult = await this.sla.start(created);
-      if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
-      finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
+      if (preparedSlaSnapshot.state === "NotConfigured") {
+        failedSideEffects.push("SLA chưa được cấu hình");
+      } else {
+        const slaSnapshotResult = await this.sla.start(created);
+        if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
+        finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
+      }
     } catch (error) {
       let persistedSla: ITicketReadModel["slaSnapshot"];
       let verificationError: unknown;
@@ -897,4 +905,16 @@ export class TicketCommandService implements ITicketCommandService {
   private failure<T>(code: NonNullable<ITicketCommandResult<T>["code"]>, message: string): ITicketCommandResult<T> {
     return { ok: false, code, message };
   }
+}
+
+function isMissingSlaConfiguration(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  // Keep this classifier aligned with the SLA gateway. A missing/unusable
+  // Project + Severity rule is an expected NotConfigured outcome; a failed
+  // SharePoint call, permission error or priority conflict must still fail
+  // closed before the Ticket is persisted.
+  return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
+    /No effective SLA mapping exists/i.test(message) ||
+    /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
+    /No valid SLA mapping is configured/i.test(message);
 }

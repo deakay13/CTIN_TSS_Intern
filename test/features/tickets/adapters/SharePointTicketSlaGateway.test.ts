@@ -11,7 +11,7 @@ describe("SharePointTicketSlaGateway", () => {
     return new SharePointTicketSlaGateway(context);
   };
 
-  it("reports a missing Project and Severity mapping separately", async () => {
+  it("returns NotConfigured when the Project and Severity mapping is missing", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([]);
 
@@ -19,7 +19,7 @@ describe("SharePointTicketSlaGateway", () => {
       projectId: 44,
       severityId: 3,
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
-    })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
+    })).resolves.toEqual({ state: "NotConfigured" });
   });
 
   it("snapshots SharePoint VersionLabel when starting Ticket SLA", async () => {
@@ -83,7 +83,7 @@ describe("SharePointTicketSlaGateway", () => {
     }));
   });
 
-  it("reports when an effective mapping does not reference a Published definition", async () => {
+  it("returns NotConfigured when an effective mapping does not reference a Published definition", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([{
       Id: 1,
@@ -100,7 +100,7 @@ describe("SharePointTicketSlaGateway", () => {
       projectId: 44,
       severityId: 3,
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
-    })).rejects.toThrow("does not reference a Published SLA Definition");
+    })).resolves.toEqual({ state: "NotConfigured" });
   });
 
   it("returns only the active Published Severity coverage for a Project", async () => {

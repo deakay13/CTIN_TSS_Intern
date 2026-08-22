@@ -285,6 +285,7 @@ export default class SlaPolicyAdministrationRepository
 
   private map(item: ISlaDefinitionItem): ISlaPolicyAdministrationRecord {
     const calendarId = this.lookupId(item.CalendarId);
+    const severityId = this.lookupId(item.SeverityId);
     const severity = this.lookupText(item.SeverityId, "Level");
     const status = this.status(item.Status);
     const code = this.requiredString(item.SlaCode, "SlaCode");
@@ -305,6 +306,7 @@ export default class SlaPolicyAdministrationRepository
       name: code,
       description: this.optionalString(item.Description),
       severity,
+      severityId,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
       businessCalendarId: calendarId,
       responseMinutes: this.requiredNumber(

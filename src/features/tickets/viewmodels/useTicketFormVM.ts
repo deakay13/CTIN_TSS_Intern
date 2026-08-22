@@ -40,8 +40,9 @@ export interface IUseTicketFormVMOptions {
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
-    policyCode: string;
-    policyRevisionLabel: string;
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
     responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
@@ -83,8 +84,9 @@ export const useTicketFormVM = ({
   const [submitError, setSubmitError] = React.useState<string | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
-    policyCode: string;
-    policyRevisionLabel: string;
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
     responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
@@ -112,6 +114,9 @@ export const useTicketFormVM = ({
     setIsResolvingSla(true);
     void resolveSlaConfiguration(selectedProjectId, values.severityId)
       .then((resolved) => {
+        if (resolved.state !== "NotConfigured" && !resolved.policyCode) {
+          throw new Error("SLA preview không trả về SLA đã phát hành hợp lệ.");
+        }
         if (!disposed) setSlaResolution(resolved);
       })
       .catch((error) => {
@@ -177,8 +182,6 @@ export const useTicketFormVM = ({
         projectId: undefined,
         deviceId: undefined,
         serial: "",
-        severityId: undefined,
-        severity: undefined,
       }));
       return;
     }
@@ -193,8 +196,6 @@ export const useTicketFormVM = ({
         ...(autoCustId ? { customerId: autoCustId } : {}),
         deviceId: undefined,
         serial: "",
-        severityId: undefined,
-        severity: undefined,
       }));
       return;
     }
@@ -258,6 +259,7 @@ export const useTicketFormVM = ({
       deviceName: dev?.label,
       serialNumber: values.serial,
       slaName: slaResolution?.policyCode,
+      slaNotConfigured: slaResolution?.state === "NotConfigured",
       firstResponseTarget: formatTarget(slaResolution?.responseMinutes, slaResolution?.responseDueAt),
       resolutionTarget: formatTarget(slaResolution?.resolutionMinutes, slaResolution?.resolutionDueAt),
       recommendedTeam: routingRecommendation?.suggestedTeam
@@ -305,7 +307,10 @@ export const useTicketFormVM = ({
       setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
       return;
     }
-    if (!slaResolution || slaResolutionError) {
+    // NotConfigured is a valid SRS outcome: the Ticket may be created and
+    // carries an explicit NotConfigured SLA snapshot. Only a missing preview
+    // or a technical resolution error blocks the confirmation step.
+    if (!slaResolution || (slaResolutionError && slaResolution?.state !== "NotConfigured")) {
       setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
       return;
     }

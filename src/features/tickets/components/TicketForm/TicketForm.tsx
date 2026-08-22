@@ -132,26 +132,6 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     source: vm.values.source,
   };
 
-  const severityConfigurationMessage = React.useMemo(() => {
-    if (!activeProjectId || catalog.isLoadingSeverities || catalog.severities.length > 0) return undefined;
-    const issue = catalog.severityConfigurationIssues[0];
-    return issue ? formatSeverityConfigurationIssue(issue.code) : "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
-  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues]);
-
-  const severityConfigurationWarning = React.useMemo(() => {
-    const selectedSeverityId = vm.values.severityId;
-    if (
-      !activeProjectId ||
-      selectedSeverityId === undefined ||
-      catalog.isLoadingSeverities ||
-      catalog.severities.length === 0
-    ) return undefined;
-    const issue = catalog.severityConfigurationIssues.find(
-      (candidate) => candidate.severityId === selectedSeverityId,
-    );
-    return issue ? `Một số mức độ nghiêm trọng chưa khả dụng: ${formatSeverityConfigurationIssue(issue.code)}` : undefined;
-  }, [activeProjectId, catalog.isLoadingSeverities, catalog.severities.length, catalog.severityConfigurationIssues, vm.values.severityId]);
-
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
       {vm.submitError && (
@@ -212,9 +192,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onChange={(field, value) => vm.updateField(field, value)}
         priorities={catalog.priorities}
         severities={catalog.severities}
-        severityConfigurationMessage={severityConfigurationMessage}
-        severityConfigurationWarning={severityConfigurationWarning}
-        severityDisabled={!activeProjectId}
+        severityDisabled={false}
         severityLoading={catalog.isLoadingSeverities}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
@@ -257,15 +235,3 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     </form>
   );
 };
-
-function formatSeverityConfigurationIssue(code: string): string {
-  switch (code) {
-    case "NotEffective": return "Cấu hình SLA của dự án chưa có hiệu lực tại thời điểm hiện tại.";
-    case "NotPublished": return "SLA được ánh xạ cho dự án chưa ở trạng thái Đã phát hành.";
-    case "SeverityMismatch": return "Mức độ nghiêm trọng trong ánh xạ không khớp với định nghĩa SLA.";
-    case "PriorityConflict": return "Có nhiều cấu hình SLA cùng có hiệu lực cho dự án và mức độ nghiêm trọng này.";
-    case "MissingCalendar": return "Định nghĩa SLA chưa được cấu hình lịch làm việc.";
-    case "NoMapping":
-    default: return "Dự án chưa có cấu hình SLA đã phát hành theo mức độ nghiêm trọng.";
-  }
-}

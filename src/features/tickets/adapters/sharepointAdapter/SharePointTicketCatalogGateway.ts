@@ -96,7 +96,7 @@ export class SharePointTicketCatalogGateway
       .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));
   }
 
-  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]> {
+  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]> {
     if (!projectId || projectId <= 0) return [];
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const project = await this.getItemById<IProjectRow>(projectList, projectId, {
@@ -121,6 +121,7 @@ export class SharePointTicketCatalogGateway
         id: this.requiredId(device.Id, "Device"),
         projectId,
         code: this.requiredText(device.DeviceCode, "DeviceCode"),
+        name: this.optionalText(device.DeviceName) || this.requiredText(device.DeviceCode, "DeviceCode"),
         serialNumber: this.optionalText(device.SerialNumberNormalized) || "",
         isActive: true,
       }];

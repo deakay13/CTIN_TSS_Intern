@@ -44,7 +44,7 @@ export interface ITicketTeamMemberOption {
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
-  getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]>;
+  getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;
   resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;

@@ -92,10 +92,11 @@ interface ICalendarPeriodRow { Id?: number; Weekday?: unknown; StartMinuteOfDay?
 interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
 export interface ITicketSlaConfigurationPreview {
-  readonly policyCode: string;
-  readonly policyRevisionLabel: string;
+  readonly state?: "OnTrack" | "NotConfigured";
+  readonly policyCode?: string;
+  readonly policyRevisionLabel?: string;
   readonly policyVersion?: number;
-  readonly responseMinutes: number;
+  readonly responseMinutes?: number;
   readonly onsiteMinutes?: number;
   readonly workaroundMinutes?: number;
   readonly resolutionMinutes?: number;
@@ -150,15 +151,26 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   public async validateConfiguration(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot> {
-    return (await this.prepareConfiguration(ticket)).snapshot;
+    try {
+      return (await this.prepareConfiguration(ticket)).snapshot;
+    } catch (error) {
+      if (this.isMissingConfiguration(error)) return { state: "NotConfigured" };
+      throw error;
+    }
   }
 
   public async preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview> {
-    const prepared = await this.prepareConfiguration({
-      projectId: input.projectId,
-      severityId: input.severityId,
-      createdAt: input.occurredAt || new Date(),
-    });
+    let prepared: { resolved: IResolvedSlaDefinition; snapshot: ITicketSlaSnapshot };
+    try {
+      prepared = await this.prepareConfiguration({
+        projectId: input.projectId,
+        severityId: input.severityId,
+        createdAt: input.occurredAt || new Date(),
+      });
+    } catch (error) {
+      if (this.isMissingConfiguration(error)) return { state: "NotConfigured" };
+      throw error;
+    }
     const definition = prepared.resolved.definition;
     const onsiteMinutes = this.resolveDurationMinutes(definition.OnsiteHours, definition.OnsiteMinutes, 60);
     const workaroundMinutes = this.resolveDurationMinutes(definition.WorkaroundHours, definition.WorkaroundMinutes, 60);
@@ -440,6 +452,14 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       throw new Error(`No effective SLA mapping exists for Project #${input.projectId} and Severity #${input.severityId} at ${input.createdAt.toISOString()}.`);
     }
     throw new Error(`No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}.`);
+  }
+
+  private isMissingConfiguration(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
+      /No effective SLA mapping exists/i.test(message) ||
+      /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
+      /No valid SLA mapping is configured/i.test(message);
   }
 
   private validateDefinitionMetadata(definition: ISlaDefinitionRow): void {

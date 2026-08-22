@@ -69,6 +69,7 @@ describe("SlaPolicyAdministrationRepository", () => {
     expect(result[0]).toEqual(expect.objectContaining({
       id: 12,
       code: "SLA-CRIT",
+      severityId: 3,
       revisionLabel: "3.0",
       version: 3,
       etag: '"3"',

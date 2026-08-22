@@ -44,6 +44,58 @@ const validInitialValues = {
 };
 
 describe("useTicketFormVM routing preview", () => {
+  it("keeps ticket Severity when the Project changes and resolves SLA again", async () => {
+    const resolveSlaConfiguration = jest.fn(async (projectId: number) => ({
+      state: "NotConfigured",
+      policyCode: undefined,
+      policyRevisionLabel: undefined,
+      responseMinutes: projectId,
+    }));
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: [...projects, { id: 11, customerId: 1, code: "PRJ-02", label: "Project 02", isActive: true }],
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => vm.handleScopeChange("supportProjectId", 11));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(vm.values.severityId).toBe(1);
+    expect(resolveSlaConfiguration).toHaveBeenLastCalledWith(11, 1);
+  });
+
+  it("allows Create confirmation when SLA is NotConfigured", async () => {
+    const resolveSlaConfiguration = async () => ({ state: "NotConfigured" });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => vm.initiateSubmit());
+
+    expect(vm.resolution.slaNotConfigured).toBe(true);
+    expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
   it("ignores a stale ADM response after the user changes classification", async () => {
     const low = deferred<ITicketRoutingRecommendation>();
     const high = deferred<ITicketRoutingRecommendation>();

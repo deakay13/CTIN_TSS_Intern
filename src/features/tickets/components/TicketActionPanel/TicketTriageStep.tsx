@@ -25,8 +25,9 @@ export interface ITicketTriageStepProps {
   ticketTypes: readonly ITicketTriageOption[];
   priorityOptions?: readonly { value: string; label: string }[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
-    policyCode: string;
-    policyRevisionLabel: string;
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
     responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;

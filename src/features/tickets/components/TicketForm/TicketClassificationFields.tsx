@@ -58,7 +58,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           label="Mức độ nghiêm trọng"
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
           options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-          placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng theo SLA..." : "Chọn mức độ nghiêm trọng..."}
+          placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}
           required
           searchable
           value={values.severityId === undefined ? "" : String(values.severityId)}
