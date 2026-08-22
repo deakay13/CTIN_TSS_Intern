@@ -20,8 +20,9 @@ export interface IUseTicketTriageVMOptions {
   severities: readonly { id: number; code: string; label?: string }[];
   ticketTypes: readonly ITicketTriageOption[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
-    policyCode: string;
-    policyRevisionLabel: string;
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
     responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
@@ -54,8 +55,9 @@ export const useTicketTriageVM = ({
   const [isResolvingSla, setIsResolvingSla] = React.useState(false);
   const [slaResolutionError, setSlaResolutionError] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
-    policyCode: string;
-    policyRevisionLabel: string;
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
     responseMinutes?: number;
     resolutionMinutes?: number;
     responseDueAt?: Date;
@@ -93,6 +95,8 @@ export const useTicketTriageVM = ({
   const slaCheckStatus = React.useMemo<SlaCheckStatus>(() => {
     if (isResolvingSla) return "loading";
     if (slaConfigurationError || slaResolutionError) return "invalid";
+    if (slaResolution?.state === "NotConfigured") return "notConfigured";
+    if (slaResolution?.policyCode) return "valid";
     if (!ticket.slaSnapshot?.policyCode) return "invalid";
     if (values.severityId !== ticket.severityId && !slaResolution) return "invalid";
     return "valid";

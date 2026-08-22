@@ -299,7 +299,7 @@ describe("TicketUiAdapters", () => {
           { id: 10, customerId: 1, code: "P10", name: "Proj 10", isActive: true },
         ]),
         getDevices: jest.fn().mockResolvedValue([
-          { id: 100, projectId: 10, code: "D100", serialNumber: "SN100", isActive: true },
+          { id: 100, projectId: 10, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true },
         ]),
         resolveDeviceBySerial: jest.fn().mockResolvedValue({ id: 100, projectId: 10, serialNumber: "SN100" }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
@@ -324,6 +324,10 @@ describe("TicketUiAdapters", () => {
 
       const devices = await adapter.loadDevices(10);
       expect(devices).toHaveLength(1);
+      expect(devices[0].label).toBe("ASR 9010");
+
+      const severities = await adapter.loadSeverities();
+      expect(severities).toEqual([{ id: 1, code: "S1", label: "Critical" }]);
 
       const resolved = await adapter.resolveSerial("SN100");
       expect(resolved?.id).toBe(100);

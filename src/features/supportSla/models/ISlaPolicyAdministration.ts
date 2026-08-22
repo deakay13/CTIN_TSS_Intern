@@ -10,6 +10,8 @@ export interface ISlaPolicyAdministrationRecord {
   description?: string;
   /** Level from TSS_Severity; persisted through SeverityId lookup. */
   severity?: string;
+  /** Authoritative TSS_Severity lookup ID used by Project default SLA fallback. */
+  severityId?: number;
   calendarType: SlaCalendarType;
   businessCalendarId?: number;
   responseMinutes: number;

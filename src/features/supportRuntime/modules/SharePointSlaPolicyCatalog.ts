@@ -47,7 +47,37 @@ export default class SharePointSlaPolicyCatalog implements ISlaPolicyCatalog {
       isSlaEffectiveAt(policy.effectiveFrom || new Date(0).toISOString(), policy.effectiveTo, asOf),
     );
     if (matches.length > 1) throw new Error("Multiple effective SLA mappings match the same project and severity.");
-    return matches[0];
+    if (matches[0]) return matches[0];
+
+    // MDM's project default is a fallback for the exact SeverityId only. It
+    // must never become a wildcard SLA for other severities.
+    if (!this.mappings.getProjectDefaultSlaDefinitionId) return undefined;
+    const defaultId = await this.mappings.getProjectDefaultSlaDefinitionId(supportProjectId);
+    if (!defaultId) return undefined;
+    const defaultPolicy = await this.policies.getById(defaultId);
+    if (!defaultPolicy || defaultPolicy.status !== "Published" || defaultPolicy.severity !== severity ||
+      !isSlaEffectiveAt(defaultPolicy.effectiveFrom, defaultPolicy.effectiveTo, asOf)) return undefined;
+    return {
+      id: defaultPolicy.id,
+      code: defaultPolicy.code,
+      supportProjectId,
+      severityId: defaultPolicy.severityId,
+      severity,
+      severityLevel: defaultPolicy.severity,
+      calendarType: defaultPolicy.calendarType,
+      businessCalendarId: defaultPolicy.businessCalendarId,
+      responseMinutes: defaultPolicy.responseMinutes,
+      onsiteMinutes: defaultPolicy.onsiteMinutes,
+      workaroundMinutes: defaultPolicy.workaroundMinutes,
+      resolutionMinutes: defaultPolicy.resolutionMinutes,
+      warningPercent: DEFAULT_WARNING_PERCENT,
+      riskPercent: DEFAULT_RISK_PERCENT,
+      revisionLabel: defaultPolicy.revisionLabel,
+      version: defaultPolicy.version,
+      isActive: true,
+      effectiveFrom: defaultPolicy.effectiveFrom,
+      effectiveTo: defaultPolicy.effectiveTo,
+    };
   }
 
   public publish(_policy: INewSlaPolicyVersion): Promise<ISlaPolicy> {

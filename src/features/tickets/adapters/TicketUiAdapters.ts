@@ -58,8 +58,9 @@ export interface ITicketWorkflowCapabilitiesGateway {
 }
 
 export interface ITicketSlaConfigurationPreview {
-  readonly policyCode: string;
-  readonly policyRevisionLabel: string;
+  readonly policyCode?: string;
+  readonly policyRevisionLabel?: string;
+  readonly state?: string;
   /** @deprecated Legacy preview field. */
   readonly slaCodeVersion?: string;
   /** @deprecated Compatibility projection derived from policyRevisionLabel. */
@@ -385,7 +386,7 @@ export class TicketCatalogAdapter {
       .filter((d) => d.isActive !== false)
       .map((d) => ({
         id: d.id,
-        label: d.code,
+        label: d.name || d.code,
         serial: d.serialNumber,
         serialNumber: d.serialNumber,
         supportProjectId: d.projectId,
@@ -396,13 +397,9 @@ export class TicketCatalogAdapter {
     return this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
   }
 
-  public async loadSeverities(projectId?: number): Promise<readonly IFormSeverityOption[]> {
-    if (!projectId) return [];
-    if (!this.runtime.slaConfigurationGateway) {
-      throw new Error("SLA configuration gateway is not configured for Ticket creation.");
-    }
-    const coverage = await this.runtime.slaConfigurationGateway.getProjectCoverage({ projectId });
-    return coverage.severities.map((severity) => ({
+  public async loadSeverities(): Promise<readonly IFormSeverityOption[]> {
+    const severities = await this.runtime.catalogGateway.getSeverities();
+    return severities.map((severity) => ({
       id: severity.id,
       code: severity.code,
       label: severity.level || severity.code,

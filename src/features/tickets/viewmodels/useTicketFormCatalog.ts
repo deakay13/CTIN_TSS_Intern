@@ -1,7 +1,6 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
-import type { ITicketProjectSlaCoverage } from "../adapters/TicketUiAdapters";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 
@@ -60,7 +59,6 @@ export const useTicketFormCatalog = ({
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
   const [isLoadingDevices, setIsLoadingDevices] = React.useState(false);
   const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(false);
-  const [severityConfigurationIssues, setSeverityConfigurationIssues] = React.useState<ITicketProjectSlaCoverage["issues"]>([]);
   const [error, setError] = React.useState<string | undefined>();
   const [reloadToken, setReloadToken] = React.useState(0);
 
@@ -107,6 +105,13 @@ export const useTicketFormCatalog = ({
     }
 
     if (mode === "create" || mode === "triage") {
+      setIsLoadingSeverities(true);
+      void catalogAdapter.loadSeverities().then((loaded) => {
+        if (isMounted) setSeverities(loaded);
+      }).catch(reportError).finally(() => {
+        if (isMounted) setIsLoadingSeverities(false);
+      });
+
       void catalogAdapter.loadPriorities().then((loaded) => {
         if (isMounted && loaded.length > 0) setPriorities(loaded);
       }).catch(reportError);
@@ -132,46 +137,6 @@ export const useTicketFormCatalog = ({
       isMounted = false;
     };
   }, [catalogAdapter, includeTeamMembers, mode, reloadToken]);
-
-  // Severity is project-scoped by the real SLA mapping. Never expose the global
-  // severity catalog as a selectable value in a SharePoint-backed TKT form.
-  React.useEffect(() => {
-    if (!catalogAdapter || (mode !== "create" && mode !== "triage")) return;
-    let isMounted = true;
-    setSeverities([]);
-    setSeverityConfigurationIssues([]);
-    if (!activeProjectId) {
-      setIsLoadingSeverities(false);
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    setIsLoadingSeverities(true);
-    void catalogAdapter.loadProjectSlaCoverage(activeProjectId).then((coverage) => {
-      if (!isMounted) return;
-      setSeverities(coverage.severities.map((severity) => ({
-        id: severity.id,
-        code: severity.code,
-        label: severity.level || severity.code,
-      })));
-      setSeverityConfigurationIssues(coverage.issues);
-      setIsLoadingSeverities(false);
-    }).catch((reason: unknown) => {
-      if (!isMounted) return;
-      setSeverities([]);
-      setSeverityConfigurationIssues([{
-        code: "NoMapping",
-        message: toTicketUserMessage(reason, "Không thể tải mức độ nghiêm trọng theo dự án."),
-      }]);
-      setIsLoadingSeverities(false);
-      setError(toTicketUserMessage(reason, "Không thể tải mức độ nghiêm trọng theo dự án."));
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [activeProjectId, catalogAdapter, mode, reloadToken]);
 
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.
@@ -250,7 +215,6 @@ export const useTicketFormCatalog = ({
     isLoadingProjects,
     isLoadingDevices,
     isLoadingSeverities,
-    severityConfigurationIssues,
     error,
     retry: () => {
       setError(undefined);

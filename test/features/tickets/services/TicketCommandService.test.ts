@@ -254,12 +254,12 @@ describe("TicketCommandService", () => {
     expect((await store.getById(inProgress.id))?.status).toBe("InProgress");
   });
 
-  it("does not persist a Ticket when SLA preflight fails", async () => {
+  it("does not persist a Ticket when SLA preflight fails for a technical reason", async () => {
     const { service, sla, store } = createService();
-    sla.validateConfiguration = async () => { throw new Error("No Published SLA mapping."); };
+    sla.validateConfiguration = async () => { throw new Error("SharePoint SLA query failed."); };
     const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-preflight", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
     expect(result.ok).toBe(false);
-    expect(result.message).toContain("No Published SLA mapping");
+    expect(result.message).toContain("SharePoint SLA query failed");
     expect(await store.list()).toHaveLength(0);
   });
 
@@ -293,16 +293,35 @@ describe("TicketCommandService", () => {
     expect(access.actionCalls).toEqual([]);
   });
 
-  it("does not persist a Ticket when SLA preflight returns NotConfigured", async () => {
+  it("creates a Ticket with a NotConfigured snapshot when no SLA mapping exists", async () => {
     const { service, sla, store } = createService();
     sla.validateConfiguration = async () => ({ state: "NotConfigured" });
 
     const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-not-configured", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
 
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe("SlaNotConfigured");
-    expect(result.message).toContain("No Published SLA Definition maps Project #2");
-    expect(await store.list()).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.value?.slaSnapshot?.state).toBe("NotConfigured");
+    expect(result.warning).toContain("SLA chưa được cấu hình");
+    expect(sla.calls).not.toContain("start:1");
+    expect(await store.list()).toHaveLength(1);
+  });
+
+  it.each([
+    "No effective SLA mapping exists for Project #2 and Severity #3 at 2026-08-01T00:00:00.000Z.",
+    "Effective SLA mapping for Project #2 and Severity #3 does not reference a Published SLA Definition.",
+    "No valid SLA mapping is configured for Project #2 and Severity #3.",
+  ])("creates a Ticket with NotConfigured when SLA resolution reports configuration absence: %s", async (message) => {
+    const { service, sla, store } = createService();
+    sla.validateConfiguration = async () => { throw new Error(message); };
+
+    const result = await service.create({ actor, occurredAt: new Date(), correlationId: `corr-not-configured-${message.slice(0, 8)}`, subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.value?.slaSnapshot?.state).toBe("NotConfigured");
+    expect(sla.calls).not.toContain("start:1");
+    expect(await store.list()).toHaveLength(1);
   });
 
   it("keeps a confirmed Ticket and returns a warning when SLA persistence fails after preflight", async () => {

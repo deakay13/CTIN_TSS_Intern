@@ -54,6 +54,24 @@ describe("ProjectSlaMappingRepository", () => {
     );
   });
 
+  it("reads the optional MDM project default SLA lookup with an expanded field", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    const getItemById = jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 8,
+      SlaDefinitionId: { Id: 21 },
+    });
+
+    await expect(repository.getProjectDefaultSlaDefinitionId(8)).resolves.toBe(21);
+    expect(getItemById).toHaveBeenCalledWith(
+      "TSS_Projects",
+      8,
+      expect.objectContaining({
+        select: ["Id", "SlaDefinitionId/Id"],
+        expand: ["SlaDefinitionId"],
+      }),
+    );
+  });
+
   it("maps Major from the shared severity catalog", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getAllItems").mockResolvedValue([{
