@@ -123,32 +123,31 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
     it("loads every active device attached to a project through LookupMulti DeviceId", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
-      jest.spyOn(catalog, "getItemById")
-        .mockResolvedValueOnce({
-          Id: 101,
-          DeviceId: [{ Id: 901 }, { Id: 902 }, { Id: 903 }],
-        })
-        .mockResolvedValueOnce({
+      const getItemById = jest.spyOn(catalog, "getItemById").mockResolvedValue({
+        Id: 101,
+        DeviceId: [{ Id: 901 }, { Id: 902 }, { Id: 903 }],
+      });
+      const getItems = jest.spyOn(catalog, "getItems").mockResolvedValue({
+        items: [{
           Id: 901,
           DeviceCode: "DEV-RTR-01",
           DeviceName: "Core Router",
           SerialNumberNormalized: "SN-RTR-12345",
           Status: "Đang hoạt động",
-        })
-        .mockResolvedValueOnce({
+        }, {
           Id: 902,
           DeviceCode: "DEV-SW-02",
           DeviceName: "Access Switch",
           SerialNumberNormalized: "SN-SW-67890",
           Status: "Đang hoạt động",
-        })
-        .mockResolvedValueOnce({
+        }, {
           Id: 903,
           DeviceCode: "DEV-OLD-03",
           DeviceName: "Retired Device",
           SerialNumberNormalized: "SN-OLD-00001",
           Status: "Ngừng hoạt động",
-        });
+        }],
+      });
 
       const devices = await catalog.getDevices(101);
       expect(devices).toEqual([
@@ -156,6 +155,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           id: 901,
           projectId: 101,
           code: "DEV-RTR-01",
+          name: "Core Router",
           serialNumber: "SN-RTR-12345",
           isActive: true,
         },
@@ -163,10 +163,47 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           id: 902,
           projectId: 101,
           code: "DEV-SW-02",
+          name: "Access Switch",
           serialNumber: "SN-SW-67890",
           isActive: true,
         },
       ]);
+      expect(getItemById).toHaveBeenCalledTimes(1);
+      expect(getItems).toHaveBeenCalledTimes(1);
+      expect(getItems).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ top: 50 }),
+      );
+    });
+
+    it("loads project device details in pages of at most fifty IDs", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const devices = Array.from({ length: 51 }, (_, index) => ({
+        Id: index + 1,
+        DeviceCode: `TB-${String(index + 1).padStart(3, "0")}`,
+        DeviceName: `Thiết bị ${index + 1}`,
+        SerialNumberNormalized: `SN-${index + 1}`,
+        Status: "Đang hoạt động",
+      }));
+      jest.spyOn(catalog, "getItemById").mockResolvedValue({
+        Id: 101,
+        DeviceId: devices.map(({ Id }) => ({ Id })),
+      });
+      const getItems = jest.spyOn(catalog, "getItems").mockImplementation((_listTitle, query) => {
+        const requestedIds = Array.from(String(query.filter).matchAll(/Id eq (\d+)/g))
+          .map((match) => Number(match[1]));
+        return Promise.resolve({ items: devices.filter((device) => requestedIds.includes(device.Id)) });
+      });
+
+      const firstPage = await catalog.getDevicePage(101, "");
+      const secondPage = await catalog.getDevicePage(101, "", firstPage.nextLink);
+
+      expect(firstPage.items).toHaveLength(50);
+      expect(firstPage.nextLink).toBe("50");
+      expect(secondPage.items).toEqual([expect.objectContaining({ id: 51 })]);
+      expect(secondPage.nextLink).toBeUndefined();
+      expect(getItems).toHaveBeenCalledTimes(2);
+      expect(getItems.mock.calls[0][1].filter.match(/Id eq/g)).toHaveLength(50);
     });
 
     it("resolves active device by serial number and reverses to active project", async () => {

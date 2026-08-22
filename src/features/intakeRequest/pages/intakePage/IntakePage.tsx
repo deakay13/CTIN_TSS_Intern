@@ -69,6 +69,13 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       ariaLabel: "Mở form tiếp nhận trực tiếp",
     },
     {
+      id: "intake:integration-log",
+      label: "Nhật ký tích hợp",
+      iconName: "PlugConnected",
+      onInvoke: () => vm.setIsIntegrationOpen(true),
+      ariaLabel: "Mở nhật ký tích hợp",
+    },
+    {
       id: "intake:refresh",
       label: "Làm mới",
       iconName: "Refresh",
@@ -76,13 +83,6 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       loading: vm.isLoading,
       disabled: vm.isLoading,
       ariaLabel: "Làm mới danh sách tiếp nhận",
-    },
-    {
-      id: "intake:integration-log",
-      label: "Nhật ký tích hợp",
-      iconName: "PlugConnected",
-      onInvoke: () => vm.setIsIntegrationOpen(true),
-      ariaLabel: "Mở nhật ký tích hợp",
     },
   ], [canCreateIntake, vm.isLoading, vm.refresh, vm.setIsIntegrationOpen, vm.setIsSubmissionOpen]);
   useRegisterMobileActions("intake", mobileActions);
@@ -166,16 +166,19 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   const actions = (
     <div className={styles.actionHeaderGroup}>
       <ActionButton
-        iconName="PlugConnected"
-        label="Nhật ký Tích hợp"
-        variant="ghost"
-        onClick={() => vm.setIsIntegrationOpen(true)}
-      />
-      <ActionButton
         iconName="Refresh"
         label="Làm mới"
         variant="ghost"
+        loading={vm.isLoading}
+        disabled={vm.isLoading}
         onClick={() => void vm.refresh()}
+      />
+      <ActionButton
+        iconName="PlugConnected"
+        label="Nhật ký Tích hợp"
+        variant="ghost"
+        className={styles.integrationLogBtn}
+        onClick={() => vm.setIsIntegrationOpen(true)}
       />
       {canCreateIntake && (
         <ActionButton

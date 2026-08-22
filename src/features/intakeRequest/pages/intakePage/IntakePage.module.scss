@@ -5,6 +5,36 @@
   flex-wrap: wrap;
 }
 
+.integrationLogBtn {
+  background-color: #f5f3ff !important;
+  color: #6d28d9 !important;
+  border: 1px solid #c4b5fd !important;
+  font-weight: 600 !important;
+
+  i,
+  span {
+    color: #6d28d9 !important;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #ede9fe !important;
+    color: #5b21b6 !important;
+    border-color: #8b5cf6 !important;
+    box-shadow: 0 2px 4px rgba(109, 40, 217, 0.15) !important;
+
+    i,
+    span {
+      color: #5b21b6 !important;
+    }
+  }
+
+  &:active:not(:disabled) {
+    background-color: #ddd6fe !important;
+    transform: translateY(0) !important;
+    box-shadow: none !important;
+  }
+}
+
 @media (max-width: 1024px) {
   :global(.header_2aadef0e) {
     flex-direction: column;

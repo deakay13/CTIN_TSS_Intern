@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { TicketDevicePicker, type ITicketDeviceOptionPage } from "./TicketDevicePicker";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "../../styles/TicketForm.module.scss";
 
@@ -44,6 +45,7 @@ export interface ITicketScopeFieldsProps {
   isLoadingProjects?: boolean;
   isLoadingDevices?: boolean;
   canOverrideScope?: boolean;
+  loadDeviceOptions?(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
   onChange(field: TicketScopeField, value: number | string | boolean | undefined): void;
 }
 
@@ -57,6 +59,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   isLoadingProjects = false,
   isLoadingDevices = false,
   canOverrideScope = false,
+  loadDeviceOptions,
   onChange,
 }) => {
   const visibleProjects = React.useMemo(
@@ -141,17 +144,33 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />
 
-        <DropdownField
-          className={styles.selectField}
-          disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
-          error={errors.deviceId}
-          label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
-          onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
-          options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
-          placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
-          searchable
-          value={values.deviceId === undefined ? "" : String(values.deviceId)}
-        />
+        {loadDeviceOptions ? (
+          <TicketDevicePicker
+            className={styles.selectField}
+            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            error={errors.deviceId}
+            loadOptions={loadDeviceOptions}
+            onChange={(option) => {
+              onChange("deviceId", option.id);
+              onChange("serial", option.serial || option.serialNumber || "");
+            }}
+            projectId={values.supportProjectId}
+            selectedOption={visibleDevices.find((device) => device.id === values.deviceId)}
+            value={values.deviceId}
+          />
+        ) : (
+          <DropdownField
+            className={styles.selectField}
+            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            error={errors.deviceId}
+            label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
+            onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
+            options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
+            placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
+            searchable
+            value={values.deviceId === undefined ? "" : String(values.deviceId)}
+          />
+        )}
 
         <DropdownField
           className={styles.selectField}

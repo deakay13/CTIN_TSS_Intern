@@ -382,19 +382,57 @@ export class TicketCatalogAdapter {
 
   public async loadDevices(projectId: number): Promise<readonly ITicketDeviceOption[]> {
     const devices = await this.runtime.catalogGateway.getDevices(projectId);
-    return devices
-      .filter((d) => d.isActive !== false)
-      .map((d) => ({
-        id: d.id,
-        label: d.name || d.code,
-        serial: d.serialNumber,
-        serialNumber: d.serialNumber,
-        supportProjectId: d.projectId,
-      }));
+    return this.mapDeviceOptions(devices);
+  }
+
+  public async loadDevicePage(
+    projectId: number,
+    keyword: string,
+    nextLink?: string,
+  ): Promise<{ options: readonly ITicketDeviceOption[]; nextLink?: string }> {
+    if (this.runtime.catalogGateway.getDevicePage) {
+      const page = await this.runtime.catalogGateway.getDevicePage(projectId, keyword, nextLink);
+      return { options: this.mapDeviceOptions(page.items), nextLink: page.nextLink };
+    }
+
+    const devices = await this.loadDevices(projectId);
+    const normalizedKeyword = this.normalizeSearchText(keyword);
+    const matching = normalizedKeyword
+      ? devices.filter((device) => this.normalizeSearchText(`${device.label} ${device.serial || ""}`).includes(normalizedKeyword))
+      : devices;
+    const offset = Number(nextLink);
+    const start = Number.isInteger(offset) && offset > 0 ? offset : 0;
+    const options = matching.slice(start, start + 50);
+    const nextOffset = start + options.length;
+    return { options, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined };
   }
 
   public async resolveSerial(serialNumber: string) {
     return this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
+  }
+
+  private mapDeviceOptions(
+    devices: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[],
+  ): readonly ITicketDeviceOption[] {
+    return devices
+      .filter((device) => device.isActive !== false)
+      .map((device) => ({
+        id: device.id,
+        label: device.name || device.code,
+        serial: device.serialNumber,
+        serialNumber: device.serialNumber,
+        supportProjectId: device.projectId,
+      }));
+  }
+
+  private normalizeSearchText(value: string): string {
+    return value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .trim();
   }
 
   public async loadSeverities(): Promise<readonly IFormSeverityOption[]> {

@@ -35,6 +35,8 @@ export type { ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 
 export type ITicketSupportProjectOption = ITicketScopeProjectOption;
 
+const EMPTY_TICKET_DEVICE_OPTIONS: readonly ITicketDeviceOption[] = [];
+
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
   supportProjects?: readonly ITicketSupportProjectOption[];
@@ -55,7 +57,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   initialValues,
   supportProjects = [],
   supportCustomers = [],
-  supportDevices = [],
+  supportDevices = EMPTY_TICKET_DEVICE_OPTIONS,
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions,
@@ -173,6 +175,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         isLoadingProjects={catalog.isLoadingProjects}
         isLoadingDevices={catalog.isLoadingDevices}
         canOverrideScope={canOverrideScope}
+        loadDeviceOptions={catalog.loadDeviceOptions}
         onChange={handleScopeChange}
         projects={catalog.projects}
         values={{

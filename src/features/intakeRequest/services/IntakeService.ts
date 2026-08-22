@@ -57,8 +57,8 @@ export default class IntakeService {
     return item;
   }
 
-  public async getNotificationSummary(): Promise<IIntakeNotificationSummary> {
-    const all = await this.queryRepo.getIntakeRequests();
+  public async getNotificationSummary(preloadedRequests?: readonly IIntakeRequest[]): Promise<IIntakeNotificationSummary> {
+    const all = preloadedRequests ?? (await this.queryRepo.getIntakeRequests());
     const newItems = all.filter((item) => item.status === "New");
     const alertsSet = new Set<string>();
     const notifsSet = new Set<string>();

@@ -38,7 +38,9 @@ export class IntakeFilterHelper {
       }
       if (filter.toDate) {
         const itemTime = new Date(item.receivedAt).getTime();
-        const toTime = new Date(`${filter.toDate}T23:59:59`).getTime();
+        const toDate = new Date(filter.toDate);
+        toDate.setHours(23, 59, 59, 999);
+        const toTime = toDate.getTime();
         if (!isNaN(itemTime) && !isNaN(toTime) && itemTime > toTime) {
           return false;
         }

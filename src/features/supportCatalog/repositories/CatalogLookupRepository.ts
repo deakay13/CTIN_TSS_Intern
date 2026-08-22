@@ -433,6 +433,7 @@ export default class CatalogLookupRepository extends ListRepository {
         });
 
         page.items.forEach((item) => {
+          if (options.length >= pageSize) return;
           const code = String(item.DeviceCode || item.Title || "").trim();
           const name = String(item.DeviceName || item.Title || "").trim();
           const serial = String(item.SerialNumberNormalized || "").trim();

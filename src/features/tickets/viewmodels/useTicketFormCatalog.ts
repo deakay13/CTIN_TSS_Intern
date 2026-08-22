@@ -18,12 +18,21 @@ export interface IUseTicketFormCatalogOptions {
   mode?: "create" | "triage" | "assignment" | "idle";
 }
 
+const normalizeDeviceSearchText = (value: string): string => value
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .replace(/đ/g, "d")
+  .replace(/Đ/g, "D")
+  .toLowerCase()
+  .trim();
+
+const EMPTY_TICKET_DEVICE_OPTIONS: readonly ITicketDeviceOption[] = [];
 
 export const useTicketFormCatalog = ({
   catalogAdapter,
   supportCustomers = [],
   supportProjects = [],
-  supportDevices = [],
+  supportDevices = EMPTY_TICKET_DEVICE_OPTIONS,
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions,
@@ -57,10 +66,11 @@ export const useTicketFormCatalog = ({
   }[]>([]);
 
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
-  const [isLoadingDevices, setIsLoadingDevices] = React.useState(false);
   const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>();
   const [reloadToken, setReloadToken] = React.useState(0);
+  const activeProjectIdRef = React.useRef(activeProjectId);
+  activeProjectIdRef.current = activeProjectId;
 
   // Sync prop changes
   React.useEffect(() => {
@@ -171,37 +181,49 @@ export const useTicketFormCatalog = ({
     };
   }, [activeCustomerId, catalogAdapter, mode, reloadToken, supportProjects.length]);
 
-  // Load devices when activeProjectId changes
+  // Reset project-scoped device options; the picker loads detail pages on demand.
   React.useEffect(() => {
-    if (!catalogAdapter || mode !== "create" || supportDevices.length > 0) return;
-    let isMounted = true;
+    if (supportDevices.length === 0) setDevices([]);
+  }, [activeProjectId, supportDevices.length]);
 
-    if (!activeProjectId) {
-      setDevices([]);
-      setIsLoadingDevices(false);
-      return () => {
-        isMounted = false;
-      };
-    }
+  const loadDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
+    const requestedProjectId = activeProjectId;
+    if (!requestedProjectId || mode !== "create") return { options: [] as ITicketDeviceOption[] };
 
-    setDevices([]);
-    setIsLoadingDevices(true);
-    void catalogAdapter.loadDevices(activeProjectId).then((loaded) => {
-      if (isMounted) {
-        if (loaded.length > 0) setDevices(loaded);
-        setIsLoadingDevices(false);
+    try {
+      let page: { options: readonly ITicketDeviceOption[]; nextLink?: string };
+      if (supportDevices.length > 0) {
+        const normalizedKeyword = normalizeDeviceSearchText(keyword);
+        const matching = supportDevices.filter((device) => {
+          if (device.supportProjectId !== undefined && device.supportProjectId !== requestedProjectId) return false;
+          return !normalizedKeyword || normalizeDeviceSearchText(`${device.label} ${device.serial || device.serialNumber || ""}`).includes(normalizedKeyword);
+        });
+        const offset = Number(nextLink);
+        const start = Number.isInteger(offset) && offset > 0 ? offset : 0;
+        const options = matching.slice(start, start + 50);
+        const nextOffset = start + options.length;
+        page = { options, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined };
+      } else if (catalogAdapter) {
+        page = await catalogAdapter.loadDevicePage(requestedProjectId, keyword, nextLink);
+      } else {
+        page = { options: [] };
       }
-    }).catch((reason: unknown) => {
-      if (isMounted) {
-        setIsLoadingDevices(false);
+
+      if (activeProjectIdRef.current !== requestedProjectId) return { options: [] as ITicketDeviceOption[] };
+      setDevices((current) => {
+        const byId = new Map<number, ITicketDeviceOption>();
+        current.forEach((device) => byId.set(device.id, device));
+        page.options.forEach((device) => byId.set(device.id, device));
+        return Array.from(byId.values());
+      });
+      return page;
+    } catch (reason) {
+      if (activeProjectIdRef.current === requestedProjectId) {
         setError(toTicketUserMessage(reason, "Không thể tải danh sách thiết bị của dự án."));
       }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [catalogAdapter, activeProjectId, mode, reloadToken, supportDevices.length]);
+      throw reason;
+    }
+  }, [activeProjectId, catalogAdapter, mode, supportDevices]);
 
   return {
     customers,
@@ -213,8 +235,9 @@ export const useTicketFormCatalog = ({
     supportTeams,
     teamMembers,
     isLoadingProjects,
-    isLoadingDevices,
+    isLoadingDevices: false,
     isLoadingSeverities,
+    loadDeviceOptions,
     error,
     retry: () => {
       setError(undefined);

@@ -21,12 +21,25 @@ import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
 
 export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
+// Diagnostic-only counters/logs to detect duplicate Intake fetches within a
+// single page load. Each call to the SharePoint or bridge fetcher logs one
+// JSON line to the console; several entries with the same source close in
+// time reveal redundant calls (e.g. from list + notification summary both
+// requesting the full unfiltered set).
+let sharePointIntakeFetchCallCount = 0;
+let bridgeIntakeFetchCallCount = 0;
+
 export class IntakeRequestRepository extends ListRepository implements IIntakeQueryRepository {
   public constructor(context?: WebPartContext) {
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
   }
 
   private async getBridgeIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+    const callId = ++bridgeIntakeFetchCallCount;
+    const startedAt = performance.now();
+    let itemCount = 0;
+    let outcome: "success" | "error" = "success";
+    try {
     const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
     if (!bridgeUrl) throw new Error("TSS_INTAKE_BRIDGE_URL chÆ°a Ä‘Æ°á»£c cÃ i Ä‘áº·t");
 
@@ -42,12 +55,28 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     const rawItems = Array.isArray((body as { items?: unknown[] })?.items)
       ? (body as { items: Record<string, unknown>[] }).items
       : [];
-    return IntakeODataMapper.mapODataToIntakeRequests(rawItems, {}).map((item) => ({
+    const mapped = IntakeODataMapper.mapODataToIntakeRequests(rawItems, {}).map((item) => ({
       ...item,
       id: -Math.abs(item.id),
       recordOrigin: "bridge" as const,
       bridgeIntakeId: item.id,
     }));
+    itemCount = mapped.length;
+    return mapped;
+    } catch (error) {
+      outcome = "error";
+      throw error;
+    } finally {
+      console.log(JSON.stringify({
+        event: "IntakeFetchCall",
+        source: "bridge",
+        callId,
+        outcome,
+        itemCount,
+        durationMs: Math.round(performance.now() - startedAt),
+        timestamp: new Date().toISOString(),
+      }));
+    }
   }
 
   public async removeBridgeIntake(intake: IIntakeRequest): Promise<void> {
@@ -64,7 +93,13 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
   }
 
   private async getSharePointIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+    const callId = ++sharePointIntakeFetchCallCount;
+    const startedAt = performance.now();
+    let itemCount = 0;
+    let outcome: "success" | "error" | "no-context" = "success";
+    try {
     if (!this.context || !this.context.spHttpClient) {
+      outcome = "no-context";
       return [];
     }
 
@@ -110,10 +145,26 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    return IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap).map((item) => ({
+    const mapped = IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap).map((item) => ({
       ...item,
       recordOrigin: "sharepoint" as const,
     }));
+    itemCount = mapped.length;
+    return mapped;
+    } catch (error) {
+      if (outcome === "success") outcome = "error";
+      throw error;
+    } finally {
+      console.log(JSON.stringify({
+        event: "IntakeFetchCall",
+        source: "sharepoint",
+        callId,
+        outcome,
+        itemCount,
+        durationMs: Math.round(performance.now() - startedAt),
+        timestamp: new Date().toISOString(),
+      }));
+    }
   }
 
   private mergeIntakeRequests(
