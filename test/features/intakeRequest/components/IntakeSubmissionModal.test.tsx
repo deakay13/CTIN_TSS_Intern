@@ -34,6 +34,9 @@ describe("IntakeSubmissionModal", () => {
     customerOptions: [] as any[],
     projectOptions: [] as any[],
     assetOptions: [] as any[],
+    selectedCustomerKey: "",
+    selectedProjectKey: "",
+    selectedDeviceKey: "",
     isSubmitting: false,
     errorMsg: undefined as string | undefined,
     isDuplicateConfirmOpen: false,
@@ -43,6 +46,12 @@ describe("IntakeSubmissionModal", () => {
     setContent: jest.fn(),
     setNote: jest.fn(),
     setAttachments: jest.fn(),
+    setSelectedCustomerKey: jest.fn(),
+    setSelectedProjectKey: jest.fn(),
+    setSelectedDeviceKey: jest.fn(),
+    setSerial: jest.fn(),
+    loadProjectDeviceOptions: jest.fn().mockResolvedValue({ options: [] }),
+    handleDeviceChange: jest.fn(),
     handleSubmit: jest.fn(),
   };
 

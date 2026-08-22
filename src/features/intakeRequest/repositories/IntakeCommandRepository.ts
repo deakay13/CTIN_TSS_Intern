@@ -26,19 +26,19 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       IsReply: false,
     };
     
-    if (payload.suggestedCustomerId) {
-      const custId = Number(payload.suggestedCustomerId);
-      if (!isNaN(custId)) payloadToSave.SuggestedCustomerIdId = custId;
+    const suggestedCustomerId = Number(payload.suggestedCustomerRawId);
+    if (Number.isSafeInteger(suggestedCustomerId) && suggestedCustomerId > 0) {
+      payloadToSave.SuggestedCustomerIdId = suggestedCustomerId;
     }
-    if (payload.suggestedProjectId) {
-      const projId = Number(payload.suggestedProjectId);
-      if (!isNaN(projId)) payloadToSave.SuggestedProjectIdId = projId;
+    const suggestedProjectId = Number(payload.suggestedProjectRawId);
+    if (Number.isSafeInteger(suggestedProjectId) && suggestedProjectId > 0) {
+      payloadToSave.SuggestedProjectIdId = suggestedProjectId;
     }
     if (payload.sourceMessageId?.trim()) payloadToSave.SourceMessageId = payload.sourceMessageId.trim();
     if (payload.contentHash?.trim()) payloadToSave.ContentHash = payload.contentHash.trim();
-    if (payload.suggestedSerial?.trim()) {
-      const serialId = Number(payload.suggestedSerial.trim());
-      if (!isNaN(serialId)) payloadToSave.SuggestedSerialId = serialId;
+    const suggestedSerialId = Number(payload.suggestedSerialRawId);
+    if (Number.isSafeInteger(suggestedSerialId) && suggestedSerialId > 0) {
+      payloadToSave.SuggestedSerialId = suggestedSerialId;
     }
     if (payload.suggestedDeviceId) {
       const deviceId = Number(payload.suggestedDeviceId);

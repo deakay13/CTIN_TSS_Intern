@@ -218,14 +218,17 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       const escapedSubject = (payload.subject || "").replace(/'/g, "''");
       let recentFilter = `SourceType eq '${escapedSource}' and Subject eq '${escapedSubject}'`;
 
-      if (payload.suggestedCustomerId) {
-        recentFilter += ` and SuggestedCustomerIdId eq ${Number(payload.suggestedCustomerId)}`;
+      const suggestedCustomerId = Number(payload.suggestedCustomerRawId);
+      if (Number.isSafeInteger(suggestedCustomerId) && suggestedCustomerId > 0) {
+        recentFilter += ` and SuggestedCustomerIdId eq ${suggestedCustomerId}`;
       }
-      if (payload.suggestedProjectId) {
-        recentFilter += ` and SuggestedProjectIdId eq ${Number(payload.suggestedProjectId)}`;
+      const suggestedProjectId = Number(payload.suggestedProjectRawId);
+      if (Number.isSafeInteger(suggestedProjectId) && suggestedProjectId > 0) {
+        recentFilter += ` and SuggestedProjectIdId eq ${suggestedProjectId}`;
       }
-      if (payload.suggestedSerial) {
-        recentFilter += ` and SuggestedSerialId eq ${Number(payload.suggestedSerial)}`;
+      const suggestedSerialId = Number(payload.suggestedSerialRawId);
+      if (Number.isSafeInteger(suggestedSerialId) && suggestedSerialId > 0) {
+        recentFilter += ` and SuggestedSerialId eq ${suggestedSerialId}`;
       }
 
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, { 
