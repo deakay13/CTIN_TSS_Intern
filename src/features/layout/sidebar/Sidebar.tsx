@@ -131,11 +131,13 @@ const SidebarExpandableMenuItem: React.FC<{
   item: SidebarItem;
   isActive: boolean;
   collapsed: boolean;
+  collapsedExpanded: boolean;
+  onCollapsedToggle: () => void;
   onNavigate: (path: string) => void;
   currentPath: string;
   currentSearch: string;
   index: number;
-}> = ({ item, isActive, collapsed, onNavigate, currentPath, currentSearch, index }) => {
+}> = ({ item, isActive, collapsed, collapsedExpanded, onCollapsedToggle, onNavigate, currentPath, currentSearch, index }) => {
   const [expanded, setExpanded] = React.useState(isActive);
 
   React.useEffect(() => {
@@ -145,12 +147,22 @@ const SidebarExpandableMenuItem: React.FC<{
   }, [isActive]);
 
   const handleToggle = () => {
+    const firstChildPath = item.children?.[0]?.path || item.path;
     if (collapsed) {
-      // When collapsed, clicking directly navigates to main path
-      onNavigate(item.path);
-    } else {
-      setExpanded((prev) => !prev);
+      onCollapsedToggle();
+      if (!collapsedExpanded) {
+        onNavigate(firstChildPath);
+      }
+      return;
     }
+
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+
+    setExpanded(true);
+    onNavigate(firstChildPath);
   };
 
   const currentLocation = `${currentPath}${currentSearch}`;
@@ -213,30 +225,29 @@ const SidebarExpandableMenuItem: React.FC<{
 
   const animationStyle = { animationDelay: `${index * 0.05}s` };
 
-  // When collapsed, show tooltip with submenu options
+  // When collapsed, keep the submenu hidden and show only the category tooltip
   if (collapsed) {
-    const tooltipContent = (
-      <div className={styles.submenuTooltip}>
-        <div className={styles.submenuTooltipTitle}>{item.title}</div>
-        {item.children?.map((child) => (
-          <button type="button"
-            key={child.id}
-            className={`${styles.submenuTooltipItem} ${isChildActive(child.path) ? styles.active : ""
-              }`}
-            onClick={() => onNavigate(child.path)}
-          >
-            {child.icon && <Icon iconName={child.icon} className={styles.submenuIcon} />}
-            {child.title}
-          </button>
-        ))}
-      </div>
-    );
-
     return (
       <li className={`${styles.sidebarItem} ${styles.animateFadeIn}`} style={animationStyle}>
-        <SidebarTooltip content={tooltipContent} position="right">
+        <SidebarTooltip content={item.title} position="right">
           {buttonContent}
         </SidebarTooltip>
+        {collapsedExpanded && <ul className={styles.collapsedSubmenuIcons} aria-label={`Mục con của ${item.title}`}>
+          {item.children?.map((child) => (
+            <li key={child.id}>
+              <SidebarTooltip content={child.title} position="right">
+                <button
+                  type="button"
+                  aria-label={child.title}
+                  className={`${styles.collapsedSubmenuIconButton} ${isChildActive(child.path) ? styles.active : ""}`}
+                  onClick={() => onNavigate(child.path)}
+                >
+                  {child.icon && <Icon iconName={child.icon} className={styles.submenuIcon} />}
+                </button>
+              </SidebarTooltip>
+            </li>
+          ))}
+        </ul>}
       </li>
     );
   }
@@ -275,6 +286,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
+  const [collapsedExpandedItemId, setCollapsedExpandedItemId] = React.useState<string>();
 
   // Filter ra những item không có quyền xem hoặc bị vô hiệu hóa
   const visibleItems = sidebarItems
@@ -295,7 +307,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const toggleCollapse = () => {
-    setCollapsed((prev) => !prev);
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (!next) {
+        setCollapsedExpandedItemId(undefined);
+      }
+      return next;
+    });
   };
 
   const isItemActive = (item: SidebarItem): boolean => {
@@ -350,6 +368,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 item={item}
                 isActive={isItemActive(item)}
                 collapsed={collapsed}
+                collapsedExpanded={collapsedExpandedItemId === item.id}
+                onCollapsedToggle={() => setCollapsedExpandedItemId((prev) => prev === item.id ? undefined : item.id)}
                 onNavigate={handleNavigate}
                 currentPath={location.pathname}
                 currentSearch={location.search}

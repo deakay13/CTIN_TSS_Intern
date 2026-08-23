@@ -260,6 +260,38 @@
   font-size: 14px;
 }
 
+.collapsedSubmenuIcons {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.collapsedSubmenuIconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+.collapsedSubmenuIconButton:hover,
+.collapsedSubmenuIconButton.active {
+  background: #f0f6ff;
+  color: #0078d4;
+}
+
+.collapsedSubmenuIconButton .submenuIcon {
+  width: auto;
+  margin: 0;
+  font-size: 18px;
+}
+
 /* Tooltip submenu for collapsed state */
 .submenuTooltip {
   display: flex;
