@@ -15,13 +15,16 @@ import type {
 } from "../models/ISupportCatalogManagement";
 import { AssetMapper } from "../helpers/AssetMapper";
 import { AssetCommandRepository } from "./AssetCommandRepository";
+import AssetSerialRepository from "./AssetSerialRepository";
 
 export default class AssetRepository extends ListRepository {
   private commandRepo: AssetCommandRepository;
+  private serialRepo: AssetSerialRepository;
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.commandRepo = new AssetCommandRepository(this);
+    this.serialRepo = new AssetSerialRepository(context);
   }
 
   private getConfiguredListTitle(): string {
@@ -41,6 +44,14 @@ export default class AssetRepository extends ListRepository {
       items: result.items.map((item) => AssetMapper.mapAsset(item)),
       nextLink: result.nextLink,
     };
+  }
+
+  public async checkSerialExists(serialNumber: string): Promise<boolean> {
+    return this.serialRepo.checkSerialExists(serialNumber);
+  }
+
+  public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {
+    return this.serialRepo.findDuplicateSerials(serials);
   }
 
   public async getTotalCount(): Promise<number> {
@@ -71,9 +82,6 @@ export default class AssetRepository extends ListRepository {
           "DeviceCode",
           "DeviceName",
           "SerialNumberNormalized",
-          "VendorId/Id",
-          "VendorId/VendorName",
-          "VendorId/VendorID",
           "VendorIdId",
           "PartNumber",
           "InstallationLocation",
@@ -81,7 +89,6 @@ export default class AssetRepository extends ListRepository {
           "SupportEndAt",
           "Status",
         ],
-        expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
         top: pageSize,
       });
@@ -92,8 +99,14 @@ export default class AssetRepository extends ListRepository {
           top: pageSize,
         });
       } catch (fallbackError) {
-        console.warn("[AssetRepository] Failed to fetch device page with fallback query.", { err, fallbackError });
-        throw fallbackError;
+        try {
+          return await this.getItems<any>(this.getConfiguredListTitle(), {
+            top: pageSize,
+          });
+        } catch (rawError) {
+          console.warn("[AssetRepository] Failed to fetch device page with raw query.", { err, fallbackError, rawError });
+          throw rawError;
+        }
       }
     }
   }
@@ -107,9 +120,6 @@ export default class AssetRepository extends ListRepository {
           "DeviceCode",
           "DeviceName",
           "SerialNumberNormalized",
-          "VendorId/Id",
-          "VendorId/VendorName",
-          "VendorId/VendorID",
           "VendorIdId",
           "PartNumber",
           "InstallationLocation",
@@ -117,7 +127,6 @@ export default class AssetRepository extends ListRepository {
           "SupportEndAt",
           "Status",
         ],
-        expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
     } catch (err) {
@@ -126,8 +135,12 @@ export default class AssetRepository extends ListRepository {
           orderBy: [{ field: "DeviceCode", ascending: true }],
         });
       } catch (fallbackError) {
-        console.warn("[AssetRepository] Failed to fetch devices with fallback query.", { err, fallbackError });
-        throw fallbackError;
+        try {
+          items = await this.getAllItems<any>(this.getConfiguredListTitle(), {});
+        } catch (rawError) {
+          console.warn("[AssetRepository] Failed to fetch devices with raw query.", { err, fallbackError, rawError });
+          throw rawError;
+        }
       }
     }
     return items.map((item) => AssetMapper.mapAsset(item));

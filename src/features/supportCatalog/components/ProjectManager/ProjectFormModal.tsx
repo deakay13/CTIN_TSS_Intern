@@ -6,13 +6,11 @@ import DateField from "@core/ui/DateField/DateField";
 import FeatureDropdownField2 from "../FeatureDropdownField2";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { parseDateFilter } from "../../helpers/utils";
-import { type IProjectFormValues } from "../../viewmodels/useProjectForm";
+import { type IProjectFormValues, EMPTY_DRAFT } from "../../viewmodels/useProjectForm";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
 import { type IProjectCreationContext } from "../../viewmodels/useProjectForm";
-import { Callout, ComboBox, DirectionalHint, Icon } from "@fluentui/react";
-import styles from "@core/ui/styles/FormControls.module.scss";
-import { cx } from "@core/helper/cx";
+import { ProjectDevicePicker, type IProjectDeviceOption } from "./ProjectDevicePicker";
 
 export interface IProjectFormModalProps {
   isOpen: boolean;
@@ -34,250 +32,11 @@ export interface IProjectFormModalProps {
   creationContext?: IProjectCreationContext;
 }
 
-interface IProjectDeviceOption {
-  key: string;
-  text: string;
-}
-
 function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
   if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
   return error;
 }
 
-interface IProjectDevicePickerProps {
-  options: IProjectDeviceOption[];
-  value: string[];
-  onChange: (value: string[]) => void;
-  loadOptions?: (keyword: string, selectedIds: readonly string[], nextLink?: string) => Promise<{ options: any[]; nextLink?: string }>;
-}
-
-const DeviceLoadMoreSentinel: React.FC<{ onVisible: () => void }> = ({ onVisible }) => {
-  const sentinelRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (!sentinelRef.current || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) onVisible();
-    });
-    observer.observe(sentinelRef.current);
-    return () => observer.disconnect();
-  }, [onVisible]);
-
-  return <div ref={sentinelRef} style={{ height: "1px" }} aria-hidden="true" />;
-};
-
-const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ options, value, onChange, loadOptions }) => {
-  const [isOpen, setIsOpen] = React.useState(false);
-  const [searchTerm, setSearchTerm] = React.useState("");
-  const [loadedOptions, setLoadedOptions] = React.useState<IProjectDeviceOption[]>(options);
-  const [nextLink, setNextLink] = React.useState<string>();
-  const [isLoadingMore, setIsLoadingMore] = React.useState(false);
-  const valueRef = React.useRef(value);
-  const controlRef = React.useRef<HTMLButtonElement>(null);
-
-  React.useEffect(() => {
-    valueRef.current = value;
-  }, [value]);
-
-  React.useEffect(() => {
-    setLoadedOptions((current) => {
-      const merged = new Map<string, IProjectDeviceOption>();
-      current.concat(options).forEach((option) => merged.set(String(option.key), option));
-      return Array.from(merged.values());
-    });
-  }, [options]);
-
-  React.useEffect(() => {
-    if (!loadOptions) return;
-    const timer = window.setTimeout(() => {
-      if (searchTerm.trim().length > 0 && searchTerm.trim().length < 2) return;
-      loadOptions(searchTerm, valueRef.current)
-        .then((page) => {
-          const mapped: IProjectDeviceOption[] = page.options.map((option) => ({ key: String(option.value), text: option.label }));
-          setLoadedOptions((current) => {
-            const merged = new Map<string, IProjectDeviceOption>();
-            mapped.forEach((option) => merged.set(String(option.key), option));
-            return Array.from(merged.values()).concat(current.filter((option) => !merged.has(String(option.key))));
-          });
-          setNextLink(page.nextLink);
-        })
-        .catch(() => {});
-    }, searchTerm ? 300 : 0);
-    return () => window.clearTimeout(timer);
-  }, [loadOptions, searchTerm]);
-
-  const loadNextPage = React.useCallback(() => {
-    if (!loadOptions || !nextLink || isLoadingMore) return;
-    setIsLoadingMore(true);
-    loadOptions(searchTerm, valueRef.current, nextLink)
-      .then((page) => {
-        const mapped: IProjectDeviceOption[] = page.options.map((option) => ({ key: String(option.value), text: option.label }));
-        setLoadedOptions((current) => {
-          const merged = new Map(current.map((option) => [String(option.key), option]));
-          mapped.forEach((option) => merged.set(String(option.key), option));
-          return Array.from(merged.values());
-        });
-        setNextLink(page.nextLink);
-      })
-      .catch(() => {})
-      .finally(() => setIsLoadingMore(false));
-  }, [isLoadingMore, loadOptions, nextLink, searchTerm]);
-
-  return <div style={{ minWidth: 0 }}>
-    <label style={{ display: "block", marginBottom: "6px", fontSize: "14px", fontWeight: 600, color: "#374151" }}>
-      Thiết bị
-    </label>
-    <div style={{ position: "relative" }}>
-      <ComboBox
-        style={{ visibility: "hidden", position: "absolute", inset: 0, pointerEvents: "none" }}
-        multiSelect
-        allowFreeform
-        autoComplete="on"
-        placeholder="Chọn thiết bị..."
-        ariaLabel="Chọn thiết bị"
-        options={loadedOptions}
-        selectedKey={value}
-        onInputValueChange={setSearchTerm}
-        onScrollToItem={(index) => {
-          if (index >= loadedOptions.length - 5) loadNextPage();
-        }}
-        onRenderLowerContent={() => nextLink ? <DeviceLoadMoreSentinel onVisible={loadNextPage} /> : null}
-        onMenuOpen={() => setIsOpen(true)}
-        onMenuDismissed={() => setIsOpen(false)}
-        onChange={(_, option) => {
-          if (!option) return;
-          const next = option.selected
-            ? Array.from(new Set(value.concat(String(option.key))))
-            : value.filter((deviceId) => deviceId !== String(option.key));
-          onChange(next);
-        }}
-        styles={{
-          root: {
-            width: "100%",
-            height: "32px",
-            minHeight: "32px",
-            border: "1px solid rgba(176, 190, 197, 0.5)",
-            borderRadius: "8px",
-            background: "rgba(248, 250, 252, 0.85)",
-            boxSizing: "border-box",
-          },
-          container: { width: "100%", height: "32px" },
-          input: {
-            height: "30px",
-            minHeight: "30px",
-            padding: "6px 30px 6px 12px",
-            border: "none",
-            background: "transparent",
-            fontSize: "14px",
-            color: "#1f2937",
-          },
-          rootFocused: {
-            borderColor: "rgba(0, 120, 212, 0.45)",
-            boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.15)",
-            background: "#ffffff",
-          },
-          rootHovered: { borderColor: "rgba(176, 190, 197, 0.8)", background: "#ffffff" },
-          optionsContainer: {
-            maxHeight: "220px",
-            overflowY: "auto",
-            scrollbarWidth: "thin",
-            scrollbarColor: "#cbd5e1 transparent",
-            selectors: {
-              "::-webkit-scrollbar": { width: "6px", height: "6px" },
-              "::-webkit-scrollbar-button": { display: "none" },
-              "::-webkit-scrollbar-track": { background: "transparent" },
-              "::-webkit-scrollbar-thumb": { background: "#cbd5e1", borderRadius: "4px" },
-              "::-webkit-scrollbar-thumb:hover": { background: "#0078d4" },
-            },
-          },
-        }}
-        calloutProps={{
-          styles: {
-            calloutMain: {
-              maxWidth: "min(100%, 520px)",
-            },
-          },
-        }}
-      />
-      <button
-        ref={controlRef}
-        type="button"
-        className={cx(styles, "dropdownControl", isOpen && "dropdownControlOpen")}
-        onClick={() => setIsOpen((open) => !open)}
-        aria-label="Chọn thiết bị"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        <span className={cx(styles, "dropdownValue", value.length === 0 && "dropdownPlaceholder")}>
-          {value.length > 0 ? `Đã chọn ${value.length} thiết bị` : "Chọn thiết bị..."}
-        </span>
-        <Icon iconName="ChevronDown" className={cx(styles, "dropdownArrow", isOpen && "dropdownArrowOpen")} />
-      </button>
-      {isOpen && (
-        <Callout
-          target={controlRef.current}
-          onDismiss={() => { setIsOpen(false); setSearchTerm(""); }}
-          directionalHint={DirectionalHint.bottomLeftEdge}
-          directionalHintFixed
-          calloutWidth={controlRef.current?.clientWidth}
-          setInitialFocus={false}
-          styles={{ calloutMain: { maxWidth: "calc(100vw - 24px)", borderRadius: 8 } }}
-        >
-          <div className={styles.memberSuggestions} role="listbox" style={{ position: "static", maxHeight: 260, padding: "8px 0" }}>
-            <input
-              type="text"
-              className={styles.inputControl}
-              placeholder="Tìm kiếm thiết bị..."
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              style={{ border: "none", borderBottom: "1px solid rgba(148, 163, 184, 0.28)", borderRadius: 0 }}
-              autoFocus
-            />
-            {loadedOptions.map((option) => {
-              const isSelected = value.includes(option.key);
-              return <button
-                key={option.key}
-                type="button"
-                className={cx(styles, "memberSuggestionItem", isSelected && "dropdownOptionSelected")}
-                onClick={() => onChange(isSelected ? value.filter((id) => id !== option.key) : value.concat(option.key))}
-                role="option"
-                aria-selected={isSelected}
-              >
-                <input type="checkbox" checked={isSelected} readOnly style={{ margin: "0 8px 0 0" }} />
-                <span>{option.text}</span>
-              </button>;
-            })}
-            {nextLink && <DeviceLoadMoreSentinel onVisible={loadNextPage} />}
-            {isLoadingMore && <div className={styles.memberSuggestionLoading}>Đang tải thêm thiết bị...</div>}
-          </div>
-        </Callout>
-      )}
-      {false && !isOpen && value.length > 0 && (
-        <span
-          style={{
-            position: "absolute",
-            left: "8px",
-            right: "32px",
-            top: "1px",
-            bottom: "1px",
-            display: "flex",
-            alignItems: "center",
-            paddingLeft: "4px",
-            background: "#fff",
-            color: "#1f2937",
-            fontSize: "14px",
-            pointerEvents: "none",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          Đã chọn {value.length} thiết bị
-        </span>
-      )}
-    </div>
-  </div>;
-};
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
@@ -320,6 +79,17 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
       closeOnOverlayClick={false}
       footer={
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+          {!editingId && (
+            <ActionButton
+              variant="ghost"
+              iconName="Clear"
+              label="Huỷ"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                onClose();
+              }}
+            />
+          )}
           <ActionButton
             variant="full"
             iconName="Save"

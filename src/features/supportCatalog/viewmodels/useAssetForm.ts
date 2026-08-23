@@ -67,6 +67,8 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
   const closeModal = () => {
     setIsModalOpen(false);
     setCreationContext(undefined);
+    setDraft(EMPTY_DRAFT);
+    setFormError(undefined);
   };
 
   const openAddModal = React.useCallback(() => {

@@ -1,4 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { SPHttpClient } from "@microsoft/sp-http";
 
 import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
@@ -9,19 +10,7 @@ import type {
   ICategoryListPageRequest,
   ISupportCategoryDraft,
 } from "../models/ISupportCatalogManagement";
-
-const CATEGORY_FIELDS = {
-  id: "Id",
-  code: "CustomerCode",
-  name: "CustomerName",
-  phone: "CustomerPhone",
-  email: "CustomerEmail",
-  region: "Region",
-  serviceGroup: "ServiceGroup",
-  isActive: "IsActive",
-} as const;
-
-type ICategoryItem = Record<string, string | number | boolean | undefined>;
+import { CATEGORY_FIELDS, ICategoryItem, SupportCategoryHelper } from "./SupportCategoryHelper";
 
 export default class SupportCategoryRepository extends ListRepository {
   public constructor(context: WebPartContext) {
@@ -44,7 +33,7 @@ export default class SupportCategoryRepository extends ListRepository {
         items = await this.getAllItems<ICategoryItem>(this.getConfiguredListTitle());
       }
     }
-    return items.map((item) => this.mapCategory(item));
+    return items.map((item) => SupportCategoryHelper.mapCategory(item));
   }
 
   public async getPage(request: ICategoryListPageRequest): Promise<ICategoryListPage> {
@@ -53,7 +42,7 @@ export default class SupportCategoryRepository extends ListRepository {
       ? await this.getItemsByUrl<ICategoryItem>(request.nextLink)
       : await this.getItems<ICategoryItem>(this.getConfiguredListTitle(), {
         select: ["Id", "CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail", "Region", "ServiceGroup", "IsActive"],
-        filter: this.buildPageFilter(request),
+        filter: SupportCategoryHelper.buildPageFilter(request, (val) => this.escapeODataLiteral(val)),
         keyword: request.keyword,
         keywordFields: ["CustomerCode", "CustomerName", "CustomerPhone", "CustomerEmail"],
         orderBy: [{ field: "CustomerCode", ascending: true }],
@@ -61,9 +50,24 @@ export default class SupportCategoryRepository extends ListRepository {
       });
 
     return {
-      items: result.items.map((item) => this.mapCategory(item)),
+      items: result.items.map((item) => SupportCategoryHelper.mapCategory(item)),
       nextLink: result.nextLink,
     };
+  }
+
+  public async getTotalCount(): Promise<number> {
+    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
+    const response = await this.context.spHttpClient.get(
+      endpoint,
+      SPHttpClient.configurations.v1,
+      { headers: { Accept: "application/json;odata=nometadata" } },
+    );
+    if (!response.ok) {
+      throw new Error(`Không thể tải tổng số khách hàng. Mã lỗi ${response.status}.`);
+    }
+    const data = await response.json();
+    return data.ItemCount || 0;
   }
 
   public async getByCode(code: string): Promise<ISupportCategory | undefined> {
@@ -74,7 +78,7 @@ export default class SupportCategoryRepository extends ListRepository {
       filter: `CustomerCode eq '${this.escapeODataLiteral(normalized)}'`,
       top: 1,
     });
-    return result.items[0] ? this.mapCategory(result.items[0]) : undefined;
+    return result.items[0] ? SupportCategoryHelper.mapCategory(result.items[0]) : undefined;
   }
 
   public async getServiceGroupChoices(): Promise<string[]> {
@@ -112,14 +116,14 @@ export default class SupportCategoryRepository extends ListRepository {
     } catch (error) {
       this.rethrowCustomerEmailDuplicate(error, draft.email);
     }
-    const itemId = typeof created.Id === "number" ? created.Id : Number(created.Id);
+    const itemId = typeof created!.Id === "number" ? created!.Id : Number(created!.Id);
     const fullCat = !isNaN(itemId) && itemId > 0 ? await this.getById(itemId) : undefined;
-    return fullCat || this.mapCategory(created);
+    return fullCat || SupportCategoryHelper.mapCategory(created!);
   }
 
   public async getById(id: number): Promise<ISupportCategory | undefined> {
     const item = await this.getItemById<ICategoryItem>(this.getConfiguredListTitle(), id);
-    return item ? this.mapCategory(item) : undefined;
+    return item ? SupportCategoryHelper.mapCategory(item) : undefined;
   }
 
   public async update(id: number, draft: ISupportCategoryDraft): Promise<ISupportCategory> {
@@ -149,23 +153,6 @@ export default class SupportCategoryRepository extends ListRepository {
     return ENV_TSS_CUSTOMERS_LIST_TITLE;
   }
 
-  private buildPageFilter(request: ICategoryListPageRequest): string | undefined {
-    const filters: string[] = [];
-    if (request.customerCode?.trim()) {
-      filters.push(`CustomerCode eq '${this.escapeODataLiteral(request.customerCode.trim())}'`);
-    }
-    if (request.region?.trim()) {
-      filters.push(`Region eq '${this.escapeODataLiteral(request.region.trim())}'`);
-    }
-    if (request.serviceGroup?.trim()) {
-      filters.push(`ServiceGroup eq '${this.escapeODataLiteral(request.serviceGroup.trim())}'`);
-    }
-    if (request.isActive !== undefined) {
-      filters.push(`IsActive eq ${request.isActive ? 1 : 0}`);
-    }
-    return filters.length > 0 ? filters.join(" and ") : undefined;
-  }
-
   private escapeODataLiteral(value: string): string {
     return value.replace(/'/g, "''");
   }
@@ -177,29 +164,5 @@ export default class SupportCategoryRepository extends ListRepository {
     }
     throw error;
   }
-
-  private mapCategory(item: ICategoryItem): ISupportCategory {
-    const id = typeof item[CATEGORY_FIELDS.id] === "number" ? (item[CATEGORY_FIELDS.id] as number) : 0;
-    const code = typeof item[CATEGORY_FIELDS.code] === "string" ? (item[CATEGORY_FIELDS.code] as string) : (typeof item["Title"] === "string" ? item["Title"] : "");
-    const name = typeof item[CATEGORY_FIELDS.name] === "string" ? (item[CATEGORY_FIELDS.name] as string) : (typeof item["Title"] === "string" ? item["Title"] : "");
-    
-    const rawPhone = item[CATEGORY_FIELDS.phone] || item["Phone"] || item["Customer_x0020_Phone"] || item["SoDienThoai"];
-    const phone = typeof rawPhone === "string" ? rawPhone.trim() : typeof rawPhone === "number" ? String(rawPhone) : "";
-
-    const rawEmail = item[CATEGORY_FIELDS.email] || item["Email"] || item["Customer_x0020_Email"] || item["CustomerEmailAddress"];
-    const email = typeof rawEmail === "string" ? rawEmail.trim() : "";
-    
-    const rawRegion = item[CATEGORY_FIELDS.region];
-    let region = "Toàn quốc";
-    if (typeof rawRegion === "string" && rawRegion.trim()) {
-      region = rawRegion.trim();
-    } else if (rawRegion && typeof rawRegion === "object") {
-      region = String((rawRegion as any).Value || (rawRegion as any).Title || (rawRegion as any).Label || "Toàn quốc").trim();
-    }
-
-    const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Bảo hành";
-    const isActive = item[CATEGORY_FIELDS.isActive] !== false;
-
-    return { id, code, name, phone, email, region, serviceGroup, isActive };
-  }
 }
+

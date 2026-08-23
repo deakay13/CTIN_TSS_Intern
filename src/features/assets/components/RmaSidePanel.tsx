@@ -1,6 +1,8 @@
 import * as React from "react";
 import SidePanel from "@core/ui/SidePanel/SidePanel";
+import { Icon } from "@fluentui/react";
 import { type IAssetRmaCase } from "../models/IAssetRmaCase";
+import { RmaHistoryRecordItem } from "./RmaHistoryRecordItem";
 
 export interface IRmaSidePanelProps {
   isOpen: boolean;
@@ -17,54 +19,121 @@ export const RmaSidePanel: React.FC<IRmaSidePanelProps> = ({
   assetCode,
   history,
 }) => {
+  const [collapsedMonths, setCollapsedMonths] = React.useState<Record<string, boolean>>({});
+  const [collapsedRecords, setCollapsedRecords] = React.useState<Record<number, boolean>>({});
+  const lastActionTarget = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const trackEvent = (e: Event) => {
+      lastActionTarget.current = e.target as HTMLElement;
+    };
+    // Track in capture phase so we get the target before React processes it
+    document.addEventListener("click", trackEvent, true);
+    document.addEventListener("keydown", trackEvent, true);
+    return () => {
+      document.removeEventListener("click", trackEvent, true);
+      document.removeEventListener("keydown", trackEvent, true);
+    };
+  }, [isOpen]);
+
+  const handleCloseAttempt = React.useCallback(() => {
+    const target = lastActionTarget.current;
+    if (target && target.closest('button[aria-label="Đóng"]')) {
+      onClose();
+    }
+  }, [onClose]);
+
   if (!assetId) return null;
 
   const records = history.filter((r) => r.assetId === assetId);
+
+  const groupedRecords = records.reduce((acc, record) => {
+    const date = record.openedAt ? new Date(record.openedAt) : new Date();
+    const monthYear = `Tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
+    if (!acc[monthYear]) acc[monthYear] = [];
+    acc[monthYear].push(record);
+    return acc;
+  }, {} as Record<string, typeof records>);
+
+  const toggleMonth = (monthYear: string) => {
+    setCollapsedMonths((prev) => ({
+      ...prev,
+      [monthYear]: !prev[monthYear],
+    }));
+  };
+
+  const toggleRecord = (recordId: number) => {
+    setCollapsedRecords((prev) => ({
+      ...prev,
+      [recordId]: !prev[recordId],
+    }));
+  };
 
   return (
     <SidePanel
       isOpen={isOpen}
       onClose={onClose}
+      isBlocking={true}
+      onCloseAttempt={handleCloseAttempt}
       title={`Lịch sử RMA: ${assetCode}`}
       headerIcon="History"
       width="medium"
     >
-      <div style={{ padding: "16px" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          {records.length === 0 ? (
-            <div style={{ fontStyle: "italic", color: "#a19f9d", fontSize: "14px", textAlign: "center", padding: "20px" }}>
-              Thiết bị này chưa có lịch sử thay thế RMA nào.
-            </div>
-          ) : (
-            records.map((record) => (
-              <div key={record.id} style={{ background: "#f8f8f8", padding: "16px", borderRadius: "8px", borderLeft: "4px solid #0078d4", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
-                <div style={{ fontSize: "14px", fontWeight: 600, color: "#323130", marginBottom: "8px" }}>
-                  Ngày thay thế: {record.openedAt ? new Date(record.openedAt).toLocaleDateString("vi-VN") : "N/A"}
-                </div>
-                <div style={{ fontSize: "14px", color: "#605e5c", marginBottom: "4px" }}>
-                  Mã RMA (Case): <strong>{record.vendorCaseReference || "(Không có)"}</strong>
-                </div>
-                <div style={{ fontSize: "14px", color: "#605e5c", marginBottom: "4px" }}>
-                  Trạng thái: <strong>{record.status}</strong>
-                </div>
-                <div style={{ fontSize: "14px", color: "#605e5c", marginBottom: "8px" }}>
-                  S/N cũ: <strong>{record.originalSerialNumber || "(Chưa có)"}</strong> <br/> S/N mới: <strong>{record.replacementSerialNumber || "(Chưa có)"}</strong>
-                </div>
-                {record.note && (
-                  <div style={{ fontSize: "13px", color: "#323130", marginTop: "8px", padding: "8px", background: "#fff", borderRadius: "4px", border: "1px solid #edebe9" }}>
-                    <strong>Ghi chú:</strong> {record.note}
-                  </div>
-                )}
-                {record.ticketId && (
-                  <div style={{ fontSize: "12px", color: "#0078d4", marginTop: "8px", fontWeight: 500 }}>
-                    Ticket liên kết: {record.ticketId}
-                  </div>
-                )}
+      <div style={{ padding: "0 0 24px 0", fontFamily: "Segoe UI, sans-serif" }}>
+        {records.length === 0 && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px 20px", color: "#a19f9d", textAlign: "center" }}>
+            <Icon iconName="History" style={{ fontSize: "48px", marginBottom: "16px", color: "#c8c6c4" }} />
+            <div style={{ fontSize: "16px", fontWeight: 600, color: "#605e5c", marginBottom: "8px" }}>Chưa có dữ liệu thay thế</div>
+            <div style={{ fontSize: "13px" }}>Thiết bị này chưa từng được ghi nhận thay thế S/N hoặc bảo hành.</div>
+          </div>
+        )}
+        {Object.entries(groupedRecords).map(([monthYear, monthRecords]) => {
+          const isCollapsed = collapsedMonths[monthYear];
+          return (
+            <div key={monthYear} style={{ display: "flex", flexDirection: "column" }}>
+              {/* Month Header */}
+              <div 
+                onClick={() => toggleMonth(monthYear)}
+                style={{ 
+                  position: "relative", 
+                  background: "#f3f2f1", 
+                  padding: "12px 24px", 
+                  fontSize: "14px", 
+                  fontWeight: 600, 
+                  color: "#323130", 
+                  borderTop: "1px solid #edebe9", 
+                  borderBottom: "1px solid #edebe9",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  userSelect: "none"
+                }}
+              >
+                <span style={{ position: "relative", zIndex: 2 }}>{monthYear}</span>
+                <Icon iconName={isCollapsed ? "ChevronDown" : "ChevronUp"} style={{ fontSize: "12px", color: "#605e5c" }} />
               </div>
-            ))
-          )}
-        </div>
+
+              {!isCollapsed && (
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  {monthRecords.map((record, index) => (
+                    <RmaHistoryRecordItem
+                      key={record.id}
+                      record={record}
+                      isFirst={index === 0}
+                      isLastInMonth={index === monthRecords.length - 1}
+                      isCollapsed={!!collapsedRecords[record.id]}
+                      onToggle={toggleRecord}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </SidePanel>
   );
 };
+

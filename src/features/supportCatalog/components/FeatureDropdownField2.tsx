@@ -1,11 +1,12 @@
 import * as React from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRef } from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react";
 
 import type { IDropdownOption } from "../../../core/models";
 import styles from "../../../core/ui/styles/FormControls.module.scss";
 import { cx } from "../../../core/helper/cx";
+import { useFeatureDropdown } from "./useFeatureDropdown";
 
 export interface IDropdownFieldProps {
   label: string;
@@ -22,14 +23,6 @@ export interface IDropdownFieldProps {
   onlyShowOnSearch?: boolean;
 }
 
-const removeVietnameseTones = (str: string) => {
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D");
-};
-
 const DropdownField2: React.FC<IDropdownFieldProps> = ({
   label,
   required,
@@ -44,43 +37,17 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   allowFreeForm = false,
   onlyShowOnSearch = false,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [isSearching, setIsSearching] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Filter out any legacy dummy placeholder options like { value: "", label: "Chọn Hãng..." }
-  const sanitizedOptions = useMemo(() => {
-    return options.filter((opt) => !(opt.value === "" && opt.label.trim().toLowerCase().startsWith("chọn ")));
-  }, [options]);
-
-  const selectedOption = useMemo(
-    () => sanitizedOptions.find((option) => option.value === value && option.value !== "" && !option.disabled),
-    [sanitizedOptions, value]
-  );
-
-  const displayVal = useMemo(() => {
-    if (isSearching) return searchTerm;
-    return selectedOption?.label || value || "";
-  }, [isSearching, searchTerm, selectedOption, value]);
-
-  const filteredOptions = useMemo(() => {
-    if (!searchable || !isSearching || !searchTerm.trim()) return sanitizedOptions;
-    const lowerSearch = removeVietnameseTones(searchTerm.trim().toLowerCase());
-
-    return sanitizedOptions.filter((opt) => {
-      if (opt.disabled && opt.value.startsWith("header_")) return false;
-      return removeVietnameseTones(opt.label.toLowerCase()).includes(lowerSearch);
-    });
-  }, [sanitizedOptions, searchable, isSearching, searchTerm]);
-
-  useEffect(() => {
-    // Sync search term with selected value when closed
-    if (!isOpen) {
-      setIsSearching(false);
-      setSearchTerm(selectedOption?.label || value || "");
-    }
-  }, [isOpen, selectedOption, value]);
+  const {
+    isOpen,
+    setIsOpen,
+    searchTerm,
+    setSearchTerm,
+    setIsSearching,
+    selectedOption,
+    displayVal,
+    filteredOptions
+  } = useFeatureDropdown({ options, value, searchable, allowFreeForm });
 
   const controlClassName = cx(
     styles,

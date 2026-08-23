@@ -7,7 +7,7 @@ import DateField from "@core/ui/DateField/DateField";
 import Textarea from "@core/ui/fields/Textarea";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { type IAsset } from "@features/supportCatalog/models/IAsset";
-import { SearchableDropdown } from "@core/ui/SearchableDropdown/SearchableDropdown";
+import DropdownField2 from "../../supportCatalog/components/FeatureDropdownField2";
 
 export interface IRmaReplacementModalProps {
   isOpen: boolean;
@@ -17,11 +17,11 @@ export interface IRmaReplacementModalProps {
   employeeOptions: any[];
   onSubmit: (draft: any) => Promise<void>;
   isMobile: boolean;
-  allAssets: readonly IAsset[];
+  checkSerialExists: (serial: string) => Promise<boolean>;
 }
 
 export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
-  isOpen, onClose, asset, ticketOptions = [], employeeOptions = [], onSubmit, isMobile, allAssets = []
+  isOpen, onClose, asset, ticketOptions = [], employeeOptions = [], onSubmit, isMobile, checkSerialExists
 }) => {
   const [newSerial, setNewSerial] = React.useState("");
   const [replacementAt, setReplacementAt] = React.useState(new Date().toISOString().slice(0, 10));
@@ -67,16 +67,24 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
       return;
     }
     
-    const duplicateAsset = allAssets.find((a) => a.id !== asset.id && a.serialNumber && a.serialNumber.trim().toUpperCase() === cleanNewSerial);
-    if (duplicateAsset) {
-      setRmaError(`Số Serial "${cleanNewSerial}" đã tồn tại cho thiết bị "${duplicateAsset.assetCode}" trên hệ thống!`);
+    setRmaSaving(true);
+    setRmaError(undefined);
+
+    try {
+      const isDuplicate = await checkSerialExists(cleanNewSerial);
+      if (isDuplicate) {
+        setRmaError(`Số Serial "${cleanNewSerial}" đã tồn tại trên hệ thống!`);
+        setRmaSaving(false);
+        return;
+      }
+    } catch {
+      setRmaError("Không thể kiểm tra trùng lặp Serial Number với máy chủ. Vui lòng thử lại.");
+      setRmaSaving(false);
       return;
     }
 
-    if (!replacementAt.trim()) { setRmaError("Vui lòng chọn Ngày thay thế."); return; }
+    if (!replacementAt.trim()) { setRmaError("Vui lòng chọn Ngày thay thế."); setRmaSaving(false); return; }
     
-    setRmaSaving(true);
-    setRmaError(undefined);
     try {
       await onSubmit({
         assetId: asset.id,
@@ -105,6 +113,7 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      closeOnOverlayClick={false}
       title="Thay thế Serial Number / RMA"
     >
       <div>
@@ -133,20 +142,23 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
                 <DateField label="Ngày thay thế" required value={replacementAt} onChange={setReplacementAt} />
                 
                 <CustomTextField label="Mã hồ sơ RMA" required value={rmaCaseNo} placeholder="VD: RMA-2026-089" onChange={setRmaCaseNo} />
-                <SearchableDropdown
+                <DropdownField2
                   label="Mã Ticket liên quan"
                   required
+                  searchable
                   options={ticketOptions.map(o => ({ value: o.value, label: o.label }))}
-                  value={ticketId || null}
-                  onChange={(val) => setTicketId(val || "")}
+                  value={ticketId || ""}
+                  onChange={(val) => setTicketId(val)}
                   placeholder="-- Không chọn / Không có Ticket --"
                 />
 
-                <SearchableDropdown
+                <DropdownField2
                   label="Người phụ trách"
+                  required
+                  searchable
                   options={employeeOptions.map(o => ({ value: o.value, label: o.label }))}
-                  value={owner || null}
-                  onChange={(val) => setOwner(val || "")}
+                  value={owner || ""}
+                  onChange={(val) => setOwner(val)}
                   placeholder="-- Không chọn người giữ --"
                 />
                 <DateField label="Ngày tạo phiếu RMA" value={rmaCreatedAt} onChange={setRmaCreatedAt} />
@@ -162,6 +174,13 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "16px" }}>
+                <ActionButton
+                  variant="ghost"
+                  iconName="Clear"
+                  label="Huỷ"
+                  onClick={onClose}
+                  disabled={rmaSaving}
+                />
                 <ActionButton
                   variant="full"
                   iconName="Save"

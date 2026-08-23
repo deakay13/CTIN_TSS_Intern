@@ -1,5 +1,6 @@
 import * as React from "react";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
+import tableStyles from "../../styles/MdmTable.module.scss";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
@@ -45,7 +46,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
 }) => {
   const columns: Column<ISupportProject>[] = [
     {
-      id: "code", title: "Mã Dự án", width: "140px", sortAccessor: (item) => item.code,
+      id: "code", title: "Mã Dự án", width: "150px", sortAccessor: (item) => item.code,
       render: (item) => (
         <MdmRecordLink
           to={getAssetsHref?.(item)}
@@ -56,24 +57,24 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       ),
     },
     {
-      id: "projectName", title: "Tên Dự án", width: "180px", sortAccessor: (item) => item.projectName || item.code,
+      id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
       render: (item) => formatProjectNameForTable(item.projectName) || item.code,
     },
     {
       id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
-      render: (item) => item.poCode || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.poCode || "—"}</div>,
     },
     {
       id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
-      render: (item) => item.deviceName || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.deviceName || "—"}</div>,
     },
     {
       id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
-      render: (item) => item.devicePartNumber || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.devicePartNumber || "—"}</div>,
     },
     {
       id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
-      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span></div>,
     },
     {
       id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
@@ -88,31 +89,31 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
-      render: (item) => formatDateDisplay(item.customerServiceStartAt) || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.customerServiceStartAt) || "—"}</div>,
     },
     {
       id: "customerServiceEndAt", title: "Ngày kết thúc dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceEndAt,
-      render: (item) => formatDateDisplay(item.customerServiceEndAt) || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.customerServiceEndAt) || "—"}</div>,
     },
     {
       id: "vendorID", title: "Vendor", width: "140px", sortAccessor: (item) => item.vendorID || "",
-      render: (item) => item.vendorID || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.vendorID || "—"}</div>,
     },
     {
       id: "vendorServiceStartAt", title: "Ngày bắt đầu cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceStartAt,
-      render: (item) => formatDateDisplay(item.vendorServiceStartAt) || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.vendorServiceStartAt) || "—"}</div>,
     },
     {
       id: "vendorServiceEndAt", title: "Ngày kết thúc cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceEndAt,
-      render: (item) => formatDateDisplay(item.vendorServiceEndAt) || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.vendorServiceEndAt) || "—"}</div>,
     },
     {
-      id: "customerWarning", title: "Cảnh báo Khách hàng", width: "180px", sortAccessor: (item) => item.customerWarning || "",
-      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+      id: "customerWarning", title: "Cảnh báo Khách hàng", width: "230px", sortAccessor: (item) => item.customerWarning || "",
+      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
     },
     {
-      id: "vendorWarning", title: "Cảnh báo Vendor", width: "180px", sortAccessor: (item) => item.vendorWarning || "",
-      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>-</span>,
+      id: "vendorWarning", title: "Cảnh báo Vendor", width: "200px", sortAccessor: (item) => item.vendorWarning || "",
+      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
     },
   ];
 
@@ -136,7 +137,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
 
   const cards = projects.map((item) => ({
     key: String(item.id),
-    title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code}</MdmRecordLink>,
+    title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code || "—"}</MdmRecordLink>,
     subtitle: formatProjectNameForTable(item.projectName) || item.code,
     actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác dự án" /> : undefined,
     fields: [
@@ -160,7 +161,8 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   );
 
   return (
-    <DataTable
+    <div className={tableStyles.verticalCenterTable} style={{ display: "contents" }}>
+      <DataTable
       items={projects as ISupportProject[]}
       columns={visibleColumns}
       loading={loading}
@@ -170,6 +172,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
         emptyDescription ||
         "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."
       }
-    />
+      />
+    </div>
   );
 };

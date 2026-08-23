@@ -4,6 +4,7 @@ import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { formatRegionDisplay } from "@features/supportCore";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
 export interface ICategoryTableProps {
@@ -31,40 +32,44 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
     {
       id: "code", title: "Mã Khách hàng", width: "150px", sortAccessor: (item) => item.code,
       render: (item) => (
-        <MdmRecordLink
+        <div style={{ textAlign: "center" }}>
+          <MdmRecordLink
           to={getProjectsHref?.(item)}
-          ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}
+          ariaLabel={`Xem Dự án của Khách hàng ${item.code || "—"}`}
         >
           {item.code}
         </MdmRecordLink>
+        </div>
       ),
     },
     {
       id: "name", title: "Tên Khách hàng", width: "220px", sortAccessor: (item) => item.name,
-      render: (item) => item.name,
+      render: (item) => item.name || "—",
     },
     {
       id: "phone", title: "Số điện thoại", width: "140px", sortAccessor: (item) => item.phone || "",
-      render: (item) => item.phone || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.phone || "—"}</div>,
     },
     {
       id: "email", title: "Email", width: "180px", sortAccessor: (item) => item.email || "",
-      render: (item) => item.email || "—",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.email || "—"}</div>,
     },
     {
       id: "region", title: "Khu vực", width: "140px", sortAccessor: (item) => formatRegionDisplay(item.region as any),
-      render: (item) => <span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>{formatRegionDisplay(item.region as any)}</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><span style={{ padding: "4px 8px", borderRadius: "4px", backgroundColor: "#f3f2f1", fontSize: "13px" }}>{formatRegionDisplay(item.region as any) || "—"}</span></div>,
     },
     {
       id: "serviceGroup", title: "Nhóm dịch vụ", width: "180px", sortAccessor: (item) => item.serviceGroup || "",
-      render: (item) => item.serviceGroup || "Bảo hành",
+      render: (item) => <div style={{ textAlign: "center" }}>{item.serviceGroup || "Bảo hành"}</div>,
     },
     {
       id: "isActive", title: "Trạng thái", width: "140px", sortAccessor: (item) => (item.isActive ? "Active" : "Inactive"),
       render: (item) => (
-        <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: 600, color: item.isActive ? "#107c41" : "#a80000", backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9", whiteSpace: "nowrap" }}>
-          {item.isActive ? "Hoạt động" : "Không hoạt động"}
-        </span>
+        <div style={{ textAlign: "center" }}>
+          <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "12px", fontSize: "12px", fontWeight: 600, color: item.isActive ? "#107c41" : "#a80000", backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9", whiteSpace: "nowrap" }}>
+            {item.isActive ? "Hoạt động" : "Không hoạt động"}
+          </span>
+        </div>
       ),
     }
   ];
@@ -82,7 +87,9 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
 
   const cards = categories.map((item) => ({
     key: String(item.id),
-    title: <MdmRecordLink to={getProjectsHref?.(item)} ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}>{item.code}</MdmRecordLink>,
+    title: <div style={{ textAlign: "center" }}>
+          <MdmRecordLink to={getProjectsHref?.(item)} ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}>{item.code || "—"}</MdmRecordLink>
+        </div>,
     subtitle: item.name,
     actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác khách hàng" /> : undefined,
     fields: [
@@ -99,7 +106,8 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
   }
 
   return (
-    <DataTable
+    <div className={tableStyles.verticalCenterTable}>
+      <DataTable
       items={categories as ISupportCategory[]}
       columns={columns}
       loading={loading}
@@ -110,5 +118,6 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
         "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
       }
     />
+    </div>
   );
 };
