@@ -128,6 +128,32 @@ export default class ProjectSlaMappingRepository
     return { ...persisted, id: created.Id };
   }
 
+  /**
+   * Reads the optional MDM default SLA lookup on TSS_Projects. The resolver
+   * uses it only after explicit Project + Severity mappings have been
+   * exhausted, and only when the published definition's SeverityId matches
+   * the Ticket SeverityId.
+   */
+  public async getProjectDefaultSlaDefinitionId(
+    projectId: number,
+  ): Promise<number | undefined> {
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new Error("Project ID must be a positive integer.");
+    }
+    if (!ENV_TSS_PROJECTS_LIST_TITLE) {
+      throw new Error("TSS_PROJECTS_LIST_TITLE is not configured.");
+    }
+    const item = await this.getItemById<IMappingItem>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      projectId,
+      {
+        select: ["Id", "SlaDefinitionId/Id"],
+        expand: ["SlaDefinitionId"],
+      },
+    );
+    return item ? this.lookupId(item.SlaDefinitionId) || undefined : undefined;
+  }
+
   private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }
   private async resolveProjectId(projectId: number): Promise<number> {
     if (!ENV_TSS_PROJECTS_LIST_TITLE) {
@@ -144,7 +170,11 @@ export default class ProjectSlaMappingRepository
     return projectId;
   }
   private async resolveSeverityId(level: string): Promise<number> { if (!ENV_TSS_SEVERITY_LIST_TITLE) throw new Error("TSS_SEVERITY_LIST_TITLE is not configured."); const result = await this.getItems<Record<string, number | string>>(ENV_TSS_SEVERITY_LIST_TITLE, { select: ["Id", "Level"], filter: `Level eq '${level.replace(/'/g, "''")}'`, top: 2 }); if (result.items.length !== 1 || typeof result.items[0].Id !== "number") throw new Error("Severity lookup could not be resolved."); return result.items[0].Id; }
-  private lookupId(value: IMappingItem[string]): number { return typeof value === "object" && value && "Id" in value ? Number(value.Id) : 0; }
+  private lookupId(value: unknown): number {
+    if (typeof value !== "object" || !value || !("Id" in value)) return 0;
+    const id = Number((value as { Id?: unknown }).Id);
+    return Number.isInteger(id) && id > 0 ? id : 0;
+  }
   private lookupProjectCode(value: IMappingItem[string]): string | undefined {
     if (typeof value !== "object" || !value || typeof value.ProjectCode !== "string") return undefined;
     const code = value.ProjectCode.trim();

@@ -39,6 +39,11 @@ interface IProjectDeviceOption {
   text: string;
 }
 
+function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
+  if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
+  return error;
+}
+
 interface IProjectDevicePickerProps {
   options: IProjectDeviceOption[];
   value: string[];
@@ -278,6 +283,22 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, loadDeviceOptions, creationContext
 }) => {
+  const [validationAttempted, setValidationAttempted] = React.useState(false);
+  const fieldErrors = {
+    code: validationAttempted && !draft.code.trim() ? "Vui lòng nhập Mã dự án." : getFieldError(formError, ["Mã dự án", "Mã Dự án"]),
+    name: validationAttempted && !draft.projectName.trim() ? "Vui lòng nhập Tên dự án." : getFieldError(formError, ["Tên dự án", "Tên Dự án"]),
+    customer: validationAttempted && !draft.customerName ? "Vui lòng chọn Khách hàng." : getFieldError(formError, ["Khách hàng"]),
+  };
+  const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
+  const handleSubmit = (event: React.FormEvent) => {
+    setValidationAttempted(true);
+    onSubmit(event);
+  };
+
+  React.useEffect(() => {
+    if (!isOpen) setValidationAttempted(false);
+  }, [isOpen]);
+
   const activeCustomerOptions = React.useMemo(() => {
     return dynamicCategories
       .filter((c) => c.isActive !== false)
@@ -313,16 +334,16 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
         </div>
       }
     >
-      {(formError || vmError) && (
+      {(vmError || (formError && !hasInlineErrors)) && (
         <div style={{ marginBottom: "16px" }}>
           <InlineAlert type="error" message={formError || vmError || ""} />
         </div>
       )}
 
-      <form id="project-modal-form" onSubmit={onSubmit}>
+      <form id="project-modal-form" onSubmit={handleSubmit}>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)", gap: "16px", marginBottom: "16px" }}>
-          <CustomTextField label="Mã dự án" required value={draft.code} placeholder="VD: PRJ-2026-001" onChange={(val) => setDraft((c) => ({ ...c, code: val }))} disabled={!!editingId} />
-          <CustomTextField label="Tên dự án" value={draft.projectName} placeholder="VD: Bảo trì hệ thống 2026" onChange={(val) => setDraft((c) => ({ ...c, projectName: val }))} />
+          <CustomTextField label="Mã dự án" required value={draft.code} error={fieldErrors.code} placeholder="VD: PRJ-2026-001" onChange={(val) => setDraft((c) => ({ ...c, code: val }))} disabled={!!editingId} />
+          <CustomTextField label="Tên dự án" required value={draft.projectName} error={fieldErrors.name} placeholder="VD: Bảo trì hệ thống 2026" onChange={(val) => setDraft((c) => ({ ...c, projectName: val }))} />
           
           {creationContext ? (
             <MdmLockedRelationField
@@ -337,6 +358,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
               placeholder="Chọn khách hàng..."
               value={draft.customerName}
               options={activeCustomerOptions}
+              error={fieldErrors.customer}
               onChange={(val) => setDraft((c) => ({ ...c, customerName: val || "" }))}
             />
           )}
@@ -375,12 +397,14 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           <DateField
             label="Bắt đầu Service"
             value={draft.customerServiceStartAt}
+            error={getFieldError(formError, ["Thời hạn Service", "ngày bắt đầu dịch vụ"])}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceStartAt: val }))}
           />
           
           <DateField
             label="Kết thúc Service"
             value={draft.customerServiceEndAt}
+            error={getFieldError(formError, ["Thời hạn Service", "ngày kết thúc dịch vụ"])}
             minDate={parseDateFilter(draft.customerServiceStartAt) ? new Date(parseDateFilter(draft.customerServiceStartAt)!.getTime() + 86400000) : undefined}
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
           />
@@ -388,12 +412,14 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
           <DateField
             label="Bắt đầu Cung cấp"
             value={draft.vendorServiceStartAt}
+            error={getFieldError(formError, ["Thời hạn Sup"])}
             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceStartAt: val }))}
           />
           
           <DateField
             label="Kết thúc Cung cấp"
             value={draft.vendorServiceEndAt}
+            error={getFieldError(formError, ["Thời hạn Sup"])}
             minDate={parseDateFilter(draft.vendorServiceStartAt) ? new Date(parseDateFilter(draft.vendorServiceStartAt)!.getTime() + 86400000) : undefined}
             onChange={(val) => setDraft((c) => ({ ...c, vendorServiceEndAt: val }))}
           />

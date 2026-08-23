@@ -6,6 +6,7 @@ import { Header } from "./header/Header";
 import { Sidebar } from "./sidebar";
 import styles from "@webparts/tss/Tss.module.scss";
 import { Breadcrumbs } from "./breadcrumbs/Breadcrumbs";
+import { MobileActionLauncher, MobileActionProvider } from "./dynamicActions";
 
 
 export interface LayoutProps {
@@ -96,7 +97,7 @@ export const Layout: React.FC<LayoutProps> = ({ route, routes, children, hiddenS
 
 
   return (
-    <>
+    <MobileActionProvider>
       <div className={styles.layoutWithSidebar}>
         {/* Overlay backdrop khi sidebar mở trên mobile */}
         <div
@@ -122,9 +123,10 @@ export const Layout: React.FC<LayoutProps> = ({ route, routes, children, hiddenS
           <div className={styles.mainContent} ref={mainContentRef}>
             {children}
           </div>
+          <MobileActionLauncher />
           {/* <AppFooter variant="surface" /> */}
         </div>
       </div>
-    </>
+    </MobileActionProvider>
   );
 };

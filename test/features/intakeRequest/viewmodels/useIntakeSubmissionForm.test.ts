@@ -19,7 +19,7 @@ describe("useIntakeSubmissionForm", () => {
     (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
       getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CUST1", label: "Customer 1" }]),
       getProjectOptions: jest.fn().mockResolvedValue([{ value: "PROJ1", label: "Project 1" }]),
-      getAssetOptions: jest.fn().mockResolvedValue([{ value: "ASSET1", label: "Asset 1" }]),
+      getProjectDeviceOptions: jest.fn().mockResolvedValue({ options: [] }),
     }));
   });
 
@@ -36,7 +36,36 @@ describe("useIntakeSubmissionForm", () => {
     expect(result.senderEmail).toBe("");
     expect(result.customerOptions).toEqual([{ value: "CUST1", label: "Customer 1" }]);
     expect(result.projectOptions).toEqual([{ value: "PROJ1", label: "Project 1" }]);
-    expect(result.assetOptions).toEqual([{ value: "ASSET1", label: "Asset 1" }]);
+    expect(result.assetOptions).toEqual([]);
+  });
+
+  it("loads only the selected project's device options on demand", async () => {
+    const getProjectDeviceOptions = jest.fn().mockResolvedValue({
+      options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],
+    });
+    (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
+      getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CPT", label: "CPT", id: 12 }]),
+      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34 }]),
+      getProjectDeviceOptions,
+    }));
+    const { getResult } = await renderHook(useIntakeSubmissionForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onSubmit: mockOnSubmit,
+    });
+    await flushPromises();
+
+    await act(async () => {
+      getResult().setSelectedProjectKey("DA-CPT");
+    });
+    await act(async () => {
+      await getResult().loadProjectDeviceOptions("FOX");
+    });
+
+    expect(getProjectDeviceOptions).toHaveBeenCalledWith(34, "FOX", undefined);
+    expect(getResult().assetOptions).toEqual([
+      expect.objectContaining({ value: "56", serial: "FOX2422PBJ8" }),
+    ]);
   });
 
   it("should validate required fields before submitting", async () => {
@@ -146,5 +175,44 @@ describe("useIntakeSubmissionForm", () => {
 
     expect(mockOnSubmit).toHaveBeenCalled();
     expect(getResult().isDuplicateConfirmOpen).toBe(false);
+  });
+
+  it("submits selected lookup IDs separately from their display values", async () => {
+    (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
+      getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CPT", label: "CPT", id: 12 }]),
+      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34 }]),
+      getProjectDeviceOptions: jest.fn().mockResolvedValue({
+        options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],
+      }),
+    }));
+    const { getResult } = await renderHook(useIntakeSubmissionForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onSubmit: mockOnSubmit,
+    });
+    await flushPromises();
+
+    await act(async () => {
+      getResult().setSenderName("Nguyen Van A");
+      getResult().setSenderEmail("a@example.com");
+      getResult().setSubject("Subject");
+      getResult().setContent("Content");
+      getResult().setSelectedCustomerKey("CPT");
+      getResult().setSelectedProjectKey("DA-CPT");
+    });
+    await act(async () => {
+      await getResult().loadProjectDeviceOptions("");
+      getResult().handleDeviceChange("56", "FOX2422PBJ8");
+    });
+    await act(async () => {
+      await getResult().handleSubmit();
+    });
+
+    expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      suggestedSerial: "FOX2422PBJ8",
+      suggestedCustomerRawId: 12,
+      suggestedProjectRawId: 34,
+      suggestedSerialRawId: 56,
+    }));
   });
 });

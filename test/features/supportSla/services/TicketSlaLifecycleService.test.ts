@@ -137,10 +137,22 @@ describe("TicketSlaLifecycleService", () => {
     const readModel = service.toReadModel(duplicateBreach, new Date("2026-07-30T11:00:00.000Z"));
 
     expect(warning.snapshot.state).toBe("OnTrack");
-    expect(risk.snapshot.state).toBe("AtRisk");
+    expect(risk.snapshot.state).toBe("OnTrack");
     expect(breached.snapshot.state).toBe("Breached");
     expect(duplicateBreach.events.filter((event) => event.type === "SLA_BREACHED")).toHaveLength(1);
     expect(readModel.targets.every((target) => target.remainingMinutes >= 0)).toBe(true);
+  });
+
+  it("uses the resolution milestone for the ticket-level status", () => {
+    const service = new TicketSlaLifecycleService();
+    const readModel = service.toReadModel(
+      service.evaluate(start(), new Date("2026-07-30T00:40:00.000Z")),
+      new Date("2026-07-30T00:40:00.000Z"),
+    );
+
+    expect(readModel.targets.find((target) => target.target === "response")?.state).toBe("Breached");
+    expect(readModel.targets.find((target) => target.target === "resolution")?.state).toBe("OnTrack");
+    expect(readModel.state).toBe("OnTrack");
   });
 
   it("shows NotConfigured instead of crashing when a persisted business-hours calendar has no periods", () => {

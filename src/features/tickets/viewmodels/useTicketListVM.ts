@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 import { toTicketUserMessage } from "./ticketUserMessage";
 
 import type { SlaState } from "@features/supportCore";
@@ -115,9 +116,10 @@ export const useTicketListVM = ({
   access,
   dataSource,
 }: IUseTicketListVMOptions) => {
+  const isMobile = useIsMobile(768);
   const [queue, setQueue] = React.useState<TicketQueueKind>("active");
   const [serverFilters, setServerFilters] = React.useState<ITicketListServerFilters>({});
-  const [pageSize, setPageSizeState] = React.useState(10);
+  const [pageSize, setPageSizeState] = React.useState(isMobile ? 5 : 10);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [lastRefreshedAt, setLastRefreshedAt] = React.useState<Date>(() => new Date());
   const [state, setState] = React.useState<ITicketListState>(INITIAL_STATE);
@@ -234,7 +236,7 @@ export const useTicketListVM = ({
   }, [currentPage, loadPage, state.isLoading]);
 
   const setPageSize = React.useCallback((value: number): void => {
-    if (![10, 20, 50].includes(value) || value === pageSize) return;
+    if (![5, 10, 20, 50].includes(value) || value === pageSize) return;
     setPageSizeState(value);
   }, [pageSize]);
 

@@ -40,6 +40,8 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
   const [pendingPayload, setPendingPayload] = React.useState<IQuickIntakePayload | null>(null);
 
   const lastAutoNameRef = React.useRef<string>("");
+  const catalogRepoRef = React.useRef<CatalogLookupRepository | undefined>(undefined);
+  const selectedProjectKeyRef = React.useRef("");
 
   const isMatch = (a?: string | number, b?: string | number): boolean => {
     if (a === undefined || a === null || b === undefined || b === null) return false;
@@ -58,18 +60,21 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
   };
 
   React.useEffect(() => {
+    selectedProjectKeyRef.current = selectedProjectKey;
+  }, [selectedProjectKey]);
+
+  React.useEffect(() => {
     let isMounted = true;
     if (isOpen) {
       const catalogRepo = new CatalogLookupRepository(context as any);
+      catalogRepoRef.current = catalogRepo;
       Promise.all([
         catalogRepo.getCustomerOptions(),
         catalogRepo.getProjectOptions(),
-        catalogRepo.getAssetOptions(),
-      ]).then(([cOpts, pOpts, aOpts]) => {
+      ]).then(([cOpts, pOpts]) => {
         if (!isMounted) return;
         setCustomerOptions(cOpts as any[]);
         setProjectOptions(pOpts as any[]);
-        setAssetOptions(aOpts as any[]);
       }).catch(err => console.error("[IntakeSubmissionForm] Load options error:", err));
 
       setSource("Hotline");
@@ -86,6 +91,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       setSelectedProjectKey("");
       setSerial("");
       setSelectedDeviceKey("");
+      setAssetOptions([]);
       setErrorMsg(undefined);
       lastAutoNameRef.current = "";
     }
@@ -94,6 +100,10 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
 
   const handleCustomerChange = (custKey: string) => {
     setSelectedCustomerKey(custKey);
+    setSelectedProjectKey("");
+    setSelectedDeviceKey("");
+    setSerial("");
+    setAssetOptions([]);
     if (!custKey) return;
 
     const foundCust = customerOptions.find((c) => c.value === custKey || c.code === custKey || isMatch(c.id, custKey));
@@ -111,6 +121,41 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       }
     }
   };
+
+  const handleProjectChange = (projectKey: string) => {
+    setSelectedProjectKey(projectKey);
+    setSelectedDeviceKey("");
+    setSerial("");
+    setAssetOptions([]);
+  };
+
+  const loadProjectDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
+    const requestedProjectKey = selectedProjectKey;
+    const selectedProject = projectOptions.find(
+      (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+    );
+    const projectId = Number(selectedProject?.id);
+    const catalogRepo = catalogRepoRef.current;
+    if (!catalogRepo || !Number.isInteger(projectId) || projectId <= 0) {
+      return { options: [] as { value: string; label: string; serial?: string; subtitle?: string }[] };
+    }
+
+    const page = await catalogRepo.getProjectDeviceOptions(projectId, keyword, nextLink);
+    if (selectedProjectKeyRef.current !== requestedProjectKey) {
+      return { options: [] as { value: string; label: string; serial?: string; subtitle?: string }[] };
+    }
+    setAssetOptions((current) => {
+      const byId = new Map(current.map((option) => [option.value, option]));
+      page.options.forEach((option) => byId.set(option.value, option));
+      return Array.from(byId.values());
+    });
+    return page;
+  }, [projectOptions, selectedProjectKey]);
+
+  const handleDeviceChange = React.useCallback((deviceKey: string, deviceSerial?: string) => {
+    setSelectedDeviceKey(deviceKey);
+    setSerial(deviceSerial || "");
+  }, []);
 
   const mapFromEmail = (emailStr: string) => {
     const trimmed = emailStr.trim().toLowerCase();
@@ -142,7 +187,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     }
 
     if (matchedCust) {
-      setSelectedCustomerKey(matchedCust.value);
+      handleCustomerChange(matchedCust.value);
       if (matchedCust.phone && !senderPhone) {
         setSenderPhone(matchedCust.phone);
       }
@@ -160,18 +205,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
           isMatch(p.customerName, matchedCust?.name)
       );
       if (custProj) {
-        setSelectedProjectKey(custProj.value);
-
-        // Auto-map asset & serial belonging to matched project
-        const projAsset = assetOptions.find(
-          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
-        );
-        if (projAsset) {
-          setSelectedDeviceKey(projAsset.value);
-          if (projAsset.serial) {
-            setSerial(projAsset.serial);
-          }
-        }
+        handleProjectChange(custProj.value);
       }
     } else {
       // Email does NOT match database -> map username before @ (e.g. khang -> Khang)
@@ -194,7 +228,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     });
 
     if (matchedCust) {
-      setSelectedCustomerKey(matchedCust.value);
+      handleCustomerChange(matchedCust.value);
       if (matchedCust.email && (!senderEmail || !senderEmail.includes("@"))) {
         setSenderEmail(matchedCust.email);
       }
@@ -211,17 +245,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
           isMatch(p.customerName, matchedCust?.name)
       );
       if (custProj) {
-        setSelectedProjectKey(custProj.value);
-
-        const projAsset = assetOptions.find(
-          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
-        );
-        if (projAsset) {
-          setSelectedDeviceKey(projAsset.value);
-          if (projAsset.serial) {
-            setSerial(projAsset.serial);
-          }
-        }
+        handleProjectChange(custProj.value);
       }
     }
   };
@@ -273,6 +297,16 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     if (!subject.trim()) { setErrorMsg("Vui lòng nhập Tiêu đề yêu cầu."); return; }
     if (!content.trim()) { setErrorMsg("Vui lòng nhập Nội dung chi tiết."); return; }
 
+    const selectedCustomerOption = customerOptions.find(
+      (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
+    );
+    const selectedProjectOption = projectOptions.find(
+      (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+    );
+    const selectedSerialOption = assetOptions.find((asset) => isMatch(asset.serial, serial));
+    const suggestedCustomerRawId = Number(selectedCustomerOption?.id);
+    const suggestedProjectRawId = Number(selectedProjectOption?.id);
+    const suggestedSerialRawId = Number(selectedSerialOption?.value);
     const payload: IQuickIntakePayload = {
       source,
       senderName: senderName.trim(),
@@ -286,7 +320,16 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       suggestedCustomerId: selectedCustomerKey || undefined,
       suggestedProjectId: selectedProjectKey || undefined,
       suggestedDeviceId: selectedDeviceKey || undefined,
+      suggestedCustomerRawId: Number.isSafeInteger(suggestedCustomerRawId) && suggestedCustomerRawId > 0
+        ? suggestedCustomerRawId
+        : undefined,
+      suggestedProjectRawId: Number.isSafeInteger(suggestedProjectRawId) && suggestedProjectRawId > 0
+        ? suggestedProjectRawId
+        : undefined,
       suggestedSerial: serial.trim() || undefined,
+      suggestedSerialRawId: Number.isSafeInteger(suggestedSerialRawId) && suggestedSerialRawId > 0
+        ? suggestedSerialRawId
+        : undefined,
       attachments: attachments.map((a) => ({ fileName: a.fileName, fileUrl: a.fileUrl || "", file: a.file, isImage: a.isImage })),
     };
 
@@ -338,11 +381,13 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     attachments, setAttachments,
     selectedCustomerKey, setSelectedCustomerKey: handleCustomerChange,
     customerOptions,
-    selectedProjectKey, setSelectedProjectKey,
+    selectedProjectKey, setSelectedProjectKey: handleProjectChange,
     projectOptions,
     serial, setSerial,
     selectedDeviceKey, setSelectedDeviceKey,
     assetOptions,
+    loadProjectDeviceOptions,
+    handleDeviceChange,
     previewImage, setPreviewImage,
     isSubmitting,
     errorMsg, setErrorMsg,

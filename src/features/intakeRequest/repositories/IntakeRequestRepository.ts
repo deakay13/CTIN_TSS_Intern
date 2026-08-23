@@ -21,12 +21,25 @@ import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
 
 export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
+// Diagnostic-only counters/logs to detect duplicate Intake fetches within a
+// single page load. Each call to the SharePoint or bridge fetcher logs one
+// JSON line to the console; several entries with the same source close in
+// time reveal redundant calls (e.g. from list + notification summary both
+// requesting the full unfiltered set).
+let sharePointIntakeFetchCallCount = 0;
+let bridgeIntakeFetchCallCount = 0;
+
 export class IntakeRequestRepository extends ListRepository implements IIntakeQueryRepository {
   public constructor(context?: WebPartContext) {
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
   }
 
   private async getBridgeIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+    const callId = ++bridgeIntakeFetchCallCount;
+    const startedAt = performance.now();
+    let itemCount = 0;
+    let outcome: "success" | "error" = "success";
+    try {
     const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
     if (!bridgeUrl) throw new Error("TSS_INTAKE_BRIDGE_URL chÆ°a Ä‘Æ°á»£c cÃ i Ä‘áº·t");
 
@@ -42,12 +55,28 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     const rawItems = Array.isArray((body as { items?: unknown[] })?.items)
       ? (body as { items: Record<string, unknown>[] }).items
       : [];
-    return IntakeODataMapper.mapODataToIntakeRequests(rawItems, {}).map((item) => ({
+    const mapped = IntakeODataMapper.mapODataToIntakeRequests(rawItems, {}).map((item) => ({
       ...item,
       id: -Math.abs(item.id),
       recordOrigin: "bridge" as const,
       bridgeIntakeId: item.id,
     }));
+    itemCount = mapped.length;
+    return mapped;
+    } catch (error) {
+      outcome = "error";
+      throw error;
+    } finally {
+      console.log(JSON.stringify({
+        event: "IntakeFetchCall",
+        source: "bridge",
+        callId,
+        outcome,
+        itemCount,
+        durationMs: Math.round(performance.now() - startedAt),
+        timestamp: new Date().toISOString(),
+      }));
+    }
   }
 
   public async removeBridgeIntake(intake: IIntakeRequest): Promise<void> {
@@ -64,7 +93,13 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
   }
 
   private async getSharePointIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+    const callId = ++sharePointIntakeFetchCallCount;
+    const startedAt = performance.now();
+    let itemCount = 0;
+    let outcome: "success" | "error" | "no-context" = "success";
+    try {
     if (!this.context || !this.context.spHttpClient) {
+      outcome = "no-context";
       return [];
     }
 
@@ -93,7 +128,10 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "*", 
           "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
           "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
-          "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/ProjectName",
+          // ProjectName is a Note field in the live lookup list and cannot be
+          // selected through a lookup expansion. Title remains a valid
+          // expanded fallback for the intake display mapper.
+          "SuggestedProjectId/Id", "SuggestedProjectId/ProjectCode", "SuggestedProjectId/Title",
           "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
           "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
         ],
@@ -107,10 +145,26 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    return IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap).map((item) => ({
+    const mapped = IntakeODataMapper.mapODataToIntakeRequests(items, severityLookupMap).map((item) => ({
       ...item,
       recordOrigin: "sharepoint" as const,
     }));
+    itemCount = mapped.length;
+    return mapped;
+    } catch (error) {
+      if (outcome === "success") outcome = "error";
+      throw error;
+    } finally {
+      console.log(JSON.stringify({
+        event: "IntakeFetchCall",
+        source: "sharepoint",
+        callId,
+        outcome,
+        itemCount,
+        durationMs: Math.round(performance.now() - startedAt),
+        timestamp: new Date().toISOString(),
+      }));
+    }
   }
 
   private mergeIntakeRequests(
@@ -215,14 +269,17 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       const escapedSubject = (payload.subject || "").replace(/'/g, "''");
       let recentFilter = `SourceType eq '${escapedSource}' and Subject eq '${escapedSubject}'`;
 
-      if (payload.suggestedCustomerId) {
-        recentFilter += ` and SuggestedCustomerIdId eq ${Number(payload.suggestedCustomerId)}`;
+      const suggestedCustomerId = Number(payload.suggestedCustomerRawId);
+      if (Number.isSafeInteger(suggestedCustomerId) && suggestedCustomerId > 0) {
+        recentFilter += ` and SuggestedCustomerIdId eq ${suggestedCustomerId}`;
       }
-      if (payload.suggestedProjectId) {
-        recentFilter += ` and SuggestedProjectIdId eq ${Number(payload.suggestedProjectId)}`;
+      const suggestedProjectId = Number(payload.suggestedProjectRawId);
+      if (Number.isSafeInteger(suggestedProjectId) && suggestedProjectId > 0) {
+        recentFilter += ` and SuggestedProjectIdId eq ${suggestedProjectId}`;
       }
-      if (payload.suggestedSerial) {
-        recentFilter += ` and SuggestedSerialId eq ${Number(payload.suggestedSerial)}`;
+      const suggestedSerialId = Number(payload.suggestedSerialRawId);
+      if (Number.isSafeInteger(suggestedSerialId) && suggestedSerialId > 0) {
+        recentFilter += ` and SuggestedSerialId eq ${suggestedSerialId}`;
       }
 
       const queryResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, { 

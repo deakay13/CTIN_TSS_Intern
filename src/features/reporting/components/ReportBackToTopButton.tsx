@@ -1,8 +1,10 @@
 import * as React from "react";
 import { IconButton } from "@fluentui/react";
+import { useIsMobile } from "@core/hooks";
 import styles from "./ReportBackToTopButton.module.scss";
 
 export const ReportBackToTopButton: React.FC = () => {
+  const isMobile = useIsMobile(768);
   const [isVisible, setIsVisible] = React.useState(false);
 
   const scrollContainerRef = React.useRef<HTMLElement | Window | null>(null);
@@ -81,6 +83,7 @@ export const ReportBackToTopButton: React.FC = () => {
       ariaLabel="Về đầu trang"
       onClick={scrollToTop}
       className={`${styles.backToTopButton} ${isVisible ? styles.visible : ""}`}
+      styles={{ root: { bottom: isMobile ? 88 : 32, right: isMobile ? 16 : 32 } }}
     />
   );
 };

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { Link } from "react-router-dom";
 
-import styles from "./MdmNavigation.module.scss";
+import styles from "../styles/MdmNavigation.module.scss";
 
 export interface IMdmRecordLinkProps {
   readonly to?: string;

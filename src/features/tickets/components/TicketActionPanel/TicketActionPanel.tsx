@@ -34,7 +34,7 @@ import type { ITicketResolutionContent } from "../../contracts/ITicketContracts"
 import styles from "../../styles/TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
-import { formatSlaConfigurationIssue, getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
+import { getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
@@ -469,9 +469,6 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
             ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
             : undefined}
           severities={effectiveSeverities}
-          slaConfigurationError={catalog.severities.length === 0
-            ? formatSlaConfigurationIssue(catalog.severityConfigurationIssues[0]?.code)
-            : undefined}
           routingAdapter={routingAdapter}
           routingRegion={routingRegion}
           isRoutingContextReady={isRoutingContextReady}

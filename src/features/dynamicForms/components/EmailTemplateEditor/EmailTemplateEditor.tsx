@@ -68,6 +68,7 @@ export interface IEmailTemplateEditorProps {
   onSave(): void;
   onPreview(): void;
   onPublish(): void;
+  openStartDraftRequest?: number;
 }
 
 export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
@@ -96,11 +97,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   onSave,
   onPreview,
   onPublish,
+  openStartDraftRequest = 0,
 }) => {
   const [isStartingDraft, setIsStartingDraft] = React.useState(false);
   const [isVariablesExpanded, setIsVariablesExpanded] = React.useState(false);
   const [isTicketSearchOpen, setIsTicketSearchOpen] = React.useState(false);
   const [insertionTarget, setInsertionTarget] = React.useState<EmailVariableInsertionTarget>("body");
+  const previousStartDraftRequest = React.useRef(openStartDraftRequest);
   const insertionPointRef = React.useRef<IEmailVariableInsertionPoint>({
     field: "body",
     start: Number.MAX_SAFE_INTEGER,
@@ -115,6 +118,13 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
   const hasBlockingValidation = hasBlockingFindings(findings);
   const errorFor = (fieldCode: string): string | undefined => findings
     .find((finding) => finding.fieldCode === fieldCode)?.message;
+
+  React.useEffect(() => {
+    if (previousStartDraftRequest.current !== openStartDraftRequest) {
+      previousStartDraftRequest.current = openStartDraftRequest;
+      setIsStartingDraft(true);
+    }
+  }, [openStartDraftRequest]);
 
   const rememberInsertionPoint = (
     field: EmailVariableInsertionTarget,
@@ -161,6 +171,7 @@ export const EmailTemplateEditor: React.FC<IEmailTemplateEditorProps> = ({
             <p>Thiết lập nội dung thông báo email tự động khi xử lý yêu cầu hỗ trợ.</p>
           </div>
           <PrimaryButton
+            className={styles.desktopAddTemplateButton}
             text="Thêm mẫu email"
             iconProps={{ iconName: "Add" }}
             aria-expanded={isStartingDraft}

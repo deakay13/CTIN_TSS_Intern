@@ -252,6 +252,14 @@
   text-overflow: ellipsis;
 }
 
+.submenuIcon {
+  flex: 0 0 auto;
+  width: 16px;
+  margin-right: 8px;
+  color: currentColor;
+  font-size: 14px;
+}
+
 /* Tooltip submenu for collapsed state */
 .submenuTooltip {
   display: flex;

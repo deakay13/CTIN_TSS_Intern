@@ -25,6 +25,54 @@ interface IBreadcrumbLocationState {
   readonly breadcrumbLabel?: unknown;
 }
 
+interface IChildBreadcrumb {
+  readonly parentLabel: string;
+  readonly parentIcon: string;
+  readonly childLabel: string;
+  readonly childIcon: string;
+  readonly parentPath: string;
+}
+
+const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb | undefined => {
+  if (pathname === "/support-categories") {
+    return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Khách hàng", childIcon: "People", parentPath: "/support-categories" };
+  }
+  if (pathname === "/support-projects") {
+    return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Dự án hỗ trợ", childIcon: "ProjectCollection", parentPath: "/support-categories" };
+  }
+  if (pathname === "/assets") {
+    return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Thiết bị", childIcon: "Devices3", parentPath: "/support-categories" };
+  }
+  if (pathname === "/sla-policies") {
+    const section = new URLSearchParams(search).get("section") || "definitions";
+    const children: Record<string, Pick<IChildBreadcrumb, "childLabel" | "childIcon">> = {
+      definitions: { childLabel: "Chính sách SLA", childIcon: "Timer" },
+      mappings: { childLabel: "Liên kết dự án", childIcon: "Link" },
+      calendars: { childLabel: "Lịch chính sách", childIcon: "Calendar" },
+      warnings: { childLabel: "Chính sách cảnh báo", childIcon: "Warning" },
+      events: { childLabel: "Sự kiện SLA", childIcon: "Event" },
+    };
+    const child = children[section] || children.definitions;
+    return { parentLabel: "Quản lý SLA", parentIcon: "Timer", ...child, parentPath: "/sla-policies?section=definitions" };
+  }
+  if (pathname === "/adm") {
+    const tab = new URLSearchParams(search).get("tab") || "employees";
+    const children: Record<string, Pick<IChildBreadcrumb, "childLabel" | "childIcon">> = {
+      employees: { childLabel: "Nhân sự TSS", childIcon: "People" },
+      teams: { childLabel: "Nhóm hỗ trợ", childIcon: "Group" },
+      rbac: { childLabel: "Ma trận phân quyền", childIcon: "Permissions" },
+      datascope: { childLabel: "Phạm vi dữ liệu", childIcon: "Filter" },
+      routing: { childLabel: "Mô phỏng định tuyến", childIcon: "BranchMerge" },
+    };
+    const child = children[tab] || children.employees;
+    return { parentLabel: "Quản trị hệ thống", parentIcon: "Shield", ...child, parentPath: "/adm?tab=employees" };
+  }
+  if (pathname === "/admin/email-templates") {
+    return { parentLabel: "Biểu mẫu", parentIcon: "FormLibrary", childLabel: "Mẫu email", childIcon: "Mail", parentPath: "/admin/form-templates" };
+  }
+  return undefined;
+};
+
 const normalizePath = (path: string): string => {
   if (path === "/") return path;
   return path.replace(/\/+$/, "");
@@ -81,7 +129,14 @@ export const Breadcrumbs: React.FC<IBreadcrumbsProps> = ({ routes }) => {
   const breadcrumbLabel = typeof locationState?.breadcrumbLabel === "string"
     ? locationState.breadcrumbLabel.trim()
     : "";
-  const items = buildBreadcrumbItems(location.pathname, routes, breadcrumbLabel || undefined);
+  const baseItems = buildBreadcrumbItems(location.pathname, routes, breadcrumbLabel || undefined);
+  const childBreadcrumb = getChildBreadcrumb(location.pathname, location.search);
+  const items = childBreadcrumb && baseItems.length > 0
+    ? [
+      { ...baseItems[0], path: childBreadcrumb.parentPath, label: childBreadcrumb.parentLabel, icon: childBreadcrumb.parentIcon },
+      { key: `${baseItems[0].key}:child`, path: location.pathname + location.search, label: childBreadcrumb.childLabel, icon: childBreadcrumb.childIcon },
+    ]
+    : baseItems;
 
   if (location.pathname === "/") {
     return null;

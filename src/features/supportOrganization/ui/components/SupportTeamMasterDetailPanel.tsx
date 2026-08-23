@@ -739,7 +739,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1f2937' }}>
             Nhóm Hỗ trợ ({viewModel.filteredTeams.length})
           </h3>
-          <PrimaryButton
+          {!isMobile && <PrimaryButton
             text="Tạo nhóm mới"
             iconProps={{ iconName: 'Add' }}
             onClick={handleCreateNew}
@@ -750,7 +750,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 width: isMobile ? '100%' : 'auto',
               },
             }}
-          />
+          />}
         </Stack>
 
         <SearchBox

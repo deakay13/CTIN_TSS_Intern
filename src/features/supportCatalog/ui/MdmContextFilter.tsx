@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 
-import styles from "./MdmNavigation.module.scss";
+import styles from "../styles/MdmNavigation.module.scss";
 
 export interface IMdmContextFilterProps {
   readonly message: string;

@@ -50,6 +50,8 @@ export interface ISlaWarningPolicyRepository {
 
 export interface ISlaProjectMappingAdministrationRepository {
   getAll(): Promise<readonly ISlaProjectSlaMapping[]>;
+  /** Optional MDM default SLA lookup for runtime resolution fallback. */
+  getProjectDefaultSlaDefinitionId?(projectId: number): Promise<number | undefined>;
   /** Optional for older host compositions that do not render the mapping form. */
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   save(mapping: ISlaProjectSlaMapping): Promise<ISlaProjectSlaMapping>;

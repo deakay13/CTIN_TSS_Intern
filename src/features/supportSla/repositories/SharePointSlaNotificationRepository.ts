@@ -25,10 +25,12 @@ type INotificationItem = Record<
   string | number | ILookupValue | undefined
 >;
 
+const invalidNotificationWarningIds = new Set<number | string>();
+
 /** Durable outbox adapter backed by the existing TSS_NotificationLogs list. */
 export default class SharePointSlaNotificationRepository
   extends ListRepository
-  implements ISlaNotificationRepository {
+implements ISlaNotificationRepository {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -53,6 +55,7 @@ export default class SharePointSlaNotificationRepository
     const items = await this.getAllItems<INotificationItem>(this.listTitle(), {
       select: this.selectFields(),
       expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
+      filter: "SourceModule eq 'SLA'",
       orderBy: [{ field: "Created", ascending: false }],
       top: 200,
     });
@@ -74,12 +77,10 @@ export default class SharePointSlaNotificationRepository
       orderBy: [{ field: "NextAttemptAt", ascending: true }, { field: "Id", ascending: true }],
       top: batchSize,
     });
-    try {
-      return result.items.map((item) => this.map(item));
-    } catch (caught) {
-      const detail = caught instanceof Error ? caught.message : String(caught);
-      throw new Error(`SLA_NOTIFICATION_OUTBOX_INVALID: ${detail}`);
-    }
+    // A malformed historical row must not block valid notifications in the
+    // same batch. mapItems keeps the invalid row out of the dispatch queue
+    // and emits one deduplicated diagnostic with its SharePoint ID.
+    return this.mapItems(result.items);
   }
 
   public async save(record: ISlaNotificationOutboxRecord): Promise<ISlaNotificationOutboxRecord> {
@@ -116,7 +117,7 @@ export default class SharePointSlaNotificationRepository
   }
 
   private map(item: INotificationItem): ISlaNotificationOutboxRecord {
-    const ticket = this.lookup(item.TicketId, "TicketId");
+    const ticket = this.lookup(item.TicketId, "TicketId", item.TicketIdId);
     const recipients = this.parseRecipients(item.RecipientsJson);
     const ticketSla = this.optionalLookup(item.TicketSLAId);
     const project = this.optionalLookup(item.ProjectId);
@@ -152,36 +153,65 @@ export default class SharePointSlaNotificationRepository
   }
 
   private mapItems(items: readonly INotificationItem[]): readonly ISlaNotificationOutboxRecord[] {
-    return items.reduce<ISlaNotificationOutboxRecord[]>((records, item) => {
+    const invalidItems: Array<{ id: number | string; error: string }> = [];
+    const records = items.reduce<ISlaNotificationOutboxRecord[]>((mapped, item) => {
       try {
-        records.push(this.map(item));
-      } catch (caught) {
-        console.warn("Ignoring invalid SLA notification log item.", {
-          id: item.Id,
-          error: caught,
-        });
+        mapped.push(this.map(item));
+      } catch (_caught) {
+        const warningId = typeof item.Id === "number" || typeof item.Id === "string"
+          ? item.Id
+          : "unknown";
+        if (!invalidNotificationWarningIds.has(warningId)) {
+          invalidItems.push({
+            id: warningId,
+            error: this.describeInvalidItem(item),
+          });
+        }
+        invalidNotificationWarningIds.add(warningId);
       }
-      return records;
+      return mapped;
     }, []);
+    if (invalidItems.length) {
+      console.warn("[SLA_NOTIFICATION_LOG_INVALID]", JSON.stringify({
+        sourceModule: "SLA",
+        count: invalidItems.length,
+        items: invalidItems,
+      }));
+    }
+    return records;
+  }
+
+  private describeInvalidItem(item: INotificationItem): string {
+    const issues: string[] = [];
+    if (!this.optionalLookup(item.TicketId, item.TicketIdId)) issues.push("TicketId missing or not expanded");
+    if (typeof item.IdempotencyKey !== "string" && typeof item.EntityKey !== "string") issues.push("IdempotencyKey missing");
+    if (item.Target !== "response" && item.Target !== "onsite" && item.Target !== "workaround" && item.Target !== "resolution") issues.push(`Target=${String(item.Target)}`);
+    if (item.ActionType !== "Warn" && item.ActionType !== "L1" && item.ActionType !== "L2" && item.ActionType !== "L3" && item.ActionType !== "Leadership" && item.ActionType !== "EscalateL1" && item.ActionType !== "EscalateL2" && item.ActionType !== "EscalateL3") issues.push(`ActionType=${String(item.ActionType)}`);
+    if (item.Channel !== "Email" && item.Channel !== "Teams") issues.push(`Channel=${String(item.Channel)}`);
+    if (item.Status !== "Pending" && item.Status !== "Sent" && item.Status !== "Failed" && item.Status !== "DeadLetter") issues.push(`Status=${String(item.Status)}`);
+    return issues.length ? issues.join("; ") : "Unknown mapping error";
   }
 
   private selectFields(): string[] {
     return [
-      "Id", "Title", "EntityKey", "IdempotencyKey", "TicketId/Id", "TicketId/TicketCode",
+      "Id", "Title", "EntityKey", "IdempotencyKey", "TicketIdId", "TicketId/Id", "TicketId/TicketCode",
       "TicketSLAId/Id", "ProjectId/Id", "SLADefinitionId/Id", "WarningRuleId/Id",
       "Target", "ActionType", "Channel", "RecipientsJson", "Status", "RetryCount",
       "MaxRetries", "NextAttemptAt", "SentAt", "LastError", "Created", "Modified",
     ];
   }
 
-  private lookup(value: INotificationItem[string], field: string): ILookupValue {
-    const result = this.optionalLookup(value);
+  private lookup(value: INotificationItem[string], field: string, fallbackId?: INotificationItem[string]): ILookupValue {
+    const result = this.optionalLookup(value, fallbackId);
     if (!result) throw new Error(`Notification field '${field}' is required.`);
     return result;
   }
 
-  private optionalLookup(value: INotificationItem[string]): ILookupValue | undefined {
-    return value && typeof value === "object" && Number.isInteger(value.Id) ? value : undefined;
+  private optionalLookup(value: INotificationItem[string], fallbackId?: INotificationItem[string]): ILookupValue | undefined {
+    if (value && typeof value === "object" && Number.isInteger(value.Id)) return value;
+    return typeof fallbackId === "number" && Number.isInteger(fallbackId) && fallbackId > 0
+      ? { Id: fallbackId }
+      : undefined;
   }
 
   private parseRecipients(value: INotificationItem[string]): readonly string[] {

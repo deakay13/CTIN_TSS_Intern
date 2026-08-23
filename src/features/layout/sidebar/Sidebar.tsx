@@ -3,12 +3,12 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { SidebarTooltip } from "@core/ui";
 import styles from "./Sidebar.module.scss";
-import { getNavigableRoutes } from "@webparts/tss/routing/routes";
 
 export interface SidebarSubItem {
   id: string;
   title: string;
   path: string;
+  icon?: string;
 }
 
 export interface SidebarItem {
@@ -22,14 +22,63 @@ export interface SidebarItem {
   children?: SidebarSubItem[];
 }
 
-const sidebarItems: readonly SidebarItem[] = getNavigableRoutes().map((route) => ({
-  id: route.key,
-  title: route.label,
-  icon: route.icon,
-  iconFilled: route.icon,
-  path: route.path,
-  activePaths: route.activePaths,
-}));
+const sidebarItems: readonly SidebarItem[] = [
+  { id: "dashboard", title: "Tổng quan & Báo cáo", icon: "ViewDashboard", iconFilled: "ViewDashboard", path: "/" },
+  { id: "intakeRequest", title: "Yêu cầu tiếp nhận", icon: "Inbox", iconFilled: "Inbox", path: "/intake" },
+  { id: "tickets", title: "Phiếu hỗ trợ kỹ thuật", icon: "Ticket", iconFilled: "Ticket", path: "/tickets" },
+  {
+    id: "supportCatalog",
+    title: "Danh mục hỗ trợ",
+    icon: "FolderOpen",
+    iconFilled: "FolderOpen",
+    path: "/support-categories",
+    children: [
+      { id: "supportCategories", title: "Khách hàng", icon: "People", path: "/support-categories" },
+      { id: "supportProjects", title: "Dự án hỗ trợ", icon: "ProjectCollection", path: "/support-projects" },
+      { id: "assets", title: "Thiết bị", icon: "Devices3", path: "/assets" },
+    ],
+  },
+  { id: "projectDataImport", title: "Nhập dữ liệu", icon: "Upload", iconFilled: "Upload", path: "/import-project-data" },
+  {
+    id: "slaPolicies",
+    title: "Quản lý SLA",
+    icon: "Timer",
+    iconFilled: "Timer",
+    path: "/sla-policies?section=definitions",
+    children: [
+      { id: "slaDefinitions", title: "Chính sách SLA", icon: "Timer", path: "/sla-policies?section=definitions" },
+      { id: "slaMappings", title: "Liên kết dự án", icon: "Link", path: "/sla-policies?section=mappings" },
+      { id: "slaCalendars", title: "Lịch chính sách", icon: "Calendar", path: "/sla-policies?section=calendars" },
+      { id: "slaWarnings", title: "Chính sách cảnh báo", icon: "Warning", path: "/sla-policies?section=warnings" },
+      { id: "slaEvents", title: "Sự kiện SLA", icon: "Event", path: "/sla-policies?section=events" },
+    ],
+  },
+  {
+    id: "formManagement",
+    title: "Biểu mẫu",
+    icon: "FormLibrary",
+    iconFilled: "FormLibrary",
+    path: "/admin/form-templates",
+    children: [
+      { id: "frmTemplates", title: "Biểu mẫu", icon: "FormLibrary", path: "/admin/form-templates" },
+      { id: "frmEmailTemplates", title: "Mẫu email", icon: "Mail", path: "/admin/email-templates" },
+    ],
+  },
+  {
+    id: "admHub",
+    title: "Quản trị hệ thống",
+    icon: "Shield",
+    iconFilled: "Shield",
+    path: "/adm?tab=employees",
+    children: [
+      { id: "admEmployees", title: "Nhân sự TSS", icon: "People", path: "/adm?tab=employees" },
+      { id: "admTeams", title: "Nhóm hỗ trợ", icon: "Group", path: "/adm?tab=teams" },
+      { id: "admRbac", title: "Ma trận phân quyền", icon: "Permissions", path: "/adm?tab=rbac" },
+      { id: "admDataScope", title: "Phạm vi dữ liệu", icon: "Filter", path: "/adm?tab=datascope" },
+      { id: "admRouting", title: "Mô phỏng định tuyến", icon: "BranchMerge", path: "/adm?tab=routing" },
+    ],
+  },
+];
 
 
 export interface SidebarProps {
@@ -84,8 +133,9 @@ const SidebarExpandableMenuItem: React.FC<{
   collapsed: boolean;
   onNavigate: (path: string) => void;
   currentPath: string;
+  currentSearch: string;
   index: number;
-}> = ({ item, isActive, collapsed, onNavigate, currentPath, index }) => {
+}> = ({ item, isActive, collapsed, onNavigate, currentPath, currentSearch, index }) => {
   const [expanded, setExpanded] = React.useState(isActive);
 
   React.useEffect(() => {
@@ -103,7 +153,12 @@ const SidebarExpandableMenuItem: React.FC<{
     }
   };
 
+  const currentLocation = `${currentPath}${currentSearch}`;
+
   const isChildActive = (childPath: string) => {
+    if (currentLocation === childPath) return true;
+    if (childPath.includes("?")) return false;
+    if (currentPath === childPath || currentPath.startsWith(childPath + "/")) return true;
     // Exact match first
     if (currentPath === childPath) return true;
 
@@ -170,6 +225,7 @@ const SidebarExpandableMenuItem: React.FC<{
               }`}
             onClick={() => onNavigate(child.path)}
           >
+            {child.icon && <Icon iconName={child.icon} className={styles.submenuIcon} />}
             {child.title}
           </button>
         ))}
@@ -200,6 +256,7 @@ const SidebarExpandableMenuItem: React.FC<{
                   }`}
                 onClick={() => onNavigate(child.path)}
               >
+                {child.icon && <Icon iconName={child.icon} className={styles.submenuIcon} />}
                 <span className={styles.submenuText}>{child.title}</span>
               </button>
             </li>
@@ -220,10 +277,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [collapsed, setCollapsed] = React.useState(false);
 
   // Filter ra những item không có quyền xem hoặc bị vô hiệu hóa
-  const visibleItems = sidebarItems.filter(
-    (item) =>
-      !hiddenItemIds.includes(item.id),
-  );
+  const visibleItems = sidebarItems
+    .filter((item) => !hiddenItemIds.includes(item.id))
+    .map((item) => item.children
+      ? { ...item, children: item.children.filter((child) => !hiddenItemIds.includes(child.id)) }
+      : item)
+    .filter((item) => !item.children || item.children.length > 0);
 
   const handleItemClick = (item: SidebarItem) => {
     navigate(item.path);
@@ -244,8 +303,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (item.children) {
       return item.children.some(
         (child) =>
-          currentPath === child.path ||
-          currentPath.startsWith(child.path + "/"),
+          `${currentPath}${location.search}` === child.path ||
+          (!child.path.includes("?") && (currentPath === child.path || currentPath.startsWith(child.path + "/"))),
       );
     }
     // For home page, only match exact path "/"
@@ -293,6 +352,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 collapsed={collapsed}
                 onNavigate={handleNavigate}
                 currentPath={location.pathname}
+                currentSearch={location.search}
                 index={index}
               />
             ) : (

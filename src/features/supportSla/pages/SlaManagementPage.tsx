@@ -1,13 +1,10 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
 
-import {
-  SlaSectionNavigation,
-  SLA_SECTION_META,
-  type SlaSection,
-} from "../components/layout/SlaSectionNavigation";
+import { SLA_SECTION_META, type SlaSection } from "../components/layout/SlaSectionNavigation";
 import {
   SlaCalendarsSection,
   SlaDefinitionsSection,
@@ -27,7 +24,9 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
 }) => {
   const vm = viewModel;
   const toast = useToast();
-  const [active, setActive] = React.useState<SlaSection>("definitions");
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get("section") as SlaSection | null;
+  const active: SlaSection = requestedSection && requestedSection in SLA_SECTION_META ? requestedSection : "definitions";
   const lastToastError = React.useRef<string>();
 
   React.useEffect(() => {
@@ -54,7 +53,6 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
     <section className={styles.workspace} aria-label="Quản trị SLA">
       <h1 className={styles.visuallyHidden}>Quản trị SLA</h1>
       <div className={styles.shell}>
-        <SlaSectionNavigation active={active} onChange={setActive} />
         <main
           aria-label={`${active} SLA table`}
           className={styles.content}

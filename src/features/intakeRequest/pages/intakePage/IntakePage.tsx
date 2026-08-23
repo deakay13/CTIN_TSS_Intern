@@ -31,6 +31,8 @@ import type { IIntakeEmailReplyRuntime } from
   "../../contracts/IIntakeEmailReply";
 import { createIntakeEmailReplyContext } from
   "../../helpers/intakeEmailReplyContext";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import styles from "./IntakePage.module.scss";
 
@@ -54,6 +56,36 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   const vm = useIntakeVM({ context });
   const { access } = useIntakeAccess();
   const toast = useToast();
+  const canCreateIntake = access.can("intake.create");
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "intake:create",
+      label: "Tiếp nhận trực tiếp",
+      iconName: "Phone",
+      intent: "primary",
+      visible: canCreateIntake,
+      onInvoke: () => vm.setIsSubmissionOpen(true),
+      ariaLabel: "Mở form tiếp nhận trực tiếp",
+    },
+    {
+      id: "intake:integration-log",
+      label: "Nhật ký tích hợp",
+      iconName: "PlugConnected",
+      onInvoke: () => vm.setIsIntegrationOpen(true),
+      ariaLabel: "Mở nhật ký tích hợp",
+    },
+    {
+      id: "intake:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      onInvoke: vm.refresh,
+      loading: vm.isLoading,
+      disabled: vm.isLoading,
+      ariaLabel: "Làm mới danh sách tiếp nhận",
+    },
+  ], [canCreateIntake, vm.isLoading, vm.refresh, vm.setIsIntegrationOpen, vm.setIsSubmissionOpen]);
+  useRegisterMobileActions("intake", mobileActions);
 
   const handleCreateTicketFromIntake = (item: IIntakeRequest) => {
     navigate(`/tickets/new?intakeId=${item.id}`, { state: { intakeRequest: item } });
@@ -134,18 +166,21 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
   const actions = (
     <div className={styles.actionHeaderGroup}>
       <ActionButton
-        iconName="PlugConnected"
-        label="Nhật ký Tích hợp"
-        variant="ghost"
-        onClick={() => vm.setIsIntegrationOpen(true)}
-      />
-      <ActionButton
         iconName="Refresh"
         label="Làm mới"
         variant="ghost"
+        loading={vm.isLoading}
+        disabled={vm.isLoading}
         onClick={() => void vm.refresh()}
       />
-      {access.can("intake.create") && (
+      <ActionButton
+        iconName="PlugConnected"
+        label="Nhật ký Tích hợp"
+        variant="ghost"
+        className={styles.integrationLogBtn}
+        onClick={() => vm.setIsIntegrationOpen(true)}
+      />
+      {canCreateIntake && (
         <ActionButton
           iconName="Phone"
           label="Tiếp nhận trực tiếp"
@@ -160,7 +195,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
     <PageLayout
       title="Quản lý Tiếp nhận Yêu cầu (Intake Dashboard)"
       description="Tổng quan tiếp nhận và xử lý yêu cầu HTKT gửi về từ các kênh viễn thông"
-      actions={actions}
+      actions={vm.isMobile ? undefined : actions}
     >
       <IntakeStats
         totalRequests={vm.statusCounts.all}

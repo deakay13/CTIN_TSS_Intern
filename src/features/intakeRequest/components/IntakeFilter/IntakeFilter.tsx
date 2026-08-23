@@ -6,7 +6,7 @@ import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IDropdownOption } from "@core/models";
-import { TICKET_SOURCES, type TicketSource } from "@features/supportCore";
+import type { TicketSource } from "@features/supportCore";
 import type { IntakeRequestStatus } from "../../models/IIntakeRequest";
 import styles from "./IntakeFilter.module.scss";
 
@@ -32,8 +32,27 @@ export interface IIntakeFilterProps {
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
   { value: "All", label: "Tất cả kênh tiếp nhận" },
-  ...TICKET_SOURCES.map((source) => ({ value: source, label: source })),
+  { value: "Email", label: "Email" },
+  { value: "Hotline", label: "Hotline" },
 ];
+
+const formatDateFieldValue = (date: Date | null): string | undefined => {
+  if (!date || Number.isNaN(date.getTime())) return undefined;
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}/${month}/${date.getFullYear()}`;
+};
+
+const parseDateFieldValue = (value: string): Date | null => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+  return date.getFullYear() === Number(match[3])
+    && date.getMonth() === Number(match[2]) - 1
+    && date.getDate() === Number(match[1])
+    ? date
+    : null;
+};
 
 export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   selectedStatus, onSelectStatus, statusCounts,
@@ -69,10 +88,10 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
           <DropdownField label="Kênh tiếp nhận" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Kênh tiếp nhận" />
         </div>
         <div className={styles.dateCol}>
-          <DateField label="Từ ngày" value={dateRange[0] ? dateRange[0].toISOString() : undefined} onChange={(value) => onDateRangeChange([value ? new Date(value) : null, dateRange[1]])} />
+          <DateField label="Từ ngày" value={formatDateFieldValue(dateRange[0])} onChange={(value) => onDateRangeChange([parseDateFieldValue(value), dateRange[1]])} />
         </div>
         <div className={styles.dateCol}>
-          <DateField label="Đến ngày" value={dateRange[1] ? dateRange[1].toISOString() : undefined} onChange={(value) => onDateRangeChange([dateRange[0], value ? new Date(value) : null])} />
+          <DateField label="Đến ngày" value={formatDateFieldValue(dateRange[1])} onChange={(value) => onDateRangeChange([dateRange[0], parseDateFieldValue(value)])} />
         </div>
       </div>
 

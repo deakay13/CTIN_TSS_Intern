@@ -129,7 +129,14 @@ export default class SupportProjectRepository extends ListRepository {
       ...this.getProjectQueryOptions(),
       filter: this.buildPageFilter(request, customerId),
       keyword: request.keyword,
-      keywordFields: ["ProjectCode", "ProjectName", "CustomerId/CustomerCode", "DeviceId/DeviceCode", "POId/POCode", "VendorId/VendorID"],
+      // ProjectName is a SharePoint Note (multi-line text) field in the live
+      // TSS_Projects list. SharePoint rejects substringof() filters on Note
+      // fields with HTTP 400, which previously broke the project screen as
+      // soon as a keyword was present (including while opening Edit).
+      // Keep server-side filtering to fields that support OData filtering.
+      // ProjectName remains selected and is still filtered client-side by the
+      // view model for records returned by this page.
+      keywordFields: ["ProjectCode", "CustomerId/CustomerCode", "DeviceId/DeviceCode", "POId/POCode", "VendorId/VendorID"],
       top: pageSize,
     });
   }

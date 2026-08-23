@@ -4,6 +4,7 @@ import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeRequestStatus } from "../models/IIntakeRequest";
 import type IntakeService from "../services/IntakeService";
 import type { IIntakeNotificationSummary } from "../services/IntakeService";
+import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
 
 export function useIntakeList(service: IntakeService) {
   const [isLoading, setIsLoading] = React.useState(true);
@@ -68,12 +69,15 @@ export function useIntakeList(service: IntakeService) {
         fromDate: dateRange[0]?.toISOString(),
         toDate: dateRange[1]?.toISOString(),
       };
-      const [data, rawData, notifSummary, logs] = await Promise.all([
-        service.fetchIntakeRequests(filter),
+      // Fetch the full unfiltered list once and derive the filtered view plus
+      // the notification summary from it locally, instead of asking the
+      // repository (SharePoint + bridge) for the same data three times.
+      const [rawData, logs] = await Promise.all([
         service.fetchIntakeRequests({ status: "All" }),
-        service.getNotificationSummary(),
         service.fetchIntegrationLogs(),
       ]);
+      const data = IntakeFilterHelper.filterList(rawData, filter);
+      const notifSummary = await service.getNotificationSummary(rawData);
 
       setRequests(data);
       setAllRawRequests(rawData);

@@ -56,6 +56,33 @@ describe("IntakeCommandRepository", () => {
     );
   });
 
+  it("saves customer, project, and serial lookups by numeric IDs instead of display values", async () => {
+    (repo as any).repo = mockListRepo;
+    mockListRepo.addItem.mockResolvedValueOnce({ Id: 105 });
+
+    await repo.createIntake({
+      source: "Hotline",
+      senderName: "Nguyen A",
+      subject: "Test Intake",
+      content: "Test Content",
+      suggestedCustomerId: "CPT",
+      suggestedCustomerRawId: 12,
+      suggestedProjectId: "DA-CPT",
+      suggestedProjectRawId: 34,
+      suggestedSerial: "FOX2422PBJ8",
+      suggestedSerialRawId: 56,
+    } as any);
+
+    expect(mockListRepo.addItem).toHaveBeenCalledWith(
+      ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+      expect.objectContaining({
+        SuggestedCustomerIdId: 12,
+        SuggestedProjectIdId: 34,
+        SuggestedSerialId: 56,
+      }),
+    );
+  });
+
   it("updateIntake calls updateItem on list repository", async () => {
     (repo as any).repo = mockListRepo;
     mockListRepo.updateItem.mockResolvedValueOnce({});

@@ -27,6 +27,8 @@ import { AssetCursorPagination } from "./AssetManager/AssetCursorPagination";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
@@ -133,6 +135,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
 
   const [dynamicStatuses, setDynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
+  const [assetTotalCount, setAssetTotalCount] = React.useState<number>();
+  const [allAssetsForSummary, setAllAssetsForSummary] = React.useState<readonly IAsset[]>([]);
+  const [isSummaryLoaded, setIsSummaryLoaded] = React.useState(false);
 
   const loadProjects = React.useCallback(async () => {
     setIsProjectsLoading(true);
@@ -154,6 +159,25 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
 
     return () => { isMounted = false; };
   }, [catalog, loadProjects]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    if (!catalog.getAssetTotalCount) return () => { isMounted = false; };
+    catalog.getAssetTotalCount()
+      .then((count: number) => { if (isMounted) setAssetTotalCount(count); })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, [catalog]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+    if (contextFilter.projectId) return () => { isMounted = false; };
+    catalog.listAssets()
+      .then((assets: readonly IAsset[]) => { if (isMounted) setAllAssetsForSummary(assets || []); })
+      .catch(() => {})
+      .finally(() => { if (isMounted) setIsSummaryLoaded(true); });
+    return () => { isMounted = false; };
+  }, [catalog, contextFilter.projectId]);
 
   const formVM = useAssetForm(async (draft, id) => {
     const saved = await vm.save(draft, id);
@@ -309,15 +333,62 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     formVM.openEditModal({ ...asset, vendorName: matchedVendor });
   };
 
-  const totalCount = vm.records.length;
-  const operatingCount = vm.records.filter(a => a.status === "Operating").length;
-  const replacedCount = vm.records.filter(a => a.status === "Replaced" || a.status === "Returned").length;
-  const retiredCount = vm.records.filter(a => a.status === "Retired").length;
+  const summaryLoading = contextFilter.projectId ? vm.isLoading : !isSummaryLoaded;
+  const totalCount = contextFilter.projectId
+    ? listVM.contextAssets.length
+    : assetTotalCount ?? allAssetsForSummary.length;
+  const summaryAssets = contextFilter.projectId ? listVM.contextAssets : (allAssetsForSummary.length ? allAssetsForSummary : listVM.contextAssets);
+  const operatingCount = summaryAssets.filter((a: IAsset) => a.status === "Operating").length;
+  const replacedCount = summaryAssets.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
+  const retiredCount = summaryAssets.filter((a: IAsset) => a.status === "Retired").length;
+
+  const openImportAssets = React.useCallback(async (): Promise<void> => {
+    if (vm.isCursorPaging) await vm.loadAll();
+    formVM.setIsImportModalOpen(true);
+  }, [formVM.setIsImportModalOpen, vm.isCursorPaging, vm.loadAll]);
+  const assetCreateRef = React.useRef(formVM.openAddModal);
+  const assetImportRef = React.useRef(openImportAssets);
+  const assetReloadRef = React.useRef(vm.reload);
+  assetCreateRef.current = formVM.openAddModal;
+  assetImportRef.current = openImportAssets;
+  assetReloadRef.current = vm.reload;
+  const mobileCreateAsset = React.useCallback(() => assetCreateRef.current(), []);
+  const mobileImportAssets = React.useCallback(() => assetImportRef.current(), []);
+  const mobileRefreshAssets = React.useCallback(() => assetReloadRef.current(), []);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "assets:create",
+      label: "Thêm thiết bị mới",
+      iconName: "Add",
+      intent: "primary",
+      visible: hasManageRole,
+      onInvoke: mobileCreateAsset,
+      ariaLabel: "Thêm thiết bị mới",
+    },
+    {
+      id: "assets:import",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
+      visible: canImport,
+      onInvoke: mobileImportAssets,
+      ariaLabel: "Import thiết bị từ Excel",
+    },
+    {
+      id: "assets:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      disabled: vm.isLoading,
+      loading: vm.isLoading,
+      onInvoke: mobileRefreshAssets,
+      ariaLabel: "Làm mới danh sách thiết bị",
+    },
+  ], [canImport, hasManageRole, mobileCreateAsset, mobileImportAssets, mobileRefreshAssets, vm.isLoading]);
+  useRegisterMobileActions("assets", mobileActions);
 
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && (
+      {vm.error && !isMobile && (
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
           <InlineAlert type="error" message={vm.error} />
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
@@ -325,20 +396,20 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
       )}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "THIẾT BỊ TRÊN TRANG" : "TỔNG SỐ THIẾT BỊ"}</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{totalCount}</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>TỔNG SỐ THIẾT BỊ</div>
+          <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{summaryLoading ? "—" : totalCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "ĐANG HOẠT ĐỘNG (TRANG)" : "ĐANG HOẠT ĐỘNG"}</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{operatingCount}</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐANG HOẠT ĐỘNG</div>
+          <div style={{ fontSize: "26px", fontWeight: 700, color: "#107c41" }}>{summaryLoading ? "—" : operatingCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "THAY THẾ / RMA (TRANG)" : "ĐÃ THAY THẾ / RMA"}</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{replacedCount}</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>ĐÃ THAY THẾ / RMA</div>
+          <div style={{ fontSize: "26px", fontWeight: 700, color: "#0078d4" }}>{summaryLoading ? "—" : replacedCount}</div>
         </div>
         <div style={{ background: "#fff", padding: "16px 20px", borderRadius: "8px", border: "1px solid #e1dfdd" }}>
-          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>{vm.isCursorPaging ? "NGƯNG SỬ DỤNG (TRANG)" : "NGƯNG SỬ DỤNG"}</div>
-          <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{retiredCount}</div>
+          <div style={{ fontSize: "12px", color: "#605e5c", fontWeight: 600 }}>NGƯNG SỬ DỤNG</div>
+          <div style={{ fontSize: "26px", fontWeight: 700, color: "#a80000" }}>{summaryLoading ? "—" : retiredCount}</div>
         </div>
       </div>
 
@@ -363,7 +434,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
           STATUS_LABELS={STATUS_LABELS}
           onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
-          actionButtons={
+          actionButtons={isMobile ? undefined : (
             hasManageRole || canImport ? (
               <>
                 <style>{`
@@ -384,10 +455,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                   iconName="ExcelDocument"
                   label="Import Excel"
                   className="excel-import-btn"
-                  onClick={async () => {
-                    if (vm.isCursorPaging) await vm.loadAll();
-                    formVM.setIsImportModalOpen(true);
-                  }}
+                  onClick={openImportAssets}
                 />}
                 {hasManageRole && <ActionButton
                   variant="full"
@@ -397,10 +465,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
                 />}
               </>
             ) : undefined
-          }
+          )}
         />
 
         <AssetTable
+          isMobile={isMobile || isTablet}
           assets={vm.isCursorPaging ? listVM.filteredAssets : pagination.paginatedItems}
           loading={vm.isLoading}
           projectMap={listVM.projectMap}

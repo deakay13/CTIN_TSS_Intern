@@ -367,10 +367,29 @@ implements ISlaTicketAdministrationWorkspace {
     // the full activePause object in NewValueJson. Reconstruct the approved
     // pause from the pause event so an admin can still see/resume it after a
     // reload. Pause is workflow metadata, not the durable SlaStatus.
-    if (!restored.activePause) {
-      const pausedEvent = [...events]
-        .reverse()
-        .find((event) => event.type === "SLA_PAUSED");
+    const latestPauseLifecycleEvent = [...events]
+      .sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime())
+      .find((event) => [
+        "SLA_PAUSE_REQUESTED",
+        "SLA_PAUSE_APPROVED",
+        "SLA_PAUSED",
+        "SLA_PAUSE_REJECTED",
+        "SLA_RESUMED",
+      ].indexOf(event.type) >= 0);
+
+    if (latestPauseLifecycleEvent &&
+      (latestPauseLifecycleEvent.type === "SLA_RESUMED" || latestPauseLifecycleEvent.type === "SLA_PAUSE_REJECTED")) {
+      restored = {
+        ...restored,
+        activePause: undefined,
+        projection: restored.projection
+          ? { ...restored.projection, pauseReason: undefined }
+          : restored.projection,
+      };
+    }
+
+    if (!restored.activePause && latestPauseLifecycleEvent?.type === "SLA_PAUSED") {
+      const pausedEvent = latestPauseLifecycleEvent;
       if (pausedEvent) {
         restored = {
           ...restored,
@@ -399,10 +418,8 @@ implements ISlaTicketAdministrationWorkspace {
         };
       }
     }
-    if (!restored.activePause) {
-      const requestedEvent = [...events]
-        .reverse()
-        .find((event) => event.type === "SLA_PAUSE_REQUESTED");
+    if (!restored.activePause && latestPauseLifecycleEvent?.type === "SLA_PAUSE_REQUESTED") {
+      const requestedEvent = latestPauseLifecycleEvent;
       if (requestedEvent) {
         restored = {
           ...restored,

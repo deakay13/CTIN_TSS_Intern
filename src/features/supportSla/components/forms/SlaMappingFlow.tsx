@@ -34,6 +34,7 @@ export const SlaMappingFlow: React.FC<{
   );
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [attemptedSubmit, setAttemptedSubmit] = React.useState(false);
 
   const published = policies.filter((policy) =>
     policy.status === "Published" &&
@@ -45,6 +46,7 @@ export const SlaMappingFlow: React.FC<{
     if (!open) return;
     setMapping(seed ? { ...seed } : emptyMapping());
     setIsDirty(false);
+    setAttemptedSubmit(false);
   }, [open, seed]);
 
   const updateMapping = (
@@ -66,6 +68,8 @@ export const SlaMappingFlow: React.FC<{
   const canSubmit = hasScope && hasRule;
 
   const submit = async (): Promise<void> => {
+    setAttemptedSubmit(true);
+    if (!canSubmit) return;
     setIsSubmitting(true);
     try {
       if (await onSave(mapping)) {
@@ -79,7 +83,7 @@ export const SlaMappingFlow: React.FC<{
 
   return (
     <SlaFlowShell
-      canContinue={canSubmit}
+      canContinue
       currentStep={0}
       description="Liên kết dự án và mức độ nghiêm trọng với SLA đã phát hành theo thời gian hiệu lực."
       flowId="SLA-FL-02"
@@ -111,6 +115,7 @@ export const SlaMappingFlow: React.FC<{
               required
               searchable
               value={mapping.projectId ? String(mapping.projectId) : ""}
+              error={attemptedSubmit && mapping.projectId <= 0 ? "Vui lòng chọn Dự án." : undefined}
               onChange={(value) => updateMapping({
                 projectId: Number(value),
               })}
@@ -121,6 +126,7 @@ export const SlaMappingFlow: React.FC<{
               options={severityOptions.map((value) => ({ value, label: slaSeverityLabel(value) }))}
               required
               value={mapping.severity}
+              error={attemptedSubmit && !mapping.severity ? "Vui lòng chọn Mức độ nghiêm trọng." : undefined}
               onChange={(value) => updateMapping({
                 severity: value as ISlaProjectSlaMapping["severity"],
                 slaDefinitionId: 0,
@@ -146,6 +152,7 @@ export const SlaMappingFlow: React.FC<{
               value={mapping.slaDefinitionId
                 ? String(mapping.slaDefinitionId)
                 : ""}
+              error={attemptedSubmit && mapping.slaDefinitionId <= 0 ? "Vui lòng chọn SLA đã phát hành." : undefined}
               onChange={(value) => updateMapping({
                 slaDefinitionId: Number(value),
               })}
@@ -155,6 +162,7 @@ export const SlaMappingFlow: React.FC<{
               required
               type="number"
               value={String(mapping.priority)}
+              error={attemptedSubmit && (!Number.isInteger(mapping.priority) || mapping.priority <= 0) ? "Vui lòng nhập mức ưu tiên lớn hơn 0." : undefined}
               onChange={(value) => updateMapping({ priority: Number(value) })}
             />
             <CustomTextField
@@ -162,6 +170,7 @@ export const SlaMappingFlow: React.FC<{
               required
               type="date"
               value={mapping.effectiveFrom}
+              error={attemptedSubmit && !mapping.effectiveFrom ? "Vui lòng chọn thời gian bắt đầu hiệu lực." : undefined}
               onChange={(value) => updateMapping({ effectiveFrom: value })}
             />
             <CustomTextField

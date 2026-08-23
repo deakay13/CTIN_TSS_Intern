@@ -69,11 +69,13 @@ export const SlaDefinitionFlow: React.FC<{
   const [draft, setDraft] = React.useState<ISlaPolicyDraftInput>(defaultDraft);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [validationAttempted, setValidationAttempted] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) return;
     setDraft(toDraft(seed));
     setIsDirty(false);
+    setValidationAttempted(false);
   }, [open, seed]);
 
   const updateDraft = (patch: Partial<ISlaPolicyDraftInput>): void => {
@@ -85,18 +87,21 @@ export const SlaDefinitionFlow: React.FC<{
     draft.effectiveTo <= draft.effectiveFrom
     ? "Thời gian kết thúc hiệu lực phải sau thời gian bắt đầu."
     : undefined;
-  const canSubmit = !!draft.code.trim() &&
-    !!draft.effectiveFrom &&
-    !effectiveError &&
-    draft.responseMinutes > 0 &&
-    (draft.resolutionMinutes || 0) > 0 &&
-    (draft.onsiteMinutes === undefined || draft.onsiteMinutes > 0) &&
-    (draft.workaroundMinutes === undefined || draft.workaroundMinutes > 0) &&
-    !!draft.businessCalendarId &&
-    !!draft.status;
   const normalizedCode = draft.code.trim();
+  const validationErrors = {
+    code: !normalizedCode ? "Vui lòng nhập Mã SLA." : undefined,
+    effectiveFrom: !draft.effectiveFrom ? "Vui lòng chọn thời gian bắt đầu hiệu lực." : undefined,
+    effectiveTo: effectiveError,
+    responseMinutes: draft.responseMinutes <= 0 ? "Vui lòng nhập thời gian phản hồi lớn hơn 0." : undefined,
+    resolutionMinutes: (draft.resolutionMinutes || 0) <= 0 ? "Vui lòng nhập thời gian xử lý lớn hơn 0." : undefined,
+    calendar: !draft.businessCalendarId ? "Vui lòng chọn Lịch chính sách." : undefined,
+    status: !draft.status ? "Vui lòng chọn Trạng thái." : undefined,
+  };
+  const hasValidationErrors = Object.values(validationErrors).some(Boolean);
 
   const submit = async (): Promise<void> => {
+    setValidationAttempted(true);
+    if (hasValidationErrors) return;
     setIsSubmitting(true);
     try {
       const command: ISlaPublishCommand = seed
@@ -135,7 +140,7 @@ export const SlaDefinitionFlow: React.FC<{
 
   return (
     <SlaFlowShell
-      canContinue={canSubmit}
+      canContinue
       currentStep={0}
       description={seed
         ? "Cập nhật toàn bộ thông tin trên cùng một trang; SharePoint giữ lịch sử phiên bản."
@@ -165,6 +170,7 @@ export const SlaDefinitionFlow: React.FC<{
               disabled={!!seed}
               label="Mã SLA"
               required
+              error={validationAttempted ? validationErrors.code : undefined}
               value={draft.code}
               onChange={(value) => updateDraft({
                 code: value.trimStart(),
@@ -180,6 +186,7 @@ export const SlaDefinitionFlow: React.FC<{
             <CustomTextField
               label={`Bắt đầu hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
               required
+              error={validationAttempted ? validationErrors.effectiveFrom : undefined}
               type="datetime-local"
               value={toDateTimeLocalInput(draft.effectiveFrom)}
               onChange={(value) => updateDraft({
@@ -187,7 +194,7 @@ export const SlaDefinitionFlow: React.FC<{
               })}
             />
             <CustomTextField
-              error={effectiveError}
+              error={validationAttempted ? validationErrors.effectiveTo : undefined}
               label={`Kết thúc hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
               type="datetime-local"
               value={toDateTimeLocalInput(draft.effectiveTo)}
@@ -199,6 +206,7 @@ export const SlaDefinitionFlow: React.FC<{
               label="Trạng thái"
               options={STATUS_OPTIONS}
               required
+              error={validationAttempted ? validationErrors.status : undefined}
               value={draft.status || "Draft"}
               onChange={(value) => updateDraft({
                 status: value as ISlaPolicyDraftInput["status"],
@@ -208,6 +216,7 @@ export const SlaDefinitionFlow: React.FC<{
               label="Lịch chính sách"
               options={calendarOptions}
               required
+              error={validationAttempted ? validationErrors.calendar : undefined}
               searchable
               value={draft.businessCalendarId ? String(draft.businessCalendarId) : ""}
               onChange={(value) => updateDraft({
@@ -228,6 +237,7 @@ export const SlaDefinitionFlow: React.FC<{
               label="Phản hồi đầu tiên (phút)"
               required
               type="number"
+              error={validationAttempted ? validationErrors.responseMinutes : undefined}
               value={String(draft.responseMinutes)}
               onChange={(value) => updateDraft({ responseMinutes: Number(value) })}
             />
@@ -235,6 +245,7 @@ export const SlaDefinitionFlow: React.FC<{
               label="Xử lý triệt để (ngày)"
               required
               type="number"
+              error={validationAttempted ? validationErrors.resolutionMinutes : undefined}
               value={String(minutesToDays(draft.resolutionMinutes) || "")}
               onChange={(value) => updateDraft({ resolutionMinutes: daysToMinutes(value ? Number(value) : undefined) })}
             />

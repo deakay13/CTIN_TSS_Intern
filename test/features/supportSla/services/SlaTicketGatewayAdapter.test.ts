@@ -39,6 +39,46 @@ const aggregate = (): ITicketSlaAggregate => ({
 });
 
 describe("SlaTicketGatewayAdapter", () => {
+  it("returns NotConfigured when Project and Severity have no Published SLA mapping", async () => {
+    const gateway = new SlaTicketGatewayAdapter(
+      {
+        validateConfiguration: jest.fn(async () => {
+          throw new Error("No Published SLA Definition maps Project #126 and Severity #3.");
+        }),
+      } as any,
+      {} as any,
+      { loadByTicketId: async () => undefined },
+    );
+
+    await expect(gateway.validateConfiguration({
+      id: 0,
+      ticketCode: "PREVIEW",
+      projectId: 126,
+      severityId: 3,
+      createdAt: new Date("2026-08-22T00:00:00.000Z"),
+    })).resolves.toEqual({ state: "NotConfigured" });
+  });
+
+  it.each([
+    "No effective SLA mapping exists for Project #126 and Severity #3 at 2026-08-22T00:00:00.000Z.",
+    "Effective SLA mapping for Project #126 and Severity #3 does not reference a Published SLA Definition.",
+    "No valid SLA mapping is configured for Project #126 and Severity #3.",
+  ])("returns NotConfigured for an absent or unusable configuration: %s", async (message) => {
+    const gateway = new SlaTicketGatewayAdapter(
+      { validateConfiguration: jest.fn(async () => { throw new Error(message); }) } as any,
+      {} as any,
+      { loadByTicketId: async () => undefined },
+    );
+
+    await expect(gateway.validateConfiguration({
+      id: 0,
+      ticketCode: "PREVIEW",
+      projectId: 126,
+      severityId: 3,
+      createdAt: new Date("2026-08-22T00:00:00.000Z"),
+    })).resolves.toEqual({ state: "NotConfigured" });
+  });
+
   it("passes the persisted BusinessHours calendar to Resolve and Close", async () => {
     const integration = {
       recordResolved: jest.fn(async (...args: unknown[]) => args[0] as ITicketSlaAggregate),
@@ -86,5 +126,18 @@ describe("SlaTicketGatewayAdapter", () => {
       expect.objectContaining({ projectKey: "7" }),
     );
     expect(persisted).toHaveLength(0);
+  });
+
+  it("does not resume when TKT leaves Waiting without an approved SLA pause", async () => {
+    const persistAggregate = jest.fn();
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      { persistAggregate } as any,
+      { loadByTicketId: async () => aggregate() },
+    );
+
+    await gateway.resume(839, new Date("2026-08-12T10:00:00.000Z"));
+
+    expect(persistAggregate).not.toHaveBeenCalled();
   });
 });

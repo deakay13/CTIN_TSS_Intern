@@ -183,8 +183,9 @@ export const useSharePointTssRuntime = (
           createdAt: occurredAt || new Date(),
         });
         return {
-          policyCode: validated.policyCode || "",
-          policyRevisionLabel: validated.policyRevisionLabel || "",
+          policyCode: validated.policyCode,
+          policyRevisionLabel: validated.policyRevisionLabel,
+          state: validated.state,
           policyVersion: validated.policyVersion,
           responseDueAt: validated.responseDueAt,
           onsiteDueAt: validated.onsiteDueAt,
@@ -198,14 +199,22 @@ export const useSharePointTssRuntime = (
         const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
         await Promise.all(severities.map(async (sev) => {
           try {
-            await gateway.validateConfiguration({
+            const validation = await gateway.validateConfiguration({
               id: 0,
               ticketCode: "VALIDATE",
               projectId,
               severityId: sev.id,
               createdAt: occurredAt || new Date(),
             });
-            validSeverities.push({ id: sev.id, code: sev.code, level: sev.level });
+            if (validation.state === "NotConfigured") {
+              issues.push({
+                severityId: sev.id,
+                code: "NoMapping",
+                message: `No Published SLA Definition maps Project #${projectId} and Severity #${sev.id}.`,
+              });
+            } else {
+              validSeverities.push({ id: sev.id, code: sev.code, level: sev.level });
+            }
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             const code = /Multiple Published SLA Definitions|Multiple SLA mappings|Multiple effective SLA mappings/i.test(msg)

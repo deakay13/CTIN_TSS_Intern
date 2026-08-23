@@ -61,6 +61,7 @@ export interface ISupportCatalogManagement {
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
   listAssetsPage?(request: IAssetListPageRequest): Promise<IAssetListPage>;
+  getAssetTotalCount?(): Promise<number>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;
   listCategories(): Promise<readonly ISupportCategory[]>;

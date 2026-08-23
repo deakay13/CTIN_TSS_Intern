@@ -127,7 +127,10 @@ export interface IQuickIntakePayload {
   sourceMessageId?: string;
   contentHash?: string;
   receivedAt?: string;
+  suggestedCustomerRawId?: number;
+  suggestedProjectRawId?: number;
   suggestedSerial?: string;
+  suggestedSerialRawId?: number;
   sourceReferenceUrl?: string;
   note?: string;
   attachments?: {

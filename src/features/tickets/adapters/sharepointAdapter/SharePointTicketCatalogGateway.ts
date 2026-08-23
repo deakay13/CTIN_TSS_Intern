@@ -96,35 +96,73 @@ export class SharePointTicketCatalogGateway
       .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));
   }
 
-  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; serialNumber: string; isActive: boolean }[]> {
-    if (!projectId || projectId <= 0) return [];
+  public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]> {
+    const devices: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[] = [];
+    let nextLink: string | undefined;
+    do {
+      const page = await this.getDevicePage(projectId, "", nextLink);
+      devices.push(...page.items);
+      nextLink = page.nextLink;
+    } while (nextLink);
+    return devices;
+  }
+
+  public async getDevicePage(
+    projectId: number,
+    keyword: string,
+    nextLink?: string,
+  ): Promise<{
+    items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
+    nextLink?: string;
+  }> {
+    if (!Number.isInteger(projectId) || projectId <= 0) return { items: [] };
+
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
-    const project = await this.getItemById<IProjectRow>(projectList, projectId, {
-      select: ["Id", "DeviceId/Id"],
-      expand: ["DeviceId"],
-    });
-    const deviceIds = project
-      ? getProjectDeviceIds(project.DeviceId, project.DeviceIdId)
-      : [];
-    if (deviceIds.length === 0) return [];
-
     const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
-    const devices = await Promise.all(deviceIds.map((deviceId) =>
-      this.getItemById<IDeviceRow>(deviceList, deviceId, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-      }),
-    ));
+    const cacheKey = `ticket-project-device-ids:${projectId}`;
+    let deviceIds = this.cache.get(cacheKey) as readonly number[] | undefined;
+    if (!deviceIds) {
+      const project = await this.getItemById<IProjectRow>(projectList, projectId, {
+        select: ["Id", "DeviceId/Id"],
+        expand: ["DeviceId"],
+      });
+      deviceIds = project ? getProjectDeviceIds(project.DeviceId, project.DeviceIdId) : [];
+      this.cache.set(cacheKey, deviceIds);
+    }
 
-    return devices.flatMap((device) => {
-      if (!device || device.Status !== "Đang hoạt động") return [];
-      return [{
-        id: this.requiredId(device.Id, "Device"),
-        projectId,
-        code: this.requiredText(device.DeviceCode, "DeviceCode"),
-        serialNumber: this.optionalText(device.SerialNumberNormalized) || "",
-        isActive: true,
-      }];
-    });
+    const offset = Number(nextLink);
+    let nextOffset = Number.isInteger(offset) && offset > 0 ? offset : 0;
+    const normalizedKeyword = this.normalizeDeviceSearchText(keyword);
+    const items: { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[] = [];
+    const pageSize = 50;
+
+    while (nextOffset < deviceIds.length && items.length < pageSize) {
+      const requestedIds = deviceIds.slice(nextOffset, nextOffset + pageSize);
+      nextOffset += requestedIds.length;
+      const page = await this.getItems<IDeviceRow>(deviceList, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        filter: `Status eq 'Đang hoạt động' and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
+        top: pageSize,
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+      });
+
+      page.items.forEach((device) => {
+        if (items.length >= pageSize) return;
+        if (device.Status !== "Đang hoạt động") return;
+        const id = this.requiredId(device.Id, "Device");
+        const code = this.requiredText(device.DeviceCode, "DeviceCode");
+        const name = this.optionalText(device.DeviceName) || code;
+        const serialNumber = this.optionalText(device.SerialNumberNormalized) || "";
+        const searchableText = this.normalizeDeviceSearchText(`${code} ${name} ${serialNumber}`);
+        if (normalizedKeyword && !searchableText.includes(normalizedKeyword)) return;
+        items.push({ id, projectId, code, name, serialNumber, isActive: true });
+      });
+    }
+
+    return {
+      items,
+      nextLink: nextOffset < deviceIds.length ? String(nextOffset) : undefined,
+    };
   }
 
   public async resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined> {
@@ -164,6 +202,16 @@ export class SharePointTicketCatalogGateway
       projectId: this.requiredId(matchedProject.Id, "Project"),
       serialNumber: this.requiredText(device.SerialNumberNormalized, "SerialNumberNormalized"),
     };
+  }
+
+  private normalizeDeviceSearchText(value: string): string {
+    return value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .trim();
   }
 
   public async getSeverities(): Promise<readonly ITicketSeverityOption[]> {

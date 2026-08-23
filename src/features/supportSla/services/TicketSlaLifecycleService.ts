@@ -369,12 +369,14 @@ export default class TicketSlaLifecycleService {
       const resolution = targets.find((target) => target.target === "resolution");
       return resolution?.state === "Breached" ? "Breached" : "Met";
     }
-    if (targets.some((target) => target.state === "Breached")) return "Breached";
-    if (targets.some((target) => target.state === "AtRisk")) return "AtRisk";
-    if (targets.length > 0 && targets.every((target) => target.state === "NotStarted")) {
-      return "NotStarted";
-    }
-    return asOf < snapshot.projection.startedAt ? "NotStarted" : "OnTrack";
+    // The ticket-level SLA status follows the final resolution deadline.
+    // Response/onsite/workaround are milestone clocks used by warning and
+    // escalation events; a breached milestone must not make the ticket's
+    // overall status look expired while ResolutionDueAt is still valid.
+    const resolution = targets.find((target) => target.target === "resolution");
+    if (resolution) return resolution.state;
+    if (asOf < snapshot.projection.startedAt) return "NotStarted";
+    return "OnTrack";
   }
 
   private remainingMinutes(

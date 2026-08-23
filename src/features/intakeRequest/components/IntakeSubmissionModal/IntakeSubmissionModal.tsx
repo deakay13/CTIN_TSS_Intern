@@ -11,6 +11,7 @@ import type { IDropdownOption } from "@core/models";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { IQuickIntakePayload } from "../../models/IIntakeRequest";
 import { useIntakeSubmissionForm } from "../../viewmodels/useIntakeSubmissionForm";
+import { ProjectDevicePicker } from "./ProjectDevicePicker";
 import styles from "./IntakeSubmissionModal.module.scss";
 
 export interface IIntakeSubmissionModalProps {
@@ -129,19 +130,12 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
             value={form.selectedProjectKey}
             onChange={(v) => form.setSelectedProjectKey(v || "")}
           />
-          <FeatureDropdownField2
-            label="Thiết bị"
-            searchable={true}
-            placeholder={form.selectedProjectKey ? "Chọn Thiết bị..." : "Chọn DA trước..."}
-            options={form.assetOptions}
+          <ProjectDevicePicker
+            projectKey={form.selectedProjectKey}
             value={form.selectedDeviceKey}
-            onChange={(v) => {
-              form.setSelectedDeviceKey(v || "");
-              if (v) {
-                const found = form.assetOptions.find((a) => a.value === v);
-                if (found && found.serial) form.setSerial(found.serial);
-              }
-            }}
+            disabled={!form.selectedProjectKey}
+            loadOptions={form.loadProjectDeviceOptions}
+            onChange={form.handleDeviceChange}
           />
           <FeatureDropdownField2
             label="Số Serial"

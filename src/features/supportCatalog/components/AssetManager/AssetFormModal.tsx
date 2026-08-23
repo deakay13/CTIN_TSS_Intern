@@ -40,10 +40,33 @@ export interface IAssetFormModalProps {
   creationContext?: IAssetCreationContext;
 }
 
+function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
+  if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
+  return error;
+}
+
 export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext
 }) => {
+  const [validationAttempted, setValidationAttempted] = React.useState(false);
+  const fieldErrors = {
+    code: validationAttempted && !draft.assetCode.trim() ? "Vui lòng nhập Mã thiết bị." : getFieldError(formError, ["Mã thiết bị"]),
+    name: validationAttempted && !draft.assetName.trim() ? "Vui lòng nhập Tên thiết bị." : getFieldError(formError, ["Tên thiết bị"]),
+    vendor: validationAttempted && !draft.vendorName ? "Vui lòng chọn Hãng sản xuất." : getFieldError(formError, ["Hãng sản xuất"]),
+    partNumber: validationAttempted && !draft.partNumber.trim() ? "Vui lòng nhập Part Number." : getFieldError(formError, ["Part Number"]),
+    serialNumber: validationAttempted && !draft.serialNumber.trim() ? "Vui lòng nhập Serial Number." : getFieldError(formError, ["Serial"]),
+  };
+  const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
+  const handleSubmit = (event: React.FormEvent) => {
+    setValidationAttempted(true);
+    onSubmit(event);
+  };
+
+  React.useEffect(() => {
+    if (!isOpen) setValidationAttempted(false);
+  }, [isOpen]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -68,13 +91,13 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         </div>
       }
     >
-      {(formError || vmError) && (
+      {(vmError || (formError && !hasInlineErrors)) && (
         <div style={{ marginBottom: "16px" }}>
           <InlineAlert type="error" message={formError || vmError || ""} />
         </div>
       )}
 
-      <form id="asset-catalog-modal-form" onSubmit={(event) => { event.preventDefault(); onSubmit(event); }}>
+      <form id="asset-catalog-modal-form" onSubmit={(event) => { event.preventDefault(); handleSubmit(event); }}>
         <div
           style={{
             display: "grid",
@@ -83,16 +106,16 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
             marginBottom: "16px",
           }}
         >
-          <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
-          <CustomTextField label="Tên Thiết bị" required value={draft.assetName} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
+          <CustomTextField label="Mã Thiết bị" required value={draft.assetCode} error={fieldErrors.code} placeholder="VD: ASSET-2026-001" onChange={(val) => setDraft((curr) => ({ ...curr, assetCode: val }))} />
+          <CustomTextField label="Tên Thiết bị" required value={draft.assetName} error={fieldErrors.name} placeholder="VD: Switch Cisco Catalyst 9300" onChange={(val) => setDraft((curr) => ({ ...curr, assetName: val }))} />
 
 
 
-          <DropdownField2 label="Hãng" className="required-dropdown" searchable placeholder="Chọn Hãng sản xuất..." value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />
-          <CustomTextField label="Part Number" required value={draft.partNumber} placeholder="VD: C9300-48U-A" onChange={(val) => setDraft((curr) => ({ ...curr, partNumber: val }))} />
-          <CustomTextField label="Serial Number" required value={draft.serialNumber} placeholder="VD: FOC2438L0AA" onChange={(val) => setDraft((curr) => ({ ...curr, serialNumber: val }))} />
-          <DateField label="Ngày bắt đầu bảo hành" value={draft.warrantyStartAt} minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))} />
-          <DateField label="Ngày hết hạn bảo hành" value={draft.warrantyEndAt} minDate={parseDateFilter(draft.warrantyStartAt) ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))} />
+          <DropdownField2 label="Hãng" className="required-dropdown" error={fieldErrors.vendor} searchable placeholder="Chọn Hãng sản xuất..." value={draft.vendorName} options={vendorFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, vendorName: val }))} />
+          <CustomTextField label="Part Number" required value={draft.partNumber} error={fieldErrors.partNumber} placeholder="VD: C9300-48U-A" onChange={(val) => setDraft((curr) => ({ ...curr, partNumber: val }))} />
+          <CustomTextField label="Serial Number" required value={draft.serialNumber} error={fieldErrors.serialNumber} placeholder="VD: FOC2438L0AA" onChange={(val) => setDraft((curr) => ({ ...curr, serialNumber: val }))} />
+          <DateField label="Ngày bắt đầu bảo hành" value={draft.warrantyStartAt} error={getFieldError(formError, ["Ngày bảo hành"])} minDate={editingId ? undefined : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyStartAt: val }))} />
+          <DateField label="Ngày hết hạn bảo hành" value={draft.warrantyEndAt} error={getFieldError(formError, ["Ngày bảo hành"])} minDate={parseDateFilter(draft.warrantyStartAt) ? new Date(parseDateFilter(draft.warrantyStartAt)!.getTime() + 86400000) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())} onChange={(val) => setDraft((curr) => ({ ...curr, warrantyEndAt: val }))} />
           <DropdownField2 label="Trạng thái" className="required-dropdown" placeholder="Chọn Trạng thái..." value={draft.status} options={statusFormOptions} onChange={(val) => setDraft((curr) => ({ ...curr, status: val as AssetStatus }))} />
           <CustomTextField label="Vị trí lắp đặt" value={draft.installationLocation} placeholder="VD: Tủ rack A1, Tầng 3" onChange={(val) => setDraft((curr) => ({ ...curr, installationLocation: val }))} />
         </div>

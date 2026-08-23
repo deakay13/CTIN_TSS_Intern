@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useIsMobile } from "@core/hooks";
 
 export interface ICatalogCursorPage<TRecord> {
   readonly items: readonly TRecord[];
@@ -36,12 +37,15 @@ export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TD
   fallbackErrorMessage: string,
   initialPageSize = 10,
 ): ICatalogCursorPagedEditorVM<TRecord, TDraft> => {
+  const isMobile = useIsMobile(768);
   const [records, setRecords] = React.useState<readonly TRecord[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState<string>();
   const [currentPage, setCurrentPage] = React.useState(1);
-  const [pageSize, setPageSizeState] = React.useState(normalizePageSize(initialPageSize));
+  const [pageSize, setPageSizeState] = React.useState(
+    normalizePageSize(initialPageSize === 10 && isMobile ? 5 : initialPageSize),
+  );
   const [currentPageLink, setCurrentPageLink] = React.useState<string>();
   const [nextLink, setNextLink] = React.useState<string>();
   const [previousPageLinks, setPreviousPageLinks] = React.useState<(string | undefined)[]>([]);

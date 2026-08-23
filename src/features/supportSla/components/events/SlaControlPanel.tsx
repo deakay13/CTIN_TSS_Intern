@@ -32,6 +32,26 @@ const slaTargetLabel: Record<string, string> = {
 
 const SLA_TIME_TARGETS = ["response", "onsite", "workaround", "resolution"] as const;
 
+const formatDueAt = (value: Date): string => value.toLocaleString("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const formatRemaining = (minutes: number): string => {
+  if (minutes <= 0) return "Hết hạn";
+  const days = Math.floor(minutes / (24 * 60));
+  const hours = Math.floor((minutes % (24 * 60)) / 60);
+  const remainingMinutes = minutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} ngày`);
+  if (hours > 0) parts.push(`${hours} giờ`);
+  if (remainingMinutes > 0 || parts.length === 0) parts.push(`${remainingMinutes} phút`);
+  return `Còn ${parts.join(" ")}`;
+};
+
 export interface ISlaControlPanelProps {
   vm: SlaAdministrationVM;
   /** Pause form state — lifted to parent so footer can host the submit button */
@@ -62,7 +82,6 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
   const [decision, setDecision] = React.useState<PauseDecision>();
   const [isDeciding, setIsDeciding] = React.useState(false);
   const [recalculationReason, setRecalculationReason] = React.useState("");
-  const [recalculationStep, setRecalculationStep] = React.useState(0);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const pause = vm.ticketSla.snapshot.activePause;
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
@@ -125,7 +144,6 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         toast.success("Tính lại SLA thành công; nhật ký đã được ghi.");
         setRecalculationReason("");
         onShowRecalculationChange(false);
-        setRecalculationStep(0);
       } else {
         toast.error(vm.error || "Không thể tính lại SLA.");
       }
@@ -196,7 +214,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
           return target
             ? {
               label: `${slaTargetLabel[targetKey]} (${target.targetMinutes} phút)`,
-              value: `${target.dueAt.toLocaleString()} · còn ${target.remainingMinutes} phút · ${slaStateLabel(target.state)}`,
+              value: `${formatDueAt(target.dueAt)} · ${formatRemaining(target.remainingMinutes)}`,
             }
             : {
               label: slaTargetLabel[targetKey],
@@ -205,7 +223,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         })} />
       </section>
 
-      <section className={styles.slaControlSection} aria-labelledby="sla-pause-request-heading">
+      {false && <section className={styles.slaControlSection} aria-labelledby="sla-pause-request-heading">
         <header className={styles.slaControlSectionHeader}>
           <h3 id="sla-pause-request-heading">Yêu cầu tạm dừng SLA</h3>
           <p>Nhập lý do và thời điểm dự kiến tiếp tục để gửi yêu cầu.</p>
@@ -262,9 +280,9 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
             </div>
           )}
         </div>
-      </section>
+      </section>}
 
-      {pause && (
+      {false && pause && (
         <section className={styles.slaControlSection} aria-labelledby="sla-pause-approval-heading">
           <header className={styles.slaControlSectionHeader}>
             <h3 id="sla-pause-approval-heading">Xử lý yêu cầu tạm dừng</h3>
@@ -311,7 +329,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
                   <button
                     className={styles.slaDecisionBtn}
                     data-variant="approve"
-                    disabled={!canApprovePause}
+                    disabled={!canApprovePause || isDeciding}
                     type="button"
                     onClick={() => setDecision("approve")}
                   >
@@ -320,7 +338,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
                   <button
                     className={styles.slaDecisionBtn}
                     data-variant="reject"
-                    disabled={!canRejectPause || !decisionNote.trim()}
+                    disabled={!canRejectPause || isDeciding || !decisionNote.trim()}
                     type="button"
                     onClick={() => setDecision("reject")}
                   >
@@ -338,6 +356,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
                 <button
                   className={styles.slaDecisionBtn}
                   data-variant="resume"
+                  disabled={isDeciding}
                   type="button"
                   onClick={() => setDecision("resume")}
                 >
@@ -349,70 +368,48 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         </section>
       )}
 
-      <SlaFlowShell
-        canContinue={recalculationStep < 2 ||
-          !!recalculationReason.trim()}
-        currentStep={recalculationStep}
+      {false && <SlaFlowShell
+        canContinue={!!recalculationReason.trim()}
+        currentStep={0}
         description="BR-09: bắt buộc kiểm tra quyền, lý do, xác nhận và ghi nhận giá trị trước/sau."
         flowId="SLA-RECALC"
         isDirty={!!recalculationReason}
         isSubmitting={isSubmitting}
         onCancel={() => onShowRecalculationChange(false)}
-        onStepChange={setRecalculationStep}
+        onStepChange={() => undefined}
         onSubmit={() => { void recalculate(); }}
         open={showRecalculation}
-        steps={[
-          { id: "current", label: "Hiện tại" },
-          { id: "candidate", label: "Chính sách mới" },
-          { id: "confirm", label: "Xác nhận" },
-        ]}
+        singlePage
+        steps={[]}
         submitLabel="Xác nhận và ghi nhật ký"
         title="Tính lại SLA cho phiếu yêu cầu"
       >
-        {recalculationStep === 0 && (
-          <SlaReviewGrid items={[
-            { label: "Phiếu yêu cầu", value: vm.ticketSlaReadModel.ticketCode },
-            {
-              label: "Chính sách hiện tại",
-              value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyRevisionLabel || vm.ticketSlaReadModel.policyVersion || "—"}`,
-            },
-            {
-              label: "Trạng thái",
-              value: slaStateLabel(vm.ticketSlaReadModel.state),
-            },
-            {
-              label: "Lịch chính sách",
-              value: `${vm.ticketSlaReadModel.calendarName || "-"} · ${vm.ticketSlaReadModel.timeZone || "-"}`,
-            },
-          ]} />
-        )}
-        {recalculationStep === 1 && (
-          <div className={styles.previewCard}>
-            <small>Xem trước kết quả lựa chọn chính sách</small>
-            <strong>
-              {vm.preview(
-                vm.ticketSla.snapshot.projectId,
-                vm.ticketSla.snapshot.severity,
-              ).policy?.code || "SLA chưa được cấu hình"}
-            </strong>
-            <span>
-              Hệ thống dùng danh mục mới nhất khi xác nhận.
-            </span>
-          </div>
-        )}
-        {recalculationStep === 2 && (
-          <CustomTextField
-            label="Lý do tính lại SLA"
-            multiline
-            required
-            rows={5}
-            value={recalculationReason}
-            onChange={setRecalculationReason}
-          />
-        )}
-      </SlaFlowShell>
+        <SlaReviewGrid items={[
+          { label: "Phiếu yêu cầu", value: vm.ticketSlaReadModel.ticketCode },
+          {
+            label: "Chính sách hiện tại",
+            value: `${vm.ticketSlaReadModel.policyCode || "—"} · ${vm.ticketSlaReadModel.policyRevisionLabel || vm.ticketSlaReadModel.policyVersion || "—"}`,
+          },
+          {
+            label: "Trạng thái",
+            value: slaStateLabel(vm.ticketSlaReadModel.state),
+          },
+          {
+            label: "Lịch chính sách",
+            value: `${vm.ticketSlaReadModel.calendarName || "-"} · ${vm.ticketSlaReadModel.timeZone || "-"}`,
+          },
+        ]} />
+        <CustomTextField
+          label="Lý do tính lại SLA"
+          multiline
+          required
+          rows={5}
+          value={recalculationReason}
+          onChange={setRecalculationReason}
+        />
+      </SlaFlowShell>}
 
-      <ConfirmDialog
+      {false && <ConfirmDialog
         cancelDisabled={isDeciding}
         confirmDisabled={isDeciding}
         confirmLabel={isDeciding ? "Đang xử lý..." : decisionCopy.label}
@@ -421,7 +418,7 @@ export const SlaControlPanel: React.FC<ISlaControlPanelProps> = ({
         title={decisionCopy.title}
         onCancel={() => setDecision(undefined)}
         onConfirm={() => { void runDecision(); }}
-      />
+      />}
     </section>
   );
 };

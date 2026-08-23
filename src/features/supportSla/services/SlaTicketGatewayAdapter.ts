@@ -63,12 +63,16 @@ export default class SlaTicketGatewayAdapter {
   public async validateConfiguration(ticket: ISlaGatewayTicket): Promise<ISlaGatewaySnapshot> {
     if (!ticket.severityId) throw new Error("SLA validation requires ticket severityId.");
     const input = this.input(ticket);
-    const prepared = await this.facade.validateConfiguration(input);
+    let prepared;
+    try {
+      prepared = await this.facade.validateConfiguration(input);
+    } catch (error) {
+      if (this.isMissingConfiguration(error)) return { state: "NotConfigured" };
+      throw error;
+    }
     const snapshot = new TicketSlaLifecycleService().start(prepared).snapshot;
-    if (snapshot.state === "NotConfigured" || !snapshot.policyCode) {
-      throw new Error(
-        `No Published SLA Definition maps Project #${ticket.projectId} and Severity #${ticket.severityId}.`,
-      );
+    if (snapshot.state !== "NotConfigured" && !snapshot.policyCode) {
+      throw new Error("SLA validation did not resolve a Published SLA Definition.");
     }
     return this.toGatewaySnapshot(snapshot);
   }
@@ -111,9 +115,13 @@ export default class SlaTicketGatewayAdapter {
 
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
+    const waitingReason = reason.trim();
+    // TKT waiting reasons Vendor/InternalBlocker do not pause the SLA timer.
+    // Customer and ApprovedHold are the two pause-capable reasons in the SLA BA.
+    if (waitingReason === "Vendor" || waitingReason === "InternalBlocker") return;
     const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.ticketOperate);
     const requested = this.control.requestPause(aggregate, {
-      ticketStatus: "WaitingCustomer",
+      ticketStatus: waitingReason === "ApprovedHold" ? "ApprovedHold" : "WaitingCustomer",
       reason,
       actor,
       occurredAt,
@@ -123,6 +131,10 @@ export default class SlaTicketGatewayAdapter {
 
   public async resume(ticketId: number, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
+    // TKT can move Waiting -> InProgress even when the waiting reason did
+    // not create an approved SLA pause (for example Vendor/InternalBlocker).
+    // In that case there is no SLA clock to resume.
+    if (!aggregate.snapshot.activePause || aggregate.snapshot.activePause.status !== "Approved") return;
     const resumed = this.control.resume(aggregate, {
       ticketStatus: "InProgress",
       actor: await this.resolveActor("SLA", aggregate, SLA_PERMISSION_ACTION_CODES.resume),
@@ -157,6 +169,18 @@ export default class SlaTicketGatewayAdapter {
     const parsed = /^P(\d+)$/i.exec(normalized)?.[1] || normalized;
     const priority = Number(parsed);
     return Number.isFinite(priority) ? priority : undefined;
+  }
+
+  private isMissingConfiguration(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    // These messages mean that the configuration is absent or unusable for
+    // this Project + Severity. They are deliberately kept separate from
+    // transport, permission, duplicate-priority and malformed-payload errors:
+    // only the former may create a Ticket with a NotConfigured snapshot.
+    return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
+      /No effective SLA mapping exists/i.test(message) ||
+      /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
+      /No valid SLA mapping is configured/i.test(message);
   }
 
   private calendar(aggregate: ITicketSlaAggregate) {

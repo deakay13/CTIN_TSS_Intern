@@ -2,6 +2,9 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { ITicketResolutionContent, ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
@@ -78,6 +81,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onMilestone,
   closureFormGateway,
 }) => {
+  const isMobile = useIsMobile(768);
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
   const [statusError, setStatusError] = React.useState<string | undefined>();
   const [isRunningStatus, setIsRunningStatus] = React.useState(false);
@@ -86,6 +90,19 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   // must not gain a mutation action merely because it supplied a handler.
   const can = (name: string): boolean => Boolean(capabilities?.[name]);
   const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: `tickets:detail:${ticket.id}:worklog`,
+      label: "Ghi nhật ký xử lý",
+      iconName: "AddNotes",
+      intent: "primary",
+      visible: Boolean(onWorklog && can("canWorklog")),
+      disabled: Boolean(isExecuting),
+      onInvoke: () => setActiveAction("worklog"),
+      ariaLabel: "Mở form ghi nhật ký xử lý",
+    },
+  ], [capabilities, isExecuting, onWorklog, ticket.id]);
+  useRegisterMobileActions(`tickets:detail:${ticket.id}`, mobileActions);
 
   const runStatusAction = async (action: TicketStatusAction): Promise<void> => {
     if (action === "wait") {
@@ -173,7 +190,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         {onEscalate && can("canEscalate") && (
           <ActionButton disabled={isExecuting} iconName="ChevronUp" label="Chuyển cấp" onClick={() => setActiveAction("escalate")} variant="full" />
         )}
-        {onWorklog && can("canWorklog") && (
+        {onWorklog && can("canWorklog") && !isMobile && (
           <ActionButton disabled={isExecuting} iconName="AddNotes" label="Ghi nhật ký xử lý" onClick={() => setActiveAction("worklog")} variant="full" />
         )}
         {onUpdateResolutionContent && can("canUpdateResolutionContent") && (

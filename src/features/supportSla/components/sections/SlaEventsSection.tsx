@@ -1,5 +1,7 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
 import { CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
@@ -15,6 +17,7 @@ import type {
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
+import { SlaQuickActionPanel, type SlaQuickAction } from "../events/SlaQuickActionPanel";
 import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
 import { SlaOverflowActions } from "../SlaOverflowActions";
@@ -99,6 +102,8 @@ export const SlaEventsSection: React.FC<{
   const [expectedResumeAt, setExpectedResumeAt] = React.useState("");
   // Recalculate flow open/close state — lifted here for the same reason
   const [showRecalculation, setShowRecalculation] = React.useState(false);
+  const [quickAction, setQuickAction] = React.useState<SlaQuickAction>();
+  const [recalculationReason, setRecalculationReason] = React.useState("");
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
 
   const ticketItems = vm.ticketSlaItems.filter(({ aggregate, readModel }) => {
@@ -119,7 +124,10 @@ export const SlaEventsSection: React.FC<{
         .indexOf(keyword.toLowerCase()) >= 0) &&
     (state === "All" || event.state === state) &&
     (!from || event.occurredAt >= new Date(`${from}T00:00:00`)) &&
-    (!to || event.occurredAt <= new Date(`${to}T23:59:59`)));
+    (!to || event.occurredAt <= new Date(`${to}T23:59:59`)))
+    .sort((left, right) =>
+      right.occurredAt.getTime() - left.occurredAt.getTime() ||
+      (right.id || 0) - (left.id || 0));
   const ticketPagination = usePagination(ticketItems, 10, [
     keyword,
     state,
@@ -135,7 +143,7 @@ export const SlaEventsSection: React.FC<{
     else toast.error(vm.error || "Không thể cập nhật SLA của phiếu yêu cầu.");
   };
 
-  const requestPause = async (): Promise<void> => {
+  const requestPause = async (): Promise<boolean> => {
     const detail = `${pauseReason}${expectedResumeAt
       ? ` \u00b7 D\u1ef1 ki\u1ebfn ti\u1ebfp t\u1ee5c: ${expectedResumeAt}`
       : ""}`;
@@ -143,10 +151,50 @@ export const SlaEventsSection: React.FC<{
       toast.success("\u0110\u00e3 g\u1eedi y\u00eau c\u1ea7u t\u1ea1m d\u1eebng SLA.");
       setPauseReason("");
       setExpectedResumeAt("");
+      return true;
     } else {
       toast.error(vm.error || "Kh\u00f4ng th\u1ec3 g\u1eedi y\u00eau c\u1ea7u t\u1ea1m d\u1eebng.");
     }
+    return false;
   };
+
+  const recalculate = async (): Promise<boolean> => {
+    if (isResolved || vm.ticketSla.snapshot.activePause) {
+      toast.error("Không thể tính lại SLA khi yêu cầu tạm dừng đang chờ hoặc SLA đang tạm dừng.");
+      return false;
+    }
+    const saved = await vm.recalculateSla(recalculationReason);
+    if (saved) {
+      toast.success("Tính lại SLA thành công; nhật ký đã được ghi.");
+      setRecalculationReason("");
+      return true;
+    }
+    toast.error(vm.error || "Không thể tính lại SLA.");
+    return false;
+  };
+
+  const openQuickAction = (aggregate: typeof ticketItems[number]["aggregate"], action: SlaQuickAction): void => {
+    vm.selectTicketSla(aggregate);
+    setQuickAction(action);
+  };
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "sla-events:controls",
+    label: "Điều khiển SLA",
+    iconName: "Settings",
+    intent: "primary",
+    visible: vm.ticketSla.snapshot.ticketId > 0 && (vm.canOperateSla || vm.canRecalculateSla),
+    onInvoke: () => setActivePage("controls"),
+    ariaLabel: "Mở điều khiển SLA cho phiếu đang chọn",
+  }], [vm.canOperateSla, vm.canRecalculateSla, vm.ticketSla.snapshot.ticketId]);
+  useRegisterMobileActions("sla-events", mobileActions);
+
+  const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([
+    { key: "pause", text: "Gửi yêu cầu tạm dừng", iconName: "Pause", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt, onClick: () => openQuickAction(aggregate, "pause") },
+    { key: "firstResponse", text: aggregate.snapshot.actuals.firstResponseAt ? "Đã gửi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên", iconName: "CheckMark", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt || !!aggregate.snapshot.actuals.firstResponseAt, onClick: () => openQuickAction(aggregate, "firstResponse") },
+    { key: "recalculate", text: "Tính lại SLA", iconName: "Refresh", disabled: !vm.canRecalculateSla || !!aggregate.snapshot.actuals.resolvedAt || !!aggregate.snapshot.activePause, onClick: () => openQuickAction(aggregate, "recalculate") },
+    { key: "monitor", text: "Chạy giám sát SLA", iconName: "Play", disabled: !vm.canOperateSla || !!aggregate.snapshot.actuals.resolvedAt, onClick: () => { vm.selectTicketSla(aggregate); void runTicketCommand(vm.monitorTicket, "Giám sát SLA đã cập nhật trạng thái."); } },
+  ]);
 
   return (
     <>
@@ -251,9 +299,10 @@ export const SlaEventsSection: React.FC<{
                         <SlaOverflowActions
                           ariaLabel={`Thao tác với ${readModel.ticketCode}`}
                           actions={[
+                            ...quickActions(aggregate),
                             {
                               key: "controls",
-                              text: "Điều khiển SLA",
+                              text: "Hoàn tất phiếu yêu cầu",
                               iconName: "Settings",
                               onClick: () => {
                                 vm.selectTicketSla(aggregate);
@@ -296,7 +345,8 @@ export const SlaEventsSection: React.FC<{
                   <SlaOverflowActions
                     ariaLabel={`Thao tác với ${readModel.ticketCode}`}
                     actions={[
-                      { key: "controls", text: "Điều khiển SLA", iconName: "Settings", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
+                      ...quickActions(aggregate),
+                      { key: "controls", text: "Hoàn tất phiếu yêu cầu", iconName: "Completed", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
                       { key: "history", text: "Lịch sử sự kiện", iconName: "History", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); } },
                     ]}
                   />
@@ -326,19 +376,7 @@ export const SlaEventsSection: React.FC<{
           <SidePanel
               footer={(
                 <div className={styles.slaEventPanelFooter}>
-                  <ActionButton iconName="Cancel" label="Đóng" onClick={() => setActivePage(undefined)} variant="ghost" />
                   <div className={styles.slaEventPanelFooterActions}>
-                    <ActionButton disabled={!vm.canOperateSla || isResolved} iconName="Play" label="Chạy giám sát SLA" onClick={() => runTicketCommand(vm.monitorTicket, "Giám sát SLA đã cập nhật trạng thái.")} variant="ghost" />
-                    {vm.canRecalculateSla && (
-                      <ActionButton
-                        disabled={isResolved || !!vm.ticketSla.snapshot.activePause}
-                        iconName="Refresh"
-                        label="Tính lại SLA"
-                        onClick={() => setShowRecalculation(true)}
-                        variant="ghost"
-                      />
-                    )}
-                    <ActionButton disabled={!vm.canOperateSla || isResolved || !!vm.ticketSla.snapshot.actuals.firstResponseAt} iconName="CheckMark" label={vm.ticketSla.snapshot.actuals.firstResponseAt ? "Đã ghi phản hồi đầu tiên" : "Ghi phản hồi đầu tiên"} onClick={() => runTicketCommand(vm.recordFirstResponse, "Đã ghi phản hồi đầu tiên.")} variant="ghost" />
                     <ActionButton disabled={!vm.canOperateSla || !!vm.ticketSla.snapshot.actuals.resolvedAt} iconName="Completed" label={vm.ticketSla.snapshot.actuals.resolvedAt ? "Phiếu yêu cầu đã hoàn tất" : "Hoàn tất phiếu yêu cầu"} onClick={() => runTicketCommand(vm.resolveTicket, "Đã ghi mốc hoàn tất phiếu yêu cầu.")} variant="full" />
                   </div>
                 </div>
@@ -346,7 +384,7 @@ export const SlaEventsSection: React.FC<{
               headerIcon="Settings"
               isOpen={activePage === "controls"}
               onClose={() => setActivePage(undefined)}
-              title="Điều khiển SLA"
+              title="Hoàn tất phiếu yêu cầu"
               width="extra-wide"
             >
                                 <SlaControlPanel
@@ -361,6 +399,26 @@ export const SlaEventsSection: React.FC<{
                                   onShowRecalculationChange={setShowRecalculation}
                                 />
           </SidePanel>
+
+          <SlaQuickActionPanel
+            action={quickAction}
+            vm={vm}
+            onClose={() => setQuickAction(undefined)}
+            pauseReason={pauseReason}
+            onPauseReasonChange={setPauseReason}
+            waitingStatus={waitingStatus}
+            onWaitingStatusChange={setWaitingStatus}
+            expectedResumeAt={expectedResumeAt}
+            onExpectedResumeAtChange={setExpectedResumeAt}
+            onRequestPause={requestPause}
+            onApprovePause={(note) => vm.approvePause(note)}
+            onRejectPause={(note) => vm.rejectPause(note)}
+            onResumeSla={vm.resumeSla}
+            recalculationReason={recalculationReason}
+            onRecalculationReasonChange={setRecalculationReason}
+            onRecalculate={recalculate}
+            onCommand={runTicketCommand}
+          />
 
           <SidePanel
               footer={(

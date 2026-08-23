@@ -52,4 +52,46 @@ describe("SlaTicketResolutionFacade", () => {
       actor: "tester@ctin.vn",
     })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
   });
+
+  it("uses the MDM project default only when its SeverityId matches", async () => {
+    const defaultPolicy = policy({ id: 17, code: "SLA-DEFAULT", severity: "Medium", severityId: 3 });
+    const facade = new SlaTicketResolutionFacade({} as never, {
+      getPolicies: async () => [defaultPolicy],
+      getMappings: async () => [],
+      getProjectDefaultSlaDefinitionId: async () => 17,
+      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
+    });
+
+    const prepared = await facade.validateConfiguration({
+      ticketId: 1,
+      ticketCode: "TKT-DEFAULT",
+      projectId: 44,
+      severityId: 3,
+      openedAt: new Date("2026-08-07T08:00:00Z"),
+      actor: "tester@ctin.vn",
+    });
+
+    expect(prepared.severity).toBe("Medium");
+    expect(prepared.mappings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 0, projectId: 44, severityId: 3, slaDefinitionId: 17 }),
+    ]));
+  });
+
+  it("does not use a project default for a different SeverityId", async () => {
+    const facade = new SlaTicketResolutionFacade({} as never, {
+      getPolicies: async () => [policy({ id: 17, severity: "Medium", severityId: 2 })],
+      getMappings: async () => [],
+      getProjectDefaultSlaDefinitionId: async () => 17,
+      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
+    });
+
+    await expect(facade.validateConfiguration({
+      ticketId: 1,
+      ticketCode: "TKT-DEFAULT-MISMATCH",
+      projectId: 44,
+      severityId: 3,
+      openedAt: new Date("2026-08-07T08:00:00Z"),
+      actor: "tester@ctin.vn",
+    })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
+  });
 });

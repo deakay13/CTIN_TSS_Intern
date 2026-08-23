@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { MessageBar, MessageBarType, Stack } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
@@ -7,6 +8,8 @@ import { PageLayout } from "@core/ui";
 import { AccessDenied } from "@core/ui/AccessDenied";
 import { PageState } from "@core/ui/page/PageState";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { useAdmAccess } from "../../supportAccess/ui/AdmAccessContext";
 
 import { RoutingService } from "../services/RoutingService";
@@ -28,7 +31,6 @@ import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
 import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
-import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
 
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
@@ -81,7 +83,8 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     access,
     reload: reloadAccess,
   } = useAdmAccess();
-  const [selectedTab, setSelectedTab] = React.useState<string>("employees");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedTab = searchParams.get("tab") || "employees";
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
@@ -187,9 +190,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   React.useEffect(() => {
     if (admTabItems.length > 0 && !admTabItems.some((item) => item.key === selectedTab)) {
-      setSelectedTab(admTabItems[0].key);
+      const currentTab = searchParams.get("tab");
+      if (currentTab !== admTabItems[0].key) {
+        // The sidebar owns tab navigation; invalid or unavailable tabs fall back to the first allowed tab.
+        setSearchParams({ tab: admTabItems[0].key }, { replace: true });
+      }
     }
-  }, [admTabItems, selectedTab]);
+  }, [admTabItems, searchParams, setSearchParams]);
 
 
   const handleOpenDataScopePreview = React.useCallback((assignment?: PermissionAssignment): void => {
@@ -327,6 +334,73 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     }
   }, [access, assignmentVM, employeeVM, selectedTab]);
 
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => {
+    if (selectedTab === "teams") {
+      return [{
+        id: "adm:teams:create",
+        label: "Thêm đội HTKT mới",
+        iconName: "Add",
+        intent: "primary",
+        visible: access.canManageTeams,
+        onInvoke: () => teamVM.createNewTeam(),
+        ariaLabel: "Thêm đội hỗ trợ kỹ thuật mới",
+      }];
+    }
+    if (selectedTab === "employees") {
+      return [{
+        id: "adm:employees:sync",
+        label: "Đồng bộ HRM",
+        iconName: "Sync",
+        intent: "primary",
+        visible: access.canSynchronizeEmployees,
+        onInvoke: () => employeeVM.synchronizeTssEmployees(),
+        ariaLabel: "Đồng bộ nhân sự từ HRM",
+      }];
+    }
+    if (selectedTab === "routing") {
+      return [{
+        id: "adm:routing:open",
+        label: "Mở bảng mô phỏng",
+        iconName: "BranchMerge",
+        intent: "primary",
+        visible: access.canEvaluateRouting,
+        onInvoke: () => setIsRoutingPanelOpen(true),
+        ariaLabel: "Mở bảng mô phỏng định tuyến",
+      }];
+    }
+    if (selectedTab === "rbac") {
+      return [
+        {
+          id: "adm:rbac:create",
+          label: "Gán quyền mới",
+          iconName: "Add",
+          intent: "primary",
+          visible: access.canManageRoles,
+          onInvoke: () => assignmentVM.openCreateDialog(),
+          ariaLabel: "Gán quyền mới",
+        },
+        {
+          id: "adm:rbac:catalog",
+          label: "Quản lý tập quyền",
+          iconName: "Shield",
+          visible: access.canManageRoles,
+          onInvoke: () => setIsCatalogModalOpen(true),
+          ariaLabel: "Mở danh mục tập quyền",
+        },
+        {
+          id: "adm:rbac:preview",
+          label: "Xem trước phân quyền",
+          iconName: "Permissions",
+          visible: access.canPreviewPermissions,
+          onInvoke: () => setIsPermissionPanelOpen(true),
+          ariaLabel: "Xem trước phân quyền",
+        },
+      ];
+    }
+    return [];
+  }, [access, assignmentVM, employeeVM, selectedTab, teamVM]);
+  useRegisterMobileActions(`adm:${selectedTab}`, mobileActions);
+
   if (isAccessLoading) {
     return (
       <PageState 
@@ -403,12 +477,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           overflow: "hidden",
         }}
       >
-        <ResponsivePivotHeader
-          selectedKey={selectedTab}
-          onSelectTab={setSelectedTab}
-          items={admTabItems}
-        />
-
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel 
@@ -427,7 +495,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 subtitle="Thử nghiệm thuật toán định tuyến tự động dựa trên trọng số ngữ cảnh Ticket."
                 badgeText="Auto-Routing"
                 iconName="BranchMerge"
-                actionText="Mở Bảng Mô Phỏng"
+                actionText={isMobile ? undefined : "Mở Bảng Mô Phỏng"}
                 actionIconName="BranchMerge"
                 onActionClick={() => setIsRoutingPanelOpen(true)}
               />
@@ -472,10 +540,10 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 subtitle="Quản lý danh sách gán phân quyền cho User, M365 Group, Support Team và kiểm tra ma trận hiệu lực."
                 badgeText="Hệ thống RBAC"
                 iconName="Permissions"
-                actionText="Quản lý Tập quyền"
+                actionText={isMobile ? undefined : "Quản lý Tập quyền"}
                 actionIconName="Shield"
                 onActionClick={() => setIsCatalogModalOpen(true)}
-                secondaryActionText="Xem trước Phân quyền"
+                secondaryActionText={isMobile ? undefined : "Xem trước Phân quyền"}
                 secondaryActionIconName="Permissions"
                 onSecondaryActionClick={() => setIsPermissionPanelOpen(true)}
               />
@@ -549,7 +617,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                   subtitle="Tra cứu quyền và phạm vi dữ liệu hiệu lực của người dùng theo các assignment đang hoạt động."
                   badgeText="Xem trước"
                   iconName="Permissions"
-                  actionText="Xem trước quyền"
+                  actionText={isMobile ? undefined : "Xem trước quyền"}
                   actionIconName="Permissions"
                   onActionClick={() => setIsPermissionPanelOpen(true)}
                 />
@@ -565,7 +633,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
                 subtitle="Đánh giá phạm vi dữ liệu bằng các gán quyền ADM đã tải và dữ liệu mô phỏng."
                 badgeText="Data Engine"
                 iconName="Filter"
-                actionText={access.canManageRoles ? "Mở Bảng Phễu Lọc Dữ Liệu" : "Xem trước quyền"}
+                actionText={isMobile ? undefined : (access.canManageRoles ? "Mở Bảng Phễu Lọc Dữ Liệu" : "Xem trước quyền")}
                 actionIconName={access.canManageRoles ? "Filter" : "Permissions"}
                 onActionClick={() => access.canManageRoles ? handleOpenDataScopePreview() : setIsPermissionPanelOpen(true)}
               />

@@ -1,5 +1,7 @@
 import * as React from "react";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
@@ -28,11 +30,26 @@ export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
   const isCompactViewport = useIsMobile(1024);
+  const isMobile = useIsMobile(768);
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedSeverity, setSelectedSeverity] = React.useState("all");
+  const openCreate = React.useCallback((): void => {
+    setSeed(undefined);
+    setFormOpen(true);
+  }, []);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "sla-mappings:create",
+    label: "Tạo liên kết",
+    iconName: "Add",
+    intent: "primary",
+    visible: vm.canManageMapping,
+    onInvoke: openCreate,
+    ariaLabel: "Tạo liên kết dự án và SLA",
+  }], [openCreate, vm.canManageMapping]);
+  useRegisterMobileActions("sla-mappings", mobileActions);
   const today = new Date().toISOString().slice(0, 10);
   const effectiveMappings = vm.mappings.filter((mapping) =>
     mapping.effectiveFrom <= today &&
@@ -156,14 +173,11 @@ export const SlaMappingsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {vm.canManageMapping && (
+          {!isMobile && vm.canManageMapping && (
             <ActionButton
               iconName="Add"
               label="Tạo liên kết"
-              onClick={() => {
-                setSeed(undefined);
-                setFormOpen(true);
-              }}
+              onClick={openCreate}
               variant="full"
             />
           )}

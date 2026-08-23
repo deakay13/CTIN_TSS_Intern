@@ -105,7 +105,7 @@ export class TicketSlaTransitionCoordinator {
     if (journal.persistenceState === "Completed") return { ok: true, value: input.ticket };
 
     try {
-      await this.runSlaStep(input.ticket.id, input.command, input.slaStep, key);
+      await this.runSlaStep(input.ticket, input.command, input.slaStep, key);
       const shouldUpdateTicket = Object.keys(input.changes).length > 0;
       const updated = shouldUpdateTicket
         ? await this.options.store.update(input.ticket.id, input.changes, input.ticket.version)
@@ -177,11 +177,17 @@ export class TicketSlaTransitionCoordinator {
     return { ok: true, value: (await this.options.store.getById(ticket.id)) || ticket };
   }
 
-  private runSlaStep(ticketId: number, command: ITicketCommandMeta, step: SlaStep | undefined, key: string): Promise<void> {
+  private runSlaStep(ticket: ITicketReadModel, command: ITicketCommandMeta, step: SlaStep | undefined, key: string): Promise<void> {
     if (!step) return Promise.resolve();
-    if (step.kind === "pause") return this.options.sla.pause(ticketId, step.reason, command.occurredAt, key, command.correlationId);
-    if (step.kind === "resume") return this.options.sla.resume(ticketId, command.occurredAt, key, command.correlationId);
-    return this.options.sla.signalMilestone(ticketId, step.milestone, command.occurredAt, key, command.correlationId);
+    // A Ticket explicitly created with SLA NotConfigured has no TSS_TicketSLA
+    // row. Its workflow transitions remain valid, but there is no SLA event
+    // to emit until an administrator configures a future SLA rule.
+    if (ticket.slaSnapshot?.state === "NotConfigured" || ticket.slaSnapshot?.state === "Not Configured") {
+      return Promise.resolve();
+    }
+    if (step.kind === "pause") return this.options.sla.pause(ticket.id, step.reason, command.occurredAt, key, command.correlationId);
+    if (step.kind === "resume") return this.options.sla.resume(ticket.id, command.occurredAt, key, command.correlationId);
+    return this.options.sla.signalMilestone(ticket.id, step.milestone, command.occurredAt, key, command.correlationId);
   }
 }
 

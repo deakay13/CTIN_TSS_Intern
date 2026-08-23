@@ -7,6 +7,9 @@ import {
 import { saveAs } from "file-saver";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import ReportBuildStatus from "../components/ReportBuildStatus";
 import ReportEmptyState from "../components/ReportEmptyState";
@@ -20,7 +23,9 @@ import ReportPhase2Panel, {
   type IReportPhase2PanelHandle,
 } from "../components/phase2/ReportPhase2Panel";
 import ReportPhase2Skeleton from "../components/phase2/ReportPhase2Skeleton";
-import ReportPhase3Actions from "../components/phase3/ReportPhase3Actions";
+import ReportPhase3Actions, {
+  type IReportPhase3ActionsHandle,
+} from "../components/phase3/ReportPhase3Actions";
 import type { IReportExportArtifact } from "../domain/models/ReportExport";
 import type { ReportMetricKey } from "../domain/models/ReportDetailModels";
 import type { IReportDateRange, IReportQuery } from "../domain/models/ReportQuery";
@@ -53,6 +58,10 @@ export interface IReportDashboardViewProps {
   readonly phase2?: React.ReactNode;
   readonly phase3?: React.ReactNode;
   readonly canViewKpi?: boolean;
+  readonly canOpenSavedViews?: boolean;
+  readonly canExport?: boolean;
+  onOpenSavedViews?(): void;
+  onOpenExport?(): void;
   onMetricSelect?(metric: ReportMetricKey): void;
 }
 
@@ -144,9 +153,14 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
   phase2,
   phase3,
   canViewKpi = true,
+  canOpenSavedViews = false,
+  canExport = false,
+  onOpenSavedViews,
+  onOpenExport,
   onMetricSelect,
 }) => {
   const isBuilding = vm.state === "calculating";
+  const isMobile = useIsMobile(768);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = React.useState(false);
 
   const filter = vm.draftQuery.filter;
@@ -161,6 +175,44 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
     filter.statusKeys.length +
     filter.slaStatusKeys.length;
 
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "dashboard:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      intent: "primary",
+      disabled: !vm.canRebuild || isBuilding,
+      loading: isBuilding,
+      onInvoke: vm.rebuild,
+      ariaLabel: "Làm mới báo cáo",
+    },
+    {
+      id: "dashboard:filter",
+      label: "Bộ lọc",
+      iconName: "Filter",
+      onInvoke: () => setIsFilterPanelOpen(true),
+      ariaLabel: "Mở bộ lọc báo cáo",
+      badgeText: activeFilterCount > 0 ? activeFilterCount : undefined,
+    },
+    {
+      id: "dashboard:saved-views",
+      label: "Bộ lọc đã lưu",
+      iconName: "FavoriteStar",
+      visible: canOpenSavedViews,
+      onInvoke: () => onOpenSavedViews?.(),
+      ariaLabel: "Mở bộ lọc đã lưu",
+    },
+    {
+      id: "dashboard:export",
+      label: "Xuất báo cáo",
+      iconName: "Download",
+      visible: canExport,
+      onInvoke: () => onOpenExport?.(),
+      ariaLabel: "Mở chức năng xuất báo cáo",
+    },
+  ], [activeFilterCount, canExport, canOpenSavedViews, isBuilding, onOpenExport, onOpenSavedViews, vm.canRebuild, vm.rebuild]);
+  useRegisterMobileActions("dashboard", mobileActions);
+
   return (
     <>
       <section className={styles.page} aria-labelledby="report-dashboard-title">
@@ -172,7 +224,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               Tổng hợp và phân tích toàn bộ số liệu thống kê chi tiết theo kỳ báo cáo và các điều kiện bộ lọc đã áp dụng.
             </p>
           </div>
-          <div className={styles.headerActions}>
+          {!isMobile && <div className={styles.headerActions}>
             <DefaultButton
               aria-controls="report-filter-panel"
               aria-expanded={isFilterPanelOpen}
@@ -204,7 +256,7 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
               onRebuild={() => { void vm.rebuild(); }}
               onCancel={vm.cancel}
             />
-          </div>
+          </div>}
         </div>
 
         <div className={styles.toolbarRow} data-layout="responsive-toolbar">
@@ -221,6 +273,12 @@ export const ReportDashboardView: React.FC<IReportDashboardViewProps> = ({
           <ReportBuildStatus state={vm.state} />
         </div>
       </header>
+
+      {isMobile && phase3 && (
+        <div aria-hidden="true" className={styles.mobilePhase3Host}>
+          {phase3}
+        </div>
+      )}
 
       {isBuilding && !vm.metrics && canViewKpi && (
         <ReportKpiGridSkeleton />
@@ -296,6 +354,7 @@ interface IPhase3Selection {
 
 export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) => {
   const capabilities = props.capabilities || createUnavailableReportRuntimeAccess(props.access.principalEmail);
+  const isMobile = useIsMobile(768);
   const canViewKpi = capabilities.can("report.kpi.view");
   const canLoadData = canViewKpi ||
     capabilities.can("report.sla_risk.view") ||
@@ -309,6 +368,7 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
   });
   const navigate = useNavigate();
   const phase2Ref = React.useRef<IReportPhase2PanelHandle>(null);
+  const phase3ActionsRef = React.useRef<IReportPhase3ActionsHandle>(null);
   const phase3FocusRef = React.useRef<HTMLDivElement>(null);
   const [phase3Selection, setPhase3Selection] = React.useState<IPhase3Selection>({
     displayedQueryIdentity: vm.displayedQuery,
@@ -400,14 +460,20 @@ export const ReportDashboardPage: React.FC<IReportDashboardPageProps> = (props) 
         reportType={effectivePhase3Selection.reportType}
         savedViewsQuery={vm.appliedQuery}
         services={props.services.phase3}
+        showTriggerButtons={!isMobile}
+        ref={phase3ActionsRef}
       />
     </div>
   );
   return <ReportDashboardView
     vm={vm}
     canViewKpi={canViewKpi}
+    canOpenSavedViews={true}
+    canExport={capabilities.can("report.export") && canViewKpi}
     phase2={phase2}
     phase3={phase3}
+    onOpenSavedViews={() => phase3ActionsRef.current?.openSavedViews()}
+    onOpenExport={() => phase3ActionsRef.current?.openExport()}
     onMetricSelect={canViewKpi && capabilities.can("report.drill_down")
       ? openMetric
       : undefined}

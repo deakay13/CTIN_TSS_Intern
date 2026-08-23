@@ -512,12 +512,6 @@
   }
 }
 
-@media (max-width: 520px) {
-  .slaMobileCardFields {
-    grid-template-columns: 1fr;
-  }
-}
-
 .catalogTableArea > div:first-child {
   display: flex;
   flex: 1 1 auto;
@@ -834,16 +828,32 @@
 .slaEventPanelFooter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   width: 100%;
 }
 
 .slaEventPanelFooterActions {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  width: 100%;
+}
+
+.slaEventPanelFooterActions > button {
+  width: auto;
+  min-width: 160px;
+  justify-content: center;
+}
+
+.slaQuickActionFooter {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.slaQuickActionFooter > button {
+  min-width: 220px;
 }
 
 .actions button {
@@ -1340,8 +1350,8 @@
   }
 
   .slaEventPanelFooterActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    justify-content: flex-end;
   }
 
   .compactActions {
@@ -1424,7 +1434,12 @@
     width: auto;
   }
 
-  .eventFilters select,
+  .eventFilters select {
+    flex: 0 0 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
   .eventDateFilters input,
   .eventSearch input {
     min-height: 44px;
@@ -1495,8 +1510,17 @@
   }
 
   .slaEventPanelFooterActions {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .slaEventPanelFooterActions > button {
+    width: auto;
+    min-width: 160px;
+  }
+
+  .slaQuickActionFooter > button {
+    width: 100%;
   }
 
   .actions button,

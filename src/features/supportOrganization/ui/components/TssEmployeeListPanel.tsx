@@ -404,7 +404,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
             Danh sách nhân sự đã được phân bổ vào TSS.
           </span>
         </div>
-        <PrimaryButton
+        {!isMobile && <PrimaryButton
           text={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
           ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm TK"
           disabled={viewModel.isSynchronizing}
@@ -421,7 +421,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
               borderColor: '#0078d4',
             },
           }}
-        />
+        />}
       </div>
 
       {viewModel.synchronizationError && (
@@ -433,12 +433,12 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           }}
         >
           {viewModel.synchronizationError}
-          <DefaultButton
+          {!isMobile && <DefaultButton
             text="Thử lại"
             ariaLabel="Thử lại đồng bộ nhân sự"
             onClick={handleRetrySynchronization}
             styles={{ root: { marginLeft: '12px' } }}
-          />
+          />}
         </MessageBar>
       )}
 
@@ -494,7 +494,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
 
             {viewModel.synchronizationResult.failures.length > 0 && (
               <div style={{ marginTop: '8px' }}>
-                <PrimaryButton
+                {!isMobile && <PrimaryButton
                   text="Thử lại"
                   ariaLabel="Thử lại đồng bộ nhân sự"
                   iconProps={{ iconName: 'Refresh' }}
@@ -506,7 +506,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
                       borderRadius: '6px',
                     },
                   }}
-                />
+                />}
               </div>
             )}
           </div>

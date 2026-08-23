@@ -19,6 +19,7 @@ export interface ITicketSystemResolutionValues {
   hasEnoughData: boolean;
   isResolvingSla?: boolean;
   slaResolutionError?: string;
+  slaNotConfigured?: boolean;
   isResolvingRouting?: boolean;
   routingError?: string;
 }
@@ -95,6 +96,15 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           </strong>
         </div>
       </div>
+
+      {resolution.slaNotConfigured && (
+        <div style={{ marginTop: 12 }}>
+          <InlineAlert
+            type="warning"
+            message="Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Phiếu vẫn có thể được tạo và SLA sẽ được ghi nhận ở trạng thái Chưa cấu hình."
+          />
+        </div>
+      )}
 
       <div style={{ marginTop: 12 }}>
         <InlineAlert type="info" message="Gợi ý sơ bộ — Phiếu chưa được phân công." />

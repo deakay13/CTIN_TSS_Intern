@@ -125,6 +125,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.assetRepo.getPage(request);
   }
 
+  public async getAssetTotalCount(): Promise<number> {
+    return this.assetRepo.getTotalCount();
+  }
+
   public async saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset> {
     if (id !== undefined && id > 0) {
       return this.assetRepo.update(id, draft);

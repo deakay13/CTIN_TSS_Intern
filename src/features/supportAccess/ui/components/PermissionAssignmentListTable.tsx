@@ -329,7 +329,7 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
           Hãy phân bổ tập quyền cho User, M365 Group hoặc Support Team để kích hoạt ma trận phân quyền hệ thống.
         </Text>
 
-        {onOpenCreateDialog && (
+        {!isMobile && onOpenCreateDialog && (
           <PrimaryButton
             iconProps={{ iconName: "Add" }}
             text="Gán quyền Mới"

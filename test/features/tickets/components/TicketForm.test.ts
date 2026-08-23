@@ -96,15 +96,14 @@ describe("TicketForm", () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
 
-    const messages = renderer.root.findAllByType("li").map((item) => String(item.children.join("")));
-    expect(messages.some((message) => message.startsWith("Vui l"))).toBe(true);
-    expect(messages).toContain("Vui lòng nhập tiêu đề yêu cầu.");
-    expect(messages).toHaveLength(8);
-    expect(messages.some((message) => message.includes("khách hàng"))).toBe(true);
-    expect(messages.some((message) => message.includes("dự án"))).toBe(true);
-    expect(messages.some((message) => message.includes("mức độ nghiêm trọng"))).toBe(true);
-    expect(messages.some((message) => message.includes("mức ưu tiên"))).toBe(true);
-    expect(messages.some((message) => message.includes("loại phiếu"))).toBe(true);
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(renderer.root.findAllByType("li")).toHaveLength(0);
+    expect(rendered).toContain("Vui lòng nhập tiêu đề yêu cầu.");
+    expect(rendered).toContain("khách hàng");
+    expect(rendered).toContain("dự án");
+    expect(rendered).toContain("mức độ nghiêm trọng");
+    expect(rendered).toContain("mức ưu tiên");
+    expect(rendered).toContain("loại phiếu");
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -113,7 +112,7 @@ describe("TicketForm", () => {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
       loadProjects: jest.fn().mockResolvedValue([{ id: 10, label: "Project A", customerId: 20, isActive: true }]),
       loadDevices: jest.fn().mockResolvedValue([]),
-      loadSeverities: jest.fn().mockResolvedValue([]),
+      loadSeverities: jest.fn().mockResolvedValue([{ id: 2, code: "SVRT-02", label: "Medium" }]),
       loadProjectSlaCoverage: jest.fn().mockResolvedValue({
         projectId: 10,
         severities: [{ id: 2, code: "SVRT-02", level: "Medium" }],
@@ -160,18 +159,19 @@ describe("TicketForm", () => {
 
     const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
       .find((field) => field.props.label === "Mức độ nghiêm trọng");
-    expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
+    expect(catalogAdapter.loadSeverities).toHaveBeenCalledTimes(1);
+    expect(catalogAdapter.loadProjectSlaCoverage).not.toHaveBeenCalled();
     expect(severityField!.props.options).toEqual([
       { value: "2", label: "Medium" },
     ]);
   });
 
-  it("does not warn when the selected severity is covered but another severity is missing", async () => {
+  it("keeps the global Severity selectable and warns without blocking when SLA is not configured", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
       loadProjects: jest.fn().mockResolvedValue([{ id: 10, label: "Project A", customerId: 20, isActive: true }]),
       loadDevices: jest.fn().mockResolvedValue([]),
-      loadSeverities: jest.fn().mockResolvedValue([]),
+      loadSeverities: jest.fn().mockResolvedValue([{ id: 2, code: "SVRT-02", label: "Medium" }]),
       loadProjectSlaCoverage: jest.fn().mockResolvedValue({
         projectId: 10,
         severities: [{ id: 2, code: "SVRT-02", level: "Medium" }],
@@ -181,10 +181,7 @@ describe("TicketForm", () => {
       loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Incident" }]),
       loadSupportTeams: jest.fn().mockResolvedValue([]),
       resolveSlaConfiguration: jest.fn().mockResolvedValue({
-        policyCode: "SLA-01",
-        policyRevisionLabel: "1.0",
-        responseMinutes: 30,
-        resolutionMinutes: 480,
+        state: "NotConfigured",
       }),
     };
 
@@ -209,9 +206,10 @@ describe("TicketForm", () => {
       for (let index = 0; index < 12; index += 1) await Promise.resolve();
     });
 
-    expect(renderer.root.findAll((node) =>
-      (node.type as unknown as string) === "inline-alert" && node.props.type === "warning",
-    )).toHaveLength(0);
+    const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
+      .find((field) => field.props.label === "Mức độ nghiêm trọng");
+    expect(severityField!.props.options).toEqual([{ value: "2", label: "Medium" }]);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Phiếu vẫn có thể được tạo");
   });
 
   it("does not restart ADM routing when routing state re-renders the Create form", async () => {

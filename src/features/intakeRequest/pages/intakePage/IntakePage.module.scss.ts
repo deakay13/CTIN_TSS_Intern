@@ -1,10 +1,11 @@
 
 require("./IntakePage.module.css");
 const styles = {
-  actionHeaderGroup: 'actionHeaderGroup_45c7277e',
-  dashboardGrid: 'dashboardGrid_45c7277e',
-  mainColumn: 'mainColumn_45c7277e',
-  sideColumn: 'sideColumn_45c7277e'
+  actionHeaderGroup: 'actionHeaderGroup_f69e274b',
+  integrationLogBtn: 'integrationLogBtn_f69e274b',
+  dashboardGrid: 'dashboardGrid_f69e274b',
+  mainColumn: 'mainColumn_f69e274b',
+  sideColumn: 'sideColumn_f69e274b'
 };
 
 export default styles;

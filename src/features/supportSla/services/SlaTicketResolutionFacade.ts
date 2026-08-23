@@ -27,8 +27,12 @@ export interface IResolveAndStartTicketSlaInput {
 export interface ISlaTicketResolutionSource {
   getPolicies(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
   getMappings(): Promise<readonly ISlaProjectSlaMapping[]>;
+  /** Optional MDM default SLA lookup used only as a lower-priority fallback. */
+  getProjectDefaultSlaDefinitionId?(projectId: number): Promise<number | undefined>;
   calendars: IBusinessCalendarRepository;
 }
+
+const DEFAULT_PROJECT_SLA_PRIORITY = Number.MAX_SAFE_INTEGER;
 
 /**
  * TKT-facing SLA boundary. Ticket supplies identifiers only; policy, mapping
@@ -85,14 +89,50 @@ export default class SlaTicketResolutionFacade {
         `Multiple Published SLA Definitions have the same highest Priority for Project #${input.projectId} and Severity #${input.severityId}.`,
       );
     }
-    const selected = effectiveCandidates[0];
-    if (!selected) {
+    let selected = effectiveCandidates[0];
+    let resolvedMapping: ISlaProjectSlaMapping | undefined = selected?.mapping;
+    let policy: ISlaPolicyAdministrationRecord | undefined = selected?.policy;
+
+    if (!selected && this.source.getProjectDefaultSlaDefinitionId) {
+      // MDM's TSS_Projects.SlaDefinitionId is a default definition, not a
+      // wildcard for every severity. It is valid only when the definition is
+      // Published, effective, and points to the same SeverityId as the Ticket.
+      const defaultDefinitionId = await this.source.getProjectDefaultSlaDefinitionId(input.projectId);
+      const defaultPolicy = defaultDefinitionId
+        ? policies.find((candidate) =>
+          candidate.id === defaultDefinitionId &&
+          candidate.status === "Published" &&
+          candidate.severityId === input.severityId &&
+          isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt),
+        )
+        : undefined;
+      if (defaultPolicy && defaultPolicy.severity) {
+        policy = defaultPolicy;
+        resolvedMapping = {
+          id: 0,
+          projectId: input.projectId,
+          severityId: input.severityId,
+          severity: defaultPolicy.severity as TicketSeverity,
+          slaDefinitionId: defaultPolicy.id,
+          // Explicit mappings always win because this synthetic fallback is
+          // assigned the lowest precedence (highest numeric Priority).
+          priority: DEFAULT_PROJECT_SLA_PRIORITY,
+          effectiveFrom: defaultPolicy.effectiveFrom.slice(0, 10),
+          effectiveTo: defaultPolicy.effectiveTo?.slice(0, 10),
+        };
+        selected = { mapping: resolvedMapping, policy: defaultPolicy };
+      }
+    }
+
+    if (!selected || !policy || !resolvedMapping) {
       throw new Error(
         `No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}.`,
       );
     }
-    const policy = selected.policy;
-    const severity = selected.mapping.severity as TicketSeverity;
+    const severity = resolvedMapping.severity as TicketSeverity;
+    const resolvedMappings = resolvedMapping.id === 0
+      ? [...mappings, resolvedMapping]
+      : mappings;
     const businessCalendar = policy.businessCalendarId
       ? await this.source.calendars.getById(policy.businessCalendarId)
       : undefined;
@@ -106,7 +146,7 @@ export default class SlaTicketResolutionFacade {
       priority: input.priority,
       ticketType: input.ticketType,
       policies,
-      mappings,
+      mappings: resolvedMappings,
       businessCalendar,
       projectionCalendar: createSlaProjectionCalendar(businessCalendar),
     };
