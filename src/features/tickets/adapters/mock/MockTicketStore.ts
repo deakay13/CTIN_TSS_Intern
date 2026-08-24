@@ -14,7 +14,18 @@ export default class MockTicketStore implements ITicketCommandStore {
   public readonly participants: Array<{ ticketId: number; login: string; role: "Assignee" | "Collaborator" | "Approver"; isActive: boolean }> = [];
 
   public async getById(id: number): Promise<ITicketReadModel | undefined> {
-    return this.tickets.get(id);
+    const ticket = this.tickets.get(id);
+    if (!ticket) return undefined;
+    return {
+      ...ticket,
+      participants: this.participants
+        .filter((participant) => participant.ticketId === id)
+        .map((participant) => ({
+          email: participant.login,
+          role: participant.role,
+          isActive: participant.isActive,
+        })),
+    };
   }
 
   public async create(ticket: ITicketReadModel): Promise<ITicketReadModel> {

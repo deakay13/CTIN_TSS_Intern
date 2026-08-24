@@ -12,7 +12,7 @@ describe("SlaWarningPolicyRepository", () => {
       MilestoneType: "Response",
             ThresholdMinutes: 80,
       ActionType: "L2",
-      RecipientPermissionSets: [{ Id: 3, Title: "Kỹ sư hỗ trợ", PermissionSetCode: "TKT_AGENT" }],
+      RecipientTargets: ["Assignee", "TeamLead"],
       NotificationChannels: ["Email"],
       IsActive: true,
             WarningKey: "12:Response:80:L2",
@@ -24,9 +24,33 @@ describe("SlaWarningPolicyRepository", () => {
       id: 4,
       slaDefinitionId: 12,
       action: "L2",
-      recipientPermissionSets: [{ id: 3, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
+      recipientTargets: ["Assignee", "TeamLead"],
       isActive: true,
     }));
+  });
+
+  it("loads legacy rows with action-based recipients when RecipientTargets is not provisioned", async () => {
+    const repository = new SlaWarningPolicyRepository({} as never);
+    jest.spyOn(repository as never, "getFieldModes" as never).mockResolvedValue({
+      recipientTargetsExists: false,
+      recipientTargetsMultiple: false,
+      notificationChannelsMultiple: true,
+    } as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 9,
+      SlaDefinitionId: { Id: 12 },
+      MilestoneType: "Resolution",
+      ThresholdMinutes: 120,
+      ActionType: "Leadership",
+      NotificationChannels: ["Email"],
+      IsActive: true,
+      WarningKey: "12:Resolution:120:Leadership",
+    }]);
+
+    const result = await repository.getAll();
+
+    expect(getAllItems.mock.calls[0][1]?.select).not.toContain("RecipientTargets");
+    expect(result[0].recipientTargets).toEqual(["Assignee", "TeamLead", "Leadership"]);
   });
 
   it("writes the verified internal names and choice value", async () => {
@@ -40,7 +64,7 @@ describe("SlaWarningPolicyRepository", () => {
       milestone: "Resolution",
       thresholdMinutes: 90,
       action: "L3",
-      recipientPermissionSets: [{ id: 3, code: "ADM_TEAM_LEAD", title: "Trưởng nhóm" }],
+      recipientTargets: ["Assignee", "TeamLead"],
       notificationChannels: ["Email"],
       isActive: true,
       warningKey: "",
@@ -54,7 +78,7 @@ describe("SlaWarningPolicyRepository", () => {
       MilestoneType: "Resolution",
       ThresholdMinutes: 90,
       ActionType: "L3",
-      RecipientPermissionSetsId: { results: [3] },
+      RecipientTargets: { results: ["Assignee", "TeamLead"] },
       NotificationChannels: { results: ["Email"] },
       IsActive: true,
       WarningKey: "12:Resolution:90:L3",

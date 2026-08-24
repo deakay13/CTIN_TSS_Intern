@@ -73,7 +73,21 @@ implements IAuthorizedTicketQueryGateway {
       filter: `(${TICKET_FIELDS.id} eq ${ticketId}) and (${authorizationFilter})`,
       top: 1,
     });
-    return result.items[0] ? mapSharePointTicket(result.items[0]) : undefined;
+    if (!result.items[0]) return undefined;
+    const ticket = mapSharePointTicket(result.items[0]);
+    const participants = await this.participants.list(ticketId);
+    const primaryParticipant = participants.find((participant) =>
+      participant.isActive && participant.role === "Assignee");
+    return {
+      ...ticket,
+      primaryAssigneeId: ticket.primaryAssigneeId || primaryParticipant?.login,
+      participants: participants.map((participant) => ({
+        id: participant.id,
+        email: participant.login,
+        role: participant.role,
+        isActive: participant.isActive,
+      })),
+    };
   }
 
   public async listReadablePage(actor: ITicketActor, input: ITicketQueryInput = {}): Promise<ITicketQueryPage> {

@@ -56,7 +56,13 @@ describe("TicketUiAdapters", () => {
 
   describe("mapReadModelToTicket & mapReadModelToQueueItem", () => {
     it("maps ITicketReadModel without inserting fake default region or SLA", () => {
-      const ticket = mapReadModelToTicket(sampleReadModel);
+      const ticket = mapReadModelToTicket({
+        ...sampleReadModel,
+        participants: [
+          { id: 1, email: "agent@ctin.vn", role: "Assignee", isActive: true },
+          { id: 2, email: "support@ctin.vn", role: "Collaborator", isActive: true },
+        ],
+      });
       expect(ticket.id).toBe(100);
       expect(ticket.ticketNumber).toBe("TKT-2026-00100");
       expect(ticket.summary).toBe("Router connectivity issue");
@@ -65,6 +71,10 @@ describe("TicketUiAdapters", () => {
       expect(ticket.severityId).toBe(2);
       expect(ticket.supportProjectId).toBe(20);
       expect(ticket.assetId).toBe(30);
+      expect(ticket.participants).toEqual([
+        { id: 1, email: "agent@ctin.vn", role: "Assignee", isActive: true },
+        { id: 2, email: "support@ctin.vn", role: "Collaborator", isActive: true },
+      ]);
     });
 
     it("maps ITicketReadModel to ITicketQueueItem leaving missing SLA fields undefined", () => {

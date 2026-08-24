@@ -25,7 +25,7 @@ import {
   TicketSlaRepository,
 } from "@features/supportSla";
 import { SeverityRepository } from "@features/supportCatalog";
-import { SharePointPermissionAssignmentRepository, SharePointPermissionSetRepository } from "@features/supportAccess";
+import { SharePointPermissionAssignmentRepository } from "@features/supportAccess";
 import { SharePointSupportTeamRepository } from "../../supportOrganization/repositories/SharePointSupportTeamRepository";
 import { SharePointTssEmployeeRepository } from "../../supportOrganization/repositories/SharePointTssEmployeeRepository";
 import { useMockSlaPolicySnapshot } from "../useMockSlaPolicySnapshot";
@@ -146,15 +146,6 @@ export const useHybridSlaRuntime = (
       notifications: new SharePointSlaNotificationRepository(context),
       policyHistory,
       severities: new SeverityRepository(context),
-      permissionSets: {
-        list: async () => (await new SharePointPermissionSetRepository(context).getPermissionSets())
-          .map((item) => ({
-            id: Number(item.id),
-            code: item.permissionSetCode,
-            title: item.title,
-          }))
-          .filter((item) => item.id > 0),
-      },
     });
   }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
 

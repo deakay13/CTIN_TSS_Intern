@@ -210,8 +210,9 @@ export default class SlaNotificationAutomationService {
     rule: ISlaWarningPolicyDefinition,
     context: ISlaRecipientContext,
   ): readonly string[] {
-    return Array.from(new Set(rule.recipientPermissionSets.reduce<string[]>((items, permissionSet) => {
-      const resolved = context.permissionSets[String(permissionSet.id)] || [];
+    return Array.from(new Set(rule.recipientTargets.reduce<string[]>((items, target) => {
+      if (target === "Leadership" && rule.action !== "Leadership") return items;
+      const resolved = context.targets[target] || [];
       return [...items, ...resolved.map((value) => value.trim().toLowerCase()).filter(Boolean)];
     }, [])));
   }

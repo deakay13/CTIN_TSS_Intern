@@ -373,7 +373,7 @@ export const SLA_NOTIFICATION_LOG_FIELDS = {
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   definitions: ["SlaCode", "Description", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
-  warnings: ["MilestoneType", "ThresholdMinutes", "ActionType"],
+  warnings: ["MilestoneType", "ThresholdMinutes", "ActionType", "RecipientTargets"],
   calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
   calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],

@@ -1,5 +1,6 @@
 import type {
   ITicketActor,
+  ITicketParticipantReadModel,
   ITicketReadModel,
   IWorklogLink,
   TicketActivityPersistenceState,
@@ -76,7 +77,7 @@ export interface ITicketAssignmentEligibilityGateway {
 }
 
 export interface ITicketParticipantGateway {
-  list(ticketId: number): Promise<readonly { id: number; login: string; role: "Assignee" | "Collaborator" | "Approver"; isActive: boolean }[]>;
+  list(ticketId: number): Promise<readonly { id: number; login: string; role: ITicketParticipantReadModel["role"]; isActive: boolean }[]>;
   assign(ticketId: number, login: string, role: "Assignee" | "Collaborator" | "Approver"): Promise<void>;
   deactivate(participantId: number): Promise<void>;
 }

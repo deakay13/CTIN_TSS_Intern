@@ -28,9 +28,9 @@ const mapping: ISlaProjectSlaMapping = {
   effectiveFrom: "2026-01-01",
 };
 const rules: readonly ISlaWarningPolicyDefinition[] = [
-  { id: 10, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn", recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Agent" }], notificationChannels: ["Email"], isActive: true, warningKey: "10" },
-  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 80, action: "L2", recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
-  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdMinutes: 100, action: "Leadership", recipientPermissionSets: [{ id: 3, code: "ADM_SYS_ADMIN", title: "Admin" }], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
+  { id: 10, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn", recipientTargets: ["Assignee", "TeamLead"], notificationChannels: ["Email"], isActive: true, warningKey: "10" },
+  { id: 11, slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 80, action: "L2", recipientTargets: ["TeamLead"], notificationChannels: ["Email"], isActive: true, warningKey: "11" },
+  { id: 12, slaDefinitionId: 1, milestone: "Resolution", thresholdMinutes: 100, action: "Leadership", recipientTargets: ["Leadership"], notificationChannels: ["Email"], isActive: true, warningKey: "12" },
 ];
 const openedAt = new Date("2026-07-30T00:00:00.000Z");
 const aggregate = () => new TicketSlaLifecycleService().start({
@@ -45,7 +45,7 @@ const aggregate = () => new TicketSlaLifecycleService().start({
 });
 
 describe("SlaNotificationAutomationService", () => {
-  it("resolves recipients from ADM permission sets", () => {
+  it("resolves recipients from Ticket assignment targets", () => {
     const lifecycle = new TicketSlaLifecycleService();
     const current = aggregate();
     const readModel = lifecycle.toReadModel(current, new Date("2026-07-30T01:25:00.000Z"));
@@ -58,12 +58,12 @@ describe("SlaNotificationAutomationService", () => {
         milestone: "Response",
         thresholdMinutes: 20,
         action: "L2",
-        recipientPermissionSets: [{ id: 2, code: "TL_L1", title: "Lead" }],
+        recipientTargets: ["TeamLead"],
         notificationChannels: ["Email"],
         isActive: true,
         warningKey: "13",
       }],
-      recipients: { permissionSets: { "2": ["l2@example.test"] } },
+      recipients: { targets: { TeamLead: ["l2@example.test"] } },
       asOf: new Date("2026-07-30T01:25:00.000Z"),
     });
 
@@ -72,6 +72,34 @@ describe("SlaNotificationAutomationService", () => {
       recipients: ["l2@example.test"],
     }));
     expect(result.candidates.map((item) => item.channel)).toEqual(["Email"]);
+  });
+
+  it("never sends Leadership recipients for a non-Leadership action", () => {
+    const lifecycle = new TicketSlaLifecycleService();
+    const current = aggregate();
+    const result = new SlaNotificationAutomationService().evaluate({
+      aggregate: current,
+      readModel: lifecycle.toReadModel(current, new Date("2026-07-30T00:30:00.000Z")),
+      rules: [{
+        id: 14,
+        slaDefinitionId: 1,
+        milestone: "Response",
+        thresholdMinutes: 20,
+        action: "Warn",
+        recipientTargets: ["Leadership"],
+        notificationChannels: ["Email"],
+        isActive: true,
+        warningKey: "14",
+      }],
+      recipients: { targets: { Leadership: ["director@example.test"] } },
+      asOf: new Date("2026-07-30T00:30:00.000Z"),
+    });
+
+    expect(result.candidates).toEqual([]);
+    expect(result.issues).toContainEqual(expect.objectContaining({
+      warningRuleId: 14,
+      code: "MISSING_RECIPIENT",
+    }));
   });
 
   it("creates candidates only for reached thresholds and resolves/deduplicates recipients", () => {
@@ -84,10 +112,10 @@ describe("SlaNotificationAutomationService", () => {
       readModel,
       rules,
       recipients: {
-        permissionSets: {
-          "1": ["Agent@Example.Test", "LEAD@example.test"],
-          "2": ["l2@example.test"],
-          "3": ["director@example.test"],
+        targets: {
+          Assignee: ["Agent@Example.Test", "LEAD@example.test"],
+          TeamLead: ["LEAD@example.test"],
+          Leadership: ["director@example.test"],
         },
       },
       asOf: new Date("2026-07-30T00:50:00.000Z"),
@@ -112,7 +140,7 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: current,
       readModel,
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf: new Date("2026-07-30T01:20:00.000Z"),
     });
 
@@ -137,14 +165,14 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: paused,
       readModel: lifecycle.toReadModel(paused, new Date("2026-07-30T01:00:00.000Z")),
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf: new Date("2026-07-30T01:00:00.000Z"),
     }).candidates).toEqual([]);
     expect(service.evaluate({
       aggregate: resolved,
       readModel: lifecycle.toReadModel(resolved, new Date("2026-07-30T02:00:00.000Z")),
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf: new Date("2026-07-30T02:00:00.000Z"),
     }).candidates).toEqual([]);
     const cancelled = {
@@ -155,7 +183,7 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: cancelled,
       readModel: lifecycle.toReadModel(cancelled, new Date("2026-07-30T02:00:00.000Z")),
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf: new Date("2026-07-30T02:00:00.000Z"),
     }).candidates).toEqual([]);
   });
@@ -169,7 +197,7 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: current,
       readModel: lifecycle.toReadModel(current, asOf),
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf,
     }).candidates;
     const repository = new InMemorySlaNotificationRepository();
@@ -191,7 +219,7 @@ describe("SlaNotificationAutomationService", () => {
       aggregate: current,
       readModel,
       rules,
-      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      recipients: { targets: { Assignee: ["agent@example.test"] } },
       asOf: new Date("2026-07-30T00:50:00.000Z"),
       maxRetries: 2,
     }).candidates[0];

@@ -18,6 +18,10 @@ export interface IUseTicketAssignmentVMOptions {
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
 }
 
+const getActiveCollaboratorIds = (ticket: ITicket): readonly string[] => (ticket.participants || [])
+  .filter((participant) => participant.isActive && participant.role === "Collaborator")
+  .map((participant) => participant.email);
+
 export const useTicketAssignmentVM = ({
   ticket,
   availableTeams = [],
@@ -30,7 +34,7 @@ export const useTicketAssignmentVM = ({
   const [values, setValues] = React.useState<IAssignmentFormValues>(() => ({
     assignedTeamId: ticket.assignedTeamId || initialProposedTeamId || "",
     primaryAssigneeId: ticket.assigneeEmail || "",
-    collaboratorIds: [],
+    collaboratorIds: getActiveCollaboratorIds(ticket),
     proposedTeamId: initialProposedTeamId,
     teamChangeReason: "",
   }));
@@ -47,6 +51,13 @@ export const useTicketAssignmentVM = ({
       proposedTeamId: effectiveProposed,
     }));
   }, [ticket, proposedTeamId]);
+
+  React.useEffect(() => {
+    setValues((prev) => ({
+      ...prev,
+      collaboratorIds: getActiveCollaboratorIds(ticket),
+    }));
+  }, [ticket.id, ticket.participants]);
 
   // Kiểm tra người dùng có đang chọn nhóm khác với nhóm gợi ý phân loại không
   const isTeamChanged = React.useMemo(() => {
@@ -77,6 +88,7 @@ export const useTicketAssignmentVM = ({
       const next = { ...prev, [field]: val };
       // Nếu đổi team -> reset primaryAssigneeId nếu assignee đó không nằm trong team mới
       if (field === "assignedTeamId") {
+        next.collaboratorIds = [];
         const selectedAssigneeInNewTeam = teamMembers.find(
           (m) => String(m.userId) === String(prev.primaryAssigneeId) &&
             String(m.teamId || m.supportTeamId) === String(val)
@@ -84,6 +96,10 @@ export const useTicketAssignmentVM = ({
         if (!selectedAssigneeInNewTeam) {
           next.primaryAssigneeId = "";
         }
+      } else if (field === "primaryAssigneeId") {
+        next.collaboratorIds = prev.collaboratorIds.filter(
+          (id) => String(id).toLowerCase() !== String(val).toLowerCase(),
+        );
       }
       return next;
     });

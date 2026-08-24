@@ -9,6 +9,7 @@ import type {
   ITicketCustomerSnapshot,
   ITicketDeviceSnapshot,
   ITicketProjectSnapshot,
+  ITicketParticipantReadModel,
   ITicketSlaSnapshot,
   TktApprovalStatus,
   TktWaitingReason,
@@ -42,6 +43,7 @@ export interface ITicket {
   sla?: ITicketSla;
   assigneeName?: string;
   assigneeEmail?: string;
+  participants?: readonly ITicketParticipantReadModel[];
   assignedTeamId?: number;
   rootCause?: string;
   workaround?: string;

@@ -32,9 +32,18 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     });
     if (!item) return undefined;
     const ticket = mapSharePointTicket(item);
+    const participants = await this.participants.list(id);
+    const primaryParticipant = participants.find((participant) =>
+      participant.isActive && participant.role === "Assignee");
     return {
       ...ticket,
-      primaryAssigneeId: ticket.primaryAssigneeId || await this.participants.getPrimary(id),
+      primaryAssigneeId: ticket.primaryAssigneeId || primaryParticipant?.login,
+      participants: participants.map((participant) => ({
+        id: participant.id,
+        email: participant.login,
+        role: participant.role,
+        isActive: participant.isActive,
+      })),
     };
   }
 

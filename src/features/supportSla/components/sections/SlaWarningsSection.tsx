@@ -17,6 +17,7 @@ import {
   slaNotificationChannelLabel,
   slaWarningActionLabel,
   slaWarningMilestoneLabel,
+  slaWarningRecipientTargetLabel,
 } from "../SlaUiLabels";
 import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
@@ -33,6 +34,11 @@ const formatSlaThreshold = (thresholdMinutes: number): string => {
   }
   return `${thresholdMinutes} phút`;
 };
+
+const formatRecipientTargets = (warning: ISlaWarningPolicyDefinition): string =>
+  warning.recipientTargets.length
+    ? warning.recipientTargets.map(slaWarningRecipientTargetLabel).join(", ")
+    : "Chưa cấu hình";
 
 export const SlaWarningsSection: React.FC<{
   vm: SlaAdministrationVM;
@@ -82,7 +88,7 @@ export const SlaWarningsSection: React.FC<{
         policy?.code,
         warning.milestone,
         warning.action,
-        warning.recipientPermissionSets.map((item) => `${item.code} ${item.title}`).join(" "),
+        warning.recipientTargets.map(slaWarningRecipientTargetLabel).join(" "),
         warning.notificationChannels.join(" "),
       ].join(" ").toLowerCase();
       return matchesStatus && (!query || haystack.indexOf(query) >= 0);
@@ -131,9 +137,7 @@ export const SlaWarningsSection: React.FC<{
       title: "Người tiếp nhận",
       width: "220px",
       wrapText: true,
-      render: (warning) => warning.recipientPermissionSets.length
-        ? warning.recipientPermissionSets.map((item) => item.title || item.code).join(", ")
-        : "Chưa cấu hình",
+      render: formatRecipientTargets,
     },
     {
       id: "channels",
@@ -200,7 +204,7 @@ export const SlaWarningsSection: React.FC<{
         },
         {
           label: "Ch\u01b0a c\u1ea5u h\u00ecnh ng\u01b0\u1eddi nh\u1eadn",
-          value: vm.warnings.filter((item) => item.recipientPermissionSets.length === 0).length,
+          value: vm.warnings.filter((item) => item.recipientTargets.length === 0).length,
           tone: "warning",
         },
       ]} />
@@ -274,7 +278,7 @@ export const SlaWarningsSection: React.FC<{
               fields: [
                 { label: "Ngưỡng cảnh báo", value: formatSlaThreshold(warning.thresholdMinutes) },
                 { label: "Hành động", value: slaWarningActionLabel(warning.action) },
-                { label: "Người tiếp nhận", value: warning.recipientPermissionSets.length ? warning.recipientPermissionSets.map((item) => item.title || item.code).join(", ") : "Chưa cấu hình" },
+                { label: "Người tiếp nhận", value: formatRecipientTargets(warning) },
                 { label: "Kênh gửi", value: warning.notificationChannels.map((channel) => slaNotificationChannelLabel(channel)).join(", ") || "Chưa cấu hình" },
               ],
               item: warning,
@@ -304,7 +308,6 @@ export const SlaWarningsSection: React.FC<{
         }}
         open={formOpen}
         policies={vm.policies}
-        permissionSets={vm.recipientPermissionSets}
         seed={seed}
       />
     </>

@@ -1,6 +1,7 @@
 import type { PermissionAssignment } from "@features/supportAccess";
 import type { ITssEmployee } from "@features/supportOrganization";
-import type { ISlaRecipientContext } from "@features/supportSla";
+import type { ISlaRecipientContext, SlaWarningRecipientTarget } from "@features/supportSla";
+import { TEAM_MEMBER_ROLES } from "../../supportOrganization/constants";
 
 import { SharePointPermissionAssignmentRepository } from "../../supportAccess/repositories/SharePointPermissionAssignmentRepository";
 import { SharePointSupportTeamRepository } from "../../supportOrganization/repositories/SharePointSupportTeamRepository";
@@ -25,27 +26,51 @@ export default class SharePointSlaRecipientResolver {
 
   public async resolve(
     ticket: ISlaTicketRecord,
-    permissionSetIds: readonly number[],
+    targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext> {
-    const requestedIds = new Set(permissionSetIds);
-    const result: Record<string, string[]> = {};
-    permissionSetIds.forEach((id) => { result[String(id)] = []; });
-    if (!requestedIds.size) return { permissionSets: result };
+    const requestedTargets = new Set(targets);
+    const result: Partial<Record<SlaWarningRecipientTarget, string[]>> = {};
+    requestedTargets.forEach((target) => { result[target] = []; });
+    if (!requestedTargets.size) return { targets: result };
 
     const { assignments, employees } = await this.getDirectory();
     const activeEmployees = employees.filter((employee) => employee.status === "Active");
-    for (const assignment of assignments) {
-      const permissionSetId = Number(assignment.permissionSetId);
-      if (!assignment.isActive || !requestedIds.has(permissionSetId)) continue;
-      if (!await this.matchesScope(assignment, ticket)) continue;
-      const recipients = await this.resolveAssignment(assignment, activeEmployees);
-      result[String(permissionSetId)].push(...recipients);
+
+    if (requestedTargets.has("Assignee") && ticket.primaryAssigneeEmail) {
+      result.Assignee!.push(ticket.primaryAssigneeEmail);
+    }
+    if (requestedTargets.has("TeamLead") && ticket.assignedTeamId) {
+      result.TeamLead!.push(...await this.resolveTeamLead(String(ticket.assignedTeamId), activeEmployees));
+    }
+    if (requestedTargets.has("Leadership")) {
+      for (const assignment of assignments) {
+        if (!assignment.isActive || assignment.permissionSetCode !== "REP_LEADERSHIP_VIEWER") continue;
+        if (!await this.matchesScope(assignment, ticket)) continue;
+        result.Leadership!.push(...await this.resolveAssignment(assignment, activeEmployees));
+      }
     }
 
     Object.keys(result).forEach((key) => {
-      result[key] = Array.from(new Set(result[key].map(this.normalizeEmail).filter(Boolean)));
+      const target = key as SlaWarningRecipientTarget;
+      result[target] = Array.from(new Set((result[target] || []).map(this.normalizeEmail).filter(Boolean)));
     });
-    return { permissionSets: result };
+    return { targets: result };
+  }
+
+  private async resolveTeamLead(
+    teamId: string,
+    employees: readonly ITssEmployee[],
+  ): Promise<string[]> {
+    const members = (await this.getTeamMembers(teamId)).filter((member) => member.status === "Active");
+    const primaryLeaders = members.filter((member) => member.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER);
+    const selected = primaryLeaders.length
+      ? primaryLeaders
+      : members.filter((member) => member.roleInTeam === TEAM_MEMBER_ROLES.BACKUP);
+    const identities = new Set(selected.map((member) => member.employeeId.trim().toLowerCase()));
+    return employees
+      .filter((employee) => [employee.id, employee.employeeId, employee.upn, employee.email]
+        .some((identity) => identities.has(identity.trim().toLowerCase())))
+      .map((employee) => employee.email);
   }
 
   private async resolveAssignment(

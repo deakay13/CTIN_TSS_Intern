@@ -17,6 +17,7 @@ import {
   type ISlaNotificationOutboxRecord,
   type ISlaRecipientContext,
   type ISlaWarningPolicyDefinition,
+  type SlaWarningRecipientTarget,
   type ITicketSlaAggregate,
 } from "@features/supportSla";
 import type {
@@ -44,7 +45,7 @@ const SEED_WARNING: ISlaWarningPolicyDefinition = {
   milestone: "Response",
   thresholdMinutes: 10,
   action: "Warn",
-  recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
+  recipientTargets: ["Assignee", "TeamLead"],
   notificationChannels: ["Email"],
   isActive: true,
   warningKey: "1:Response:10:Warn",
@@ -102,7 +103,7 @@ implements ISlaAdministrationDataSource {
   private policies: ISlaPolicyAdministrationRecord[] = [{ ...SEED_POLICY }];
   private warnings: ISlaWarningPolicyDefinition[] = [{
     ...SEED_WARNING,
-    recipientPermissionSets: SEED_WARNING.recipientPermissionSets.map((item) => ({ ...item })),
+    recipientTargets: SEED_WARNING.recipientTargets.slice(),
     notificationChannels: SEED_WARNING.notificationChannels.slice(),
   }];
   private mappings: ISlaProjectSlaMapping[] = [{ ...SEED_MAPPING }];
@@ -144,7 +145,7 @@ implements ISlaAdministrationDataSource {
       policies: this.policies.map((policy) => ({ ...policy })),
       warnings: this.warnings.map((warning) => ({
         ...warning,
-        recipientPermissionSets: warning.recipientPermissionSets.map((item) => ({ ...item })),
+        recipientTargets: warning.recipientTargets.slice(),
         notificationChannels: warning.notificationChannels.slice(),
       })),
       calendars,
@@ -152,11 +153,6 @@ implements ISlaAdministrationDataSource {
       ticketSla,
       ticketSlas: [ticketSla],
       notificationLogs,
-      recipientPermissionSets: [
-        { id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" },
-        { id: 2, code: "ADM_TEAM_LEAD", title: "Trưởng nhóm" },
-        { id: 3, code: "ADM_SYS_ADMIN", title: "Quản trị hệ thống" },
-      ],
     };
   }
 
@@ -282,7 +278,7 @@ implements ISlaAdministrationDataSource {
     const saved = {
       ...warning,
       id: warning.id > 0 ? warning.id : this.nextWarningId++,
-      recipientPermissionSets: warning.recipientPermissionSets.map((item) => ({ ...item })),
+      recipientTargets: warning.recipientTargets.slice(),
       notificationChannels: warning.notificationChannels.slice(),
     };
     this.warnings = [
@@ -291,7 +287,7 @@ implements ISlaAdministrationDataSource {
     ];
     return {
       ...saved,
-      recipientPermissionSets: saved.recipientPermissionSets.map((item) => ({ ...item })),
+      recipientTargets: saved.recipientTargets.slice(),
       notificationChannels: saved.notificationChannels.slice(),
     };
   }
@@ -332,15 +328,15 @@ implements ISlaAdministrationDataSource {
 
   public async getNotificationRecipients(
     _ticketId: number,
-    permissionSetIds: readonly number[],
+    targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext> {
     return {
-      permissionSets: permissionSetIds.reduce<Record<string, readonly string[]>>((result, id) => {
-        result[String(id)] = id === 1
+      targets: targets.reduce<Partial<Record<SlaWarningRecipientTarget, readonly string[]>>>((result, target) => {
+        result[target] = target === "Assignee"
           ? ["agent@example.test"]
-          : id === 2
+          : target === "TeamLead"
             ? ["teamlead@example.test"]
-            : ["admin@example.test"];
+            : ["leadership@example.test"];
         return result;
       }, {}),
     };
