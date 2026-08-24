@@ -62,6 +62,8 @@ export const useProjectForm = (
   const closeModal = () => {
     setIsModalOpen(false);
     setCreationContext(undefined);
+    setDraft(EMPTY_DRAFT);
+    setFormError(undefined);
   };
 
   const openAddModal = React.useCallback(() => {

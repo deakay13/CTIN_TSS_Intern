@@ -75,12 +75,40 @@ export default class MockSupportCatalog implements ISupportCatalogManagement {
     return this.read().projects.map(toProject);
   }
 
+  public async getProjectTotalCount(): Promise<number> {
+    return this.store.read().projects.length;
+  }
+
+  public async findProjectByCode(code: string): Promise<ISupportProject | undefined> {
+    return this.read().projects.map(toProject).find(p => p.code === code);
+  }
+
   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const state = this.read();
     const project: ISupportProject = { ...draft, id: id === undefined ? state.nextProjectId++ : id };
     this.upsert(state.projects, toSerializedProject(project), id);
     this.write(state);
     return toProject(toSerializedProject(project));
+  }
+
+  public async getAssetTotalCount(): Promise<number> {
+    return this.read().assets.length;
+  }
+
+  public async checkSerialExists(serialNumber: string): Promise<boolean> {
+    const s = serialNumber.toLowerCase();
+    return this.read().assets.some(a => a.serialNumber?.toLowerCase() === s);
+  }
+
+  public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {
+    const duplicates = new Set<string>();
+    const lowerSerials = serials.map(s => s.toLowerCase());
+    this.read().assets.forEach(a => {
+      if (a.serialNumber && lowerSerials.includes(a.serialNumber.toLowerCase())) {
+        duplicates.add(a.serialNumber.toLowerCase());
+      }
+    });
+    return duplicates;
   }
 
   public async listAssets(): Promise<readonly IAsset[]> {
@@ -97,6 +125,14 @@ export default class MockSupportCatalog implements ISupportCatalogManagement {
 
   public async listCategories(): Promise<readonly ISupportCategory[]> {
     return this.read().categories.map((category) => ({ ...category }));
+  }
+
+  public async getCategoryTotalCount(): Promise<number> {
+    return this.store.read().categories.length;
+  }
+
+  public async findCategoryByCode(code: string): Promise<ISupportCategory | undefined> {
+    return this.read().categories.map((category) => ({ ...category })).find(c => c.code === code);
   }
 
   public async saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {

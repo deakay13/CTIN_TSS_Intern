@@ -13,6 +13,8 @@ export interface IAssetRmaCase {
   ticketId?: number | string;
   assetId: number;
   assetCode?: string;
+  rmaCode?: string; // Mã hồ sơ RMA
+  createdAt?: Date | string; // Ngày tạo phiếu RMA
   originalSerialNumber: string;
   replacementSerialNumber?: string;
   vendorCaseReference?: string;

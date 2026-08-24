@@ -1,171 +1,71 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
-
 import { useIsMobile, useBlocker } from "@core/hooks";
 import Modal from "@core/ui/Modal/Modal";
 import ActionButton from "@core/ui/buttons/ActionButton";
-import DataTable, { Column } from "@core/ui/table/DataTable";
-import { PaginationControls, usePagination } from "@core/ui/pagination";
-import { InlineAlert } from "@core/ui/InlineAlert";
-import CatalogExcelTemplateService, { type CatalogImportEntityType } from "../services/CatalogExcelTemplateService";
-import CatalogExcelValidatorService, { type ICatalogImportRowResult, type ICatalogImportValidationSummary } from "../services/CatalogExcelValidatorService";
+import { type Column } from "@core/ui/table/DataTable";
+import { type CatalogImportEntityType } from "../services/CatalogExcelTemplateService";
+import type { ICatalogImportRowResult } from "../services/CatalogExcelValidatorService";
+import { useExcelImport, type IExcelImportProps } from "../viewmodels/useExcelImport";
+import { ExcelImportDropZone } from "./ExcelImportDropZone";
+import { ExcelImportPreviewTable } from "./ExcelImportPreviewTable";
 
-export interface IExcelImportModalProps {
+export interface IExcelImportModalProps extends Omit<IExcelImportProps, 'fileInputRef'> {
   isOpen: boolean;
-  onClose: () => void;
-  entityType: CatalogImportEntityType;
-  existingKeys?: Set<string>;
-  referencedKeys?: Set<string>;
-  customerKeys?: Set<string>;
-  slaKeys?: Set<string>;
-  teamKeys?: Set<string>;
-  deviceKeys?: Set<string>;
-  poKeys?: Set<string>;
-  vendorKeys?: Set<string>;
-  onImportConfirm: (validRows: readonly Record<string, string>[]) => Promise<void> | void;
-  dynamicOptions?: Record<string, readonly string[]>;
 }
 
 export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
   isOpen,
   onClose,
   entityType,
-  existingKeys = new Set(),
-  referencedKeys = new Set(),
-  customerKeys = new Set(),
-  slaKeys = new Set(),
-  teamKeys = new Set(),
-  deviceKeys = new Set(),
-  poKeys = new Set(),
-  vendorKeys = new Set(),
+  existingKeys,
+  referencedKeys,
+  customerKeys,
+  slaKeys,
+  teamKeys,
+  deviceKeys,
+  poKeys,
+  vendorKeys,
   onImportConfirm,
   dynamicOptions,
+  validateKeysAsync,
 }) => {
   const isMobile = useIsMobile(768);
-  const template = React.useMemo(() => CatalogExcelTemplateService.getTemplate(entityType), [entityType]);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const [file, setFile] = React.useState<File | null>(null);
-  const [validationSummary, setValidationSummary] = React.useState<ICatalogImportValidationSummary | null>(null);
-  const [isParsing, setIsParsing] = React.useState(false);
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [importResult, setImportResult] = React.useState<string | null>(null);
-  const [isDragging, setIsDragging] = React.useState(false);
+  const {
+    template,
+    file,
+    validationSummary,
+    isParsing,
+    isSubmitting,
+    isDragging,
+    resetState,
+    handleClose,
+    handleFileChange,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    handleConfirm,
+    handleDownloadTemplate,
+  } = useExcelImport({
+    entityType,
+    existingKeys,
+    referencedKeys,
+    customerKeys,
+    slaKeys,
+    teamKeys,
+    deviceKeys,
+    poKeys,
+    vendorKeys,
+    dynamicOptions,
+    validateKeysAsync,
+    onImportConfirm,
+    onClose,
+    fileInputRef,
+  });
 
   useBlocker(isParsing || isSubmitting);
-
-  const resetState = (): void => {
-    setFile(null);
-    setValidationSummary(null);
-    setIsParsing(false);
-    setIsSubmitting(false);
-    setImportResult(null);
-    setIsDragging(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  const handleClose = (): void => {
-    resetState();
-    onClose();
-  };
-
-  const processSelectedFile = async (selectedFile: File): Promise<void> => {
-    const fileName = selectedFile.name.toLowerCase();
-    if (!fileName.endsWith(".xlsx") && !fileName.endsWith(".xls") && !fileName.endsWith(".csv")) {
-      setImportResult("Vui lòng chọn hoặc kéo thả tập tin Excel/CSV đúng định dạng (.xlsx, .xls, .csv).");
-      return;
-    }
-
-    setFile(selectedFile);
-    setImportResult(null);
-    setIsParsing(true);
-
-    try {
-      const summary = await CatalogExcelValidatorService.validateFile(
-        entityType,
-        selectedFile,
-        existingKeys,
-        referencedKeys,
-        customerKeys,
-        slaKeys,
-        teamKeys,
-        deviceKeys,
-        poKeys,
-        vendorKeys,
-        dynamicOptions
-      );
-      setValidationSummary(summary);
-    } catch (err) {
-      setImportResult(err instanceof Error ? err.message : "Đã xảy ra lỗi khi đọc tập tin Excel.");
-    } finally {
-      setIsParsing(false);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      void processSelectedFile(selectedFile);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isDragging) setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-
-    const droppedFile = e.dataTransfer.files?.[0];
-    if (droppedFile) {
-      void processSelectedFile(droppedFile);
-    }
-  };
-
-  const handleConfirm = async (): Promise<void> => {
-    if (!validationSummary || validationSummary.validRows === 0) return;
-    const validData = validationSummary.rows.filter((r) => r.isValid).map((r) => r.data);
-    setIsSubmitting(true);
-    try {
-      await onImportConfirm(validData);
-      if (validationSummary.invalidRows > 0) {
-        const remainingInvalidRows = validationSummary.rows.filter((r) => !r.isValid);
-        setValidationSummary({
-          entityType,
-          totalRows: remainingInvalidRows.length,
-          validRows: 0,
-          invalidRows: remainingInvalidRows.length,
-          rows: remainingInvalidRows,
-        });
-      } else {
-        handleClose();
-      }
-    } catch (err: any) {
-      console.error("Import error:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDownloadTemplate = async (): Promise<void> => {
-    try {
-      await CatalogExcelTemplateService.downloadTemplate(entityType, dynamicOptions);
-    } catch (err) {
-      setImportResult("Không thể tạo file Excel mẫu.");
-    }
-  };
 
   // Preview DataTable columns matching exact headers & clear bulleted errors
   const columns: Column<ICatalogImportRowResult>[] = React.useMemo(() => {
@@ -216,7 +116,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
           width: colWidth,
           render: (item: ICatalogImportRowResult) => (
             <span style={{ whiteSpace: "normal", wordBreak: "break-word" }}>
-              {item.data[c.key] || "-"}
+              {item.data[c.key] || "—"}
             </span>
           ),
         };
@@ -243,9 +143,6 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
     ];
     return cols;
   }, [template]);
-
-  const previewRows = React.useMemo(() => validationSummary?.rows || [], [validationSummary]);
-  const previewPagination = usePagination(previewRows, 10);
 
   return (
     <Modal
@@ -291,69 +188,15 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         </div>
       }
     >
-      {/* Drag & Drop File Upload Card Zone */}
-      <div
+      <ExcelImportDropZone
+        file={file}
+        isDragging={isDragging}
+        fileInputRef={fileInputRef}
+        onFileChange={handleFileChange}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        style={{
-          background: isDragging ? "#deecf9" : "#f8f9fa",
-          border: isDragging ? "2px dashed #0078d4" : "1px dashed #0078d4",
-          borderRadius: "8px",
-          padding: isMobile ? "16px" : "24px",
-          marginBottom: "16px",
-          textAlign: "center",
-          transition: "all 0.2s ease-in-out",
-          cursor: "pointer",
-        }}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".xlsx,.xls"
-          onChange={handleFileChange}
-          style={{ display: "none" }}
-        />
-
-        {file ? (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "8px 0" }}>
-            <Icon iconName="ExcelDocument" style={{ fontSize: 22, color: "#107c41" }} />
-            <span style={{ fontSize: "14px", fontWeight: 600, color: "#0078d4" }}>
-              File đang chọn: <span style={{ color: "#107c41" }}>{file.name}</span>
-            </span>
-            <span style={{ fontSize: "13px", color: "#605e5c" }}>
-              ({(file.size / 1024).toFixed(1)} KB)
-            </span>
-          </div>
-        ) : (
-          <div>
-            <Icon
-              iconName="CloudUpload"
-              style={{
-                fontSize: isDragging ? 36 : 30,
-                color: "#0078d4",
-                marginBottom: "8px",
-                transition: "all 0.2s ease-in-out",
-              }}
-            />
-            <div style={{ fontSize: "15px", fontWeight: 600, color: "#323130", marginBottom: "4px" }}>
-              {isDragging ? "Thả tập tin vào đây để tải lên" : "Chọn hoặc Kéo thả file Excel vào đây"}
-            </div>
-            <div style={{ fontSize: "13px", color: "#605e5c", marginBottom: "14px" }}>
-              Hỗ trợ định dạng .xlsx, .xls (Tối đa 10MB)
-            </div>
-            <ActionButton
-              variant="full"
-              iconName="OpenFile"
-              label="Chọn file từ máy tính"
-              onClick={() => fileInputRef.current?.click()}
-            />
-          </div>
-        )}
-      </div>
-
-
+      />
 
       {isParsing && (
         <div style={{ padding: "24px", textAlign: "center", color: "#0078d4", fontWeight: 500 }}>
@@ -362,56 +205,10 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         </div>
       )}
 
-      {/* Validation Summary & Preview Table */}
       {validationSummary && !isParsing && (
-        <div>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: isMobile ? "column" : "row",
-              justifyContent: "space-between",
-              alignItems: isMobile ? "flex-start" : "center",
-              gap: "8px",
-              marginBottom: "12px",
-              padding: "12px 16px",
-              backgroundColor: "#eff6fc",
-              border: "1px solid #c7e0f4",
-              borderRadius: "6px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Icon iconName="Info" style={{ color: "#0078d4" }} />
-              <span style={{ fontSize: "14px", fontWeight: 600, color: "#0078d4" }}>
-                Xem trước kết quả kiểm tra dữ liệu
-              </span>
-            </div>
-            <div style={{ fontSize: "13px", display: "flex", gap: "16px", flexWrap: "wrap" }}>
-              <span>Tổng số dòng: <strong>{validationSummary.totalRows}</strong></span>
-              <span style={{ color: "#107c41", fontWeight: 600 }}>Hợp lệ: {validationSummary.validRows}</span>
-              <span style={{ color: "#a80000", fontWeight: 600 }}>Lỗi dữ liệu: {validationSummary.invalidRows}</span>
-            </div>
-          </div>
-
-          <DataTable
-            items={previewPagination.paginatedItems}
-            columns={columns}
-            wrapperStyle={{ maxHeight: "360px", overflowY: "auto" }}
-            emptyTitle="Không có dữ liệu trong file"
-            emptyDescription="File Excel bạn tải lên không chứa bản ghi nào."
-          />
-
-          <PaginationControls
-            currentPage={previewPagination.currentPage}
-            totalPages={previewPagination.totalPages}
-            pageSize={previewPagination.pageSize}
-            totalItems={validationSummary.totalRows}
-            pageSizeOptions={[10, 20, 50, 100]}
-            onPageChange={previewPagination.setCurrentPage}
-            onPageSizeChange={previewPagination.setPageSize}
-            unit="dòng Excel"
-          />
-        </div>
+        <ExcelImportPreviewTable validationSummary={validationSummary} columns={columns} />
       )}
     </Modal>
   );
 };
+

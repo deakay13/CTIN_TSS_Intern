@@ -5,6 +5,7 @@ export interface ICatalogCursorPaginationProps {
   readonly currentPage: number;
   readonly pageSize: number;
   readonly itemCount: number;
+  readonly trueTotalCount?: number;
   readonly unit?: string;
   readonly isLoading: boolean;
   readonly canPrevious: boolean;
@@ -18,6 +19,7 @@ export const CatalogCursorPagination: React.FC<ICatalogCursorPaginationProps> = 
   currentPage,
   pageSize,
   itemCount,
+  trueTotalCount,
   unit = "bản ghi",
   isLoading,
   canPrevious,
@@ -37,7 +39,7 @@ export const CatalogCursorPagination: React.FC<ICatalogCursorPaginationProps> = 
       mode="cursor"
       currentPage={currentPage}
       pageSize={pageSize}
-      totalItems={totalItems}
+      totalItems={trueTotalCount !== undefined ? trueTotalCount : totalItems}
       pageItemCount={itemCount}
       canPrevious={canPrevious && !isLoading}
       canNext={canNext && !isLoading}

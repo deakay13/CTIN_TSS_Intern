@@ -3,6 +3,7 @@ import DataTable, { Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type IAsset, type AssetStatus } from "../../models/IAsset";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -20,9 +21,9 @@ const STATUS_COLORS: Record<string, { color: string; bg: string }> = {
 };
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
-  if (!date) return "-";
+  if (!date) return "—";
   const d = typeof date === "string" ? new Date(date) : date;
-  if (isNaN(d.getTime())) return "-";
+  if (isNaN(d.getTime())) return "—";
   const day = String(d.getDate()).padStart(2, "0");
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const year = d.getFullYear();
@@ -68,14 +69,14 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       title: "Mã Thiết bị",
       width: "130px",
       sortAccessor: (item) => item.assetCode,
-      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.assetCode}</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.assetCode || "—"}</span></div>,
     },
     {
       id: "assetName",
       title: "Tên Thiết bị",
       width: "180px",
       sortAccessor: (item) => item.assetName || item.assetCode,
-      render: (item) => item.assetName || item.assetCode,
+      render: (item) => item.assetName || item.assetCode || "—",
     },
     {
       id: "vendorName",
@@ -89,18 +90,55 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
           const found = dynamicVendorOptions.find((o: any) => o.id === item.vendorId);
           if (found) vName = found.vendorName || found.value;
         }
-        return vName || "-";
+        return <div style={{ textAlign: "center" }}>{vName || "—"}</div>;
       },
     },
     {
-      id: "partNumber", title: "Part Number", width: "140px", sortAccessor: (item) => item.partNumber || "", render: (item) => item.partNumber || "-",
+      id: "partNumber", title: "Part Number", width: "140px", sortAccessor: (item) => item.partNumber || "", render: (item) => <div style={{ textAlign: "center" }}>{item.partNumber || "—"}</div>,
     },
     {
       id: "serialNumber",
       title: "Serial Number",
       width: "150px",
       sortAccessor: (item) => item.serialNumber,
-      render: (item) => <span style={{ fontWeight: 600, color: "#0078d4" }}>{item.serialNumber}</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.serialNumber || "—"}</span></div>,
+    },
+    
+    {
+      id: "warrantyStart",
+      title: "Bắt đầu hỗ trợ",
+      width: "170px",
+      sortAccessor: (item) => item.warrantyStartAt,
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.warrantyStartAt) || "—"}</div>,
+    },
+    {
+      id: "warrantyEnd",
+      title: "Kết thúc hỗ trợ",
+      width: "170px",
+      sortAccessor: (item) => item.warrantyEndAt,
+      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.warrantyEndAt) || "—"}</div>,
+    },
+    {
+      id: "status",
+      title: "Trạng thái",
+      width: "140px",
+      sortAccessor: (item) => item.status,
+      render: (item) => (
+        <div style={{ textAlign: "center" }}>
+          <span style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            borderRadius: "12px",
+            fontSize: "12px",
+            fontWeight: 600,
+            color: item.status === "Operating" ? "#107c41" : item.status === "Retired" ? "#a80000" : item.status === "Returned" ? "#797775" : "#0078d4",
+            backgroundColor: item.status === "Operating" ? "#dff6dd" : item.status === "Retired" ? "#fde7e9" : item.status === "Returned" ? "#f3f2f1" : "#deecf9",
+            whiteSpace: "nowrap"
+          }}>
+            {STATUS_LABELS[item.status] || item.status || "—"}
+          </span>
+        </div>
+      ),
     },
     ...(hasManageRole || canReplaceSerial ? [{
       id: "actions",
@@ -144,9 +182,11 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     ]} ariaLabel="Thao tác thiết bị" /> : undefined,
     fields: [
       { label: "Hãng", value: getVendorName(item) },
-      { label: "Part Number", value: item.partNumber || "-" },
+      { label: "Part Number", value: item.partNumber || "—" },
       { label: "Serial Number", value: item.serialNumber },
-      { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "-" },
+      { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
+      { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
+      { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
     ],
   }));
 
@@ -154,7 +194,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."} />;
   }
 
-  return <DataTable
+  return <div className={tableStyles.verticalCenterTable}><DataTable
         items={assets as any[]}
         columns={columns}
         loading={loading}
@@ -164,5 +204,5 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
           emptyDescription ||
           "Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."
         }
-      />;
+      /></div>;
 };
