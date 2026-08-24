@@ -83,6 +83,8 @@ export interface ITicketSlaSnapshot {
   /** SharePoint project display name resolved from the ProjectId lookup. */
   projectName?: string;
   severity: TicketSeverity;
+  /** Current TSS_Tickets.Status hydrated by the runtime workspace. */
+  ticketStatus?: string;
   state: TicketSlaLifecycleState;
   projection?: ITicketSla;
   persistedDueAt?: Partial<Record<TicketSlaTarget, Date>>;
@@ -164,6 +166,10 @@ export interface ITicketSlaReadModel {
 
 export interface ITicketSlaRepository {
   getAll?(): Promise<readonly ITicketSlaSnapshot[]>;
+  getDueForNotificationEvaluation?(
+    asOf: Date,
+    batchSize: number,
+  ): Promise<readonly ITicketSlaSnapshot[]>;
   getByTicketId(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
   save(snapshot: ITicketSlaSnapshot): Promise<ITicketSlaSnapshot>;
 }

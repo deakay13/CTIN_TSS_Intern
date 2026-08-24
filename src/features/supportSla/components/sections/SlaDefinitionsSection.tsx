@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { saveAs } from "file-saver";
 import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
@@ -81,12 +80,6 @@ export const SlaDefinitionsSection: React.FC<{
     setSeed(undefined);
     setFormOpen(true);
   }, []);
-  const exportDefinitions = React.useCallback(async (): Promise<void> => {
-    const artifact = await vm.exportDefinitions();
-    const blobBuffer = new ArrayBuffer(artifact.bytes.byteLength);
-    new Uint8Array(blobBuffer).set(artifact.bytes);
-    saveAs(new Blob([blobBuffer], { type: artifact.mimeType }), artifact.fileName);
-  }, [vm.exportDefinitions]);
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
     {
       id: "sla-definitions:create",
@@ -107,15 +100,7 @@ export const SlaDefinitionsSection: React.FC<{
       onInvoke: () => importInputRef.current?.click(),
       ariaLabel: "Nhập chính sách SLA từ Excel",
     },
-    {
-      id: "sla-definitions:export",
-      label: "Xuất Excel",
-      iconName: "ExcelDocument",
-      visible: vm.policies.length > 0,
-      onInvoke: exportDefinitions,
-      ariaLabel: "Xuất danh sách SLA ra Excel",
-    },
-  ], [exportDefinitions, isImporting, openCreate, vm.canManageCatalog, vm.canPublishCatalog, vm.policies.length]);
+  ], [isImporting, openCreate, vm.canManageCatalog, vm.canPublishCatalog]);
   useRegisterMobileActions("sla-definitions", mobileActions);
 
   const years = React.useMemo(() => Array.from(new Set(vm.policies
@@ -339,6 +324,7 @@ export const SlaDefinitionsSection: React.FC<{
             style={{ display: "none" }}
             type="file"
           />
+          <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && <ActionButton
             disabled={isImporting || !vm.canPublishCatalog}
             iconName="Upload"
@@ -347,22 +333,6 @@ export const SlaDefinitionsSection: React.FC<{
             onClick={() => importInputRef.current?.click()}
             variant="full"
           />}
-          {!isMobile && <ActionButton
-            disabled={!vm.policies.length}
-            iconName="ExcelDocument"
-            label="Xuất Excel"
-            onClick={() => {
-              void vm.exportDefinitions().then((artifact) => {
-                const blobBuffer = new ArrayBuffer(artifact.bytes.byteLength);
-                new Uint8Array(blobBuffer).set(artifact.bytes);
-                saveAs(new Blob([blobBuffer], { type: artifact.mimeType }), artifact.fileName);
-              }).catch((error) => {
-                toast.error(error instanceof Error ? error.message : "Không thể xuất Excel SLA.");
-              });
-            }}
-            variant="ghost"
-          />}
-          <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
         {!isMobile && vm.canManageCatalog && (
           <ActionButton
             iconName="Add"

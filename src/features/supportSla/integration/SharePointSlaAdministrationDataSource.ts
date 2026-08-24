@@ -20,6 +20,8 @@ import type {
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
 import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
+import SlaNotificationOutboxProcessor from "../services/SlaNotificationOutboxProcessor";
+import SlaNotificationPowerAutomateTransport from "../services/SlaNotificationPowerAutomateTransport";
 
 export interface ISlaPolicyAdministrationRepository {
   getAll(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
@@ -103,6 +105,8 @@ export interface ISharePointSlaAdministrationRepositories {
 export default class SharePointSlaAdministrationDataSource
 implements ISlaAdministrationDataSource {
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly notificationProcessor = new SlaNotificationOutboxProcessor();
+  private readonly notificationTransport = new SlaNotificationPowerAutomateTransport();
 
   public constructor(
     private readonly repositories: ISharePointSlaAdministrationRepositories,
@@ -304,9 +308,8 @@ implements ISlaAdministrationDataSource {
 
   public async appendNotificationIfAbsent(
     record: ISlaNotificationOutboxRecord,
-  ): Promise<ISlaNotificationOutboxRecord> {
-    const result = await this.repositories.notifications.appendIfAbsent(record);
-    return result.record;
+  ): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }> {
+    return this.repositories.notifications.appendIfAbsent(record);
   }
 
   public saveNotification(
@@ -318,6 +321,30 @@ implements ISlaAdministrationDataSource {
   public getNotificationLogs():
   Promise<readonly ISlaNotificationOutboxRecord[]> {
     return this.repositories.notifications.getAll();
+  }
+
+  public dispatchNotificationQueue(
+    asOf: Date,
+    batchSize = 100,
+  ) {
+    return this.notificationProcessor.dispatchDue(
+      this.repositories.notifications,
+      this.notificationTransport,
+      asOf,
+      batchSize,
+    );
+  }
+
+  public dispatchNotificationsByIds(
+    ids: readonly number[],
+    asOf: Date,
+  ) {
+    return this.notificationProcessor.dispatchByIds(
+      this.repositories.notifications,
+      this.notificationTransport,
+      ids,
+      asOf,
+    );
   }
 }
 

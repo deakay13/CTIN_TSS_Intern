@@ -303,7 +303,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleNavigate = (path: string) => {
     navigate(path);
-    if (onClose) onClose();
   };
 
   const toggleCollapse = () => {

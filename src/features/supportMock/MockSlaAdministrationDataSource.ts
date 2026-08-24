@@ -348,9 +348,15 @@ implements ISlaAdministrationDataSource {
 
   public async appendNotificationIfAbsent(
     record: ISlaNotificationOutboxRecord,
-  ): Promise<ISlaNotificationOutboxRecord> {
-    const result = await this.notificationRepository.appendIfAbsent(record);
-    return result.record;
+  ): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }> {
+    return this.notificationRepository.appendIfAbsent(record);
+  }
+
+  public async dispatchNotificationsByIds(
+    _ids: readonly number[],
+    _asOf: Date,
+  ): Promise<import("@features/supportSla").ISlaNotificationDispatchResult> {
+    return { attempted: 0, sent: 0, failed: 0, deadLettered: 0 };
   }
 
   public async saveNotification(

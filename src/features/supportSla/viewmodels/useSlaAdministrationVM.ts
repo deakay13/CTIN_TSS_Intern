@@ -60,6 +60,8 @@ export interface ISlaQueueEvaluationSummary {
   failedTickets: number;
   createdNotifications: number;
   existingNotifications: number;
+  sentNotifications: number;
+  failedNotifications: number;
   issueCount: number;
 }
 
@@ -590,8 +592,13 @@ export const useSlaAdministrationVM = (
         throw new Error("Bạn không có quyền ADM để đánh giá hàng đợi thông báo SLA.");
       }
       const asOf = new Date();
-      const currentLogs = await dataSource.getNotificationLogs();
+      const currentLogs = (await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
+        SLA_PERMISSION_ACTION_CODES.notificationManage,
+        { id: log.ticketId, projectKey: String(log.projectId) },
+      ));
       const knownKeys = new Set(currentLogs.map((item) => item.idempotencyKey));
+      const currentLogsByKey = new Map(currentLogs.map((item) => [item.idempotencyKey, item]));
+      const authorizedNotificationIds = new Set<number>();
       const issues: ISlaNotificationEvaluationIssue[] = [];
       const summary: ISlaQueueEvaluationSummary = {
         totalTickets: ticketSlas.length,
@@ -600,10 +607,22 @@ export const useSlaAdministrationVM = (
         failedTickets: 0,
         createdNotifications: 0,
         existingNotifications: 0,
+        sentNotifications: 0,
+        failedNotifications: 0,
         issueCount: 0,
       };
 
       for (const aggregate of ticketSlas) {
+        if (["Resolved", "Closed", "Cancelled"].includes(aggregate.snapshot.ticketStatus || "")) {
+          if (aggregate.snapshot.nextSlaActionAt) {
+            await dataSource.saveTicketSla({
+              ...aggregate,
+              snapshot: { ...aggregate.snapshot, nextSlaActionAt: undefined },
+            });
+          }
+          summary.skippedTickets += 1;
+          continue;
+        }
         const projection = aggregate.snapshot.projection;
         if (!projection) {
           summary.skippedTickets += 1;
@@ -650,6 +669,12 @@ export const useSlaAdministrationVM = (
           ? warnings.filter((warning) => warning.isActive && warning.slaDefinitionId === evaluatedProjection.policy.id)
           : [];
         if (evaluatedAggregate.snapshot.actuals.resolvedAt || evaluatedProjection?.pauseReason || !evaluatedRules.length) {
+          if (evaluatedAggregate.snapshot.nextSlaActionAt) {
+            await dataSource.saveTicketSla({
+              ...evaluatedAggregate,
+              snapshot: { ...evaluatedAggregate.snapshot, nextSlaActionAt: undefined },
+            });
+          }
           summary.skippedTickets += 1;
           continue;
         }
@@ -677,11 +702,33 @@ export const useSlaAdministrationVM = (
           for (const candidate of evaluation.candidates) {
             if (knownKeys.has(candidate.idempotencyKey)) {
               summary.existingNotifications += 1;
+              const existingId = currentLogsByKey.get(candidate.idempotencyKey)?.id;
+              if (existingId) authorizedNotificationIds.add(existingId);
               continue;
             }
-            await dataSource.appendNotificationIfAbsent(candidate);
+            const appended = await dataSource.appendNotificationIfAbsent(candidate);
             knownKeys.add(candidate.idempotencyKey);
-            summary.createdNotifications += 1;
+            if (appended.record.id) authorizedNotificationIds.add(appended.record.id);
+            if (appended.created) summary.createdNotifications += 1;
+            else summary.existingNotifications += 1;
+          }
+          const nextSlaActionAt = notificationRef.current!.getNextActionAt({
+            aggregate: evaluatedAggregate,
+            rules: evaluatedRules,
+            asOf,
+            calendar,
+            completedKeys: Array.from(knownKeys),
+          });
+          const currentNext = evaluatedAggregate.snapshot.nextSlaActionAt?.getTime();
+          if (currentNext !== nextSlaActionAt?.getTime()) {
+            const scheduledAggregate = await dataSource.saveTicketSla({
+              ...evaluatedAggregate,
+              snapshot: { ...evaluatedAggregate.snapshot, nextSlaActionAt },
+            });
+            setTicketSlas((current) => current.map((item) =>
+              item.snapshot.ticketId === scheduledAggregate.snapshot.ticketId
+                ? scheduledAggregate
+                : item));
           }
         } catch (caught) {
           summary.failedTickets += 1;
@@ -692,8 +739,19 @@ export const useSlaAdministrationVM = (
           });
         }
       }
+      if (dataSource.dispatchNotificationsByIds && authorizedNotificationIds.size) {
+        const dispatchResult = await dataSource.dispatchNotificationsByIds(
+          Array.from(authorizedNotificationIds).slice(0, 100),
+          asOf,
+        );
+        summary.sentNotifications = dispatchResult.sent;
+        summary.failedNotifications = dispatchResult.failed;
+      }
       summary.issueCount = issues.length;
-      setNotificationLogs(await dataSource.getNotificationLogs());
+      setNotificationLogs((await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
+        SLA_PERMISSION_ACTION_CODES.notificationManage,
+        { id: log.ticketId, projectKey: String(log.projectId) },
+      )));
       setNotificationIssues(issues);
       setNotificationEvaluationSummary(summary);
       setError(undefined);
@@ -702,7 +760,7 @@ export const useSlaAdministrationVM = (
       setError(thisError(caught, "Không thể đánh giá hàng đợi thông báo SLA."));
       return undefined;
     }
-  }, [canManageNotifications, dataSource, getProjectionCalendar, ticketSlas, warnings]);
+  }, [canManageNotifications, dataSource, getProjectionCalendar, isResourceAllowed, ticketSlas, warnings]);
 
   const updateNotification = React.useCallback(async (
     key: string,
@@ -716,28 +774,17 @@ export const useSlaAdministrationVM = (
         item.idempotencyKey === key);
       if (!record) throw new Error("Không tìm thấy bản ghi thông báo cần cập nhật.");
       await dataSource.saveNotification(transition(record));
-      setNotificationLogs(await dataSource.getNotificationLogs());
+      setNotificationLogs((await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
+        SLA_PERMISSION_ACTION_CODES.notificationManage,
+        { id: log.ticketId, projectKey: String(log.projectId) },
+      )));
       setError(undefined);
       return true;
     } catch (caught) {
       setError(thisError(caught, "Không thể cập nhật notification."));
       return false;
     }
-  }, [canManageNotifications, dataSource, notificationLogs]);
-
-  const markNotificationSent = React.useCallback((key: string) =>
-    updateNotification(key, (record) =>
-      notificationRef.current!.markSent(record, new Date())),
-  [updateNotification]);
-
-  const failNotification = React.useCallback((key: string) =>
-    updateNotification(key, (record) =>
-      notificationRef.current!.markFailed(
-        record,
-        "Notification delivery failed",
-        new Date(),
-      )),
-  [updateNotification]);
+  }, [canManageNotifications, dataSource, isResourceAllowed, notificationLogs]);
 
   const replayNotification = React.useCallback((key: string) =>
     updateNotification(key, (record) =>
@@ -825,8 +872,6 @@ export const useSlaAdministrationVM = (
     resumeSla,
     recalculateSla,
     evaluateNotifications,
-    markNotificationSent,
-    failNotification,
     replayNotification,
   };
 };

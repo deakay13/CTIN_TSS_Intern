@@ -286,6 +286,7 @@ implements ISlaTicketAdministrationWorkspace {
       projectCode: ticket.projectCode || stored.projectCode,
       projectName: ticket.projectName || stored.projectName,
       severity: ticket.severity || stored.severity,
+      ticketStatus: ticket.status,
       policyId: ticket.sla?.policy.id || stored.policyId,
       projection: ticket.sla || stored.projection,
       state: stored.state,

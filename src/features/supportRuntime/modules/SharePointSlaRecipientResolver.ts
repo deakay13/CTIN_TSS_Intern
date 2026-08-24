@@ -103,7 +103,9 @@ export default class SharePointSlaRecipientResolver {
       case "Region": {
         if (!ticket.assignedTeamCode) return false;
         const team = await this.getTeam(ticket.assignedTeamCode);
-        return !!team?.region && keys.indexOf(String(team.region).toLowerCase()) >= 0;
+        if (!team?.region) return false;
+        const expected = this.normalizeRegion(String(team.region));
+        return keys.some((key) => this.normalizeRegion(key) === expected);
       }
       default:
         // Own/Participating/Customer need fields not owned by SLA. Do not
@@ -114,6 +116,17 @@ export default class SharePointSlaRecipientResolver {
 
   private normalizeEmail(value: string): string {
     return value.trim().toLowerCase();
+  }
+
+  private normalizeRegion(value: string): string {
+    const normalized = value.trim().toLocaleLowerCase("vi-VN")
+      .replace(/^miền\s+/, "")
+      .replace(/\s+/g, " ");
+    if (normalized === "bắc") return "north";
+    if (normalized === "trung") return "central";
+    if (normalized === "nam") return "south";
+    if (normalized === "toàn quốc") return "all";
+    return normalized;
   }
 
   private async getDirectory(): Promise<{

@@ -10,7 +10,7 @@ export default class InMemorySlaNotificationRepository implements ISlaNotificati
   public async appendIfAbsent(record: ISlaNotificationOutboxRecord): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }> {
     const existing = this.records.get(record.idempotencyKey);
     if (existing) return { record: this.clone(existing), created: false };
-    const saved = this.clone({ ...record, id: record.id || this.nextId++ });
+    const saved = this.clone({ ...record, id: record.id || this.nextId++, etag: record.etag || '"1"' });
     this.records.set(saved.idempotencyKey, saved);
     return { record: this.clone(saved), created: true };
   }
@@ -27,12 +27,38 @@ export default class InMemorySlaNotificationRepository implements ISlaNotificati
     }
     return Array.from(this.records.values())
       .filter((record) =>
-        (record.status === "Pending" || record.status === "Failed") &&
+        (record.status === "Pending" || record.status === "Failed" || record.status === "Processing") &&
         !!record.nextAttemptAt &&
         record.nextAttemptAt <= asOf)
       .sort((left, right) => left.nextAttemptAt!.getTime() - right.nextAttemptAt!.getTime())
       .slice(0, batchSize)
       .map((record) => this.clone(record));
+  }
+
+  public async getByIds(ids: readonly number[]): Promise<readonly ISlaNotificationOutboxRecord[]> {
+    const requested = new Set(ids);
+    return Array.from(this.records.values())
+      .filter((record) => !!record.id && requested.has(record.id))
+      .map((record) => this.clone(record));
+  }
+
+  public async claim(
+    record: ISlaNotificationOutboxRecord,
+    leaseUntil: Date,
+  ): Promise<ISlaNotificationOutboxRecord | undefined> {
+    const current = this.records.get(record.idempotencyKey);
+    if (!current || current.status === "Sent" || current.status === "DeadLetter") return undefined;
+    if (record.etag && current.etag && record.etag !== current.etag) return undefined;
+    const nextVersion = Number((current.etag || '"0"').replace(/"/g, "")) + 1;
+    const claimed = this.clone({
+      ...current,
+      etag: `"${nextVersion}"`,
+      status: "Processing",
+      nextAttemptAt: leaseUntil,
+      updatedAt: new Date(),
+    });
+    this.records.set(claimed.idempotencyKey, claimed);
+    return this.clone(claimed);
   }
 
   public async save(record: ISlaNotificationOutboxRecord): Promise<ISlaNotificationOutboxRecord> {

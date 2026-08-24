@@ -188,9 +188,9 @@ export {
 export type { ISlaMonitoringResult, ISlaTargetMonitoringResult } from "./services/SlaMonitoringService";
 export {
   default as SlaNotificationOutboxProcessor,
-  type ISlaNotificationDispatchResult,
   type ISlaNotificationTransport,
 } from "./services/SlaNotificationOutboxProcessor";
+export type { ISlaNotificationDispatchResult } from "./models/ISlaNotification";
 export type {
   ISlaExportPlan,
   ISlaKpiSummary,

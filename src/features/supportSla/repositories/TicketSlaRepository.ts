@@ -79,6 +79,31 @@ export default class TicketSlaRepository extends ListRepository implements ITick
     }, []);
   }
 
+  public async getDueForNotificationEvaluation(
+    asOf: Date,
+    batchSize: number,
+  ): Promise<readonly ITicketSlaSnapshot[]> {
+    if (Number.isNaN(asOf.getTime())) throw new Error("SLA evaluation time is invalid.");
+    if (!Number.isInteger(batchSize) || batchSize <= 0 || batchSize >= 5000) {
+      throw new Error("SLA evaluation batch size must be an integer in [1, 4999].");
+    }
+    const lookupField = TICKET_SLA_FIELDS.ticketLookup;
+    const result = await this.getItems<ITicketSlaItem>(this.listTitle(), {
+      select: this.selectFields(),
+      expand: [lookupField, "SLADefinitionId"],
+      filter: `${TICKET_SLA_FIELDS.nextSlaActionAt} le '${asOf.toISOString()}'`,
+      orderBy: [
+        { field: TICKET_SLA_FIELDS.nextSlaActionAt, ascending: true },
+        { field: "Id", ascending: true },
+      ],
+      top: batchSize,
+    });
+    return result.items.map((item) => {
+      const ticket = this.lookup(item[lookupField]);
+      return this.map(item, ticket.Id);
+    });
+  }
+
   public async save(snapshot: ITicketSlaSnapshot): Promise<ITicketSlaSnapshot> {
     const clocks = snapshot.projection?.clocks;
     const values: Record<string, unknown> = {
@@ -94,6 +119,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         snapshot.policyRevisionLabel,
       [TICKET_SLA_FIELDS.responseMinutesActual]: snapshot.actuals.responseMinutesActual,
       [TICKET_SLA_FIELDS.resolutionMinutesActual]: snapshot.actuals.resolutionMinutesActual,
+      [TICKET_SLA_FIELDS.nextSlaActionAt]: snapshot.nextSlaActionAt?.toISOString() ?? null,
     };
     const policyId = snapshot.projection?.policy.id || snapshot.policyId;
     if (!snapshot.id && (!policyId || policyId <= 0)) {
@@ -151,6 +177,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
         responseMinutesActual: this.number(item[TICKET_SLA_FIELDS.responseMinutesActual]),
         resolutionMinutesActual: this.number(item[TICKET_SLA_FIELDS.resolutionMinutesActual]),
       },
+      nextSlaActionAt: this.date(item[TICKET_SLA_FIELDS.nextSlaActionAt]),
       pauseHistory: [],
       createdAt: new Date(String(item.Created)),
       updatedAt: new Date(String(item.Modified)),
@@ -174,6 +201,7 @@ export default class TicketSlaRepository extends ListRepository implements ITick
       TICKET_SLA_FIELDS.status,
       TICKET_SLA_FIELDS.responseMinutesActual,
       TICKET_SLA_FIELDS.resolutionMinutesActual,
+      TICKET_SLA_FIELDS.nextSlaActionAt,
       "Created",
       "Modified",
     ];

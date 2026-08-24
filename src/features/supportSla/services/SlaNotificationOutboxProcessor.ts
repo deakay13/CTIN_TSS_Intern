@@ -1,19 +1,15 @@
 import type {
   ISlaNotificationOutboxRecord,
   ISlaNotificationRepository,
+  ISlaNotificationDispatchResult,
 } from "../models/ISlaNotification";
 import SlaNotificationAutomationService from "./SlaNotificationAutomationService";
+
+const DELIVERY_LEASE_MINUTES = 10;
 
 /** Delivery boundary implemented by Power Automate/Azure Function. */
 export interface ISlaNotificationTransport {
   send(record: ISlaNotificationOutboxRecord): Promise<void>;
-}
-
-export interface ISlaNotificationDispatchResult {
-  attempted: number;
-  sent: number;
-  failed: number;
-  deadLettered: number;
 }
 
 /**
@@ -39,22 +35,47 @@ export default class SlaNotificationOutboxProcessor {
       throw new Error("Notification batch size must be an integer in [1, 4999].");
     }
     const due = await repository.getDue(asOf, batchSize);
+    return this.dispatchRecords(repository, transport, due, asOf);
+  }
+
+  public async dispatchByIds(
+    repository: ISlaNotificationRepository,
+    transport: ISlaNotificationTransport,
+    ids: readonly number[],
+    asOf: Date,
+  ): Promise<ISlaNotificationDispatchResult> {
+    if (Number.isNaN(asOf.getTime())) throw new Error("Notification dispatch time is invalid.");
+    const records = (await repository.getByIds(ids)).filter((record) =>
+      (record.status === "Pending" || record.status === "Failed" || record.status === "Processing") &&
+      !!record.nextAttemptAt && record.nextAttemptAt <= asOf);
+    return this.dispatchRecords(repository, transport, records, asOf);
+  }
+
+  private async dispatchRecords(
+    repository: ISlaNotificationRepository,
+    transport: ISlaNotificationTransport,
+    records: readonly ISlaNotificationOutboxRecord[],
+    asOf: Date,
+  ): Promise<ISlaNotificationDispatchResult> {
     const result: ISlaNotificationDispatchResult = {
       attempted: 0,
       sent: 0,
       failed: 0,
       deadLettered: 0,
     };
-    for (const record of due) {
+    for (const record of records) {
       if (record.status === "Sent" || record.status === "DeadLetter") continue;
+      const leaseUntil = new Date(asOf.getTime() + DELIVERY_LEASE_MINUTES * 60 * 1000);
+      const claimed = await repository.claim(record, leaseUntil);
+      if (!claimed) continue;
       result.attempted += 1;
       try {
-        await transport.send(record);
-        await repository.save(this.automation.markSent(record, asOf));
+        await transport.send(claimed);
+        await repository.save(this.automation.markSent(claimed, asOf));
         result.sent += 1;
       } catch (caught) {
         const failed = this.automation.markFailed(
-          record,
+          claimed,
           caught instanceof Error ? caught.message : "Notification delivery failed",
           asOf,
         );

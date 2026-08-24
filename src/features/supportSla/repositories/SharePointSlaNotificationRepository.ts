@@ -5,6 +5,7 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 
 import type {
   ISlaNotificationOutboxRecord,
@@ -20,10 +21,10 @@ interface ILookupValue {
   TicketCode?: string;
 }
 
-type INotificationItem = Record<
-  string,
-  string | number | ILookupValue | undefined
->;
+type INotificationItem = Record<string, unknown> & {
+  "@odata.etag"?: string;
+  __metadata?: { etag?: string };
+};
 
 const invalidNotificationWarningIds = new Set<number | string>();
 
@@ -46,9 +47,22 @@ implements ISlaNotificationRepository {
     if (existing.items.length && typeof existing.items[0].Id === "number") {
       return { record: { ...record, id: existing.items[0].Id }, created: false };
     }
-    const created = await this.addItem<{ Id?: number }>(this.listTitle(), this.toPayload(record));
-    if (!created.Id) throw new Error("SharePoint did not return the notification log ID.");
-    return { record: { ...record, id: created.Id }, created: true };
+    try {
+      const created = await this.addItem<{ Id?: number }>(this.listTitle(), this.toPayload(record, false));
+      if (!created.Id) throw new Error("SharePoint did not return the notification log ID.");
+      return { record: { ...record, id: created.Id }, created: true };
+    } catch (caught) {
+      // IdempotencyKey is unique in the live schema. A concurrent append can
+      // win after the lookup above; reconcile that conflict as an existing row.
+      const reconciled = await this.getItems<INotificationItem>(this.listTitle(), {
+        select: ["Id"],
+        filter: `IdempotencyKey eq '${this.escape(record.idempotencyKey)}'`,
+        top: 1,
+      });
+      const id = reconciled.items[0]?.Id;
+      if (typeof id === "number") return { record: { ...record, id }, created: false };
+      throw caught;
+    }
   }
 
   public async getAll(): Promise<readonly ISlaNotificationOutboxRecord[]> {
@@ -73,7 +87,7 @@ implements ISlaNotificationRepository {
     const result = await this.getItems<INotificationItem>(this.listTitle(), {
       select: this.selectFields(),
       expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
-      filter: `SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed') and NextAttemptAt le '${instant}'`,
+      filter: `SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed' or Status eq 'Processing') and NextAttemptAt le '${instant}'`,
       orderBy: [{ field: "NextAttemptAt", ascending: true }, { field: "Id", ascending: true }],
       top: batchSize,
     });
@@ -83,13 +97,76 @@ implements ISlaNotificationRepository {
     return this.mapItems(result.items);
   }
 
+  public async getByIds(ids: readonly number[]): Promise<readonly ISlaNotificationOutboxRecord[]> {
+    const normalized = Array.from(new Set(ids.filter((id) => Number.isInteger(id) && id > 0)));
+    if (!normalized.length) return [];
+    if (normalized.length > 100) throw new Error("Notification ID batch cannot exceed 100 items.");
+    const result = await this.getItems<INotificationItem>(this.listTitle(), {
+      select: this.selectFields(),
+      expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
+      filter: `SourceModule eq 'SLA' and (${normalized.map((id) => `Id eq ${id}`).join(" or ")})`,
+      top: normalized.length,
+    });
+    return this.mapItems(result.items);
+  }
+
+  public async claim(
+    record: ISlaNotificationOutboxRecord,
+    leaseUntil: Date,
+  ): Promise<ISlaNotificationOutboxRecord | undefined> {
+    if (!record.id) throw new Error("Notification log ID is required for claim.");
+    if (Number.isNaN(leaseUntil.getTime())) throw new Error("Notification lease time is invalid.");
+    let candidate = record;
+    if (!candidate.etag) {
+      const current = await this.getItemById<INotificationItem>(this.listTitle(), record.id, {
+        select: this.selectFields(),
+        expand: ["TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId"],
+      });
+      if (!current) return undefined;
+      candidate = this.map(current);
+    }
+    if (!candidate.etag) throw new Error("Notification ETag is required for atomic claim.");
+    if (candidate.status === "Sent" || candidate.status === "DeadLetter") return undefined;
+    const entityType = await this.ensureListItemEntityType(this.listTitle());
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemEndpoint(this.listTitle(), record.id),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+          "IF-MATCH": candidate.etag,
+          "X-HTTP-Method": "MERGE",
+        },
+        body: JSON.stringify({
+          __metadata: { type: entityType },
+          Status: "Processing",
+          NextAttemptAt: leaseUntil.toISOString(),
+        }),
+      },
+    );
+    if (response.status === 412) return undefined;
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Không thể claim thông báo SLA #${record.id}. HTTP ${response.status}. ${detail}`);
+    }
+    return {
+      ...candidate,
+      status: "Processing",
+      nextAttemptAt: leaseUntil,
+      updatedAt: new Date(),
+    };
+  }
+
   public async save(record: ISlaNotificationOutboxRecord): Promise<ISlaNotificationOutboxRecord> {
     if (!record.id) throw new Error("Notification log ID is required for update.");
-    await this.updateItem(this.listTitle(), record.id, this.toPayload(record));
+    await this.updateItem(this.listTitle(), record.id, this.toPayload(record, true));
     return { ...record, recipients: record.recipients.slice() };
   }
 
-  private toPayload(record: ISlaNotificationOutboxRecord): Record<string, unknown> {
+  private toPayload(record: ISlaNotificationOutboxRecord, clearEmpty: boolean): Record<string, unknown> {
     if (record.target === "update") {
       throw new Error("TSS_NotificationLogs does not support the update target choice.");
     }
@@ -109,9 +186,9 @@ implements ISlaNotificationRepository {
       Status: record.status,
       RetryCount: record.retryCount,
       MaxRetries: record.maxRetries,
-      NextAttemptAt: record.nextAttemptAt?.toISOString(),
-      SentAt: record.sentAt?.toISOString(),
-      LastError: record.lastError,
+      NextAttemptAt: record.nextAttemptAt?.toISOString() ?? (clearEmpty ? null : undefined),
+      SentAt: record.sentAt?.toISOString() ?? (clearEmpty ? null : undefined),
+      LastError: record.lastError ?? (clearEmpty ? null : undefined),
       SourceModule: "SLA",
     };
   }
@@ -124,8 +201,10 @@ implements ISlaNotificationRepository {
     const policy = this.optionalLookup(item.SLADefinitionId);
     const warningRule = this.optionalLookup(item.WarningRuleId);
     const idempotencyKey = this.requiredString(item.IdempotencyKey || item.EntityKey, "IdempotencyKey");
+    const status = this.status(item.Status);
     return {
       id: this.number(item.Id, "Id"),
+      etag: this.etag(item),
       idempotencyKey,
       ticketSlaId: ticketSla?.Id,
       ticketId: ticket.Id,
@@ -141,10 +220,14 @@ implements ISlaNotificationRepository {
       action: this.action(item.ActionType),
       channel: this.channel(item.Channel),
       recipients,
-      status: this.status(item.Status),
+      status,
       retryCount: this.number(item.RetryCount, "RetryCount", false),
       maxRetries: this.number(item.MaxRetries, "MaxRetries", false) || 5,
-      nextAttemptAt: this.date(item.NextAttemptAt),
+      // Sent/dead-letter records are terminal. Ignore stale SharePoint values
+      // left by older deployments so they cannot appear scheduled again.
+      nextAttemptAt: status === "Sent" || status === "DeadLetter"
+        ? undefined
+        : this.date(item.NextAttemptAt),
       sentAt: this.date(item.SentAt),
       lastError: typeof item.LastError === "string" ? item.LastError : undefined,
       createdAt: this.date(item.Created) || new Date(0),
@@ -188,7 +271,7 @@ implements ISlaNotificationRepository {
     if (item.Target !== "response" && item.Target !== "onsite" && item.Target !== "workaround" && item.Target !== "resolution") issues.push(`Target=${String(item.Target)}`);
     if (item.ActionType !== "Warn" && item.ActionType !== "L1" && item.ActionType !== "L2" && item.ActionType !== "L3" && item.ActionType !== "Leadership" && item.ActionType !== "EscalateL1" && item.ActionType !== "EscalateL2" && item.ActionType !== "EscalateL3") issues.push(`ActionType=${String(item.ActionType)}`);
     if (item.Channel !== "Email" && item.Channel !== "Teams") issues.push(`Channel=${String(item.Channel)}`);
-    if (item.Status !== "Pending" && item.Status !== "Sent" && item.Status !== "Failed" && item.Status !== "DeadLetter") issues.push(`Status=${String(item.Status)}`);
+    if (item.Status !== "Pending" && item.Status !== "Processing" && item.Status !== "Sent" && item.Status !== "Failed" && item.Status !== "DeadLetter") issues.push(`Status=${String(item.Status)}`);
     return issues.length ? issues.join("; ") : "Unknown mapping error";
   }
 
@@ -208,7 +291,10 @@ implements ISlaNotificationRepository {
   }
 
   private optionalLookup(value: INotificationItem[string], fallbackId?: INotificationItem[string]): ILookupValue | undefined {
-    if (value && typeof value === "object" && Number.isInteger(value.Id)) return value;
+    if (value && typeof value === "object") {
+      const lookup = value as Partial<ILookupValue>;
+      if (Number.isInteger(lookup.Id)) return lookup as ILookupValue;
+    }
     return typeof fallbackId === "number" && Number.isInteger(fallbackId) && fallbackId > 0
       ? { Id: fallbackId }
       : undefined;
@@ -247,7 +333,7 @@ implements ISlaNotificationRepository {
   }
 
   private status(value: INotificationItem[string]): SlaNotificationStatus {
-    if (value === "Pending" || value === "Sent" || value === "Failed" || value === "DeadLetter") return value;
+    if (value === "Pending" || value === "Processing" || value === "Sent" || value === "Failed" || value === "DeadLetter") return value;
     throw new Error("Notification has an invalid Status.");
   }
 
@@ -266,6 +352,10 @@ implements ISlaNotificationRepository {
   private requiredString(value: INotificationItem[string], field: string): string {
     if (typeof value === "string" && value.trim()) return value;
     throw new Error(`Notification field '${field}' is required.`);
+  }
+
+  private etag(item: INotificationItem): string | undefined {
+    return item["@odata.etag"] || item.__metadata?.etag;
   }
 
   private versionFromIdempotencyKey(value: string): number {

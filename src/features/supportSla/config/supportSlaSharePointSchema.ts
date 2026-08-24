@@ -346,6 +346,7 @@ export const TICKET_SLA_FIELDS = {
   status: "SlaStatus",
   responseMinutesActual: "ResponseMinutesActual",
   resolutionMinutesActual: "ResolutionMinutesActual",
+  nextSlaActionAt: "NextSlaActionAt",
 } as const;
 
 export const TICKET_SLA_EVENT_FIELDS = {
@@ -360,13 +361,15 @@ export const TICKET_SLA_EVENT_FIELDS = {
 
 export const SLA_NOTIFICATION_LOG_FIELDS = {
   entityKey: "EntityKey",
+  idempotencyKey: "IdempotencyKey",
   channel: "Channel",
+  status: "Status",
+  nextAttemptAt: "NextAttemptAt",
 } as const;
 
 /**
- * Read-only schema evidence from `.agent/chema/tss-sharepoint-schema-current.json`
- * (captured 2026-07-30). Production adapters may only use these fields until
- * the SharePoint owner refreshes and approves a newer inspection result.
+ * Read-only schema evidence from the live SharePoint inspection captured at
+ * `.agent/schema/tss-sharepoint-all-columns-live-2026-08-24T03-20-30-068Z.json`.
  */
 export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   definitions: ["SlaCode", "Description", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
@@ -375,9 +378,9 @@ export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority"],
-  ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
+  ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual", "NextSlaActionAt"],
   ticketSlaEvents: ["TicketSLAId", "EventType"],
-  notificationLogs: ["EntityKey", "Channel"],
+  notificationLogs: ["EntityKey", "IdempotencyKey", "TicketId", "TicketSLAId", "ProjectId", "SLADefinitionId", "WarningRuleId", "Target", "ActionType", "Channel", "RecipientsJson", "Status", "RetryCount", "MaxRetries", "NextAttemptAt", "SentAt", "LastError", "SourceModule"],
 } as const;
 
 /** Critical fields confirmed by the 2026-07-30 schema checklist. */
@@ -400,7 +403,11 @@ export const SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS = [
   "TSS_SLAWarnings.MilestoneType",
   "TSS_TicketSLA.OnsiteDueAt",
   "TSS_TicketSLA.WorkaroundDueAt",
+  "TSS_TicketSLA.NextSlaActionAt",
   "TSS_TicketSLAEvents.TicketSLAId",
+  "TSS_NotificationLogs.IdempotencyKey",
+  "TSS_NotificationLogs.Status",
+  "TSS_NotificationLogs.NextAttemptAt",
 ] as const;
 
 export const SLA_SHAREPOINT_SCHEMA_STATUS = {

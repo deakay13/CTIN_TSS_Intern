@@ -47,7 +47,7 @@ describe("SharePointSlaNotificationRepository", () => {
     await repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 100);
 
     expect(getItems).toHaveBeenCalledWith("TSS_NotificationLogs", expect.objectContaining({
-      filter: expect.stringContaining("SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed') and NextAttemptAt le '2026-07-30T01:00:00.000Z'"),
+      filter: expect.stringContaining("SourceModule eq 'SLA' and (Status eq 'Pending' or Status eq 'Failed' or Status eq 'Processing') and NextAttemptAt le '2026-07-30T01:00:00.000Z'"),
       top: 100,
       orderBy: [{ field: "NextAttemptAt", ascending: true }, { field: "Id", ascending: true }],
     }));
@@ -89,6 +89,32 @@ describe("SharePointSlaNotificationRepository", () => {
     expect(getItems).toHaveBeenCalled();
   });
 
+  it("ignores a stale next-attempt date after SharePoint reports the notification as sent", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 101,
+      TicketIdId: 10,
+      IdempotencyKey: record().idempotencyKey,
+      Target: "response",
+      ActionType: "L1",
+      Channel: "Email",
+      RecipientsJson: JSON.stringify(record().recipients),
+      Status: "Sent",
+      RetryCount: 0,
+      MaxRetries: 5,
+      NextAttemptAt: "2026-07-30T00:00:00.000Z",
+      SentAt: "2026-07-30T01:00:00.000Z",
+      Created: "2026-07-30T00:00:00.000Z",
+      Modified: "2026-07-30T01:00:00.000Z",
+    }]);
+
+    await expect(repository.getAll()).resolves.toMatchObject([{
+      status: "Sent",
+      nextAttemptAt: undefined,
+      sentAt: new Date("2026-07-30T01:00:00.000Z"),
+    }]);
+  });
+
   it("warns once per invalid SLA notification log id", async () => {
     const repository = new SharePointSlaNotificationRepository({} as never);
     const invalidItem = { Id: 99, SourceModule: "SLA" };
@@ -107,5 +133,26 @@ describe("SharePointSlaNotificationRepository", () => {
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 1, SourceModule: "SLA", RecipientsJson: "not-json" }] });
 
     await expect(repository.getDue(new Date("2026-07-30T01:00:00.000Z"), 1)).resolves.toEqual([]);
+  });
+
+  it("clears retry fields with null after a notification is sent", async () => {
+    const repository = new SharePointSlaNotificationRepository({} as never);
+    const update = jest.spyOn(repository, "updateItem").mockResolvedValue({});
+
+    await repository.save({
+      ...record(),
+      id: 101,
+      status: "Sent",
+      nextAttemptAt: undefined,
+      sentAt: new Date("2026-07-30T01:00:00.000Z"),
+      lastError: undefined,
+    });
+
+    expect(update).toHaveBeenCalledWith("TSS_NotificationLogs", 101, expect.objectContaining({
+      Status: "Sent",
+      NextAttemptAt: null,
+      SentAt: "2026-07-30T01:00:00.000Z",
+      LastError: null,
+    }));
   });
 });

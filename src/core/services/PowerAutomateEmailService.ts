@@ -22,6 +22,14 @@ export interface IEmailNotificationPayload {
   };
   subject: string;
   emailContent: string;
+  /** Durable delivery identity used by Power Automate to deduplicate retries. */
+  idempotencyKey?: string;
+  notificationLogId?: number;
+  ticketId?: number;
+  ticketCode?: string;
+  action?: string;
+  target?: string;
+  channel?: string;
   attachments?: Array<{
     fileName: string;
     fileContent: string;

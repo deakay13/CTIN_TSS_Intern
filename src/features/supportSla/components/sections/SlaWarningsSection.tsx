@@ -30,7 +30,7 @@ import styles from "../../styles/SlaManagementPage.module.scss";
 type NotificationCommand =
   | { kind: "evaluate"; title: string; message: string }
   | {
-    kind: "sent" | "fail" | "replay";
+    kind: "replay";
     key: string;
     title: string;
     message: string;
@@ -91,7 +91,7 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "sla-warnings:evaluate",
-      label: showNotificationLog ? "Quay lại" : "Đánh giá hàng đợi",
+      label: showNotificationLog ? "Quay lại" : "Quét và gửi cảnh báo",
       iconName: showNotificationLog ? "Back" : "Processing",
       visible: vm.canManageNotifications,
       loading: isRunningCommand && command?.kind === "evaluate",
@@ -99,10 +99,10 @@ export const SlaWarningsSection: React.FC<{
         ? setShowNotificationLog(false)
         : setCommand({
           kind: "evaluate",
-          title: "Đánh giá hàng đợi thông báo?",
-          message: "Hệ thống sẽ quét toàn bộ Ticket SLA đang hoạt động, kiểm tra ngưỡng, phân giải người nhận ADM và chỉ tạo thông báo chưa tồn tại.",
+          title: "Quét và gửi cảnh báo SLA?",
+          message: "Hệ thống sẽ kiểm tra các Ticket SLA trong phạm vi bạn quản lý, tạo thông báo chưa tồn tại và gửi email cho người nhận được cấu hình.",
         }),
-      ariaLabel: showNotificationLog ? "Quay lại danh sách cảnh báo" : "Đánh giá hàng đợi thông báo SLA",
+      ariaLabel: showNotificationLog ? "Quay lại danh sách cảnh báo" : "Quét và gửi cảnh báo SLA",
     },
   ], [command, isImportingWarnings, isRunningCommand, openCreate, showNotificationLog, vm.canManageNotifications]);
   useRegisterMobileActions("sla-warnings", mobileActions);
@@ -269,18 +269,6 @@ export const SlaWarningsSection: React.FC<{
       render: (log) => slaNotificationChannelLabel(log.channel),
     },
     {
-      id: "key",
-      title: "Khóa chống trùng",
-      width: "190px",
-      render: (log) => (
-        <code title={log.idempotencyKey}>
-          {log.idempotencyKey.length > 22
-            ? `${log.idempotencyKey.slice(0, 22)}…`
-            : log.idempotencyKey}
-        </code>
-      ),
-    },
-    {
       id: "recipients",
       title: "Người nhận",
       width: "200px",
@@ -305,10 +293,18 @@ export const SlaWarningsSection: React.FC<{
       render: (log) => `${log.retryCount}/${log.maxRetries}`,
     },
     {
+      id: "sentAt",
+      title: "Đã gửi lúc",
+      width: "170px",
+      render: (log) => log.sentAt?.toLocaleString() || "—",
+    },
+    {
       id: "next",
       title: "Lần gửi tiếp theo",
       width: "170px",
-      render: (log) => log.nextAttemptAt?.toLocaleString() || "—",
+      render: (log) => log.status === "Sent" || log.status === "DeadLetter"
+        ? "—"
+        : (log.nextAttemptAt?.toLocaleString() || "—"),
     },
     {
       id: "actions",
@@ -320,15 +316,6 @@ export const SlaWarningsSection: React.FC<{
       render: (log) => {
         if (!vm.canManageNotifications) return <span title="Bạn chỉ có quyền xem">Chỉ xem</span>;
         const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
-        if (log.status === "Pending" || log.status === "Failed") {
-          actions.push({
-            key: "sent", text: "Đánh dấu đã gửi", iconName: "CheckMark", disabled: isRunningCommand,
-            onClick: () => setCommand({ kind: "sent", key: log.idempotencyKey, title: "Đánh dấu đã gửi?", message: `Thông báo của ${log.ticketCode} sẽ chuyển sang trạng thái đã gửi.` }),
-          }, {
-            key: "fail", text: "Đánh dấu thất bại", iconName: "ErrorBadge", disabled: isRunningCommand,
-            onClick: () => setCommand({ kind: "fail", key: log.idempotencyKey, title: "Đánh dấu gửi thất bại?", message: `Thông báo của ${log.ticketCode} sẽ được ghi nhận gửi thất bại.` }),
-          });
-        }
         if (log.status === "DeadLetter") actions.push({
           key: "replay", text: "Đưa lại vào hàng đợi", iconName: "Refresh", disabled: isRunningCommand,
           onClick: () => setCommand({ kind: "replay", key: log.idempotencyKey, title: "Đưa lại vào hàng đợi?", message: `Thông báo của ${log.ticketCode} sẽ được đưa lại vào hàng đợi.` }),
@@ -352,32 +339,25 @@ export const SlaWarningsSection: React.FC<{
       if (command.kind === "evaluate") {
         const result = await vm.evaluateNotifications();
         if (!result) {
-          toast.error(vm.error || "Không thể đánh giá hàng đợi thông báo SLA.");
+          toast.error(vm.error || "Không thể quét và gửi cảnh báo SLA.");
           return;
         }
         const message = `Đã quét ${result.totalTickets} Ticket SLA: ` +
           `${result.evaluatedTickets} được đánh giá, ` +
           `${result.createdNotifications} thông báo mới, ` +
-          `${result.existingNotifications} thông báo đã tồn tại.`;
-        if (result.failedTickets || result.issueCount) toast.warning(
-          `${message} Có ${result.failedTickets} Ticket lỗi và ${result.issueCount} cảnh báo thiếu dữ liệu.`,
+          `${result.existingNotifications} thông báo đã tồn tại, ` +
+          `${result.sentNotifications} thông báo đã gửi.`;
+        if (result.failedTickets || result.failedNotifications || result.issueCount) toast.warning(
+          `${message} Có ${result.failedTickets} Ticket lỗi, ${result.failedNotifications} thông báo gửi lỗi và ${result.issueCount} cảnh báo thiếu dữ liệu.`,
         );
         else toast.success(message);
         setShowNotificationLog(true);
         setCommand(undefined);
         return;
       }
-      const success = command.kind === "sent"
-        ? await vm.markNotificationSent(command.key)
-        : command.kind === "fail"
-          ? await vm.failNotification(command.key)
-          : await vm.replayNotification(command.key);
+      const success = await vm.replayNotification(command.key);
       if (success) {
-        toast.success(command.kind === "sent"
-          ? "Đã đánh dấu thông báo là đã gửi."
-          : command.kind === "fail"
-            ? "Đã đánh dấu thông báo gửi thất bại."
-            : "Đã đưa thông báo bị ngừng xử lý vào hàng đợi lại.");
+        toast.success("Đã đưa thông báo bị ngừng xử lý vào hàng đợi lại.");
         setCommand(undefined);
       } else {
         toast.error(vm.error || "Không thể thực hiện thao tác thông báo đã chọn.");
@@ -392,7 +372,7 @@ export const SlaWarningsSection: React.FC<{
       <SlaMetricStrip metrics={showNotificationLog ? [
         {
           label: "Đang chờ gửi",
-          value: vm.notificationLogs.filter((item) => item.status === "Pending").length,
+          value: vm.notificationLogs.filter((item) => item.status === "Pending" || item.status === "Processing").length,
         },
         {
           label: "Đã gửi",
@@ -485,21 +465,21 @@ export const SlaWarningsSection: React.FC<{
                 label="Nhập cảnh báo Excel"
                 loading={isImportingWarnings}
                 onClick={() => warningImportInputRef.current?.click()}
-                variant="ghost"
+                variant="full"
               />
             </>
           )}
           {!isMobile && vm.canManageNotifications && (
             <ActionButton
               iconName={showNotificationLog ? "Back" : "Processing"}
-              label={showNotificationLog ? "Quay lại" : "Đánh giá hàng đợi"}
+              label={showNotificationLog ? "Quay lại" : "Quét và gửi cảnh báo"}
               loading={isRunningCommand && command?.kind === "evaluate"}
               onClick={() => showNotificationLog
                 ? setShowNotificationLog(false)
                 : setCommand({
                   kind: "evaluate",
-                  title: "Đánh giá hàng đợi thông báo?",
-                  message: "Hệ thống sẽ quét toàn bộ Ticket SLA đang hoạt động, kiểm tra ngưỡng, phân giải người nhận ADM và chỉ tạo thông báo chưa tồn tại.",
+                  title: "Quét và gửi cảnh báo SLA?",
+                  message: "Hệ thống sẽ kiểm tra các Ticket SLA trong phạm vi bạn quản lý, tạo thông báo chưa tồn tại và gửi email cho người nhận được cấu hình.",
                 })}
               variant="full"
             />
@@ -515,17 +495,18 @@ export const SlaWarningsSection: React.FC<{
               <strong>Kết quả lần đánh giá gần nhất</strong>
               <span>{vm.notificationEvaluationSummary.evaluatedTickets}/{vm.notificationEvaluationSummary.totalTickets} Ticket đã đánh giá</span>
               <span>{vm.notificationEvaluationSummary.createdNotifications} thông báo mới</span>
+              <span>{vm.notificationEvaluationSummary.sentNotifications} thông báo đã gửi</span>
               <span>{vm.notificationEvaluationSummary.existingNotifications} thông báo đã tồn tại</span>
               <span>{vm.notificationEvaluationSummary.skippedTickets} Ticket bỏ qua</span>
-              {(vm.notificationEvaluationSummary.failedTickets > 0 || vm.notificationEvaluationSummary.issueCount > 0) && (
-                <span>{vm.notificationEvaluationSummary.failedTickets} Ticket lỗi · {vm.notificationEvaluationSummary.issueCount} cảnh báo thiếu dữ liệu</span>
+              {(vm.notificationEvaluationSummary.failedTickets > 0 || vm.notificationEvaluationSummary.failedNotifications > 0 || vm.notificationEvaluationSummary.issueCount > 0) && (
+                <span>{vm.notificationEvaluationSummary.failedTickets} Ticket lỗi · {vm.notificationEvaluationSummary.failedNotifications} thông báo gửi lỗi · {vm.notificationEvaluationSummary.issueCount} cảnh báo thiếu dữ liệu</span>
               )}
             </div>
           )}
           {!isCompactViewport && <div className={styles.slaDesktopTable}>
             <DataTable
               columns={visibleLogColumns}
-              emptyDescription="Đánh giá hàng đợi để tạo các thông báo dự kiến."
+              emptyDescription="Quét để tạo các thông báo chờ gửi."
               emptyTitle="Chưa có thông báo dự kiến"
               items={logPagination.paginatedItems}
             />
@@ -533,10 +514,6 @@ export const SlaWarningsSection: React.FC<{
           {isCompactViewport && <SlaMobileCardList
             cards={logPagination.paginatedItems.map((log) => {
               const actions = [] as React.ComponentProps<typeof SlaOverflowActions>["actions"];
-              if (vm.canManageNotifications && (log.status === "Pending" || log.status === "Failed")) {
-                actions.push({ key: "sent", text: "Đánh dấu đã gửi", iconName: "CheckMark", disabled: isRunningCommand, onClick: () => setCommand({ kind: "sent", key: log.idempotencyKey, title: "Đánh dấu đã gửi?", message: `Thông báo của ${log.ticketCode} sẽ chuyển sang trạng thái đã gửi.` }) });
-                actions.push({ key: "fail", text: "Đánh dấu thất bại", iconName: "ErrorBadge", disabled: isRunningCommand, onClick: () => setCommand({ kind: "fail", key: log.idempotencyKey, title: "Đánh dấu gửi thất bại?", message: `Thông báo của ${log.ticketCode} sẽ được ghi nhận gửi thất bại.` }) });
-              }
               if (vm.canManageNotifications && log.status === "DeadLetter") {
                 actions.push({ key: "replay", text: "Đưa lại vào hàng đợi", iconName: "Refresh", disabled: isRunningCommand, onClick: () => setCommand({ kind: "replay", key: log.idempotencyKey, title: "Đưa lại vào hàng đợi?", message: `Thông báo của ${log.ticketCode} sẽ được đưa lại vào hàng đợi.` }) });
               }
@@ -551,7 +528,13 @@ export const SlaWarningsSection: React.FC<{
                   { label: "Kênh gửi", value: slaNotificationChannelLabel(log.channel) },
                   { label: "Người nhận", value: log.recipients.join(", ") },
                   { label: "Số lần thử lại", value: `${log.retryCount}/${log.maxRetries}` },
-                  { label: "Lần gửi tiếp theo", value: log.nextAttemptAt?.toLocaleString() || "—" },
+                  { label: "Đã gửi lúc", value: log.sentAt?.toLocaleString() || "—" },
+                  {
+                    label: "Lần gửi tiếp theo",
+                    value: log.status === "Sent" || log.status === "DeadLetter"
+                      ? "—"
+                      : (log.nextAttemptAt?.toLocaleString() || "—"),
+                  },
                   { label: "Lỗi gần nhất", value: log.lastError || "—" },
                 ],
                 item: log,

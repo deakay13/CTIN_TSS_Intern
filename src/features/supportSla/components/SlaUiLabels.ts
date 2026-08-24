@@ -35,9 +35,13 @@ export const slaSeverityLabel = (severity: string): string => {
 
 export const slaWarningMilestoneLabel = (milestone: string): string => ({
   Response: "Phản hồi đầu tiên",
+  response: "Phản hồi đầu tiên",
   Onsite: "Xử lý trực tiếp",
+  onsite: "Xử lý trực tiếp",
   Workaround: "Khắc phục tạm thời",
+  workaround: "Khắc phục tạm thời",
   Resolution: "Xử lý hoàn tất",
+  resolution: "Xử lý hoàn tất",
 })[milestone] || milestone;
 
 export const slaWarningActionLabel = (action: string): string => ({
@@ -50,6 +54,7 @@ export const slaWarningActionLabel = (action: string): string => ({
 
 export const slaNotificationStatusLabel = (status: string): string => ({
   Pending: "Chờ gửi",
+  Processing: "Đang gửi",
   Sent: "Đã gửi",
   Failed: "Gửi thất bại",
   DeadLetter: "Ngừng xử lý",

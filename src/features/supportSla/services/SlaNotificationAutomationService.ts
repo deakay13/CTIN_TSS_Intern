@@ -12,6 +12,7 @@ import type { ITicketSlaTargetClock, TicketSlaTarget } from "../models/ITicketSl
 import { SLA_WORKING_DAY_MINUTES } from "./SlaDurationUnitPolicy";
 
 const MINUTE_IN_MILLISECONDS = 60 * 1000;
+const TERMINAL_TICKET_STATUSES = new Set(["Resolved", "Closed", "Cancelled"]);
 const MILESTONE_TARGET: Readonly<Record<SlaWarningMilestone, TicketSlaTarget>> = {
   Response: "response",
   Onsite: "onsite",
@@ -30,7 +31,8 @@ export default class SlaNotificationAutomationService {
       throw new Error("Notification maxRetries must be a positive integer.");
     }
     const projection = input.aggregate.snapshot.projection;
-    if (!projection || input.aggregate.snapshot.actuals.resolvedAt || projection.pauseReason) {
+    if (!projection || input.aggregate.snapshot.actuals.resolvedAt || projection.pauseReason ||
+      TERMINAL_TICKET_STATUSES.has(input.aggregate.snapshot.ticketStatus || "")) {
       return { candidates: [], issues: [] };
     }
     const candidates: ISlaNotificationOutboxRecord[] = [];
@@ -152,7 +154,8 @@ export default class SlaNotificationAutomationService {
 
   public getNextActionAt(input: ISlaNextActionInput): Date | undefined {
     const projection = input.aggregate.snapshot.projection;
-    if (!projection || projection.pauseReason || input.aggregate.snapshot.actuals.resolvedAt) return undefined;
+    if (!projection || projection.pauseReason || input.aggregate.snapshot.actuals.resolvedAt ||
+      TERMINAL_TICKET_STATUSES.has(input.aggregate.snapshot.ticketStatus || "")) return undefined;
     if (projection.calendarType === "BusinessHours" &&
       (!input.calendar || input.calendar.kind !== "BusinessHours")) {
       return undefined;
@@ -169,7 +172,7 @@ export default class SlaNotificationAutomationService {
           rule.id,
           target,
           rule.action,
-          "Email",
+          rule.notificationChannels[0],
         );
         if (!clock || completed.has(keyPrefix)) return dates;
         const actionAt = this.actionAt(

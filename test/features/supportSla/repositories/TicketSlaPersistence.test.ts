@@ -64,6 +64,23 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(saved.id).toBe(44);
   });
 
+  it("queries the indexed NextSlaActionAt and clears it with null", async () => {
+    const repository = new TicketSlaRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+    await repository.getDueForNotificationEvaluation(new Date("2026-08-24T03:00:00.000Z"), 100);
+    expect(getItems).toHaveBeenCalledWith("TSS_TicketSLA", expect.objectContaining({
+      filter: "NextSlaActionAt le '2026-08-24T03:00:00.000Z'",
+      orderBy: [{ field: "NextSlaActionAt", ascending: true }, { field: "Id", ascending: true }],
+      top: 100,
+    }));
+
+    const update = jest.spyOn(repository, "updateItem").mockResolvedValue({});
+    await repository.save({ ...aggregate().snapshot, id: 44, nextSlaActionAt: undefined });
+    expect(update).toHaveBeenCalledWith("TSS_TicketSLA", 44, expect.objectContaining({
+      NextSlaActionAt: null,
+    }));
+  });
+
   it("appends SLA events once by EventKey", async () => {
     const repository = new TicketSlaEventRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });

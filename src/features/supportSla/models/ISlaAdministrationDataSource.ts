@@ -10,6 +10,7 @@ import type {
 import type {
   ISlaNotificationOutboxRecord,
   ISlaRecipientContext,
+  ISlaNotificationDispatchResult,
 } from "./ISlaNotification";
 import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
 import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
@@ -73,9 +74,19 @@ export interface ISlaAdministrationDataSource {
   ): Promise<ISlaRecipientContext>;
   appendNotificationIfAbsent(
     record: ISlaNotificationOutboxRecord,
-  ): Promise<ISlaNotificationOutboxRecord>;
+  ): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }>;
   saveNotification(
     record: ISlaNotificationOutboxRecord,
   ): Promise<ISlaNotificationOutboxRecord>;
   getNotificationLogs(): Promise<readonly ISlaNotificationOutboxRecord[]>;
+  /** Dispatches due notification outbox records through the configured transport. */
+  dispatchNotificationQueue?(
+    asOf: Date,
+    batchSize?: number,
+  ): Promise<ISlaNotificationDispatchResult>;
+  /** Dispatches only explicitly authorized notification records for a manual run. */
+  dispatchNotificationsByIds?(
+    ids: readonly number[],
+    asOf: Date,
+  ): Promise<ISlaNotificationDispatchResult>;
 }

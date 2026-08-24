@@ -69,6 +69,8 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         })),
         getAll: jest.fn().mockResolvedValue(fixture.notificationLogs),
         getDue: jest.fn().mockResolvedValue([]),
+        getByIds: jest.fn().mockResolvedValue([]),
+        claim: jest.fn().mockResolvedValue(undefined),
         save: jest.fn(async (record) => record),
       },
       policyHistory: {
@@ -101,7 +103,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
     expect(loaded.notificationLogs).toEqual(fixture.notificationLogs);
     expect(published.id).toBe(99);
     expect(commanded).toEqual(expect.objectContaining({
-      code: "SLA-NEW",
+      code: "sla-new",
       revisionLabel: "1.0",
       version: 1,
       id: 99,

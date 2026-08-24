@@ -4,7 +4,7 @@ import type { ISlaProjectionCalendar, TicketSlaTarget } from "./ITicketSla";
 
 export const SLA_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
 export type SlaNotificationChannel = (typeof SLA_NOTIFICATION_CHANNELS)[number];
-export const SLA_NOTIFICATION_STATUSES = ["Pending", "Sent", "Failed", "DeadLetter"] as const;
+export const SLA_NOTIFICATION_STATUSES = ["Pending", "Processing", "Sent", "Failed", "DeadLetter"] as const;
 export type SlaNotificationStatus = (typeof SLA_NOTIFICATION_STATUSES)[number];
 
 export interface ISlaRecipientContext {
@@ -14,6 +14,8 @@ export interface ISlaRecipientContext {
 
 export interface ISlaNotificationOutboxRecord {
   id?: number;
+  /** SharePoint item ETag used to claim one delivery attempt atomically. */
+  etag?: string;
   idempotencyKey: string;
   ticketSlaId?: number;
   ticketId: number;
@@ -49,10 +51,19 @@ export interface ISlaNotificationEvaluation {
   issues: readonly ISlaNotificationEvaluationIssue[];
 }
 
+export interface ISlaNotificationDispatchResult {
+  attempted: number;
+  sent: number;
+  failed: number;
+  deadLettered: number;
+}
+
 export interface ISlaNotificationRepository {
   appendIfAbsent(record: ISlaNotificationOutboxRecord): Promise<{ record: ISlaNotificationOutboxRecord; created: boolean }>;
   getAll(): Promise<readonly ISlaNotificationOutboxRecord[]>;
   getDue(asOf: Date, batchSize: number): Promise<readonly ISlaNotificationOutboxRecord[]>;
+  getByIds(ids: readonly number[]): Promise<readonly ISlaNotificationOutboxRecord[]>;
+  claim(record: ISlaNotificationOutboxRecord, leaseUntil: Date): Promise<ISlaNotificationOutboxRecord | undefined>;
   save(record: ISlaNotificationOutboxRecord): Promise<ISlaNotificationOutboxRecord>;
 }
 

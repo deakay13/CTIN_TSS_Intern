@@ -6,7 +6,7 @@ import {
   type ISlaRuntimeAccess,
   useSlaAdministrationVM,
 } from "@features/supportSla";
-import { MockSlaAdministrationDataSource } from "@features/supportMock";
+import MockSlaAdministrationDataSource from "@features/supportMock/MockSlaAdministrationDataSource";
 import { flushPromises, renderHook } from "../../../helpers/renderHook";
 
 const access = (...granted: string[]): ISlaRuntimeAccess => ({
@@ -192,14 +192,9 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
     });
 
     expect(hook.getResult().notificationLogs).toHaveLength(1);
-    const key = hook.getResult().notificationLogs[0].idempotencyKey;
-    await act(async () => {
-      await hook.getResult().failNotification(key);
-    });
     expect(hook.getResult().notificationLogs[0]).toEqual(expect.objectContaining({
-      status: "Failed",
-      retryCount: 1,
-      lastError: "Notification delivery failed",
+      status: "Pending",
+      retryCount: 0,
     }));
     hook.unmount();
   });

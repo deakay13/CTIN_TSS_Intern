@@ -20,7 +20,7 @@ const ACTION_OPTIONS = ["Warn", "L1", "L2", "L3", "Leadership"]
   .map((value) => ({ value, label: slaWarningActionLabel(value) }));
 const CHANNEL_OPTIONS = [
   { value: "Email", label: "Thư điện tử" },
-  { value: "Teams", label: "Microsoft Teams" },
+  { value: "Teams", label: "Microsoft Teams (chưa cấu hình)", disabled: true },
 ];
 
 const emptyWarning = (): ISlaWarningPolicyDefinition => ({

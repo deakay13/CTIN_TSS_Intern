@@ -147,6 +147,17 @@ describe("SlaNotificationAutomationService", () => {
       recipients: { permissionSets: { "1": ["agent@example.test"] } },
       asOf: new Date("2026-07-30T02:00:00.000Z"),
     }).candidates).toEqual([]);
+    const cancelled = {
+      ...current,
+      snapshot: { ...current.snapshot, ticketStatus: "Cancelled" },
+    };
+    expect(service.evaluate({
+      aggregate: cancelled,
+      readModel: lifecycle.toReadModel(cancelled, new Date("2026-07-30T02:00:00.000Z")),
+      rules,
+      recipients: { permissionSets: { "1": ["agent@example.test"] } },
+      asOf: new Date("2026-07-30T02:00:00.000Z"),
+    }).candidates).toEqual([]);
   });
 
   it("enqueues concurrently by stable idempotency key without duplicates", async () => {
