@@ -6,12 +6,16 @@ import { MultiSelectDropdown } from "@core/ui";
 
 import type {
   ISlaPolicyAdministrationRecord,
-  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
   SlaWarningNotificationChannel,
+  SlaWarningRecipientTarget,
 } from "../../models/ISlaPolicyAdministration";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
-import { slaWarningActionLabel, slaWarningMilestoneLabel } from "../SlaUiLabels";
+import {
+  slaWarningActionLabel,
+  slaWarningMilestoneLabel,
+  slaWarningRecipientTargetLabel,
+} from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const MILESTONE_OPTIONS = ["Response", "Onsite", "Workaround", "Resolution"]
@@ -22,6 +26,15 @@ const CHANNEL_OPTIONS = [
   { value: "Email", label: "Thư điện tử" },
   { value: "Teams", label: "Microsoft Teams (chưa cấu hình)", disabled: true },
 ];
+const RECIPIENT_OPTIONS = (["Assignee", "TeamLead", "Leadership"] as const).map((value) => ({
+  value,
+  label: slaWarningRecipientTargetLabel(value),
+  subtitle: value === "Assignee"
+    ? "Người xử lý chính của ticket"
+    : value === "TeamLead"
+      ? "Trưởng nhóm active của team đang xử lý ticket"
+      : "Nhóm lãnh đạo được cấu hình trong ADM",
+}));
 
 const emptyWarning = (): ISlaWarningPolicyDefinition => ({
   id: 0,
@@ -29,7 +42,7 @@ const emptyWarning = (): ISlaWarningPolicyDefinition => ({
   milestone: "Response",
   thresholdMinutes: 10,
   action: "Warn",
-  recipientPermissionSets: [],
+  recipientTargets: ["Assignee", "TeamLead"],
   notificationChannels: ["Email"],
   isActive: true,
   warningKey: "",
@@ -39,10 +52,9 @@ export const SlaWarningFlow: React.FC<{
   open: boolean;
   seed?: ISlaWarningPolicyDefinition;
   policies: readonly ISlaPolicyAdministrationRecord[];
-  permissionSets: readonly ISlaRecipientPermissionSetReference[];
   onCancel: () => void;
   onSave: (warning: ISlaWarningPolicyDefinition) => Promise<boolean>;
-}> = ({ open, seed, policies, permissionSets, onCancel, onSave }) => {
+}> = ({ open, seed, policies, onCancel, onSave }) => {
   const [warning, setWarning] = React.useState<ISlaWarningPolicyDefinition>(emptyWarning);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -52,7 +64,7 @@ export const SlaWarningFlow: React.FC<{
     if (!open) return;
     setWarning(seed ? {
       ...seed,
-      recipientPermissionSets: seed.recipientPermissionSets.map((item) => ({ ...item })),
+      recipientTargets: seed.recipientTargets.slice(),
       notificationChannels: seed.notificationChannels.length
         ? [seed.notificationChannels[0]]
         : [],
@@ -66,8 +78,13 @@ export const SlaWarningFlow: React.FC<{
     setIsDirty(true);
   };
   const thresholdValid = Number.isInteger(warning.thresholdMinutes) && warning.thresholdMinutes > 0;
+  const leadershipTargetMissing = warning.action === "Leadership" &&
+    warning.recipientTargets.indexOf("Leadership") < 0;
+  const leadershipTargetNotAllowed = warning.action !== "Leadership" &&
+    warning.recipientTargets.indexOf("Leadership") >= 0;
   const valid = warning.slaDefinitionId > 0 && thresholdValid &&
-    warning.recipientPermissionSets.length > 0 && warning.notificationChannels.length === 1;
+    warning.recipientTargets.length > 0 && !leadershipTargetMissing && !leadershipTargetNotAllowed &&
+    warning.notificationChannels.length === 1;
 
   const submit = async (): Promise<void> => {
     setAttemptedSubmit(true);
@@ -87,7 +104,7 @@ export const SlaWarningFlow: React.FC<{
     <SlaFlowShell
       canContinue
       currentStep={0}
-      description="Thiết lập ngưỡng, hành động, nhóm quyền ADM nhận cảnh báo và kênh gửi."
+      description="Thiết lập ngưỡng, hành động, đối tượng nhận cảnh báo và kênh gửi."
       flowId="SLA-FL-05"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
@@ -147,7 +164,16 @@ export const SlaWarningFlow: React.FC<{
               label="Hành động"
               options={ACTION_OPTIONS}
               required value={warning.action}
-              onChange={(value) => updateWarning({ action: value as ISlaWarningPolicyDefinition["action"] })}
+              onChange={(value) => {
+                const action = value as ISlaWarningPolicyDefinition["action"];
+                const withoutLeadership = warning.recipientTargets.filter((target) => target !== "Leadership");
+                updateWarning({
+                  action,
+                  recipientTargets: action === "Leadership"
+                    ? withoutLeadership.concat("Leadership")
+                    : withoutLeadership,
+                });
+              }}
             />
           </div>
         </section>
@@ -155,22 +181,26 @@ export const SlaWarningFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Người nhận và kênh gửi</h3>
-            <p>Người nhận được phân giải từ nhóm quyền và phạm vi dữ liệu đã cấu hình trong ADM.</p>
+            <p>Người nhận cụ thể được xác định theo người xử lý và nhóm đang đảm nhận ticket.</p>
           </div>
           <div className={styles.formGrid}>
             <MultiSelectDropdown
-              error={(attemptedSubmit || isDirty) && !warning.recipientPermissionSets.length ? "Chọn ít nhất một nhóm quyền ADM." : undefined}
+              error={(attemptedSubmit || isDirty) && !warning.recipientTargets.length
+                ? "Chọn ít nhất một đối tượng nhận cảnh báo."
+                : (attemptedSubmit || isDirty) && leadershipTargetMissing
+                  ? "Cảnh báo cấp Lãnh đạo phải chọn đối tượng Lãnh đạo."
+                  : (attemptedSubmit || isDirty) && leadershipTargetNotAllowed
+                    ? "Đối tượng Lãnh đạo chỉ dùng cho hành động chuyển cấp Lãnh đạo."
+                  : undefined}
               label="Người tiếp nhận"
-              multiple options={permissionSets.map((item) => ({
-                value: String(item.id), label: item.title, subtitle: item.code,
-              }))}
-              placeholder="Chọn nhóm quyền ADM"
-              required showSelectAll
-              value={warning.recipientPermissionSets.map((item) => String(item.id))}
+              multiple options={RECIPIENT_OPTIONS.slice()}
+              placeholder="Chọn đối tượng nhận cảnh báo"
+              required
+              value={warning.recipientTargets.slice()}
               onChange={(value) => {
                 const selected = Array.isArray(value) ? value : value ? [value] : [];
                 updateWarning({
-                  recipientPermissionSets: permissionSets.filter((item) => selected.indexOf(String(item.id)) >= 0),
+                  recipientTargets: selected as SlaWarningRecipientTarget[],
                 });
               }}
             />

@@ -68,6 +68,7 @@ export const useTicketFormCatalog = ({
 
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
   const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(false);
+  const [preferredSeverityId, setPreferredSeverityId] = React.useState<number | undefined>();
   const [error, setError] = React.useState<string | undefined>();
   const [reloadToken, setReloadToken] = React.useState(0);
   const activeProjectIdRef = React.useRef(activeProjectId);
@@ -115,7 +116,7 @@ export const useTicketFormCatalog = ({
       }).catch(reportError);
     }
 
-    if (mode === "triage") {
+    if (mode === "create" || mode === "triage") {
       void catalogAdapter.loadPriorities().then((loaded) => {
         if (isMounted && loaded.length > 0) setPriorities(loaded);
       }).catch(reportError);
@@ -142,14 +143,15 @@ export const useTicketFormCatalog = ({
     };
   }, [catalogAdapter, includeTeamMembers, mode, reloadToken]);
 
-  // Triage may only select severities covered by an effective SLA mapping of
+  // Create and Triage may only select severities covered by an effective SLA mapping of
   // the ticket's current Project. The SLA gateway resolves duplicate mappings
   // using their configured Priority before returning this coverage.
   React.useEffect(() => {
-    if (!catalogAdapter || mode !== "triage") return;
+    if (!catalogAdapter || (mode !== "create" && mode !== "triage")) return;
     let isMounted = true;
 
     setSeverities([]);
+    setPreferredSeverityId(undefined);
     if (!activeProjectId) {
       setIsLoadingSeverities(false);
       return () => { isMounted = false; };
@@ -158,6 +160,11 @@ export const useTicketFormCatalog = ({
     setIsLoadingSeverities(true);
     void catalogAdapter.loadProjectSlaCoverage(activeProjectId).then((coverage) => {
       if (!isMounted) return;
+      setPreferredSeverityId(
+        coverage.preferredSeverityId
+          ?? coverage.defaultSeverityId
+          ?? (coverage.severities.length === 1 ? coverage.severities[0].id : undefined),
+      );
       setSeverities(coverage.severities.map((severity) => ({
         id: severity.id,
         code: severity.code,
@@ -267,6 +274,7 @@ export const useTicketFormCatalog = ({
     isLoadingProjects,
     isLoadingDevices: false,
     isLoadingSeverities,
+    preferredSeverityId,
     loadDeviceOptions,
     error,
     retry: () => {

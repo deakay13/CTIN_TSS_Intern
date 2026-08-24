@@ -71,6 +71,9 @@ const cleanHtmlText = (html?: string): string => {
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket }) => {
   const descriptionText = cleanHtmlText(ticket.description);
   const summaryText = cleanHtmlText(ticket.summary);
+  const collaboratorEmails = (ticket.participants || [])
+    .filter((participant) => participant.isActive && participant.role === "Collaborator")
+    .map((participant) => participant.email);
 
   return (
     <section className={styles.summary} aria-label="Tóm tắt phiếu yêu cầu">
@@ -92,6 +95,11 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
         <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
         <SummaryItem icon="UserFollowed" label="Người xử lý" value={ticket.assigneeEmail || "Chưa gán chuyên viên"} />
+        <SummaryItem
+          icon="People"
+          label="Người phối hợp"
+          value={collaboratorEmails.length ? collaboratorEmails.join(", ") : "Chưa có người phối hợp"}
+        />
         <SummaryItem icon="Clock" label="SLA" value={getSlaDetail(ticket)} />
         <SummaryItem icon="Category" label="Danh mục hỗ trợ" value={ticket.categoryId === undefined ? "Chưa phân loại" : `Danh mục #${ticket.categoryId}`} />
       </dl>

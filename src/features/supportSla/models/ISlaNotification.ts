@@ -1,4 +1,8 @@
-import type { ISlaWarningPolicyDefinition, SlaWarningAction } from "./ISlaPolicyAdministration";
+import type {
+  ISlaWarningPolicyDefinition,
+  SlaWarningAction,
+  SlaWarningRecipientTarget,
+} from "./ISlaPolicyAdministration";
 import type { ITicketSlaAggregate, ITicketSlaReadModel } from "./ITicketSlaLifecycle";
 import type { ISlaProjectionCalendar, TicketSlaTarget } from "./ITicketSla";
 
@@ -8,8 +12,8 @@ export const SLA_NOTIFICATION_STATUSES = ["Pending", "Processing", "Sent", "Fail
 export type SlaNotificationStatus = (typeof SLA_NOTIFICATION_STATUSES)[number];
 
 export interface ISlaRecipientContext {
-  /** Recipient email addresses keyed by ADM PermissionSet SharePoint item ID. */
-  permissionSets: Readonly<Record<string, readonly string[]>>;
+  /** Recipient emails resolved from the current Ticket assignment context. */
+  targets: Readonly<Partial<Record<SlaWarningRecipientTarget, readonly string[]>>>;
 }
 
 export interface ISlaNotificationOutboxRecord {

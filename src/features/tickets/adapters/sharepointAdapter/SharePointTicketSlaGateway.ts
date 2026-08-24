@@ -259,22 +259,40 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     }));
 
     const selected = new Map<number, ISlaDefinitionRow>();
+    const selectedMappings: { severityId: number; mapping: ISlaMappingRow }[] = [];
+    let preferredSeverityId: number | undefined;
+    let defaultSeverityId: number | undefined;
     candidatesBySeverity.forEach((candidates, severityId) => {
       const choice = this.chooseBestCandidate(candidates, input.projectId, severityId);
       if (choice.error) {
         issues.push({ severityId, code: "PriorityConflict", message: choice.error });
         return;
       }
-      if (choice.candidate) selected.set(severityId, choice.candidate.definition);
+      if (choice.candidate) {
+        selected.set(severityId, choice.candidate.definition);
+        selectedMappings.push({ severityId, mapping: choice.candidate.mapping });
+      }
     });
+
+    if (selectedMappings.length > 0) {
+      selectedMappings.sort((left, right) => {
+        const priorityDifference = this.mappingPriority(left.mapping) - this.mappingPriority(right.mapping);
+        if (priorityDifference !== 0) return priorityDifference;
+        const effectiveDifference = this.mappingEffectiveFrom(right.mapping).getTime() - this.mappingEffectiveFrom(left.mapping).getTime();
+        if (effectiveDifference !== 0) return effectiveDifference;
+        return right.mapping.Id - left.mapping.Id;
+      });
+      preferredSeverityId = selectedMappings[0].severityId;
+    }
 
     if (selected.size === 0 && effectiveMappingSeverityIds.size === 0) {
       const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
-      const defaultSeverityId = defaultDefinition
+      defaultSeverityId = defaultDefinition
         ? this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId)
         : undefined;
       if (defaultDefinition && defaultSeverityId) {
         selected.set(defaultSeverityId, defaultDefinition);
+        preferredSeverityId = defaultSeverityId;
       } else if (defaultDefinition) {
         issues.push({ code: "NoMapping", message: `Default SLA Definition #${defaultDefinition.Id} has no SeverityId.` });
       }
@@ -304,7 +322,13 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       const level = this.requiredText(row.Level, "Severity.Level");
       return [{ id, code, level }];
     });
-    return { projectId: input.projectId, severities, issues };
+    return {
+      projectId: input.projectId,
+      ...(preferredSeverityId !== undefined ? { preferredSeverityId } : {}),
+      ...(defaultSeverityId !== undefined ? { defaultSeverityId } : {}),
+      severities,
+      issues,
+    };
   }
 
   public async signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, _correlationId?: string): Promise<void> {

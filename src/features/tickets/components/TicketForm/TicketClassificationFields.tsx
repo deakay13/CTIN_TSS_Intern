@@ -48,7 +48,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phân loại và mức độ xử lý</legend>
       <p className={styles.helper}>
-        Chọn mức độ nghiêm trọng, mức ưu tiên và loại yêu cầu để hệ thống tự động xác định cam kết SLA và nhóm chuyên viên hỗ trợ phù hợp.
+        Hệ thống tự xác định mức độ nghiêm trọng theo SLA của dự án. Chọn mức ưu tiên và loại yêu cầu để hoàn tất phân loại.
       </p>
       <div className={styles.grid}>
         <DropdownField

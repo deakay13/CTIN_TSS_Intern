@@ -56,12 +56,8 @@ export type SlaWarningMilestone = (typeof SLA_WARNING_MILESTONES)[number];
 export const SLA_WARNING_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
 export type SlaWarningNotificationChannel = (typeof SLA_WARNING_NOTIFICATION_CHANNELS)[number];
 
-/** ADM permission set selected by a warning policy. */
-export interface ISlaRecipientPermissionSetReference {
-  id: number;
-  code: string;
-  title: string;
-}
+export const SLA_WARNING_RECIPIENT_TARGETS = ["Assignee", "TeamLead", "Leadership"] as const;
+export type SlaWarningRecipientTarget = (typeof SLA_WARNING_RECIPIENT_TARGETS)[number];
 
 export interface ISlaWarningPolicyDefinition {
   id: number;
@@ -69,7 +65,7 @@ export interface ISlaWarningPolicyDefinition {
   milestone: SlaWarningMilestone;
   thresholdMinutes: number;
   action: SlaWarningAction;
-  recipientPermissionSets: readonly ISlaRecipientPermissionSetReference[];
+  recipientTargets: readonly SlaWarningRecipientTarget[];
   notificationChannels: readonly SlaWarningNotificationChannel[];
   isActive: boolean;
   warningKey: string;

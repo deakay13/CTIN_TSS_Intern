@@ -74,4 +74,22 @@ describe("TicketDetailSummary", () => {
     expect(content).not.toContain("Breached");
     expect(content).not.toContain("OnTrack");
   });
+
+  it("hiển thị chỉ những người phối hợp đang hoạt động", () => {
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      assigneeEmail: "agent@ctin.vn",
+      participants: [
+        { id: 1, email: "agent@ctin.vn", role: "Assignee", isActive: true },
+        { id: 2, email: "support.active@ctin.vn", role: "Collaborator", isActive: true },
+        { id: 3, email: "support.inactive@ctin.vn", role: "Collaborator", isActive: false },
+        { id: 4, email: "approver@ctin.vn", role: "Approver", isActive: true },
+      ],
+    }} />);
+    const label = renderer.root.findAllByType("dt")
+      .find((node) => node.children.join("") === "Người phối hợp");
+    const value = label?.parent?.findByType("dd").children.join("") || "";
+
+    expect(value).toBe("support.active@ctin.vn");
+  });
 });

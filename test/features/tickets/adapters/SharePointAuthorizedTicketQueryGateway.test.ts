@@ -54,6 +54,38 @@ const runtimeAccess = (effectiveScope: EffectiveDataScopeExpression): ITicketRun
 } as unknown as ITicketRuntimeAccess);
 
 describe("SharePointAuthorizedTicketQueryGateway", () => {
+  it("hydrates active assignment participants on the readable Ticket detail", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any) as any;
+    jest.spyOn(gateway, "getItems").mockResolvedValue({
+      items: [{
+        Id: 101,
+        TicketCode: "TKT-00101",
+        Subject: "Mất kết nối mạng",
+        Status: "Assigned",
+        Channel: "Portal",
+        CustomerId: { Id: 11, CustomerCode: "CTIN" },
+        CustomerIdId: 11,
+        ProjectId: { Id: 21, ProjectCode: "PRJ-NET" },
+        ProjectIdId: 21,
+        Created: "2026-08-10T01:00:00.000Z",
+      }],
+    });
+    jest.spyOn(gateway.participants, "list").mockResolvedValue([
+      { id: 1, login: "agent@ctin.vn", role: "Assignee", isActive: true },
+      { id: 2, login: "support@ctin.vn", role: "Collaborator", isActive: true },
+    ]);
+
+    const result = await gateway.getReadableById(actor, 101);
+
+    expect(result?.primaryAssigneeId).toBe("agent@ctin.vn");
+    expect(result?.participants).toEqual([
+      { id: 1, email: "agent@ctin.vn", role: "Assignee", isActive: true },
+      { id: 2, email: "support@ctin.vn", role: "Collaborator", isActive: true },
+    ]);
+  });
+
   it("loads tickets for Region All without resolving a literal All customer region", async () => {
     const effectiveScope = scope([" All "]);
     const access = {

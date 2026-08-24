@@ -188,12 +188,17 @@ describe("SlaPolicyAdministrationService", () => {
   it("requires one valid warning threshold and recipients", () => {
     expect(() => service.validateWarning({
       slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 0, action: "Warn",
-      recipientPermissionSets: [], notificationChannels: ["Email"], isActive: true, warningKey: "",
+      recipientTargets: [], notificationChannels: ["Email"], isActive: true, warningKey: "",
     })).toThrow("số phút nguyên dương");
     expect(() => service.validateWarning({
       slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn",
-      recipientPermissionSets: [{ id: 1, code: "TKT_AGENT", title: "Kỹ sư hỗ trợ" }],
+      recipientTargets: ["Assignee", "TeamLead"],
       notificationChannels: ["Email"], isActive: true, warningKey: "",
     })).not.toThrow();
+    expect(() => service.validateWarning({
+      slaDefinitionId: 1, milestone: "Response", thresholdMinutes: 50, action: "Warn",
+      recipientTargets: ["Leadership"],
+      notificationChannels: ["Email"], isActive: true, warningKey: "",
+    })).toThrow("chỉ được dùng cho hành động chuyển cấp Lãnh đạo");
   });
 });

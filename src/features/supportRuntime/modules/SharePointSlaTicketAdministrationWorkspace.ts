@@ -4,6 +4,7 @@ import {
   type ISlaProjectMappingAdministrationRepository,
   type ISlaRecalculationCatalog,
   type ISlaRecipientContext,
+  type SlaWarningRecipientTarget,
   type ISlaTicketAdministrationWorkspace,
   type ITicketSlaAggregate,
   type ITicketSlaEventRepository,
@@ -264,13 +265,13 @@ implements ISlaTicketAdministrationWorkspace {
 
   public async getNotificationRecipients(
     ticketId: number,
-    permissionSetIds: readonly number[],
+    targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext> {
-    if (!this.recipientResolver) return { permissionSets: {} };
+    if (!this.recipientResolver) return { targets: {} };
     const ticket = await this.tickets.getById(ticketId);
     return ticket
-      ? this.recipientResolver.resolve(ticket, permissionSetIds)
-      : { permissionSets: {} };
+      ? this.recipientResolver.resolve(ticket, targets)
+      : { targets: {} };
   }
 
   private async hydrate(

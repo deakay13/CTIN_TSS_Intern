@@ -4,6 +4,7 @@ import type {
   ISlaProjectMappingAdministrationRepository,
   ISlaRecalculationCatalog,
   ISlaRecipientContext,
+  SlaWarningRecipientTarget,
   ISlaTicketAdministrationWorkspace,
   ITicketSlaAggregate,
 } from "@features/supportSla";
@@ -50,8 +51,8 @@ implements ISlaTicketAdministrationWorkspace {
 
   public getNotificationRecipients(
     ticketId: number,
-    permissionSetIds: readonly number[],
+    targets: readonly SlaWarningRecipientTarget[],
   ): Promise<ISlaRecipientContext> {
-    return this.mockDataSource.getNotificationRecipients(ticketId, permissionSetIds);
+    return this.mockDataSource.getNotificationRecipients(ticketId, targets);
   }
 }

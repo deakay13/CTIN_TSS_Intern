@@ -141,8 +141,14 @@ export default class SlaPolicyAdministrationService {
     if (!Number.isInteger(policy.thresholdMinutes) || policy.thresholdMinutes <= 0) {
       throw new Error("Ngưỡng cảnh báo phải là số phút nguyên dương.");
     }
-    if (!policy.recipientPermissionSets.length) {
-      throw new Error("Vui lòng chọn ít nhất một nhóm quyền ADM nhận thông báo.");
+    if (!policy.recipientTargets.length) {
+      throw new Error("Vui lòng chọn ít nhất một đối tượng nhận cảnh báo.");
+    }
+    if (policy.action === "Leadership" && policy.recipientTargets.indexOf("Leadership") < 0) {
+      throw new Error("Cảnh báo cấp Lãnh đạo phải có đối tượng nhận là Lãnh đạo.");
+    }
+    if (policy.action !== "Leadership" && policy.recipientTargets.indexOf("Leadership") >= 0) {
+      throw new Error("Đối tượng Lãnh đạo chỉ được dùng cho hành động chuyển cấp Lãnh đạo.");
     }
     if (policy.notificationChannels.length !== 1) {
       throw new Error("Vui lòng chọn đúng một kênh thông báo.");

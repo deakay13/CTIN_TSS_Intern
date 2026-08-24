@@ -32,6 +32,9 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     }
     await this.addItem(listTitle, {
       TicketIdId: input.ticketId,
+      // The live list still has the legacy required `Participant` Person
+      // field alongside the canonical `ParticipantId` field.
+      ParticipantId: participantId,
       ParticipantIdId: participantId,
       Role: input.role,
       IsActive: true,

@@ -101,9 +101,9 @@ describe("TicketForm", () => {
     expect(rendered).toContain("Vui lòng nhập tiêu đề yêu cầu.");
     expect(rendered).toContain("khách hàng");
     expect(rendered).toContain("dự án");
-    expect(rendered).not.toContain("mức độ nghiêm trọng");
-    expect(rendered).not.toContain("mức ưu tiên");
-    expect(rendered).not.toContain("loại phiếu");
+    expect(rendered).toContain("mức độ nghiêm trọng");
+    expect(rendered).toContain("mức ưu tiên");
+    expect(rendered).toContain("loại phiếu");
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -121,6 +121,7 @@ describe("TicketForm", () => {
       loadPriorities: jest.fn().mockResolvedValue([]),
       loadTicketTypes: jest.fn().mockResolvedValue([]),
       loadSupportTeams: jest.fn().mockResolvedValue([]),
+      resolveSlaConfiguration: jest.fn().mockResolvedValue({ policyCode: "SLA-01" }),
     };
     const renderer = create(
       React.createElement(TicketForm, {
@@ -157,14 +158,13 @@ describe("TicketForm", () => {
       await Promise.resolve();
     });
 
-    expect(catalogAdapter.loadSeverities).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadProjectSlaCoverage).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadPriorities).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadTicketTypes).not.toHaveBeenCalled();
+    expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
+    expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
+    expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadSupportTeams).not.toHaveBeenCalled();
   });
 
-  it("does not render or load classification and SLA controls during Create", async () => {
+  it("renders classification and loads SLA-covered severities during Create", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
       loadProjects: jest.fn().mockResolvedValue([{ id: 10, label: "Project A", customerId: 20, isActive: true }]),
@@ -172,8 +172,12 @@ describe("TicketForm", () => {
       loadSeverities: jest.fn().mockResolvedValue([{ id: 2, code: "SVRT-02", label: "Medium" }]),
       loadProjectSlaCoverage: jest.fn().mockResolvedValue({
         projectId: 10,
-        severities: [{ id: 2, code: "SVRT-02", level: "Medium" }],
-        issues: [{ severityId: 3, code: "NoMapping", message: "Missing mapping" }],
+        preferredSeverityId: 2,
+        severities: [
+          { id: 2, code: "SVRT-02", level: "Medium" },
+          { id: 3, code: "SVRT-03", level: "High" },
+        ],
+        issues: [],
       }),
       loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
       loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Incident" }]),
@@ -191,7 +195,7 @@ describe("TicketForm", () => {
         source: "Portal",
         customerId: 20,
         supportProjectId: 10,
-        severityId: 2,
+        severityId: 1,
         priority: "P2",
         ticketType: "Incident",
         serial: "",
@@ -206,15 +210,19 @@ describe("TicketForm", () => {
 
     const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
       .find((field) => field.props.label === "Mức độ nghiêm trọng");
-    expect(severityField).toBeUndefined();
-    expect(catalogAdapter.loadSeverities).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadProjectSlaCoverage).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadPriorities).not.toHaveBeenCalled();
-    expect(catalogAdapter.loadTicketTypes).not.toHaveBeenCalled();
-    expect(JSON.stringify(renderer.toJSON())).not.toContain("Thông tin dịch vụ và điều phối đề xuất");
+    expect(severityField!.props.options).toEqual([
+      { value: "2", label: "Trung bình" },
+      { value: "3", label: "Cao" },
+    ]);
+    expect(severityField!.props.value).toBe("2");
+    expect(severityField!.props.disabled).toBe(true);
+    expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
+    expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
+    expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Thông tin dịch vụ và điều phối đề xuất");
   });
 
-  it("does not resolve ADM routing during Create", async () => {
+  it("resolves ADM routing once classification and SLA are available", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, code: "CUST-01", label: "Customer A" }]),
       loadProjects: jest.fn().mockResolvedValue([{ id: 10, code: "PRJ-01", label: "Project A", customerId: 20, isActive: true }]),
@@ -273,7 +281,13 @@ describe("TicketForm", () => {
       for (let index = 0; index < 12; index += 1) await Promise.resolve();
     });
 
-    expect(routingAdapter.suggestTeam).not.toHaveBeenCalled();
+    expect(routingAdapter.suggestTeam).toHaveBeenCalledTimes(1);
+    expect(routingAdapter.suggestTeam).toHaveBeenCalledWith(expect.objectContaining({
+      customerKey: "CUST-01",
+      projectKey: "PRJ-01",
+      severity: "HIGH",
+      slaKey: "SLA-01",
+    }));
   });
 
   describe("TicketAttachmentField", () => {

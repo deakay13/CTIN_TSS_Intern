@@ -52,6 +52,12 @@ export const slaWarningActionLabel = (action: string): string => ({
   Leadership: "Thông báo lãnh đạo",
 })[action] || action;
 
+export const slaWarningRecipientTargetLabel = (target: string): string => ({
+  Assignee: "Người xử lý chính",
+  TeamLead: "Trưởng nhóm xử lý",
+  Leadership: "Lãnh đạo",
+})[target] || target;
+
 export const slaNotificationStatusLabel = (status: string): string => ({
   Pending: "Chờ gửi",
   Processing: "Đang gửi",

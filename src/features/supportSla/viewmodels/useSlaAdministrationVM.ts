@@ -12,7 +12,6 @@ import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
-  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
 } from "../models/ISlaPolicyAdministration";
 import type { ITicketSlaAggregate } from "../models/ITicketSlaLifecycle";
@@ -96,8 +95,6 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaPolicyAdministrationRecord[]>([]);
   const [warnings, setWarnings] =
     React.useState<readonly ISlaWarningPolicyDefinition[]>([]);
-  const [recipientPermissionSets, setRecipientPermissionSets] =
-    React.useState<readonly ISlaRecipientPermissionSetReference[]>([]);
   const [calendars, setCalendars] =
     React.useState<readonly IBusinessCalendar[]>([]);
   const [mappings, setMappings] =
@@ -160,7 +157,6 @@ export const useSlaAdministrationVM = (
         if (disposed) return;
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
-        setRecipientPermissionSets(snapshot.recipientPermissionSets);
         setCalendars(snapshot.calendars);
         const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
           mappingReadActionCode,
@@ -290,13 +286,12 @@ export const useSlaAdministrationVM = (
     const result = await databaseImportRef.current!.importWarnings(file, {
       policies,
       existingWarnings: warnings,
-      recipientPermissionSets,
       notificationChannels: ["Email"],
       skipExisting: true,
     });
     setWarnings((current) => [...current, ...result.imported]);
     return result;
-  }, [canManageNotifications, policies, recipientPermissionSets, warnings]);
+  }, [canManageNotifications, policies, warnings]);
 
   const openPolicyHistory = React.useCallback(async (
     policy: ISlaPolicyAdministrationRecord,
@@ -684,11 +679,11 @@ export const useSlaAdministrationVM = (
             throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
           }
           const readModel = lifecycleRef.current!.toReadModel(evaluatedAggregate, asOf, calendar);
-          const permissionSetIds = Array.from(new Set(evaluatedRules.reduce<number[]>((ids, warning) =>
-            ids.concat(warning.recipientPermissionSets.map((item) => item.id)), [])));
+          const recipientTargets = Array.from(new Set(evaluatedRules.reduce<ISlaWarningPolicyDefinition["recipientTargets"][number][]>((targets, warning) =>
+            targets.concat(warning.recipientTargets), [])));
           const recipients = await dataSource.getNotificationRecipients(
             evaluatedAggregate.snapshot.ticketId,
-            permissionSetIds,
+            recipientTargets,
           );
           const evaluation = notificationRef.current!.evaluate({
             aggregate: evaluatedAggregate,
@@ -823,7 +818,6 @@ export const useSlaAdministrationVM = (
   return {
     policies,
     warnings,
-    recipientPermissionSets,
     calendars,
     mappings,
     projects,

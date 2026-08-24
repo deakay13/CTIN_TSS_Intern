@@ -30,6 +30,7 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   closureFormResponseId: readModel.closureFormResponseId,
   assigneeName: readModel.primaryAssigneeName,
   assigneeEmail: readModel.primaryAssigneeId,
+  participants: readModel.participants?.map((participant) => ({ ...participant })),
   assignedTeamId: readModel.assignedTeamId,
   waitingReason: readModel.waitingReason,
   approvalStatus: readModel.approvalStatus,

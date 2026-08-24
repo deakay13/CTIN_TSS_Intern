@@ -24,12 +24,12 @@ describe("MockSlaTicketAdministrationWorkspace", () => {
     const [ticket, catalog, recipients] = await Promise.all([
       workspace.load(),
       workspace.getRecalculationCatalog(),
-      workspace.getNotificationRecipients(1, [2]),
+      workspace.getNotificationRecipients(1, ["TeamLead"]),
     ]);
 
     expect(ticket.snapshot.ticketCode).toBe("TSS-202607-1001");
     expect(catalog.policies).toEqual([{ id: 41 }]);
     expect(catalog.mappings).toEqual([{ id: 51 }]);
-    expect(recipients.permissionSets["2"]).toEqual(["teamlead@example.test"]);
+    expect(recipients.targets.TeamLead).toEqual(["teamlead@example.test"]);
   });
 });

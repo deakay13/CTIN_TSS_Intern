@@ -9,17 +9,15 @@ import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 
 import type { ISlaWarningPolicyRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import type {
-  ISlaRecipientPermissionSetReference,
   ISlaWarningPolicyDefinition,
   SlaWarningAction,
   SlaWarningMilestone,
   SlaWarningNotificationChannel,
+  SlaWarningRecipientTarget,
 } from "../models/ISlaPolicyAdministration";
 
 interface ILookupValue {
   Id?: number;
-  Title?: string;
-  PermissionSetCode?: string;
 }
 
 type IWarningItem = Record<string, unknown>;
@@ -30,7 +28,8 @@ interface IWarningFieldInfo {
 }
 
 interface IWarningFieldModes {
-  recipientPermissionSetsMultiple: boolean;
+  recipientTargetsExists: boolean;
+  recipientTargetsMultiple: boolean;
   notificationChannelsMultiple: boolean;
 }
 
@@ -43,6 +42,7 @@ implements ISlaWarningPolicyRepository {
   }
 
   public async getAll(): Promise<readonly ISlaWarningPolicyDefinition[]> {
+    const fieldModes = await this.getFieldModes();
     const items = await this.getAllItems<IWarningItem>(this.listTitle(), {
       select: [
         "Id",
@@ -50,20 +50,18 @@ implements ISlaWarningPolicyRepository {
         "MilestoneType",
         "ThresholdMinutes",
         "ActionType",
-        "RecipientPermissionSets/Id",
-        "RecipientPermissionSets/Title",
-        "RecipientPermissionSets/PermissionSetCode",
+        ...(fieldModes.recipientTargetsExists ? ["RecipientTargets"] : []),
         "NotificationChannels",
         "IsActive",
         "WarningKey",
       ],
-      expand: ["SlaDefinitionId", "RecipientPermissionSets"],
+      expand: ["SlaDefinitionId"],
       orderBy: [{ field: "Id" }],
       top: 200,
     });
     return items.reduce<ISlaWarningPolicyDefinition[]>((warnings, item) => {
       try {
-        warnings.push(this.map(item));
+        warnings.push(this.map(item, !fieldModes.recipientTargetsExists));
       } catch (caught) {
         console.warn("Ignoring invalid SLA warning policy item.", {
           id: item.Id,
@@ -79,8 +77,14 @@ implements ISlaWarningPolicyRepository {
   ): Promise<ISlaWarningPolicyDefinition> {
     this.validate(warning);
     const fieldModes = await this.getFieldModes();
-    if (!fieldModes.recipientPermissionSetsMultiple && warning.recipientPermissionSets.length > 1) {
-      throw new Error("Cột RecipientPermissionSets trên SharePoint chỉ cho phép một giá trị. Hãy bật Allow multiple values hoặc chỉ chọn một nhóm quyền ADM.");
+    if (!fieldModes.recipientTargetsExists) {
+      throw new Error(
+        "List TSS_SLAWarnings chưa có cột RecipientTargets. " +
+        "Hãy chạy migration migrate-sla-warning-recipient-targets.js trước khi lưu chính sách cảnh báo.",
+      );
+    }
+    if (!fieldModes.recipientTargetsMultiple && warning.recipientTargets.length > 1) {
+      throw new Error("Cột RecipientTargets trên SharePoint phải cho phép chọn nhiều đối tượng nhận cảnh báo.");
     }
     if (!fieldModes.notificationChannelsMultiple && warning.notificationChannels.length > 1) {
       throw new Error("Cột NotificationChannels trên SharePoint chỉ cho phép một giá trị. Hãy bật Allow multiple selections hoặc chỉ chọn một kênh gửi.");
@@ -101,9 +105,9 @@ implements ISlaWarningPolicyRepository {
       MilestoneType: warning.milestone,
       ThresholdMinutes: warning.thresholdMinutes,
       ActionType: warning.action,
-      RecipientPermissionSetsId: fieldModes.recipientPermissionSetsMultiple
-        ? { results: warning.recipientPermissionSets.map((item) => item.id) }
-        : warning.recipientPermissionSets[0].id,
+      RecipientTargets: fieldModes.recipientTargetsMultiple
+        ? { results: warning.recipientTargets.slice() }
+        : warning.recipientTargets[0],
       NotificationChannels: fieldModes.notificationChannelsMultiple
         ? { results: warning.notificationChannels.slice() }
         : warning.notificationChannels[0],
@@ -122,19 +126,22 @@ implements ISlaWarningPolicyRepository {
     return this.clone(warning, created.Id, warningKey);
   }
 
-  private map(item: IWarningItem): ISlaWarningPolicyDefinition {
+  private map(item: IWarningItem, useActionDefaults: boolean): ISlaWarningPolicyDefinition {
     const slaLookup = item.SlaDefinitionId as ILookupValue | undefined;
     const slaDefinitionId = this.optionalNumber(slaLookup?.Id) || 0;
     if (slaDefinitionId <= 0) {
       throw new Error("SlaDefinitionId is required.");
     }
+    const action = this.action(item.ActionType);
     const warning: ISlaWarningPolicyDefinition = {
       id: this.optionalNumber(item.Id) || 0,
       slaDefinitionId,
       milestone: this.milestone(item.MilestoneType),
       thresholdMinutes: this.optionalNumber(item.ThresholdMinutes) || 0,
-      action: this.action(item.ActionType),
-      recipientPermissionSets: this.lookupValues(item.RecipientPermissionSets),
+      action,
+      recipientTargets: useActionDefaults
+        ? this.defaultRecipientTargets(action)
+        : this.recipientTargets(item.RecipientTargets),
       notificationChannels: this.channels(item.NotificationChannels),
       isActive: item.IsActive !== false,
       warningKey: typeof item.WarningKey === "string" ? item.WarningKey : "",
@@ -147,31 +154,34 @@ implements ISlaWarningPolicyRepository {
     if (!Number.isInteger(warning.thresholdMinutes) || warning.thresholdMinutes <= 0) {
       throw new Error("Ngưỡng cảnh báo phải là số phút nguyên dương.");
     }
-    if (!warning.recipientPermissionSets.length) {
-      throw new Error("Chính sách cảnh báo phải chọn ít nhất một nhóm quyền ADM nhận thông báo.");
+    if (!warning.recipientTargets.length) {
+      throw new Error("Chính sách cảnh báo phải chọn ít nhất một đối tượng nhận cảnh báo.");
+    }
+    if (warning.action === "Leadership" && warning.recipientTargets.indexOf("Leadership") < 0) {
+      throw new Error("Cảnh báo cấp Lãnh đạo phải có đối tượng nhận là Lãnh đạo.");
+    }
+    if (warning.action !== "Leadership" && warning.recipientTargets.indexOf("Leadership") >= 0) {
+      throw new Error("Đối tượng Lãnh đạo chỉ được dùng cho hành động chuyển cấp Lãnh đạo.");
     }
     if (warning.notificationChannels.length !== 1) {
       throw new Error("Chính sách cảnh báo phải chọn đúng một kênh thông báo.");
     }
   }
 
-  private lookupValues(value: unknown): ISlaRecipientPermissionSetReference[] {
+  private recipientTargets(value: unknown): SlaWarningRecipientTarget[] {
     const raw = Array.isArray(value)
       ? value
       : value && typeof value === "object" && Array.isArray((value as { results?: unknown[] }).results)
         ? (value as { results: unknown[] }).results
-        : [];
-    return raw.reduce<ISlaRecipientPermissionSetReference[]>((items, candidate) => {
-      const lookup = candidate as ILookupValue;
-      if (typeof lookup?.Id === "number" && lookup.Id > 0) {
-        items.push({
-          id: lookup.Id,
-          code: lookup.PermissionSetCode?.trim() || lookup.Title?.trim() || String(lookup.Id),
-          title: lookup.Title?.trim() || lookup.PermissionSetCode?.trim() || String(lookup.Id),
-        });
-      }
-      return items;
-    }, []);
+        : typeof value === "string" ? value.split(";") : [];
+    return raw.filter((item): item is SlaWarningRecipientTarget =>
+      item === "Assignee" || item === "TeamLead" || item === "Leadership");
+  }
+
+  private defaultRecipientTargets(action: SlaWarningAction): SlaWarningRecipientTarget[] {
+    if (action === "Leadership") return ["Assignee", "TeamLead", "Leadership"];
+    if (action === "Warn") return ["Assignee"];
+    return ["Assignee", "TeamLead"];
   }
 
   private channels(value: unknown): SlaWarningNotificationChannel[] {
@@ -211,7 +221,7 @@ implements ISlaWarningPolicyRepository {
       ...warning,
       id,
       warningKey,
-      recipientPermissionSets: warning.recipientPermissionSets.map((item) => ({ ...item })),
+      recipientTargets: warning.recipientTargets.slice(),
       notificationChannels: warning.notificationChannels.slice(),
     };
   }
@@ -225,14 +235,15 @@ implements ISlaWarningPolicyRepository {
     if (!client) {
       // Unit-test/legacy fallback matches the intended list design.
       return {
-        recipientPermissionSetsMultiple: true,
+        recipientTargetsExists: true,
+        recipientTargetsMultiple: true,
         notificationChannelsMultiple: true,
       };
     }
     const listTitle = this.listTitle().replace(/'/g, "''");
     const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')/fields` +
       "?$select=InternalName,TypeAsString" +
-      "&$filter=InternalName eq 'RecipientPermissionSets' or InternalName eq 'NotificationChannels'";
+      "&$filter=InternalName eq 'RecipientTargets' or InternalName eq 'NotificationChannels'";
     const response = await fetchWithRetryAndTimeout(client, endpoint, "GET");
     if (!response.ok) {
       throw new Error(`Không thể đọc cấu hình cột của ${this.listTitle()} để tạo chính sách cảnh báo.`);
@@ -243,6 +254,7 @@ implements ISlaWarningPolicyRepository {
       : Array.isArray(payload?.d?.results)
         ? payload.d.results
         : [];
+    const recipientTargetsExists = fields.some((item) => item.InternalName === "RecipientTargets");
     const isMultiple = (internalName: string): boolean => {
       const field = fields.find((item) => item.InternalName === internalName);
       if (!field) throw new Error(`Không tìm thấy internal field '${internalName}' trong ${this.listTitle()}.`);
@@ -250,7 +262,8 @@ implements ISlaWarningPolicyRepository {
         field.TypeAsString === "MultiChoice";
     };
     return {
-      recipientPermissionSetsMultiple: isMultiple("RecipientPermissionSets"),
+      recipientTargetsExists,
+      recipientTargetsMultiple: recipientTargetsExists ? isMultiple("RecipientTargets") : false,
       notificationChannelsMultiple: isMultiple("NotificationChannels"),
     };
   }

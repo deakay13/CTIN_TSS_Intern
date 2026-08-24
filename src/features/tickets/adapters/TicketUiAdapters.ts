@@ -5,6 +5,7 @@ import type {
   ITicketReadModel,
   ITicketWorkflowCapabilities,
   ICreateTicketCommand,
+  ITriageTicketCommand,
   ITicketQueryInput,
   TktStatus,
 } from "../contracts/ITicketContracts";
@@ -87,6 +88,10 @@ export type TicketSlaConfigurationIssueCode =
 
 export interface ITicketProjectSlaCoverage {
   readonly projectId: number;
+  /** Severity selected automatically from the highest-priority Project mapping, or the Project default SLA. */
+  readonly preferredSeverityId?: number;
+  /** Severity inherited from the Project default SLA when no effective mapping exists. */
+  readonly defaultSeverityId?: number;
   readonly severities: readonly {
     readonly id: number;
     readonly code: string;
@@ -166,6 +171,15 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (projectId === undefined || projectId === null) {
       throw new Error("Vui lòng chọn Project.");
     }
+    if (values.severityId === undefined || values.severityId === null) {
+      throw new Error("Vui lòng chọn Severity.");
+    }
+    if (!values.priority) {
+      throw new Error("Vui lòng chọn Priority.");
+    }
+    if (!values.ticketType) {
+      throw new Error("Vui lòng chọn loại phiếu.");
+    }
     if (!values.summary?.trim()) {
       throw new Error("Vui lòng nhập tiêu đề yêu cầu.");
     }
@@ -189,6 +203,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial?.trim() || "",
+      severityId: values.severityId,
+      priority: values.priority,
+      ticketType: values.ticketType,
       attachments: (values.attachments || []).map((item) => ({ name: item.name, size: item.size })),
     });
     let identity = this.createIdentityByPayload.get(payloadIdentity);
@@ -223,9 +240,10 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
   ): Promise<ITicket> {
     const projectId = values.supportProjectId ?? values.projectId;
 
+    const occurredAt = new Date();
     const command: ICreateTicketCommand = {
       actor: this.runtime.actor,
-      occurredAt: new Date(),
+      occurredAt,
       correlationId: identity.correlationId,
       idempotencyKey: identity.idempotencyKey,
       subject: values.summary.trim(),
@@ -248,9 +266,32 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       throw error;
     }
 
-    const ticket = mapReadModelToTicket(result.value);
-    const ticketWithWarning = result.warning
-      ? { ...ticket, creationWarning: result.warning }
+    let finalReadModel = result.value;
+    const warnings = result.warning ? [result.warning] : [];
+    try {
+      const triageResult = await this.runtime.commandService.triage({
+        actor: this.runtime.actor,
+        occurredAt,
+        correlationId: `${identity.correlationId}:triage`,
+        expectedVersion: result.value.version,
+        ticketId: result.value.id,
+        severityId: values.severityId as number,
+        priority: values.priority as ITriageTicketCommand["priority"],
+        ticketType: values.ticketType as string,
+      });
+      if (triageResult.ok && triageResult.value) {
+        finalReadModel = triageResult.value;
+        if (triageResult.warning) warnings.push(triageResult.warning);
+      } else {
+        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${triageResult.message || triageResult.code || "Không xác định"}.`);
+      }
+    } catch (error) {
+      warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${error instanceof Error ? error.message : String(error)}.`);
+    }
+
+    const ticket = mapReadModelToTicket(finalReadModel);
+    const ticketWithWarning = warnings.length
+      ? { ...ticket, creationWarning: warnings.join(" ") }
       : ticket;
     const attachments = values.attachments || [];
     if (attachments.length === 0) {

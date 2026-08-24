@@ -46,6 +46,15 @@ export interface ITicketSlaSnapshot {
   readonly resolutionDueAt?: Date;
 }
 
+export type TicketParticipantRole = "Assignee" | "Collaborator" | "Approver";
+
+export interface ITicketParticipantReadModel {
+  readonly id?: number;
+  readonly email: string;
+  readonly role: TicketParticipantRole;
+  readonly isActive: boolean;
+}
+
 export interface ITicketActor {
   readonly userId: string;
   readonly email: string;
@@ -234,6 +243,7 @@ export interface ITicketReadModel {
   readonly createdByEmail?: string;
   readonly primaryAssigneeId?: string;
   readonly primaryAssigneeName?: string;
+  readonly participants?: readonly ITicketParticipantReadModel[];
   readonly rootCause?: string;
   readonly workaround?: string;
   readonly resolution?: string;

@@ -168,6 +168,7 @@ describe("SharePointTicketSlaGateway", () => {
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
     })).resolves.toEqual({
       projectId: 44,
+      preferredSeverityId: 3,
       severities: [{ id: 3, code: "SVRT-03", level: "High" }],
       issues: [],
     });
@@ -329,6 +330,8 @@ describe("SharePointTicketSlaGateway", () => {
     });
 
     expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
+    expect(coverage.preferredSeverityId).toBe(3);
+    expect(coverage.defaultSeverityId).toBe(3);
     expect(coverage.issues).toEqual([]);
   });
 
@@ -371,6 +374,50 @@ describe("SharePointTicketSlaGateway", () => {
     expect(coverage.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({ severityId: 2, code: "NotPublished" }),
     ]));
+  });
+
+  it("prefers the lowest Priority Project SLA mapping without user Severity input", async () => {
+    const gateway = createGateway();
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([
+        {
+          Id: 10,
+          ProjectId: { Id: 44 },
+          SeverityId: { Id: 2 },
+          SlaDefinitionId: { Id: 7 },
+          Priority: 20,
+          EffectiveFrom: "2026-01-01T00:00:00.000Z",
+          EffectiveTo: "2027-12-31T00:00:00.000Z",
+        },
+        {
+          Id: 11,
+          ProjectId: { Id: 44 },
+          SeverityId: { Id: 3 },
+          SlaDefinitionId: { Id: 8 },
+          Priority: 10,
+          EffectiveFrom: "2026-01-01T00:00:00.000Z",
+          EffectiveTo: "2027-12-31T00:00:00.000Z",
+        },
+      ])
+      .mockResolvedValueOnce([
+        { Id: 2, SeverityCode: "SVRT-02", Level: "Medium" },
+        { Id: 3, SeverityCode: "SVRT-03", Level: "High" },
+      ]);
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({ Id: 7, SeverityId: { Id: 2 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", OData__UIVersionString: "1.0", ResponseMinutes: 60 })
+      .mockResolvedValueOnce({ Id: 8, SeverityId: { Id: 3 }, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-08", OData__UIVersionString: "1.0", ResponseMinutes: 30 });
+
+    const coverage = await gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    });
+
+    expect(coverage.preferredSeverityId).toBe(3);
+    expect(coverage.defaultSeverityId).toBeUndefined();
+    expect(coverage.severities).toEqual([
+      { id: 2, code: "SVRT-02", level: "Medium" },
+      { id: 3, code: "SVRT-03", level: "High" },
+    ]);
   });
 
   it("reports conflict when multiple Published definitions have the same mapping Priority", async () => {
