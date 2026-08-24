@@ -7,6 +7,7 @@ import { useIsMobile } from "@core/hooks";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { formatSlaStateDisplay } from "@features/supportCore";
 
 import type { ITicketQueueItem } from "../../viewmodels/useTicketListVM";
 import type { TicketActionType } from "../TicketActionPanel/TicketActionPanel";
@@ -79,20 +80,7 @@ const getSlaLabel = (
   if (relationState === "Invalid" || configurationError) return "Lỗi liên kết SLA";
   if (relationState === "Unavailable") return "Không thể kiểm tra SLA";
   if (!slaState) return "Chưa khởi tạo SLA";
-  switch (slaState) {
-    case "Breached":
-      return "Đã hết hạn";
-    case "AtRisk":
-      return "Sắp quá hạn";
-    case "NotStarted":
-      return "Chưa bắt đầu";
-    case "OnTrack":
-      return "An toàn";
-    case "Met":
-      return "Đạt SLA";
-    default:
-      return slaState;
-  }
+  return formatSlaStateDisplay(slaState);
 };
 
 function getQueueStatusItems(

@@ -1,4 +1,4 @@
-import { formatTicketSeverityDisplay } from "@features/supportCore";
+import { formatSlaStateDisplay, formatTicketSeverityDisplay } from "@features/supportCore";
 import type { TicketSlaEventType, TicketSlaLifecycleState } from "../models/ITicketSlaLifecycle";
 
 export const slaRoleLabel = (role: string): string => ({
@@ -68,14 +68,7 @@ export const slaNotificationChannelLabel = (channel: string): string => ({
 
 export const slaStateLabel = (
   state: TicketSlaLifecycleState,
-): string => ({
-  NotStarted: "Chưa bắt đầu",
-  OnTrack: "Đang thực hiện",
-  AtRisk: "Gần hết hạn",
-  Breached: "Hết hạn",
-  Met: "Đã hoàn thành",
-  NotConfigured: "Chưa cấu hình",
-})[state];
+): string => formatSlaStateDisplay(state);
 
 export const slaEventTypeLabel = (type: TicketSlaEventType): string => ({
   SLA_STARTED: "Bắt đầu tính SLA",

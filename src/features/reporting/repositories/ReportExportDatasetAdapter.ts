@@ -28,6 +28,7 @@ import type ReportFilterOptionService from "../services/ReportFilterOptionServic
 import type ReportSlaTimelineService from "../services/ReportSlaTimelineService";
 import type ReportWorkloadService from "../services/ReportWorkloadService";
 import type { IReportDataQuality, IReportRowsResult } from "../domain/models/ReportDataQuality";
+import { formatSlaStateDisplay } from "@features/supportCore";
 
 export interface IReportExportDatasetAdapterServices {
   readonly dashboard: Pick<ReportDashboardService, "load">;
@@ -338,7 +339,7 @@ export class ReportExportDatasetAdapter implements IReportExportDatasetPort {
   private slaRiskDataset(result: IReportRowsResult<IReportSlaRiskRow>): IReportExportDataset {
     return frozenDataset(SLA_RISK_COLUMNS, result.rows.map((row) => ({
       ticketCode: stringOrNull(row.ticketCode),
-      slaStatus: row.slaStatus === "Breached" ? "Vi phạm SLA" : "Có nguy cơ vi phạm SLA",
+      slaStatus: formatSlaStateDisplay(row.slaStatus),
       severityCode: stringOrNull(row.severityCode),
       projectCode: stringOrNull(row.projectCode),
       ticketType: stringOrNull(row.ticketType) ?? "Chưa phân loại",

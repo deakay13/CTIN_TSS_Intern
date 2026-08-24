@@ -56,6 +56,8 @@ describe("ReportDrilldownList", () => {
 
     expect(renderer.root.findByType(DataTable)).toBeDefined();
     expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Đã quá hạn");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Breached");
     expect(onOpenTicket).toHaveBeenCalledWith(42);
   });
 

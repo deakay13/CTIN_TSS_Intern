@@ -187,6 +187,26 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const SLA_STATES = ["NotStarted", "OnTrack", "AtRisk", "Breached", "Met"] as const;
 export type SlaState = (typeof SLA_STATES)[number];
 
+const SLA_STATE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  NotStarted: "Chưa bắt đầu",
+  "Not Started": "Chưa bắt đầu",
+  OnTrack: "Đang đúng hạn",
+  "On Track": "Đang đúng hạn",
+  AtRisk: "Có nguy cơ quá hạn",
+  "At Risk": "Có nguy cơ quá hạn",
+  Breached: "Đã quá hạn",
+  Met: "Đạt SLA",
+  NotConfigured: "Chưa cấu hình",
+  "Not Configured": "Chưa cấu hình",
+};
+
+/** Converts internal and SharePoint SLA state codes into the standard Vietnamese UI label. */
+export function formatSlaStateDisplay(state?: string | null): string {
+  if (!state) return "";
+  const trimmed = String(state).trim();
+  return SLA_STATE_DISPLAY_NAMES[trimmed] || trimmed;
+}
+
 export const TICKET_EVENT_TYPES = [
   "Created",
   "Triaged",

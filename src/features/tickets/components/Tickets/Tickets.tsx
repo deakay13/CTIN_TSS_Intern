@@ -215,9 +215,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const slaOptions = React.useMemo(
     () => [
       { value: "all", label: "Tất cả SLA" },
-      { value: "on_track", label: "An toàn" },
-      { value: "at_risk", label: "Sắp quá hạn" },
-      { value: "breached", label: "Đã hết hạn" },
+      { value: "on_track", label: "Đang đúng hạn" },
+      { value: "at_risk", label: "Có nguy cơ quá hạn" },
+      { value: "breached", label: "Đã quá hạn" },
     ],
     [],
   );

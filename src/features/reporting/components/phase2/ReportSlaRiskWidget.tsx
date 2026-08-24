@@ -22,6 +22,7 @@ import { usePagination } from "@core/ui/pagination";
 import { EmptyState } from "@core/ui";
 import { CompactPagination } from "../CompactPagination";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
+import { formatSlaStateDisplay } from "@features/supportCore";
 
 export interface IReportSlaRiskWidgetProps {
   readonly state: IReportSlaRiskState;
@@ -34,13 +35,7 @@ const safeErrorMessage = (message?: string): string => message === "Không thể
   ? message
   : "Không thể tải dữ liệu nguy cơ vi phạm SLA. Vui lòng thử lại.";
 
-const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => status === "Breached"
-  ? "Vi phạm SLA"
-  : "Có nguy cơ vi phạm SLA";
-
-const formatCompactSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => status === "Breached"
-  ? "Vi phạm SLA"
-  : "Có nguy cơ";
+const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => formatSlaStateDisplay(status);
 
 const formatRemaining = (remainingMinutes: number | undefined): string =>
   remainingMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
@@ -71,13 +66,13 @@ const renderSeverity = (severityCode: string, compact = false): React.ReactNode 
   </span>
 ) : <span>{severityCode}</span>;
 
-const renderSlaStatus = (status: IReportSlaRiskRow["slaStatus"], compact = false): React.ReactNode => (
+const renderSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): React.ReactNode => (
   <span
     aria-label={formatSlaStatus(status)}
     className={`${styles.badge} ${status === "Breached" ? styles.badgeBreached : styles.badgeRisk}`}
     title={formatSlaStatus(status)}
   >
-    {compact ? formatCompactSlaStatus(status) : formatSlaStatus(status)}
+    {formatSlaStatus(status)}
   </span>
 );
 
@@ -169,7 +164,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     { id: "ticket", title: "Mã phiếu", width: "110px", render: (row) => row.ticketCode },
     {
       id: "sla", title: "Trạng thái SLA", width: "150px",
-      render: (row) => renderSlaStatus(row.slaStatus, true),
+      render: (row) => renderSlaStatus(row.slaStatus),
     },
     { id: "severity", title: "Mức độ", width: "120px", render: (row) => renderSeverity(row.severityCode, true) },
     { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode },

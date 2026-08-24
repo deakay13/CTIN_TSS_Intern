@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 
-import { formatTicketTypeDisplay } from "@features/supportCore";
+import { formatSlaStateDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 import { getTicketStatusPresentation } from "../ticketStatusPresentation";
 import type { ITicket } from "../../models/ITicket";
 import styles from "../../styles/TicketDetailSummary.module.scss";
@@ -175,7 +175,7 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
                 <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{row.label}</td>
                 <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{formatDate(row.dueAt)}</td>
                 <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9" }}>{formatDate(row.actualAt)}</td>
-                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9", fontWeight: 600 }}>{getStatus(row)}</td>
+                <td style={{ padding: "8px", borderBottom: "1px solid #f1f5f9", fontWeight: 600 }}>{formatSlaStateDisplay(getStatus(row))}</td>
               </tr>
             ))}
           </tbody>

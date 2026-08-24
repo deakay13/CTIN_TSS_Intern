@@ -137,7 +137,7 @@ describe("ReportSlaRiskWidget", () => {
     expect(renderer.root.findAllByProps({ "data-apex-chart": true })).toHaveLength(1);
     expect(renderer.root.findAllByProps({ "data-severity": "critical" })).toHaveLength(1);
     expect(JSON.stringify(renderer.toJSON())).toContain("Nghiêm trọng");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Vi phạm SLA");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Đã quá hạn");
     expect(JSON.stringify(renderer.toJSON())).not.toContain(">Critical<");
     expect(JSON.stringify(renderer.toJSON())).toContain("01/08/2026");
     expect(JSON.stringify(renderer.toJSON())).toContain("17:00");
