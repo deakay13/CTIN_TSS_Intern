@@ -169,7 +169,7 @@ describe("ReportExportDatasetAdapter", () => {
     expect(dataset.rows).toEqual([
       {
         ticketCode: "TK-001",
-        slaStatus: "Vi phạm SLA",
+        slaStatus: "Đã quá hạn",
         severityCode: "High",
         projectCode: "PRJ-1",
         ticketType: "Incident",
@@ -179,7 +179,7 @@ describe("ReportExportDatasetAdapter", () => {
       },
       {
         ticketCode: "TK-002",
-        slaStatus: "Có nguy cơ vi phạm SLA",
+        slaStatus: "Có nguy cơ quá hạn",
         severityCode: "Critical",
         projectCode: "PRJ-2",
         ticketType: "Chưa phân loại",

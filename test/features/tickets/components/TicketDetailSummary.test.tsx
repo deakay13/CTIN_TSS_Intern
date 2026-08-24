@@ -54,4 +54,24 @@ describe("TicketDetailSummary", () => {
   ])("hiển thị trạng thái %s bằng tên tiếng Việt thống nhất", (status, expected) => {
     expect(renderHeaderStatus(status)).toBe(expected);
   });
+
+  it("hiển thị trạng thái mốc SLA bằng nhãn tiếng Việt chuẩn", () => {
+    const dueAt = new Date("2026-08-24T08:00:00.000Z");
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      firstResponseAt: new Date("2026-08-24T09:00:00.000Z"),
+      slaSnapshot: {
+        state: "OnTrack",
+        responseDueAt: dueAt,
+        onsiteDueAt: dueAt,
+      },
+    }} />);
+    const content = JSON.stringify(renderer.toJSON());
+
+    expect(content).toContain("Đã quá hạn");
+    expect(content).toContain("Đang đúng hạn");
+    expect(content).toContain("Không áp dụng");
+    expect(content).not.toContain("Breached");
+    expect(content).not.toContain("OnTrack");
+  });
 });

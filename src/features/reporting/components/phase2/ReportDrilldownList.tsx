@@ -16,6 +16,7 @@ import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
 import { EmptyState } from "@core";
 import { CompactPagination } from "../CompactPagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
+import { formatSlaStateDisplay } from "@features/supportCore";
 import styles from "./ReportPhase2.module.scss";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
@@ -54,13 +55,7 @@ const TICKET_STATUS_LABELS: Readonly<Record<ReportTicketStatus, string>> = {
 
 const renderTicketStatus = (value: ReportTicketStatus): string => TICKET_STATUS_LABELS[value];
 
-const renderSlaStatus = (value: string | undefined): string => {
-  if (value === "Breached") return "Vi phạm SLA";
-  if (value === "At Risk") return "Có nguy cơ vi phạm SLA";
-  if (value === "Met") return "Đạt SLA";
-  if (value === "Not Configured") return "Chưa cấu hình";
-  return renderStatus(value);
-};
+const renderSlaStatus = (value: string | undefined): string => formatSlaStateDisplay(value) || renderStatus(value);
 
 const renderSlaBadge = (value: string | undefined): React.ReactNode => {
   if (!value || value === "unavailable") {
