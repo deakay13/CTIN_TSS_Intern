@@ -7,6 +7,7 @@ import type { IDropdownOption } from "../../../core/models";
 import styles from "../../../core/ui/styles/FormControls.module.scss";
 import { cx } from "../../../core/helper/cx";
 import { useFeatureDropdown } from "./useFeatureDropdown";
+import { DropdownMenuSearchInput } from "./DropdownMenuSearchInput";
 
 export interface IDropdownFieldProps {
   label: string;
@@ -47,7 +48,6 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
     setSearchTerm,
     setIsSearching,
     selectedOption,
-    displayVal,
     filteredOptions
   } = useFeatureDropdown({ options, value, searchable, allowFreeForm });
 
@@ -74,7 +74,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   const handleOptionClick = (option: IDropdownOption) => {
     if (option.disabled) return;
     onChange(option.value);
-    setSearchTerm(option.label);
+    setSearchTerm("");
     setIsSearching(false);
     setIsOpen(false);
   };
@@ -83,7 +83,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
     if (disabled) return;
     if (!isOpen) {
       setIsSearching(false);
-      setSearchTerm(selectedOption?.label || value || "");
+      setSearchTerm("");
     }
     setIsOpen((prev) => !prev);
   };
@@ -92,7 +92,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
     if (event.key === "Escape") {
       setIsOpen(false);
       setIsSearching(false);
-      setSearchTerm(selectedOption?.label || value || "");
+      setSearchTerm("");
       return;
     }
     if (!searchable && (event.key === "Enter" || event.key === " ")) {
@@ -108,73 +108,27 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
         {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
       </label>
       <div ref={containerRef} className={styles.dropdownField}>
-        {searchable ? (
-          <div style={{ position: "relative" }}>
-            <input
-              type="text"
-              className={cx(styles, "inputControl", error && "inputControlError")}
-              placeholder={placeholder}
-              value={displayVal}
-              onChange={(e) => {
-                const newTerm = e.target.value;
-                setSearchTerm(newTerm);
-                setIsSearching(true);
-                if (!isOpen) setIsOpen(true);
-                if (allowFreeForm) {
-                  onChange(newTerm);
-                }
-              }}
-              onFocus={(e) => {
-                if (!disabled) {
-                  if (!isOpen) setIsOpen(true);
-                  setIsSearching(false);
-                  e.currentTarget.select();
-                }
-              }}
-              onClick={() => {
-                if (!disabled && !isOpen) {
-                  setIsOpen(true);
-                  setIsSearching(false);
-                }
-              }}
-              disabled={disabled}
-              onKeyDown={handleKeyDown}
-            />
-            <Icon
-              iconName={isOpen ? "ChevronUp" : "ChevronDown"}
-              className={arrowClassName}
-              style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", cursor: "pointer" }}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!disabled) {
-                  setIsSearching(false);
-                  setIsOpen(!isOpen);
-                }
-              }}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={controlClassName}
-            onClick={handleToggle}
-            onKeyDown={handleKeyDown}
-            disabled={disabled}
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
+        <button
+          type="button"
+          className={controlClassName}
+          aria-label={label}
+          onClick={handleToggle}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+        >
+          <span
+            className={cx(
+              styles,
+              "dropdownValue",
+              !selectedOption && !value && "dropdownPlaceholder"
+            )}
           >
-            <span
-              className={cx(
-                styles,
-                "dropdownValue",
-                !selectedOption && !value && "dropdownPlaceholder"
-              )}
-            >
-              {selectedOption?.label || (!value ? placeholder : value)}
-            </span>
-            <Icon iconName="ChevronDown" className={arrowClassName} />
-          </button>
-        )}
+            {selectedOption?.label || (!value ? placeholder : value)}
+          </span>
+          <Icon iconName="ChevronDown" className={arrowClassName} />
+        </button>
 
         {isOpen && (
           <Callout
@@ -184,9 +138,8 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
               setIsSearching(false);
               if (allowFreeForm && searchTerm) {
                 onChange(searchTerm);
-              } else {
-                setSearchTerm(selectedOption?.label || value || "");
               }
+              setSearchTerm("");
             }}
             directionalHint={DirectionalHint.bottomLeftEdge}
             directionalHintFixed={true}
@@ -194,6 +147,22 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
             styles={{ calloutMain: { maxHeight: menuMaxHeight, overflow: "hidden", borderRadius: 8 } }}
             setInitialFocus={false}
           >
+            {searchable && (
+              <DropdownMenuSearchInput
+                value={searchTerm}
+                onChange={(term) => {
+                  setSearchTerm(term);
+                  setIsSearching(Boolean(term.trim()));
+                  if (allowFreeForm) onChange(term);
+                }}
+                onEscape={() => {
+                  setSearchTerm("");
+                  setIsSearching(false);
+                  setIsOpen(false);
+                }}
+                autoFocus
+              />
+            )}
             <div
               className={styles.memberSuggestions}
               role="listbox"
@@ -202,7 +171,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
                 top: "auto",
                 border: "none",
                 boxShadow: "none",
-                maxHeight: menuMaxHeight,
+                maxHeight: searchable ? `${Math.max(menuMaxHeight - 56, 96)}px` : menuMaxHeight,
                 overflowY: "auto",
                 padding: "8px 0"
               }}
@@ -216,7 +185,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
                   )}
                   style={{ textAlign: "center", color: "#605e5c", fontSize: "13px", padding: "10px 12px" }}
                 >
-                  {onlyShowOnSearch && !searchTerm.trim() ? "🔍 Vui lòng nhập từ khóa để tìm kiếm..." : "Không có lựa chọn phù hợp"}
+                  {onlyShowOnSearch && !searchTerm.trim() ? "Vui lòng nhập từ khóa để tìm kiếm..." : "Không có lựa chọn phù hợp"}
                 </div>
               )}
 

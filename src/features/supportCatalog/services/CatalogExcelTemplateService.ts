@@ -178,11 +178,7 @@ export default class CatalogExcelTemplateService {
           item.customerCode || "",
           item.serviceStartDate ? item.serviceStartDate.toISOString().split("T")[0] : "",
           item.serviceEndDate ? item.serviceEndDate.toISOString().split("T")[0] : "",
-          item.vendorID || "",
-          item.vendorServiceStartAt ? item.vendorServiceStartAt.toISOString().split("T")[0] : "",
-          item.vendorServiceEndAt ? item.vendorServiceEndAt.toISOString().split("T")[0] : "",
           item.customerWarning || "",
-          item.vendorWarning || "",
         ];
       } else if (entityType === "assets") {
         rowValues = [

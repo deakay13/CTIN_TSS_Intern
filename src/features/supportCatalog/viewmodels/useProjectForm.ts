@@ -7,15 +7,11 @@ export interface IProjectFormValues {
   customerName: string;
   customerServiceStartAt: string;
   customerServiceEndAt: string;
-  vendorServiceStartAt: string;
-  vendorServiceEndAt: string;
   deviceId: string;
   deviceIds: string[];
   poId: string;
-  vendorId: string;
   slaDefinitionId: string;
   customerWarning: string;
-  vendorWarning: string;
 }
 
 export const EMPTY_DRAFT: IProjectFormValues = {
@@ -24,15 +20,11 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   customerName: "",
   customerServiceStartAt: "",
   customerServiceEndAt: "",
-  vendorServiceStartAt: "",
-  vendorServiceEndAt: "",
   deviceId: "",
   deviceIds: [],
   poId: "",
-  vendorId: "",
   slaDefinitionId: "",
   customerWarning: "",
-  vendorWarning: "",
 };
 
 export interface IProjectCreationContext {
@@ -48,11 +40,9 @@ export const useProjectForm = (
   formatDateDisplay: (date: any) => string,
   dynamicDeviceOptions: any[],
   dynamicPoOptions: any[],
-  dynamicVendorOptions: any[],
   dynamicCategories: any[],
   setDynamicDeviceOptions: any,
   setDynamicPoOptions: any,
-  setDynamicVendorOptions: any,
   catalog: any
 ) => {
   const [draft, setDraft] = React.useState<IProjectFormValues>(EMPTY_DRAFT);
@@ -105,11 +95,6 @@ export const useProjectForm = (
       try { currentPos = await catalog.getPoOptions(); setDynamicPoOptions(currentPos); } catch {}
     }
 
-    let currentVendors = dynamicVendorOptions;
-    if (currentVendors.length === 0 && typeof catalog?.getVendorOptions === "function") {
-      try { currentVendors = await catalog.getVendorOptions(); setDynamicVendorOptions(currentVendors); } catch {}
-    }
-
     let matchedCustomerId = project.customerId
       ? String(project.customerId)
       : project.customerName || "";
@@ -124,18 +109,14 @@ export const useProjectForm = (
       customerName: matchedCustomerId,
       customerServiceStartAt: formatDateDisplay(project.customerServiceStartAt),
       customerServiceEndAt: formatDateDisplay(project.customerServiceEndAt),
-      vendorServiceStartAt: formatDateDisplay(project.vendorServiceStartAt),
-      vendorServiceEndAt: formatDateDisplay(project.vendorServiceEndAt),
       deviceId: project.deviceId ? String(project.deviceId) : "",
       deviceIds: (project.deviceIds && project.deviceIds.length > 0
         ? project.deviceIds
         : project.deviceId ? [project.deviceId] : [])
         .map((deviceId: number) => String(deviceId)),
       poId: project.poId ? String(project.poId) : "",
-      vendorId: project.vendorId ? String(project.vendorId) : "",
       slaDefinitionId: project.slaDefinitionId ? String(project.slaDefinitionId) : "",
       customerWarning: project.customerWarning || "",
-      vendorWarning: project.vendorWarning || "",
     });
     setEditingId(project.id);
     setFormError(undefined);
@@ -162,16 +143,9 @@ export const useProjectForm = (
     
     const cStart = parseDateFilter(draft.customerServiceStartAt);
     const cEnd = parseDateFilter(draft.customerServiceEndAt);
-    const vStart = parseDateFilter(draft.vendorServiceStartAt);
-    const vEnd = parseDateFilter(draft.vendorServiceEndAt);
     
     if (cStart && cEnd && cStart >= cEnd) {
       setFormError("Thời hạn Service: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
-      return;
-    }
-    
-    if (vStart && vEnd && vStart >= vEnd) {
-      setFormError("Thời hạn Sup: Ngày bắt đầu không được lớn hơn hoặc bằng ngày kết thúc.");
       return;
     }
     
@@ -182,12 +156,9 @@ export const useProjectForm = (
         customerName: creationContext ? String(creationContext.customerId) : draft.customerName,
         customerServiceStartAt: cStart,
         customerServiceEndAt: cEnd,
-        vendorServiceStartAt: vStart,
-        vendorServiceEndAt: vEnd,
         deviceId: selectedDeviceIds[0],
         deviceIds: selectedDeviceIds,
         poId: draft.poId ? Number(draft.poId) : undefined,
-        vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
         slaDefinitionId: draft.slaDefinitionId ? Number(draft.slaDefinitionId) : undefined,
       }, editingId);
       closeModal();

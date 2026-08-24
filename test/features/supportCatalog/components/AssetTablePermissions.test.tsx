@@ -1,5 +1,6 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
+import { Link, MemoryRouter } from "react-router-dom";
 
 import { AssetTable } from "@features/supportCatalog/components/AssetManager/AssetTable";
 import { CatalogOverflowActions } from "@features/supportCatalog/components/CatalogOverflowActions";
@@ -27,6 +28,7 @@ const renderActions = (hasManageRole: boolean, canReplaceSerial: boolean): strin
       canReplaceSerial={canReplaceSerial}
       onEdit={jest.fn()}
       onRma={jest.fn()}
+      onRmaHistory={jest.fn()}
     />,
   );
   return renderer.root
@@ -37,10 +39,37 @@ const renderActions = (hasManageRole: boolean, canReplaceSerial: boolean): strin
 
 describe("AssetTable permission actions", () => {
   it("does not expose serial replacement to a device manager without serial replace", () => {
-    expect(renderActions(true, false)).toEqual(["edit"]);
+    expect(renderActions(true, false)).toEqual(["edit", "rmaHistory"]);
   });
 
   it("exposes serial replacement without granting general device management", () => {
-    expect(renderActions(false, true)).toEqual(["rma"]);
+    expect(renderActions(false, true)).toEqual(["rma", "rmaHistory"]);
+  });
+
+  it("links a Device code only when its owning Project is resolved", () => {
+    const renderer = create(
+      <MemoryRouter>
+        <AssetTable
+          assets={[asset]}
+          projectMap={new Map()}
+          projectNameMap={new Map()}
+          dynamicVendorOptions={[]}
+          hasManageRole={false}
+          canReplaceSerial={false}
+          onEdit={jest.fn()}
+          onRma={jest.fn()}
+          onRmaHistory={jest.fn()}
+          getProjectHref={() => "/support-projects?projectId=1"}
+        />
+      </MemoryRouter>,
+    );
+
+    const link = renderer.root
+      .findAllByType(Link)
+      .find(
+        (candidate) =>
+          candidate.props["aria-label"] === "Xem Dự án của Thiết bị TB-01",
+      );
+    expect(link?.props.to).toBe("/support-projects?projectId=1");
   });
 });

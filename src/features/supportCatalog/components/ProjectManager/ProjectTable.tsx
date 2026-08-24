@@ -96,24 +96,8 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.customerServiceEndAt) || "—"}</div>,
     },
     {
-      id: "vendorID", title: "Vendor", width: "140px", sortAccessor: (item) => item.vendorID || "",
-      render: (item) => <div style={{ textAlign: "center" }}>{item.vendorID || "—"}</div>,
-    },
-    {
-      id: "vendorServiceStartAt", title: "Ngày bắt đầu cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceStartAt,
-      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.vendorServiceStartAt) || "—"}</div>,
-    },
-    {
-      id: "vendorServiceEndAt", title: "Ngày kết thúc cung cấp", width: "170px", sortAccessor: (item) => item.vendorServiceEndAt,
-      render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.vendorServiceEndAt) || "—"}</div>,
-    },
-    {
       id: "customerWarning", title: "Cảnh báo Khách hàng", width: "230px", sortAccessor: (item) => item.customerWarning || "",
       render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
-    },
-    {
-      id: "vendorWarning", title: "Cảnh báo Vendor", width: "200px", sortAccessor: (item) => item.vendorWarning || "",
-      render: (item) => item.vendorWarning ? <span style={{ color: "#b45309", fontSize: "13px" }}>{item.vendorWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
     },
   ];
 
@@ -147,8 +131,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       { label: "Serial Number", value: item.deviceSerialNumber || "—" },
       { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
       { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
-      { label: "Vendor", value: item.vendorID || "—" },
-      { label: "Cảnh báo", value: item.customerWarning || item.vendorWarning || "—" },
+      { label: "Cảnh báo Khách hàng", value: item.customerWarning || "—" },
     ],
   }));
 

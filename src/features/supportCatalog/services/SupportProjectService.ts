@@ -59,9 +59,6 @@ export default class SupportProjectService {
     if (draft.customerServiceEndAt.getTime() < draft.customerServiceStartAt.getTime()) {
       throw new Error("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
     }
-    if (draft.vendorServiceStartAt && draft.vendorServiceEndAt && draft.vendorServiceEndAt.getTime() < draft.vendorServiceStartAt.getTime()) {
-      throw new Error("Thời hạn bảo hành Hãng kết thúc không được trước ngày bắt đầu.");
-    }
     const hasSelectedDevice =
       (Array.isArray(draft.deviceIds) && draft.deviceIds.some(
         (deviceId) => Number.isInteger(Number(deviceId)) && Number(deviceId) > 0,

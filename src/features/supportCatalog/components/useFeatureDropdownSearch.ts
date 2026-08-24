@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, RefObject } from "react";
 import type { IDropdownOption } from "../../../core/models";
+import { removeVietnameseTones } from "./useFeatureDropdown";
 
 export const useDropdownWidth = (isOpen: boolean, containerRef: RefObject<HTMLDivElement>) => {
   const [width, setWidth] = useState<number>(0);
@@ -28,9 +29,9 @@ export const useFeatureDropdownSearch = (options: IDropdownOption[], value?: str
 
   const filteredOptions = useMemo(() => {
     if (!searchable || !searchText.trim()) return options;
-    const search = searchText.toLowerCase();
+    const search = removeVietnameseTones(searchText.trim().toLowerCase());
     return options.filter((option) =>
-      option.label.toLowerCase().includes(search),
+      removeVietnameseTones(option.label.toLowerCase()).includes(search),
     );
   }, [options, searchText, searchable]);
 

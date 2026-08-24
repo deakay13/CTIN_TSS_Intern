@@ -111,6 +111,26 @@ describe("SupportProjectCommandRepository", () => {
     );
   });
 
+  it("does not write deprecated project-level vendor or vendor-support fields", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+
+    await commandRepository.create({
+      ...draft,
+      vendorId: 2,
+      vendorServiceStartAt: new Date("2026-01-03T00:00:00.000Z"),
+      vendorServiceEndAt: new Date("2027-05-27T00:00:00.000Z"),
+      vendorWarning: "WARNING",
+    });
+
+    const payload = repo.addItem.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("VendorIdId");
+    expect(payload).not.toHaveProperty("SupStartDate");
+    expect(payload).not.toHaveProperty("SupEndDate");
+    expect(payload).not.toHaveProperty("VendorWarning");
+  });
+
   it("clears the optional default SLA lookup when it is removed", async () => {
     const { repo, commandRepository } = setup();
     repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });

@@ -1,4 +1,5 @@
 import { SUPPORT_ASSET_STATUSES, type SupportAssetStatus } from "@features/supportCore";
+import type { VendorSupportStatus } from "../helpers/VendorSupportStatus";
 
 export const ASSET_STATUSES = SUPPORT_ASSET_STATUSES;
 export type AssetStatus = SupportAssetStatus;
@@ -20,5 +21,6 @@ export interface IAsset {
   installationLocation?: string;
   warrantyStartAt?: Date; // SupportStartAt
   warrantyEndAt?: Date;   // SupportEndAt
+  vendorSupportStatus?: VendorSupportStatus;
   status: AssetStatus;
 }

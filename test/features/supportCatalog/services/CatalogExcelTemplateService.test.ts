@@ -6,7 +6,7 @@ describe("CatalogExcelTemplateService (Excel Template Generation)", () => {
     expect(template.entityType).toBe("customers");
     expect(template.title).toBe("Danh mục Khách hàng");
     expect(template.fileName).toBe("Mau_Import_KhachHang.xlsx");
-    expect(template.columns).toHaveLength(5);
+    expect(template.columns).toHaveLength(7);
     expect(template.columns[0].key).toBe("code");
     expect(template.columns[0].required).toBe(true);
   });
@@ -16,9 +16,15 @@ describe("CatalogExcelTemplateService (Excel Template Generation)", () => {
     expect(template.entityType).toBe("projects");
     expect(template.title).toBe("Danh mục Dự án");
     expect(template.fileName).toBe("Mau_Import_DuAn.xlsx");
-    expect(template.columns).toHaveLength(9);
+    expect(template.columns).toHaveLength(10);
     expect(template.columns[0].key).toBe("code");
-    expect(template.columns[2].key).toBe("customerCode");
+    expect(template.columns[6].key).toBe("customerCode");
+    expect(template.columns.map((column) => column.key)).not.toEqual(expect.arrayContaining([
+      "vendorID",
+      "vendorServiceStartAt",
+      "vendorServiceEndAt",
+      "vendorWarning",
+    ]));
   });
 
   it("returns correct template schema for Assets", () => {
@@ -26,9 +32,9 @@ describe("CatalogExcelTemplateService (Excel Template Generation)", () => {
     expect(template.entityType).toBe("assets");
     expect(template.title).toBe("Danh mục Thiết bị");
     expect(template.fileName).toBe("Mau_Import_ThietBi.xlsx");
-    expect(template.columns).toHaveLength(12);
+    expect(template.columns).toHaveLength(8);
     expect(template.columns[0].key).toBe("assetCode");
-    expect(template.columns[1].key).toBe("projectCode");
+    expect(template.columns[1].key).toBe("assetName");
   });
 
   it("executes downloadTemplate without throws using mocked global objects", async () => {

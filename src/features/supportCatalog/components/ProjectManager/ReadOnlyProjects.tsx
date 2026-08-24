@@ -2,7 +2,7 @@ import * as React from "react";
 import { useIsMobile } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import type { ISupportProject } from "../../models/ISupportProject";
-import { buildAssetsByProjectPath } from "../../navigation/mdmNavigation";
+import { buildAssetsByProjectPath, buildCustomerPath } from "../../navigation/mdmNavigation";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectList } from "../../viewmodels/useProjectList";
 import { ProjectTable } from "./ProjectTable";
@@ -19,6 +19,7 @@ export const ReadOnlyProjects: React.FC<
   hasContext,
   onClearContext,
   canViewAssets,
+  canViewCustomers,
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
@@ -80,6 +81,14 @@ export const ReadOnlyProjects: React.FC<
           getAssetsHref={
             canViewAssets
               ? (project) => buildAssetsByProjectPath(project.id)
+              : undefined
+          }
+          getCustomerHref={
+            canViewCustomers
+              ? (project) =>
+                  project.customerCode
+                    ? buildCustomerPath(project.customerCode)
+                    : undefined
               : undefined
           }
           emptyTitle={

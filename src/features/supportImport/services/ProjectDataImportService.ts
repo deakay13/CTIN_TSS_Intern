@@ -20,7 +20,6 @@ interface IResolvedRow {
   sourceRow: number;
   record: IParsedProjectRecord;
   customerId: number;
-  vendorId: number;
   poId?: number;
   deviceId: number;
 }
@@ -73,7 +72,7 @@ export class ProjectDataImportService {
           const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
           const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
           conflicts.push(...[...customer.conflicts, ...vendor.conflicts, ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
-          resolvedRows.push({ sourceRow, record, customerId: customer.id, vendorId: vendor.id, poId: po?.id, deviceId: device.id });
+          resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id });
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });
         }
@@ -91,9 +90,8 @@ export class ProjectDataImportService {
     const writeProjectGroup = async (group: IResolvedRow[]): Promise<void> => {
       const representative = group[0];
       const references = {
-        customerId: representative.customerId, vendorId: representative.vendorId,
+        customerId: representative.customerId,
         deviceIds: group.map(row => row.deviceId),
-        supStartDate: representative.record.startDateSup, supEndDate: representative.record.endDateSup,
         ...(representative.poId !== undefined ? { poId: representative.poId } : {}),
       };
       try {

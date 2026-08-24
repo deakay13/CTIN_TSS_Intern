@@ -106,21 +106,30 @@ export class SupportTeamViewModel {
 
   public sortTeamsByModifiedDate(): void {
     this.teams.sort((a, b) => {
+      const isActiveA = a.status === 'Active';
+      const isActiveB = b.status === 'Active';
+      if (isActiveA && !isActiveB) return -1;
+      if (!isActiveA && isActiveB) return 1;
+
       const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
       const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
-      return timeB - timeA;
+      if (timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return (a.teamName || '').localeCompare(b.teamName || '');
     });
     console.log(
       '[TSS_SUPPORT_TEAMS_SORT_CHECK]',
       JSON.stringify(
         {
-          action: 'SUPPORT_TEAMS_SORTED_BY_MODIFIED_DATE_DESC',
+          action: 'SUPPORT_TEAMS_SORTED_BY_STATUS_ACTIVE_FIRST_AND_MODIFIED_DATE_DESC',
           timestamp: new Date().toISOString(),
           totalTeams: this.teams.length,
           sortedTeams: this.teams.map((t) => ({
             id: t.id,
             teamCode: t.teamCode,
             teamName: t.teamName,
+            status: t.status,
             modifiedDate: t.modifiedDate,
           })),
         },
@@ -474,9 +483,17 @@ export class SupportTeamViewModel {
     });
 
     return list.sort((a, b) => {
+      const isActiveA = a.status === 'Active';
+      const isActiveB = b.status === 'Active';
+      if (isActiveA && !isActiveB) return -1;
+      if (!isActiveA && isActiveB) return 1;
+
       const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
       const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
-      return timeB - timeA;
+      if (timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return (a.teamName || '').localeCompare(b.teamName || '');
     });
   }
 

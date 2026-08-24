@@ -5,7 +5,7 @@ import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
-export interface IProjectImportReferenceIds { customerId: number; vendorId: number; poId?: number; deviceIds: number[]; supStartDate: string; supEndDate: string; }
+export interface IProjectImportReferenceIds { customerId: number; poId?: number; deviceIds: number[]; }
 export interface IProjectDataImportRepository {
   findOrCreateCustomer(customerCode: string): Promise<IProjectImportResolution>;
   findOrCreateVendor(vendorCode: string): Promise<IProjectImportResolution>;
@@ -53,10 +53,20 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   }
 
   public findOrCreateDevice(record: IParsedProjectRecord, vendorId: number): Promise<IProjectImportResolution> {
-    return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId"], [
+    return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId", "SupportStartAt", "SupportEndAt"], [
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber }, { name: "VendorIdId", label: "Vendor", value: vendorId },
-    ], key => ({ DeviceCode: key, SerialNumberNormalized: key, DeviceName: record.deviceName, PartNumber: record.partNumber, Status: SUPPORT_ASSET_STATUS.operating, VendorIdId: vendorId }));
+      { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup },
+    ], key => ({
+      DeviceCode: key,
+      SerialNumberNormalized: key,
+      DeviceName: record.deviceName,
+      PartNumber: record.partNumber,
+      Status: SUPPORT_ASSET_STATUS.operating,
+      VendorIdId: vendorId,
+      SupportStartAt: record.startDateSup || null,
+      SupportEndAt: record.endDateSup || "",
+    }));
   }
 
   public async findDeviceBySerialNumber(serialNumber: string): Promise<IProjectImportDevice | undefined> {
@@ -67,12 +77,11 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
 
   public upsertProject(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Promise<IProjectImportConflict[]> {
     return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
-      const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "SupStartDate", "SupEndDate", "CustomerWarning", "VendorWarning", "CustomerIdId", "VendorIdId", "POIdId", "DeviceIdId"]);
+      const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId"]);
       const fields: IFieldInput[] = [
         { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate },
-        { name: "SupStartDate", label: "Ngày bắt đầu vendor", value: refs.supStartDate }, { name: "SupEndDate", label: "Ngày kết thúc vendor", value: refs.supEndDate },
-        { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning }, { name: "VendorWarning", label: "Cảnh báo vendor", value: record.vendorWarning },
-        { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId }, { name: "VendorIdId", label: "Vendor", value: refs.vendorId },
+        { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning },
+        { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId },
         ...(refs.poId === undefined ? [] : [{ name: "POIdId", label: "PO", value: refs.poId }]),
       ];
       if (!existing) {
@@ -166,7 +175,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
   }
 
   private projectPayload(record: IParsedProjectRecord, refs: IProjectImportReferenceIds): Record<string, unknown> {
-    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, SupStartDate: refs.supStartDate || null, SupEndDate: refs.supEndDate || null, CustomerWarning: record.customerWarning, VendorWarning: record.vendorWarning, CustomerIdId: refs.customerId, VendorIdId: refs.vendorId, ...(refs.poId === undefined ? {} : { POIdId: refs.poId }), DeviceIdId: refs.deviceIds };
+    return { ProjectCode: record.projectCode, ProjectName: record.projectName, ServiceStartDate: record.startDate || null, ServiceEndDate: record.endDate || null, CustomerWarning: record.customerWarning, CustomerIdId: refs.customerId, ...(refs.poId === undefined ? {} : { POIdId: refs.poId }), DeviceIdId: refs.deviceIds };
   }
   private async post(url: string, payload: Record<string, unknown>, headers?: Record<string, string>): Promise<unknown> {
     return this.withRetry(async () => {

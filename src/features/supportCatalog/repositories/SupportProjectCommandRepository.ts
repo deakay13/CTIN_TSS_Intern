@@ -23,10 +23,7 @@ export class SupportProjectCommandRepository {
       ProjectName: draft.projectName || draft.code,
       ServiceStartDate: draft.customerServiceStartAt?.toISOString(),
       ServiceEndDate: draft.customerServiceEndAt?.toISOString(),
-      SupStartDate: draft.vendorServiceStartAt?.toISOString(),
-      SupEndDate: draft.vendorServiceEndAt?.toISOString(),
       CustomerWarning: draft.customerWarning || "",
-      VendorWarning: draft.vendorWarning || "",
       SlaDefinitionIdId: draft.slaDefinitionId || null,
     };
 
@@ -60,11 +57,6 @@ export class SupportProjectCommandRepository {
     if (draft.poId) {
       const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(draft.poId));
       if (resolvedPoId) payload.POIdId = resolvedPoId;
-    }
-
-    if (draft.vendorId) {
-      const resolvedVendorId = await SupportProjectLookupHelper.resolveVendorId(this.repo, String(draft.vendorId));
-      if (resolvedVendorId) payload.VendorIdId = resolvedVendorId;
     }
 
     return payload;

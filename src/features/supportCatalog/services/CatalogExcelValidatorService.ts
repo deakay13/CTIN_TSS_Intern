@@ -101,11 +101,8 @@ export default class CatalogExcelValidatorService {
       warrantyEndAt: ["thời hạn support kết thúc", "ngày kết thúc support", "hạn hỗ trợ kết thúc", "warranty end"],
       status: ["trạng thái", "status"],
       poCode: ["po", "mã po", "đơn hàng"],
-      vendorID: ["nhà cung cấp", "mã nhà cung cấp", "vendor", "hãng"],
       serviceStartDate: ["dịch vụ bắt đầu", "service start date", "bắt đầu service", "ngày bắt đầu dịch vụ", "thời hạn service bắt đầu", "bắt đầu dự án"],
       serviceEndDate: ["dịch vụ kết thúc", "service end date", "kết thúc service", "ngày kết thúc dịch vụ", "thời hạn service kết thúc", "kết thúc dự án"],
-      vendorServiceStartAt: ["bảo hành bắt đầu", "vendor service start", "bắt đầu cung cấp", "ngày bắt đầu cung cấp", "vendor start"],
-      vendorServiceEndAt: ["bảo hành kết thúc", "vendor service end", "kết thúc cung cấp", "ngày kết thúc cung cấp", "vendor end"],
     };
 
     const columnMap: Record<number, ICatalogExcelColumn> = {};
@@ -145,7 +142,7 @@ export default class CatalogExcelValidatorService {
       });
 
       // Standardize Date keys to YYYY-MM-DD for clean preview & import
-      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt", "vendorServiceStartAt", "vendorServiceEndAt"];
+      const dateKeys = ["serviceStartDate", "serviceEndDate", "warrantyStartAt", "warrantyEndAt"];
       template.columns.forEach((col) => {
         if (dateKeys.includes(col.key) && data[col.key]) {
           const str = data[col.key].trim();

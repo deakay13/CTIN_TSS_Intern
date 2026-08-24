@@ -56,7 +56,7 @@ describe('SupportTeamViewModel', () => {
 
     const result = await vm.saveTeam();
     expect(result).toBe(false);
-    expect(vm.errorMessage).toBe('Vui lòng chọn Trưởng nhóm chính.');
+    expect(vm.primaryLeaderError).toBe('Vui lòng chọn Trưởng nhóm chính.');
   });
 
   it('should create team successfully when valid', async () => {
@@ -112,7 +112,7 @@ describe('SupportTeamViewModel', () => {
 
     let result = await vm.saveTeam();
     expect(result).toBe(false);
-    expect(vm.errorMessage).toBe('Mã nhóm và Tên nhóm không được để trống.');
+    expect(vm.teamCodeError).toBe('Mã nhóm không được để trống.');
 
     vm.setFormData({
       teamCode: 'TEAM_CODE',
@@ -122,7 +122,7 @@ describe('SupportTeamViewModel', () => {
 
     result = await vm.saveTeam();
     expect(result).toBe(false);
-    expect(vm.errorMessage).toBe('Mã nhóm và Tên nhóm không được để trống.');
+    expect(vm.teamNameError).toBe('Tên nhóm không được để trống.');
   });
 
   it('should fail validation when an employee is duplicated across roles', async () => {
@@ -157,7 +157,7 @@ describe('SupportTeamViewModel', () => {
 
     vm.setRegionFilter(TEAM_REGIONS.NORTH);
     expect(vm.filteredTeams.length).toBeGreaterThan(0);
-    expect(vm.filteredTeams.every((t) => t.region === TEAM_REGIONS.NORTH)).toBe(true);
+    expect(vm.filteredTeams.every((t) => t.region === TEAM_REGIONS.NORTH || t.region === TEAM_REGIONS.ALL)).toBe(true);
 
     vm.setRegionFilter('ALL');
     vm.setStatusFilter('Active');
@@ -165,7 +165,24 @@ describe('SupportTeamViewModel', () => {
     expect(vm.filteredTeams.every((t) => t.status === 'Active')).toBe(true);
 
     vm.setStatusFilter('Inactive');
+    expect(vm.filteredTeams.length).toBeGreaterThan(0);
     expect(vm.filteredTeams.every((t) => t.status === 'Inactive')).toBe(true);
+  });
+
+  it('should sort active teams first before inactive teams', async () => {
+    await vm.loadData();
+    const filtered = vm.filteredTeams;
+    expect(filtered.length).toBeGreaterThan(0);
+
+    const firstInactiveIndex = filtered.findIndex((t) => t.status === 'Inactive');
+    if (firstInactiveIndex !== -1) {
+      for (let i = 0; i < firstInactiveIndex; i++) {
+        expect(filtered[i].status).toBe('Active');
+      }
+      for (let i = firstInactiveIndex; i < filtered.length; i++) {
+        expect(filtered[i].status).toBe('Inactive');
+      }
+    }
   });
 
   it('exposes only active teams with a non-empty team code as assignable', async () => {

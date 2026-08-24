@@ -17,9 +17,7 @@ describe("useProjectForm - Unit Tests", () => {
       formatDateDisplay,
       [{ value: "21", label: "Thiết bị 21" }],
       [{ value: "2", label: "PO 2" }],
-      [],
       [{ id: 10, code: "CUST-10", name: "VNPT" }],
-      jest.fn(),
       jest.fn(),
       jest.fn(),
       {}

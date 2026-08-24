@@ -77,6 +77,7 @@ const projects: ISupportProject[] = [
     id: 201,
     code: "DA-001",
     customerName: "KH-001",
+    customerCode: "KH-001",
     owningRegion: "North" as ISupportProject["owningRegion"],
     customerServiceStartAt: new Date("2026-01-01"),
     customerServiceEndAt: new Date("2026-12-31"),
@@ -86,6 +87,7 @@ const projects: ISupportProject[] = [
     id: 202,
     code: "DA-002",
     customerName: "KH-002",
+    customerCode: "KH-002",
     owningRegion: "North" as ISupportProject["owningRegion"],
     customerServiceStartAt: new Date("2026-01-01"),
     customerServiceEndAt: new Date("2026-12-31"),
@@ -173,6 +175,24 @@ describe("MDM cross-screen navigation", () => {
     renderer.unmount();
   });
 
+  it("links a read-only Project to its Customer when the destination is permitted", async () => {
+    const renderer = await renderWithAccess(
+      <SupportProjectsPage projects={[projects[1]]} />,
+      [
+        MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_VIEW,
+        MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_VIEW,
+      ],
+      "/support-projects",
+    );
+
+    expect(
+      renderer.root
+        .findAllByType(Link)
+        .some((candidate) => candidate.props.to === "/support-categories?customerCode=KH-002"),
+    ).toBe(true);
+    renderer.unmount();
+  });
+
   it("links a managed Project to its Device and uniquely resolved Customer only when permitted", async () => {
     const catalog: jest.Mocked<ISupportCatalogManagement> = {
       listProjects: jest.fn().mockResolvedValue([projects[1]]),
@@ -240,6 +260,15 @@ describe("MDM cross-screen navigation", () => {
       renderer.root
         .findAllByType(Link)
         .some((candidate) => candidate.props.to === "/support-projects?projectId=202"),
+    ).toBe(true);
+    expect(
+      renderer.root
+        .findAllByType(Link)
+        .some(
+          (candidate) =>
+            candidate.props["aria-label"] === "Xem Dự án của Thiết bị TB-202" &&
+            candidate.props.to === "/support-projects?projectId=202",
+        ),
     ).toBe(true);
 
     const clearButton = renderer.root

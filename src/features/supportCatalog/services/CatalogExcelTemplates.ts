@@ -20,11 +20,7 @@ export const PROJECT_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [
   { headerName: "Khách hàng", key: "customerCode", required: true, sampleValue: "KH-VNPT", description: "Mã khách hàng sở hữu dự án" },
   { headerName: "Ngày bắt đầu dịch vụ", key: "serviceStartDate", required: false, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
   { headerName: "Ngày kết thúc dịch vụ", key: "serviceEndDate", required: false, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
-  { headerName: "Vendor", key: "vendorID", required: false, sampleValue: "VND-01", description: "Mã Vendor" },
-  { headerName: "Ngày bắt đầu cung cấp", key: "vendorServiceStartAt", required: false, sampleValue: "2026-01-01", description: "Định dạng YYYY-MM-DD" },
-  { headerName: "Ngày kết thúc cung cấp", key: "vendorServiceEndAt", required: false, sampleValue: "2026-12-31", description: "Định dạng YYYY-MM-DD" },
   { headerName: "Cảnh báo Khách hàng", key: "customerWarning", required: false, sampleValue: "Cần chú ý VIP", description: "Ghi chú cảnh báo đối với khách hàng" },
-  { headerName: "Cảnh báo Vendor", key: "vendorWarning", required: false, sampleValue: "Cần chú ý SLA", description: "Ghi chú cảnh báo đối với vendor" },
 ];
 
 export const ASSET_TEMPLATE_COLUMNS: readonly ICatalogExcelColumn[] = [

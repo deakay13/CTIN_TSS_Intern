@@ -107,7 +107,7 @@ describe("MDM contextual list filters", () => {
         customerServiceStartAt: new Date("2026-01-01"),
         customerServiceEndAt: new Date("2026-12-31"),
         isActive: true,
-        deviceId: 2,
+        deviceIds: [2, 3],
       },
     ];
     const assets: IAsset[] = [
@@ -140,6 +140,7 @@ describe("MDM contextual list filters", () => {
       "TB-002",
     ]);
     expect(filtered.getResult().contextProjectCode).toBe("DA-002");
+    expect(filtered.getResult().deviceProjectsMap.get(2)?.map((project: ISupportProject) => project.id)).toEqual([102]);
 
     await filtered.rerender({ projectId: 102, invalid: true });
     expect(filtered.getResult().filteredAssets).toEqual([]);

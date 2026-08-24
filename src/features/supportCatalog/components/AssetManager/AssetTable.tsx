@@ -5,6 +5,7 @@ import { type IAsset, type AssetStatus } from "../../models/IAsset";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
+import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
 
 const STATUS_LABELS: Record<string, string> = {
   Operating: "Đang hoạt động",
@@ -69,7 +70,16 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       title: "Mã Thiết bị",
       width: "130px",
       sortAccessor: (item) => item.assetCode,
-      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.assetCode || "—"}</span></div>,
+      render: (item) => (
+        <div style={{ textAlign: "center" }}>
+          <MdmRecordLink
+            to={getProjectHref?.(item)}
+            ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+          >
+            {item.assetCode || "—"}
+          </MdmRecordLink>
+        </div>
+      ),
     },
     {
       id: "assetName",
@@ -117,6 +127,31 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       width: "170px",
       sortAccessor: (item) => item.warrantyEndAt,
       render: (item) => <div style={{ textAlign: "center" }}>{formatDateDisplay(item.warrantyEndAt) || "—"}</div>,
+    },
+    {
+      id: "vendorSupportStatus",
+      title: "Cảnh báo Hãng",
+      width: "230px",
+      sortAccessor: (item) => item.vendorSupportStatus || "",
+      render: (item) => {
+        const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
+        return (
+          <div style={{ textAlign: "center" }}>
+            <span style={{
+              display: "inline-block",
+              padding: "4px 10px",
+              borderRadius: "12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              color: presentation.color,
+              backgroundColor: presentation.backgroundColor,
+              whiteSpace: "nowrap",
+            }}>
+              {presentation.label}
+            </span>
+          </div>
+        );
+      },
     },
     {
       id: "status",
@@ -173,7 +208,14 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
 
   const cards = assets.map((item) => ({
     key: String(item.id),
-    title: <strong style={{ color: "#0078d4" }}>{item.assetCode}</strong>,
+    title: (
+      <MdmRecordLink
+        to={getProjectHref?.(item)}
+        ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+      >
+        {item.assetCode || "—"}
+      </MdmRecordLink>
+    ),
     subtitle: item.assetName || item.serialNumber,
     actions: (hasManageRole || canReplaceSerial) ? <CatalogOverflowActions actions={[
       ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
@@ -186,6 +228,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       { label: "Serial Number", value: item.serialNumber },
       { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
       { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
+      { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
       { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
     ],
   }));

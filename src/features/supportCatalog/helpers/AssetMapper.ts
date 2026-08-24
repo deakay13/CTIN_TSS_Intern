@@ -1,5 +1,6 @@
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
 import { normalizeSupportAssetStatus } from "@features/supportCore";
+import { getVendorSupportStatus } from "./VendorSupportStatus";
 
 export class AssetMapper {
   public static mapAsset(item: any): IAsset {
@@ -34,6 +35,9 @@ export class AssetMapper {
       vendorId = typeof item.VendorIdId === "number" ? item.VendorIdId : undefined;
     }
 
+    const warrantyStartAt = this.getOptionalDate(item, "SupportStartAt");
+    const warrantyEndAt = this.getOptionalDate(item, "SupportEndAt");
+
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
       assetCode: typeof item.DeviceCode === "string" ? item.DeviceCode : "",
@@ -47,8 +51,9 @@ export class AssetMapper {
       vendorId,
       partNumber: typeof item.PartNumber === "string" ? item.PartNumber : "PN-GENERIC",
       installationLocation: typeof item.InstallationLocation === "string" ? item.InstallationLocation : undefined,
-      warrantyStartAt: this.getOptionalDate(item, "SupportStartAt"),
-      warrantyEndAt: this.getOptionalDate(item, "SupportEndAt"),
+      warrantyStartAt,
+      warrantyEndAt,
+      vendorSupportStatus: getVendorSupportStatus(warrantyEndAt),
       status: this.getStatus(item.Status),
     };
   }

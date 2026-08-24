@@ -4,7 +4,7 @@ import type { IParsedProjectRecord } from "@features/supportImport/services/Proj
 const record: IParsedProjectRecord = {
   sourceRow: 2, id: "1", projectCode: "PRJ-01", projectName: "Dự án 1", po: "", deviceName: "Router",
   partNumber: "PN-01", serialNumber: "SN-01", customer: "KH-01", startDate: "2021-05-15", endDate: "2023-06-15",
-  supplier: "Cisco", startDateSup: "", endDateSup: "", customerWarning: "", vendorWarning: "", snWarranty: "",
+  supplier: "Cisco", startDateSup: "2026-07-01", endDateSup: "2026-12-31", customerWarning: "", vendorWarning: "", snWarranty: "",
 };
 
 const jsonResponse = (value: unknown) => ({ ok: true, json: async () => value });
@@ -31,6 +31,8 @@ describe("ProjectDataImportRepository device creation", () => {
       PartNumber: "PN-01",
       Status: "Operating",
       VendorIdId: 2,
+      SupportStartAt: "2026-07-01",
+      SupportEndAt: "2026-12-31",
     });
     expect(devicePayload).not.toHaveProperty("Title");
   });
@@ -51,12 +53,12 @@ describe("ProjectDataImportRepository device creation", () => {
     const customer = await repository.findOrCreateCustomer(first.customer);
     const vendor = await repository.findOrCreateVendor(first.supplier);
     const firstDevice = await repository.findOrCreateDevice(first, vendor.id);
-    await repository.upsertProject(first, { customerId: customer.id, vendorId: vendor.id, deviceIds: [firstDevice.id], supStartDate: "", supEndDate: "" });
+    await repository.upsertProject(first, { customerId: customer.id, deviceIds: [firstDevice.id] });
 
     const sameCustomer = await repository.findOrCreateCustomer(second.customer);
     const sameVendor = await repository.findOrCreateVendor(second.supplier);
     const secondDevice = await repository.findOrCreateDevice(second, sameVendor.id);
-    await repository.upsertProject(second, { customerId: sameCustomer.id, vendorId: sameVendor.id, deviceIds: [secondDevice.id], supStartDate: "", supEndDate: "" });
+    await repository.upsertProject(second, { customerId: sameCustomer.id, deviceIds: [secondDevice.id] });
 
     expect(sameCustomer.id).toBe(1);
     expect(sameVendor.id).toBe(2);

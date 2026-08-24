@@ -48,7 +48,6 @@ export const ManagedProjects: React.FC<
   const isTablet = useIsMobile(1024) && !isMobile;
   const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
-  const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<any[]>([]);
   const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
   const [isSlaOptionsLoading, setIsSlaOptionsLoading] = React.useState(false);
   const [slaOptionsError, setSlaOptionsError] = React.useState<string>();
@@ -114,7 +113,6 @@ export const ManagedProjects: React.FC<
     let mounted = true;
     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
-    if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
     if (catalog.getProjectTotalCount) {
       catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
@@ -157,7 +155,7 @@ export const ManagedProjects: React.FC<
       addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
     }
     return saved;
-  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, setDynamicVendorOptions, catalog);
+  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog);
 
   const ensureCategoriesLoaded = React.useCallback(async (): Promise<boolean> => {
     return dynamicCategories.length > 0 || await loadCategories();
@@ -306,18 +304,6 @@ export const ManagedProjects: React.FC<
     return set;
   }, [dynamicPoOptions]);
 
-  const vendorCodeSet = React.useMemo(() => {
-    const set = new Set<string>();
-    dynamicVendorOptions.forEach((s: any) => {
-      if (s.vendorID) set.add(s.vendorID.trim().toLowerCase());
-      if (s.label) {
-        set.add(s.label.split(" - ")[0].trim().toLowerCase());
-        set.add(s.label.toLowerCase());
-      }
-    });
-    return set;
-  }, [dynamicVendorOptions]);
-
   const handleImportProjects = async (validRows: any[]) => {
     let successCount = 0; const errorsList: string[] = [];
 
@@ -338,13 +324,9 @@ export const ManagedProjects: React.FC<
           customerName: firstRow.customerCode || firstRow.customerName || "",
           customerServiceStartAt: firstRow.serviceStartDate ? new Date(firstRow.serviceStartDate) : new Date(),
           customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
-          vendorServiceStartAt: firstRow.vendorServiceStartAt || firstRow.supStartDate ? new Date(firstRow.vendorServiceStartAt || firstRow.supStartDate) : undefined,
-          vendorServiceEndAt: firstRow.vendorServiceEndAt || firstRow.supEndDate ? new Date(firstRow.vendorServiceEndAt || firstRow.supEndDate) : undefined,
           deviceSerialNumber: firstRow.deviceSerialNumber || firstRow.serialNumber || "",
           poCode: firstRow.poId || firstRow.poCode || "",
-          vendorID: firstRow.vendorId || firstRow.vendorID || "",
           customerWarning: firstRow.customerWarning || "",
-          vendorWarning: firstRow.vendorWarning || "",
         });
         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
         
@@ -506,7 +488,7 @@ export const ManagedProjects: React.FC<
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
-        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions}
+        dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions}
         dynamicSlaOptions={dynamicSlaOptions} isSlaOptionsLoading={isSlaOptionsLoading}
         slaOptionsError={slaOptionsError} onRetrySlaOptions={loadSlaOptions}
         loadDeviceOptions={typeof (catalog as any).searchDeviceOptions === "function"
@@ -522,7 +504,6 @@ export const ManagedProjects: React.FC<
         referencedKeys={customerCodeSet}
         deviceKeys={deviceSerialSet}
         poKeys={poCodeSet}
-        vendorKeys={vendorCodeSet}
         onImportConfirm={handleImportProjects}
       />
     </PageLayout>

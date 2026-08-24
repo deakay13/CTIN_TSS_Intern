@@ -27,7 +27,6 @@ export interface IProjectFormModalProps {
   dynamicCategories: readonly ISupportCategory[];
   dynamicDeviceOptions: any[];
   dynamicPoOptions: any[];
-  dynamicVendorOptions: any[];
   dynamicSlaOptions: any[];
   isSlaOptionsLoading: boolean;
   slaOptionsError?: string;
@@ -50,7 +49,7 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions,
+  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions,
   dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
@@ -173,15 +172,6 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             onChange={(val) => setDraft((c) => ({ ...c, poId: val || "" }))}
           />
           
-          <FeatureDropdownField2
-            label="Vendor"
-            searchable
-            placeholder="Chọn Vendor..."
-            value={draft.vendorId}
-            options={dynamicVendorOptions}
-            onChange={(val) => setDraft((c) => ({ ...c, vendorId: val || "" }))}
-          />
-
           <div style={{ minWidth: 0 }}>
             <FeatureDropdownField2
               label="SLA mặc định"
@@ -226,25 +216,10 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             onChange={(val) => setDraft((c) => ({ ...c, customerServiceEndAt: val }))}
           />
 
-          <DateField
-            label="Bắt đầu Cung cấp"
-            value={draft.vendorServiceStartAt}
-            error={getFieldError(formError, ["Thời hạn Sup"])}
-            onChange={(val) => setDraft((c) => ({ ...c, vendorServiceStartAt: val }))}
-          />
-          
-          <DateField
-            label="Kết thúc Cung cấp"
-            value={draft.vendorServiceEndAt}
-            error={getFieldError(formError, ["Thời hạn Sup"])}
-            minDate={parseDateFilter(draft.vendorServiceStartAt) ? new Date(parseDateFilter(draft.vendorServiceStartAt)!.getTime() + 86400000) : undefined}
-            onChange={(val) => setDraft((c) => ({ ...c, vendorServiceEndAt: val }))}
-          />
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "16px" }}>
           <CustomTextField label="Cảnh báo Khách hàng" value={draft.customerWarning} onChange={(val) => setDraft((c) => ({ ...c, customerWarning: val }))} />
-          <CustomTextField label="Cảnh báo Vendor" value={draft.vendorWarning} onChange={(val) => setDraft((c) => ({ ...c, vendorWarning: val }))} />
         </div>
       </form>
     </Modal>

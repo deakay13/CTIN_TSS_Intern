@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react";
 
@@ -7,6 +7,7 @@ import type { IDropdownOption } from "../../../core/models";
 import styles from "../../../core/ui/styles/FormControls.module.scss";
 import { cx } from "../../../core/helper/cx";
 import { useFeatureDropdownSearch, useDropdownWidth } from "./useFeatureDropdownSearch";
+import { DropdownMenuSearchInput } from "./DropdownMenuSearchInput";
 
 export interface IDropdownFieldProps {
   label: string;
@@ -39,7 +40,6 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
   fallbackOption,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     isOpen,
@@ -51,16 +51,6 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
   } = useFeatureDropdownSearch(options, value, searchable);
 
   const { menuWidth } = useDropdownWidth(isOpen, containerRef);
-
-  useEffect(() => {
-    if (isOpen) {
-      if (searchable && searchInputRef.current) {
-        setTimeout(() => searchInputRef.current?.focus(), 50);
-      }
-    } else {
-      setSearchText("");
-    }
-  }, [isOpen, searchable, setSearchText]);
 
   const controlClassName = cx(
     styles,
@@ -81,11 +71,13 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
   const handleOptionClick = (option: IDropdownOption) => {
     if (option.disabled) return;
     onChange(option.value);
+    setSearchText("");
     setIsOpen(false);
   };
 
   const handleToggle = () => {
     if (disabled) return;
+    if (!isOpen) setSearchText("");
     setIsOpen((prev) => !prev);
   };
 
@@ -107,68 +99,53 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
         {required && <span style={{ color: "red", marginLeft: "4px" }}>*</span>}
       </label>
       <div ref={containerRef} className={styles.dropdownField}>
-        {searchable ? (
-          <div
-            className={controlClassName}
-            style={{ boxSizing: "border-box", cursor: disabled ? "not-allowed" : "text" }}
-            onClick={() => {
-              if (disabled) return;
-              setIsOpen(true);
-              if (searchInputRef.current) searchInputRef.current.focus();
-            }}
+        <button
+          type="button"
+          className={controlClassName}
+          aria-label={label}
+          onClick={handleToggle}
+          onKeyDown={handleKeyDown}
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+        >
+          <span
+            className={cx(
+              styles,
+              "dropdownValue",
+              !selectedOption && !value && "dropdownPlaceholder",
+            )}
           >
-            <input
-              ref={searchInputRef}
-              type="text"
-              disabled={disabled}
-              value={isOpen ? searchText : (selectedOption?.label || (!value ? "" : value))}
-              onChange={(e) => {
-                setSearchText(e.target.value);
-                if (!isOpen) setIsOpen(true);
-              }}
-              onFocus={() => {
-                setSearchText("");
-                setIsOpen(true);
-              }}
-              placeholder={placeholder}
-              style={{ flex: "1 1 auto", minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: "inherit", color: "inherit", padding: 0 }}
-            />
-            <Icon iconName="ChevronDown" className={arrowClassName} onClick={(e) => { e.stopPropagation(); handleToggle(); }} />
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={controlClassName}
-            aria-label={label}
-            onClick={handleToggle}
-            onKeyDown={handleKeyDown}
-            disabled={disabled}
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-          >
-            <span
-              className={cx(
-                styles,
-                "dropdownValue",
-                !selectedOption && !value && "dropdownPlaceholder",
-              )}
-            >
-              {selectedOption?.label || (!value ? placeholder : value)}
-            </span>
-            <Icon iconName="ChevronDown" className={arrowClassName} />
-          </button>
-        )}
+            {selectedOption?.label || (!value ? placeholder : value)}
+          </span>
+          <Icon iconName="ChevronDown" className={arrowClassName} />
+        </button>
 
         {isOpen && containerRef.current && (
           <Callout
             target={containerRef.current}
-            onDismiss={() => setIsOpen(false)}
+            onDismiss={() => {
+              setSearchText("");
+              setIsOpen(false);
+            }}
             setInitialFocus={false}
             directionalHint={DirectionalHint.bottomLeftEdge}
             directionalHintFixed={true}
             calloutWidth={menuWidth}
-            styles={{ calloutMain: { maxHeight: 260, overflowY: "auto", borderRadius: 8 } }}
+            styles={{ calloutMain: { maxHeight: 260, overflow: "hidden", borderRadius: 8 } }}
           >
+            {searchable && (
+              <DropdownMenuSearchInput
+                value={searchText}
+                onChange={setSearchText}
+                onEscape={() => {
+                  setSearchText("");
+                  setIsOpen(false);
+                }}
+                placeholder={searchPlaceholder}
+                autoFocus
+              />
+            )}
             <div
               className={styles.memberSuggestions}
               role="listbox"
@@ -177,7 +154,8 @@ const FeatureDropdownField: React.FC<IDropdownFieldProps> = ({
                 top: "auto",
                 border: "none",
                 boxShadow: "none",
-                maxHeight: "none",
+                maxHeight: searchable ? "204px" : "260px",
+                overflowY: "auto",
                 padding: "8px 0",
                 display: "flex",
                 flexDirection: "column",

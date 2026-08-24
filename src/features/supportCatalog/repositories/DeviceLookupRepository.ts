@@ -84,19 +84,37 @@ export default class DeviceLookupRepository extends ListRepository {
         selectedItems = chunkResults.flat();
       }
 
-      const keywordFilter = normalizedKeyword
-        ? `(substringof('${normalizedKeyword}',DeviceCode) or substringof('${normalizedKeyword}',DeviceName) or substringof('${normalizedKeyword}',SerialNumberNormalized))`
-        : "";
-
       let searchItems: any[] = [];
-      const page = await this.getItems<any>(ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices", {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"],
-        filter: keywordFilter || undefined,
-        top: 50,
-        orderBy: [{ field: "DeviceCode", ascending: true }],
-      });
-      searchItems = page.items;
-      responseNextLink = page.nextLink;
+      const listTitle = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
+      const select = ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"];
+      const orderBy = [{ field: "DeviceCode", ascending: true }];
+      if (normalizedKeyword) {
+        // TSS_Devices exceeds the list-view threshold. A contains filter cannot
+        // use SharePoint indexes, so search each indexed column by prefix instead.
+        const searchPages = await Promise.all([
+          "DeviceCode",
+          "DeviceName",
+          "SerialNumberNormalized",
+        ].map((field) => this.getItems<any>(listTitle, {
+          select,
+          filter: `startswith(${field},'${normalizedKeyword}')`,
+          top: 50,
+          orderBy,
+        })));
+        const searchMap = new Map<number, any>();
+        searchPages.forEach((page) => page.items.forEach((item) => searchMap.set(item.Id, item)));
+        searchItems = Array.from(searchMap.values())
+          .sort((left, right) => String(left.DeviceCode || left.Title || "").localeCompare(String(right.DeviceCode || right.Title || "")))
+          .slice(0, 50);
+      } else {
+        const page = await this.getItems<any>(listTitle, {
+          select,
+          top: 50,
+          orderBy,
+        });
+        searchItems = page.items;
+        responseNextLink = page.nextLink;
+      }
 
       // Merge searchItems and selectedItems
       const mergedMap = new Map<number, any>();

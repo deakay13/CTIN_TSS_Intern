@@ -9,6 +9,7 @@ import { AssetMetricCards } from "./AssetMetricCards";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import { buildProjectPath, type IMdmListContextFilter } from "../../navigation/mdmNavigation";
 import type { MdmGuidedCreationIntent } from "../../navigation/mdmGuidedCreation";
+import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
   if (!date) return "—";
@@ -157,9 +158,16 @@ export const ReadOnlyAssets: React.FC<{
       width: "130px",
       sortAccessor: (item) => item.assetCode,
       render: (item) => (
-        <span style={{ fontWeight: 600, color: "#323130" }}>
-          {item.assetCode}
-        </span>
+        <MdmRecordLink
+          to={
+            canViewProjects && item.supportProjectId
+              ? buildProjectPath(item.supportProjectId)
+              : undefined
+          }
+          ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+        >
+          {item.assetCode || "—"}
+        </MdmRecordLink>
       ),
     },
     {
@@ -238,6 +246,31 @@ export const ReadOnlyAssets: React.FC<{
       render: (item) => formatDateDisplay(item.warrantyEndAt),
     },
     {
+      id: "vendorSupportStatus",
+      title: "Cảnh báo Hãng",
+      width: "230px",
+      sortAccessor: (item) => item.vendorSupportStatus || "",
+      render: (item) => {
+        const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
+        return (
+          <span
+            style={{
+              display: "inline-block",
+              padding: "4px 10px",
+              borderRadius: "12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              color: presentation.color,
+              backgroundColor: presentation.backgroundColor,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {presentation.label}
+          </span>
+        );
+      },
+    },
+    {
       id: "status",
       title: "Trạng thái",
       width: "130px",
@@ -312,7 +345,18 @@ export const ReadOnlyAssets: React.FC<{
           <CatalogMobileCardList
             cards={pagination.paginatedItems.map((item) => ({
               key: String(item.id),
-              title: <strong style={{ color: "#0078d4" }}>{item.assetCode}</strong>,
+              title: (
+                <MdmRecordLink
+                  to={
+                    canViewProjects && item.supportProjectId
+                      ? buildProjectPath(item.supportProjectId)
+                      : undefined
+                  }
+                  ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+                >
+                  {item.assetCode || "—"}
+                </MdmRecordLink>
+              ),
               subtitle: item.assetName || item.serialNumber,
               fields: [
                 { label: "Mã hợp đồng", value: item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "—") },
@@ -321,6 +365,7 @@ export const ReadOnlyAssets: React.FC<{
                 { label: "Serial Number", value: item.serialNumber || "—" },
                 { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
                 { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
+                { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
                 { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
               ],
             }))}

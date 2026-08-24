@@ -31,7 +31,7 @@ describe("ProjectDataImportService", () => {
     expect(repository.findOrCreateVendor).toHaveBeenCalledWith("Cisco");
     expect(repository.findOrCreateProjectPo).toHaveBeenCalledWith("PO-01");
     expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ serialNumber: "SN-2" }), 2);
-    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, poId: 3, deviceIds: [4], supStartDate: "", supEndDate: "" });
+    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, poId: 3, deviceIds: [4] });
     expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
     expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
     consoleInfo.mockRestore();
@@ -68,7 +68,7 @@ describe("ProjectDataImportService", () => {
     const result = await service.importData([{ ...record(2, "PRJ-01"), po: "" }], jest.fn());
 
     expect(repository.findOrCreateProjectPo).not.toHaveBeenCalled();
-    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, vendorId: 2, deviceIds: [4], supStartDate: "", supEndDate: "" });
+    expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, deviceIds: [4] });
     expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
     consoleInfo.mockRestore();
   });

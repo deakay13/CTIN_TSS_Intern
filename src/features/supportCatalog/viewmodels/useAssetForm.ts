@@ -120,11 +120,11 @@ export const useAssetForm = (
     const warrantyStartAt = draft.warrantyStartAt ? parseAssetFormDate(draft.warrantyStartAt) : undefined;
     const warrantyEndAt = draft.warrantyEndAt ? parseAssetFormDate(draft.warrantyEndAt) : undefined;
     if ((draft.warrantyStartAt && !warrantyStartAt) || (draft.warrantyEndAt && !warrantyEndAt)) {
-      setFormError("Ngày bảo hành không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
+      setFormError("Ngày hỗ trợ không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
       return;
     }
     if (warrantyStartAt && warrantyEndAt && warrantyStartAt > warrantyEndAt) {
-      setFormError("Thời hạn Bảo hành: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+      setFormError("Thời hạn hỗ trợ: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
       return;
     }
 

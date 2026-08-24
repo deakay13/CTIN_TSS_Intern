@@ -112,7 +112,12 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         onRmaHistory={openRmaHistory}
         getProjectHref={
           canViewProjects
-            ? (asset) => buildProjectPath(asset.supportProjectId)
+            ? (asset) => {
+                const linkedProjects = listVM.deviceProjectsMap?.get(asset.id) || [];
+                return linkedProjects.length === 1
+                  ? buildProjectPath(linkedProjects[0].id)
+                  : undefined;
+              }
             : undefined
         }
         emptyTitle={
