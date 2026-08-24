@@ -1,4 +1,8 @@
-import type { ReportSourceValidationReason } from "../domain/models/ReportDataQuality";
+import type {
+  IReportQuarantineViolation,
+  IReportSourceValidationDiagnostic,
+  ReportSourceValidationReason,
+} from "../domain/models/ReportDataQuality";
 
 export class ReportSourceRowValidationError extends Error {
   public readonly code = "REPORT_SOURCE_ROW_INVALID" as const;
@@ -9,6 +13,7 @@ export class ReportSourceRowValidationError extends Error {
     public readonly reason: ReportSourceValidationReason,
     public readonly itemId?: number,
     public readonly ticketId?: number,
+    public readonly diagnostic?: IReportSourceValidationDiagnostic,
   ) {
     super(`REPORT_SOURCE_ROW_INVALID:${listCode}.${fieldCode}`);
     this.name = "ReportSourceRowValidationError";
@@ -25,7 +30,35 @@ export class ReportSourceRowValidationError extends Error {
       this.reason,
       this.itemId ?? itemId,
       this.ticketId ?? ticketId,
+      this.diagnostic,
     );
+  }
+
+  public withDiagnostic(
+    diagnostic: IReportSourceValidationDiagnostic,
+  ): ReportSourceRowValidationError {
+    return new ReportSourceRowValidationError(
+      this.listCode,
+      this.fieldCode,
+      this.reason,
+      this.itemId,
+      this.ticketId,
+      diagnostic,
+    );
+  }
+
+  public toQuarantineViolation(
+    ticketId = this.ticketId,
+  ): IReportQuarantineViolation | undefined {
+    if (ticketId === undefined) return undefined;
+    return {
+      ticketId,
+      listCode: this.listCode,
+      itemId: this.itemId,
+      fieldCode: this.fieldCode,
+      reason: this.reason,
+      diagnostic: this.diagnostic,
+    };
   }
 }
 

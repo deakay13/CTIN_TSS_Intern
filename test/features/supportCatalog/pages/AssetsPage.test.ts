@@ -57,7 +57,7 @@ describe("AssetsPage", () => {
     ).toBeDefined();
   });
 
-  it("opens a Device form with a locked Project from guided state", async () => {
+  it("opens a Device form from a guided Customer context", async () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {
       renderer = create(
@@ -66,11 +66,10 @@ describe("AssetsPage", () => {
           {
             initialEntries: [{
               pathname: "/assets",
-              search: "?projectId=10",
               state: {
                 mdmGuidedCreationIntent: {
-                  kind: "createDeviceForProject",
-                  projectId: 10,
+                  kind: "createDeviceForCustomer",
+                  customerCode: "KH-010",
                 },
               },
             }],
@@ -84,11 +83,10 @@ describe("AssetsPage", () => {
       await Promise.resolve();
     });
 
-    expect(JSON.stringify(renderer!.toJSON())).toContain("Được chọn từ bước trước");
-    expect(JSON.stringify(renderer!.toJSON())).toContain("HTKT-N-01");
+    expect(renderer!.root.findAllByProps({ "data-modal": "true" })).toHaveLength(1);
   });
 
-  it("does not open a Device form when the intent and URL Project differ", async () => {
+  it("does not open a Device form when the Customer intent is invalid", async () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {
       renderer = create(
@@ -97,11 +95,10 @@ describe("AssetsPage", () => {
           {
             initialEntries: [{
               pathname: "/assets",
-              search: "?projectId=99",
               state: {
                 mdmGuidedCreationIntent: {
-                  kind: "createDeviceForProject",
-                  projectId: 10,
+                  kind: "createDeviceForCustomer",
+                  customerCode: " ",
                 },
               },
             }],

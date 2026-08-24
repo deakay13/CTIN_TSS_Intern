@@ -57,15 +57,19 @@ export interface IProjectListPage {
 export interface ISupportCatalogManagement {
   listProjects(): Promise<readonly ISupportProject[]>;
   listProjectsPage?(request: IProjectListPageRequest): Promise<IProjectListPage>;
+  getProjectTotalCount?(): Promise<number>;
   findProjectByCode?(code: string): Promise<ISupportProject | undefined>;
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
   listAssetsPage?(request: IAssetListPageRequest): Promise<IAssetListPage>;
   getAssetTotalCount?(): Promise<number>;
+  checkSerialExists?(serialNumber: string): Promise<boolean>;
+  findDuplicateSerials?(serials: string[]): Promise<Set<string>>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;
   listCategories(): Promise<readonly ISupportCategory[]>;
   listCategoriesPage?(request: ICategoryListPageRequest): Promise<ICategoryListPage>;
+  getCategoryTotalCount?(): Promise<number>;
   findCategoryByCode?(code: string): Promise<ISupportCategory | undefined>;
   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
   getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;

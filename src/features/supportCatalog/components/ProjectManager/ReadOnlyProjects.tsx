@@ -1,0 +1,107 @@
+import * as React from "react";
+import { useIsMobile } from "@core/hooks";
+import { PageLayout } from "@core/ui/page/PageLayout";
+import type { ISupportProject } from "../../models/ISupportProject";
+import { buildAssetsByProjectPath } from "../../navigation/mdmNavigation";
+import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { useProjectList } from "../../viewmodels/useProjectList";
+import { ProjectTable } from "./ProjectTable";
+import { ProjectFilterBar } from "./ProjectFilterBar";
+import { ProjectMetricCards } from "./ProjectMetricCards";
+import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
+import type { IProjectNavigationProps } from "./types";
+
+export const ReadOnlyProjects: React.FC<
+  { projects: readonly ISupportProject[] } & IProjectNavigationProps
+> = ({
+  projects,
+  contextFilter,
+  hasContext,
+  onClearContext,
+  canViewAssets,
+}) => {
+  const isMobile = useIsMobile(768);
+  const isTablet = useIsMobile(1024) && !isMobile;
+  const vm = { records: projects };
+  const listVM = useProjectList(vm, [], contextFilter);
+  const pagination = usePagination<ISupportProject>(
+    listVM.filteredProjects,
+    10,
+    [
+      contextFilter.customerCode,
+      contextFilter.projectId,
+      contextFilter.invalid,
+    ],
+  );
+  
+  const contextProjectLabel =
+    listVM.contextProjectCode || `#${contextFilter.projectId || ""}`;
+  const contextMessage =
+    contextFilter.customerCode && contextFilter.projectId
+      ? `Dự án ${contextProjectLabel} (KH: ${contextFilter.customerCode})`
+      : contextFilter.customerCode
+      ? `Khách hàng ${contextFilter.customerCode}`
+      : `Dự án ${contextProjectLabel}`;
+
+  const totalCount = projects.length;
+
+  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
+
+  return (
+    <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
+      <ProjectMetricCards totalCount={totalCount} />
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+        <ProjectFilterBar
+          isMobile={isMobile}
+          contextFilter={
+            hasContext
+              ? { message: contextMessage, invalid: contextFilter.invalid, hasMatches: listVM.contextMatchCount > 0, onClear: onClearContext }
+              : undefined
+          }
+          searchTerm={listVM.searchTerm}
+          setSearchTerm={listVM.setSearchTerm}
+          selectedRegion={listVM.selectedRegion}
+          setSelectedRegion={listVM.setSelectedRegion}
+          regionOptions={regionOptions}
+          selectedStatus={listVM.selectedStatus}
+          setSelectedStatus={listVM.setSelectedStatus}
+          statusOptions={statusOptions}
+          startDate={listVM.startDate}
+          setStartDate={listVM.setStartDate}
+          endDate={listVM.endDate}
+          setEndDate={listVM.setEndDate}
+        />
+        <ProjectTable
+          projects={pagination.paginatedItems}
+          isMobile={isMobile || isTablet}
+          hasManageRole={false}
+          onEdit={() => {}}
+          getAssetsHref={
+            canViewAssets
+              ? (project) => buildAssetsByProjectPath(project.id)
+              : undefined
+          }
+          emptyTitle={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không tìm thấy dự án theo liên kết"
+              : undefined
+          }
+          emptyDescription={
+            hasContext && listVM.contextMatchCount === 0
+              ? "Không có Dự án phù hợp trong phạm vi dữ liệu của bạn."
+              : undefined
+          }
+        />
+        <PaginationControls
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          pageSize={pagination.pageSize}
+          totalItems={listVM.filteredProjects.length}
+          onPageChange={pagination.setCurrentPage}
+          onPageSizeChange={pagination.setPageSize}
+        />
+      </div>
+    </PageLayout>
+  );
+};

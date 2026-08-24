@@ -125,6 +125,8 @@ describe("ReportSourceFilterQueryBuilder", () => {
       .toBe("(TicketId/Id eq 1 or TicketId/Id eq 2)");
     expect(builder.statusActivitiesByTicketIds([1], "2026-07-01T00:00:00.000Z", cutoff))
       .toContain("TicketId/Id eq 1");
+    expect(builder.statusActivitiesByTicketIds([1], "2026-07-01T00:00:00.000Z", cutoff))
+      .toContain("PersistenceState eq 'Completed'");
     expect(builder.slaEventsByTicketIds([1], cutoff)).toBe("TicketId/Id eq 1 and OccurredAt lt '2026-08-01T00:00:00.000Z'");
   });
 

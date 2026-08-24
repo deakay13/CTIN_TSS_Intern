@@ -1,6 +1,7 @@
 import * as ExcelJS from "exceljs";
 import type { CatalogImportEntityType, ICatalogExcelColumn } from "./CatalogExcelTemplateService";
 import CatalogExcelTemplateService from "./CatalogExcelTemplateService";
+import { CatalogExcelValidatorHelper } from "./CatalogExcelValidatorHelper";
 
 export interface ICatalogImportRowResult {
   rowNumber: number;
@@ -166,126 +167,25 @@ export default class CatalogExcelValidatorService {
         }
       });
 
-      // 1. Kiểm tra trường bắt buộc không được rỗng
-      template.columns.forEach((col) => {
-        if (col.required && !data[col.key]) {
-          errors.push(`Trường '${col.headerName}' không được để trống.`);
-        }
-      });
-
-      // 1.5. Kiểm tra Data Type / Options (Chỉ validate options tĩnh bắt buộc, bỏ qua dynamic options để cho phép nhập tay)
-      template.columns.forEach((col) => {
-        const options = col.options;
-        if (options && options.length > 0 && data[col.key]) {
-          const val = data[col.key].trim().toLowerCase();
-          const isValidOption = options.some(opt => opt.trim().toLowerCase() === val);
-          if (!isValidOption) {
-            errors.push(`Cột '${col.headerName}': Giá trị "${data[col.key]}" không hợp lệ. Vui lòng chọn một trong các giá trị sau: ${options.join(", ")}`);
-          }
-        }
-      });
-
-      // 2. Kiểm tra định dạng ngày (Data Type Validation for Dates)
-      template.columns.forEach((col) => {
-        if (dateKeys.includes(col.key) && data[col.key]) {
-          const str = data[col.key].trim();
-          const stdDate = new Date(str);
-          const isDmY = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.test(str);
-          const isYmd = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.test(str);
-          if (isNaN(stdDate.getTime()) && !isDmY && !isYmd) {
-            errors.push(`Trường '${col.headerName}' có giá trị "${data[col.key]}" không đúng định dạng Ngày (VD: YYYY-MM-DD hoặc DD/MM/YYYY).`);
-          }
-        }
-      });
-
-      if (entityType === "customers") {
-        if (data.code && !/^[A-Z0-9_-]{3,30}$/i.test(data.code.trim())) {
-          errors.push(`Cột 'Mã Khách hàng': Mã "${data.code}" không hợp lệ (chỉ được chứa chữ cái, chữ số, dấu gạch ngang từ 3 đến 30 ký tự).`);
-        }
-        if (data.name && (data.name.trim().length < 2 || data.name.trim().length > 250)) {
-          errors.push(`Cột 'Tên Khách hàng': Tên "${data.name}" phải từ 2 đến 250 ký tự.`);
-        }
-      } else if (entityType === "projects") {
-        if (data.customerCode && referencedKeys && referencedKeys.size > 0) {
-          const target = data.customerCode.trim().toLowerCase();
-          let found = referencedKeys.has(target);
-          if (!found) {
-            for (const k of Array.from(referencedKeys)) {
-              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
-                found = true;
-                break;
-              }
-            }
-          }
-          if (!found) {
-            errors.push(`Cột 'Khách hàng': Khách hàng "${data.customerCode}" không tồn tại trên hệ thống hoặc đang ở trạng thái Ngưng áp dụng (IsActive=false).`);
-          }
-        }
-        
-        if (data.deviceSerialNumber && deviceKeys) {
-          const target = data.deviceSerialNumber.trim().toLowerCase();
-          if (!deviceKeys.has(target)) {
-             errors.push(`Cột 'Serial Number': Thiết bị có S/N "${data.deviceSerialNumber}" không tồn tại trong hệ thống. Vui lòng nhập thông tin thiết bị này bên trang Quản lý Thiết bị trước.`);
-          }
-        }
-        
-        if (data.poCode && poKeys) {
-          const target = data.poCode.trim().toLowerCase();
-          if (!poKeys.has(target)) {
-            let found = false;
-            for (const k of Array.from(poKeys)) {
-              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
-                found = true;
-                break;
-              }
-            }
-            if (!found) {
-              errors.push(`Cột 'PO': Đơn hàng PO "${data.poCode}" không tồn tại trên hệ thống.`);
-            }
-          }
-        }
-
-        if (data.vendorID && vendorKeys) {
-          const target = data.vendorID.trim().toLowerCase();
-          if (!vendorKeys.has(target)) {
-            let found = false;
-            for (const k of Array.from(vendorKeys)) {
-              if (k.length > 1 && (k.includes(target) || target.includes(k))) {
-                found = true;
-                break;
-              }
-            }
-            if (!found) {
-              errors.push(`Cột 'Nhà cung cấp': Nhà cung cấp "${data.vendorID}" không tồn tại trên hệ thống.`);
-            }
-          }
-        }
-      } else if (entityType === "assets") {
-        if (data.serialNumber && !/^[A-Z0-9_\-\/\.\:\#\s]{2,100}$/i.test(data.serialNumber.trim())) {
-          errors.push(`Cột 'Serial Number': Số Serial "${data.serialNumber}" không hợp lệ (chỉ được chứa từ 2 đến 100 ký tự).`);
-        }
-      }
-
-      // 4. Kiểm tra tính duy nhất của Mã/Serial (Key Uniqueness)
-      let mainKey = "";
-      if (entityType === "customers") mainKey = data.code;
-      else if (entityType === "projects") mainKey = data.code;
-      else if (entityType === "assets") mainKey = data.serialNumber || data.assetCode;
-
-      if (mainKey) {
-        const lowerKey = mainKey.toLowerCase();
-        if (fileSeenKeys.has(lowerKey)) {
-          if (entityType !== "projects") {
-            errors.push(`Mã/S/N '${mainKey}' bị trùng lặp trong chính file import này.`);
-          }
-        } else {
-          fileSeenKeys.add(lowerKey);
-        }
-
-        if (existingKeys.has(lowerKey)) {
-          errors.push(`Mã/S/N '${mainKey}' đã tồn tại sẵn trong hệ thống.`);
-        }
-      }
+      CatalogExcelValidatorHelper.validateRequiredFields(template.columns, data, errors);
+      CatalogExcelValidatorHelper.validateOptions(template.columns, data, errors);
+      CatalogExcelValidatorHelper.validateDates(template.columns, data, dateKeys, errors);
+      CatalogExcelValidatorHelper.validateEntitySpecific(
+        entityType,
+        data,
+        errors,
+        referencedKeys,
+        deviceKeys,
+        poKeys,
+        vendorKeys
+      );
+      CatalogExcelValidatorHelper.validateUniqueness(
+        entityType,
+        data,
+        errors,
+        fileSeenKeys,
+        existingKeys
+      );
 
       results.push({
         rowNumber,

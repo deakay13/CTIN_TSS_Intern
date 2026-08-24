@@ -25,7 +25,6 @@ export const MdmRecordLink: React.FC<IMdmRecordLinkProps> = ({
       onClick={(event) => event.stopPropagation()}
     >
       <span>{children}</span>
-      <Icon aria-hidden="true" iconName="ChevronRightSmall" />
     </Link>
   );
 };

@@ -157,7 +157,10 @@ export const useAssetList = (
     contextMatchCount: contextAssets.length,
     requiresCompleteDataset,
     contextProjectCode: context.projectId
-      ? contextAssets[0]?.projectCode || projectMap.get(context.projectId)
-      : undefined,
+        ? contextAssets[0]?.projectCode || projectMap.get(context.projectId)
+        : undefined,
+      contextProjectName: context.projectId
+        ? projectNameMap.get(context.projectId) || contextAssets[0]?.projectName || contextAssets[0]?.projectCode || projectMap.get(context.projectId)
+        : undefined,
   };
 };

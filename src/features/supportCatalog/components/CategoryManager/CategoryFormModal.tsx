@@ -5,7 +5,7 @@ import CustomTextField from "@core/ui/fields/CustomTextField";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
-import { type ICategoryFormValues } from "../../viewmodels/useCategoryForm";
+import { type ICategoryFormValues, EMPTY_DRAFT } from "../../viewmodels/useCategoryForm";
 
 export interface ICategoryFormModalProps {
   isOpen: boolean;
@@ -58,6 +58,17 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
       closeOnOverlayClick={false}
       footer={
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+          {!editingId && (
+            <ActionButton
+              variant="ghost"
+              iconName="Clear"
+              label="Huỷ"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                onClose();
+              }}
+            />
+          )}
           <ActionButton
             variant="full"
             iconName="Save"

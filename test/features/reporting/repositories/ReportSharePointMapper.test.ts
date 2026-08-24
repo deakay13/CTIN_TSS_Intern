@@ -165,6 +165,39 @@ describe("ReportSharePointMapper", () => {
     });
   });
 
+  it("maps completed TKT transition journals from changes.status", () => {
+    expect(mapper.mapStatusActivity({
+      Id: 32,
+      TicketIdId: 5,
+      ActivityType: "Status",
+      OccurredAt: "2026-07-03T01:02:03.000Z",
+      PreviousValueJson: JSON.stringify({ status: "Assigned" }),
+      NewValueJson: JSON.stringify({
+        schemaVersion: 1,
+        targetStatus: "InProgress",
+        changes: { status: "InProgress" },
+      }),
+    })).toMatchObject({
+      id: 32,
+      ticketId: 5,
+      previousStatus: "Assigned",
+      newStatus: "In Progress",
+    });
+  });
+
+  it("ignores TKT retry and superseded status audit activities", () => {
+    expect(mapper.mapStatusActivity({
+      Id: 33,
+      TicketIdId: 6,
+      ActivityType: "Status",
+      OccurredAt: "2026-07-03T01:02:03.000Z",
+      NewValueJson: JSON.stringify({
+        operationKey: "ticket-sla:6:StatusInProgress:corr-1",
+        outcome: "RetryRequired",
+      }),
+    })).toBeUndefined();
+  });
+
   it("rejects a status activity whose required ActivityType is missing", () => {
     expect(() => mapper.mapStatusActivity({
       Id: 31,

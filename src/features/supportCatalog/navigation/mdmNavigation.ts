@@ -73,6 +73,8 @@ export const buildAssetsByProjectPath = (projectId: number): string => {
     : getRoutePath("assets");
 };
 
+export const buildAssetsPath = (): string => getRoutePath("assets");
+
 export const buildProjectPath = (projectId: number): string => {
   const normalized = normalizeProjectId(projectId);
   return normalized

@@ -62,6 +62,15 @@ export default class SupportProjectService {
     if (draft.vendorServiceStartAt && draft.vendorServiceEndAt && draft.vendorServiceEndAt.getTime() < draft.vendorServiceStartAt.getTime()) {
       throw new Error("Thời hạn bảo hành Hãng kết thúc không được trước ngày bắt đầu.");
     }
+    const hasSelectedDevice =
+      (Array.isArray(draft.deviceIds) && draft.deviceIds.some(
+        (deviceId) => Number.isInteger(Number(deviceId)) && Number(deviceId) > 0,
+      )) ||
+      (Number.isInteger(Number(draft.deviceId)) && Number(draft.deviceId) > 0) ||
+      Boolean(draft.deviceSerialNumber?.trim() || draft.deviceName?.trim());
+    if (!hasSelectedDevice) {
+      throw new Error("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
+    }
 
     return {
       ...draft,

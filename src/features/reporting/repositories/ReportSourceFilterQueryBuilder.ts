@@ -1,5 +1,7 @@
 import type { IResolvedReportFilter } from "../domain/models/ReportFilterOptions";
 import {
+  REPORT_ACTIVITY_FIELDS,
+  REPORT_ACTIVITY_PERSISTENCE_STATES,
   REPORT_TICKET_FIELDS,
   REPORT_TICKET_SLA_FIELDS,
 } from "../config/reportSharePointSchema";
@@ -122,6 +124,7 @@ export class ReportSourceFilterQueryBuilder {
       `OccurredAt ge '${fromInclusiveUtc}'`,
       `OccurredAt le '${buildStartedAtUtc}'`,
       "ActivityType eq 'Status'",
+      `${REPORT_ACTIVITY_FIELDS.persistenceState} eq '${REPORT_ACTIVITY_PERSISTENCE_STATES.completed}'`,
     ].join(" and ");
   }
 

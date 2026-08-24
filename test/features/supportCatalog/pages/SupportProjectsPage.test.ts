@@ -98,7 +98,7 @@ describe("SupportProjectsPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).toContain("Dự án phân trang");
   });
 
-  it("opens a Project form with a locked active Customer from guided state", async () => {
+  it("opens a Project form with a locked active Customer and selected Device from guided state", async () => {
     catalog.listCategories.mockResolvedValueOnce([
       { id: 10, code: "KH-010", name: "Khách hàng Mười", isActive: true },
     ]);
@@ -113,8 +113,9 @@ describe("SupportProjectsPage", () => {
               search: "?customerCode=KH-010",
               state: {
                 mdmGuidedCreationIntent: {
-                  kind: "createProjectForCustomer",
+                  kind: "createProjectForCustomerAndDevice",
                   customerCode: "KH-010",
+                  deviceId: 42,
                 },
               },
             }],
@@ -130,6 +131,7 @@ describe("SupportProjectsPage", () => {
 
     expect(JSON.stringify(renderer!.toJSON())).toContain("Được chọn từ bước trước");
     expect(JSON.stringify(renderer!.toJSON())).toContain("KH-010 - Khách hàng Mười");
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Đã chọn 1 thiết bị");
   });
 
   it("does not open a Project form when the intent and URL Customer differ", async () => {
@@ -147,8 +149,9 @@ describe("SupportProjectsPage", () => {
               search: "?customerCode=KH-OTHER",
               state: {
                 mdmGuidedCreationIntent: {
-                  kind: "createProjectForCustomer",
+                  kind: "createProjectForCustomerAndDevice",
                   customerCode: "KH-010",
+                  deviceId: 42,
                 },
               },
             }],

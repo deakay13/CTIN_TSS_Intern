@@ -214,6 +214,69 @@ describe("SharePointReportRepository", () => {
     expect(JSON.stringify(payloads)).not.toContain("owner@example.com");
   });
 
+  it("maps completed TKT journals and ignores completed retry audit activities", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string) => {
+        if (listTitle === "TSS_Tickets") return { items: [ticketRow(5)] };
+        if (listTitle !== "TSS_TicketActivities") return { items: [] };
+        return {
+          items: [
+            {
+              Id: 21,
+              TicketIdId: 5,
+              ActivityType: "Status",
+              OccurredAt: "2026-07-15T00:00:00.000Z",
+              PreviousValueJson: JSON.stringify({ status: "Assigned" }),
+              NewValueJson: JSON.stringify({
+                schemaVersion: 1,
+                targetStatus: "InProgress",
+                changes: { status: "InProgress" },
+              }),
+            },
+            {
+              Id: 25,
+              TicketIdId: 5,
+              ActivityType: "Status",
+              OccurredAt: "2026-07-15T00:01:00.000Z",
+              NewValueJson: JSON.stringify({
+                operationKey: "ticket-sla:5:StatusInProgress:corr-1",
+                outcome: "RetryRequired",
+              }),
+            },
+          ],
+        };
+      },
+    );
+
+    const result = await repository.loadSourceData(sourceRequest());
+
+    expect(result.statusActivities).toEqual([
+      expect.objectContaining({ id: 21, ticketId: 5, newStatus: "In Progress" }),
+    ]);
+    expect(result.dataQuality.status).toBe("complete");
+    const activityReads = getItems.mock.calls.filter(([listTitle]) =>
+      listTitle === "TSS_TicketActivities");
+    expect(activityReads).toEqual(expect.arrayContaining([
+      expect.arrayContaining([
+        "TSS_TicketActivities",
+        expect.objectContaining({
+          filter: expect.stringContaining("PersistenceState eq 'Completed'"),
+        }),
+      ]),
+    ]));
+    expect(activityReads.every(([, options]) => String(options?.filter)
+      .indexOf("PersistenceState eq 'Completed'") >= 0)).toBe(true);
+    expect(activityReads).toEqual(expect.arrayContaining([
+      expect.arrayContaining([
+        "TSS_TicketActivities",
+        expect.objectContaining({
+          select: expect.arrayContaining(["NewValueJson"]),
+        }),
+      ]),
+    ]));
+  });
+
   it("uses exact bounded first-page source queries and never writes source lists", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(

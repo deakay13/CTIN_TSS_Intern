@@ -133,13 +133,13 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           DeviceCode: "DEV-RTR-01",
           DeviceName: "Core Router",
           SerialNumberNormalized: "SN-RTR-12345",
-          Status: "Đang hoạt động",
+          Status: "Operating",
         }, {
           Id: 902,
           DeviceCode: "DEV-SW-02",
           DeviceName: "Access Switch",
           SerialNumberNormalized: "SN-SW-67890",
-          Status: "Đang hoạt động",
+          Status: "Operating",
         }, {
           Id: 903,
           DeviceCode: "DEV-OLD-03",
@@ -172,7 +172,10 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems).toHaveBeenCalledTimes(1);
       expect(getItems).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ top: 50 }),
+        expect.objectContaining({
+          filter: expect.stringContaining("Status eq 'Operating'"),
+          top: 50,
+        }),
       );
     });
 
@@ -183,7 +186,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         DeviceCode: `TB-${String(index + 1).padStart(3, "0")}`,
         DeviceName: `Thiết bị ${index + 1}`,
         SerialNumberNormalized: `SN-${index + 1}`,
-        Status: "Đang hoạt động",
+        Status: "Operating",
       }));
       jest.spyOn(catalog, "getItemById").mockResolvedValue({
         Id: 101,
@@ -218,7 +221,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
             Id: 901,
             DeviceCode: "DEV-RTR-01",
             SerialNumberNormalized: "SN-RTR-12345",
-            Status: "Đang hoạt động",
+            Status: "Operating",
           },
         ])
         .mockResolvedValueOnce([
@@ -249,7 +252,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
             Id: 901,
             DeviceCode: "DEV-RTR-01",
             SerialNumberNormalized: "SN-RTR-12345",
-            Status: "Đang hoạt động",
+            Status: "Operating",
           },
         ])
         .mockResolvedValueOnce([

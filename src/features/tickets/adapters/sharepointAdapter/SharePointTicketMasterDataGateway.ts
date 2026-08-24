@@ -93,7 +93,7 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       device = await this.getItemById<IDeviceRow>(deviceList, input.deviceId, {
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
       });
-      if (!device || device.Status !== "Đang hoạt động") {
+      if (!device || device.Status !== "Operating") {
         throw new Error(`Device #${input.deviceId} is not active.`);
       }
       const projectDeviceIds = getProjectDeviceIds(project.DeviceId, project.DeviceIdId);

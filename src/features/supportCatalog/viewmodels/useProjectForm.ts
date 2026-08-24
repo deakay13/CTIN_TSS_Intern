@@ -39,6 +39,7 @@ export interface IProjectCreationContext {
   readonly customerId: number;
   readonly customerCode: string;
   readonly customerName: string;
+  readonly deviceId: number;
 }
 
 export const useProjectForm = (
@@ -64,6 +65,8 @@ export const useProjectForm = (
   const closeModal = () => {
     setIsModalOpen(false);
     setCreationContext(undefined);
+    setDraft(EMPTY_DRAFT);
+    setFormError(undefined);
   };
 
   const openAddModal = React.useCallback(() => {
@@ -74,14 +77,24 @@ export const useProjectForm = (
     setIsModalOpen(true);
   }, []);
 
-  const openAddModalForCustomer = (customer: ISupportCategory) => {
-    setDraft({ ...EMPTY_DRAFT, customerName: String(customer.id) });
+  const openAddModalForCustomerAndDevice = (
+    customer: ISupportCategory,
+    deviceId: number,
+  ) => {
+    const selectedDeviceId = String(deviceId);
+    setDraft({
+      ...EMPTY_DRAFT,
+      customerName: String(customer.id),
+      deviceId: selectedDeviceId,
+      deviceIds: [selectedDeviceId],
+    });
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext({
       customerId: customer.id,
       customerCode: customer.code,
       customerName: customer.name,
+      deviceId,
     });
     setIsModalOpen(true);
   };
@@ -136,6 +149,16 @@ export const useProjectForm = (
     if (!draft.code.trim()) { setFormError("Vui lòng nhập Mã dự án."); return; }
     if (!draft.projectName.trim()) { setFormError("Vui lòng nhập Tên dự án."); return; }
     if (!draft.customerName.trim()) { setFormError("Vui lòng chọn Khách hàng."); return; }
+    const selectedDeviceIds = Array.from(new Set([
+      ...(Array.isArray(draft.deviceIds) ? draft.deviceIds : []),
+      ...(creationContext ? [String(creationContext.deviceId)] : []),
+    ].map((deviceId) => Number(deviceId)).filter(
+      (deviceId) => Number.isInteger(deviceId) && deviceId > 0,
+    )));
+    if (selectedDeviceIds.length === 0) {
+      setFormError("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
+      return;
+    }
     
     const cStart = parseDateFilter(draft.customerServiceStartAt);
     const cEnd = parseDateFilter(draft.customerServiceEndAt);
@@ -161,8 +184,8 @@ export const useProjectForm = (
         customerServiceEndAt: cEnd,
         vendorServiceStartAt: vStart,
         vendorServiceEndAt: vEnd,
-        deviceId: draft.deviceIds.length > 0 ? Number(draft.deviceIds[0]) : undefined,
-        deviceIds: draft.deviceIds.map((deviceId) => Number(deviceId)),
+        deviceId: selectedDeviceIds[0],
+        deviceIds: selectedDeviceIds,
         poId: draft.poId ? Number(draft.poId) : undefined,
         vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
         slaDefinitionId: draft.slaDefinitionId ? Number(draft.slaDefinitionId) : undefined,
@@ -173,5 +196,5 @@ export const useProjectForm = (
     }
   };
 
-  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomer, openEditModal, handleSave };
+  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomerAndDevice, openEditModal, handleSave };
 };

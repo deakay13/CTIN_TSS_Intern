@@ -1,24 +1,25 @@
 import {
-  buildAssetsByProjectPath,
+  buildAssetsPath,
   buildProjectsByCustomerPath,
 } from "./mdmNavigation";
 
 export const MDM_GUIDED_CREATION_STATE_KEY =
   "mdmGuidedCreationIntent" as const;
 
-export interface ICreateProjectForCustomerIntent {
-  readonly kind: "createProjectForCustomer";
+export interface ICreateDeviceForCustomerIntent {
+  readonly kind: "createDeviceForCustomer";
   readonly customerCode: string;
 }
 
-export interface ICreateDeviceForProjectIntent {
-  readonly kind: "createDeviceForProject";
-  readonly projectId: number;
+export interface ICreateProjectForCustomerAndDeviceIntent {
+  readonly kind: "createProjectForCustomerAndDevice";
+  readonly customerCode: string;
+  readonly deviceId: number;
 }
 
 export type MdmGuidedCreationIntent =
-  | ICreateProjectForCustomerIntent
-  | ICreateDeviceForProjectIntent;
+  | ICreateDeviceForCustomerIntent
+  | ICreateProjectForCustomerAndDeviceIntent;
 
 export interface IMdmGuidedNavigationTarget {
   readonly path: string;
@@ -30,40 +31,43 @@ export interface IMdmGuidedNavigationTarget {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isPositiveProjectId = (value: unknown): value is number =>
+const isPositiveId = (value: unknown): value is number =>
   typeof value === "number" &&
   Number.isInteger(value) &&
   value > 0 &&
   value <= 2147483647;
 
-export const buildCreateProjectForCustomerNavigation = (
+export const buildCreateDeviceForCustomerNavigation = (
   customerCode: string,
 ): IMdmGuidedNavigationTarget | undefined => {
   const normalized = customerCode.trim();
   if (!normalized) return undefined;
 
   return {
-    path: buildProjectsByCustomerPath(normalized),
+    path: buildAssetsPath(),
     state: {
       [MDM_GUIDED_CREATION_STATE_KEY]: {
-        kind: "createProjectForCustomer",
+        kind: "createDeviceForCustomer",
         customerCode: normalized,
       },
     },
   };
 };
 
-export const buildCreateDeviceForProjectNavigation = (
-  projectId: number,
+export const buildCreateProjectForCustomerAndDeviceNavigation = (
+  customerCode: string,
+  deviceId: number,
 ): IMdmGuidedNavigationTarget | undefined => {
-  if (!isPositiveProjectId(projectId)) return undefined;
+  const normalizedCustomerCode = customerCode.trim();
+  if (!normalizedCustomerCode || !isPositiveId(deviceId)) return undefined;
 
   return {
-    path: buildAssetsByProjectPath(projectId),
+    path: buildProjectsByCustomerPath(normalizedCustomerCode),
     state: {
       [MDM_GUIDED_CREATION_STATE_KEY]: {
-        kind: "createDeviceForProject",
-        projectId,
+        kind: "createProjectForCustomerAndDevice",
+        customerCode: normalizedCustomerCode,
+        deviceId,
       },
     },
   };
@@ -79,16 +83,24 @@ export const parseMdmGuidedCreationIntent = (
   const raw = state[MDM_GUIDED_CREATION_STATE_KEY];
   if (!isRecord(raw)) return undefined;
 
-  if (raw.kind === "createProjectForCustomer") {
+  if (raw.kind === "createDeviceForCustomer") {
     const customerCode =
       typeof raw.customerCode === "string" ? raw.customerCode.trim() : "";
     return customerCode
-      ? { kind: "createProjectForCustomer", customerCode }
+      ? { kind: "createDeviceForCustomer", customerCode }
       : undefined;
   }
 
-  if (raw.kind === "createDeviceForProject" && isPositiveProjectId(raw.projectId)) {
-    return { kind: "createDeviceForProject", projectId: raw.projectId };
+  if (raw.kind === "createProjectForCustomerAndDevice") {
+    const customerCode =
+      typeof raw.customerCode === "string" ? raw.customerCode.trim() : "";
+    if (customerCode && isPositiveId(raw.deviceId)) {
+      return {
+        kind: "createProjectForCustomerAndDevice",
+        customerCode,
+        deviceId: raw.deviceId,
+      };
+    }
   }
 
   return undefined;

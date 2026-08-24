@@ -67,9 +67,14 @@ export const REPORT_ACTIVITY_FIELDS = {
   id: "Id",
   ticketId: "TicketId",
   activityType: "ActivityType",
+  persistenceState: "PersistenceState",
   occurredAt: "OccurredAt",
   previousValueJson: "PreviousValueJson",
   newValueJson: "NewValueJson",
+} as const;
+
+export const REPORT_ACTIVITY_PERSISTENCE_STATES = {
+  completed: "Completed",
 } as const;
 
 export const REPORT_PAGE_SIZE = 500;

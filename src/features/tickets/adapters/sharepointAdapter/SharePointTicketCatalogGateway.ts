@@ -141,14 +141,14 @@ export class SharePointTicketCatalogGateway
       nextOffset += requestedIds.length;
       const page = await this.getItems<IDeviceRow>(deviceList, {
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-        filter: `Status eq 'Đang hoạt động' and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
+        filter: `Status eq 'Operating' and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
         top: pageSize,
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
 
       page.items.forEach((device) => {
         if (items.length >= pageSize) return;
-        if (device.Status !== "Đang hoạt động") return;
+        if (device.Status !== "Operating") return;
         const id = this.requiredId(device.Id, "Device");
         const code = this.requiredText(device.DeviceCode, "DeviceCode");
         const name = this.optionalText(device.DeviceName) || code;
@@ -172,7 +172,7 @@ export class SharePointTicketCatalogGateway
     const escaped = normalized.replace(/'/g, "''");
     const devices = await this.getAllItems<IDeviceRow>(deviceList, {
       select: ["Id", "DeviceCode", "SerialNumberNormalized", "Status"],
-      filter: `Status eq 'Đang hoạt động' and SerialNumberNormalized eq '${escaped}'`,
+      filter: `Status eq 'Operating' and SerialNumberNormalized eq '${escaped}'`,
       top: 2,
     });
     if (devices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);

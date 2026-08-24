@@ -5,7 +5,7 @@ import CustomTextField from "@core/ui/fields/CustomTextField";
 import DateField from "@core/ui/DateField/DateField";
 import DropdownField2 from "../FeatureDropdownField2";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { type IAssetFormValues } from "../../viewmodels/useAssetForm";
+import { type IAssetFormValues, EMPTY_DRAFT } from "../../viewmodels/useAssetForm";
 import { type AssetStatus } from "../../models/IAsset";
 import { type IAssetCreationContext } from "../../viewmodels/useAssetForm";
 import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
@@ -77,6 +77,17 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
       closeOnOverlayClick={false}
       footer={
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+          {!editingId && (
+            <ActionButton
+              variant="ghost"
+              iconName="Clear"
+              label="Huỷ"
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                onClose();
+              }}
+            />
+          )}
           <ActionButton
             variant="full"
             iconName="Save"

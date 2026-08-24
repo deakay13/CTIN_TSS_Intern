@@ -41,6 +41,43 @@ describe("ReportSourceQualityPolicy", () => {
     });
   });
 
+  it("retains bounded safe diagnostics for quarantined source rows", () => {
+    const collector = ReportSourceQualityPolicy.fromCandidateCount(100);
+    collector.quarantine(
+      5,
+      "UNSUPPORTED_CHOICE",
+      "TSS_TicketActivities",
+      "TSS_TicketActivities:32:NewValueJson:UNSUPPORTED_CHOICE",
+      {
+        ticketId: 5,
+        listCode: "TSS_TicketActivities",
+        itemId: 32,
+        fieldCode: "NewValueJson",
+        reason: "UNSUPPORTED_CHOICE",
+        diagnostic: {
+          valueShape: "transitionJournal",
+          statusSource: "targetStatus",
+          statusCandidate: "InProgress",
+        },
+      },
+    );
+
+    expect(collector.evidence().violationSamples).toEqual([
+      {
+        ticketId: 5,
+        listCode: "TSS_TicketActivities",
+        itemId: 32,
+        fieldCode: "NewValueJson",
+        reason: "UNSUPPORTED_CHOICE",
+        diagnostic: {
+          valueShape: "transitionJournal",
+          statusSource: "targetStatus",
+          statusCandidate: "InProgress",
+        },
+      },
+    ]);
+  });
+
   it("merges evidence with unique Ticket IDs and caps sorted samples", () => {
     const collector = ReportSourceQualityPolicy.fromCandidateCount(100);
     collector.merge({

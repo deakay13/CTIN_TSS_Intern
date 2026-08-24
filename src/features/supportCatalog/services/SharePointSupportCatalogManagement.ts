@@ -46,6 +46,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.categoryRepo.getPage(request);
   }
 
+  public async getCategoryTotalCount(): Promise<number> {
+    return this.categoryRepo.getTotalCount();
+  }
+
   public async findCategoryByCode(code: string): Promise<ISupportCategory | undefined> {
     return this.categoryRepo.getByCode(code);
   }
@@ -71,6 +75,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async listProjectsPage(request: IProjectListPageRequest): Promise<IProjectListPage> {
     return this.projectRepo.getPage(request);
+  }
+
+  public async getProjectTotalCount(): Promise<number> {
+    return this.projectRepo.getTotalCount();
   }
 
   public async findProjectByCode(code: string): Promise<ISupportProject | undefined> {
@@ -131,6 +139,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async getAssetTotalCount(): Promise<number> {
     return this.assetRepo.getTotalCount();
+  }
+
+  public async checkSerialExists(serialNumber: string): Promise<boolean> {
+    return this.assetRepo.checkSerialExists(serialNumber);
+  }
+
+  public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {
+    return this.assetRepo.findDuplicateSerials(serials);
   }
 
   public async saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset> {

@@ -1,11 +1,12 @@
 import * as React from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Callout, DirectionalHint } from "@fluentui/react";
 
 import type { IDropdownOption } from "../../../core/models";
 import styles from "../../../core/ui/styles/FormControls.module.scss";
 import { cx } from "../../../core/helper/cx";
+import { useFeatureDropdownSearch, useDropdownWidth } from "./useFeatureDropdownSearch";
 
 export interface IDropdownFieldProps {
   label: string;
@@ -37,39 +38,29 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
   searchPlaceholder = "Tìm kiếm...",
   fallbackOption,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
-  const [searchText, setSearchText] = useState<string>("");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const [width, setWidth] = useState<number>(0);
-  const menuWidth = useMemo(() => {
-    if (typeof window === "undefined") return width;
-    return Math.min(width || window.innerWidth - 24, Math.max(180, window.innerWidth - 24));
-  }, [width]);
+  
+  const {
+    isOpen,
+    setIsOpen,
+    searchText,
+    setSearchText,
+    selectedOption,
+    filteredOptions,
+  } = useFeatureDropdownSearch(options, value, searchable);
 
-  const selectedOption = useMemo(
-    () => options.find((option) => option.value === value),
-    [options, value],
-  );
-
-  const filteredOptions = useMemo(() => {
-    if (!searchable || !searchText.trim()) return options;
-    const search = searchText.toLowerCase();
-    return options.filter((option) =>
-      option.label.toLowerCase().includes(search),
-    );
-  }, [options, searchText, searchable]);
+  const { menuWidth } = useDropdownWidth(isOpen, containerRef);
 
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      setWidth(containerRef.current.clientWidth);
+    if (isOpen) {
       if (searchable && searchInputRef.current) {
         setTimeout(() => searchInputRef.current?.focus(), 50);
       }
     } else {
       setSearchText("");
     }
-  }, [isOpen, searchable]);
+  }, [isOpen, searchable, setSearchText]);
 
   const controlClassName = cx(
     styles,

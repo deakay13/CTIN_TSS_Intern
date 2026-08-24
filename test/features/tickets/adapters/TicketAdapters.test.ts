@@ -264,7 +264,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         Id: 100,
         DeviceCode: "DEV-100",
         DeviceName: "Other Device",
-        Status: "Đang hoạt động",
+        Status: "Operating",
       });
 
       await expect(gateway.validateAndSnapshot({
@@ -284,7 +284,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         DeviceCode: "DEV-100",
         DeviceName: "Second Device",
         SerialNumberNormalized: "SN-100",
-        Status: "Đang hoạt động",
+        Status: "Operating",
       });
 
       await expect(gateway.validateAndSnapshot({
