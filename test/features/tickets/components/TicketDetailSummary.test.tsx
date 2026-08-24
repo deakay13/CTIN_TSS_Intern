@@ -1,0 +1,57 @@
+import * as React from "react";
+import { create } from "react-test-renderer";
+
+import { TicketDetailSummary } from "@features/tickets/components/TicketDetailSummary/TicketDetailSummary";
+import type { ITicket } from "@features/tickets/models/ITicket";
+
+jest.mock("@fluentui/react/lib/Icon", () => ({
+  Icon: () => null,
+}));
+
+const createTicket = (ticketType?: string): ITicket => ({
+  id: 1,
+  ticketNumber: "TSS-202608-0006",
+  source: "Hotline",
+  status: "New",
+  summary: "TEST0002",
+  requesterEmail: "minhnv@ctin.vn",
+  ticketType,
+});
+
+const renderTicketTypeValue = (ticketType?: string): string => {
+  const renderer = create(<TicketDetailSummary ticket={createTicket(ticketType)} />);
+  const label = renderer.root.findAllByType("dt")
+    .find((node) => node.children.join("") === "Loại yêu cầu");
+
+  if (!label) throw new Error("Không tìm thấy trường Loại yêu cầu.");
+  return label.parent?.findByType("dd").children.join("") || "";
+};
+
+const renderHeaderStatus = (status: string): string => {
+  const renderer = create(
+    <TicketDetailSummary ticket={{ ...createTicket(), status: status as ITicket["status"] }} />,
+  );
+  return renderer.root.findByProps({ className: "status" }).children
+    .filter((child): child is string => typeof child === "string")
+    .join("");
+};
+
+describe("TicketDetailSummary", () => {
+  it.each([
+    ["Incident", "Sự cố"],
+    ["Service Request", "Yêu cầu dịch vụ"],
+  ])("hiển thị loại yêu cầu %s bằng tên tiếng Việt thống nhất", (ticketType, expected) => {
+    expect(renderTicketTypeValue(ticketType)).toBe(expected);
+  });
+
+  it("hiển thị trạng thái chưa phân loại khi ticket chưa có loại yêu cầu", () => {
+    expect(renderTicketTypeValue()).toBe("Chưa phân loại");
+  });
+
+  it.each([
+    ["New", "Mới"],
+    ["PendingCustomer", "Chờ khách hàng"],
+  ])("hiển thị trạng thái %s bằng tên tiếng Việt thống nhất", (status, expected) => {
+    expect(renderHeaderStatus(status)).toBe(expected);
+  });
+});
