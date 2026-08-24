@@ -39,6 +39,7 @@ export interface IUseTicketFormVMOptions {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  preferredSeverityId?: number;
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode?: string;
     policyRevisionLabel?: string;
@@ -61,6 +62,7 @@ export const useTicketFormVM = ({
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions = [],
+  preferredSeverityId,
   resolveSlaConfiguration,
   resolveRoutingRecommendation,
   onSubmit,
@@ -71,10 +73,7 @@ export const useTicketFormVM = ({
     description: initialValues.description || "",
     requesterName: initialValues.requesterName || "",
     serial: initialValues.serial || "",
-    ticketType: "",
-    severityId: undefined,
-    severity: undefined,
-    priority: undefined,
+    ticketType: initialValues.ticketType || "",
     supportProjectId: initialValues.supportProjectId ?? initialValues.projectId,
     projectId: initialValues.projectId ?? initialValues.supportProjectId,
     attachments: initialValues.attachments || [],
@@ -102,6 +101,19 @@ export const useTicketFormVM = ({
   const [routingError, setRoutingError] = React.useState<string | undefined>();
   const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
   const routingRequestRef = React.useRef(0);
+
+  React.useEffect(() => {
+    if (preferredSeverityId === undefined) return;
+    setValues((current) => current.severityId === preferredSeverityId
+      ? current
+      : { ...current, severityId: preferredSeverityId });
+    setErrors((current) => {
+      if (!current.severityId) return current;
+      const next = { ...current };
+      delete next.severityId;
+      return next;
+    });
+  }, [preferredSeverityId]);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
@@ -306,6 +318,14 @@ export const useTicketFormVM = ({
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (isResolvingSla) {
+      setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
+      return;
+    }
+    if (!slaResolution || slaResolution.state === "NotConfigured" || slaResolutionError) {
+      setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
+      return;
+    }
     setIsConfirmDialogOpen(true);
   };
 

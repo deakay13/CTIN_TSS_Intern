@@ -206,7 +206,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
           <div className={styles.noticeContent}>
             <Icon iconName="Warning" className={styles.noticeIcon} />
-            <span>Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Phiếu vẫn có thể được tạo và SLA sẽ được ghi nhận ở trạng thái Chưa cấu hình.</span>
+            <span>Dự án chưa cấu hình SLA đã phát hành cho mức độ nghiêm trọng đã chọn. Không thể tạo và tự động phân loại phiếu cho đến khi cấu hình SLA hợp lệ.</span>
           </div>
         </div>
       ) : recommendation?.conflictReason ? (

@@ -7,6 +7,7 @@ const projects = [
   { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
   { id: 11, customerId: 1, code: "PRJ-02", label: "Project 02", isActive: true },
 ];
+const severities = [{ id: 1, code: "HIGH", label: "High" }];
 
 const validInitialValues = {
   summary: "Issue",
@@ -21,8 +22,8 @@ const validInitialValues = {
   serial: "",
 };
 
-describe("useTicketFormVM create intake", () => {
-  it("clears classification values supplied by an upstream intake source", () => {
+describe("useTicketFormVM create classification", () => {
+  it("preserves classification values supplied by an upstream intake source", () => {
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
       vm = useTicketFormVM({
@@ -37,38 +38,59 @@ describe("useTicketFormVM create intake", () => {
     create(<Harness />);
 
     expect(vm.values).toEqual(expect.objectContaining({
-      severityId: undefined,
-      severity: undefined,
-      priority: undefined,
-      ticketType: "",
+      severityId: 1,
+      priority: "P2",
+      ticketType: "Incident",
     }));
   });
 
-  it("opens confirmation without resolving SLA or routing", () => {
-    const resolveSlaConfiguration = jest.fn();
-    const resolveRoutingRecommendation = jest.fn();
+  it("uses the Project default SLA Severity when coverage falls back from mappings", async () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-DEFAULT" });
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
       vm = useTicketFormVM({
         initialValues: validInitialValues,
+        preferredSeverityId: 3,
         supportCustomers: customers,
         supportProjects: projects,
+        severityOptions: [{ id: 3, code: "MEDIUM", label: "Medium" }],
         resolveSlaConfiguration,
-        resolveRoutingRecommendation,
         onSubmit: jest.fn(),
       });
       return null;
     };
 
     create(<Harness />);
-    act(() => vm.initiateSubmit());
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
-    expect(vm.isConfirmDialogOpen).toBe(true);
-    expect(resolveSlaConfiguration).not.toHaveBeenCalled();
-    expect(resolveRoutingRecommendation).not.toHaveBeenCalled();
+    expect(vm.values.severityId).toBe(3);
+    expect(resolveSlaConfiguration).toHaveBeenLastCalledWith(10, 3);
   });
 
-  it("submits intake and scope data without classification", async () => {
+  it("resolves SLA before opening the confirmation dialog", async () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01", responseMinutes: 30 });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => vm.initiateSubmit());
+
+    expect(resolveSlaConfiguration).toHaveBeenCalledWith(10, 1);
+    expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
+  it("submits intake, scope, and classification together", async () => {
     const onSubmit = jest.fn();
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
@@ -87,20 +109,21 @@ describe("useTicketFormVM create intake", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       customerId: 1,
       supportProjectId: 10,
-      severityId: undefined,
-      priority: undefined,
-      ticketType: "",
+      severityId: 1,
+      priority: "P2",
+      ticketType: "Incident",
     }));
   });
 
-  it("keeps scope cascading when Project changes without starting SLA resolution", () => {
-    const resolveSlaConfiguration = jest.fn();
+  it("keeps Severity and resolves SLA again when Project changes", async () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
       vm = useTicketFormVM({
         initialValues: validInitialValues,
         supportCustomers: customers,
         supportProjects: projects,
+        severityOptions: severities,
         resolveSlaConfiguration,
         onSubmit: jest.fn(),
       });
@@ -108,11 +131,11 @@ describe("useTicketFormVM create intake", () => {
     };
 
     create(<Harness />);
+    await act(async () => { await Promise.resolve(); });
     act(() => vm.handleScopeChange("supportProjectId", 11));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
-    expect(vm.values.supportProjectId).toBe(11);
-    expect(vm.values.projectId).toBe(11);
-    expect(vm.values.customerId).toBe(1);
-    expect(resolveSlaConfiguration).not.toHaveBeenCalled();
+    expect(vm.values.severityId).toBe(1);
+    expect(resolveSlaConfiguration).toHaveBeenLastCalledWith(11, 1);
   });
 });

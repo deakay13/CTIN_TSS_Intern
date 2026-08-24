@@ -4,8 +4,10 @@ import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
+import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
 import { TicketAttachmentField } from "./TicketAttachmentField";
 import {
+  TicketClassificationFields,
   type ITicketPriorityOption,
   type ITicketSeverityOption,
   type ITicketTypeOption,
@@ -18,6 +20,7 @@ import {
   type ITicketDeviceOption,
   type ITicketScopeProjectOption,
 } from "./TicketScopeFields";
+import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import styles from "../../styles/TicketForm.module.scss";
@@ -55,7 +58,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   supportProjects = [],
   supportCustomers = [],
   supportDevices = EMPTY_TICKET_DEVICE_OPTIONS,
+  severityOptions = [],
+  priorityOptions = [],
+  ticketTypeOptions,
   catalogAdapter,
+  routingAdapter,
   isSubmitting: externalIsSubmitting = false,
   canOverrideScope = false,
   onSubmit,
@@ -71,15 +78,39 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     supportCustomers,
     supportProjects,
     supportDevices,
+    severityOptions,
+    priorityOptions,
+    ticketTypeOptions,
     activeCustomerId,
     activeProjectId,
   });
+
+  const resolveSlaConfiguration = React.useCallback(
+    (projectId: number, severityId: number) => {
+      if (!catalogAdapter) return Promise.reject(new Error("Kết nối cấu hình SLA chưa được thiết lập để tạo phiếu yêu cầu."));
+      return catalogAdapter.resolveSlaConfiguration(projectId, severityId);
+    },
+    [catalogAdapter],
+  );
+
+  const resolveRoutingRecommendation = React.useMemo(
+    () => routingAdapter
+      ? (context: ITicketRoutingContext) => routingAdapter.suggestTeam(context)
+      : undefined,
+    [routingAdapter],
+  );
 
   const vm = useTicketFormVM({
     initialValues,
     supportCustomers: catalog.customers,
     supportProjects: catalog.projects,
     supportDevices: catalog.devices,
+    severityOptions: catalog.severities,
+    priorityOptions: catalog.priorities,
+    ticketTypeOptions: catalog.ticketTypes,
+    preferredSeverityId: catalog.preferredSeverityId,
+    resolveSlaConfiguration,
+    resolveRoutingRecommendation,
     onSubmit,
     onCancel,
   });
@@ -157,6 +188,22 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
           overrideReason: vm.values.overrideReason,
         }}
       />
+
+      {/* Nhóm 3: Phân loại & Mức độ */}
+      <TicketClassificationFields
+        disabled={isSubmitting}
+        errors={vm.errors}
+        onChange={(field, value) => vm.updateField(field, value)}
+        priorities={catalog.priorities}
+        severities={catalog.severities}
+        severityDisabled={Boolean(catalogAdapter && activeProjectId)}
+        severityLoading={catalog.isLoadingSeverities}
+        ticketTypes={catalog.ticketTypes}
+        values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
+      />
+
+      {/* Nhóm 4: Kết quả hệ thống xác định */}
+      <TicketSystemResolutionCard resolution={vm.resolution} onRetryRouting={vm.retryRouting} />
 
       {/* Action bar */}
       <div className={styles.actions}>

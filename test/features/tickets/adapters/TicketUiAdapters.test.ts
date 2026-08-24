@@ -215,6 +215,82 @@ describe("TicketUiAdapters", () => {
       expect(passedCommand?.idempotencyKey).toBe("fixed-idemp-456");
     });
 
+    it("creates New first and then reuses the existing triage command", async () => {
+      const created: ITicketReadModel = { ...sampleReadModel, status: "New", version: "1", severityId: undefined, priority: undefined, ticketType: undefined };
+      const triaged = {
+        ...created,
+        status: "Triage" as const,
+        version: "2",
+        severityId: 2,
+        priority: "P2" as const,
+        ticketType: "Incident",
+        slaSnapshot: { state: "OnTrack" as const, policyCode: "SLA-01" },
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn().mockResolvedValue({ ok: true, value: triaged });
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        idGenerator: () => ({ correlationId: "create-corr", idempotencyKey: "create-idemp" }),
+      });
+
+      const result = await adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      });
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(triage).toHaveBeenCalledWith(expect.objectContaining({
+        ticketId: 100,
+        expectedVersion: "1",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      }));
+      expect(result.status).toBe("Triage");
+      expect(result.slaSnapshot?.policyCode).toBe("SLA-01");
+    });
+
+    it("keeps the created Ticket in New with a warning when automatic triage fails", async () => {
+      const created: ITicketReadModel = { ...sampleReadModel, status: "New", version: "1", severityId: undefined, priority: undefined, ticketType: undefined };
+      const adapter = new TicketCreateAdapter({
+        commandService: {
+          create: jest.fn().mockResolvedValue({ ok: true, value: created }),
+          triage: jest.fn().mockResolvedValue({ ok: false, code: "SlaNotConfigured", message: "Missing SLA" }),
+        } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      const result = await adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      });
+
+      expect(result.status).toBe("New");
+      expect(result.creationWarning).toContain("chưa thể tự động phân loại");
+      expect(result.creationWarning).toContain("Missing SLA");
+    });
+
     it("reuses the idempotency identity when the same payload is retried", async () => {
       const commands: ICreateTicketCommand[] = [];
       const idGenerator = jest.fn()
