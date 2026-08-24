@@ -1,0 +1,41 @@
+export const SUPPORT_ASSET_STATUS = {
+  operating: "Operating",
+  replaced: "Replaced",
+  returned: "Returned",
+  retired: "Retired",
+} as const;
+
+export const SUPPORT_ASSET_STATUSES = [
+  SUPPORT_ASSET_STATUS.operating,
+  SUPPORT_ASSET_STATUS.replaced,
+  SUPPORT_ASSET_STATUS.returned,
+  SUPPORT_ASSET_STATUS.retired,
+] as const;
+
+export type SupportAssetStatus = (typeof SUPPORT_ASSET_STATUSES)[number];
+
+export const SUPPORT_ASSET_OPERATING_SHAREPOINT_VALUES = [
+  SUPPORT_ASSET_STATUS.operating,
+  "Đang hoạt động",
+] as const;
+
+const STATUS_BY_NORMALIZED_VALUE: Readonly<Record<string, SupportAssetStatus>> = {
+  operating: SUPPORT_ASSET_STATUS.operating,
+  "đang hoạt động": SUPPORT_ASSET_STATUS.operating,
+  replaced: SUPPORT_ASSET_STATUS.replaced,
+  "đã thay thế": SUPPORT_ASSET_STATUS.replaced,
+  returned: SUPPORT_ASSET_STATUS.returned,
+  "đã trả lại": SUPPORT_ASSET_STATUS.returned,
+  retired: SUPPORT_ASSET_STATUS.retired,
+  "ngưng sử dụng": SUPPORT_ASSET_STATUS.retired,
+  "ngừng hoạt động": SUPPORT_ASSET_STATUS.retired,
+};
+
+export function normalizeSupportAssetStatus(value: unknown): SupportAssetStatus | undefined {
+  if (typeof value !== "string") return undefined;
+  return STATUS_BY_NORMALIZED_VALUE[value.normalize("NFC").trim().toLocaleLowerCase("vi-VN")];
+}
+
+export function isOperatingSupportAssetStatus(value: unknown): boolean {
+  return normalizeSupportAssetStatus(value) === SUPPORT_ASSET_STATUS.operating;
+}

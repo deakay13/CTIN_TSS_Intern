@@ -22,6 +22,10 @@ import type {
   ITicketSeverityOption,
   ITicketTypeOption,
 } from "../../contracts/ITicketDependencyGateways";
+import {
+  isOperatingSupportAssetStatus,
+  SUPPORT_ASSET_OPERATING_SHAREPOINT_VALUES,
+} from "@features/supportCore";
 
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
@@ -51,6 +55,10 @@ interface ITeamMemberRow { Id?: unknown; TeamId?: ILookup; TeamIdId?: unknown; E
 interface ITicketWorkloadRow { Id?: unknown; Status?: unknown; AssignedTeamId?: ILookup; AssignedTeamIdId?: unknown; PrimaryAssignee?: IEmployeeLookup; PrimaryAssigneeId?: unknown; }
 interface ITicketSlaStatusRow { Id?: unknown; TicketId?: ILookup; TicketIdId?: unknown; SlaStatus?: string; }
 interface IEmployeeRow { Id?: unknown; Email?: unknown; Title?: unknown; FullName?: unknown; IsTssActive?: unknown; }
+
+const OPERATING_DEVICE_STATUS_FILTER = `(${SUPPORT_ASSET_OPERATING_SHAREPOINT_VALUES
+  .map((status) => `Status eq '${status}'`)
+  .join(" or ")})`;
 
 export class SharePointTicketCatalogGateway
   extends ListRepository
@@ -141,14 +149,14 @@ export class SharePointTicketCatalogGateway
       nextOffset += requestedIds.length;
       const page = await this.getItems<IDeviceRow>(deviceList, {
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-        filter: `Status eq 'Operating' and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
+        filter: `${OPERATING_DEVICE_STATUS_FILTER} and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
         top: pageSize,
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
 
       page.items.forEach((device) => {
         if (items.length >= pageSize) return;
-        if (device.Status !== "Operating") return;
+        if (!isOperatingSupportAssetStatus(device.Status)) return;
         const id = this.requiredId(device.Id, "Device");
         const code = this.requiredText(device.DeviceCode, "DeviceCode");
         const name = this.optionalText(device.DeviceName) || code;
@@ -172,7 +180,7 @@ export class SharePointTicketCatalogGateway
     const escaped = normalized.replace(/'/g, "''");
     const devices = await this.getAllItems<IDeviceRow>(deviceList, {
       select: ["Id", "DeviceCode", "SerialNumberNormalized", "Status"],
-      filter: `Status eq 'Operating' and SerialNumberNormalized eq '${escaped}'`,
+      filter: `${OPERATING_DEVICE_STATUS_FILTER} and SerialNumberNormalized eq '${escaped}'`,
       top: 2,
     });
     if (devices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);

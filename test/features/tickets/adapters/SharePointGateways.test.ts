@@ -139,7 +139,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           DeviceCode: "DEV-SW-02",
           DeviceName: "Access Switch",
           SerialNumberNormalized: "SN-SW-67890",
-          Status: "Operating",
+          Status: "Đang hoạt động",
         }, {
           Id: 903,
           DeviceCode: "DEV-OLD-03",
@@ -177,6 +177,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           top: 50,
         }),
       );
+      expect(getItems.mock.calls[0][1].filter).toContain("Status eq 'Đang hoạt động'");
     });
 
     it("loads project device details in pages of at most fifty IDs", async () => {

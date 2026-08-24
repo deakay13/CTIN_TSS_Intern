@@ -1,4 +1,5 @@
 import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
+import { normalizeSupportAssetStatus } from "@features/supportCore";
 
 export class AssetMapper {
   public static mapAsset(item: any): IAsset {
@@ -53,10 +54,7 @@ export class AssetMapper {
   }
 
   private static getStatus(value: any): AssetStatus {
-    if (typeof value !== "string" || ASSET_STATUSES.indexOf(value as AssetStatus) < 0) {
-      return "Operating";
-    }
-    return value as AssetStatus;
+    return normalizeSupportAssetStatus(value) || ASSET_STATUSES[0];
   }
 
   private static getOptionalDate(item: any, field: string): Date | undefined {

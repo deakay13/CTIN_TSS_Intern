@@ -295,5 +295,28 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         deviceCode: "DEV-100",
       });
     });
+
+    it("accepts a legacy Vietnamese operating device status", async () => {
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01",
+        ServiceEndDate: "2099-12-31",
+        DeviceId: [{ Id: 100 }],
+      });
+      (gateway.getItemById as jest.Mock).mockResolvedValueOnce({
+        Id: 100,
+        DeviceCode: "DEV-100",
+        DeviceName: "Legacy Device",
+        SerialNumberNormalized: "SN-100",
+        Status: "Đang hoạt động",
+      });
+
+      await expect(gateway.validateAndSnapshot({
+        ...input,
+        deviceId: 100,
+      })).resolves.toMatchObject({
+        deviceId: 100,
+        deviceCode: "DEV-100",
+      });
+    });
   });
 });

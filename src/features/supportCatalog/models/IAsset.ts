@@ -1,5 +1,7 @@
-export const ASSET_STATUSES = ["Operating", "Replaced", "Returned", "Retired"] as const;
-export type AssetStatus = (typeof ASSET_STATUSES)[number];
+import { SUPPORT_ASSET_STATUSES, type SupportAssetStatus } from "@features/supportCore";
+
+export const ASSET_STATUSES = SUPPORT_ASSET_STATUSES;
+export type AssetStatus = SupportAssetStatus;
 
 export interface IAsset {
   id: number;

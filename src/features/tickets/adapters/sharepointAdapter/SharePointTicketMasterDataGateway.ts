@@ -13,6 +13,7 @@ import ListRepository from "@core/repositories/ListRepository";
 import { getProjectDeviceIds } from "./projectDeviceLookup";
 
 import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contracts/ITicketDependencyGateways";
+import { isOperatingSupportAssetStatus } from "@features/supportCore";
 
 interface ILookup { Id?: number; }
 interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; IsActive?: unknown; }
@@ -93,7 +94,7 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       device = await this.getItemById<IDeviceRow>(deviceList, input.deviceId, {
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
       });
-      if (!device || device.Status !== "Operating") {
+      if (!device || !isOperatingSupportAssetStatus(device.Status)) {
         throw new Error(`Device #${input.deviceId} is not active.`);
       }
       const projectDeviceIds = getProjectDeviceIds(project.DeviceId, project.DeviceIdId);

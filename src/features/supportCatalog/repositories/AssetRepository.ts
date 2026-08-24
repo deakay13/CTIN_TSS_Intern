@@ -16,6 +16,7 @@ import type {
 import { AssetMapper } from "../helpers/AssetMapper";
 import { AssetCommandRepository } from "./AssetCommandRepository";
 import AssetSerialRepository from "./AssetSerialRepository";
+import { normalizeSupportAssetStatus } from "@features/supportCore";
 
 export default class AssetRepository extends ListRepository {
   private commandRepo: AssetCommandRepository;
@@ -159,7 +160,10 @@ export default class AssetRepository extends ListRepository {
   public async getStatusChoices(): Promise<string[]> {
     try {
       const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "Status");
-      return choices && choices.length > 0 ? choices : ["Operating", "Replaced", "Returned", "Retired"];
+      const normalized = Array.from(new Set((choices || [])
+        .map(normalizeSupportAssetStatus)
+        .filter((status): status is NonNullable<typeof status> => Boolean(status))));
+      return normalized.length > 0 ? normalized : ["Operating", "Replaced", "Returned", "Retired"];
     } catch {
       return ["Operating", "Replaced", "Returned", "Retired"];
     }
