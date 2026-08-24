@@ -1,5 +1,6 @@
 import { SPHttpClient, ISPHttpClientOptions } from "@microsoft/sp-http";
 import type { IParsedProjectRecord } from "../services/ProjectDataParser";
+import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; }
@@ -55,7 +56,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId"], [
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber }, { name: "VendorIdId", label: "Vendor", value: vendorId },
-    ], key => ({ DeviceCode: key, SerialNumberNormalized: key, DeviceName: record.deviceName, PartNumber: record.partNumber, Status: "Đang hoạt động", VendorIdId: vendorId }));
+    ], key => ({ DeviceCode: key, SerialNumberNormalized: key, DeviceName: record.deviceName, PartNumber: record.partNumber, Status: SUPPORT_ASSET_STATUS.operating, VendorIdId: vendorId }));
   }
 
   public async findDeviceBySerialNumber(serialNumber: string): Promise<IProjectImportDevice | undefined> {

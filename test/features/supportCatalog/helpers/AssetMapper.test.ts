@@ -66,5 +66,12 @@ describe("AssetMapper - Unit Tests", () => {
       const result = AssetMapper.mapAsset(mockItem);
       expect(result.status).toBe("Operating");
     });
+
+    it("normalizes legacy Vietnamese SharePoint status values", () => {
+      expect(AssetMapper.mapAsset({ Id: 204, DeviceCode: "AST-VI-1", Status: "Đang hoạt động" }).status).toBe("Operating");
+      expect(AssetMapper.mapAsset({ Id: 205, DeviceCode: "AST-VI-2", Status: "Đã thay thế" }).status).toBe("Replaced");
+      expect(AssetMapper.mapAsset({ Id: 206, DeviceCode: "AST-VI-3", Status: "Đã trả lại" }).status).toBe("Returned");
+      expect(AssetMapper.mapAsset({ Id: 207, DeviceCode: "AST-VI-4", Status: "Ngưng sử dụng" }).status).toBe("Retired");
+    });
   });
 });

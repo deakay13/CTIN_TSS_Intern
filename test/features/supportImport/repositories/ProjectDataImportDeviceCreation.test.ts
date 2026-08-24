@@ -29,7 +29,7 @@ describe("ProjectDataImportRepository device creation", () => {
       SerialNumberNormalized: "SN-01",
       DeviceName: "Router",
       PartNumber: "PN-01",
-      Status: "Đang hoạt động",
+      Status: "Operating",
       VendorIdId: 2,
     });
     expect(devicePayload).not.toHaveProperty("Title");
