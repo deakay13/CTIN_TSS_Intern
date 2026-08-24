@@ -41,7 +41,7 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
     label: `${choice.name} — ${choice.scopeLabel}`,
   })), [vm.choices]);
 
-  const disabled = vm.isLoading || vm.isSending || vm.isSendLocked;
+  const disabled = vm.isLoading || vm.isSending || vm.isSendLocked || vm.choices.length === 0;
 
   return (
     <Modal
@@ -82,17 +82,6 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
         <InlineAlert type="error" message={vm.error} />
         <InlineAlert type="warning" message={vm.warning} />
         <InlineAlert type="success" message={vm.success} />
-
-        {vm.canRetry && !vm.isSending && !vm.isSendLocked && (
-          <div className={styles.retryRow}>
-            <ActionButton
-              label="Thử lại"
-              variant="ghost"
-              iconName="Refresh"
-              onClick={vm.retry}
-            />
-          </div>
-        )}
 
         <DropdownField
           label="Mẫu email"

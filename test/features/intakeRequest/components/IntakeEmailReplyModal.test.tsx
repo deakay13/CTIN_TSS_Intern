@@ -150,24 +150,24 @@ describe("IntakeEmailReplyModal", () => {
     expect(vm.send).not.toHaveBeenCalled();
   });
 
-  it("shows retry feedback and disables sending while templates are unavailable", async () => {
+  it("disables all input controls when no template choices are available", () => {
     (useIntakeEmailReplyVM as jest.Mock).mockReturnValue({
       ...vm,
+      choices: [],
       selectedTemplateKey: undefined,
       isLoading: false,
       canSend: false,
-      canRetry: true,
-      error: "Không thể tải mẫu email.",
+      error: "Phiếu chưa được phân công kỹ sư xử lý. Vui lòng phân công trước khi gửi email.",
     });
     const renderer = create(
       <IntakeEmailReplyModal isOpen onClose={jest.fn()} runtime={runtime} />,
     );
 
+    expect(renderer.root.findByProps({ "aria-label": "Mẫu email" }).props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "aria-label": "Email người nhận" }).props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "aria-label": "Tiêu đề email" }).props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "aria-label": "Nội dung email" }).props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "data-label": "Gửi email" }).props.disabled).toBe(true);
-    expect(renderer.root.findByProps({ role: "alert" }).children.join("")).toContain("Không thể tải");
-    await act(async () => {
-      await renderer.root.findByProps({ "data-label": "Thử lại" }).props.onClick();
-    });
-    expect(vm.retry).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ role: "alert" }).children.join("")).toContain("Phiếu chưa được phân công kỹ sư");
   });
 });
