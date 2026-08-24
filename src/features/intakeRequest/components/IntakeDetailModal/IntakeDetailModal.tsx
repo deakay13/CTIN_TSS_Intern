@@ -8,6 +8,7 @@ import SidePanel from "@core/ui/SidePanel/SidePanel";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
 import { useIntakeAccess } from "../IntakeAccessContext";
+import { IntakeDetailSkeleton } from "./IntakeDetailSkeleton";
 import styles from "./IntakeDetailModal.module.scss";
 
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
@@ -141,9 +142,13 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       title={`Chi tiết Yêu cầu ${item.requestNumber}`}
       headerIcon="Message"
       width="medium"
-      footer={footerActions}
+      allowFullscreen={true}
+      footer={isLoading ? undefined : footerActions}
     >
-      <div className={styles.detailContainer}>
+      {isLoading ? (
+        <IntakeDetailSkeleton />
+      ) : (
+        <div className={styles.detailContainer}>
 
 
         {item.status === "Duplicate" && (
@@ -232,13 +237,13 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           {item.senderEmail && (
             <div className={styles.infoRow}>
               <Icon iconName="Mail" className={styles.icon} />
-              <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
+              <span>{item.senderEmail}</span>
             </div>
           )}
           {item.senderPhone && (
             <div className={styles.infoRow}>
               <Icon iconName="Phone" className={styles.icon} />
-              <a href={`tel:${item.senderPhone}`}>{item.senderPhone}</a>
+              <span>{item.senderPhone}</span>
             </div>
           )}
         </div>
@@ -311,112 +316,127 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           );
 
           return (
-            <>
-              {/* Thư viện Hình ảnh Đính kèm - Luôn hiển thị */}
-              <div className={styles.section}>
-                <h4 className={styles.sectionTitle}>📷 Hình ảnh màn hình sự cố đính kèm ({imageAtts.length})</h4>
-                {imageAtts.length > 0 ? (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: "10px", marginTop: "8px" }}>
-                    {imageAtts.map((att) => (
-                      <div
-                        key={att.id}
-                        style={{
-                          border: "1px solid #e1dfdd",
-                          borderRadius: "8px",
-                          overflow: "hidden",
-                          background: "#faf9f8",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          padding: "6px",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-                        }}
-                      >
-                        <div 
-                          onClick={() => setPreviewImage(att.imageUrl || att.fileUrl)} 
-                          style={{ display: "block", width: "100%", textAlign: "center", cursor: "pointer" }}
-                        >
-                          <img
-                            src={att.imageUrl || att.fileUrl}
-                            alt={att.fileName}
-                            style={{
-                              width: "100%",
-                              height: "90px",
-                              objectFit: "cover",
-                              borderBottom: "1px solid #edebe9",
-                              borderRadius: "4px",
-                            }}
-                            onError={(e) => {
-                              (e.target as HTMLElement).style.display = "none";
-                            }}
-                          />
+            <div className={styles.section}>
+              <h4 className={styles.sectionTitle} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <Icon iconName="Attach" style={{ fontSize: "14px", color: "#0078d4" }} />
+                <span>Tệp &amp; Hình ảnh đính kèm ({allAtts.length})</span>
+              </h4>
+
+              {allAtts.length === 0 ? (
+                <div className={styles.emptyAttachmentState}>
+                  <Icon iconName="Attach" className={styles.emptyAttachmentIcon} />
+                  <span>Chưa có tệp hay hình ảnh nào được đính kèm cho yêu cầu này.</span>
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "2px" }}>
+                  {/* Nhóm Hình ảnh màn hình sự cố */}
+                  {imageAtts.length > 0 && (
+                    <div className={styles.attachmentSubGroup}>
+                      {docAtts.length > 0 && (
+                        <div className={styles.attachmentSubGroupTitle}>
+                          <Icon iconName="Camera" style={{ color: "#0078d4" }} />
+                          <span>Hình ảnh màn hình sự cố ({imageAtts.length})</span>
                         </div>
-                        <span
-                          title={att.fileName}
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            color: "#323130",
-                            marginTop: "6px",
-                            maxWidth: "100%",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {att.fileName}
-                        </span>
-                          <a
-                            href={att.imageUrl || att.fileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      )}
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: "10px" }}>
+                        {imageAtts.map((att) => (
+                          <div
+                            key={att.id}
+                            style={{
+                              border: "1px solid #e1dfdd",
+                              borderRadius: "8px",
+                              overflow: "hidden",
+                              background: "#faf9f8",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              padding: "6px",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                            }}
                           >
-                            Phóng to <Icon iconName="ZoomIn" />
-                          </a>
+                            <div 
+                              onClick={() => setPreviewImage(att.imageUrl || att.fileUrl)} 
+                              style={{ display: "block", width: "100%", textAlign: "center", cursor: "pointer" }}
+                            >
+                              <img
+                                src={att.imageUrl || att.fileUrl}
+                                alt={att.fileName}
+                                style={{
+                                  width: "100%",
+                                  height: "90px",
+                                  objectFit: "cover",
+                                  borderBottom: "1px solid #edebe9",
+                                  borderRadius: "4px",
+                                }}
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display = "none";
+                                }}
+                              />
+                            </div>
+                            <span
+                              title={att.fileName}
+                              style={{
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                color: "#323130",
+                                marginTop: "6px",
+                                maxWidth: "100%",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {att.fileName}
+                            </span>
+                            <a
+                              href={att.imageUrl || att.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontSize: "11px", color: "#0078d4", textDecoration: "none", marginTop: "2px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                            >
+                              Phóng to <Icon iconName="ZoomIn" />
+                            </a>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ background: "#f8f9fa", border: "1px dashed #d2d0ce", borderRadius: "6px", padding: "12px", textAlign: "center", marginTop: "8px" }}>
-                    <Icon iconName="FileImage" style={{ fontSize: "20px", color: "#a19f9d", marginBottom: "4px" }} />
-                    <div style={{ fontSize: "12px", color: "#605e5c" }}>Chưa có ảnh chụp màn hình sự cố nào được đính kèm cho yêu cầu này.</div>
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
 
-              {/* Danh sách Tập tin Tài liệu Đính kèm - Luôn hiển thị */}
-              <div className={styles.section}>
-                <h4 className={styles.sectionTitle}>📎 Tập tin tài liệu đính kèm ({docAtts.length})</h4>
-                {docAtts.length > 0 ? (
-                  <ul className={styles.attachmentList}>
-                    {docAtts.map((att) => {
-                      const isPdf = /\.pdf$/i.test(att.fileName);
-                      const isExcel = /\.(xlsx|xls|csv)$/i.test(att.fileName);
-                      const isWord = /\.(docx|doc)$/i.test(att.fileName);
-                      const iconName = isPdf ? "PDF" : isExcel ? "ExcelDocument" : isWord ? "WordDocument" : "Attach";
+                  {/* Nhóm Tập tin tài liệu */}
+                  {docAtts.length > 0 && (
+                    <div className={styles.attachmentSubGroup}>
+                      {imageAtts.length > 0 && (
+                        <div className={styles.attachmentSubGroupTitle}>
+                          <Icon iconName="Document" style={{ color: "#0078d4" }} />
+                          <span>Tập tin tài liệu ({docAtts.length})</span>
+                        </div>
+                      )}
+                      <ul className={styles.attachmentList}>
+                        {docAtts.map((att) => {
+                          const isPdf = /\.pdf$/i.test(att.fileName);
+                          const isExcel = /\.(xlsx|xls|csv)$/i.test(att.fileName);
+                          const isWord = /\.(docx|doc)$/i.test(att.fileName);
+                          const iconName = isPdf ? "PDF" : isExcel ? "ExcelDocument" : isWord ? "WordDocument" : "Attach";
 
-                      return (
-                        <li key={att.id} className={styles.attachmentItem}>
-                          <Icon iconName={iconName} className={styles.attIcon} />
-                          <a href={att.fileUrl} target="_blank" rel="noopener noreferrer">
-                            {att.fileName}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <div style={{ background: "#f8f9fa", border: "1px dashed #d2d0ce", borderRadius: "6px", padding: "12px", textAlign: "center", marginTop: "8px" }}>
-                    <Icon iconName="Attach" style={{ fontSize: "20px", color: "#a19f9d", marginBottom: "4px" }} />
-                    <div style={{ fontSize: "12px", color: "#605e5c" }}>Chưa có tập tin tài liệu đính kèm (.pdf, .docx, .xlsx...).</div>
-                  </div>
-                )}
-              </div>
-            </>
+                          return (
+                            <li key={att.id} className={styles.attachmentItem}>
+                              <Icon iconName={iconName} className={styles.attIcon} />
+                              <a href={att.fileUrl} target="_blank" rel="noopener noreferrer">
+                                {att.fileName}
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           );
         })()}
       </div>
+    )}
 
       <Modal
         isOpen={!!previewImage}

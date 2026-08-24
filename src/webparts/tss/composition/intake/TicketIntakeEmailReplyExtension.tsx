@@ -22,25 +22,29 @@ const parseIntakeId = (value: string): number | undefined => {
 const createTicketReplyContext = (
   ticket: ITicket,
   intakeId?: number,
-): IIntakeEmailReplyContext => ({
-  intakeId,
-  ticketId: ticket.id,
-  referenceCode: ticket.ticketNumber,
-  recipientEmail: ticket.requesterEmail || "",
-  recipientName: ticket.requesterName || "",
-  customerKey: ticket.customerSnapshot?.code,
-  projectKey: ticket.projectSnapshot?.code,
-  ticketTypeKey: ticket.ticketType,
-  severityCode: ticket.severityCode,
-  statusKey: String(ticket.status),
-  summary: ticket.summary,
-  issueDescription: ticket.description,
-  assigneeName: undefined,
-  assigneeEmail: ticket.assigneeEmail,
-  rootCause: ticket.rootCause,
-  workaround: ticket.workaround,
-  resolution: ticket.resolution,
-});
+): IIntakeEmailReplyContext => {
+  const assignedEmail = ticket.assigneeEmail?.trim();
+
+  return {
+    intakeId,
+    ticketId: ticket.id,
+    referenceCode: ticket.ticketNumber,
+    recipientEmail: ticket.requesterEmail || "",
+    recipientName: ticket.requesterName || "",
+    customerKey: ticket.customerSnapshot?.code,
+    projectKey: ticket.projectSnapshot?.code,
+    ticketTypeKey: ticket.ticketType,
+    severityCode: ticket.severityCode,
+    statusKey: String(ticket.status),
+    summary: ticket.summary,
+    issueDescription: ticket.description,
+    assigneeName: ticket.assigneeName?.trim(),
+    assigneeEmail: assignedEmail,
+    rootCause: ticket.rootCause,
+    workaround: ticket.workaround,
+    resolution: ticket.resolution,
+  };
+};
 
 export const TicketIntakeEmailReplyExtension: React.FC<
   ITicketIntakeEmailReplyExtensionProps
@@ -49,16 +53,17 @@ export const TicketIntakeEmailReplyExtension: React.FC<
   const [searchParams, setSearchParams] = useSearchParams();
   const [isOpen, setIsOpen] = React.useState(false);
   const [intakeId, setIntakeId] = React.useState<number>();
+  const assignedEmail = ticket.assigneeEmail?.trim();
 
   React.useEffect(() => {
     const raw = searchParams.get("autoReplyFromIntake");
-    if (!raw) return;
+    if (!raw || !assignedEmail) return;
     setIntakeId(parseIntakeId(raw));
     setIsOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete("autoReplyFromIntake");
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [assignedEmail, searchParams, setSearchParams]);
 
   const context = React.useMemo(
     () => createTicketReplyContext(ticket, intakeId),

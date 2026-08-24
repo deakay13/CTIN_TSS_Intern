@@ -30,7 +30,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
   const [selectedProjectKey, setSelectedProjectKey] = React.useState("");
   const [serial, setSerial] = React.useState("");
   const [selectedDeviceKey, setSelectedDeviceKey] = React.useState("");
-  const [projectOptions, setProjectOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]>([]);
+  const [allProjectOptions, setAllProjectOptions] = React.useState<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]>([]);
   const [assetOptions, setAssetOptions] = React.useState<{ value: string; label: string; serial?: string; name?: string; code?: string; projectId?: string | number }[]>([]);
 
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
@@ -47,6 +47,29 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     if (a === undefined || a === null || b === undefined || b === null) return false;
     return String(a).toLowerCase().trim() === String(b).toLowerCase().trim();
   };
+
+  const isProjectForCustomer = (
+    project: { customerId?: string | number; customerCode?: string; customerName?: string },
+    customer?: { id?: string | number; code?: string; name?: string },
+  ): boolean => Boolean(customer) && (
+    isMatch(project.customerId, customer?.id)
+    || isMatch(project.customerCode, customer?.code)
+    || isMatch(project.customerName, customer?.name)
+  );
+
+  const selectedCustomerOption = React.useMemo(
+    () => customerOptions.find(
+      (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
+    ),
+    [customerOptions, selectedCustomerKey],
+  );
+
+  const projectOptions = React.useMemo(
+    () => selectedCustomerOption
+      ? allProjectOptions.filter((project) => isProjectForCustomer(project, selectedCustomerOption))
+      : [],
+    [allProjectOptions, selectedCustomerOption],
+  );
 
   const formatNameFromEmailUsername = (emailStr: string): string => {
     if (!emailStr) return "";
@@ -74,7 +97,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       ]).then(([cOpts, pOpts]) => {
         if (!isMounted) return;
         setCustomerOptions(cOpts as any[]);
-        setProjectOptions(pOpts as any[]);
+        setAllProjectOptions(pOpts as any[]);
       }).catch(err => console.error("[IntakeSubmissionForm] Load options error:", err));
 
       setSource("Hotline");
@@ -131,7 +154,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
 
   const loadProjectDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
     const requestedProjectKey = selectedProjectKey;
-    const selectedProject = projectOptions.find(
+    const selectedProject = allProjectOptions.find(
       (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
     );
     const projectId = Number(selectedProject?.id);
@@ -150,7 +173,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       return Array.from(byId.values());
     });
     return page;
-  }, [projectOptions, selectedProjectKey]);
+  }, [allProjectOptions, selectedProjectKey]);
 
   const handleDeviceChange = React.useCallback((deviceKey: string, deviceSerial?: string) => {
     setSelectedDeviceKey(deviceKey);
@@ -198,12 +221,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
       }
 
       // Auto-map project belonging to matched customer
-      const custProj = projectOptions.find(
-        (p) =>
-          isMatch(p.customerId, matchedCust?.id) ||
-          isMatch(p.customerCode, matchedCust?.code) ||
-          isMatch(p.customerName, matchedCust?.name)
-      );
+      const custProj = allProjectOptions.find((project) => isProjectForCustomer(project, matchedCust));
       if (custProj) {
         handleProjectChange(custProj.value);
       }
@@ -238,12 +256,7 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
         lastAutoNameRef.current = cName;
       }
 
-      const custProj = projectOptions.find(
-        (p) =>
-          isMatch(p.customerId, matchedCust?.id) ||
-          isMatch(p.customerCode, matchedCust?.code) ||
-          isMatch(p.customerName, matchedCust?.name)
-      );
+      const custProj = allProjectOptions.find((project) => isProjectForCustomer(project, matchedCust));
       if (custProj) {
         handleProjectChange(custProj.value);
       }
@@ -297,12 +310,17 @@ export function useIntakeSubmissionForm({ isOpen, onClose, context, onCheckDupli
     if (!subject.trim()) { setErrorMsg("Vui lòng nhập Tiêu đề yêu cầu."); return; }
     if (!content.trim()) { setErrorMsg("Vui lòng nhập Nội dung chi tiết."); return; }
 
-    const selectedCustomerOption = customerOptions.find(
-      (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
-    );
-    const selectedProjectOption = projectOptions.find(
+    const selectedProjectOption = allProjectOptions.find(
       (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
     );
+    if (selectedProjectKey && !selectedProjectOption) {
+      setErrorMsg("Dự án đã chọn không còn hợp lệ. Vui lòng chọn lại dự án.");
+      return;
+    }
+    if (selectedProjectOption && !isProjectForCustomer(selectedProjectOption, selectedCustomerOption)) {
+      setErrorMsg("Dự án đã chọn không thuộc khách hàng đã chọn. Vui lòng chọn lại dự án.");
+      return;
+    }
     const selectedSerialOption = assetOptions.find((asset) => isMatch(asset.serial, serial));
     const suggestedCustomerRawId = Number(selectedCustomerOption?.id);
     const suggestedProjectRawId = Number(selectedProjectOption?.id);

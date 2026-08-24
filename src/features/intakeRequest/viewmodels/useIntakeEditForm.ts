@@ -41,6 +41,8 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
 
   const lastItemIdRef = React.useRef<number | undefined>(undefined);
   const lastAutoNameRef = React.useRef<string>("");
+  const catalogRepoRef = React.useRef<CatalogLookupRepository | undefined>(undefined);
+  const selectedProjectKeyRef = React.useRef("");
 
   const isMatch = (a?: string | number, b?: string | number): boolean => {
     if (a === undefined || a === null || b === undefined || b === null) return false;
@@ -59,19 +61,23 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
   };
 
   React.useEffect(() => {
+    selectedProjectKeyRef.current = selectedProjectKey;
+  }, [selectedProjectKey]);
+
+  React.useEffect(() => {
     let isMounted = true;
     if (isOpen) {
       const catalogRepo = new CatalogLookupRepository(context as any);
+      catalogRepoRef.current = catalogRepo;
       Promise.all([
         catalogRepo.getCustomerOptions(),
         catalogRepo.getProjectOptions(),
-        catalogRepo.getAssetOptions(),
-      ]).then(([cOpts, pOpts, aOpts]) => {
+      ]).then(([cOpts, pOpts]) => {
         if (!isMounted) return;
         setCustomerOptions(cOpts as any[]);
         setProjectOptions(pOpts as any[]);
-        setAssetOptions(aOpts as any[]);
       }).catch(err => console.error("[IntakeEditForm] Load options error:", err));
+      setAssetOptions([]);
     }
     return () => { isMounted = false; };
   }, [isOpen, context]);
@@ -126,10 +132,14 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
         }
       }
     }
-  }, [isOpen, item, customerOptions, projectOptions, assetOptions, initialMappingDone]);
+  }, [isOpen, item, customerOptions, projectOptions, initialMappingDone]);
 
   const handleCustomerChange = (custKey: string) => {
     setSelectedCustomerKey(custKey);
+    setSelectedProjectKey("");
+    setSelectedDeviceKey("");
+    setSerial("");
+    setAssetOptions([]);
     if (!custKey) return;
 
     const foundCust = customerOptions.find((c) => c.value === custKey || c.code === custKey || isMatch(c.id, custKey));
@@ -147,6 +157,41 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
       }
     }
   };
+
+  const handleProjectChange = (projectKey: string) => {
+    setSelectedProjectKey(projectKey);
+    setSelectedDeviceKey("");
+    setSerial("");
+    setAssetOptions([]);
+  };
+
+  const loadProjectDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
+    const requestedProjectKey = selectedProjectKey;
+    const selectedProject = projectOptions.find(
+      (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+    );
+    const projectId = Number(selectedProject?.id);
+    const catalogRepo = catalogRepoRef.current;
+    if (!catalogRepo || !Number.isInteger(projectId) || projectId <= 0) {
+      return { options: [] as { value: string; label: string; serial?: string; subtitle?: string }[] };
+    }
+
+    const page = await catalogRepo.getProjectDeviceOptions(projectId, keyword, nextLink);
+    if (selectedProjectKeyRef.current !== requestedProjectKey) {
+      return { options: [] as { value: string; label: string; serial?: string; subtitle?: string }[] };
+    }
+    setAssetOptions((current) => {
+      const byId = new Map(current.map((option) => [option.value, option]));
+      page.options.forEach((option) => byId.set(option.value, option));
+      return Array.from(byId.values());
+    });
+    return page;
+  }, [projectOptions, selectedProjectKey]);
+
+  const handleDeviceChange = React.useCallback((deviceKey: string, deviceSerial?: string) => {
+    setSelectedDeviceKey(deviceKey);
+    setSerial(deviceSerial || "");
+  }, []);
 
   const mapFromEmail = (emailStr: string) => {
     const trimmed = emailStr.trim().toLowerCase();
@@ -194,17 +239,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
           isMatch(p.customerName, matchedCust?.name)
       );
       if (custProj) {
-        setSelectedProjectKey(custProj.value);
-
-        const projAsset = assetOptions.find(
-          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
-        );
-        if (projAsset) {
-          setSelectedDeviceKey(projAsset.value);
-          if (projAsset.serial) {
-            setSerial(projAsset.serial);
-          }
-        }
+        handleProjectChange(custProj.value);
       }
     } else {
       // Email does NOT match database -> map username before @ (e.g. khang -> Khang)
@@ -244,17 +279,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
           isMatch(p.customerName, matchedCust?.name)
       );
       if (custProj) {
-        setSelectedProjectKey(custProj.value);
-
-        const projAsset = assetOptions.find(
-          (a) => isMatch(a.projectId, custProj.id) || isMatch(a.projectId, custProj.value)
-        );
-        if (projAsset) {
-          setSelectedDeviceKey(projAsset.value);
-          if (projAsset.serial) {
-            setSerial(projAsset.serial);
-          }
-        }
+        handleProjectChange(custProj.value);
       }
     }
   };
@@ -296,20 +321,49 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     if (e) e.preventDefault();
     if (!item) return;
     setErrorMsg(undefined);
+    const submittedAt = Date.now();
 
     const finalEmail = normalizeEmailWithDomain(senderEmail);
     if (finalEmail !== senderEmail) {
       setSenderEmail(finalEmail);
     }
 
-    if (!senderName.trim()) { setErrorMsg("Vui lòng nhập Họ tên người gửi."); return; }
-    if (!finalEmail || !finalEmail.includes("@")) { setErrorMsg("Vui lòng nhập Email người gửi hợp lệ."); return; }
-    if (!subject.trim()) { setErrorMsg("Vui lòng nhập Tiêu đề yêu cầu."); return; }
-    if (!content.trim()) { setErrorMsg("Vui lòng nhập Nội dung chi tiết."); return; }
+    if (!senderName.trim()) {
+      console.warn(JSON.stringify({ event: "TSS_INTAKE_SUPPLEMENT_VALIDATION_FAILED", intakeId: item.id, reason: "sender_name_required" }));
+      setErrorMsg("Vui lòng nhập Họ tên người gửi.");
+      return;
+    }
+    if (!finalEmail || !finalEmail.includes("@")) {
+      console.warn(JSON.stringify({ event: "TSS_INTAKE_SUPPLEMENT_VALIDATION_FAILED", intakeId: item.id, reason: "sender_email_invalid" }));
+      setErrorMsg("Vui lòng nhập Email người gửi hợp lệ.");
+      return;
+    }
+    if (!subject.trim()) {
+      console.warn(JSON.stringify({ event: "TSS_INTAKE_SUPPLEMENT_VALIDATION_FAILED", intakeId: item.id, reason: "subject_required" }));
+      setErrorMsg("Vui lòng nhập Tiêu đề yêu cầu.");
+      return;
+    }
+    if (!content.trim()) {
+      console.warn(JSON.stringify({ event: "TSS_INTAKE_SUPPLEMENT_VALIDATION_FAILED", intakeId: item.id, reason: "content_required" }));
+      setErrorMsg("Vui lòng nhập Nội dung chi tiết.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      await onUpdate({
+      const selectedCustomerOption = customerOptions.find(
+        (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
+      );
+      const selectedProjectOption = projectOptions.find(
+        (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+      );
+      const selectedSerialOption = assetOptions.find(
+        (asset) => isMatch(asset.value, selectedDeviceKey) && isMatch(asset.serial, serial),
+      ) || assetOptions.find((asset) => isMatch(asset.serial, serial));
+      const suggestedCustomerRawId = Number(selectedCustomerOption?.id);
+      const suggestedProjectRawId = Number(selectedProjectOption?.id);
+      const suggestedSerialRawId = Number(selectedSerialOption?.value);
+      const updatePayload: IIntakeUpdatePayload = {
         intakeId: item.id,
         source,
         senderName: senderName.trim(),
@@ -322,12 +376,55 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
         suggestedCustomerId: selectedCustomerKey || undefined,
         suggestedProjectId: selectedProjectKey || undefined,
         suggestedDeviceId: selectedDeviceKey || undefined,
+        suggestedCustomerRawId: Number.isSafeInteger(suggestedCustomerRawId) && suggestedCustomerRawId > 0
+          ? suggestedCustomerRawId
+          : undefined,
+        suggestedProjectRawId: Number.isSafeInteger(suggestedProjectRawId) && suggestedProjectRawId > 0
+          ? suggestedProjectRawId
+          : undefined,
         suggestedSerial: serial.trim() || undefined,
+        suggestedSerialRawId: Number.isSafeInteger(suggestedSerialRawId) && suggestedSerialRawId > 0
+          ? suggestedSerialRawId
+          : undefined,
         deletedAttachmentNames,
         attachments: newAttachments,
-      });
+      };
+      const normalizedSerial = updatePayload.suggestedSerial || "";
+      console.info(JSON.stringify({
+        event: "TSS_INTAKE_SUPPLEMENT_SUBMIT",
+        intakeId: item.id,
+        selectedCustomerKey: updatePayload.suggestedCustomerId || null,
+        selectedProjectKey: updatePayload.suggestedProjectId || null,
+        selectedDeviceKey: updatePayload.suggestedDeviceId || null,
+        lookupIds: {
+          customerId: updatePayload.suggestedCustomerRawId || null,
+          projectId: updatePayload.suggestedProjectRawId || null,
+          deviceId: Number.isSafeInteger(Number(updatePayload.suggestedDeviceId)) ? Number(updatePayload.suggestedDeviceId) : null,
+          serialId: updatePayload.suggestedSerialRawId || null,
+        },
+        serial: {
+          provided: Boolean(normalizedSerial),
+          length: normalizedSerial.length,
+          isNumeric: Boolean(normalizedSerial) && Number.isFinite(Number(normalizedSerial)),
+        },
+        attachmentCount: updatePayload.attachments?.length || 0,
+        deletedAttachmentCount: updatePayload.deletedAttachmentNames?.length || 0,
+      }));
+      await onUpdate(updatePayload);
+      console.info(JSON.stringify({
+        event: "TSS_INTAKE_SUPPLEMENT_SUBMIT_SUCCEEDED",
+        intakeId: item.id,
+        durationMs: Date.now() - submittedAt,
+      }));
       onClose();
     } catch (err) {
+      console.error(JSON.stringify({
+        event: "TSS_INTAKE_SUPPLEMENT_SUBMIT_FAILED",
+        intakeId: item.id,
+        durationMs: Date.now() - submittedAt,
+        errorName: err instanceof Error ? err.name : "UnknownError",
+        errorMessage: err instanceof Error ? err.message : String(err),
+      }));
       setErrorMsg(err instanceof Error ? err.message : "Cập nhật yêu cầu thất bại.");
     } finally {
       setIsSubmitting(false);
@@ -345,11 +442,12 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     note, setNote,
     selectedCustomerKey, setSelectedCustomerKey: handleCustomerChange,
     customerOptions,
-    selectedProjectKey, setSelectedProjectKey,
+    selectedProjectKey, setSelectedProjectKey: handleProjectChange,
     projectOptions,
     serial, setSerial,
-    selectedDeviceKey, setSelectedDeviceKey,
+    selectedDeviceKey, setSelectedDeviceKey, handleDeviceChange,
     assetOptions,
+    loadProjectDeviceOptions,
     existingAttachments, setExistingAttachments,
     deletedAttachmentNames, setDeletedAttachmentNames,
     newAttachments, setNewAttachments,

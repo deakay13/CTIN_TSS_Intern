@@ -10,6 +10,7 @@ import {
   MessageBarType,
   Icon,
   ComboBox,
+  IComboBox,
   IComboBoxOption,
   IComboBoxStyles,
   Spinner,
@@ -36,7 +37,6 @@ export interface ITeamScopeFormDialogProps {
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
   { key: 'Project', text: 'Theo dự án', data: { iconName: 'ProjectCollection' } },
   { key: 'Customer', text: 'Theo khách hàng', data: { iconName: 'Contact' } },
-  { key: 'Technology', text: 'Theo công nghệ', data: { iconName: 'Code' } },
   { key: 'Region', text: 'Theo khu vực địa lý', data: { iconName: 'Globe' } },
   { key: 'SLA', text: 'Theo cam kết SLA', data: { iconName: 'Clock' } },
   { key: 'Severity', text: 'Theo mức độ sự cố', data: { iconName: 'Warning' } },
@@ -109,6 +109,40 @@ const FORM_DROPDOWN_STYLES = {
     lineHeight: '34px',
     color: '#6b7280',
   },
+  dropdownItemsWrapper: {
+    maxHeight: '280px',
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    scrollbarWidth: 'thin',
+    scrollbarColor: '#cbd5e1 transparent',
+    selectors: {
+      '::-webkit-scrollbar': {
+        width: '5px',
+        height: '5px',
+      },
+      '::-webkit-scrollbar-button': {
+        display: 'none',
+        width: 0,
+        height: 0,
+      },
+      '::-webkit-scrollbar-track': {
+        background: 'transparent',
+        borderRadius: '4px',
+      },
+      '::-webkit-scrollbar-thumb': {
+        background: '#cbd5e1',
+        borderRadius: '4px',
+        transition: 'background 0.2s ease',
+      },
+      '::-webkit-scrollbar-thumb:hover': {
+        background: '#0078d4',
+      },
+    },
+  },
+  dropdownItems: {
+    overflowY: 'visible',
+    overflowX: 'hidden',
+  },
   subComponentStyles: {
     label: {
       root: {
@@ -163,6 +197,40 @@ const FORM_COMBO_BOX_STYLES: Partial<IComboBoxStyles> = {
     boxShadow: '0 4px 20px rgba(0, 0, 0, 0.12)',
     border: '1px solid #e2e8f0',
   },
+  optionsContainerWrapper: {
+    maxHeight: '280px',
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    scrollbarWidth: 'thin',
+    scrollbarColor: '#cbd5e1 transparent',
+    selectors: {
+      '::-webkit-scrollbar': {
+        width: '5px',
+        height: '5px',
+      },
+      '::-webkit-scrollbar-button': {
+        display: 'none',
+        width: 0,
+        height: 0,
+      },
+      '::-webkit-scrollbar-track': {
+        background: 'transparent',
+        borderRadius: '4px',
+      },
+      '::-webkit-scrollbar-thumb': {
+        background: '#cbd5e1',
+        borderRadius: '4px',
+        transition: 'background 0.2s ease',
+      },
+      '::-webkit-scrollbar-thumb:hover': {
+        background: '#0078d4',
+      },
+    },
+  },
+  optionsContainer: {
+    overflowY: 'visible',
+    overflowX: 'hidden',
+  },
 };
 
 const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
@@ -192,6 +260,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const priorityWasEditedRef = React.useRef<boolean>(false);
   const [isActive, setIsActive] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const scopeValueComboBoxRef = React.useRef<IComboBox>(null);
 
   const toast = useToast();
 
@@ -298,6 +367,15 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           selectedKey={scopeType}
           options={SCOPE_TYPE_OPTIONS}
           styles={FORM_DROPDOWN_STYLES}
+          calloutProps={{
+            className: 'custom-scrollbar',
+            directionalHintFixed: true,
+            styles: {
+              calloutMain: {
+                overflow: 'hidden',
+              },
+            },
+          }}
           onRenderOption={(option) => {
             if (!option || option.itemType === DropdownMenuItemType.Divider) {
               return null;
@@ -349,16 +427,30 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               aria-label="Mã giá trị phạm vi"
               label="Mã giá trị"
               required
+              componentRef={scopeValueComboBoxRef}
               allowFreeform={true}
               autoComplete="on"
               options={options}
               useComboBoxAsMenuWidth={true}
-              calloutProps={{ calloutMaxHeight: 280, directionalHintFixed: true }}
+              calloutProps={{
+                className: 'custom-scrollbar',
+                directionalHintFixed: true,
+                styles: {
+                  calloutMain: {
+                    overflow: 'hidden',
+                  },
+                },
+              }}
               styles={FORM_COMBO_BOX_STYLES}
               selectedKey={scopeValueKey || undefined}
               errorMessage={scopeValueError}
               placeholder={isLoading ? "Đang tải dữ liệu..." : PLACEHOLDER_BY_SCOPE[scopeType]}
               disabled={isLoading || !!fetchError}
+              onClick={() => {
+                if (!isLoading && !fetchError) {
+                  scopeValueComboBoxRef.current?.focus(true);
+                }
+              }}
               onChange={(_, option) => {
                 if (option) {
                   setScopeValueKey(String(option.key));

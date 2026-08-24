@@ -80,6 +80,19 @@ describe("SlaPolicyAdministrationRepository", () => {
     }));
   });
 
+  it("converts SharePoint rich-text descriptions into plain text", async () => {
+    const repository = new SlaPolicyAdministrationRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      sharePointItem({
+        Description: '<div class="ExternalClass4513125793D84B01AE4FE818B13E51C9">MANE14-CIENA</div>',
+      }),
+    ]);
+
+    const result = await repository.getAll();
+
+    expect(result[0].description).toBe("MANE14-CIENA");
+  });
+
   it("skips definitions that have no SharePoint VersionLabel", async () => {
     const repository = new SlaPolicyAdministrationRepository({} as never);
     const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([

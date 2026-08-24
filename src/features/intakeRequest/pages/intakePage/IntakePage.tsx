@@ -69,13 +69,6 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       ariaLabel: "Mở form tiếp nhận trực tiếp",
     },
     {
-      id: "intake:integration-log",
-      label: "Nhật ký tích hợp",
-      iconName: "PlugConnected",
-      onInvoke: () => vm.setIsIntegrationOpen(true),
-      ariaLabel: "Mở nhật ký tích hợp",
-    },
-    {
       id: "intake:refresh",
       label: "Làm mới",
       iconName: "Refresh",
@@ -173,13 +166,6 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         disabled={vm.isLoading}
         onClick={() => void vm.refresh()}
       />
-      <ActionButton
-        iconName="PlugConnected"
-        label="Nhật ký Tích hợp"
-        variant="ghost"
-        className={styles.integrationLogBtn}
-        onClick={() => vm.setIsIntegrationOpen(true)}
-      />
       {canCreateIntake && (
         <ActionButton
           iconName="Phone"
@@ -193,8 +179,8 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
 
   return (
     <PageLayout
-      title="Quản lý Tiếp nhận Yêu cầu (Intake Dashboard)"
-      description="Tổng quan tiếp nhận và xử lý yêu cầu HTKT gửi về từ các kênh viễn thông"
+      title="Quản lý Tiếp nhận Yêu cầu"
+      description="Tổng quan tiếp nhận và xử lý yêu cầu hỗ trợ kỹ thuật gửi về từ các kênh viễn thông"
       actions={vm.isMobile ? undefined : actions}
     >
       <IntakeStats
@@ -241,6 +227,9 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
             activeNotifications={vm.summary.activeNotifications}
             unrepliedNotifications={vm.summary.unrepliedNotifications}
             requests={vm.requests}
+            onOpenDetail={vm.openDetail}
+            onOpenEdit={vm.openEditModal}
+            onOpenReply={vm.openReplyModal}
           />
         </div>
       </div>

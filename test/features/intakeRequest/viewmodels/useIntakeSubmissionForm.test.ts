@@ -35,7 +35,7 @@ describe("useIntakeSubmissionForm", () => {
     expect(result.senderName).toBe("");
     expect(result.senderEmail).toBe("");
     expect(result.customerOptions).toEqual([{ value: "CUST1", label: "Customer 1" }]);
-    expect(result.projectOptions).toEqual([{ value: "PROJ1", label: "Project 1" }]);
+    expect(result.projectOptions).toEqual([]);
     expect(result.assetOptions).toEqual([]);
   });
 
@@ -45,7 +45,7 @@ describe("useIntakeSubmissionForm", () => {
     });
     (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
       getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CPT", label: "CPT", id: 12 }]),
-      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34 }]),
+      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34, customerId: 12 }]),
       getProjectDeviceOptions,
     }));
     const { getResult } = await renderHook(useIntakeSubmissionForm, {
@@ -180,7 +180,7 @@ describe("useIntakeSubmissionForm", () => {
   it("submits selected lookup IDs separately from their display values", async () => {
     (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
       getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CPT", label: "CPT", id: 12 }]),
-      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34 }]),
+      getProjectOptions: jest.fn().mockResolvedValue([{ value: "DA-CPT", label: "DA-CPT", id: 34, customerId: 12 }]),
       getProjectDeviceOptions: jest.fn().mockResolvedValue({
         options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],
       }),
@@ -214,5 +214,69 @@ describe("useIntakeSubmissionForm", () => {
       suggestedProjectRawId: 34,
       suggestedSerialRawId: 56,
     }));
+  });
+
+  it("shows and auto-selects only projects that belong to the customer matched from email", async () => {
+    (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
+      getCustomerOptions: jest.fn().mockResolvedValue([
+        { value: "CTIN", label: "Khách hàng kiểm thử CTIN", id: 18, email: "contact@ctin.vn" },
+        { value: "OTHER", label: "Khách hàng khác", id: 1, email: "contact@other.vn" },
+      ]),
+      getProjectOptions: jest.fn().mockResolvedValue([
+        { value: "PRJ-001", label: "PRJ-001", id: 3, customerId: 1 },
+        { value: "PRJ-CTIN", label: "PRJ-CTIN-TEST-20260820", id: 4, customerId: 18 },
+      ]),
+      getProjectDeviceOptions: jest.fn().mockResolvedValue({ options: [] }),
+    }));
+    const { getResult } = await renderHook(useIntakeSubmissionForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onSubmit: mockOnSubmit,
+    });
+    await flushPromises();
+
+    await act(async () => {
+      getResult().setSenderEmail("minhnv@ctin.vn");
+    });
+
+    expect(getResult().selectedCustomerKey).toBe("CTIN");
+    expect(getResult().selectedProjectKey).toBe("PRJ-CTIN");
+    expect(getResult().projectOptions).toEqual([
+      expect.objectContaining({ value: "PRJ-CTIN", id: 4 }),
+    ]);
+  });
+
+  it("does not submit a project that belongs to a different customer", async () => {
+    (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
+      getCustomerOptions: jest.fn().mockResolvedValue([
+        { value: "CTIN", label: "Khách hàng kiểm thử CTIN", id: 18 },
+      ]),
+      getProjectOptions: jest.fn().mockResolvedValue([
+        { value: "PRJ-001", label: "PRJ-001", id: 3, customerId: 1 },
+        { value: "PRJ-CTIN", label: "PRJ-CTIN-TEST-20260820", id: 4, customerId: 18 },
+      ]),
+      getProjectDeviceOptions: jest.fn().mockResolvedValue({ options: [] }),
+    }));
+    const { getResult } = await renderHook(useIntakeSubmissionForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onSubmit: mockOnSubmit,
+    });
+    await flushPromises();
+
+    await act(async () => {
+      getResult().setSenderName("Nguyễn Văn A");
+      getResult().setSenderEmail("a@example.com");
+      getResult().setSubject("Yêu cầu hỗ trợ");
+      getResult().setContent("Nội dung");
+      getResult().setSelectedCustomerKey("CTIN");
+      getResult().setSelectedProjectKey("PRJ-001");
+    });
+    await act(async () => {
+      await getResult().handleSubmit();
+    });
+
+    expect(getResult().errorMsg).toBe("Dự án đã chọn không thuộc khách hàng đã chọn. Vui lòng chọn lại dự án.");
+    expect(mockOnSubmit).not.toHaveBeenCalled();
   });
 });

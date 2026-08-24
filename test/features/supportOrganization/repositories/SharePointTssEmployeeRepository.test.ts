@@ -17,6 +17,7 @@ describe('SharePointTssEmployeeRepository', () => {
       EmployeeKey: 'NV100',
       FullName: 'Nguyễn Văn Mới',
       Email: 'nv100@ctin.vn',
+      Phone: '0901000000',
       DepartmentCode: 'TK',
       JobTitle: 'Kỹ sư mới',
       Region: 'Bắc',
@@ -27,6 +28,7 @@ describe('SharePointTssEmployeeRepository', () => {
     await repository.update('10', {
       displayName: 'Nguyễn Văn Mới',
       email: 'nv100@ctin.vn',
+      phone: '0901000000',
       upn: 'nv100@ctin.vn',
       departmentId: 'TK',
       jobTitle: 'Kỹ sư mới',
@@ -42,6 +44,7 @@ describe('SharePointTssEmployeeRepository', () => {
         Title: 'Nguyễn Văn Mới',
         FullName: 'Nguyễn Văn Mới',
         Email: 'nv100@ctin.vn',
+        Phone: '0901000000',
         DepartmentCode: 'TK',
         JobTitle: 'Kỹ sư mới',
         Region: 'Bắc',

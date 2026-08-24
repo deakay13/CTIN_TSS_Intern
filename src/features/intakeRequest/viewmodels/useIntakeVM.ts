@@ -51,7 +51,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
       await service.updateIntakeRequest(payload.intakeId, payload);
       const updated = await service.getIntakeById(payload.intakeId);
       if (updated) {
-        list.updateRequestItemLocally(updated);
+        await list.updateRequestItemLocally(updated);
         if (modals.selectedItem?.id === updated.id) {
           modals.setSelectedItem(updated);
         }

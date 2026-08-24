@@ -31,7 +31,7 @@ export interface IIntakeFilterProps {
 }
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
-  { value: "All", label: "Tất cả kênh tiếp nhận" },
+  { value: "All", label: "Tất cả" },
   { value: "Email", label: "Email" },
   { value: "Hotline", label: "Hotline" },
 ];
@@ -82,10 +82,11 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
 
       <div className={styles.filterToolbar}>
         <div className={styles.searchCol}>
+          <label className={styles.searchLabel}>Tìm kiếm</label>
           <SearchBox value={searchKeyword} onChange={onSearchChange} placeholder="Tìm kiếm mã, người gửi, tiêu đề, email..." />
         </div>
         <div className={styles.selectCol}>
-          <DropdownField label="Kênh tiếp nhận" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Kênh tiếp nhận" />
+          <DropdownField label="Kênh tiếp nhận" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Tất cả" />
         </div>
         <div className={styles.dateCol}>
           <DateField label="Từ ngày" value={formatDateFieldValue(dateRange[0])} onChange={(value) => onDateRangeChange([parseDateFieldValue(value), dateRange[1]])} />

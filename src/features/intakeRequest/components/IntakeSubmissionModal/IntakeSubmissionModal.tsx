@@ -73,6 +73,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
   const handleDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
+
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -86,6 +87,8 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
   const handleRemoveAttachment = (index: number) => {
     form.setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
+
+  const hasFiles = form.attachments.length > 0;
 
   return (
     <Modal
@@ -152,53 +155,15 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
         <Textarea label="Nội dung ghi nhận cuộc gọi / tin nhắn" value={form.content} onChange={form.setContent} rows={4} required />
         <Textarea label="Ghi chú nội bộ" value={form.note} onChange={form.setNote} rows={2} placeholder="Thêm ghi chú nội bộ (nếu có)..." />
 
-        {/* Drag & Drop File Upload Zone */}
+        {/* Drag & Drop File Upload Zone - Adaptive Dropzone */}
         <div style={{ marginTop: "12px" }}>
           <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#323130", marginBottom: "6px" }}>
             Tệp đính kèm / ảnh màn hình sự cố
           </label>
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            style={{
-              background: isDragging ? "#deecf9" : "#f8f9fa",
-              border: isDragging ? "2px dashed #0078d4" : "1px dashed #0078d4",
-              borderRadius: "8px",
-              padding: "16px",
-              textAlign: "center",
-              cursor: "pointer",
-              transition: "all 0.2s ease-in-out",
-            }}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/*,.pdf,.docx,.xlsx,.txt,.log,.png,.jpg,.jpeg,.gif,.webp"
-              onChange={(e) => {
-                if (e.target.files && e.target.files.length > 0) {
-                  handleProcessFiles(Array.from(e.target.files));
-                }
-              }}
-              style={{ display: "none" }}
-            />
-            <Icon
-              iconName="CloudUpload"
-              style={{ fontSize: isDragging ? 32 : 26, color: "#0078d4", marginBottom: "6px" }}
-            />
-            <div style={{ fontSize: "14px", fontWeight: 600, color: "#323130", marginBottom: "2px" }}>
-              {isDragging ? "Thả tập tin/hình ảnh vào đây" : "Kéo thả hoặc Bấm vào đây để đính kèm Tệp / ảnh sự cố"}
-            </div>
-            <div style={{ fontSize: "12px", color: "#605e5c" }}>
-              Hỗ trợ tệp ảnh (.png, .jpg), tài liệu (.pdf, .docx, .xlsx, .txt, .log) - Tối đa 10MB/tệp
-            </div>
-          </div>
 
           {/* Danh sách tệp đã đính kèm */}
-          {form.attachments.length > 0 && (
-            <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
+          {hasFiles && (
+            <div style={{ marginBottom: "8px", display: "flex", flexDirection: "column", gap: "6px" }}>
               <span style={{ fontSize: "12px", fontWeight: 600, color: "#605e5c" }}>
                 Đã chọn {form.attachments.length} tệp:
               </span>
@@ -221,7 +186,7 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
                       iconName={att.isImage ? "FileImage" : "Attach"}
                       style={{ fontSize: "14px", color: att.isImage ? "#0078d4" : "#605e5c" }}
                     />
-                    <span style={{ color: "#323130", maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ color: "#323130", maxWidth: "220px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={att.fileName}>
                       {att.fileName}
                     </span>
                     <Icon
@@ -237,6 +202,78 @@ export const IntakeSubmissionModal: React.FC<IIntakeSubmissionModalProps> = (pro
               </div>
             </div>
           )}
+
+          {/* Khung Dropzone: Lớn khi chưa có tệp, Thu gọn (Compact) khi đã có >= 1 tệp */}
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            style={
+              hasFiles
+                ? {
+                    background: isDragging ? "#deecf9" : "#f8f9fa",
+                    border: isDragging ? "2px dashed #0078d4" : "1px dashed #0078d4",
+                    borderRadius: "6px",
+                    padding: "8px 12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease-in-out",
+                  }
+                : {
+                    background: isDragging ? "#deecf9" : "#f8f9fa",
+                    border: isDragging ? "2px dashed #0078d4" : "1px dashed #0078d4",
+                    borderRadius: "8px",
+                    padding: "16px",
+                    textAlign: "center",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease-in-out",
+                  }
+            }
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.docx,.xlsx,.txt,.log,.png,.jpg,.jpeg,.gif,.webp"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  handleProcessFiles(Array.from(e.target.files));
+                }
+              }}
+              style={{ display: "none" }}
+            />
+            {hasFiles ? (
+              <>
+                <Icon
+                  iconName="CloudUpload"
+                  style={{ fontSize: 16, color: "#0078d4" }}
+                />
+                <span style={{ fontSize: "12px", fontWeight: 600, color: "#0078d4" }}>
+                  {isDragging ? "Thả tập tin/hình ảnh vào đây" : "Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm..."}
+                </span>
+                <span style={{ fontSize: "11px", color: "#605e5c" }}>
+                  (Tối đa 10MB/tệp)
+                </span>
+              </>
+            ) : (
+              <>
+                <Icon
+                  iconName="CloudUpload"
+                  style={{ fontSize: isDragging ? 32 : 26, color: "#0078d4", marginBottom: "6px" }}
+                />
+                <div style={{ fontSize: "14px", fontWeight: 600, color: "#323130", marginBottom: "2px" }}>
+                  {isDragging ? "Thả tập tin/hình ảnh vào đây" : "Kéo thả hoặc Bấm vào đây để đính kèm Tệp / ảnh sự cố"}
+                </div>
+                <div style={{ fontSize: "12px", color: "#605e5c" }}>
+                  Hỗ trợ tệp ảnh (.png, .jpg), tài liệu (.pdf, .docx, .xlsx, .txt, .log) - Tối đa 10MB/tệp
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </form>
 

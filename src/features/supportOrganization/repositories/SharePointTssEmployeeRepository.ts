@@ -67,6 +67,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       EmployeeKey: employee.employeeId || employee.upn,
       FullName: employee.displayName,
       Email: employee.email || employee.upn,
+      Phone: employee.phone || '',
       DepartmentCode: employee.departmentId || employee.departmentName || '',
       Region: employee.region || 'Bắc',
       IsTssActive: employee.status === 'Active' || employee.isTssAllocated,
@@ -81,7 +82,8 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       JSON.stringify({
         timestamp: new Date().toISOString(),
         listTitle: this.listTitle,
-        itemData,
+        itemData: this.debugPayload(itemData),
+        phonePresent: Boolean(employee.phone?.trim()),
       })
     );
     const createdItem = await this.addItem<any>(this.listTitle, itemData);
@@ -99,6 +101,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
     const numericId = parseInt(id, 10);
     const itemData: Record<string, unknown> = {};
 
+    if (updates.employeeId !== undefined) itemData.EmployeeKey = updates.employeeId;
     if (updates.displayName !== undefined) {
       itemData.Title = updates.displayName;
       itemData.FullName = updates.displayName;
@@ -106,6 +109,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
     if (updates.email !== undefined || updates.upn !== undefined) {
       itemData.Email = updates.email || updates.upn || '';
     }
+    if (updates.phone !== undefined) itemData.Phone = updates.phone;
     if (updates.departmentId !== undefined || updates.departmentName !== undefined) {
       itemData.DepartmentCode = updates.departmentId || updates.departmentName || '';
     }
@@ -123,8 +127,9 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
         timestamp: new Date().toISOString(),
         id,
         numericId,
-        updates,
-        itemDataSentToSharePoint: itemData,
+        updates: this.debugPayload({ ...updates }),
+        itemDataSentToSharePoint: this.debugPayload(itemData),
+        phonePresent: Boolean(updates.phone?.trim()),
       })
     );
 
@@ -144,7 +149,7 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       JSON.stringify({
         timestamp: new Date().toISOString(),
         numericId,
-        result: updatedItem,
+        resultId: updatedItem?.Id || updatedItem?.ID,
       })
     );
     return updatedItem ? this.mapToTssEmployee(updatedItem) : ({ id, ...updates } as ITssEmployee);
@@ -183,6 +188,9 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       upn: item.Email || item.EmployeeKey || '',
       displayName: item.FullName || item.Title || '',
       email: item.Email || '',
+      phone: typeof item.Phone === 'string' && item.Phone.trim()
+        ? item.Phone.trim()
+        : undefined,
       jobTitle: item.JobTitle || '',
       departmentId: item.DepartmentCode || '',
       departmentName: item.DepartmentCode || '',
@@ -193,5 +201,14 @@ export class SharePointTssEmployeeRepository extends ListRepository implements I
       createdDate: item.Created || new Date().toISOString(),
       modifiedDate: item.Modified || new Date().toISOString(),
     };
+  }
+
+  private debugPayload(payload: Record<string, unknown>): Record<string, unknown> {
+    const {
+      Phone: _sharePointPhone,
+      phone: _modelPhone,
+      ...safePayload
+    } = payload;
+    return safePayload;
   }
 }

@@ -1,14 +1,23 @@
-import type { IIntakeConvertPayload, IIntakeFilter, IIntakeIntegrationLog, IIntakeRejectPayload, IIntakeRequest, IQuickIntakePayload, IIntakeUpdatePayload } from "../models/IIntakeRequest";
-import type { IIntakeQueryRepository, IIntakeCommandRepository, IIntakeAttachmentRepository, IIntakeLogRepository } from "../models/IIntakeRepositories";
+import type {
+  IIntakeConvertPayload,
+  IIntakeFilter,
+  IIntakeIntegrationLog,
+  IIntakeNotificationItem,
+  IIntakeNotificationSummary,
+  IIntakeRejectPayload,
+  IIntakeRequest,
+  IQuickIntakePayload,
+  IIntakeUpdatePayload,
+} from "../models/IIntakeRequest";
+import type {
+  IIntakeQueryRepository,
+  IIntakeCommandRepository,
+  IIntakeAttachmentRepository,
+  IIntakeLogRepository,
+} from "../models/IIntakeRepositories";
 import { IntakeConversionService } from "./IntakeConversionService";
 
-export interface IIntakeNotificationSummary {
-  totalNew: number;
-  criticalCount: number;
-  activeAlerts: readonly string[];
-  activeNotifications: readonly string[];
-  unrepliedNotifications: readonly string[];
-}
+export type { IIntakeNotificationSummary };
 
 export default class IntakeService {
   private readonly conversionService: IntakeConversionService;
@@ -31,11 +40,14 @@ export default class IntakeService {
     if (!item) return undefined;
     if (item.recordOrigin === "bridge") return item;
     const attachments = await this.attachmentRepo.getAttachmentsForIntake(id);
-    return { ...item, attachments: (attachments.length > 0 ? attachments : item.attachments) as readonly import("../models/IIntakeRequest").IIntakeAttachment[] };
+    return {
+      ...item,
+      attachments: (attachments.length > 0 ? attachments : item.attachments) as readonly import("../models/IIntakeRequest").IIntakeAttachment[],
+    };
   }
 
   private async resolveSharePointIntakeId(id: number, knownItem?: IIntakeRequest): Promise<number> {
-    const item = knownItem || await this.queryRepo.getIntakeById(id);
+    const item = knownItem || (await this.queryRepo.getIntakeById(id));
     if (!item) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
     return item.recordOrigin === "bridge" ? this.commandRepo.ensureSharePointIntake(item) : item.id;
   }
@@ -60,35 +72,67 @@ export default class IntakeService {
   public async getNotificationSummary(preloadedRequests?: readonly IIntakeRequest[]): Promise<IIntakeNotificationSummary> {
     const all = preloadedRequests ?? (await this.queryRepo.getIntakeRequests());
     const newItems = all.filter((item) => item.status === "New");
-    const alertsSet = new Set<string>();
-    const notifsSet = new Set<string>();
-    const unrepliedSet = new Set<string>();
+    const activeAlerts: IIntakeNotificationItem[] = [];
+    const activeNotifications: IIntakeNotificationItem[] = [];
+    const unrepliedNotifications: IIntakeNotificationItem[] = [];
 
     all.forEach((item) => {
+      const code = item.intakeCode || item.requestNumber || `INT-${item.id}`;
       if (item.status === "New") {
-        alertsSet.add(`[MỚI] Có phiếu Intake mới từ kênh ${item.source}: "${item.subject}". Cần phân loại và xử lý ngay.`);
+        activeAlerts.push({
+          id: `urgent-${item.id}`,
+          intakeId: item.id,
+          intakeCode: code,
+          source: item.source,
+          subject: item.subject,
+          receivedAt: item.receivedAt,
+          type: "urgent",
+          description: `Phiếu mới từ kênh ${item.source}. Cần phân loại và tiếp nhận ngay.`,
+          rawItem: item,
+        });
       }
       if (item.status !== "Rejected" && item.status !== "Duplicate" && item.status !== "Confirmed") {
-        const missing = [];
+        const missing: string[] = [];
         if (!item.suggestedCustomerId) missing.push("Khách hàng");
         if (!item.suggestedProjectId) missing.push("Dự án");
         if (!item.suggestedDeviceId) missing.push("Thiết bị");
         if (!item.suggestedSerial) missing.push("Số Serial");
         if (missing.length > 0) {
-          notifsSet.add(`[THIẾU THÔNG TIN] Phiếu "${item.subject}" chưa xác định được: ${missing.join(", ")}.`);
+          activeNotifications.push({
+            id: `incomplete-${item.id}`,
+            intakeId: item.id,
+            intakeCode: code,
+            source: item.source,
+            subject: item.subject,
+            receivedAt: item.receivedAt,
+            type: "incomplete",
+            description: `Chưa xác định: ${missing.join(", ")}.`,
+            missingFields: missing,
+            rawItem: item,
+          });
         }
       }
       if (item.status === "Confirmed" && !item.isReplied) {
-        unrepliedSet.add(`[CHƯA PHẢN HỒI] Phiếu "${item.subject}" đã tạo Ticket nhưng chưa gửi Email phản hồi cho khách.`);
+        unrepliedNotifications.push({
+          id: `unreplied-${item.id}`,
+          intakeId: item.id,
+          intakeCode: code,
+          source: item.source,
+          subject: item.subject,
+          receivedAt: item.receivedAt,
+          type: "unreplied",
+          description: "Đã tạo Ticket nhưng chưa gửi Email phản hồi cho khách.",
+          rawItem: item,
+        });
       }
     });
 
     return {
       totalNew: newItems.length,
       criticalCount: 0,
-      activeAlerts: Array.from(alertsSet),
-      activeNotifications: Array.from(notifsSet),
-      unrepliedNotifications: Array.from(unrepliedSet),
+      activeAlerts,
+      activeNotifications,
+      unrepliedNotifications,
     };
   }
 
@@ -108,7 +152,15 @@ export default class IntakeService {
         entityKey: `Intake-${id}`,
       });
     } catch (error: any) {
-      this.logRepo.addNotificationLog({ status: "Failed", intakeId: id, sourceModule: "Intake", actionType: "Acknowledge", idempotencyKey: `Intake-Acknowledge-Failed-${id}`, entityKey: `Intake-${id}`, lastError: error.message || String(error) });
+      this.logRepo.addNotificationLog({
+        status: "Failed",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Acknowledge",
+        idempotencyKey: `Intake-Acknowledge-Failed-${id}`,
+        entityKey: `Intake-${id}`,
+        lastError: error.message || String(error),
+      });
       throw error;
     }
   }
@@ -140,15 +192,34 @@ export default class IntakeService {
 
       const createdId = await this.commandRepo.createIntake(payload, severityId);
       if (payload.attachments && payload.attachments.length > 0) {
-        const uploadPromises = payload.attachments.map(att => att.file ? this.attachmentRepo.uploadIntakeAttachment(createdId, att.file, att.fileName) : Promise.resolve());
+        const uploadPromises = payload.attachments.map((att) =>
+          att.file ? this.attachmentRepo.uploadIntakeAttachment(createdId, att.file, att.fileName) : Promise.resolve()
+        );
         await Promise.allSettled(uploadPromises);
       }
-      this.logRepo.addNotificationLog({ channel: payload.source, status: "Success", intakeId: createdId, sourceModule: "Intake", actionType: "Create", idempotencyKey: `Intake-Create-${createdId}`, entityKey: `Intake-${createdId}` });
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Success",
+        intakeId: createdId,
+        sourceModule: "Intake",
+        actionType: "Create",
+        idempotencyKey: `Intake-Create-${createdId}`,
+        entityKey: `Intake-${createdId}`,
+      });
       const newItem = await this.getIntakeById(createdId);
       if (!newItem) throw new Error("Tạo thành công nhưng không thể tải lại dữ liệu mới.");
       return newItem;
     } catch (error: any) {
-      this.logRepo.addNotificationLog({ channel: payload.source, status: "Failed", intakeId: 0, sourceModule: "Intake", actionType: "Create", idempotencyKey: `Intake-Create-Failed-${Date.now()}`, entityKey: `Intake-Failed`, lastError: error.message || String(error) });
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Failed",
+        intakeId: 0,
+        sourceModule: "Intake",
+        actionType: "Create",
+        idempotencyKey: `Intake-Create-Failed-${Date.now()}`,
+        entityKey: `Intake-Failed`,
+        lastError: error.message || String(error),
+      });
       throw error;
     }
   }
@@ -178,7 +249,7 @@ export default class IntakeService {
 
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
       await this.cleanupBridgeIntake(intake);
-      
+
       this.logRepo.addNotificationLog({
         status: "Success",
         intakeId: sharePointId,
@@ -188,7 +259,15 @@ export default class IntakeService {
         entityKey: `Intake-${payload.intakeId}`,
       });
     } catch (error: any) {
-      this.logRepo.addNotificationLog({ status: "Failed", intakeId: payload.intakeId, sourceModule: "Intake", actionType: "Reject", idempotencyKey: `Intake-Reject-Failed-${payload.intakeId}`, entityKey: `Intake-${payload.intakeId}`, lastError: error.message || String(error) });
+      this.logRepo.addNotificationLog({
+        status: "Failed",
+        intakeId: payload.intakeId,
+        sourceModule: "Intake",
+        actionType: "Reject",
+        idempotencyKey: `Intake-Reject-Failed-${payload.intakeId}`,
+        entityKey: `Intake-${payload.intakeId}`,
+        lastError: error.message || String(error),
+      });
       throw error;
     }
   }
@@ -222,24 +301,64 @@ export default class IntakeService {
     if (!payload.subject.trim() || !payload.content.trim()) {
       throw new Error("Vui lòng điền Tiêu đề và Nội dung yêu cầu.");
     }
+    const startedAt = Date.now();
+    let stage = "load_intake";
     try {
       const intake = await this.queryRepo.getIntakeById(id);
       if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
+      stage = "resolve_sharepoint_id";
       const sharePointId = await this.resolveSharePointIntakeId(id, intake);
       const updatePayload: Record<string, unknown> = {
-        Subject: payload.subject, BodyOriginal: payload.content, SourceType: payload.source,
-        SenderName: payload.senderName, SenderEmail: payload.senderEmail || "", SenderPhone: payload.senderPhone?.trim() || "", Note: payload.note || "",
+        Subject: payload.subject,
+        BodyOriginal: payload.content,
+        SourceType: payload.source,
+        SenderName: payload.senderName,
+        SenderEmail: payload.senderEmail || "",
+        SenderPhone: payload.senderPhone?.trim() || "",
+        Note: payload.note || "",
       };
-      if (payload.suggestedCustomerId) { const c = Number(payload.suggestedCustomerId); if (!isNaN(c)) updatePayload.SuggestedCustomerIdId = c; }
-      if (payload.suggestedProjectId) { const p = Number(payload.suggestedProjectId); if (!isNaN(p)) updatePayload.SuggestedProjectIdId = p; }
-      if (payload.suggestedDeviceId) { const d = Number(payload.suggestedDeviceId); if (!isNaN(d)) updatePayload.SuggestedDeviceIdId = d; }
-      if (payload.suggestedSerial) { const s = Number(payload.suggestedSerial); if (!isNaN(s)) updatePayload.SuggestedSerialId = s; }
-      if (payload.sourceReferenceUrl) updatePayload.SourceReferenceUrl = { Url: payload.sourceReferenceUrl, Description: "Reference URL" };
+      const suggestedCustomerId = Number(payload.suggestedCustomerRawId ?? payload.suggestedCustomerId);
+      const suggestedProjectId = Number(payload.suggestedProjectRawId ?? payload.suggestedProjectId);
+      const suggestedDeviceId = Number(payload.suggestedDeviceId);
+      const suggestedSerialId = Number(payload.suggestedSerialRawId ?? payload.suggestedSerial);
+      if (Number.isSafeInteger(suggestedCustomerId) && suggestedCustomerId > 0)
+        updatePayload.SuggestedCustomerIdId = suggestedCustomerId;
+      if (Number.isSafeInteger(suggestedProjectId) && suggestedProjectId > 0)
+        updatePayload.SuggestedProjectIdId = suggestedProjectId;
+      if (Number.isSafeInteger(suggestedDeviceId) && suggestedDeviceId > 0)
+        updatePayload.SuggestedDeviceIdId = suggestedDeviceId;
+      if (Number.isSafeInteger(suggestedSerialId) && suggestedSerialId > 0)
+        updatePayload.SuggestedSerialId = suggestedSerialId;
+      if (payload.sourceReferenceUrl)
+        updatePayload.SourceReferenceUrl = { Url: payload.sourceReferenceUrl, Description: "Reference URL" };
       else updatePayload.SourceReferenceUrl = null;
 
+      stage = "update_sharepoint";
+      const serialInput = payload.suggestedSerial?.trim() || "";
+      console.info(
+        JSON.stringify({
+          event: "TSS_INTAKE_SUPPLEMENT_SHAREPOINT_WRITE",
+          intakeId: id,
+          sharePointId,
+          payloadFieldNames: Object.keys(updatePayload).sort(),
+          lookupIds: {
+            customerId: updatePayload.SuggestedCustomerIdId || null,
+            projectId: updatePayload.SuggestedProjectIdId || null,
+            deviceId: updatePayload.SuggestedDeviceIdId || null,
+            serialId: updatePayload.SuggestedSerialId || null,
+          },
+          serial: {
+            provided: Boolean(serialInput),
+            isNumeric: Boolean(serialInput) && Number.isFinite(Number(serialInput)),
+            omittedFromLookupPayload: Boolean(serialInput) && !updatePayload.SuggestedSerialId,
+          },
+        })
+      );
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
+      stage = "cleanup_bridge";
       await this.cleanupBridgeIntake(intake);
 
+      stage = "attachments";
       if (payload.deletedAttachmentNames && payload.deletedAttachmentNames.length > 0) {
         const deletePromises = payload.deletedAttachmentNames.map((fileName) =>
           this.attachmentRepo.deleteIntakeAttachment(sharePointId, fileName)
@@ -263,8 +382,37 @@ export default class IntakeService {
         idempotencyKey: `Intake-Update-${id}`,
         entityKey: `Intake-${id}`,
       });
+      console.info(
+        JSON.stringify({
+          event: "TSS_INTAKE_SUPPLEMENT_PERSIST_SUCCEEDED",
+          intakeId: id,
+          sharePointId,
+          durationMs: Date.now() - startedAt,
+          uploadedAttachmentCount: payload.attachments?.filter((attachment) => Boolean(attachment.file)).length || 0,
+          deletedAttachmentCount: payload.deletedAttachmentNames?.length || 0,
+        })
+      );
     } catch (error: any) {
-      this.logRepo.addNotificationLog({ channel: payload.source, status: "Failed", intakeId: id, sourceModule: "Intake", actionType: "Update", idempotencyKey: `Intake-Update-Failed-${id}`, entityKey: `Intake-${id}`, lastError: error.message || String(error) });
+      console.error(
+        JSON.stringify({
+          event: "TSS_INTAKE_SUPPLEMENT_PERSIST_FAILED",
+          intakeId: id,
+          stage,
+          durationMs: Date.now() - startedAt,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: error instanceof Error ? error.message : String(error),
+        })
+      );
+      this.logRepo.addNotificationLog({
+        channel: payload.source,
+        status: "Failed",
+        intakeId: id,
+        sourceModule: "Intake",
+        actionType: "Update",
+        idempotencyKey: `Intake-Update-Failed-${id}`,
+        entityKey: `Intake-${id}`,
+        lastError: error.message || String(error),
+      });
       throw error;
     }
   }

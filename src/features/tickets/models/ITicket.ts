@@ -40,6 +40,7 @@ export interface ITicket {
   assetId?: number;
   slaPolicyId?: number;
   sla?: ITicketSla;
+  assigneeName?: string;
   assigneeEmail?: string;
   assignedTeamId?: number;
   rootCause?: string;

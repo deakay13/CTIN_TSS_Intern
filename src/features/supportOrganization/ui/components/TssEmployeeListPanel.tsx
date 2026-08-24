@@ -179,11 +179,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
     forceUpdate();
   };
 
-  const handleRetrySynchronization = (): void => {
-    viewModel.clearSynchronizationFeedback();
-    setIsSyncConfirmationOpen(true);
-    forceUpdate();
-  };
 
   const handleToggleStatus = React.useCallback(
     async (employeeId: string) => {
@@ -406,7 +401,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
         </div>
         {!isMobile && <PrimaryButton
           text={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
-          ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm TK"
+          ariaLabel="Đồng bộ toàn bộ nhân sự thuộc Trung tâm Triển khai"
           disabled={viewModel.isSynchronizing}
           iconProps={{
             iconName: 'Sync',
@@ -433,12 +428,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
           }}
         >
           {viewModel.synchronizationError}
-          {!isMobile && <DefaultButton
-            text="Thử lại"
-            ariaLabel="Thử lại đồng bộ nhân sự"
-            onClick={handleRetrySynchronization}
-            styles={{ root: { marginLeft: '12px' } }}
-          />}
         </MessageBar>
       )}
 
@@ -490,24 +479,6 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
                   </li>
                 ))}
               </ul>
-            )}
-
-            {viewModel.synchronizationResult.failures.length > 0 && (
-              <div style={{ marginTop: '8px' }}>
-                {!isMobile && <PrimaryButton
-                  text="Thử lại"
-                  ariaLabel="Thử lại đồng bộ nhân sự"
-                  iconProps={{ iconName: 'Refresh' }}
-                  onClick={handleRetrySynchronization}
-                  styles={{
-                    root: {
-                      height: '32px',
-                      fontSize: '13px',
-                      borderRadius: '6px',
-                    },
-                  }}
-                />}
-              </div>
             )}
           </div>
         </MessageBar>
@@ -586,7 +557,7 @@ export const TssEmployeeListPanel: React.FC<ITssEmployeeListPanelProps> = ({
       <ConfirmDialog
         open={isSyncConfirmationOpen}
         title="Xác nhận đồng bộ nhân sự TSS"
-        subText="Hệ thống sẽ đối soát toàn bộ nhân sự thuộc Trung tâm/đơn vị TK từ TestSite. Nhân sự nghỉ, tạm vắng hoặc rời phạm vi TK có thể được chuyển ngừng hoạt động."
+        subText="Hệ thống sẽ đối soát toàn bộ nhân sự thuộc Trung tâm Triển khai từ hệ thống HRM. Nhân sự nghỉ việc, tạm vắng hoặc rời phạm vi đơn vị có thể được chuyển ngừng hoạt động."
         confirmLabel={viewModel.isSynchronizing ? 'Đang đồng bộ...' : 'Đồng bộ'}
         cancelLabel="Hủy bỏ"
         confirmDisabled={viewModel.isSynchronizing}

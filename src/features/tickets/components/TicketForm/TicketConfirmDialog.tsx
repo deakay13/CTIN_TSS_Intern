@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ActionButton } from "@core/ui/buttons";
+import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketConfirmSummary {
@@ -30,86 +30,80 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
   onCancel,
   onConfirm,
 }) => {
-  if (!isOpen) return null;
-
   return (
-    <div className={styles.dialogOverlay} role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
-      <div className={styles.dialogCard}>
-        <h3 id="confirm-dialog-title" className={styles.dialogTitle}>
-          Xác nhận tạo phiếu yêu cầu hỗ trợ
-        </h3>
-        <p className={styles.dialogSubtitle}>
-          Vui lòng kiểm tra lại thông tin phiếu trước khi chính thức gửi lên hệ thống:
-        </p>
-
-        <table className={styles.confirmTable}>
-          <tbody>
-            <tr>
-              <th>Tiêu đề yêu cầu</th>
-              <td><strong>{summary.summary}</strong></td>
-            </tr>
-            <tr>
-              <th>Khách hàng</th>
-              <td>{summary.customerName || "—"}</td>
-            </tr>
-            <tr>
-              <th>Dự án</th>
-              <td>{summary.projectName || "—"}</td>
-            </tr>
-            <tr>
-              <th>Mức độ nghiêm trọng</th>
-              <td>{summary.severityLabel || "—"}</td>
-            </tr>
-            <tr>
-              <th>Mức ưu tiên</th>
-              <td>{summary.priorityLabel || "—"}</td>
-            </tr>
-            <tr>
-              <th>Loại phiếu</th>
-              <td>{summary.ticketTypeLabel || "—"}</td>
-            </tr>
-            <tr>
-              <th>SLA áp dụng</th>
-              <td>{summary.slaName || "Chưa xác định"}</td>
-            </tr>
-            <tr>
-              <th>Nhóm đề xuất</th>
-              <td>{summary.recommendedTeam || "Chưa xác định"}</td>
-            </tr>
-            {summary.isOverride && (
-              <tr>
-                <th>Lý do ngoại lệ</th>
-                <td className={styles.overrideReasonText}>{summary.overrideReason || "Ngoại lệ phạm vi được phê duyệt"}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-
-        {summary.recommendedTeam && (
-          <p role="note" style={{ color: "#616161", fontSize: 12 }}>
-            Gợi ý sơ bộ — Phiếu chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
-          </p>
-        )}
-
-        <div className={styles.dialogActions}>
-          <ActionButton
+    <Modal
+      isOpen={isOpen}
+      onClose={onCancel}
+      title="Xác nhận tạo phiếu yêu cầu hỗ trợ"
+      headerIcon="Ticket"
+      size="medium"
+      footer={
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+          <ModalSecondaryButton disabled={isSubmitting} onClick={onCancel}>
+            Quay lại chỉnh sửa
+          </ModalSecondaryButton>
+          <ModalPrimaryButton
             disabled={isSubmitting}
-            iconName="Undo"
-            label="Quay lại chỉnh sửa"
-            onClick={onCancel}
-            variant="ghost"
-          />
-          <ActionButton
-            disabled={isSubmitting}
-            iconName="Accept"
-            label={isSubmitting ? "Đang tạo phiếu..." : "Xác nhận tạo phiếu"}
             loading={isSubmitting}
             onClick={onConfirm}
-            size="medium"
-            variant="full"
-          />
+          >
+            {isSubmitting ? "Đang tạo phiếu..." : "Xác nhận tạo phiếu"}
+          </ModalPrimaryButton>
         </div>
-      </div>
-    </div>
+      }
+    >
+      <p style={{ margin: "0 0 16px 0", fontSize: "13px", color: "#475569", lineHeight: "18px" }}>
+        Vui lòng kiểm tra lại thông tin phiếu trước khi chính thức gửi lên hệ thống:
+      </p>
+
+      <table className={styles.confirmTable}>
+        <tbody>
+          <tr>
+            <th>Tiêu đề yêu cầu</th>
+            <td><strong>{summary.summary}</strong></td>
+          </tr>
+          <tr>
+            <th>Khách hàng</th>
+            <td>{summary.customerName || "—"}</td>
+          </tr>
+          <tr>
+            <th>Dự án</th>
+            <td>{summary.projectName || "—"}</td>
+          </tr>
+          <tr>
+            <th>Mức độ nghiêm trọng</th>
+            <td>{summary.severityLabel || "—"}</td>
+          </tr>
+          <tr>
+            <th>Mức ưu tiên</th>
+            <td>{summary.priorityLabel || "—"}</td>
+          </tr>
+          <tr>
+            <th>Loại phiếu</th>
+            <td>{summary.ticketTypeLabel || "—"}</td>
+          </tr>
+          <tr>
+            <th>SLA áp dụng</th>
+            <td>{summary.slaName || "Chưa xác định"}</td>
+          </tr>
+          <tr>
+            <th>Nhóm đề xuất</th>
+            <td>{summary.recommendedTeam || "Chưa xác định"}</td>
+          </tr>
+          {summary.isOverride && (
+            <tr>
+              <th>Lý do ngoại lệ</th>
+              <td className={styles.overrideReasonText}>{summary.overrideReason || "Ngoại lệ phạm vi được phê duyệt"}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      {summary.recommendedTeam && (
+        <p role="note" style={{ color: "#64748b", fontSize: "12px", marginTop: "12px", marginBottom: "4px" }}>
+          Gợi ý sơ bộ — Phiếu chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
+        </p>
+      )}
+    </Modal>
   );
 };

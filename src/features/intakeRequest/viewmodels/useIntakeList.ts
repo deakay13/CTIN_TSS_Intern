@@ -30,6 +30,15 @@ export function useIntakeList(service: IntakeService) {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(6);
 
+  const activeFilter = React.useMemo<IIntakeFilter>(() => ({
+    status: selectedStatus,
+    source: selectedSource,
+    level: selectedLevel,
+    keyword: debouncedKeyword,
+    fromDate: dateRange[0]?.toISOString(),
+    toDate: dateRange[1]?.toISOString(),
+  }), [selectedStatus, selectedSource, selectedLevel, debouncedKeyword, dateRange]);
+
   React.useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth;
@@ -61,14 +70,6 @@ export function useIntakeList(service: IntakeService) {
     setIsLoading(true);
     setError(undefined);
     try {
-      const filter: IIntakeFilter = {
-        status: selectedStatus,
-        source: selectedSource,
-        level: selectedLevel,
-        keyword: debouncedKeyword,
-        fromDate: dateRange[0]?.toISOString(),
-        toDate: dateRange[1]?.toISOString(),
-      };
       // Fetch the full unfiltered list once and derive the filtered view plus
       // the notification summary from it locally, instead of asking the
       // repository (SharePoint + bridge) for the same data three times.
@@ -76,7 +77,7 @@ export function useIntakeList(service: IntakeService) {
         service.fetchIntakeRequests({ status: "All" }),
         service.fetchIntegrationLogs(),
       ]);
-      const data = IntakeFilterHelper.filterList(rawData, filter);
+      const data = IntakeFilterHelper.filterList(rawData, activeFilter);
       const notifSummary = await service.getNotificationSummary(rawData);
 
       setRequests(data);
@@ -88,7 +89,7 @@ export function useIntakeList(service: IntakeService) {
     } finally {
       setIsLoading(false);
     }
-  }, [service, selectedStatus, selectedSource, selectedLevel, debouncedKeyword, dateRange]);
+  }, [service, activeFilter]);
 
   React.useEffect(() => {
     void loadData();
@@ -120,9 +121,16 @@ export function useIntakeList(service: IntakeService) {
     setCurrentPage(1);
   };
 
-  const updateRequestItemLocally = (updated: IIntakeRequest) => {
-    setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-  };
+  const updateRequestItemLocally = React.useCallback(async (updated: IIntakeRequest): Promise<void> => {
+    const updatedRawRequests = allRawRequests.map((item) => (
+      item.id === updated.id ? updated : item
+    ));
+    const updatedSummary = await service.getNotificationSummary(updatedRawRequests);
+
+    setAllRawRequests(updatedRawRequests);
+    setRequests(IntakeFilterHelper.filterList(updatedRawRequests, activeFilter));
+    setSummary(updatedSummary);
+  }, [allRawRequests, activeFilter, service]);
 
   return {
     isLoading,

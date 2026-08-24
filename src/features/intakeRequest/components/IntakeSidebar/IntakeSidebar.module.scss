@@ -71,6 +71,11 @@
   color: #ea580c;
 }
 
+.indigoWrapper {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
 .cardTitle {
   margin: 0;
   font-size: 14px;
@@ -79,30 +84,27 @@
 }
 
 .countBadge {
-  background: #dc2626;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
   padding: 1px 7px;
   border-radius: 10px;
+}
+
+.redCountBadge {
+  background: #dc2626;
 }
 
 .blueCountBadge {
   background: #2563eb;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 10px;
 }
 
 .orangeCountBadge {
   background: #ea580c;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 10px;
+}
+
+.indigoCountBadge {
+  background: #6366f1;
 }
 
 .cardBody {
@@ -121,13 +123,33 @@
   max-height: 280px;
   overflow-y: auto;
   padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 
   &::-webkit-scrollbar {
-    width: 4px;
+    width: 5px;
+    height: 5px;
   }
-  &::-webkit-scrollbar-thumb {
-    background: #c8c6c4;
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
     border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+    transition: background 150ms ease;
+
+    &:hover {
+      background: #0078d4;
+    }
   }
 }
 
@@ -150,8 +172,17 @@
 
 .emptyAlert {
   margin: 0;
-  font-size: 13px;
-  color: #8a8886;
+  font-size: 12px;
+  color: #94a3b8;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  .emptyIcon {
+    font-size: 13px;
+    color: #cbd5e1;
+  }
 }
 
 .statsList {

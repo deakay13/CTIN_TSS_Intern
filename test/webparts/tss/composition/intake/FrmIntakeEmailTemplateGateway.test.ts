@@ -9,6 +9,21 @@ import { FrmIntakeEmailTemplateGateway } from
 import { createIntakeEmailReplyRuntime } from
   "../../../../../src/webparts/tss/composition/intake/createIntakeEmailReplyRuntime";
 
+const mockResolveContact = jest.fn().mockResolvedValue({
+  name: "Trần Văn B",
+  phone: "0901000000",
+  found: true,
+});
+
+jest.mock(
+  "../../../../../src/webparts/tss/composition/intake/SharePointIntakeEmailContactResolver",
+  () => ({
+    SharePointIntakeEmailContactResolver: jest.fn().mockImplementation(() => ({
+      resolve: mockResolveContact,
+    })),
+  }),
+);
+
 const replyContext: IIntakeEmailReplyContext = {
   intakeId: 42,
   ticketId: 84,
@@ -50,10 +65,32 @@ const createRuntimeEmailService = () => ({
   }),
 });
 
+const createContactResolver = () => ({
+  resolve: jest.fn().mockResolvedValue({
+    name: "Trần Văn B",
+    phone: "0901000000",
+    found: true,
+  }),
+});
+
 describe("FrmIntakeEmailTemplateGateway", () => {
+  let consoleInfo: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleInfo = jest.spyOn(console, "info").mockImplementation();
+  });
+
+  afterEach(() => {
+    consoleInfo.mockRestore();
+  });
+
   it("requests Acknowledgement choices and maps all verified context variables", async () => {
     const runtimeEmailService = createRuntimeEmailService();
-    const gateway = new FrmIntakeEmailTemplateGateway(runtimeEmailService as never);
+    const contactResolver = createContactResolver();
+    const gateway = new FrmIntakeEmailTemplateGateway(
+      runtimeEmailService as never,
+      contactResolver,
+    );
     const controller = new AbortController();
 
     const result = await gateway.prepare(replyContext, controller.signal);
@@ -69,6 +106,9 @@ describe("FrmIntakeEmailTemplateGateway", () => {
         variables: expect.objectContaining({
           TicketNumber: "TKT-0084",
           RequesterEmail: "khachhang@example.com",
+          AssigneeName: "Trần Văn B",
+          AssigneeEmail: "agent@ctin.vn",
+          AssigneePhone: "0901000000",
           IssueDescription: "Ứng dụng báo sai mật khẩu",
           RootCause: "Sai cấu hình",
           Resolution: "Đã cập nhật cấu hình",
@@ -76,6 +116,10 @@ describe("FrmIntakeEmailTemplateGateway", () => {
       }),
       controller.signal,
     );
+    expect(contactResolver.resolve).toHaveBeenCalledWith({
+      email: "agent@ctin.vn",
+      fallbackName: "Trần Văn B",
+    }, controller.signal);
     expect(result).toEqual({
       choices: [{
         key: "EMAIL_TEMPLATE_ID::3",
@@ -87,6 +131,30 @@ describe("FrmIntakeEmailTemplateGateway", () => {
       recommendedKey: "EMAIL_TEMPLATE_ID::3",
       warning: undefined,
     });
+    expect(consoleInfo).toHaveBeenCalledWith(
+      "[TSS_INTAKE_EMAIL_ASSIGNEE_VARIABLES]",
+      expect.stringContaining('"event": "TSS_INTAKE_EMAIL_ASSIGNEE_VARIABLES"'),
+    );
+    const diagnostic = JSON.parse(consoleInfo.mock.calls[0][1]);
+    expect(diagnostic).toEqual(expect.objectContaining({
+      ticketId: 84,
+      intakeId: 42,
+      context: {
+        assigneeName: "Trần Văn B",
+        assigneeEmail: "agent@ctin.vn",
+      },
+      templateVariables: {
+        AssigneeName: "Trần Văn B",
+        AssigneeEmail: "agent@ctin.vn",
+        assigneePhonePresent: true,
+      },
+      diagnosis: expect.objectContaining({
+        missingAssigneeName: false,
+        missingAssigneePhone: false,
+        assigneeNameSource: "TSS_Employees.FullName",
+        assigneePhoneSource: "TSS_Employees.Phone",
+      }),
+    }));
   });
 
   it("keeps ambiguous FRM choices available for manual selection", async () => {
@@ -96,13 +164,54 @@ describe("FrmIntakeEmailTemplateGateway", () => {
       recommendedKey: undefined,
       isAmbiguous: true,
     });
-    const gateway = new FrmIntakeEmailTemplateGateway(runtimeEmailService as never);
+    const gateway = new FrmIntakeEmailTemplateGateway(
+      runtimeEmailService as never,
+      createContactResolver(),
+    );
 
     const result = await gateway.prepare(replyContext);
 
     expect(result.recommendedKey).toBeUndefined();
     expect(result.warning).toContain("Vui lòng chọn một mẫu");
     expect(result.choices).toHaveLength(1);
+  });
+
+  it("blocks preparation when the assigned engineer is absent from TSS_Employees", async () => {
+    const runtimeEmailService = createRuntimeEmailService();
+    const contactResolver = {
+      resolve: jest.fn().mockResolvedValue({
+        name: "Trần Văn B",
+        found: false,
+      }),
+    };
+    const gateway = new FrmIntakeEmailTemplateGateway(
+      runtimeEmailService as never,
+      contactResolver,
+    );
+
+    await expect(gateway.prepare(replyContext)).rejects.toThrow(
+      "Kỹ sư được phân công chưa có thông tin liên hệ đầy đủ trong danh mục nhân viên.",
+    );
+    expect(runtimeEmailService.prepareChoices).not.toHaveBeenCalled();
+  });
+
+  it("blocks preparation when the assigned engineer has no phone number", async () => {
+    const runtimeEmailService = createRuntimeEmailService();
+    const contactResolver = {
+      resolve: jest.fn().mockResolvedValue({
+        name: "Trần Văn B",
+        found: true,
+      }),
+    };
+    const gateway = new FrmIntakeEmailTemplateGateway(
+      runtimeEmailService as never,
+      contactResolver,
+    );
+
+    await expect(gateway.prepare(replyContext)).rejects.toThrow(
+      "Kỹ sư được phân công chưa có thông tin liên hệ đầy đủ trong danh mục nhân viên.",
+    );
+    expect(runtimeEmailService.prepareChoices).not.toHaveBeenCalled();
   });
 });
 

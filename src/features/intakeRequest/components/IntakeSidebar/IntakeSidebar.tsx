@@ -1,16 +1,19 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
-import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import type { IIntakeNotificationItem, IIntakeRequest } from "../../models/IIntakeRequest";
+import { IntakeTaskCard } from "../IntakeTaskCard/IntakeTaskCard";
 import { IntakeNotificationsModal } from "../IntakeNotificationsModal/IntakeNotificationsModal";
 import styles from "./IntakeSidebar.module.scss";
 
 export interface IIntakeSidebarProps {
-  activeAlerts: readonly string[];
-  activeNotifications?: readonly string[];
-  unrepliedNotifications?: readonly string[];
+  activeAlerts: readonly IIntakeNotificationItem[];
+  activeNotifications?: readonly IIntakeNotificationItem[];
+  unrepliedNotifications?: readonly IIntakeNotificationItem[];
   requests?: readonly IIntakeRequest[];
   maxVisibleAlerts?: number;
+  onOpenDetail?: (item: IIntakeRequest) => void;
+  onOpenEdit?: (item: IIntakeRequest) => void;
+  onOpenReply?: (item: IIntakeRequest) => void;
 }
 
 interface IChannelStat {
@@ -26,9 +29,16 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
   unrepliedNotifications = [],
   requests = [],
   maxVisibleAlerts = 2,
+  onOpenDetail,
+  onOpenEdit,
+  onOpenReply,
 }) => {
   const [modalConfig, setModalConfig] = React.useState<{
-    isOpen: boolean; title: string; headerIcon: string; items: readonly string[]; kind: "alert" | "notification";
+    isOpen: boolean;
+    title: string;
+    headerIcon: string;
+    items: readonly IIntakeNotificationItem[];
+    kind: "alert" | "notification";
   }>({ isOpen: false, title: "", headerIcon: "Info", items: [], kind: "notification" });
 
   const channelStats: IChannelStat[] = React.useMemo(() => {
@@ -43,7 +53,8 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
       ];
     }
     const total = requests.length;
-    const countBy = (src: string) => requests.filter((r) => r.source === src || (src === "Hotline" && r.source === "Phone")).length;
+    const countBy = (src: string) =>
+      requests.filter((r) => r.source === src || (src === "Hotline" && r.source === "Phone")).length;
     return [
       { name: "Email", count: countBy("Email"), percentage: Math.round((countBy("Email") / total) * 100) || 0, color: "#2563eb" },
       { name: "Hotline", count: countBy("Hotline"), percentage: Math.round((countBy("Hotline") / total) * 100) || 0, color: "#dc2626" },
@@ -54,33 +65,74 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
     ];
   }, [requests]);
 
-  const renderSection = (title: string, icon: string, items: readonly string[], kind: "alert" | "notification", emptyText: string, alertType: "warning" | "info" | "error" = "warning") => {
+  const renderSection = (
+    title: string,
+    icon: string,
+    items: readonly IIntakeNotificationItem[],
+    kind: "alert" | "notification",
+    emptyText: string,
+    colorScheme: "orange" | "blue" | "indigo" = "orange"
+  ) => {
     const displayed = items.slice(0, maxVisibleAlerts);
+    const wrapperClass =
+      colorScheme === "indigo"
+        ? styles.indigoWrapper
+        : colorScheme === "blue"
+        ? styles.blueWrapper
+        : styles.orangeWrapper;
+    const badgeClass =
+      colorScheme === "indigo"
+        ? styles.indigoCountBadge
+        : colorScheme === "blue"
+        ? styles.blueCountBadge
+        : styles.orangeCountBadge;
+
     return (
       <div className={styles.sidebarCard}>
         <div className={styles.cardHeader}>
-          <div className={`${styles.headerIconWrapper} ${alertType === "error" ? styles.redWrapper : alertType === "info" ? styles.blueWrapper : styles.orangeWrapper}`}>
+          <div className={`${styles.headerIconWrapper} ${wrapperClass}`}>
             <Icon iconName={icon} />
           </div>
           <div className={styles.headerTitleRow}>
             <h3 className={styles.cardTitle}>{title}</h3>
-            <span className={styles.countBadge}>{items.length}</span>
+            <span className={`${styles.countBadge} ${badgeClass}`}>{items.length}</span>
           </div>
         </div>
         <div className={styles.cardBody}>
           {items.length > 0 ? (
             <div className={styles.alertsList}>
-              {displayed.map((msg, idx) => (
-                <InlineAlert key={idx} type={alertType} message={msg} />
+              {displayed.map((item, idx) => (
+                <IntakeTaskCard
+                  key={item.id || idx}
+                  item={item}
+                  onOpenDetail={onOpenDetail}
+                  onOpenEdit={onOpenEdit}
+                  onOpenReply={onOpenReply}
+                />
               ))}
               {items.length > maxVisibleAlerts && (
-                <button type="button" className={styles.toggleAlertsBtn} onClick={() => setModalConfig({ isOpen: true, title: `Tất cả ${title}`, headerIcon: icon, items, kind })}>
+                <button
+                  type="button"
+                  className={styles.toggleAlertsBtn}
+                  onClick={() =>
+                    setModalConfig({
+                      isOpen: true,
+                      title: `Tất cả ${title}`,
+                      headerIcon: icon,
+                      items,
+                      kind,
+                    })
+                  }
+                >
                   {`Xem tất cả ${items.length} thông báo... →`}
                 </button>
               )}
             </div>
           ) : (
-            <p className={styles.emptyAlert}>{emptyText}</p>
+            <p className={styles.emptyAlert}>
+              <Icon iconName="CheckMark" className={styles.emptyIcon} />
+              <span>{emptyText}</span>
+            </p>
           )}
         </div>
       </div>
@@ -89,12 +141,33 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
 
   return (
     <div className={styles.sidebarContainer}>
-      {renderSection("Cảnh báo Ưu tiên Khẩn cấp", "Warning", activeAlerts, "alert", "Hiện không có cảnh báo ưu tiên khẩn cấp nào.", "warning")}
-      {renderSection("Thông báo Intake chờ bổ sung", "Ringer", activeNotifications, "notification", "Hiện không có thông báo Intake cần bổ sung thông tin nào.", "info")}
-      {renderSection("Thông báo chưa phản hồi khách hàng", "MailAlert", unrepliedNotifications, "notification", "Hiện không có thông báo chưa phản hồi khách hàng nào.", "error")}
+      {renderSection(
+        "Cảnh báo Ưu tiên Khẩn cấp",
+        "Warning",
+        activeAlerts,
+        "alert",
+        "Hiện không có cảnh báo ưu tiên khẩn cấp nào.",
+        "orange"
+      )}
+      {renderSection(
+        "Thông báo Intake chờ bổ sung",
+        "Ringer",
+        activeNotifications,
+        "notification",
+        "Hiện không có thông báo Intake cần bổ sung thông tin nào.",
+        "blue"
+      )}
+      {renderSection(
+        "Thông báo chưa phản hồi khách hàng",
+        "MailAlert",
+        unrepliedNotifications,
+        "notification",
+        "Hiện không có thông báo chưa phản hồi khách hàng nào.",
+        "indigo"
+      )}
 
       {/* Phân bổ Kênh */}
-      <div className={`${styles.sidebarCard} ${styles.stretchCard}`}>
+      <div className={styles.sidebarCard}>
         <div className={styles.cardHeader}>
           <div className={`${styles.headerIconWrapper} ${styles.purpleWrapper}`}>
             <Icon iconName="PieSingle" />
@@ -107,10 +180,15 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
               <div key={idx} className={styles.statItem}>
                 <div className={styles.statLabelRow}>
                   <span className={styles.statName}>{stat.name}</span>
-                  <span className={styles.statCount}>{stat.count} ({stat.percentage}%)</span>
+                  <span className={styles.statCount}>
+                    {stat.count} ({stat.percentage}%)
+                  </span>
                 </div>
                 <div className={styles.progressBarBg}>
-                  <div className={styles.progressBarFill} style={{ width: `${stat.percentage}%`, backgroundColor: stat.color }} />
+                  <div
+                    className={styles.progressBarFill}
+                    style={{ width: `${stat.percentage}%`, backgroundColor: stat.color }}
+                  />
                 </div>
               </div>
             ))}
@@ -125,7 +203,12 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
         headerIcon={modalConfig.headerIcon}
         items={modalConfig.items}
         kind={modalConfig.kind}
+        onOpenDetail={onOpenDetail}
+        onOpenEdit={onOpenEdit}
+        onOpenReply={onOpenReply}
       />
     </div>
   );
 };
+
+export default IntakeSidebar;

@@ -28,6 +28,7 @@ export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 // requesting the full unfiltered set).
 let sharePointIntakeFetchCallCount = 0;
 let bridgeIntakeFetchCallCount = 0;
+const BRIDGE_REQUEST_TIMEOUT_MS = 750;
 
 export class IntakeRequestRepository extends ListRepository implements IIntakeQueryRepository {
   public constructor(context?: WebPartContext) {
@@ -43,9 +44,17 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
     if (!bridgeUrl) throw new Error("TSS_INTAKE_BRIDGE_URL chÆ°a Ä‘Æ°á»£c cÃ i Ä‘áº·t");
 
-    const response = await fetch(`${bridgeUrl}/api/intake/requests`, {
-      headers: { accept: "application/json" },
-    });
+    const abortController = new AbortController();
+    const timeoutId = setTimeout(() => abortController.abort(), BRIDGE_REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`${bridgeUrl}/api/intake/requests`, {
+        headers: { accept: "application/json" },
+        signal: abortController.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const errorBody = body as { error?: { message?: unknown } };

@@ -36,6 +36,7 @@ const ticket: ITicket = {
   requesterName: "Nguyễn Văn A",
   severityCode: "SVRT-03",
   ticketType: "Incident",
+  assigneeName: "Kỹ sư được phân công",
   assigneeEmail: "agent@ctin.vn",
   rootCause: "Sai cấu hình",
   workaround: "Đặt lại mật khẩu",
@@ -63,7 +64,10 @@ describe("TicketIntakeEmailReplyExtension", () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {
       renderer = create(
-        <TicketIntakeEmailReplyExtension ticket={ticket} runtime={runtime} />,
+        <TicketIntakeEmailReplyExtension
+          ticket={ticket}
+          runtime={runtime}
+        />,
       );
     });
 
@@ -83,7 +87,7 @@ describe("TicketIntakeEmailReplyExtension", () => {
       statusKey: "New",
       summary: "Không thể đăng nhập",
       issueDescription: "Ứng dụng báo sai mật khẩu",
-      assigneeName: undefined,
+      assigneeName: "Kỹ sư được phân công",
       assigneeEmail: "agent@ctin.vn",
       rootCause: "Sai cấu hình",
       workaround: "Đặt lại mật khẩu",
@@ -102,7 +106,10 @@ describe("TicketIntakeEmailReplyExtension", () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {
       renderer = create(
-        <TicketIntakeEmailReplyExtension ticket={ticket} runtime={runtime} />,
+        <TicketIntakeEmailReplyExtension
+          ticket={ticket}
+          runtime={runtime}
+        />,
       );
     });
 
@@ -118,12 +125,47 @@ describe("TicketIntakeEmailReplyExtension", () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {
       renderer = create(
-        <TicketIntakeEmailReplyExtension ticket={ticket} runtime={runtime} />,
+        <TicketIntakeEmailReplyExtension
+          ticket={ticket}
+          runtime={runtime}
+        />,
       );
     });
 
     const modal = renderer!.root.findByProps({ "data-testid": "modal-probe" });
     expect(modal.props.isOpen).toBe(true);
     expect(modal.props.context.intakeId).toBeUndefined();
+  });
+
+  it("waits for assignment before opening and consuming the intake email marker", async () => {
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(
+        <TicketIntakeEmailReplyExtension
+          ticket={{ ...ticket, assigneeName: undefined, assigneeEmail: undefined }}
+          runtime={runtime}
+        />,
+      );
+    });
+
+    const modal = renderer!.root.findByProps({ "data-testid": "modal-probe" });
+    expect(modal.props.isOpen).toBe(false);
+    expect(setSearchParams).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer!.update(
+        <TicketIntakeEmailReplyExtension ticket={ticket} runtime={runtime} />,
+      );
+    });
+
+    expect(modal.props.isOpen).toBe(true);
+    expect(modal.props.context).toEqual(expect.objectContaining({
+      assigneeName: "Kỹ sư được phân công",
+      assigneeEmail: "agent@ctin.vn",
+    }));
+    expect(setSearchParams).toHaveBeenCalledWith(
+      expect.any(URLSearchParams),
+      { replace: true },
+    );
   });
 });

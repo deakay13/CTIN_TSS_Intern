@@ -105,4 +105,64 @@ describe("useIntakeList", () => {
     // current page is 1, pageSize is 6, so paginatedRequests should have 6 items
     expect(list.paginatedRequests.length).toBe(6);
   });
+
+  it("updates the raw list and notification summary when an intake is updated locally", async () => {
+    const missingDevice = {
+      id: 1,
+      status: "InReview",
+      source: "Hotline",
+      subject: "TEST0004",
+      suggestedCustomerId: 10,
+      suggestedProjectId: 20,
+    } as IIntakeRequest;
+    const completedDevice = {
+      ...missingDevice,
+      suggestedDeviceId: 30,
+      suggestedSerial: "AGM1903J0CX",
+    } as IIntakeRequest;
+    const stateValues: unknown[] = [];
+    const initializedStateIndexes: boolean[] = [];
+    let stateIndex = 0;
+    (React.useState as jest.Mock).mockImplementation((initialValue) => {
+      if (!initializedStateIndexes[stateIndex]) {
+        stateValues[stateIndex] = typeof initialValue === "function" ? initialValue() : initialValue;
+        initializedStateIndexes[stateIndex] = true;
+      }
+      const currentIndex = stateIndex;
+      stateIndex += 1;
+      return [stateValues[currentIndex], (nextValue: unknown) => {
+        stateValues[currentIndex] = typeof nextValue === "function"
+          ? (nextValue as (previous: unknown) => unknown)(stateValues[currentIndex])
+          : nextValue;
+      }];
+    });
+    const renderList = () => {
+      stateIndex = 0;
+      return useIntakeList(mockService);
+    };
+
+    mockService.fetchIntakeRequests.mockResolvedValue([missingDevice]);
+    mockService.getNotificationSummary.mockImplementation(async (items: readonly IIntakeRequest[]) => ({
+      totalNew: 0,
+      criticalCount: 0,
+      activeAlerts: [] as string[],
+      activeNotifications: items.some((item) => !item.suggestedDeviceId || !item.suggestedSerial)
+        ? ['[THIẾU THÔNG TIN] Phiếu "TEST0004" chưa xác định được: Thiết bị, Số Serial.']
+        : [],
+      unrepliedNotifications: [] as string[],
+    }));
+
+    const initial = renderList();
+    await initial.loadData();
+
+    const populated = renderList();
+    await populated.updateRequestItemLocally(completedDevice);
+
+    const updated = renderList();
+
+    expect(updated.requests).toEqual([completedDevice]);
+    expect(updated.allRawRequests).toEqual([completedDevice]);
+    expect(updated.summary.activeNotifications).toEqual([]);
+    expect(mockService.getNotificationSummary).toHaveBeenLastCalledWith([completedDevice]);
+  });
 });

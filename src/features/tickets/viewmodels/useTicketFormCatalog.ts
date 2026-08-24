@@ -225,6 +225,11 @@ export const useTicketFormCatalog = ({
     }
   }, [activeProjectId, catalogAdapter, mode, supportDevices]);
 
+  React.useEffect(() => {
+    if (mode !== "create" || !activeProjectId || supportDevices.length > 0 || devices.length > 0) return;
+    void loadDeviceOptions("").catch(() => undefined);
+  }, [activeProjectId, devices.length, loadDeviceOptions, mode, supportDevices.length]);
+
   return {
     customers,
     projects,

@@ -181,6 +181,7 @@ describe("IntakeService", () => {
     });
 
     it("updates intake correctly", async () => {
+      const infoSpy = jest.spyOn(console, "info").mockImplementation(() => undefined);
       commandRepo.updateIntake.mockResolvedValue();
 
       await service.updateIntakeRequest(1, {
@@ -188,9 +189,16 @@ describe("IntakeService", () => {
         subject: "Sub",
         content: "Con",
         source: "Email",
-        senderName: "Name",
-        level: "Critical",
-        sourceReferenceUrl: "http://test.com",
+      senderName: "Name",
+      level: "Critical",
+      sourceReferenceUrl: "http://test.com",
+      suggestedCustomerId: "CUST1",
+      suggestedProjectId: "PRJ1",
+      suggestedDeviceId: "56",
+      suggestedSerial: "FOX2422PBJ8",
+      suggestedCustomerRawId: 12,
+      suggestedProjectRawId: 34,
+      suggestedSerialRawId: 56,
       });
 
       expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, expect.objectContaining({
@@ -200,8 +208,26 @@ describe("IntakeService", () => {
         SenderEmail: "",
         SenderPhone: "",
         Note: "",
+        SuggestedCustomerIdId: 12,
+        SuggestedProjectIdId: 34,
+        SuggestedDeviceIdId: 56,
+        SuggestedSerialId: 56,
         SourceReferenceUrl: { Url: "http://test.com", Description: "Reference URL" },
       }));
+      const logEntries = infoSpy.mock.calls.map(([message]) => JSON.parse(String(message)));
+      expect(logEntries).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          event: "TSS_INTAKE_SUPPLEMENT_SHAREPOINT_WRITE",
+          intakeId: 1,
+          sharePointId: 1,
+        }),
+        expect.objectContaining({
+          event: "TSS_INTAKE_SUPPLEMENT_PERSIST_SUCCEEDED",
+          intakeId: 1,
+          sharePointId: 1,
+        }),
+      ]));
+      infoSpy.mockRestore();
     });
   });
 });

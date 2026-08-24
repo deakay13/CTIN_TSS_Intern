@@ -132,7 +132,7 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
             className={cx(
               styles,
               "dropdownValue",
-              !selectedOption && !value && "dropdownPlaceholder",
+              (!selectedOption || !value || value === "All" || value === "all") && "dropdownPlaceholder",
             )}
           >
             {selectedOption?.label || (!value ? placeholder : value)}

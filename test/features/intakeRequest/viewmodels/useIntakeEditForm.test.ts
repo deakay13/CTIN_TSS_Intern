@@ -12,6 +12,8 @@ jest.mock("@features/supportCatalog/repositories/CatalogLookupRepository");
 describe("useIntakeEditForm", () => {
   const mockOnUpdate = jest.fn();
   const mockOnClose = jest.fn();
+  let getAssetOptions: jest.Mock;
+  let getProjectDeviceOptions: jest.Mock;
 
   const mockItem = {
     id: 1,
@@ -31,11 +33,40 @@ describe("useIntakeEditForm", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    getAssetOptions = jest.fn().mockResolvedValue([{ value: "ASSET1", label: "Asset 1" }]);
+    getProjectDeviceOptions = jest.fn().mockResolvedValue({ options: [] });
     (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
-      getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CUST1", label: "Customer 1", id: "CUST1" }]),
-      getProjectOptions: jest.fn().mockResolvedValue([{ value: "PROJ1", label: "Project 1", id: "PROJ1" }]),
-      getAssetOptions: jest.fn().mockResolvedValue([{ value: "ASSET1", label: "Asset 1" }]),
+      getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CUST1", label: "Customer 1", id: 12 }]),
+      getProjectOptions: jest.fn().mockResolvedValue([{ value: "PROJ1", label: "Project 1", id: 34 }]),
+      getAssetOptions,
+      getProjectDeviceOptions,
     }));
+  });
+
+  it("loads only the selected project's device options on demand", async () => {
+    getProjectDeviceOptions.mockResolvedValue({
+      options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],
+    });
+    const { getResult } = await renderHook(useIntakeEditForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onUpdate: mockOnUpdate,
+      item: mockItem as any,
+    });
+    await flushPromises();
+
+    await act(async () => {
+      getResult().setSelectedProjectKey("PROJ1");
+    });
+    await act(async () => {
+      await getResult().loadProjectDeviceOptions("FOX");
+    });
+
+    expect(getAssetOptions).not.toHaveBeenCalled();
+    expect(getProjectDeviceOptions).toHaveBeenCalledWith(34, "FOX", undefined);
+    expect(getResult().assetOptions).toEqual([
+      expect.objectContaining({ value: "56", serial: "FOX2422PBJ8" }),
+    ]);
   });
 
   it("should map item data correctly to state", async () => {
@@ -85,11 +116,26 @@ describe("useIntakeEditForm", () => {
   });
 
   it("should submit successfully and include deleted and new attachments", async () => {
+    const infoSpy = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    getProjectDeviceOptions.mockResolvedValue({
+      options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],
+    });
     const { getResult } = await renderHook(useIntakeEditForm, {
       isOpen: true,
       onClose: mockOnClose,
       onUpdate: mockOnUpdate,
       item: mockItem as any,
+    });
+    await flushPromises();
+    await act(async () => {
+      getResult().setSelectedProjectKey("PROJ1");
+    });
+    await act(async () => {
+      await getResult().loadProjectDeviceOptions("");
+    });
+    await act(async () => {
+      getResult().setSelectedDeviceKey("56");
+      getResult().setSerial("FOX2422PBJ8");
     });
 
     await act(async () => {
@@ -105,9 +151,25 @@ describe("useIntakeEditForm", () => {
       intakeId: 1,
       senderName: "Old Name",
       senderEmail: "old@example.com",
+      suggestedCustomerRawId: 12,
+      suggestedProjectRawId: 34,
+      suggestedSerialRawId: 56,
       deletedAttachmentNames: ["doc1.pdf"],
       attachments: [{ fileName: "new.png", fileUrl: "url" }],
     }));
     expect(mockOnClose).toHaveBeenCalled();
+    const logEntries = infoSpy.mock.calls.map(([message]) => JSON.parse(String(message)));
+    expect(logEntries).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event: "TSS_INTAKE_SUPPLEMENT_SUBMIT",
+        intakeId: 1,
+        serial: expect.objectContaining({ provided: true, isNumeric: false }),
+      }),
+      expect.objectContaining({
+        event: "TSS_INTAKE_SUPPLEMENT_SUBMIT_SUCCEEDED",
+        intakeId: 1,
+      }),
+    ]));
+    infoSpy.mockRestore();
   });
 });

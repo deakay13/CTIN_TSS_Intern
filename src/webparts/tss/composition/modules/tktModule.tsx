@@ -154,11 +154,30 @@ export const useTktPageModule = (
         const intake = await service.getIntakeForConversion(id);
         if (!intake) return undefined;
         const sharePointIntakeId = await commandRepo.ensureSharePointIntake(intake);
+        const initialValues = mapIntakeToTicketForm(intake);
+        console.info("[TKT_INTAKE_CREATE_MAPPING]", JSON.stringify({
+          event: "TKT_INTAKE_CREATE_MAPPING",
+          requestedIntakeId: id,
+          intakeId: intake.id,
+          sharePointIntakeId,
+          suggestedScope: {
+            customerId: intake.suggestedCustomerRawId,
+            projectId: intake.suggestedProjectRawId,
+            deviceId: intake.suggestedDeviceRawId,
+            serial: intake.suggestedSerial,
+          },
+          mappedTicketScope: {
+            customerId: initialValues.customerId,
+            projectId: initialValues.supportProjectId,
+            deviceId: initialValues.deviceId,
+            serial: initialValues.serial,
+          },
+        }));
         return {
           id: sharePointIntakeId,
           status: intake.status,
           confirmedTicketId: intake.confirmedTicketId,
-          initialValues: mapIntakeToTicketForm(intake),
+          initialValues,
         };
       },
       markConverted: (intakeId: number, ticketId: number) =>

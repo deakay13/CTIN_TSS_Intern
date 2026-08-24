@@ -73,6 +73,27 @@ export default class IntakeLogRepository extends ListRepository implements IInta
       return;
     }
 
+    const idempotencyKey = payload.idempotencyKey?.trim();
+    if (idempotencyKey) {
+      try {
+        const escapedKey = idempotencyKey.replace(/'/g, "''");
+        const existing = await this.getItems<{ Id?: number }>(ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, {
+          filter: `IdempotencyKey eq '${escapedKey}'`,
+          select: ["Id"],
+          top: 1,
+        });
+        if (existing.items?.length) {
+          console.info(JSON.stringify({
+            event: "TSS_NOTIFICATION_LOG_ALREADY_RECORDED",
+            idempotencyKey,
+          }));
+          return;
+        }
+      } catch (error) {
+        console.warn("[IntakeLogRepository] Không thể kiểm tra nhật ký trùng; tiếp tục ghi nhật ký mới.", error);
+      }
+    }
+
     try {
       const spPayload: Record<string, unknown> = {
         Status: payload.status,
@@ -82,7 +103,7 @@ export default class IntakeLogRepository extends ListRepository implements IInta
       if (payload.ticketId) spPayload.TicketIdId = payload.ticketId;
       if (payload.intakeId) spPayload.IntakeIdId = payload.intakeId;
       if (payload.sourceModule) spPayload.SourceModule = payload.sourceModule;
-      if (payload.idempotencyKey) spPayload.IdempotencyKey = payload.idempotencyKey;
+      if (idempotencyKey) spPayload.IdempotencyKey = idempotencyKey;
       if (payload.entityKey) spPayload.EntityKey = payload.entityKey;
       if (payload.ticketSLAId) spPayload.TicketSLAIdId = payload.ticketSLAId;
       if (payload.projectId) spPayload.ProjectIdId = payload.projectId;

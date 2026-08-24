@@ -14,6 +14,8 @@ import type { IFrmRuntime } from
 
 import { FrmIntakeEmailTemplateGateway } from
   "./FrmIntakeEmailTemplateGateway";
+import { SharePointIntakeEmailContactResolver } from
+  "./SharePointIntakeEmailContactResolver";
 
 const unavailableRetry = (): void => undefined;
 
@@ -50,7 +52,10 @@ export const createIntakeEmailReplyRuntime = (
   const logRepository = new IntakeLogRepository(context);
   const emailService = new PowerAutomateEmailService(context);
   const service = new IntakeEmailReplyService(
-    new FrmIntakeEmailTemplateGateway(frm.services.runtimeEmailService),
+    new FrmIntakeEmailTemplateGateway(
+      frm.services.runtimeEmailService,
+      new SharePointIntakeEmailContactResolver(context),
+    ),
     {
       send: (payload) => emailService.sendEmail({
         receiver: {

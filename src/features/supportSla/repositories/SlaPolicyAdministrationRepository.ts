@@ -31,6 +31,42 @@ interface ILookupValue {
 
 type ISlaDefinitionItem = Record<string, unknown>;
 
+const NAMED_HTML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: " ",
+  quot: '"',
+};
+
+const toPlainDescription = (value: unknown): string | undefined => {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+
+  const withoutMarkup = value
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(?:div|p|li|tr|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, "");
+  const decoded = withoutMarkup.replace(
+    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
+    (entity, code: string) => {
+      if (code.charAt(0) !== "#") return NAMED_HTML_ENTITIES[code.toLowerCase()] || entity;
+      const numeric = code.charAt(1).toLowerCase() === "x"
+        ? parseInt(code.slice(2), 16)
+        : parseInt(code.slice(1), 10);
+      return Number.isFinite(numeric) ? String.fromCharCode(numeric) : entity;
+    },
+  );
+
+  const normalized = decoded
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return normalized || undefined;
+};
+
 /**
  * Administration repository for the live TSS_SLADefinitions schema.
  *
@@ -304,7 +340,7 @@ export default class SlaPolicyAdministrationRepository
       // lookup display value are SlaCode, so a new SLA must not duplicate it
       // into Title.
       name: code,
-      description: this.optionalString(item.Description),
+      description: toPlainDescription(item.Description),
       severity,
       severityId,
       calendarType: calendarId ? "BusinessHours" : "AlwaysOn",
@@ -406,10 +442,6 @@ export default class SlaPolicyAdministrationRepository
 
   private escapeODataValue(value: string): string {
     return value.replace(/'/g, "''");
-  }
-
-  private optionalString(value: unknown): string | undefined {
-    return typeof value === "string" && value.trim() ? value.trim() : undefined;
   }
 
   private definitionSelect(includeEffectivePeriod: boolean): string[] {

@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ActionButton } from "@core/ui/buttons";
-import { InlineAlert } from "@core/ui/InlineAlert";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
 import styles from "../../styles/TicketForm.module.scss";
 
@@ -55,76 +54,183 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
 
   const recommendation = resolution.routingRecommendation;
   const suggested = recommendation?.suggestedTeam;
+  const isDefaultRule = suggested?.matchReasons?.some(
+    (r) => r.toLowerCase().includes("mặc định") || r.toLowerCase().includes("dự phòng"),
+  );
+  const isCriticalSla = resolution.slaName?.toUpperCase().includes("CRITICAL");
+
+  const cleanTargetText = (target?: string): string => {
+    if (!target) return "Chưa cấu hình";
+    return target.replace(/^Hạn\s+/i, "");
+  };
 
   return (
     <section className={styles.resolutionCard} aria-label="Thông tin dịch vụ và điều phối đề xuất">
+      {/* Header: Title + Service Status Badge */}
       <div className={styles.resolutionCardHeader}>
-        <Icon iconName="CheckList" className={styles.headerIcon} />
-        <h3>Kết quả hệ thống xác định và điều phối</h3>
+        <div className={styles.resolutionHeaderLeft}>
+          <Icon iconName="CheckList" className={styles.headerIcon} />
+          <h3>Kết quả hệ thống xác định và điều phối</h3>
+        </div>
+        <div
+          className={`${styles.serviceStatusPill} ${
+            resolution.isProjectActive !== false ? styles.serviceStatusActive : styles.serviceStatusInactive
+          }`}
+          data-testid="service-status-pill"
+        >
+          <span className={styles.statusDot} aria-hidden="true" />
+          <span>{resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}</span>
+        </div>
       </div>
-      <div className={styles.resolutionGrid}>
-        <ResolutionItem label="Khách hàng" value={resolution.customerName} />
-        <ResolutionItem label="Dự án" value={resolution.projectName} />
-        <ResolutionItem label="Thiết bị / SN" value={`${resolution.deviceName || "—"}${resolution.serialNumber ? ` (${resolution.serialNumber})` : ""}`} />
-        <ResolutionItem label="SLA áp dụng" value={resolution.slaName || "Chưa xác định"} highlight />
-        <ResolutionItem label="Phản hồi đầu tiên" value={resolution.firstResponseTarget || "Chưa cấu hình"} />
-        <ResolutionItem label="Hoàn tất xử lý" value={resolution.resolutionTarget || "Chưa cấu hình"} />
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Nhóm hỗ trợ đề xuất</span>
-          {resolution.isResolvingRouting ? (
-            <strong className={styles.itemValue}>Đang tính gợi ý ADM...</strong>
-          ) : (
-            <strong className={`${styles.itemValue} ${styles.teamValue}`}>
-              {resolution.recommendedTeam || "Chưa có gợi ý"}
-            </strong>
-          )}
-          {suggested && (
-            <div style={{ marginTop: 6, fontSize: 12, color: "#616161" }}>
-              Điểm {suggested.totalScore} · Ưu tiên {suggested.highestPriority}
-              {suggested.matchReasons.length > 0 && (
-                <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                  {suggested.matchReasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
-              )}
+
+      {/* 2-Panel Grid */}
+      <div className={styles.resolutionPanels}>
+        {/* Panel 1: Phạm vi Dịch vụ & Thiết bị */}
+        <div className={styles.resolutionSubPanel}>
+          <div className={styles.resolutionPanelTitle}>
+            <Icon iconName="Org" />
+            <span>Phạm vi & Thiết bị</span>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Khách hàng</span>
+            <strong className={styles.itemValue}>{resolution.customerName || "—"}</strong>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Dự án</span>
+            <strong className={styles.itemValue}>{resolution.projectName || "—"}</strong>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Thiết bị / Số Serial</span>
+            <div className={styles.itemValue}>
+              <span>{resolution.deviceName || "—"}</span>
+              {resolution.serialNumber ? (
+                <span className={styles.serialTag} title="Số Serial">{resolution.serialNumber}</span>
+              ) : null}
             </div>
+          </div>
+        </div>
+
+        {/* Panel 2: Cam kết SLA & Điều phối tự động */}
+        <div className={styles.resolutionSubPanel}>
+          <div className={styles.resolutionPanelTitle}>
+            <Icon iconName="Clock" />
+            <span>Cam kết SLA & Điều phối</span>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>SLA áp dụng</span>
+            <div
+              className={`${styles.slaBadge} ${
+                !resolution.slaName
+                  ? styles.slaBadgeDefault
+                  : isCriticalSla
+                  ? styles.slaBadgeCritical
+                  : styles.slaBadgeNormal
+              }`}
+            >
+              <Icon iconName="Shield" />
+              <span>{resolution.slaName || "Chưa xác định"}</span>
+            </div>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Thời hạn xử lý</span>
+            <div className={styles.timeTargetList}>
+              <div className={styles.timeTargetRow}>
+                <span className={styles.timeTargetLabel}>Phản hồi:</span>
+                <span className={styles.timeTargetValue}>{cleanTargetText(resolution.firstResponseTarget)}</span>
+              </div>
+              <div className={styles.timeTargetRow}>
+                <span className={styles.timeTargetLabel}>Hoàn tất:</span>
+                <span className={styles.timeTargetValue}>{cleanTargetText(resolution.resolutionTarget)}</span>
+              </div>
+            </div>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Nhóm hỗ trợ đề xuất (ADM)</span>
+            {resolution.isResolvingRouting ? (
+              <strong className={styles.itemValue}>Đang tính gợi ý ADM...</strong>
+            ) : (
+              <div className={styles.teamBadge}>
+                <Icon iconName="People" />
+                <span>{resolution.recommendedTeam || "Chưa có gợi ý"}</span>
+              </div>
+            )}
+            {suggested && (
+              <div className={styles.teamMeta}>
+                <div className={styles.teamScoreBadges}>
+                  <span className={styles.scoreMiniBadge}>
+                    Điểm: <strong>{suggested.totalScore}</strong>
+                  </span>
+                  <span className={styles.scoreMiniBadge}>
+                    Ưu tiên: <strong>{suggested.highestPriority}</strong>
+                  </span>
+                </div>
+                {suggested.matchReasons && suggested.matchReasons.length > 0 && (
+                  <div className={styles.matchReasonContainer}>
+                    {suggested.matchReasons.map((reason) => {
+                      const isDefault =
+                        reason.toLowerCase().includes("mặc định") ||
+                        reason.toLowerCase().includes("dự phòng");
+                      return (
+                        <div
+                          key={reason}
+                          className={isDefault ? styles.matchReasonDefaultTag : styles.matchReasonTag}
+                        >
+                          <Icon
+                            iconName={isDefault ? "Info" : "CheckMark"}
+                            className={isDefault ? styles.matchReasonDefaultIcon : styles.matchReasonIcon}
+                          />
+                          <span>{reason}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Unified Notice Bar */}
+      {resolution.routingError ? (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeError}`} role="alert">
+          <div className={styles.noticeContent}>
+            <Icon iconName="Warning" className={styles.noticeIcon} />
+            <span>Không thể lấy gợi ý ADM: {resolution.routingError}</span>
+          </div>
+          {onRetryRouting && (
+            <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={onRetryRouting} variant="ghost" />
           )}
         </div>
-        <div className={styles.resolutionItem}>
-          <span className={styles.itemLabel}>Trạng thái dịch vụ</span>
-          <strong className={resolution.isProjectActive !== false ? styles.statusActive : styles.statusInactive}>
-            {resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}
-          </strong>
+      ) : resolution.slaNotConfigured ? (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
+          <div className={styles.noticeContent}>
+            <Icon iconName="Warning" className={styles.noticeIcon} />
+            <span>Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Phiếu vẫn có thể được tạo và SLA sẽ được ghi nhận ở trạng thái Chưa cấu hình.</span>
+          </div>
         </div>
-      </div>
-
-      {resolution.slaNotConfigured && (
-        <div style={{ marginTop: 12 }}>
-          <InlineAlert
-            type="warning"
-            message="Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Phiếu vẫn có thể được tạo và SLA sẽ được ghi nhận ở trạng thái Chưa cấu hình."
-          />
+      ) : recommendation?.conflictReason ? (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
+          <div className={styles.noticeContent}>
+            <Icon iconName="Warning" className={styles.noticeIcon} />
+            <span>{recommendation.conflictReason}</span>
+          </div>
         </div>
-      )}
-
-      <div style={{ marginTop: 12 }}>
-        <InlineAlert type="info" message="Gợi ý sơ bộ — Phiếu chưa được phân công." />
-      </div>
-      {recommendation?.conflictReason && (
-        <div style={{ marginTop: 8 }}><InlineAlert type="warning" message={recommendation.conflictReason} /></div>
-      )}
-      {resolution.routingError && (
-        <div style={{ marginTop: 8 }}>
-          <InlineAlert type="warning" message={`Không thể lấy gợi ý ADM: ${resolution.routingError}`} />
-          {onRetryRouting && <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={onRetryRouting} variant="ghost" />}
+      ) : isDefaultRule ? (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeAmber}`}>
+          <div className={styles.noticeContent}>
+            <Icon iconName="InfoSolid" className={styles.noticeIcon} />
+            <span>Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.</span>
+          </div>
+        </div>
+      ) : (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
+          <div className={styles.noticeContent}>
+            <Icon iconName="Info" className={styles.noticeIcon} />
+            <span>Nhóm hỗ trợ trên là đề xuất tự động. Sau khi tạo phiếu, điều phối viên cần xác nhận nhóm và chọn người xử lý chính để hoàn tất phân công.</span>
+          </div>
         </div>
       )}
     </section>
   );
 };
-
-const ResolutionItem: React.FC<{ label: string; value?: string; highlight?: boolean }> = ({ label, value, highlight }) => (
-  <div className={styles.resolutionItem}>
-    <span className={styles.itemLabel}>{label}</span>
-    <strong className={`${styles.itemValue} ${highlight ? styles.highlightValue : ""}`}>{value || "—"}</strong>
-  </div>
-);

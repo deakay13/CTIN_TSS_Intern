@@ -268,7 +268,7 @@ export const TicketCreateRoutePage: React.FC<
                 if (response.ok) {
                   const blob = await response.blob();
                   const file = new File([blob], attachment.name, { type: blob.type });
-                  return { ...attachment, file, linkUrl: undefined, size: file.size };
+                  return { ...attachment, file, linkUrl: undefined, size: file.size, isExisting: true };
                 }
               } catch (error) {
                 ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_FETCH_FAILED]", { fileName: attachment.name, error });

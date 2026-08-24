@@ -279,4 +279,106 @@ describe("TicketForm", () => {
       slaKey: "SLA-01",
     });
   });
+
+  describe("TicketAttachmentField", () => {
+    it("renders full dropzone when no attachments exist", () => {
+      const { TicketAttachmentField } = require("@features/tickets/components/TicketForm/TicketAttachmentField");
+      const renderer = create(
+        React.createElement(TicketAttachmentField, {
+          attachments: [],
+          onChangeAttachments: jest.fn(),
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Kéo thả tệp vào đây hoặc");
+      expect(json).toContain("Chọn tệp từ máy tính");
+      expect(json).toContain("Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 25 MB)");
+      expect(json).not.toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
+    });
+
+    it("renders chips and compact dropzone when attachments exist", () => {
+      const { TicketAttachmentField } = require("@features/tickets/components/TicketForm/TicketAttachmentField");
+      const onChangeAttachments = jest.fn();
+      const renderer = create(
+        React.createElement(TicketAttachmentField, {
+          attachments: [
+            { id: "intake_att_1", name: "Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp", size: 45260, status: "ready", isExisting: true },
+            { id: "intake_att_2", name: "PDF 2.0 image with BPC.pdf", size: 9011, status: "ready", isExisting: true },
+          ],
+          onChangeAttachments,
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Tệp đính kèm hiện có (2):");
+      expect(json).toContain("Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp");
+      expect(json).toContain("PDF 2.0 image with BPC.pdf");
+      expect(json).toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
+      expect(json).toContain("(Tối đa 25 MB)");
+
+      // Test remove button
+      const removeButtons = renderer.root.findAllByProps({ "aria-label": "Xóa Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp" });
+      expect(removeButtons.length).toBeGreaterThan(0);
+      removeButtons[0].props.onClick({ stopPropagation: jest.fn() });
+      expect(onChangeAttachments).toHaveBeenCalledWith([
+        { id: "intake_att_2", name: "PDF 2.0 image with BPC.pdf", size: 9011, status: "ready", isExisting: true },
+      ]);
+    });
+  });
+
+  describe("TicketSystemResolutionCard", () => {
+    it("renders placeholder when data is not enough", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: { hasEnoughData: false },
+        }),
+      );
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Thông tin dịch vụ và điều phối đề xuất");
+      expect(json).toContain("Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn");
+    });
+
+    it("renders two-panel layout, elevated status pill, SLA badge, and monospace serial tag", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: true,
+            customerName: "Khách hàng kiểm thử CTIN",
+            projectName: "Dự án kiểm thử CTIN",
+            deviceName: "SFP GE module - ONS Family",
+            serialNumber: "AGM1903J0CX",
+            slaName: "VNPT-CRITICAL",
+            firstResponseTarget: "Hạn 17:29:03 23/8/2026",
+            resolutionTarget: "Hạn 18:00:00 7/10/2026",
+            recommendedTeam: "Đội hỗ trợ #7",
+            isProjectActive: true,
+            routingRecommendation: {
+              suggestedTeam: {
+                teamId: 7,
+                totalScore: 0,
+                highestPriority: 10,
+                matchReasons: ["Quy tắc điều hướng mặc định (dự phòng)"],
+              },
+            },
+          },
+        }),
+      );
+
+      const statusPill = renderer.root.findByProps({ "data-testid": "service-status-pill" });
+      expect(statusPill).toBeDefined();
+
+      const serialSpan = renderer.root.findByProps({ title: "Số Serial" });
+      expect(serialSpan.props.children).toBe("AGM1903J0CX");
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Phạm vi & Thiết bị");
+      expect(json).toContain("Cam kết SLA & Điều phối");
+      expect(json).toContain("VNPT-CRITICAL");
+      expect(json).toContain("Đang hoạt động");
+      expect(json).toContain("Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.");
+    });
+  });
 });

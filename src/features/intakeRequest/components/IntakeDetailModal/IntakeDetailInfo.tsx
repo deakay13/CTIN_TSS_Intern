@@ -87,13 +87,13 @@ export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => 
         {item.senderEmail && (
           <div className={styles.infoRow}>
             <Icon iconName="Mail" className={styles.icon} />
-            <a href={`mailto:${item.senderEmail}`}>{item.senderEmail}</a>
+            <span>{item.senderEmail}</span>
           </div>
         )}
         <div className={styles.infoRow}>
           <Icon iconName="Phone" className={styles.icon} />
           {item.senderPhone ? (
-            <a href={`tel:${item.senderPhone}`}>{item.senderPhone}</a>
+            <span>{item.senderPhone}</span>
           ) : (
             <em style={{ color: "#a19f9d" }}>Chưa có số điện thoại</em>
           )}

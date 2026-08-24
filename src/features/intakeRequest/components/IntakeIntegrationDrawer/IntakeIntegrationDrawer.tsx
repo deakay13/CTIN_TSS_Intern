@@ -108,6 +108,7 @@ export const IntakeIntegrationDrawer: React.FC<IIntakeIntegrationDrawerProps> = 
       title="Nhật Ký Tích Hợp & Kết Nối Kênh Viễn Thông"
       headerIcon="PlugConnected"
       width="wide"
+      allowFullscreen={true}
     >
       <div className={styles.drawerContainer}>
         {errorLogs.length > 0 && (

@@ -1,6 +1,10 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_SEVERITY_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_EMPLOYEES_LIST_TITLE,
+  ENV_TSS_SEVERITY_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import type { ITicketActor, ITicketQueryInput, ITicketQueryService, ITicketReadModel } from "@features/tickets/contracts/ITicketContracts";
 import type {
@@ -17,10 +21,13 @@ export default class SharePointFrmTicketSampleQueryAdapter implements ITicketSam
     context: WebPartContext,
   ) {
     this.severities = new ListRepository(context, ENV_TSS_TARGET_SITE_URL);
+    this.employees = new ListRepository(context, ENV_TSS_TARGET_SITE_URL);
   }
 
   private readonly severities: ListRepository;
+  private readonly employees: ListRepository;
   private severityCodesPromise: Promise<ReadonlyMap<number, string>> | undefined;
+  private employeePhonesPromise: Promise<ReadonlyMap<string, string>> | undefined;
 
   public async listSamples(
     input?: ITicketSampleQueryInput,
@@ -40,8 +47,15 @@ export default class SharePointFrmTicketSampleQueryAdapter implements ITicketSam
   }
 
   private async mapTicketSample(ticket: ITicketReadModel): Promise<IFrmTicketSample> {
-    const severityCodes = await this.getSeverityCodes();
-    return mapTicketSample(ticket, severityCodes.get(ticket.severityId || 0));
+    const [severityCodes, employeePhones] = await Promise.all([
+      this.getSeverityCodes(),
+      this.getEmployeePhones(),
+    ]);
+    return mapTicketSample(
+      ticket,
+      severityCodes.get(ticket.severityId || 0),
+      employeePhones.get(normalizeEmail(ticket.primaryAssigneeId)),
+    );
   }
 
   private getSeverityCodes(): Promise<ReadonlyMap<number, string>> {
@@ -66,9 +80,37 @@ export default class SharePointFrmTicketSampleQueryAdapter implements ITicketSam
         .filter((entry): entry is readonly [number, string] => Boolean(entry)),
     );
   }
+
+  private getEmployeePhones(): Promise<ReadonlyMap<string, string>> {
+    if (!this.employeePhonesPromise) {
+      this.employeePhonesPromise = this.loadEmployeePhones();
+    }
+    return this.employeePhonesPromise;
+  }
+
+  private async loadEmployeePhones(): Promise<ReadonlyMap<string, string>> {
+    const items = await this.employees.getAllItems<Record<string, unknown>>(
+      ENV_TSS_EMPLOYEES_LIST_TITLE,
+      { select: ["Email", "Phone"], top: 100 },
+    );
+    return new Map(items
+      .map((item) => {
+        const email = normalizeEmail(item.Email);
+        const phone = typeof item.Phone === "string" ? item.Phone.trim() : "";
+        return email && phone ? [email, phone] as const : undefined;
+      })
+      .filter((entry): entry is readonly [string, string] => Boolean(entry)));
+  }
 }
 
-const mapTicketSample = (ticket: ITicketReadModel, severityCode?: string): IFrmTicketSample => ({
+const normalizeEmail = (value: unknown): string =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+const mapTicketSample = (
+  ticket: ITicketReadModel,
+  severityCode?: string,
+  assigneePhone?: string,
+): IFrmTicketSample => ({
   id: ticket.id,
   ticketCode: ticket.ticketCode,
   subject: ticket.subject,
@@ -84,6 +126,7 @@ const mapTicketSample = (ticket: ITicketReadModel, severityCode?: string): IFrmT
   requesterEmail: ticket.requesterEmail,
   assigneeName: ticket.primaryAssigneeName,
   assigneeEmail: ticket.primaryAssigneeId,
+  assigneePhone,
   rootCause: ticket.rootCause,
   workaround: ticket.workaround,
   resolution: ticket.resolution,

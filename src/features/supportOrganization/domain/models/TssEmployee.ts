@@ -6,6 +6,7 @@ export interface ITssEmployee {
   upn: string;
   displayName: string;
   email: string;
+  phone?: string;
   jobTitle: string;
   departmentId: string;
   departmentName: string;

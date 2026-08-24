@@ -115,7 +115,20 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
     try {
       await this.repo.updateItem(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, id, payload);
     } catch (err) {
-      console.error(`[IntakeCommand] Exception updating intake ${id} on SharePoint:`, err);
+      console.error(JSON.stringify({
+        event: "TSS_INTAKE_SHAREPOINT_UPDATE_FAILED",
+        intakeId: id,
+        listTitle: ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+        payloadFieldNames: Object.keys(payload).sort(),
+        lookupIds: {
+          customerId: payload.SuggestedCustomerIdId || null,
+          projectId: payload.SuggestedProjectIdId || null,
+          deviceId: payload.SuggestedDeviceIdId || null,
+          serialId: payload.SuggestedSerialId || null,
+        },
+        errorName: err instanceof Error ? err.name : "UnknownError",
+        errorMessage: err instanceof Error ? err.message : String(err),
+      }));
       throw new Error(`Lỗi cập nhật SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
   }

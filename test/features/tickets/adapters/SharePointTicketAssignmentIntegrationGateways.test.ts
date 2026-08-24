@@ -75,6 +75,7 @@ describe("SharePointTicketNotificationGateway", () => {
     const gateway = new SharePointTicketNotificationGateway(context, renderer as any, sender as any) as any;
     jest.spyOn(gateway.tickets, "getById").mockResolvedValue(ticket);
     jest.spyOn(gateway, "resolveAssignmentRecipients").mockResolvedValue(recipients);
+    jest.spyOn(gateway, "getItems").mockResolvedValue({ items: [] });
     jest.spyOn(gateway, "getAllItems").mockResolvedValue([]);
     jest.spyOn(gateway, "addItem")
       .mockResolvedValueOnce({ Id: 901 })
@@ -132,6 +133,21 @@ describe("SharePointTicketNotificationGateway", () => {
     expect(sender.sendEmail).toHaveBeenCalledTimes(2);
     expect(gateway.updateItem).toHaveBeenCalledWith("TSS_NotificationLogs", 901, expect.objectContaining({ Status: "Sent" }));
     expect(gateway.updateItem).toHaveBeenCalledWith("TSS_NotificationLogs", 902, expect.objectContaining({ Status: "Failed", RetryCount: 1 }));
+  });
+
+  it("supplies the cached TSS assignee phone to the Progress template", async () => {
+    const renderer = { render: jest.fn().mockResolvedValue({ subject: "Assigned", body: "Body" }) };
+    const sender = { sendEmail: jest.fn().mockResolvedValue(true) };
+    const gateway = arrange(renderer, sender);
+    gateway.getItems.mockResolvedValue({
+      items: [{ Email: "tester02@ctin.vn", Phone: "0901000000" }],
+    });
+
+    await gateway.notify({ ticketId: 3007, type: "Assigned", actorId: "lead@ctin.vn" });
+
+    expect(renderer.render).toHaveBeenCalledWith(expect.objectContaining({
+      variables: expect.objectContaining({ AssigneePhone: "0901000000" }),
+    }));
   });
 
   it("does not render or resend an idempotency key already marked Sent", async () => {

@@ -109,22 +109,33 @@ $primary-color: #006aad;
   max-height: 200px;
   overflow-y: auto;
   background: rgba(248, 250, 252, 0.5);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 
   &::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
   }
 
   &::-webkit-scrollbar-track {
     background: transparent;
+    border-radius: 4px;
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(176, 190, 197, 0.5);
-    border-radius: 3px;
-  }
+    background: #cbd5e1;
+    border-radius: 4px;
+    transition: background 150ms ease;
 
-  &::-webkit-scrollbar-thumb:hover {
-    background: rgba(176, 190, 197, 0.7);
+    &:hover {
+      background: $primary-color;
+    }
   }
 }
 

@@ -124,6 +124,7 @@ describe('SupportOrganizationService', () => {
           upn: 'user.test@ctin.vn',
           displayName: 'Chuyên viên Kiểm thử',
           email: 'user.test@ctin.vn',
+          phone: '0901000000',
           jobTitle: 'Software Tester',
           departmentId: 'TK',
           departmentName: 'Trung tâm TK',
@@ -139,8 +140,49 @@ describe('SupportOrganizationService', () => {
       expect(employees).toEqual(expect.arrayContaining([
         expect.objectContaining({
           employeeId: 'NV004',
+          phone: '0901000000',
           tssRole: TSS_ROLES.EMPLOYEE,
           status: 'Active',
+        }),
+      ]));
+    });
+
+    it('preserves a TSS phone when the HRM phone is blank', async () => {
+      const existing = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+      await tssEmpRepo.update(existing.id, { phone: '0901999999' });
+      const source = await hrmRepo.getAllTssScopeEmployees();
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        { ...source[0], phone: '' },
+      ]);
+
+      await service.synchronizeTssEmployees();
+
+      const synchronized = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+      expect(synchronized.phone).toBe('0901999999');
+    });
+
+    it('logs when both HRM and TSS have no phone for an employee', async () => {
+      const source = await hrmRepo.getAllTssScopeEmployees();
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([
+        { ...source[0], phone: '' },
+      ]);
+      const log = jest.spyOn(console, 'info').mockImplementation();
+
+      await service.synchronizeTssEmployees();
+
+      const payload = JSON.parse(
+        log.mock.calls.find(([event]) => event === '[TSS_EMPLOYEE_PHONE_SYNC]')![1] as string,
+      );
+      expect(payload.phoneDiagnostics).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'update',
+          employeeId: 'NV001',
+          displayName: 'Admin CTIN',
+          sourcePhonePresent: false,
+          tssPhonePresent: false,
+          phoneDecision: 'SOURCE_AND_TSS_PHONE_EMPTY',
         }),
       ]));
     });

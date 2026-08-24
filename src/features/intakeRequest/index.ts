@@ -21,6 +21,7 @@ export * from "./components/IntakeStats/IntakeStats";
 export * from "./components/IntakeFilter/IntakeFilter";
 export * from "./components/IntakeList/IntakeList";
 export * from "./components/IntakeSidebar/IntakeSidebar";
+export * from "./components/IntakeTaskCard/IntakeTaskCard";
 export * from "./components/IntakeNotificationsModal/IntakeNotificationsModal";
 export * from "./components/IntakeDetailModal/IntakeDetailModal";
 export * from "./components/IntakeSubmissionModal/IntakeSubmissionModal";

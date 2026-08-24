@@ -9,6 +9,29 @@ export type IntakeRequestStatus =
   | "Completed"
   | "Archived";
 
+export type IntakeNotificationType = "urgent" | "incomplete" | "unreplied";
+
+export interface IIntakeNotificationItem {
+  id: string;
+  intakeId: number;
+  intakeCode: string;
+  source: TicketSource;
+  subject: string;
+  receivedAt?: string;
+  type: IntakeNotificationType;
+  description: string;
+  missingFields?: readonly string[];
+  rawItem: IIntakeRequest;
+}
+
+export interface IIntakeNotificationSummary {
+  totalNew: number;
+  criticalCount: number;
+  activeAlerts: readonly IIntakeNotificationItem[];
+  activeNotifications: readonly IIntakeNotificationItem[];
+  unrepliedNotifications: readonly IIntakeNotificationItem[];
+}
+
 export interface IIntakeAttachment {
   id: number;
   intakeId?: number; // IntakeId (Lookup, Required, Indexed -> TSS_IntakeRequests)
@@ -99,10 +122,13 @@ export interface IIntakeUpdatePayload {
   suggestedCustomerId?: number | string;
   suggestedProjectId?: number | string;
   suggestedDeviceId?: number | string;
+  suggestedCustomerRawId?: number;
+  suggestedProjectRawId?: number;
   subject: string;
   content: string;
   level?: string;
   suggestedSerial?: string;
+  suggestedSerialRawId?: number;
   sourceReferenceUrl?: string;
   note?: string;
   confirmedTicketId?: number;

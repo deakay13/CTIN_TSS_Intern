@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 
+import { formatTicketTypeDisplay } from "@features/supportCore";
+import { getTicketStatusPresentation } from "../ticketStatusPresentation";
 import type { ITicket } from "../../models/ITicket";
 import styles from "../../styles/TicketDetailSummary.module.scss";
 
@@ -78,14 +80,14 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
           <h2>{ticket.ticketNumber}</h2>
           {summaryText && <p className={styles.subject}>{summaryText}</p>}
         </div>
-        <span className={styles.status}><Icon aria-hidden="true" iconName="CircleFill" />{ticket.status}</span>
+        <span className={styles.status}><Icon aria-hidden="true" iconName="CircleFill" />{getTicketStatusPresentation(ticket.status).label}</span>
       </header>
       <dl>
         <SummaryItem icon="Contact" label="Người yêu cầu" value={getRequesterDisplay(ticket)} />
         <SummaryItem icon="Building" label="Khách hàng" value={getCustomerDisplay(ticket)} />
         <SummaryItem icon="ProjectDocument" label="Dự án HTKT" value={getProjectDisplay(ticket)} />
         <SummaryItem icon="DeviceRun" label="Thiết bị / Seri" value={getDeviceDisplay(ticket)} />
-        <SummaryItem icon="Tag" label="Loại yêu cầu" value={ticket.ticketType || "Chưa phân loại"} />
+        <SummaryItem icon="Tag" label="Loại yêu cầu" value={formatTicketTypeDisplay(ticket.ticketType) || "Chưa phân loại"} />
         <SummaryItem icon="RampUp" label="Độ ưu tiên" value={ticket.priority || "Chưa thiết lập"} />
         <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />

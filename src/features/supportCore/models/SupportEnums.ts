@@ -132,6 +132,44 @@ export const TICKET_SEVERITIES = [
 ] as const;
 export type TicketSeverity = (typeof TICKET_SEVERITIES)[number];
 
+export const TICKET_SEVERITY_DISPLAY_NAMES: Record<string, string> = {
+  Low: "Thấp",
+  Medium: "Trung bình",
+  High: "Cao",
+  Major: "Cao",
+  Critical: "Nghiêm trọng",
+  Normal: "Trung bình",
+  "ASK A QUESTION": "Đặt câu hỏi",
+  "Warranty-Critical-A": "Bảo hành - Nghiêm trọng A",
+  "Warranty-Critical-B-6h": "Bảo hành - Nghiêm trọng B (6h)",
+  "Warranty-Critical-C-24h": "Bảo hành - Nghiêm trọng C (24h)",
+  "Warranty-Critical-D-48h": "Bảo hành - Nghiêm trọng D (48h)",
+  "Warranty-High- A- 4h": "Bảo hành - Cao A (4h)",
+  "Warranty-High-B-24h": "Bảo hành - Cao B (24h)",
+  "Warranty-High-C,D": "Bảo hành - Cao C, D",
+  "Warranty-Low-A, B": "Bảo hành - Thấp A, B",
+  "Warranty-Low-C,D": "Bảo hành - Thấp C, D",
+  Warranty: "Bảo hành",
+};
+
+export function formatTicketSeverityDisplay(severity?: string | null): string {
+  if (!severity) return "";
+  const trimmed = String(severity).trim();
+  return TICKET_SEVERITY_DISPLAY_NAMES[trimmed] || trimmed;
+}
+
+export const TICKET_TYPE_DISPLAY_NAMES: Record<string, string> = {
+  Incident: "Sự cố",
+  "Service Request": "Yêu cầu dịch vụ",
+  ServiceRequest: "Yêu cầu dịch vụ",
+};
+
+export function formatTicketTypeDisplay(ticketType?: string | null): string {
+  if (!ticketType) return "";
+  const trimmed = String(ticketType).trim();
+  return TICKET_TYPE_DISPLAY_NAMES[trimmed] || trimmed;
+}
+
 export const TICKET_STATUSES = [
   "New",
   "Triaged",

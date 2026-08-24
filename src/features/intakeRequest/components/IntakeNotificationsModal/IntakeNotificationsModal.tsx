@@ -1,8 +1,9 @@
 import * as React from "react";
-import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
 import Modal from "@core/ui/Modal/Modal";
 import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
+import type { IIntakeNotificationItem, IIntakeRequest } from "../../models/IIntakeRequest";
+import { IntakeTaskCard } from "../IntakeTaskCard/IntakeTaskCard";
 import styles from "./IntakeNotificationsModal.module.scss";
 
 export interface IIntakeNotificationsModalProps {
@@ -10,8 +11,11 @@ export interface IIntakeNotificationsModalProps {
   onClose(): void;
   title: string;
   headerIcon?: string;
-  items: readonly string[];
+  items: readonly IIntakeNotificationItem[];
   kind?: "alert" | "notification";
+  onOpenDetail?: (item: IIntakeRequest) => void;
+  onOpenEdit?: (item: IIntakeRequest) => void;
+  onOpenReply?: (item: IIntakeRequest) => void;
 }
 
 export const IntakeNotificationsModal: React.FC<IIntakeNotificationsModalProps> = ({
@@ -20,17 +24,25 @@ export const IntakeNotificationsModal: React.FC<IIntakeNotificationsModalProps> 
   title,
   headerIcon = "Info",
   items = [],
-  kind = "notification",
+  onOpenDetail,
+  onOpenEdit,
+  onOpenReply,
 }) => {
   const [keyword, setKeyword] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
   const pageSize = 5;
 
-  // Filter items by keyword
+  // Filter items by keyword (code, subject, source, description)
   const filteredItems = React.useMemo(() => {
     if (!keyword.trim()) return items;
     const kw = keyword.trim().toLowerCase();
-    return items.filter((item) => item.toLowerCase().includes(kw));
+    return items.filter(
+      (item) =>
+        item.intakeCode.toLowerCase().includes(kw) ||
+        item.subject.toLowerCase().includes(kw) ||
+        item.source.toLowerCase().includes(kw) ||
+        item.description.toLowerCase().includes(kw)
+    );
   }, [items, keyword]);
 
   const totalPages = React.useMemo(() => {
@@ -75,7 +87,7 @@ export const IntakeNotificationsModal: React.FC<IIntakeNotificationsModalProps> 
             <SearchBox
               value={keyword}
               onChange={setKeyword}
-              placeholder="Tìm kiếm nội dung thông báo..."
+              placeholder="Tìm kiếm mã phiếu, tiêu đề, kênh..."
             />
           </div>
           <span className={styles.itemsCount}>
@@ -85,22 +97,24 @@ export const IntakeNotificationsModal: React.FC<IIntakeNotificationsModalProps> 
 
         <div className={styles.notificationsList}>
           {paginatedItems.length > 0 ? (
-            paginatedItems.map((itemText, idx) => {
-              let alertType: "error" | "warning" | "info" = "info";
-              if (kind === "alert") {
-                const isCritical =
-                  itemText.toLowerCase().includes("khẩn cấp") ||
-                  itemText.toLowerCase().includes("sự cố");
-                alertType = isCritical ? "error" : "warning";
-              }
-              return (
-                <InlineAlert
-                  key={idx}
-                  type={alertType}
-                  message={itemText}
-                />
-              );
-            })
+            paginatedItems.map((item, idx) => (
+              <IntakeTaskCard
+                key={item.id || idx}
+                item={item}
+                onOpenDetail={(raw) => {
+                  onClose();
+                  onOpenDetail?.(raw);
+                }}
+                onOpenEdit={(raw) => {
+                  onClose();
+                  onOpenEdit?.(raw);
+                }}
+                onOpenReply={(raw) => {
+                  onClose();
+                  onOpenReply?.(raw);
+                }}
+              />
+            ))
           ) : (
             <div className={styles.emptyState}>
               Không tìm thấy thông báo nào phù hợp với từ khóa.
@@ -111,3 +125,5 @@ export const IntakeNotificationsModal: React.FC<IIntakeNotificationsModalProps> 
     </Modal>
   );
 };
+
+export default IntakeNotificationsModal;

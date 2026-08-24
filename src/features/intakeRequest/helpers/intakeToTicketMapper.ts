@@ -49,6 +49,7 @@ export function mapIntakeToTicketForm(intake: IIntakeRequest): Partial<ITicketFo
         size: att.fileSize || 0,
         linkUrl: url,
         status: "ready",
+        isExisting: true,
       });
     });
   }

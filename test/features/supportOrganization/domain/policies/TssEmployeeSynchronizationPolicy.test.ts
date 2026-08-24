@@ -90,15 +90,57 @@ describe('TssEmployeeSynchronizationPolicy', () => {
 
   it('does not schedule absent-source deactivations when source identity errors make the snapshot unreliable', () => {
     const plan = TssEmployeeSynchronizationPolicy.buildPlan(
-      [source({ employeeId: '', email: '' })],
-      [target({ employeeId: 'NV999' })],
+      [source({ employeeId: '', email: '', upn: '', displayName: 'Tester 02' })],
+      [target({ employeeId: 'C10802', displayName: 'Nguyễn Bá Đức' })],
     );
 
     expect(plan.operations).toEqual([]);
     expect(plan.issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'invalid-source' }),
-      expect.objectContaining({ kind: 'source-snapshot-unreliable' }),
+      expect.objectContaining({
+        kind: 'invalid-source',
+        message: 'Không thể đối soát Tester 02: thiếu mã nhân viên và email trong dữ liệu HRM.',
+      }),
+      expect.objectContaining({
+        kind: 'source-snapshot-unreliable',
+        employeeId: 'C10802',
+        message: 'Giữ nguyên Nguyễn Bá Đức: không có trong danh sách HRM hợp lệ vì dữ liệu nguồn chưa đầy đủ hoặc bị trùng mã nhân viên.',
+      }),
     ]));
+  });
+
+  it('matches an existing TSS employee by email when HRM reports a changed employee code', () => {
+    const plan = TssEmployeeSynchronizationPolicy.buildPlan(
+      [source({ employeeId: 'C09090' })],
+      [target({ employeeId: 'NV005' })],
+    );
+
+    expect(plan.operations).toEqual([
+      expect.objectContaining({
+        kind: 'update',
+        deactivate: false,
+        source: expect.objectContaining({ employeeId: 'C09090' }),
+        target: expect.objectContaining({ id: '100', employeeId: 'NV005' }),
+      }),
+    ]);
+  });
+
+  it('does not fall back to email when it matches more than one TSS employee', () => {
+    const plan = TssEmployeeSynchronizationPolicy.buildPlan(
+      [source({ employeeId: 'C09090' })],
+      [
+        target({ employeeId: 'NV005' }),
+        target({ id: '101', employeeId: 'NV006' }),
+      ],
+    );
+
+    // Email trùng trên 2 bản ghi TSS -> không đủ tin cậy để suy luận là cùng một người,
+    // nên tạo mới theo mã HRM và để 2 bản ghi cũ đi theo nhánh xử lý "vắng mặt trong HRM" như bình thường.
+    expect(plan.operations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'create', source: expect.objectContaining({ employeeId: 'C09090' }) }),
+      expect.objectContaining({ kind: 'deactivate', target: expect.objectContaining({ employeeId: 'NV005' }) }),
+      expect.objectContaining({ kind: 'deactivate', target: expect.objectContaining({ employeeId: 'NV006' }) }),
+    ]));
+    expect(plan.operations).toHaveLength(3);
   });
 
   it('skips a source record with a duplicate source or duplicate TSS employee key', () => {

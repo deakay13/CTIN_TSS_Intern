@@ -40,7 +40,8 @@ export const SlaMappingFlow: React.FC<{
     policy.status === "Published" &&
     policy.effectiveFrom.slice(0, 10) <= TODAY() &&
     (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
-  const eligiblePolicies = published;
+  const eligiblePolicies = published.filter((policy) =>
+    !mapping.severity || policy.severity === mapping.severity);
 
   React.useEffect(() => {
     if (!open) return;

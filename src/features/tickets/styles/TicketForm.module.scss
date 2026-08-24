@@ -149,7 +149,8 @@
 }
 
 .attachmentContainer {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding-bottom: 24px;
   border-bottom: 1px solid #e1dfdd;
@@ -160,6 +161,192 @@
   color: #242424;
   font-size: 14px;
   font-weight: 600;
+}
+
+.attachmentGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.attachmentGroupTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #605e5c;
+}
+
+.attachmentGroupTitleNew {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0078d4;
+}
+
+.attachmentChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attachmentChipExisting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #323130;
+  max-width: 100%;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+  }
+}
+
+.attachmentChipNew {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eff6fc;
+  border: 1px solid #0078d4;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #0078d4;
+  max-width: 100%;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: #deecf9;
+  }
+}
+
+.attachmentChipIconExisting {
+  font-size: 14px;
+  color: #605e5c;
+  flex-shrink: 0;
+}
+
+.attachmentChipIconNew {
+  font-size: 14px;
+  color: #0078d4;
+  flex-shrink: 0;
+}
+
+.attachmentChipName {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #323130;
+  font-weight: 500;
+}
+
+.attachmentChipLink {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #323130;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    color: #0078d4;
+  }
+}
+
+.attachmentChipNameNew {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #0078d4;
+  font-weight: 500;
+}
+
+.attachmentChipRemove {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-left: 4px;
+  font-size: 12px;
+  color: #8a8886;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+
+  &:hover {
+    color: #a4262c;
+  }
+}
+
+.attachmentChipRemoveNew {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-left: 4px;
+  font-size: 12px;
+  color: #0078d4;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+
+  &:hover {
+    color: #a4262c;
+  }
+}
+
+.dropZoneCompact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border: 1px dashed #0078d4;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+
+  &:hover {
+    background: #eff6ff;
+  }
+}
+
+.dropZoneCompactActive {
+  background: #deecf9;
+  border: 2px dashed #0078d4;
+}
+
+.dropZoneCompactIcon {
+  font-size: 16px;
+  color: #0078d4;
+  flex-shrink: 0;
+}
+
+.dropZoneCompactText {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0078d4;
+}
+
+.dropZoneCompactSubtext {
+  font-size: 11px;
+  color: #605e5c;
 }
 
 .dropZone {
@@ -276,7 +463,7 @@
   padding: 16px 20px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .placeholderIcon { font-size: 20px; color: #0078d4; margin-top: 2px; }
@@ -284,35 +471,300 @@
 .resolutionCardPlaceholder p { margin: 0; font-size: 13px; color: #64748b; }
 
 .resolutionCard {
-  padding: 20px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 14px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #006aad;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .resolutionCardHeader {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
 }
 
-.headerIcon { font-size: 20px; color: #1d4ed8; }
-.resolutionCardHeader h3 { margin: 0; font-size: 16px; font-weight: 700; color: #1e3a8a; }
+.resolutionHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-.resolutionGrid {
+.headerIcon { font-size: 18px; color: #006aad; }
+.resolutionCardHeader h3 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
+
+.serviceStatusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.serviceStatusActive {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #059669;
+}
+
+.serviceStatusInactive {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.resolutionPanels {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.resolutionItem { display: grid; gap: 4px; }
-.itemLabel { font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.03em; }
-.itemValue { font-size: 14px; color: #0f172a; font-weight: 600; }
-.highlightValue { color: #1d4ed8; }
-.teamValue { color: #047857; }
-.statusActive { color: #15803d; }
-.statusInactive { color: #b91c1c; }
+.resolutionSubPanel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resolutionPanelTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.resolutionItem { display: grid; gap: 3px; }
+.itemLabel { font-size: 11.5px; font-weight: 600; color: #64748b; }
+.itemValue { font-size: 13.5px; color: #1e293b; font-weight: 600; line-height: 1.4; }
+
+.serialTag {
+  display: inline-block;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  background: #e2e8f0;
+  color: #334155;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+
+.slaBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.slaBadgeCritical {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.slaBadgeNormal {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.slaBadgeDefault {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+}
+
+.timeTargetList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeTargetRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.timeTargetLabel {
+  color: #64748b;
+  font-weight: 500;
+  font-size: 12px;
+  min-width: 58px;
+}
+
+.timeTargetValue {
+  color: #1e293b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 6px;
+  color: #065f46;
+  font-size: 13px;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.teamMeta {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.teamScoreBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scoreMiniBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 1px 6px;
+
+  strong {
+    color: #1e293b;
+    font-weight: 700;
+  }
+}
+
+.matchReasonContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.matchReasonTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #0369a1;
+  background: #f0f9ff;
+  border: 1px solid #e0f2fe;
+  border-radius: 4px;
+  padding: 2px 8px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.matchReasonDefaultTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 2px 8px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.matchReasonIcon {
+  font-size: 11px;
+  color: #0284c7;
+  flex-shrink: 0;
+}
+
+.matchReasonDefaultIcon {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.unifiedNoticeBar {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.noticeAmber {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.noticeInfo {
+  background: #f0f9ff;
+  border: 1px solid #e0f2fe;
+  color: #0369a1;
+}
+
+.noticeWarning {
+  background: #fefce8;
+  border: 1px solid #fef08a;
+  color: #854d0e;
+}
+
+.noticeError {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.noticeContent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.noticeIcon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
 
 .dialogOverlay {
   position: fixed;
@@ -375,7 +827,8 @@
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {
-  .resolutionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resolutionPanels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .resolutionSubPanel { padding: 12px; }
 }
 
 @media (min-width: 1025px) {
@@ -388,7 +841,10 @@
   .section legend { margin-bottom: 16px; font-size: 18px; }
   .grid { grid-template-columns: 1fr; gap: 18px; }
   .fullWidth { grid-column: auto; }
-  .resolutionGrid { grid-template-columns: 1fr; }
+  .resolutionCardHeader { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .resolutionPanels { grid-template-columns: 1fr; gap: 12px; }
+  .resolutionSubPanel { padding: 12px; }
+  .unifiedNoticeBar { flex-direction: column; align-items: flex-start; }
   .actions { flex-direction: column; }
   .actions :global(button), .dialogActions :global(button) { width: 100%; }
   .dialogActions { flex-direction: column; }

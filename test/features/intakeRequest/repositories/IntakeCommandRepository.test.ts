@@ -93,9 +93,17 @@ describe("IntakeCommandRepository", () => {
   });
 
   it("throws descriptive error when updateItem fails", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
     (repo as any).repo = mockListRepo;
     mockListRepo.updateItem.mockRejectedValueOnce(new Error("SharePoint 400 Bad Request"));
 
     await expect(repo.updateIntake(10, { Status: "InReview" })).rejects.toThrow("SharePoint 400 Bad Request");
+    const [message] = errorSpy.mock.calls[0];
+    expect(JSON.parse(String(message))).toEqual(expect.objectContaining({
+      event: "TSS_INTAKE_SHAREPOINT_UPDATE_FAILED",
+      intakeId: 10,
+      errorMessage: "SharePoint 400 Bad Request",
+    }));
+    errorSpy.mockRestore();
   });
 });

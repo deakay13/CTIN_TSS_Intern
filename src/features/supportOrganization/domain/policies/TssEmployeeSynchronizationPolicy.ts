@@ -18,6 +18,8 @@ export class TssEmployeeSynchronizationPolicy {
     const validSourceByKey = new Map<string, IHrmEmployeeSnapshot>();
     const seenSourceKeys = new Set<string>();
     const duplicateSourceKeys = new Set<string>();
+    const invalidSourceKeys = new Set<string>();
+    const invalidSourceEmails = new Set<string>();
     let sourceSnapshotHasIdentityError = false;
 
     sourceEmployees.forEach((source) => {
@@ -26,6 +28,17 @@ export class TssEmployeeSynchronizationPolicy {
 
       if (!key || !email) {
         sourceSnapshotHasIdentityError = true;
+        if (key) invalidSourceKeys.add(key);
+        if (email) invalidSourceEmails.add(email);
+        const missingFields = [
+          !key ? 'mã nhân viên' : '',
+          !email ? 'email' : '',
+        ].filter(Boolean).join(' và ');
+        issues.push({
+          kind: 'invalid-source',
+          employeeId: source.employeeId || undefined,
+          message: `Không thể đối soát ${source.displayName || 'nhân sự'}: thiếu ${missingFields} trong dữ liệu HRM.`,
+        });
         return;
       }
 
@@ -77,11 +90,34 @@ export class TssEmployeeSynchronizationPolicy {
       targetByKey.set(key, targets[0]);
     });
 
+    // Fallback index: nếu HRM đổi mã nhân viên, thử đối soát theo email trước khi coi là người mới.
+    const targetsByEmail = new Map<string, ITssEmployee[]>();
+    targetByKey.forEach((target) => {
+      const emailKey = normalizeEmployeeIdentity(target.email);
+      if (!emailKey) return;
+      const targets = targetsByEmail.get(emailKey) || [];
+      targets.push(target);
+      targetsByEmail.set(emailKey, targets);
+    });
+
+    const matchedTargetKeys = new Set<string>();
     const operations: TssEmployeeSyncOperation[] = [];
     validSourceByKey.forEach((source, key) => {
       if (ambiguousTargetKeys.has(key) || duplicateSourceKeys.has(key)) return;
 
-      const target = targetByKey.get(key);
+      let target = targetByKey.get(key);
+
+      if (!target) {
+        const emailKey = normalizeEmployeeIdentity(source.email || source.upn);
+        const emailCandidates = (targetsByEmail.get(emailKey) || []).filter(
+          (candidate) => !matchedTargetKeys.has(normalizeEmployeeIdentity(candidate.employeeId)),
+        );
+        // Chỉ nhận fallback khi email chỉ khớp đúng một bản ghi TSS còn trống, tránh gán nhầm.
+        if (emailCandidates.length === 1) {
+          target = emailCandidates[0];
+        }
+      }
+
       if (!target) {
         if (isEligibleForCreation(source.employmentStatus)) {
           operations.push({ kind: 'create', source });
@@ -89,6 +125,7 @@ export class TssEmployeeSynchronizationPolicy {
         return;
       }
 
+      matchedTargetKeys.add(normalizeEmployeeIdentity(target.employeeId));
       operations.push({
         kind: 'update',
         source,
@@ -97,8 +134,28 @@ export class TssEmployeeSynchronizationPolicy {
       });
     });
 
-    if (!sourceSnapshotHasIdentityError) {
+    if (sourceSnapshotHasIdentityError) {
+      issues.push({
+        kind: 'source-snapshot-unreliable',
+        message: 'Dữ liệu nguồn HRM chưa đầy đủ hoặc bị trùng mã nhân viên. Hệ thống không tự động ngừng hoạt động nhân sự không đối soát được.',
+      });
       targetByKey.forEach((target, key) => {
+        if (matchedTargetKeys.has(key)) return;
+        const targetEmail = normalizeEmployeeIdentity(target.email || target.upn);
+        if (validSourceByKey.has(key)
+          || invalidSourceKeys.has(key)
+          || invalidSourceEmails.has(targetEmail)) {
+          return;
+        }
+        issues.push({
+          kind: 'source-snapshot-unreliable',
+          employeeId: target.employeeId,
+          message: `Giữ nguyên ${target.displayName}: không có trong danh sách HRM hợp lệ vì dữ liệu nguồn chưa đầy đủ hoặc bị trùng mã nhân viên.`,
+        });
+      });
+    } else {
+      targetByKey.forEach((target, key) => {
+        if (matchedTargetKeys.has(key)) return;
         if (!validSourceByKey.has(key)) {
           operations.push({ kind: 'deactivate', target });
         }

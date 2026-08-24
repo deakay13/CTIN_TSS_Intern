@@ -166,21 +166,32 @@ $border-color: rgba(148, 163, 184, 0.2);
   overscroll-behavior: contain; // Prevent scroll chaining to background on iOS
 
   // Custom scrollbar
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+
   &::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-button {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
   }
 
   &::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 3px;
+    background: transparent;
+    border-radius: 4px;
   }
 
   &::-webkit-scrollbar-thumb {
     background: #cbd5e1;
-    border-radius: 3px;
+    border-radius: 4px;
+    transition: background 150ms ease;
 
     &:hover {
-      background: #94a3b8;
+      background: #0078d4;
     }
   }
 }

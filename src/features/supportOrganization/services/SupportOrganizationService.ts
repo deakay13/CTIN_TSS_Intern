@@ -115,6 +115,7 @@ export class SupportOrganizationService {
       upn: hrmEmp.upn,
       displayName: hrmEmp.displayName,
       email: hrmEmp.email,
+      phone: hrmEmp.phone,
       jobTitle: hrmEmp.jobTitle,
       departmentId: hrmEmp.departmentId,
       departmentName: hrmEmp.departmentName,
@@ -133,6 +134,7 @@ export class SupportOrganizationService {
       this.tssEmpRepo.getAllForSynchronization(),
     ]);
     const plan = TssEmployeeSynchronizationPolicy.buildPlan(sourceEmployees, existingEmployees);
+    this.logPhoneSynchronizationDiagnostics(plan.operations);
     const result: IMutableSynchronizationResult = {
       createdCount: 0,
       updatedCount: 0,
@@ -175,6 +177,63 @@ export class SupportOrganizationService {
     return result;
   }
 
+  private logPhoneSynchronizationDiagnostics(
+    operations: readonly TssEmployeeSyncOperation[],
+  ): void {
+    const phoneDiagnostics: Array<{
+      operation: 'create' | 'update';
+      employeeId: string;
+      displayName: string;
+      sourcePhonePresent: boolean;
+      tssPhonePresent: boolean;
+      phoneDecision:
+        | 'SOURCE_AND_TSS_PHONE_EMPTY'
+        | 'SOURCE_PHONE_EMPTY_KEEP_EXISTING_TSS_PHONE'
+        | 'WILL_POPULATE_TSS_PHONE_FROM_HRM'
+        | 'WILL_UPDATE_TSS_PHONE_FROM_HRM';
+    }> = [];
+
+    operations.forEach((operation) => {
+      if (operation.kind === 'deactivate') return;
+
+      const sourcePhonePresent = Boolean(operation.source.phone?.trim());
+      const tssPhonePresent = operation.kind === 'update'
+        ? Boolean(operation.target.phone?.trim())
+        : false;
+      const phoneDecision = !sourcePhonePresent
+        ? tssPhonePresent
+          ? 'SOURCE_PHONE_EMPTY_KEEP_EXISTING_TSS_PHONE'
+          : 'SOURCE_AND_TSS_PHONE_EMPTY'
+        : !tssPhonePresent
+          ? 'WILL_POPULATE_TSS_PHONE_FROM_HRM'
+          : 'WILL_UPDATE_TSS_PHONE_FROM_HRM';
+
+      if (phoneDecision === 'WILL_UPDATE_TSS_PHONE_FROM_HRM'
+        && operation.kind === 'update'
+        && operation.source.phone?.trim() === operation.target.phone?.trim()) {
+        return;
+      }
+
+      phoneDiagnostics.push({
+        operation: operation.kind,
+        employeeId: operation.source.employeeId,
+        displayName: operation.source.displayName,
+        sourcePhonePresent,
+        tssPhonePresent,
+        phoneDecision,
+      });
+    });
+
+    console.info(
+      '[TSS_EMPLOYEE_PHONE_SYNC]',
+      JSON.stringify({
+        event: 'TSS_EMPLOYEE_PHONE_SYNC',
+        totalOperations: operations.length,
+        phoneDiagnostics,
+      }, null, 2),
+    );
+  }
+
   private async applySynchronizationOperation(
     operation: TssEmployeeSyncOperation,
     result: IMutableSynchronizationResult,
@@ -186,6 +245,7 @@ export class SupportOrganizationService {
         upn: operation.source.upn,
         displayName: operation.source.displayName,
         email: operation.source.email,
+        phone: operation.source.phone,
         jobTitle: operation.source.jobTitle,
         departmentId: operation.source.departmentId,
         departmentName: operation.source.departmentName,
@@ -298,10 +358,17 @@ export class SupportOrganizationService {
     source: IHrmEmployeeSnapshot,
   ): Partial<ITssEmployee> {
     const updates: Partial<ITssEmployee> = {};
+    if (normalizeEmployeeIdentity(target.employeeId) !== normalizeEmployeeIdentity(source.employeeId)) {
+      updates.employeeId = source.employeeId;
+    }
     if (target.displayName !== source.displayName) updates.displayName = source.displayName;
     if (normalizeEmployeeIdentity(target.email) !== normalizeEmployeeIdentity(source.email)) {
       updates.email = source.email;
       updates.upn = source.upn;
+    }
+    const sourcePhone = source.phone?.trim();
+    if (sourcePhone && target.phone?.trim() !== sourcePhone) {
+      updates.phone = sourcePhone;
     }
     if (target.jobTitle !== source.jobTitle) updates.jobTitle = source.jobTitle;
     if (target.departmentId !== source.departmentId) {

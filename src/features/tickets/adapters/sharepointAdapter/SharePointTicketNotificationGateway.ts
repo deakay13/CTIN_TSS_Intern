@@ -1,7 +1,11 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import type { IEmailNotificationPayload } from "@core/services";
-import { ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import {
+  ENV_TSS_EMPLOYEES_LIST_TITLE,
+  ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 
 import type {
@@ -13,6 +17,7 @@ import { SharePointTicketTeamVisibilityGateway, type ITicketTeamRecipient } from
 import SharePointTicketStore from "./SharePointTicketStore";
 
 interface INotificationLogRow { Id?: number; Status?: unknown; RetryCount?: unknown; }
+interface ITssEmployeePhoneRow { Email?: unknown; Phone?: unknown; }
 interface INotificationRecipient { email: string; displayName: string; role: string; }
 interface IPreparedNotificationLog { id: number; status: string; retryCount: number; recipient: INotificationRecipient; }
 
@@ -59,6 +64,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     let rendered: Awaited<ReturnType<ITicketEmailTemplateRenderer["render"]>>;
     try {
       if (!this.renderer) throw new Error("Ticket email template renderer is not configured.");
+      const assigneePhone = await this.resolveAssigneePhone(ticket.primaryAssigneeId);
       rendered = await this.renderer.render({
         templateType: "Progress",
         customerKey: ticket.customerSnapshot?.code,
@@ -75,6 +81,7 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
           RequesterEmail: ticket.requesterEmail,
           AssigneeName: ticket.primaryAssigneeName,
           AssigneeEmail: ticket.primaryAssigneeId,
+          AssigneePhone: assigneePhone,
           IssueDescription: ticket.description,
           RootCause: ticket.rootCause,
           Workaround: ticket.workaround,
@@ -109,6 +116,26 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
       }
     }
     if (failures.length) throw new Error(`Assignment email failed for ${failures.join("; ")}`);
+  }
+
+  private async resolveAssigneePhone(email?: string): Promise<string | undefined> {
+    const normalizedEmail = this.text(email);
+    if (!normalizedEmail) return undefined;
+    try {
+      const result = await this.getItems<ITssEmployeePhoneRow>(
+        ENV_TSS_EMPLOYEES_LIST_TITLE,
+        {
+          select: ["Email", "Phone"],
+          filter: `Email eq '${this.escape(normalizedEmail)}'`,
+          top: 2,
+        },
+      );
+      const match = result.items.find((item) =>
+        this.text(item.Email)?.toLowerCase() === normalizedEmail.toLowerCase());
+      return this.text(match?.Phone);
+    } catch {
+      return undefined;
+    }
   }
 
   private async resolveAssignmentRecipients(ticket: Awaited<ReturnType<SharePointTicketStore["getById"]>>): Promise<readonly INotificationRecipient[]> {

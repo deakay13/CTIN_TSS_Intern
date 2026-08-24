@@ -107,6 +107,46 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
   const hasCustomerCatalog = customers.length > 0;
 
+  React.useEffect(() => {
+    const selectedProjectId = values.supportProjectId ?? values.projectId;
+    console.info("[TKT_PROJECT_DROPDOWN_DISPLAY]", JSON.stringify({
+      event: "TKT_PROJECT_DROPDOWN_DISPLAY",
+      selectedProjectId,
+      selectedProject: selectedProject
+        ? { id: selectedProject.id, code: selectedProject.code, label: selectedProject.label }
+        : undefined,
+      projectOptions: visibleProjects.map((project) => ({
+        id: project.id,
+        value: String(project.id),
+        code: project.code,
+        label: project.code || project.label,
+      })),
+    }));
+  }, [selectedProject, values.projectId, values.supportProjectId, visibleProjects]);
+
+  React.useEffect(() => {
+    if (!isSerialNotInMasterData) return;
+    console.warn("[TKT_INTAKE_SERIAL_NOT_IN_CATALOG]", JSON.stringify({
+      event: "TKT_INTAKE_SERIAL_NOT_IN_CATALOG",
+      selectedScope: {
+        customerId: values.customerId,
+        projectId: values.supportProjectId ?? values.projectId,
+        deviceId: values.deviceId,
+        serial: values.serial,
+      },
+      selectedProject: selectedProject
+        ? { id: selectedProject.id, label: selectedProject.label, code: selectedProject.code }
+        : undefined,
+      availableDevices: visibleDevices.map((device) => ({
+        id: device.id,
+        label: device.label,
+        serial: device.serial || device.serialNumber,
+        projectId: device.supportProjectId,
+      })),
+      availableSerials: serialOptions.map((option) => option.value),
+    }));
+  }, [isSerialNotInMasterData, selectedProject, serialOptions, values, visibleDevices]);
+
   return (
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
@@ -136,7 +176,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
           options={visibleProjects.map((project) => ({
             value: String(project.id),
-            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+            label: `${project.code || project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
           }))}
           placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           required

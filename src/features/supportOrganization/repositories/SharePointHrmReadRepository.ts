@@ -17,6 +17,7 @@ interface IEmployeeSourceItem {
   Title?: string | null;
   Code?: string | null;
   AccountEmail?: string | null;
+  Phone?: string | null;
   Account?: {
     EMail?: string | null;
     Email?: string | null;
@@ -47,6 +48,7 @@ const EMPLOYEE_SELECT = [
   "Title",
   "Code",
   "AccountEmail",
+  "Phone",
   "Account/EMail",
   "Account/Title",
   "JobTitle/Id",
@@ -167,18 +169,40 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
       synchronizedAt,
     );
 
-    return centerEmployees.map((centerEmployee) => {
+    const missingPhoneEmployees: Array<{
+      employeeId: string;
+      displayName: string;
+      hrmEmployeeRecordFound: boolean;
+      sourcePhonePresent: false;
+      reason: 'LST_EMPLOYEES_PHONE_EMPTY' | 'LST_EMPLOYEES_RECORD_NOT_FOUND_BY_EMAIL';
+    }> = [];
+    const snapshots = centerEmployees.map((centerEmployee) => {
       const detail = detailsByEmail.get(normalize(centerEmployee.email));
       const email = normalize(detail ? getEmail(detail) : centerEmployee.email);
       const workLocation = detail?.WorkLocation?.trim() || "";
+      const displayName = detail
+        ? getDisplayName(detail, centerEmployee.displayName)
+        : centerEmployee.displayName;
+      const phone = detail?.Phone?.trim() || undefined;
+
+      if (!phone) {
+        missingPhoneEmployees.push({
+          employeeId: detail?.Code?.trim() || '',
+          displayName,
+          hrmEmployeeRecordFound: Boolean(detail),
+          sourcePhonePresent: false,
+          reason: detail
+            ? 'LST_EMPLOYEES_PHONE_EMPTY'
+            : 'LST_EMPLOYEES_RECORD_NOT_FOUND_BY_EMAIL',
+        });
+      }
 
       return {
         employeeId: detail?.Code?.trim() || "",
         upn: email,
-        displayName: detail
-          ? getDisplayName(detail, centerEmployee.displayName)
-          : centerEmployee.displayName,
+        displayName,
         email,
+        phone,
         jobTitle: detail ? getJobTitle(detail.JobTitle) : "",
         departmentId: centerEmployee.departments[0]?.code || this.centerDeptCode,
         departmentName: centerEmployee.departments[0]?.name || this.centerDeptCode,
@@ -187,6 +211,18 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
         region: this.mapRegion(workLocation),
       };
     });
+
+    console.info(
+      '[TSS_EMPLOYEE_PHONE_HRM_SOURCE]',
+      JSON.stringify({
+        event: 'TSS_EMPLOYEE_PHONE_HRM_SOURCE',
+        synchronizedAt: synchronizedAt.toISOString(),
+        centerEmployeeCount: centerEmployees.length,
+        missingPhoneCount: missingPhoneEmployees.length,
+        missingPhoneEmployees,
+      }, null, 2),
+    );
+    return snapshots;
   }
 
   public async searchHrmEmployees(query: string, departmentId?: string): Promise<IHrmEmployeeSnapshot[]> {

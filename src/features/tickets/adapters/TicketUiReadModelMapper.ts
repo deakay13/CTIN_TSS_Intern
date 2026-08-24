@@ -28,6 +28,7 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   workaround: readModel.workaround,
   resolution: readModel.resolution,
   closureFormResponseId: readModel.closureFormResponseId,
+  assigneeName: readModel.primaryAssigneeName,
   assigneeEmail: readModel.primaryAssigneeId,
   assignedTeamId: readModel.assignedTeamId,
   waitingReason: readModel.waitingReason,

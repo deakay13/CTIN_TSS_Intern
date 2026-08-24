@@ -36,3 +36,4 @@ export const IntakeList: React.FC<IIntakeListProps> = ({
     </div>
   );
 };
+
