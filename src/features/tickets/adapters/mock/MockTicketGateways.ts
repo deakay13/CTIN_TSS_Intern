@@ -121,11 +121,11 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
     customerId: number;
     projectId: number;
     deviceId?: number;
-    severityId: number;
-    priority: string;
-    ticketType: string;
+    severityId?: number;
+    priority?: string;
+    ticketType?: string;
   }): Promise<IMasterDataSnapshot> {
-    if (input.customerId <= 0 || input.projectId <= 0 || input.severityId <= 0) throw new Error("Master data identifiers must be positive.");
+    if (input.customerId <= 0 || input.projectId <= 0 || (input.severityId !== undefined && input.severityId <= 0)) throw new Error("Master data identifiers must be positive.");
     if (this.inactiveCustomers.has(input.customerId) || this.inactiveProjects.has(input.projectId)) throw new Error("Master data is inactive.");
     if (input.deviceId !== undefined && this.deviceProjects.get(input.deviceId) !== input.projectId) throw new Error("Device does not belong to project.");
     return {

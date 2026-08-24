@@ -14,12 +14,49 @@ describe("SharePointTicketSlaGateway", () => {
   it("returns NotConfigured when the Project and Severity mapping is missing", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({ Id: 44 });
 
     await expect(gateway.preview({
       projectId: 44,
       severityId: 3,
       occurredAt: new Date("2026-08-06T00:00:00.000Z"),
     })).resolves.toEqual({ state: "NotConfigured" });
+  });
+
+  it("uses the Project default SLA when no Project and Severity mapping exists", async () => {
+    const gateway = createGateway();
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Thursday",
+        StartMinuteOfDay: 0,
+        EndMinuteOfDay: 1440,
+        PeriodOrder: 1,
+      }]);
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({ Id: 44, SlaDefinitionId: { Id: 7 } })
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 3 },
+        SlaCode: "SLA-DEFAULT",
+        OData__UIVersionString: "2.0",
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      })
+      .mockResolvedValueOnce({ Id: 2, Title: "24x7", TimeZoneId: "UTC", Status: "Published" });
+
+    await expect(gateway.preview({
+      projectId: 44,
+      severityId: 3,
+      occurredAt: new Date("2026-08-06T01:00:00.000Z"),
+    })).resolves.toEqual(expect.objectContaining({
+      policyCode: "SLA-DEFAULT",
+      policyRevisionLabel: "2.0",
+      responseMinutes: 30,
+    }));
   });
 
   it("snapshots SharePoint VersionLabel when starting Ticket SLA", async () => {
@@ -255,6 +292,7 @@ describe("SharePointTicketSlaGateway", () => {
   it("reports no valid SLA mapping when project has no mapping", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({ Id: 44 });
 
     const coverage = await gateway.getProjectCoverage({
       projectId: 44,
@@ -266,6 +304,32 @@ describe("SharePointTicketSlaGateway", () => {
       code: "NoMapping",
       message: "Project #44 has no valid SLA mapping.",
     }]);
+  });
+
+  it("exposes the Project default SLA Severity when no explicit mapping exists", async () => {
+    const gateway = createGateway();
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ Id: 3, SeverityCode: "SVRT-03", Level: "High" }]);
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({ Id: 44, SlaDefinitionId: { Id: 7 } })
+      .mockResolvedValueOnce({
+        Id: 7,
+        SeverityId: { Id: 3 },
+        SlaCode: "SLA-DEFAULT",
+        OData__UIVersionString: "2.0",
+        Status: "Published",
+        ResponseMinutes: 30,
+        CalendarId: { Id: 2 },
+      });
+
+    const coverage = await gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    });
+
+    expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
+    expect(coverage.issues).toEqual([]);
   });
 
   it("reports invalid mappings without hiding another valid Severity", async () => {
@@ -309,7 +373,7 @@ describe("SharePointTicketSlaGateway", () => {
     ]));
   });
 
-  it("reports conflict when multiple Published definitions map the same Project and Severity", async () => {
+  it("reports conflict when multiple Published definitions have the same mapping Priority", async () => {
     const gateway = createGateway();
     const getAllItems = jest.spyOn(gateway, "getAllItems");
     getAllItems
@@ -319,6 +383,7 @@ describe("SharePointTicketSlaGateway", () => {
           ProjectId: { Id: 44 },
           SeverityId: { Id: 3 },
           SlaDefinitionId: { Id: 7 },
+          Priority: 10,
           EffectiveFrom: "2026-01-01T00:00:00.000Z",
           EffectiveTo: "2027-12-31T00:00:00.000Z",
         },
@@ -327,6 +392,7 @@ describe("SharePointTicketSlaGateway", () => {
           ProjectId: { Id: 44 },
           SeverityId: { Id: 3 },
           SlaDefinitionId: { Id: 8 },
+          Priority: 10,
           EffectiveFrom: "2026-06-01T00:00:00.000Z",
           EffectiveTo: "2027-12-31T00:00:00.000Z",
         },
@@ -345,10 +411,51 @@ describe("SharePointTicketSlaGateway", () => {
     expect(coverage.issues).toEqual(expect.arrayContaining([
       expect.objectContaining({
         severityId: 3,
-        code: "NotPublished",
-        message: "Multiple Published SLA Definitions map Project #44 and Severity #3.",
+        code: "PriorityConflict",
+        message: "Multiple Published SLA Definitions have the same highest Priority for Project #44 and Severity #3.",
       }),
     ]));
+  });
+
+  it("keeps Severity coverage when the lower mapping Priority resolves duplicate mappings", async () => {
+    const gateway = createGateway();
+    const getAllItems = jest.spyOn(gateway, "getAllItems");
+    getAllItems
+      .mockResolvedValueOnce([
+        {
+          Id: 10,
+          ProjectId: { Id: 44 },
+          SeverityId: { Id: 3 },
+          SlaDefinitionId: { Id: 7 },
+          Priority: 20,
+          EffectiveFrom: "2026-01-01T00:00:00.000Z",
+          EffectiveTo: "2027-12-31T00:00:00.000Z",
+        },
+        {
+          Id: 11,
+          ProjectId: { Id: 44 },
+          SeverityId: { Id: 3 },
+          SlaDefinitionId: { Id: 8 },
+          Priority: 10,
+          EffectiveFrom: "2026-01-01T00:00:00.000Z",
+          EffectiveTo: "2027-12-31T00:00:00.000Z",
+        },
+      ])
+      .mockResolvedValueOnce([{ Id: 3, SeverityCode: "SVRT-03", Level: "High" }]);
+    jest.spyOn(gateway, "getItemById")
+      .mockResolvedValueOnce({ Id: 7, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-07", OData__UIVersionString: "1.0", ResponseMinutes: 30 })
+      .mockResolvedValueOnce({ Id: 8, Status: "Published", CalendarId: { Id: 2 }, SlaCode: "SLA-08", OData__UIVersionString: "1.0", ResponseMinutes: 20 });
+
+    const coverage = await gateway.getProjectCoverage({
+      projectId: 44,
+      occurredAt: new Date("2026-08-06T00:00:00.000Z"),
+    });
+
+    expect(coverage.severities).toEqual([{ id: 3, code: "SVRT-03", level: "High" }]);
+    expect(coverage.issues).toEqual([]);
+    expect(getAllItems.mock.calls[0][1]).toEqual(expect.objectContaining({
+      select: expect.arrayContaining(["Priority"]),
+    }));
   });
 
   it("uses the expanded CalendarId lookup when recording FirstResponse", async () => {

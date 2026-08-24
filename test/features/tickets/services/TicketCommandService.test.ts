@@ -42,7 +42,7 @@ describe("TicketCommandService", () => {
     return { service, sla, notifications, store, access, routing, assignmentEligibility };
   };
 
-  it("creates a ticket and starts SLA", async () => {
+  it("creates a New unclassified Ticket without starting SLA", async () => {
     const { service, sla } = createService();
     const result = await service.create({
       actor,
@@ -61,7 +61,36 @@ describe("TicketCommandService", () => {
     });
     expect(result.ok).toBe(true);
     expect(result.value?.status).toBe("New");
-    expect(sla.calls).toContain("start:1");
+    expect(result.value?.severityId).toBeUndefined();
+    expect(result.value?.priority).toBeUndefined();
+    expect(result.value?.ticketType).toBeUndefined();
+    expect(result.value?.slaSnapshot).toBeUndefined();
+    expect(sla.calls).not.toContain("start:1");
+  });
+
+  it("also keeps an Email Ticket unclassified in New", async () => {
+    const { service, sla } = createService();
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-email-triage",
+      subject: "Email request",
+      description: "Imported from mailbox",
+      source: "Email",
+      requesterEmail: "requester@example.com",
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P1",
+      ticketType: "Incident",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.value?.status).toBe("New");
+    expect(result.value?.severityId).toBeUndefined();
+    expect(result.value?.priority).toBeUndefined();
+    expect(result.value?.ticketType).toBeUndefined();
+    expect(sla.calls).not.toContain("start:1");
   });
 
   it("allows requester name when email is unavailable", async () => {
@@ -161,7 +190,7 @@ describe("TicketCommandService", () => {
       actor, occurredAt: new Date(), correlationId: "corr-rbac-create", subject: "A", description: "B", source: "Manual",
       requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident",
     });
-    const triaged = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-rbac-triage", ticketId: created.value!.id, severityId: 3, ticketType: "Incident", expectedVersion: created.value!.version });
+    const triaged = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-rbac-triage", ticketId: created.value!.id, severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: created.value!.version });
     const assigned = await service.assign({ actor, occurredAt: new Date(), correlationId: "corr-rbac-assign", ticketId: created.value!.id, teamId: 7, assigneeId: "agent@example.com", expectedVersion: triaged.value?.version });
     await service.changeStatus({ actor, occurredAt: new Date(), correlationId: "corr-rbac-status", ticketId: created.value!.id, status: "InProgress", expectedVersion: assigned.value?.version });
 
@@ -184,7 +213,7 @@ describe("TicketCommandService", () => {
 
     const triaged = await service.triage({
       actor, occurredAt: new Date(), correlationId: "corr-triage-state-2", ticketId: created.value!.id,
-      severityId: 3, ticketType: "Incident", expectedVersion: created.value!.version,
+      severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: created.value!.version,
     });
 
     expect(triaged.ok).toBe(true);
@@ -203,7 +232,7 @@ describe("TicketCommandService", () => {
     });
     const triaged = await service.triage({
       actor, occurredAt: new Date(), correlationId: "corr-prerequisite-2", ticketId: created.value!.id,
-      severityId: 3, ticketType: "Incident", expectedVersion: created.value!.version,
+      severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: created.value!.version,
     });
     const incompleteAssignment = await store.update(created.value!.id, {
       status: "Assigned",
@@ -254,16 +283,17 @@ describe("TicketCommandService", () => {
     expect((await store.getById(inProgress.id))?.status).toBe("InProgress");
   });
 
-  it("does not persist a Ticket when SLA preflight fails for a technical reason", async () => {
+  it("does not query SLA while creating a Ticket", async () => {
     const { service, sla, store } = createService();
     sla.validateConfiguration = async () => { throw new Error("SharePoint SLA query failed."); };
     const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-preflight", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain("SharePoint SLA query failed");
-    expect(await store.list()).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    expect(result.value?.status).toBe("New");
+    expect(result.value?.slaSnapshot).toBeUndefined();
+    expect(await store.list()).toHaveLength(1);
   });
 
-  it("checks the resolved create scope before allocating a ticket number or running SLA preflight", async () => {
+  it("checks the resolved create scope before allocating a ticket number", async () => {
     const { service, store, sla, access } = createService();
     const allocator = { allocate: jest.fn(async () => "TSS-202608-0001") } as any;
     const scopedService = new TicketCommandService(
@@ -293,65 +323,42 @@ describe("TicketCommandService", () => {
     expect(access.actionCalls).toEqual([]);
   });
 
-  it("creates a Ticket with a NotConfigured snapshot when no SLA mapping exists", async () => {
+  it("ignores SLA mapping state until the Ticket is classified", async () => {
     const { service, sla, store } = createService();
     sla.validateConfiguration = async () => ({ state: "NotConfigured" });
 
     const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-not-configured", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
 
     expect(result.ok).toBe(true);
-    expect(result.code).toBe("CreatedWithWarnings");
-    expect(result.value?.slaSnapshot?.state).toBe("NotConfigured");
-    expect(result.warning).toContain("SLA chưa được cấu hình");
+    expect(result.value?.status).toBe("New");
+    expect(result.value?.slaSnapshot).toBeUndefined();
+    expect(result.warning).toBeUndefined();
     expect(sla.calls).not.toContain("start:1");
     expect(await store.list()).toHaveLength(1);
   });
 
-  it.each([
-    "No effective SLA mapping exists for Project #2 and Severity #3 at 2026-08-01T00:00:00.000Z.",
-    "Effective SLA mapping for Project #2 and Severity #3 does not reference a Published SLA Definition.",
-    "No valid SLA mapping is configured for Project #2 and Severity #3.",
-  ])("creates a Ticket with NotConfigured when SLA resolution reports configuration absence: %s", async (message) => {
-    const { service, sla, store } = createService();
-    sla.validateConfiguration = async () => { throw new Error(message); };
-
-    const result = await service.create({ actor, occurredAt: new Date(), correlationId: `corr-not-configured-${message.slice(0, 8)}`, subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
-
-    expect(result.ok).toBe(true);
-    expect(result.code).toBe("CreatedWithWarnings");
-    expect(result.value?.slaSnapshot?.state).toBe("NotConfigured");
-    expect(sla.calls).not.toContain("start:1");
-    expect(await store.list()).toHaveLength(1);
-  });
-
-  it("keeps a confirmed Ticket and returns a warning when SLA persistence fails after preflight", async () => {
+  it("keeps the classified Ticket and returns a warning when SLA start fails during triage", async () => {
     const { service, sla, store } = createService();
     sla.start = async () => { throw new Error("TSS_TicketSLA write failed."); };
-    const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-compensate", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-compensate", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2 });
+    const result = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-compensate-triage", ticketId: created.value!.id, severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: created.value!.version });
     const tickets = await store.list();
     expect(result.ok).toBe(true);
-    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.code).toBe("CompletedWithWarnings");
     expect(result.warning).toContain("SLA");
     expect(tickets).toHaveLength(1);
-    expect(tickets[0].status).toBe("New");
-    expect(result.warning).toContain("chưa khởi tạo SLA");
+    expect(tickets[0].status).toBe("Triage");
   });
 
-  it("re-reads the SLA once after start fails and keeps the warning because START event is uncertain", async () => {
+  it("starts SLA after classification succeeds", async () => {
     const { service, sla } = createService();
-    sla.start = async (ticket) => {
-      sla.states.set(ticket.id, "OnTrack");
-      throw new Error("SLA event write failed.");
-    };
-    const getSpy = jest.spyOn(sla, "get");
-
-    const result = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-event-uncertain", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", requesterName: "User One", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: "corr-sla-start", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2 });
+    const result = await service.triage({ actor, occurredAt: new Date(), correlationId: "corr-sla-start-triage", ticketId: created.value!.id, severityId: 3, priority: "P1", ticketType: "Incident", expectedVersion: created.value!.version });
 
     expect(result.ok).toBe(true);
-    expect(result.code).toBe("CreatedWithWarnings");
+    expect(result.value?.status).toBe("Triage");
     expect(result.value?.slaSnapshot?.state).toBe("OnTrack");
-    expect(result.warning).toContain("event START chưa được xác nhận");
-    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(sla.calls).toContain(`start:${created.value!.id}`);
   });
 
   it("shares one in-flight create for concurrent requests with the same idempotency key", async () => {

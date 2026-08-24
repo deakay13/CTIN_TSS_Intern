@@ -30,6 +30,10 @@ export interface IProjectFormModalProps {
   dynamicDeviceOptions: any[];
   dynamicPoOptions: any[];
   dynamicVendorOptions: any[];
+  dynamicSlaOptions: any[];
+  isSlaOptionsLoading: boolean;
+  slaOptionsError?: string;
+  onRetrySlaOptions: () => void | Promise<void>;
   loadDeviceOptions?: (keyword: string, selectedIds: readonly string[], nextLink?: string) => Promise<{ options: any[]; nextLink?: string }>;
   creationContext?: IProjectCreationContext;
 }
@@ -38,6 +42,12 @@ interface IProjectDeviceOption {
   key: string;
   text: string;
 }
+
+export const getProjectPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
+  isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
+
+export const getProjectDateGridColumns = (isMobile: boolean): string =>
+  isMobile ? "1fr" : "repeat(2, 1fr)";
 
 function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
   if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
@@ -281,7 +291,8 @@ const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ options, val
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions, loadDeviceOptions, creationContext
+  isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions, dynamicVendorOptions,
+  dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -309,6 +320,11 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
     key: String(option.value),
     text: option.label,
   })), [dynamicDeviceOptions]);
+
+  const slaOptions = React.useMemo(() => [
+    { value: "", label: "Không sử dụng SLA mặc định" },
+    ...dynamicSlaOptions,
+  ], [dynamicSlaOptions]);
 
   return (
     <Modal
@@ -341,7 +357,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
       )}
 
       <form id="project-modal-form" onSubmit={handleSubmit}>
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)", gap: "16px", marginBottom: "16px" }}>
+        <div data-testid="project-primary-fields" style={{ display: "grid", gridTemplateColumns: getProjectPrimaryGridColumns(isMobile, isTablet), gap: "16px", marginBottom: "16px" }}>
           <CustomTextField label="Mã dự án" required value={draft.code} error={fieldErrors.code} placeholder="VD: PRJ-2026-001" onChange={(val) => setDraft((c) => ({ ...c, code: val }))} disabled={!!editingId} />
           <CustomTextField label="Tên dự án" required value={draft.projectName} error={fieldErrors.name} placeholder="VD: Bảo trì hệ thống 2026" onChange={(val) => setDraft((c) => ({ ...c, projectName: val }))} />
           
@@ -391,9 +407,36 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             options={dynamicVendorOptions}
             onChange={(val) => setDraft((c) => ({ ...c, vendorId: val || "" }))}
           />
+
+          <div style={{ minWidth: 0 }}>
+            <FeatureDropdownField2
+              label="SLA mặc định"
+              searchable
+              placeholder={isSlaOptionsLoading ? "Đang tải SLA..." : "SLA mặc định"}
+              value={draft.slaDefinitionId}
+              options={slaOptions}
+              menuMaxHeight={184}
+              disabled={isSlaOptionsLoading || Boolean(slaOptionsError)}
+              onChange={(val) => setDraft((c) => ({ ...c, slaDefinitionId: val || "" }))}
+            />
+            {slaOptionsError && (
+              <div style={{ marginTop: "8px" }}>
+                <InlineAlert type="error" message={slaOptionsError} />
+                <div style={{ marginTop: "8px" }}>
+                  <ActionButton
+                    variant="ghost"
+                    size="small"
+                    iconName="Refresh"
+                    label="Tải lại SLA"
+                    onClick={onRetrySlaOptions}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", gap: "16px", marginBottom: "16px" }}>
+        <div data-testid="project-date-fields" style={{ display: "grid", gridTemplateColumns: getProjectDateGridColumns(isMobile), gap: "16px", marginBottom: "16px" }}>
           <DateField
             label="Bắt đầu Service"
             value={draft.customerServiceStartAt}

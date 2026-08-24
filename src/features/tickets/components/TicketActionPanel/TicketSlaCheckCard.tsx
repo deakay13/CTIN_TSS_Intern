@@ -73,7 +73,7 @@ export const TicketSlaCheckCard: React.FC<ITicketSlaCheckCardProps> = ({
         <div className={styles.serviceBadgeWarning}>
           <InlineAlert
             type="warning"
-            message="Dự án chưa cấu hình SLA cho mức độ nghiêm trọng đã chọn. Vẫn có thể tiếp tục phân loại; SLA của phiếu sẽ ở trạng thái Chưa cấu hình."
+            message="Dự án chưa cấu hình SLA đang hiệu lực cho mức độ nghiêm trọng đã chọn. Không thể xác nhận phân loại cho đến khi có mapping Project + Mức độ nghiêm trọng hợp lệ."
           />
         </div>
       )}

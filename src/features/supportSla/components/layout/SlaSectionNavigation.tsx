@@ -29,11 +29,11 @@ export const SLA_SECTION_META: Record<
   },
   warnings: {
     label: "Chính sách cảnh báo",
-    description: "Cấu hình ngưỡng cảnh báo, leo thang và nhật ký gửi thông báo.",
+    description: "Cấu hình ngưỡng cảnh báo và quy tắc leo thang.",
   },
   events: {
     label: "Sự kiện SLA",
-    description: "Theo dõi bản chụp, tạm dừng/tiếp tục và lịch sử SLA.",
+    description: "Theo dõi bản chụp, nhật ký cảnh báo và lịch sử SLA.",
   },
 };
 

@@ -39,6 +39,7 @@ interface ISlaMappingRow {
   SeverityIdId?: unknown;
   SlaDefinitionId?: ILookup;
   SlaDefinitionIdId?: unknown;
+  Priority?: unknown;
   EffectiveFrom?: unknown;
   EffectiveTo?: unknown;
   Created?: unknown;
@@ -59,6 +60,11 @@ interface ISlaDefinitionRow {
   ResolutionMinutes?: unknown;
   CalendarId?: ILookup;
   CalendarIdId?: unknown;
+}
+interface IProjectRow {
+  Id: number;
+  SlaDefinitionId?: ILookup;
+  SlaDefinitionIdId?: unknown;
 }
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface ISlaCreatedRow { Id?: unknown; }
@@ -193,7 +199,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const occurredAt = input.occurredAt || new Date();
     const mappingList = this.requiredList(ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE, "TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE");
     const mappings = await this.getAllItems<ISlaMappingRow>(mappingList, {
-      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Created"],
+      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "Priority", "EffectiveFrom", "EffectiveTo", "Created"],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
       filter: `ProjectIdId eq ${input.projectId}`,
       top: 200,
@@ -256,11 +262,23 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     candidatesBySeverity.forEach((candidates, severityId) => {
       const choice = this.chooseBestCandidate(candidates, input.projectId, severityId);
       if (choice.error) {
-        issues.push({ severityId, code: "NotPublished", message: choice.error });
+        issues.push({ severityId, code: "PriorityConflict", message: choice.error });
         return;
       }
       if (choice.candidate) selected.set(severityId, choice.candidate.definition);
     });
+
+    if (selected.size === 0 && effectiveMappingSeverityIds.size === 0) {
+      const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
+      const defaultSeverityId = defaultDefinition
+        ? this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId)
+        : undefined;
+      if (defaultDefinition && defaultSeverityId) {
+        selected.set(defaultSeverityId, defaultDefinition);
+      } else if (defaultDefinition) {
+        issues.push({ code: "NoMapping", message: `Default SLA Definition #${defaultDefinition.Id} has no SeverityId.` });
+      }
+    }
 
     if (selected.size === 0 && effectiveMappingSeverityIds.size === 0) {
       issues.push({ code: "NoMapping", message: `Project #${input.projectId} has no valid SLA mapping.` });
@@ -417,7 +435,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!input.severityId) throw new Error("Ticket has no SeverityId for SLA resolution.");
     const mappingList = this.requiredList(ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE, "TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE");
     const mappings = await this.getAllItems<ISlaMappingRow>(mappingList, {
-      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "EffectiveFrom", "EffectiveTo", "Created"],
+      select: ["Id", "ProjectId/Id", "SeverityId/Id", "SlaDefinitionId/Id", "Priority", "EffectiveFrom", "EffectiveTo", "Created"],
       expand: ["ProjectId", "SeverityId", "SlaDefinitionId"],
       filter: `ProjectIdId eq ${input.projectId}`,
       top: 200,
@@ -448,10 +466,38 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (effective.length) {
       throw new Error(`Effective SLA mapping for Project #${input.projectId} and Severity #${input.severityId} does not reference a Published SLA Definition.`);
     }
+    const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
+    const defaultSeverityId = defaultDefinition
+      ? this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId)
+      : undefined;
+    if (defaultDefinition && defaultSeverityId === input.severityId) {
+      return { definition: defaultDefinition };
+    }
     if (severityMappings.length) {
       throw new Error(`No effective SLA mapping exists for Project #${input.projectId} and Severity #${input.severityId} at ${input.createdAt.toISOString()}.`);
     }
     throw new Error(`No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}.`);
+  }
+
+  private async getProjectDefaultDefinition(projectId: number): Promise<ISlaDefinitionRow | undefined> {
+    const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
+    const project = await this.getItemById<IProjectRow>(projectList, projectId, {
+      select: ["Id", "SlaDefinitionId/Id"],
+      expand: ["SlaDefinitionId"],
+    });
+    const definitionId = project
+      ? this.lookupId(project.SlaDefinitionId, project.SlaDefinitionIdId)
+      : undefined;
+    if (!definitionId) return undefined;
+
+    const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
+    const definition = await this.getItemById<ISlaDefinitionRow>(definitionList, definitionId, {
+      select: this.definitionSelectFields(),
+      expand: ["SeverityId", "CalendarId"],
+    });
+    if (!definition || definition.Status !== "Published") return undefined;
+    this.validateDefinitionMetadata(definition);
+    return definition;
   }
 
   private isMissingConfiguration(error: unknown): boolean {
@@ -477,10 +523,17 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (!candidates.length) {
       return { error: `No valid SLA mapping is configured for Project #${projectId} and Severity #${severityId}.` };
     }
-    if (candidates.length > 1) {
-      return { error: `Multiple Published SLA Definitions map Project #${projectId} and Severity #${severityId}.` };
+    const ranked = [...candidates].sort((left, right) =>
+      this.mappingPriority(left.mapping) - this.mappingPriority(right.mapping));
+    if (ranked.length > 1 && this.mappingPriority(ranked[0].mapping) === this.mappingPriority(ranked[1].mapping)) {
+      return { error: `Multiple Published SLA Definitions have the same highest Priority for Project #${projectId} and Severity #${severityId}.` };
     }
-    return { candidate: candidates[0] };
+    return { candidate: ranked[0] };
+  }
+
+  private mappingPriority(mapping: ISlaMappingRow): number {
+    const priority = Number(mapping.Priority);
+    return Number.isInteger(priority) && priority > 0 ? priority : Number.MAX_SAFE_INTEGER;
   }
 
   private async getTicketSla(ticketId: number): Promise<{ row: ITicketSlaRow; definition: ISlaDefinitionRow } | undefined> {

@@ -19,7 +19,7 @@ describe("SupportProjectRepository - Unit Tests", () => {
     repository = new SupportProjectRepository(mockContext);
   });
 
-  it("fetches projects and maps SLA definition & Support Team lookups", async () => {
+  it("fetches projects and maps the default SLA lookup", async () => {
     jest.spyOn(repository, "getAllItems").mockImplementation(async (listTitle: string) => {
       if (listTitle.includes("SLA") || listTitle.includes("Sla")) {
         return [{ Id: 1, Title: "SLA Vàng 4h" }];
@@ -47,14 +47,25 @@ describe("SupportProjectRepository - Unit Tests", () => {
     expect(projects[0].id).toBe(50);
     expect(projects[0].code).toBe("PRJ-2026-TEST");
     expect(projects[0].customerName).toBe("Tập đoàn VNPT");
-    expect(projects[0].slaPolicy).toBe("SLA Vàng 4h");
-    expect(projects[0].supportTeam).toBe("NOC Miền Bắc");
+    expect(projects[0].slaDefinitionId).toBe(1);
+    expect(projects[0].slaDefinitionLabel).toBe("SLA Vàng 4h");
   });
 
-  it("returns regional choices fallback if getFieldChoices throws", async () => {
-    jest.spyOn(repository, "getFieldChoices").mockRejectedValue(new Error("Field not found"));
-    const choices = await repository.getRegionChoices();
-    expect(choices).toEqual(["Bắc", "Trung", "Nam", "Toàn Quốc"]);
+  it("selects and expands the default SLA lookup", async () => {
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);
+
+    await repository.getAll();
+
+    expect(getAllItems).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        select: expect.arrayContaining([
+          "SlaDefinitionId/Id",
+          "SlaDefinitionId/SlaCode",
+        ]),
+        expand: expect.arrayContaining(["SlaDefinitionId"]),
+      }),
+    );
   });
 
   it("finds project by ID", async () => {

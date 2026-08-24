@@ -144,7 +144,7 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
       ...(((ticket.status as string) === "New" || (ticket.status as string) === "Triage") && ticket.workflowCapabilities?.canTriage
         ? [{
             key: "triage",
-            text: "Phân loại phiếu",
+            text: (ticket.status as string) === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại",
             iconProps: { iconName: "Tag" },
             onClick: () => onActionTicket?.(ticket, "triage"),
           }]

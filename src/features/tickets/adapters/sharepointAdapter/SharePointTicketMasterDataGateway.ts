@@ -45,25 +45,20 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     customerId: number;
     projectId: number;
     deviceId?: number;
-    severityId: number;
-    priority: string;
-    ticketType: string;
+    severityId?: number;
+    priority?: string;
+    ticketType?: string;
   }): Promise<IMasterDataSnapshot> {
     const customerList = this.requiredList(ENV_TSS_CUSTOMERS_LIST_TITLE, "TSS_CUSTOMERS_LIST_TITLE");
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
-    const ticketsList = this.requiredList(ENV_TSS_TICKETS_LIST_TITLE, "TSS_TICKETS_LIST_TITLE");
-    const severityList = this.requiredList(ENV_TSS_SEVERITY_LIST_TITLE, "TSS_SEVERITY_LIST_TITLE");
 
-    const [customer, project, severity, priorities, ticketTypes] = await Promise.all([
+    const [customer, project] = await Promise.all([
       this.getItemById<ICustomerRow>(customerList, input.customerId, { select: ["Id", "CustomerCode", "CustomerName", "IsActive"] }),
       this.getItemById<IProjectRow>(projectList, input.projectId, {
         select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
         expand: ["CustomerId", "DeviceId"],
       }),
-      this.getItemById<ISeverityRow>(severityList, input.severityId, { select: ["Id", "SeverityCode", "Level"] }),
-      this.getFieldChoices(ticketsList, "Priority"),
-      this.getFieldChoices(ticketsList, "TicketType"),
     ]);
 
     if (!customer || customer.IsActive !== true) throw new Error(`Customer #${input.customerId} is not active.`);
@@ -76,9 +71,22 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       throw new Error(`Project #${input.projectId} is outside its service period.`);
     }
 
-    if (!severity) throw new Error(`Severity #${input.severityId} was not found.`);
-    if (!priorities.includes(input.priority)) throw new Error(`Priority '${input.priority}' is not a configured Ticket choice.`);
-    if (!ticketTypes.includes(input.ticketType)) throw new Error(`TicketType '${input.ticketType}' is not a configured Ticket choice.`);
+    const hasClassification = input.severityId !== undefined || Boolean(input.priority) || Boolean(input.ticketType);
+    if (hasClassification) {
+      if (!input.severityId || !input.priority || !input.ticketType) {
+        throw new Error("Severity, Priority and TicketType must be supplied together.");
+      }
+      const ticketsList = this.requiredList(ENV_TSS_TICKETS_LIST_TITLE, "TSS_TICKETS_LIST_TITLE");
+      const severityList = this.requiredList(ENV_TSS_SEVERITY_LIST_TITLE, "TSS_SEVERITY_LIST_TITLE");
+      const [severity, priorities, ticketTypes] = await Promise.all([
+        this.getItemById<ISeverityRow>(severityList, input.severityId, { select: ["Id", "SeverityCode", "Level"] }),
+        this.getFieldChoices(ticketsList, "Priority"),
+        this.getFieldChoices(ticketsList, "TicketType"),
+      ]);
+      if (!severity) throw new Error(`Severity #${input.severityId} was not found.`);
+      if (!priorities.includes(input.priority)) throw new Error(`Priority '${input.priority}' is not a configured Ticket choice.`);
+      if (!ticketTypes.includes(input.ticketType)) throw new Error(`TicketType '${input.ticketType}' is not a configured Ticket choice.`);
+    }
 
     let device: IDeviceRow | undefined;
     if (input.deviceId) {

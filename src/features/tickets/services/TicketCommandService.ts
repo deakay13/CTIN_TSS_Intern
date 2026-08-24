@@ -140,7 +140,11 @@ export class TicketCommandService implements ITicketCommandService {
     if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.create))) return this.failure("Forbidden", "Actor cannot create a ticket.");
     let snapshot;
     try {
-      snapshot = await this.masterData.validateAndSnapshot(command);
+      snapshot = await this.masterData.validateAndSnapshot({
+        customerId: command.customerId,
+        projectId: command.projectId,
+        deviceId: command.deviceId,
+      });
     } catch (error) {
       return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Master data validation failed.");
     }
@@ -185,9 +189,6 @@ export class TicketCommandService implements ITicketCommandService {
       customerId: snapshot.customerId,
       projectId: snapshot.projectId,
       deviceId: snapshot.deviceId,
-      severityId: command.severityId,
-      priority: command.priority,
-      ticketType: command.ticketType,
       serialNumber: command.serialNumber || snapshot.serialNumber,
       customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
       projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
@@ -196,93 +197,31 @@ export class TicketCommandService implements ITicketCommandService {
       version: "1",
     };
 
-    const slaValidator = this.sla as ITicketSlaGateway & {
-      validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
-    };
-    if (!slaValidator.validateConfiguration) {
-      return this.failure("NotConfigured", "SLA configuration preflight is not configured for Ticket creation.");
-    }
-
-    let preparedSlaSnapshot: ITicketSlaSnapshot;
-    try {
-      preparedSlaSnapshot = await slaValidator.validateConfiguration(draftTicket);
-    } catch (error) {
-      if (!isMissingSlaConfiguration(error)) {
-        return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
-      }
-      preparedSlaSnapshot = { state: "NotConfigured" };
-    }
-
-    // A successful preflight must either resolve a concrete policy or return
-    // the explicit NotConfigured state. An empty/partial snapshot is a
-    // technical contract failure and must not be allowed to reach creation.
-    if (preparedSlaSnapshot.state !== "NotConfigured" && !preparedSlaSnapshot.policyCode) {
-      return this.failure("SlaNotConfigured", "SLA preflight không trả về SLA đã phát hành hợp lệ.");
-    }
-
-    const ticket: ITicketReadModel = { ...draftTicket, slaSnapshot: preparedSlaSnapshot };
-    const created = await this.store.create(ticket);
+    const created = await this.store.create(draftTicket);
     if (!created.version) throw new Error(`Ticket #${created.id} was created without a SharePoint version/ETag.`);
 
-    let finalTicket = created;
     const failedSideEffects: string[] = [];
 
     try {
-      if (preparedSlaSnapshot.state === "NotConfigured") {
-        failedSideEffects.push("SLA chưa được cấu hình");
-      } else {
-        const slaSnapshotResult = await this.sla.start(created);
-        if (!slaSnapshotResult) throw new Error(`Ticket #${created.id} did not receive a persisted SLA snapshot.`);
-        finalTicket = { ...created, slaSnapshot: slaSnapshotResult };
-      }
-    } catch (error) {
-      let persistedSla: ITicketReadModel["slaSnapshot"];
-      let verificationError: unknown;
-      if (this.sla.get) {
-        try {
-          persistedSla = await this.sla.get(created.id);
-        } catch (caught) {
-          verificationError = caught;
-        }
-      }
-      if (persistedSla) {
-        finalTicket = { ...created, slaSnapshot: persistedSla };
-        failedSideEffects.push("SLA đã tồn tại nhưng event START chưa được xác nhận");
-      } else if (verificationError) {
-        failedSideEffects.push("không thể xác nhận trạng thái SLA");
-      } else {
-        failedSideEffects.push("chưa khởi tạo SLA");
-      }
-      ticketDiagnosticWarn("[TKT_CREATE_SLA_FAILED]", {
-        ticketId: created.id,
-        ticketCode: created.ticketCode,
-        phase: "sla.start",
-        persistedSlaFound: Boolean(persistedSla),
-        error,
-        verificationError,
-      });
-    }
-
-    try {
-      await this.appendActivity(finalTicket.id, "Created", command, undefined, finalTicket);
+      await this.appendActivity(created.id, "Created", command, undefined, created);
     } catch (error) {
       failedSideEffects.push("nhật ký hoạt động");
       ticketDiagnosticWarn("[TKT_CREATE_ACTIVITY_FAILED]", { ticketId: created.id });
     }
 
     try {
-      await this.notify(finalTicket.id, "Created", command.actor.userId);
+      await this.notify(created.id, "Created", command.actor.userId);
     } catch (error) {
       failedSideEffects.push("notification");
       ticketDiagnosticWarn("[TKT_CREATE_NOTIFICATION_FAILED]", { ticketId: created.id });
     }
 
     if (failedSideEffects.length > 0) {
-      const warning = `Ticket ${finalTicket.ticketCode} đã được tạo, nhưng chưa hoàn tất: ${failedSideEffects.join(", ")}. Không tạo lại Ticket; cần thực hiện hậu kiểm.`;
-      return { ok: true, value: finalTicket, code: "CreatedWithWarnings", warning };
+      const warning = `Ticket ${created.ticketCode} đã được tạo, nhưng chưa hoàn tất: ${failedSideEffects.join(", ")}. Không tạo lại Ticket; cần thực hiện hậu kiểm.`;
+      return { ok: true, value: created, code: "CreatedWithWarnings", warning };
     }
 
-    return { ok: true, value: finalTicket };
+    return { ok: true, value: created };
   }
 
   public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -292,31 +231,73 @@ export class TicketCommandService implements ITicketCommandService {
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
+    const priority = command.priority || current.priority;
+    if (!priority?.trim()) return this.failure("ValidationFailed", "Priority is required for triage.");
     try {
       await this.masterData.validateAndSnapshot({
         customerId: current.customerId,
         projectId: current.projectId,
         deviceId: current.deviceId,
         severityId: command.severityId,
-        priority: command.priority || current.priority || "",
+        priority,
         ticketType: command.ticketType.trim(),
       });
     } catch (error) {
       return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
     }
 
+    const candidate: ITicketReadModel = {
+      ...current,
+      status: "Triage",
+      severityId: command.severityId,
+      ticketType: command.ticketType.trim(),
+      priority,
+    };
+    const slaValidator = this.sla as ITicketSlaGateway & {
+      validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
+    };
+    if (!slaValidator.validateConfiguration) {
+      return this.failure("NotConfigured", "SLA configuration preflight is not configured for Ticket triage.");
+    }
+    let preparedSlaSnapshot: ITicketSlaSnapshot;
+    try {
+      preparedSlaSnapshot = await slaValidator.validateConfiguration(candidate);
+    } catch (error) {
+      return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Unable to resolve SLA configuration.");
+    }
+    if (preparedSlaSnapshot.state === "NotConfigured" || !preparedSlaSnapshot.policyCode) {
+      return this.failure("SlaNotConfigured", "Dự án chưa có SLA đã phát hành phù hợp với mức độ nghiêm trọng đã chọn.");
+    }
+
     const updated = await this.store.update(command.ticketId, {
       status: "Triage",
       severityId: command.severityId,
-      ticketType: command.ticketType,
-      priority: command.priority || current.priority,
+      ticketType: command.ticketType.trim(),
+      priority,
+      slaSnapshot: preparedSlaSnapshot,
       version: nextTicketVersion(current),
     }, command.expectedVersion);
 
-    await this.appendActivity(updated.id, "Triage", command, current, updated, `Triaged: Severity ${command.severityId}, Type ${command.ticketType}`);
-    await this.notify(updated.id, "Triaged", command.actor.userId);
+    let finalTicket = updated;
+    let slaWarning: string | undefined;
+    try {
+      const startedSla = await this.sla.start(updated);
+      finalTicket = { ...updated, slaSnapshot: startedSla || preparedSlaSnapshot };
+    } catch (error) {
+      slaWarning = `Ticket ${updated.ticketCode} đã phân loại nhưng chưa khởi tạo được SLA.`;
+      ticketDiagnosticWarn("[TKT_TRIAGE_SLA_START_FAILED]", {
+        ticketId: updated.id,
+        ticketCode: updated.ticketCode,
+        error,
+      });
+    }
 
-    return { ok: true, value: updated };
+    await this.appendActivity(finalTicket.id, "Triage", command, current, finalTicket, `Triaged: Severity ${command.severityId}, Type ${command.ticketType}`);
+    await this.notify(finalTicket.id, "Triaged", command.actor.userId);
+
+    return slaWarning
+      ? { ok: true, value: finalTicket, code: "CompletedWithWarnings", warning: slaWarning }
+      : { ok: true, value: finalTicket };
   }
 
   public async changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
@@ -905,16 +886,4 @@ export class TicketCommandService implements ITicketCommandService {
   private failure<T>(code: NonNullable<ITicketCommandResult<T>["code"]>, message: string): ITicketCommandResult<T> {
     return { ok: false, code, message };
   }
-}
-
-function isMissingSlaConfiguration(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  // Keep this classifier aligned with the SLA gateway. A missing/unusable
-  // Project + Severity rule is an expected NotConfigured outcome; a failed
-  // SharePoint call, permission error or priority conflict must still fail
-  // closed before the Ticket is persisted.
-  return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
-    /No effective SLA mapping exists/i.test(message) ||
-    /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
-    /No valid SLA mapping is configured/i.test(message);
 }

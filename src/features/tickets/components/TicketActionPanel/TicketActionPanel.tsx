@@ -15,6 +15,7 @@ import type {
   ITicketCategoryOption,
   ITicketTriageOption,
   ITicketTriageSelection,
+  ITicketTypeChoice,
 } from "../../models/ITicketTriage";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import type { ITriageFormValues } from "../../viewmodels/useTicketTriageVM";
@@ -162,37 +163,21 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
   // Effective ticket types: prop → adapter (Incident/Service Request/etc.) → ticket snapshot
   // KHÔNG dùng triageOptions (SLA policies) làm ticket types
-  const effectiveTicketTypes = React.useMemo<readonly ITicketTriageOption[]>(() => {
-    const severityId = ticket?.severityId;
-    const severity = ticket?.severity;
-    const supportProjectId = ticket?.supportProjectId;
+  const effectiveTicketTypes = React.useMemo<readonly ITicketTypeChoice[]>(() => {
     const ticketType = ticket?.ticketType;
 
     if (ticketTypes.length > 0) return ticketTypes;
-    if (
-      catalog.ticketTypes.length > 0
-      && severityId !== undefined
-      && severity !== undefined
-      && supportProjectId !== undefined
-    ) {
+    if (catalog.ticketTypes.length > 0) {
       return catalog.ticketTypes.map((t) => ({
         key: t.value,
         label: t.label,
-        severityId,
-        severity,
-        supportProjectId,
       }));
     }
-    if (
-      ticketType
-      && severityId !== undefined
-      && severity !== undefined
-      && supportProjectId !== undefined
-    ) {
-      return [{ key: ticketType, label: ticketType, severityId, severity, supportProjectId }];
+    if (ticketType) {
+      return [{ key: ticketType, label: ticketType }];
     }
     return [];
-  }, [ticketTypes, catalog.ticketTypes, ticket?.ticketType, ticket?.severityId, ticket?.severity, ticket?.supportProjectId]);
+  }, [ticketTypes, catalog.ticketTypes, ticket?.ticketType]);
 
   // Effective priorities: adapter → prop → ticket snapshot
   const effectivePriorityOptions = React.useMemo(() => {
@@ -468,6 +453,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           resolveSlaConfiguration={catalogAdapter
             ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
             : undefined}
+          isLoadingSeverities={catalog.isLoadingSeverities}
           severities={effectiveSeverities}
           routingAdapter={routingAdapter}
           routingRegion={routingRegion}

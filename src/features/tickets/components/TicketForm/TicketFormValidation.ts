@@ -24,8 +24,5 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
   if (values.customerId === undefined) errors.customerId = "Vui lòng chọn khách hàng.";
   if (values.supportProjectId === undefined) errors.supportProjectId = "Vui lòng chọn dự án.";
-  if (values.severityId === undefined) errors.severityId = "Vui lòng chọn mức độ nghiêm trọng từ danh sách cấu hình.";
-  if (!values.priority) errors.priority = "Vui lòng chọn mức ưu tiên.";
-  if (!values.ticketType) errors.ticketType = "Vui lòng chọn loại phiếu.";
   return errors;
 };

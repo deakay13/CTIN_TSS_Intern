@@ -166,15 +166,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (projectId === undefined || projectId === null) {
       throw new Error("Vui lòng chọn Project.");
     }
-    if (values.severityId === undefined || values.severityId === null) {
-      throw new Error("Vui lòng chọn Severity.");
-    }
-    if (!values.priority) {
-      throw new Error("Vui lòng chọn Priority.");
-    }
-    if (!values.ticketType) {
-      throw new Error("Vui lòng chọn loại phiếu.");
-    }
     if (!values.summary?.trim()) {
       throw new Error("Vui lòng nhập tiêu đề yêu cầu.");
     }
@@ -198,9 +189,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial?.trim() || "",
-      severityId: values.severityId,
-      priority: values.priority,
-      ticketType: values.ticketType,
       attachments: (values.attachments || []).map((item) => ({ name: item.name, size: item.size })),
     });
     let identity = this.createIdentityByPayload.get(payloadIdentity);
@@ -249,9 +237,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       projectId: projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial,
-      severityId: values.severityId,
-      priority: values.priority,
-      ticketType: values.ticketType,
     };
 
     const result = await this.runtime.commandService.create(command);

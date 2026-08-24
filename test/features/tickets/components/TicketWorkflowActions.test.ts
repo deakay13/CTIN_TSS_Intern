@@ -35,6 +35,7 @@ describe("TicketWorkflowActions", () => {
   it("loads active support teams for assignment through the injected catalog adapter", async () => {
     const activeTeams = [{ value: "12", label: "Network Support Bắc (T001)" }];
     const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([]),
       loadSupportTeams: jest.fn().mockResolvedValue(activeTeams),
       loadTeamMembers: jest.fn().mockResolvedValue([]),
     };
@@ -92,6 +93,7 @@ describe("TicketWorkflowActions", () => {
 
     const triageButton = renderer.root.findAllByType("button").find((button) => button.props.iconName === "Tag");
     expect(triageButton).toBeDefined();
+    expect(triageButton?.props.label).toBe("Điều chỉnh phân loại");
     await act(async () => {
       triageButton?.props.onClick();
     });

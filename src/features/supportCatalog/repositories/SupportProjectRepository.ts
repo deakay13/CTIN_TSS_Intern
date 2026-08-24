@@ -53,8 +53,11 @@ export default class SupportProjectRepository extends ListRepository {
           "POId/Id",
           "POId/POCode",
           "VendorId/VendorID",
+          "SlaDefinitionId/Id",
+          "SlaDefinitionId/Title",
+          "SlaDefinitionId/SlaCode",
         ],
-        expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+        expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
         orderBy: [{ field: "ProjectCode", ascending: true }],
       });
     } catch (err) {
@@ -79,8 +82,11 @@ export default class SupportProjectRepository extends ListRepository {
             "POId/Id",
             "POId/Title",
             "VendorId/VendorID",
+            "SlaDefinitionId/Id",
+            "SlaDefinitionId/Title",
+            "SlaDefinitionId/SlaCode",
           ],
-          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+          expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
         });
       } catch (err2) {
         console.warn("[SupportProjectRepository] Fallback also failed.", err2);
@@ -164,8 +170,11 @@ export default class SupportProjectRepository extends ListRepository {
         "POId/POCode",
         "VendorId/Id",
         "VendorId/VendorID",
+        "SlaDefinitionId/Id",
+        "SlaDefinitionId/Title",
+        "SlaDefinitionId/SlaCode",
       ],
-      expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+      expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
       orderBy: [{ field: "ProjectCode", ascending: true }],
     };
   }

@@ -20,6 +20,7 @@ export interface IDropdownFieldProps {
   searchable?: boolean;
   allowFreeForm?: boolean;
   onlyShowOnSearch?: boolean;
+  menuMaxHeight?: number;
 }
 
 const removeVietnameseTones = (str: string) => {
@@ -43,6 +44,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
   searchable = false,
   allowFreeForm = false,
   onlyShowOnSearch = false,
+  menuMaxHeight = 260,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -222,7 +224,7 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
             directionalHint={DirectionalHint.bottomLeftEdge}
             directionalHintFixed={true}
             calloutWidth={containerRef.current?.clientWidth}
-            styles={{ calloutMain: { maxHeight: 260, overflowY: "auto", borderRadius: 8 } }}
+            styles={{ calloutMain: { maxHeight: menuMaxHeight, overflow: "hidden", borderRadius: 8 } }}
             setInitialFocus={false}
           >
             <div
@@ -233,7 +235,8 @@ const DropdownField2: React.FC<IDropdownFieldProps> = ({
                 top: "auto",
                 border: "none",
                 boxShadow: "none",
-                maxHeight: "none",
+                maxHeight: menuMaxHeight,
+                overflowY: "auto",
                 padding: "8px 0"
               }}
             >

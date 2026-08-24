@@ -9,7 +9,7 @@ export interface ITicketCreateRequester {
 export const validateTicketCreateInput = (command: ICreateTicketCommand): string | undefined => {
   const email = command.requesterEmail?.trim().toLowerCase() || "";
   const name = command.requesterName?.trim() || "";
-  if (!command.subject.trim() || !command.description.trim() || !command.ticketType.trim() || !command.priority.trim()) return "Subject, ticket type and priority are required.";
+  if (!command.subject.trim() || !command.description.trim()) return "Subject and description are required.";
   if (!email && !name) return "Requester email or requester name is required.";
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Requester email is invalid.";
   if (command.source === "Email" && !email) return "Email channel requires requester email.";

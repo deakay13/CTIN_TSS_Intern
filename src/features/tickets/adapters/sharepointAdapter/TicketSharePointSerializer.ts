@@ -80,6 +80,7 @@ export function serializeTicketUpdate(
   if (changes.approvalStatus !== undefined) result[TICKET_FIELDS.approvalStatus] = changes.approvalStatus;
   if (changes.subject !== undefined) result[TICKET_FIELDS.subject] = changes.subject;
   if (changes.priority !== undefined) result[TICKET_FIELDS.priority] = changes.priority;
+  if (changes.ticketType !== undefined) result[TICKET_FIELDS.ticketType] = changes.ticketType;
   if (changes.assignedTeamId !== undefined) {
     result[TICKET_FIELDS.assignedTeamLookupId] = changes.assignedTeamId > 0 ? changes.assignedTeamId : null;
   }

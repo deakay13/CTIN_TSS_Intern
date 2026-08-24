@@ -205,7 +205,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
       </div>
 
       <div className={styles.stickyFooter}>
-        <ActionButton disabled={vm.isSubmitting} iconName="Edit" label="Chỉnh lại phân loại" onClick={onBackToTriage} variant="ghost" />
+        <ActionButton disabled={vm.isSubmitting} iconName="Edit" label="Điều chỉnh phân loại" onClick={onBackToTriage} variant="ghost" />
         <ActionButton
           disabled={!vm.isValidToSubmit || vm.isSubmitting}
           iconName="AddGroup"

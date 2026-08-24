@@ -74,4 +74,5 @@ export interface ISupportCatalogManagement {
   getDeviceOptions?(): Promise<{ value: string; label: string; id?: number; assetCode?: string; serialNumber?: string }[]>;
   searchDeviceOptions?(keyword: string, selectedIds?: readonly string[], nextLink?: string): Promise<IDeviceOptionPage>;
   getPoOptions?(): Promise<{ value: string; label: string; id?: number; poCode?: string }[]>;
+  getSlaOptions?(): Promise<{ value: string; label: string }[]>;
 }

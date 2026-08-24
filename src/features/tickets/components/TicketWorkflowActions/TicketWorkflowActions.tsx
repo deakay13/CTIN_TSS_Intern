@@ -133,7 +133,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
           <ActionButton
             disabled={isExecuting}
             iconName="Tag"
-            label="Phân loại phiếu"
+            label={ticket.status === "New" ? "Phân loại phiếu" : "Điều chỉnh phân loại"}
             onClick={() => setActiveAction("triage")}
             variant="full"
           />

@@ -1,8 +1,9 @@
 import * as React from "react";
 import { DropdownField } from "@core/ui/fields";
+import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketSeverity } from "@features/supportCore";
 import type {
-  ITicketTriageOption,
+  ITicketTypeChoice,
 } from "../../models/ITicketTriage";
 import { PriorityComboBoxField } from "../TicketForm/PriorityComboBoxField";
 import styles from "../../styles/TicketActionPanel.module.scss";
@@ -20,8 +21,10 @@ export interface ITicketTechnicalClassificationFormProps {
   originalSeverityId?: number;
   originalSeverityLabel?: string;
   severities: readonly { id: number; code: string; label?: string }[];
-  ticketTypes: readonly ITicketTriageOption[];
+  ticketTypes: readonly ITicketTypeChoice[];
   priorityOptions?: readonly { value: string; label: string }[];
+  isLoadingSeverities?: boolean;
+  severityConfigurationMessage?: string;
   disabled?: boolean;
   errors?: Partial<Record<keyof ITicketTechnicalClassificationValues, string>>;
   onChange<K extends keyof ITicketTechnicalClassificationValues>(
@@ -37,6 +40,8 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   severities,
   ticketTypes,
   priorityOptions = [],
+  isLoadingSeverities = false,
+  severityConfigurationMessage,
   disabled = false,
   errors = {},
   onChange,
@@ -50,20 +55,12 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
     originalSeverityId && values.severityId && originalSeverityId !== values.severityId,
   );
 
-  // Guarantee current severityId is always present in dropdown options
   const severityDropdownOptions = React.useMemo(() => {
-    const list = severities.map((sev) => ({
+    return severities.map((sev) => ({
       value: String(sev.id),
       label: sev.label || `Mức ${sev.id} (${sev.code})`,
     }));
-    if (values.severityId !== undefined && !list.some((opt) => opt.value === String(values.severityId))) {
-      list.push({
-        value: String(values.severityId),
-        label: originalSeverityLabel || `Mức ${values.severityId}`,
-      });
-    }
-    return list;
-  }, [severities, values.severityId, originalSeverityLabel]);
+  }, [severities]);
 
   // Guarantee current ticketType is always present in dropdown options
   const typeOptions = React.useMemo(() => {
@@ -96,9 +93,18 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
     <div className={styles.triageStepCard}>
       <h5>2. Phân loại</h5>
 
+      {isLoadingSeverities && (
+        <div className={styles.loadingBox} role="status">
+          Đang tải mức độ nghiêm trọng theo cấu hình SLA của dự án...
+        </div>
+      )}
+      {!isLoadingSeverities && severityConfigurationMessage && (
+        <InlineAlert type="warning" message={severityConfigurationMessage} />
+      )}
+
       <div className={styles.formGrid}>
         <DropdownField
-          disabled={disabled}
+          disabled={disabled || isLoadingSeverities || severityDropdownOptions.length === 0}
           error={errors.severityId}
           label="Mức độ nghiêm trọng"
           onChange={(val) => {
@@ -108,7 +114,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
           options={severityDropdownOptions}
           placeholder="Chọn mức độ nghiêm trọng..."
           required
-          value={values.severityId !== undefined ? String(values.severityId) : ""}
+          value={selectedSeverity ? String(selectedSeverity.id) : ""}
         />
 
         {hasSeverityChanged && (

@@ -9,6 +9,27 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const eventsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaEventsSection.tsx",
+    ),
+    "utf8",
+  );
+  const warningsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaWarningsSection.tsx",
+    ),
+    "utf8",
+  );
+  const notificationLogPanel = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/events/SlaNotificationLogPanel.tsx",
+    ),
+    "utf8",
+  );
 
   it("uses a full-width workspace with the required checkpoints", () => {
     expect(stylesheet).toContain(".workspace");
@@ -38,5 +59,22 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(stylesheet).toContain("min-height: 44px");
     expect(stylesheet).toContain(":focus-visible");
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("places notification evaluation and its log page with SLA events", () => {
+    expect(eventsSection).toContain('id: "sla-events:evaluate-notifications"');
+    expect(eventsSection).toContain('id: "sla-events:notification-log"');
+    expect(eventsSection).toContain('label="Quét và gửi cảnh báo"');
+    expect(eventsSection).toContain("onBack={() => setShowNotificationLog(false)}");
+    expect(eventsSection).toContain("setShowNotificationLog(true)");
+    expect(eventsSection).toContain('title="Quét và gửi cảnh báo SLA?"');
+    expect(warningsSection).not.toContain("Quét và gửi cảnh báo");
+    expect(warningsSection).not.toContain("Nhật ký cảnh báo");
+    expect(warningsSection).not.toContain("notificationLogs");
+    expect(notificationLogPanel).toContain('aria-label="Nhật ký cảnh báo SLA"');
+    expect(notificationLogPanel).toContain('label="Quay lại Sự kiện SLA"');
+    expect(notificationLogPanel).toContain("onClick={onBack}");
+    expect(notificationLogPanel).toContain("{!isMobile && (");
+    expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
   });
 });

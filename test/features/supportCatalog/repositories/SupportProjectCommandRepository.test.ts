@@ -8,8 +8,7 @@ describe("SupportProjectCommandRepository", () => {
     owningRegion: "Central" as const,
     customerServiceStartAt: new Date("2026-01-03T00:00:00.000Z"),
     customerServiceEndAt: new Date("2027-05-27T00:00:00.000Z"),
-    slaPolicy: "SLA-03",
-    supportTeam: "Network Support Nam (T003)",
+    slaDefinitionId: 3,
     isActive: true,
     status: "Active",
   };
@@ -64,8 +63,8 @@ describe("SupportProjectCommandRepository", () => {
 
     expect(saved).toEqual(expect.objectContaining({
       customerName: "Đạt INTERN",
-      slaPolicy: "SLA-03",
-      supportTeam: "Network Support Nam (T003)",
+      slaDefinitionId: 3,
+      slaDefinitionLabel: "SLA-03",
     }));
 
     expect(consoleSpy).toHaveBeenCalledWith(
@@ -107,7 +106,24 @@ describe("SupportProjectCommandRepository", () => {
       expect.objectContaining({
         CustomerIdId: 9,
         DeviceIdId: { results: [21] },
+        SlaDefinitionIdId: 3,
       }),
+    );
+  });
+
+  it("clears the optional default SLA lookup when it is removed", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+
+    await commandRepository.create({
+      ...draft,
+      slaDefinitionId: undefined,
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ SlaDefinitionIdId: null }),
     );
   });
 

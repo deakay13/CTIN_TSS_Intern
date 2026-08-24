@@ -68,9 +68,10 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly customerId: number;
   readonly projectId: number;
   readonly deviceId?: number;
-  readonly severityId: number;
-  readonly ticketType: string;
-  readonly priority: TicketPriority;
+  /** Classification is assigned later by the Triage workflow. */
+  readonly severityId?: number;
+  readonly ticketType?: string;
+  readonly priority?: TicketPriority;
   readonly serialNumber?: string;
   readonly idempotencyKey?: string;
 }

@@ -175,6 +175,9 @@ const ManagedProjects: React.FC<
   const [dynamicDeviceOptions, setDynamicDeviceOptions] = React.useState<any[]>([]);
   const [dynamicPoOptions, setDynamicPoOptions] = React.useState<any[]>([]);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<any[]>([]);
+  const [dynamicSlaOptions, setDynamicSlaOptions] = React.useState<any[]>([]);
+  const [isSlaOptionsLoading, setIsSlaOptionsLoading] = React.useState(false);
+  const [slaOptionsError, setSlaOptionsError] = React.useState<string>();
   const [dynamicCategories, setDynamicCategories] = React.useState<readonly ISupportCategory[]>([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = React.useState(false);
   const [categoriesError, setCategoriesError] = React.useState<string>();
@@ -216,13 +219,30 @@ const ManagedProjects: React.FC<
     }
   }, [catalog]);
 
+  const loadSlaOptions = React.useCallback(async (): Promise<void> => {
+    if (!catalog.getSlaOptions) {
+      setSlaOptionsError("Không thể tải danh sách SLA mặc định.");
+      return;
+    }
+    setIsSlaOptionsLoading(true);
+    setSlaOptionsError(undefined);
+    try {
+      setDynamicSlaOptions(await catalog.getSlaOptions());
+    } catch {
+      setSlaOptionsError("Không thể tải danh sách SLA mặc định. Vui lòng thử lại.");
+    } finally {
+      setIsSlaOptionsLoading(false);
+    }
+  }, [catalog]);
+
   React.useEffect(() => {
     let mounted = true;
     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     if (typeof (catalog as any).getVendorOptions === "function") (catalog as any).getVendorOptions().then((o: any) => { if (mounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
+    loadSlaOptions().catch(() => {});
     return () => { mounted = false; };
-  }, [catalog]);
+  }, [catalog, loadSlaOptions]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
@@ -608,6 +628,8 @@ const ManagedProjects: React.FC<
         draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
         dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions} dynamicVendorOptions={dynamicVendorOptions}
+        dynamicSlaOptions={dynamicSlaOptions} isSlaOptionsLoading={isSlaOptionsLoading}
+        slaOptionsError={slaOptionsError} onRetrySlaOptions={loadSlaOptions}
         loadDeviceOptions={typeof (catalog as any).searchDeviceOptions === "function"
           ? (keyword: string, selectedIds: readonly string[], nextLink?: string) => (catalog as any).searchDeviceOptions(keyword, selectedIds, nextLink)
           : undefined}

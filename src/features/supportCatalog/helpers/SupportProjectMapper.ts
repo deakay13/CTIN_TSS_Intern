@@ -58,6 +58,13 @@ export class SupportProjectMapper {
       || this.lookupIds(item.VendorId)[0]
       || (typeof item.VendorId === "number" ? item.VendorId : undefined);
 
+    const slaDefinitionId = item.SlaDefinitionIdId
+      || this.lookupIds(item.SlaDefinitionId)[0]
+      || (typeof item.SlaDefinitionId === "number" ? item.SlaDefinitionId : undefined);
+    const slaDefinitionLabel = typeof item.SlaDefinitionId === "object" && item.SlaDefinitionId
+      ? item.SlaDefinitionId.SlaCode || item.SlaDefinitionId.Title || undefined
+      : undefined;
+
     const customerServiceStartAt = this.getOptionalDate(item, "ServiceStartDate");
     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
     const vendorServiceStartAt = this.getOptionalDate(item, "SupStartDate");
@@ -86,6 +93,8 @@ export class SupportProjectMapper {
       poCode,
       vendorId,
       vendorID,
+      slaDefinitionId,
+      slaDefinitionLabel,
       customerWarning: typeof item.CustomerWarning === "string" ? item.CustomerWarning : undefined,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
       owningRegion: typeof item.Region === "string" ? item.Region : undefined,

@@ -5,7 +5,7 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicket } from "../../models/ITicket";
-import type { ITicketTriageOption } from "../../models/ITicketTriage";
+import type { ITicketTypeChoice } from "../../models/ITicketTriage";
 import { TicketDataSummaryCard } from "./TicketDataSummaryCard";
 import { TicketTechnicalClassificationForm } from "./TicketTechnicalClassificationForm";
 import { TicketSlaCheckCard } from "./TicketSlaCheckCard";
@@ -22,8 +22,9 @@ export interface ITicketTriageStepProps {
   routingAdapter?: TicketRoutingAdapter;
   routingRegion?: string;
   isRoutingContextReady?: boolean;
-  ticketTypes: readonly ITicketTriageOption[];
+  ticketTypes: readonly ITicketTypeChoice[];
   priorityOptions?: readonly { value: string; label: string }[];
+  isLoadingSeverities?: boolean;
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode?: string;
     policyRevisionLabel?: string;
@@ -51,6 +52,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   isRoutingContextReady,
   ticketTypes,
   priorityOptions,
+  isLoadingSeverities = false,
   resolveSlaConfiguration,
   slaConfigurationError,
   canAssign = true,
@@ -63,9 +65,9 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   const vm = useTicketTriageVM({
     ticket,
     severities,
-    ticketTypes,
     resolveSlaConfiguration,
     slaConfigurationError,
+    isLoadingSeverities,
     onSubmitTriage,
   });
   const routing = useTicketScopeRecommendationVM({
@@ -106,6 +108,9 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
   }
 
   const projectCodeDisplay = ticket.projectSnapshot?.code || ticket.projectSnapshot?.name || "—";
+  const severityConfigurationMessage = !isLoadingSeverities && severities.length === 0
+    ? `Dự án ${projectCodeDisplay} chưa có mapping SLA đang hiệu lực. Hãy cấu hình Project + Mức độ nghiêm trọng trước khi phân loại.`
+    : undefined;
   const formatTarget = (minutes: number | undefined, dueAt?: Date): string | undefined => {
     if (dueAt) return `Hạn ${dueAt.toLocaleString("vi-VN")}`;
     if (minutes === undefined) return undefined;
@@ -121,7 +126,15 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       <TicketTechnicalClassificationForm
         disabled={vm.isSubmitting}
         errors={vm.errors}
-        onChange={(field, val) => vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues])}
+        isLoadingSeverities={isLoadingSeverities}
+        severityConfigurationMessage={severityConfigurationMessage}
+        onChange={(field, val) => {
+          vm.updateField(field as keyof ITriageFormValues, val as ITriageFormValues[keyof ITriageFormValues]);
+          if (field === "severityId") {
+            const selected = severities.find((severity) => severity.id === val);
+            vm.updateField("severity", selected?.code as ITriageFormValues["severity"]);
+          }
+        }}
         originalSeverityId={ticket.severityId}
         originalSeverityLabel={ticket.severity}
         priorityOptions={priorityOptions}
@@ -140,7 +153,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       <TicketSlaCheckCard
         canOverrideSla={canOverrideSla}
         disabled={vm.isSubmitting}
-        invalidMessage={slaConfigurationError || vm.slaResolutionError}
+        invalidMessage={severityConfigurationMessage || slaConfigurationError || vm.slaResolutionError}
         isOverrideSla={vm.values.isOverrideSla}
         onOverrideSlaChange={(field, val) => vm.updateField(field, val)}
         overrideSlaReason={vm.values.overrideSlaReason}
@@ -189,7 +202,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       {/* Sticky Footer */}
       <div className={styles.stickyFooter}>
         <ActionButton
-          disabled={vm.isSubmitting}
+          disabled={vm.isSubmitting || isLoadingSeverities || severities.length === 0}
           iconName="Cancel"
           label="Hủy"
           onClick={onClose}

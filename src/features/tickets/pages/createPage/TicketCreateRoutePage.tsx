@@ -42,9 +42,6 @@ const formFingerprint = (values: ITicketFormValues): string => stableHash(JSON.s
   projectId: values.supportProjectId ?? values.projectId,
   deviceId: values.deviceId,
   serial: values.serial?.trim() || "",
-  severityId: values.severityId,
-  priority: values.priority,
-  ticketType: values.ticketType,
 }));
 
 const ticketFingerprint = (ticket: ITicket): string => stableHash(JSON.stringify({
@@ -55,9 +52,6 @@ const ticketFingerprint = (ticket: ITicket): string => stableHash(JSON.stringify
   projectId: ticket.supportProjectId,
   deviceId: ticket.assetId,
   serial: ticket.serialNumber?.trim() || "",
-  severityId: ticket.severityId,
-  priority: ticket.priority,
-  ticketType: ticket.ticketType,
 }));
 
 const readPendingTicket = (scope: string, intakeId: number): IPendingIntakeTicket | null | undefined => {

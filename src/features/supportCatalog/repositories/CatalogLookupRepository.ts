@@ -92,50 +92,38 @@ export default class CatalogLookupRepository extends ListRepository {
 
   public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
     try {
-      let items: any[] = [];
-      try {
-        items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
-          select: ["Id", "Title", "SlaCode", "Status"],
-          orderBy: [{ field: "Title", ascending: true }],
-        });
-      } catch {
-        try {
-          items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
-            select: ["Id", "Title", "SlaCode"],
-          });
-        } catch {
-          items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions");
-        }
-      }
+      const items = await this.getAllItems<any>(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE || "TSS_SLADefinitions", {
+        select: ["Id", "Title", "SlaCode", "Status", "EffectiveFrom", "EffectiveTo"],
+        orderBy: [{ field: "SlaCode", ascending: true }],
+      });
+      const now = Date.now();
 
-      if (items && items.length > 0) {
-        const filtered = items.filter((item) => {
-          if (!item.Title && !item.SlaCode) return false;
-          if (item.Status) {
-            const status = String(item.Status).toLowerCase().trim();
-            return status.includes("published") || status.includes("ban hành") || status.includes("active") || status.includes("áp dụng");
-          }
-          return true;
-        });
+      return items
+        .filter((item) => {
+          if (!Number.isInteger(Number(item.Id)) || (!item.Title && !item.SlaCode)) return false;
+          const status = String(item.Status || "").toLowerCase().trim();
+          const isPublished = status === "published"
+            || status.includes("ban hành")
+            || status === "active"
+            || status.includes("áp dụng");
+          if (!isPublished) return false;
 
-        const listToMap = filtered.length > 0 ? filtered : items;
-        return listToMap.map((item) => {
-          const name = item.Title || item.SlaCode;
+          const effectiveFrom = item.EffectiveFrom ? new Date(item.EffectiveFrom).getTime() : undefined;
+          const effectiveTo = item.EffectiveTo ? new Date(item.EffectiveTo).getTime() : undefined;
+          return (!effectiveFrom || effectiveFrom <= now) && (!effectiveTo || effectiveTo >= now);
+        })
+        .map((item) => {
+          const code = String(item.SlaCode || "").trim();
+          const title = String(item.Title || "").trim();
           return {
-            value: name,
-            label: item.SlaCode && item.SlaCode !== name ? `${name} (${item.SlaCode})` : name,
+            value: String(item.Id),
+            label: code && title && code !== title ? `${code} - ${title}` : code || title,
           };
         });
-      }
     } catch (error) {
       console.error("[getSlaOptions error]:", error);
+      throw error;
     }
-
-    return [
-      { value: "SLA-GOLD", label: "SLA-GOLD (24/7 - Phản hồi 15p)" },
-      { value: "SLA-SILVER", label: "SLA-SILVER (8/5 - Phản hồi 1h)" },
-      { value: "SLA-BRONZE", label: "SLA-BRONZE (8/5 - Phản hồi 4h)" },
-    ];
   }
 
   public async getSupportTeamOptions(): Promise<{ value: string; label: string }[]> {

@@ -3,7 +3,7 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
-import { CustomTextField } from "@core/ui/fields";
+import { ConfirmDialog, CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -17,6 +17,7 @@ import type {
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
+import { SlaNotificationLogPanel } from "../events/SlaNotificationLogPanel";
 import { SlaQuickActionPanel, type SlaQuickAction } from "../events/SlaQuickActionPanel";
 import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
@@ -87,6 +88,7 @@ export const SlaEventsSection: React.FC<{
 }> = ({ vm }) => {
   const toast = useToast();
   const isCompactViewport = useIsMobile(1024);
+  const isMobile = useIsMobile(768);
   const [keyword, setKeyword] = React.useState("");
   const [state, setState] =
     React.useState<"All" | TicketSlaLifecycleState>("All");
@@ -104,6 +106,9 @@ export const SlaEventsSection: React.FC<{
   const [showRecalculation, setShowRecalculation] = React.useState(false);
   const [quickAction, setQuickAction] = React.useState<SlaQuickAction>();
   const [recalculationReason, setRecalculationReason] = React.useState("");
+  const [showNotificationLog, setShowNotificationLog] = React.useState(false);
+  const [isNotificationConfirmationOpen, setIsNotificationConfirmationOpen] = React.useState(false);
+  const [isEvaluatingNotifications, setIsEvaluatingNotifications] = React.useState(false);
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
 
   const ticketItems = vm.ticketSlaItems.filter(({ aggregate, readModel }) => {
@@ -178,15 +183,62 @@ export const SlaEventsSection: React.FC<{
     setQuickAction(action);
   };
 
-  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
-    id: "sla-events:controls",
-    label: "Điều khiển SLA",
-    iconName: "Settings",
-    intent: "primary",
-    visible: vm.ticketSla.snapshot.ticketId > 0 && (vm.canOperateSla || vm.canRecalculateSla),
-    onInvoke: () => setActivePage("controls"),
-    ariaLabel: "Mở điều khiển SLA cho phiếu đang chọn",
-  }], [vm.canOperateSla, vm.canRecalculateSla, vm.ticketSla.snapshot.ticketId]);
+  const evaluateNotifications = async (): Promise<void> => {
+    setIsEvaluatingNotifications(true);
+    try {
+      const result = await vm.evaluateNotifications();
+      if (!result) {
+        toast.error(vm.error || "Không thể quét và gửi cảnh báo SLA.");
+        return;
+      }
+      const message = `Đã quét ${result.totalTickets} Ticket SLA: ` +
+        `${result.evaluatedTickets} được đánh giá, ` +
+        `${result.createdNotifications} thông báo mới, ` +
+        `${result.existingNotifications} thông báo đã tồn tại, ` +
+        `${result.sentNotifications} thông báo đã gửi.`;
+      if (result.failedTickets || result.failedNotifications || result.issueCount) {
+        toast.warning(
+          `${message} Có ${result.failedTickets} Ticket lỗi, ${result.failedNotifications} thông báo gửi lỗi và ${result.issueCount} cảnh báo thiếu dữ liệu.`,
+        );
+      } else {
+        toast.success(message);
+      }
+      setIsNotificationConfirmationOpen(false);
+      setShowNotificationLog(true);
+    } finally {
+      setIsEvaluatingNotifications(false);
+    }
+  };
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "sla-events:evaluate-notifications",
+      label: "Quét và gửi cảnh báo",
+      iconName: "Processing",
+      intent: "primary",
+      visible: vm.canManageNotifications,
+      disabled: isEvaluatingNotifications,
+      loading: isEvaluatingNotifications,
+      onInvoke: () => setIsNotificationConfirmationOpen(true),
+      ariaLabel: "Quét và gửi cảnh báo SLA",
+    },
+    {
+      id: "sla-events:notification-log",
+      label: showNotificationLog ? "Quay lại sự kiện" : "Nhật ký cảnh báo",
+      iconName: showNotificationLog ? "Back" : "History",
+      visible: vm.canManageNotifications,
+      onInvoke: () => setShowNotificationLog((current) => !current),
+      ariaLabel: showNotificationLog ? "Quay lại danh sách sự kiện SLA" : "Xem nhật ký cảnh báo SLA",
+    },
+    {
+      id: "sla-events:controls",
+      label: "Điều khiển SLA",
+      iconName: "Settings",
+      visible: !showNotificationLog && vm.ticketSla.snapshot.ticketId > 0 && (vm.canOperateSla || vm.canRecalculateSla),
+      onInvoke: () => setActivePage("controls"),
+      ariaLabel: "Mở điều khiển SLA cho phiếu đang chọn",
+    },
+  ], [isEvaluatingNotifications, showNotificationLog, vm.canManageNotifications, vm.canOperateSla, vm.canRecalculateSla, vm.ticketSla.snapshot.ticketId]);
   useRegisterMobileActions("sla-events", mobileActions);
 
   const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([
@@ -198,12 +250,14 @@ export const SlaEventsSection: React.FC<{
 
   return (
     <>
-      <section className={styles.eventPage} aria-label="Sự kiện SLA">
+      <section className={styles.eventPage} aria-label={showNotificationLog ? "Nhật ký cảnh báo SLA" : "Sự kiện SLA"}>
         <header className={styles.eventPageHeader}>
           <div>
             <span className={styles.eyebrow}>THEO DÕI SLA</span>
-            <h3>Sự kiện SLA</h3>
-            <p>Thông tin phiếu yêu cầu, điều khiển SLA và lịch sử sự kiện.</p>
+            <h3>{showNotificationLog ? "Nhật ký cảnh báo" : "Sự kiện SLA"}</h3>
+            <p>{showNotificationLog
+              ? "Theo dõi kết quả quét, trạng thái gửi và xử lý lại thông báo SLA."
+              : "Thông tin phiếu yêu cầu, điều khiển SLA và lịch sử sự kiện."}</p>
           </div>
           <div className={styles.eventPageSelector}>
             {activePage ? (
@@ -223,6 +277,13 @@ export const SlaEventsSection: React.FC<{
           id="sla-event-overview"
           role="tabpanel"
         >
+          {showNotificationLog ? (
+            <SlaNotificationLogPanel
+              onBack={() => setShowNotificationLog(false)}
+              vm={vm}
+            />
+          ) : (
+            <>
           <section className={styles.eventPagePanel}>
             <div className={styles.sectionToolbar}>
               <div className={styles.eventFilters}>
@@ -256,6 +317,23 @@ export const SlaEventsSection: React.FC<{
                   value={keyword}
                   onChange={setKeyword}
                 />
+                {!isMobile && vm.canManageNotifications && (
+                  <ActionButton
+                    iconName="Processing"
+                    label="Quét và gửi cảnh báo"
+                    loading={isEvaluatingNotifications}
+                    onClick={() => setIsNotificationConfirmationOpen(true)}
+                    variant="full"
+                  />
+                )}
+                {!isMobile && vm.canManageNotifications && (
+                  <ActionButton
+                    iconName="History"
+                    label="Nhật ký cảnh báo"
+                    onClick={() => setShowNotificationLog(true)}
+                    variant="full"
+                  />
+                )}
               </div>
             </div>
             {!isCompactViewport && <div className={`${styles.ticketTableWrap} ${styles.slaDesktopTable}`}>
@@ -484,8 +562,22 @@ export const SlaEventsSection: React.FC<{
                                   </ol>
                                 )}
           </SidePanel>
+            </>
+          )}
         </div>
       </section>
+
+      <ConfirmDialog
+        cancelDisabled={isEvaluatingNotifications}
+        confirmDisabled={isEvaluatingNotifications}
+        confirmLabel={isEvaluatingNotifications ? "Đang xử lý..." : "Xác nhận"}
+        isConfirmLoading={isEvaluatingNotifications}
+        open={isNotificationConfirmationOpen}
+        subText="Hệ thống sẽ kiểm tra các Ticket SLA trong phạm vi bạn quản lý, tạo thông báo chưa tồn tại và gửi email cho người nhận được cấu hình."
+        title="Quét và gửi cảnh báo SLA?"
+        onCancel={() => setIsNotificationConfirmationOpen(false)}
+        onConfirm={() => { void evaluateNotifications(); }}
+      />
 
       <Modal
         footer={(

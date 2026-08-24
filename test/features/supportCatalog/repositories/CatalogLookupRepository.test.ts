@@ -1,7 +1,47 @@
 /**
- * @jest-environment jsdom
+ * @jest-environment node
  */
 import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+
+describe("CatalogLookupRepository.getSlaOptions", () => {
+  it("returns SharePoint IDs for published SLA definitions that are currently effective", async () => {
+    const repository = Object.create(CatalogLookupRepository.prototype) as CatalogLookupRepository;
+    const getAllItems = jest.fn().mockResolvedValue([
+      {
+        Id: 7,
+        SlaCode: "SLA-GOLD",
+        Title: "SLA Vàng",
+        Status: "Published",
+        EffectiveFrom: "2020-01-01T00:00:00.000Z",
+        EffectiveTo: "2099-12-31T23:59:59.000Z",
+      },
+      {
+        Id: 8,
+        SlaCode: "SLA-DRAFT",
+        Title: "SLA nháp",
+        Status: "Draft",
+      },
+      {
+        Id: 9,
+        SlaCode: "SLA-EXPIRED",
+        Title: "SLA hết hạn",
+        Status: "Published",
+        EffectiveTo: "2020-01-01T00:00:00.000Z",
+      },
+    ]);
+    (repository as any).getAllItems = getAllItems;
+
+    await expect(repository.getSlaOptions()).resolves.toEqual([
+      { value: "7", label: "SLA-GOLD - SLA Vàng" },
+    ]);
+    expect(getAllItems).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        select: ["Id", "Title", "SlaCode", "Status", "EffectiveFrom", "EffectiveTo"],
+      }),
+    );
+  });
+});
 
 describe("CatalogLookupRepository.getProjectOptions", () => {
   it("expands the CustomerId lookup with its configured CustomerCode field", async () => {

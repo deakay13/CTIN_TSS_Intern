@@ -203,9 +203,9 @@ export interface ITicketMasterDataGateway {
     customerId: number;
     projectId: number;
     deviceId?: number;
-    severityId: number;
-    priority: TicketPriority;
-    ticketType: string;
+    severityId?: number;
+    priority?: TicketPriority;
+    ticketType?: string;
   }): Promise<IMasterDataSnapshot>;
 }
 

@@ -20,6 +20,8 @@ export interface ISupportProject {
   poCode?: string;
   vendorId?: number;
   vendorID?: string;
+  slaDefinitionId?: number;
+  slaDefinitionLabel?: string;
   customerWarning?: string;
   vendorWarning?: string;
   owningRegion?: string;

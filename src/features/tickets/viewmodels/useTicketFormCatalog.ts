@@ -3,6 +3,7 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
+import { formatTicketSeverityDisplay } from "@features/supportCore";
 
 export interface IUseTicketFormCatalogOptions {
   catalogAdapter?: TicketCatalogAdapter;
@@ -114,14 +115,7 @@ export const useTicketFormCatalog = ({
       }).catch(reportError);
     }
 
-    if (mode === "create" || mode === "triage") {
-      setIsLoadingSeverities(true);
-      void catalogAdapter.loadSeverities().then((loaded) => {
-        if (isMounted) setSeverities(loaded);
-      }).catch(reportError).finally(() => {
-        if (isMounted) setIsLoadingSeverities(false);
-      });
-
+    if (mode === "triage") {
       void catalogAdapter.loadPriorities().then((loaded) => {
         if (isMounted && loaded.length > 0) setPriorities(loaded);
       }).catch(reportError);
@@ -131,7 +125,7 @@ export const useTicketFormCatalog = ({
       }).catch(reportError);
     }
 
-    if (mode === "create" || mode === "triage" || mode === "assignment") {
+    if (mode === "triage" || mode === "assignment") {
       void catalogAdapter.loadSupportTeams().then((loaded) => {
         if (isMounted && loaded.length > 0) setSupportTeams(loaded);
       }).catch(reportError);
@@ -147,6 +141,37 @@ export const useTicketFormCatalog = ({
       isMounted = false;
     };
   }, [catalogAdapter, includeTeamMembers, mode, reloadToken]);
+
+  // Triage may only select severities covered by an effective SLA mapping of
+  // the ticket's current Project. The SLA gateway resolves duplicate mappings
+  // using their configured Priority before returning this coverage.
+  React.useEffect(() => {
+    if (!catalogAdapter || mode !== "triage") return;
+    let isMounted = true;
+
+    setSeverities([]);
+    if (!activeProjectId) {
+      setIsLoadingSeverities(false);
+      return () => { isMounted = false; };
+    }
+
+    setIsLoadingSeverities(true);
+    void catalogAdapter.loadProjectSlaCoverage(activeProjectId).then((coverage) => {
+      if (!isMounted) return;
+      setSeverities(coverage.severities.map((severity) => ({
+        id: severity.id,
+        code: severity.code,
+        label: formatTicketSeverityDisplay(severity.level) || severity.code,
+      })));
+    }).catch((reason: unknown) => {
+      if (!isMounted) return;
+      setError(toTicketUserMessage(reason, "Không thể tải mức độ nghiêm trọng theo cấu hình SLA của dự án."));
+    }).finally(() => {
+      if (isMounted) setIsLoadingSeverities(false);
+    });
+
+    return () => { isMounted = false; };
+  }, [activeProjectId, catalogAdapter, mode, reloadToken]);
 
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.

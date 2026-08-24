@@ -117,6 +117,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.lookupRepo.getVendorOptions();
   }
 
+  public async getSlaOptions(): Promise<{ value: string; label: string }[]> {
+    return this.lookupRepo.getSlaOptions();
+  }
+
   public async listAssets(): Promise<readonly IAsset[]> {
     return this.assetRepo.getAll();
   }

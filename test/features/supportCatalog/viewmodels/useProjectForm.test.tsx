@@ -1,6 +1,6 @@
 import { act, create } from "react-test-renderer";
 import * as React from "react";
-import { useProjectForm } from "../../../../src/features/supportCatalog/viewmodels/useProjectForm";
+import { EMPTY_DRAFT, useProjectForm } from "../../../../src/features/supportCatalog/viewmodels/useProjectForm";
 import { parseDateFilter, formatDateDisplay } from "../../../../src/features/supportCatalog/helpers/utils";
 
 describe("useProjectForm - Unit Tests", () => {
@@ -15,10 +15,11 @@ describe("useProjectForm - Unit Tests", () => {
       onSaveMock,
       parseDateFilter,
       formatDateDisplay,
-      [{ value: "1", label: "SLA Vàng" }],
-      [{ value: "2", label: "Team NOC" }],
+      [],
+      [],
+      [],
       [{ id: 10, code: "CUST-10", name: "VNPT" }],
-      true,
+      jest.fn(),
       jest.fn(),
       jest.fn(),
       {}
@@ -45,14 +46,14 @@ describe("useProjectForm - Unit Tests", () => {
 
     act(() => {
       hook.setDraft({
+        ...EMPTY_DRAFT,
         code: "PRJ-001",
         projectName: "Test Project",
         customerName: "10",
         owningRegion: "North",
         customerServiceStartAt: "25/12/2026",
         customerServiceEndAt: "01/12/2026",
-        slaPolicy: "1",
-        supportTeam: "2",
+        slaDefinitionId: "1",
         isActive: true,
         status: "Active",
       });
@@ -72,14 +73,14 @@ describe("useProjectForm - Unit Tests", () => {
 
     act(() => {
       hook.setDraft({
+        ...EMPTY_DRAFT,
         code: "PRJ-VALID",
         projectName: "Valid Project",
         customerName: "10",
         owningRegion: "North",
         customerServiceStartAt: "01/10/2026",
         customerServiceEndAt: "31/12/2026",
-        slaPolicy: "1",
-        supportTeam: "2",
+        slaDefinitionId: "3",
         isActive: true,
         status: "Active",
       });
@@ -93,6 +94,7 @@ describe("useProjectForm - Unit Tests", () => {
     expect(onSaveMock).toHaveBeenCalledWith(
       expect.objectContaining({
         code: "PRJ-VALID",
+        slaDefinitionId: 3,
         isActive: true,
       }),
       undefined
@@ -131,5 +133,22 @@ describe("useProjectForm - Unit Tests", () => {
       expect.objectContaining({ customerName: "10" }),
       undefined,
     );
+  });
+
+  it("loads the existing default SLA when editing a project", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    await act(async () => {
+      await hook.openEditModal({
+        id: 42,
+        code: "PRJ-042",
+        projectName: "Dự án 42",
+        customerId: 10,
+        slaDefinitionId: 7,
+      });
+    });
+
+    expect(hook.draft.slaDefinitionId).toBe("7");
   });
 });

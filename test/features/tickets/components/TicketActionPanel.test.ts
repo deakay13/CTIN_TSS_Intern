@@ -31,11 +31,12 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketStepperHeader", 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketTriageStep: (props: { routingAdapter?: unknown; onSubmitTriage(values: unknown): Promise<void> | void; onTriageSaved?(routing: { severity?: string; slaKey?: string }): void; onContinueToAssign(): void }) => ReactRenderer.createElement(
+    TicketTriageStep: (props: { routingAdapter?: unknown; ticketTypes?: readonly { key: string; label: string }[]; onSubmitTriage(values: unknown): Promise<void> | void; onTriageSaved?(routing: { severity?: string; slaKey?: string }): void; onContinueToAssign(): void }) => ReactRenderer.createElement(
       "triage-step",
       {
         "data-component": "triage-step",
         hasRoutingAdapter: Boolean(props.routingAdapter),
+        ticketTypes: props.ticketTypes,
         onSubmit: async () => {
           await props.onSubmitTriage({
           severityId: 3,
@@ -97,6 +98,25 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it("shows catalog ticket types before a new Ticket has classification", () => {
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: {
+        ...ticket,
+        severityId: undefined,
+        severity: undefined,
+        ticketType: undefined,
+      },
+      initialAction: "triage",
+      onClose: jest.fn(),
+      onSubmitTriage: jest.fn(),
+    }));
+
+    expect(renderer.root.findByProps({ "data-component": "triage-step" }).props.ticketTypes)
+      .toEqual([{ key: "Incident", label: "Incident" }]);
+    renderer.unmount();
+  });
+
   it.each([320, 375, 768, 769, 1024, 1025, 1440])("keeps routing scopes connected at the %ipx layout checkpoint", (width) => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
     const renderer = create(React.createElement(TicketActionPanel, {

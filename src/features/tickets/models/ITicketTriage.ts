@@ -16,9 +16,12 @@ export interface ITicketTriageCommand extends ITicketTriageSelection {
   actor: ISupportAccess;
 }
 
-export interface ITicketTriageOption {
+export interface ITicketTypeChoice {
   key: string;
   label: string;
+}
+
+export interface ITicketTriageOption extends ITicketTypeChoice {
   severityId: number;
   severity: TicketSeverity;
   supportProjectId: number;

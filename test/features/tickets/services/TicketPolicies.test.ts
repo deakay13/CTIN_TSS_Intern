@@ -53,6 +53,11 @@ describe("Tickets - Policies Suite", () => {
     it("keeps the Email-channel requester constraint", () => {
       expect(validateTicketCreateInput(makeCommand({ source: "Email", requesterEmail: "" }))).toBe("Requester email or requester name is required.");
     });
+
+    it("does not require classification data when creating a Ticket", () => {
+      const command = makeCommand({ ticketType: undefined, priority: undefined, severityId: undefined });
+      expect(validateTicketCreateInput(command)).toBeUndefined();
+    });
   });
 
   describe("TicketResolutionContentPolicy", () => {

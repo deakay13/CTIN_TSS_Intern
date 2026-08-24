@@ -71,7 +71,10 @@ export const useTicketFormVM = ({
     description: initialValues.description || "",
     requesterName: initialValues.requesterName || "",
     serial: initialValues.serial || "",
-    ticketType: initialValues.ticketType || "",
+    ticketType: "",
+    severityId: undefined,
+    severity: undefined,
+    priority: undefined,
     supportProjectId: initialValues.supportProjectId ?? initialValues.projectId,
     projectId: initialValues.projectId ?? initialValues.supportProjectId,
     attachments: initialValues.attachments || [],
@@ -303,17 +306,6 @@ export const useTicketFormVM = ({
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
-    if (isResolvingSla) {
-      setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
-      return;
-    }
-    // NotConfigured is a valid SRS outcome: the Ticket may be created and
-    // carries an explicit NotConfigured SLA snapshot. Only a missing preview
-    // or a technical resolution error blocks the confirmation step.
-    if (!slaResolution || (slaResolutionError && slaResolution?.state !== "NotConfigured")) {
-      setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
-      return;
-    }
     setIsConfirmDialogOpen(true);
   };
 

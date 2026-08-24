@@ -30,6 +30,9 @@ const PROJECT_TABLE_SELECT = [
   "POId/Title",
   "POId/POCode",
   "VendorId/VendorID",
+  "SlaDefinitionId/Id",
+  "SlaDefinitionId/Title",
+  "SlaDefinitionId/SlaCode",
 ];
 
 const DIAGNOSTIC_FIELDS = [
@@ -42,6 +45,7 @@ const DIAGNOSTIC_FIELDS = [
   "vendorServiceEndAt",
   "customerWarning",
   "vendorWarning",
+  "slaDefinitionId",
 ] as const;
 
 const PAYLOAD_FIELD_BY_PROJECT_FIELD: Record<string, string> = {
@@ -54,6 +58,7 @@ const PAYLOAD_FIELD_BY_PROJECT_FIELD: Record<string, string> = {
   vendorServiceEndAt: "SupEndDate",
   customerWarning: "CustomerWarning",
   vendorWarning: "VendorWarning",
+  slaDefinitionId: "SlaDefinitionIdId",
 };
 
 export class SupportProjectCommandRepository {
@@ -95,7 +100,7 @@ export class SupportProjectCommandRepository {
         id,
         {
           select: PROJECT_TABLE_SELECT,
-          expand: ["CustomerId", "DeviceId", "POId", "VendorId"],
+          expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
         },
       );
       const readBackMapped = readBackRaw
@@ -146,6 +151,7 @@ export class SupportProjectCommandRepository {
       SupEndDate: draft.vendorServiceEndAt?.toISOString(),
       CustomerWarning: draft.customerWarning || "",
       VendorWarning: draft.vendorWarning || "",
+      SlaDefinitionIdId: draft.slaDefinitionId || null,
     };
 
     const customerId = await SupportProjectLookupHelper.resolveCustomerId(this.repo, draft.customerName);

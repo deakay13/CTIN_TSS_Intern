@@ -13,6 +13,7 @@ export interface IProjectFormValues {
   deviceIds: string[];
   poId: string;
   vendorId: string;
+  slaDefinitionId: string;
   customerWarning: string;
   vendorWarning: string;
 }
@@ -29,6 +30,7 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   deviceIds: [],
   poId: "",
   vendorId: "",
+  slaDefinitionId: "",
   customerWarning: "",
   vendorWarning: "",
 };
@@ -118,6 +120,7 @@ export const useProjectForm = (
         .map((deviceId: number) => String(deviceId)),
       poId: project.poId ? String(project.poId) : "",
       vendorId: project.vendorId ? String(project.vendorId) : "",
+      slaDefinitionId: project.slaDefinitionId ? String(project.slaDefinitionId) : "",
       customerWarning: project.customerWarning || "",
       vendorWarning: project.vendorWarning || "",
     });
@@ -162,6 +165,7 @@ export const useProjectForm = (
         deviceIds: draft.deviceIds.map((deviceId) => Number(deviceId)),
         poId: draft.poId ? Number(draft.poId) : undefined,
         vendorId: draft.vendorId ? Number(draft.vendorId) : undefined,
+        slaDefinitionId: draft.slaDefinitionId ? Number(draft.slaDefinitionId) : undefined,
       }, editingId);
       closeModal();
     } catch (err: any) {

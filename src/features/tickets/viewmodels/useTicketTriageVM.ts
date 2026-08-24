@@ -2,7 +2,6 @@ import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity } from "@features/supportCore";
 import type { ITicket } from "../models/ITicket";
-import type { ITicketTriageOption } from "../models/ITicketTriage";
 import type { SlaCheckStatus } from "../components/TicketActionPanel/TicketSlaCheckCard";
 
 export interface ITriageFormValues {
@@ -18,7 +17,6 @@ export interface ITriageFormValues {
 export interface IUseTicketTriageVMOptions {
   ticket: ITicket;
   severities: readonly { id: number; code: string; label?: string }[];
-  ticketTypes: readonly ITicketTriageOption[];
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode?: string;
     policyRevisionLabel?: string;
@@ -29,15 +27,16 @@ export interface IUseTicketTriageVMOptions {
     resolutionDueAt?: Date;
   }>;
   slaConfigurationError?: string;
+  isLoadingSeverities?: boolean;
   onSubmitTriage(values: ITriageFormValues): Promise<void> | void;
 }
 
 export const useTicketTriageVM = ({
   ticket,
   severities = [],
-  ticketTypes = [],
   resolveSlaConfiguration,
   slaConfigurationError,
+  isLoadingSeverities = false,
   onSubmitTriage,
 }: IUseTicketTriageVMOptions) => {
   const [values, setValues] = React.useState<ITriageFormValues>(() => ({
@@ -92,15 +91,26 @@ export const useTicketTriageVM = ({
     }));
   }, [ticket]);
 
+  React.useEffect(() => {
+    if (isLoadingSeverities || ticket.severityId || values.severityId || severities.length !== 1) return;
+    const onlySeverity = severities[0];
+    setValues((previous) => ({
+      ...previous,
+      severityId: onlySeverity.id,
+      severity: onlySeverity.code as ITriageFormValues["severity"],
+    }));
+  }, [isLoadingSeverities, severities, ticket.severityId, values.severityId]);
+
   const slaCheckStatus = React.useMemo<SlaCheckStatus>(() => {
-    if (isResolvingSla) return "loading";
+    if (isLoadingSeverities || isResolvingSla) return "loading";
     if (slaConfigurationError || slaResolutionError) return "invalid";
+    if (!values.severityId || !severities.some((severity) => severity.id === values.severityId)) return "invalid";
     if (slaResolution?.state === "NotConfigured") return "notConfigured";
     if (slaResolution?.policyCode) return "valid";
     if (!ticket.slaSnapshot?.policyCode) return "invalid";
     if (values.severityId !== ticket.severityId && !slaResolution) return "invalid";
     return "valid";
-  }, [isResolvingSla, slaConfigurationError, slaResolutionError, ticket, values.severityId, slaResolution]);
+  }, [isLoadingSeverities, isResolvingSla, severities, slaConfigurationError, slaResolutionError, ticket, values.severityId, slaResolution]);
 
   const updateField = <K extends keyof ITriageFormValues>(field: K, value: ITriageFormValues[K]): void => {
     setValues((previous) => ({ ...previous, [field]: value }));
@@ -114,13 +124,15 @@ export const useTicketTriageVM = ({
 
   const validate = (): boolean => {
     const nextErrors: Partial<Record<keyof ITriageFormValues, string>> = {};
-    if (!values.severityId) nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng.";
+    if (!values.severityId || !severities.some((severity) => severity.id === values.severityId)) {
+      nextErrors.severityId = "Vui lòng chọn mức độ nghiêm trọng đã được cấu hình SLA cho dự án.";
+    }
     if (!values.ticketType) nextErrors.ticketType = "Vui lòng chọn loại phiếu yêu cầu.";
     if (slaCheckStatus === "loading") {
       nextErrors.overrideSlaReason = "Đang kiểm tra cấu hình chính sách dịch vụ. Vui lòng chờ.";
-    } else if (slaCheckStatus === "invalid" && !values.isOverrideSla) {
+    } else if ((slaCheckStatus === "invalid" || slaCheckStatus === "notConfigured") && !values.isOverrideSla) {
       nextErrors.overrideSlaReason = "Không thể phân loại khi chưa có SLA đã phát hành hợp lệ hoặc quyền xử lý ngoại lệ.";
-    } else if (slaCheckStatus === "invalid" && values.isOverrideSla && !values.overrideSlaReason.trim()) {
+    } else if ((slaCheckStatus === "invalid" || slaCheckStatus === "notConfigured") && values.isOverrideSla && !values.overrideSlaReason.trim()) {
       nextErrors.overrideSlaReason = "Vui lòng nhập lý do tiếp tục ngoại lệ SLA.";
     }
     setErrors(nextErrors);

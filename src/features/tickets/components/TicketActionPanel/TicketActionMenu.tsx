@@ -49,7 +49,7 @@ export const TicketActionMenu: React.FC<ITicketActionMenuProps> = ({
     {canTriage && (
       <ActionButton
         iconName="Tag"
-        label={isNewStatus ? "Phân loại phiếu" : "Chỉnh lại phân loại"}
+        label={isNewStatus ? "Phân loại phiếu" : "Điều chỉnh phân loại"}
         onClick={() => onSelectAction("triage")}
         variant="full"
       />

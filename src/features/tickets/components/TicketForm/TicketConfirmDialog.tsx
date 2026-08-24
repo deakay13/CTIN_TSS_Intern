@@ -70,26 +70,6 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
             <th>Dự án</th>
             <td>{summary.projectName || "—"}</td>
           </tr>
-          <tr>
-            <th>Mức độ nghiêm trọng</th>
-            <td>{summary.severityLabel || "—"}</td>
-          </tr>
-          <tr>
-            <th>Mức ưu tiên</th>
-            <td>{summary.priorityLabel || "—"}</td>
-          </tr>
-          <tr>
-            <th>Loại phiếu</th>
-            <td>{summary.ticketTypeLabel || "—"}</td>
-          </tr>
-          <tr>
-            <th>SLA áp dụng</th>
-            <td>{summary.slaName || "Chưa xác định"}</td>
-          </tr>
-          <tr>
-            <th>Nhóm đề xuất</th>
-            <td>{summary.recommendedTeam || "Chưa xác định"}</td>
-          </tr>
           {summary.isOverride && (
             <tr>
               <th>Lý do ngoại lệ</th>
@@ -98,12 +78,6 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
           )}
         </tbody>
       </table>
-
-      {summary.recommendedTeam && (
-        <p role="note" style={{ color: "#64748b", fontSize: "12px", marginTop: "12px", marginBottom: "4px" }}>
-          Gợi ý sơ bộ — Phiếu chưa được phân công. Nhóm sẽ được tính lại khi thực hiện Phân bổ nhân sự.
-        </p>
-      )}
     </Modal>
   );
 };
