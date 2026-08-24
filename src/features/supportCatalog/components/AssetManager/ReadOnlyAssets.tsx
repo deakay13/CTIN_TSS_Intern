@@ -62,6 +62,7 @@ export interface IAssetNavigationProps {
   readonly onClearContext: () => void;
   readonly canViewProjects: boolean;
   readonly canCreateDevices: boolean;
+  readonly canCreateProjects: boolean;
   readonly guidedIntent?: MdmGuidedCreationIntent;
   clearGuidedIntent(): void;
 }

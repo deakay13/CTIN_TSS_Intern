@@ -21,6 +21,7 @@ export function useAssetCatalogManager(
   guidedIntent: any,
   clearGuidedIntent: any,
   canCreateDevices: boolean,
+  canCreateProjects: boolean,
   rmaRepository: any
 ) {
   const isMobile = useIsMobile(768);
@@ -37,6 +38,10 @@ export function useAssetCatalogManager(
   }), []);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
+  const [nextProjectCreation, setNextProjectCreation] = React.useState<{
+    readonly asset: IAsset;
+    readonly customerCode: string;
+  }>();
   const addToast = React.useCallback((type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]), []);
   const removeToast = React.useCallback((id: string) => setToasts(prev => prev.filter(t => t.id !== id)), []);
 
@@ -75,16 +80,17 @@ export function useAssetCatalogManager(
     if (saved) {
       addToast("success", "Thành công", id ? "Cập nhật thiết bị thành công!" : "Tạo thiết bị thành công!");
     }
+    return saved;
+  }, (asset, creationContext) => {
+    if (canCreateProjects) {
+      setNextProjectCreation({ asset, customerCode: creationContext.customerCode });
+    }
   });
 
   useAssetGuidedCreation({
     guidedIntent,
     canCreateDevices,
-    isProjectsLoading,
-    projectsError,
-    contextFilter,
-    projects,
-    openAddModalForProject: formVM.openAddModalForProject,
+    openAddModalForCustomer: formVM.openAddModalForCustomer,
     clearGuidedIntent,
     addToast
   });
@@ -167,6 +173,8 @@ export function useAssetCatalogManager(
     canImport,
     canReplaceSerial,
     toasts,
+    nextProjectCreation,
+    dismissNextProjectCreation: () => setNextProjectCreation(undefined),
     removeToast,
     vm,
     listVM,

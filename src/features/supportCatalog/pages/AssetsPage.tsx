@@ -29,6 +29,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
   const {
     canViewProjects,
     canCreateDevices,
+    canCreateProjects,
   } = useMdmDestinationAccessVM();
 
   React.useEffect(() => {
@@ -44,6 +45,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
     onClearContext: () => query.clear("projectId"),
     canViewProjects,
     canCreateDevices,
+    canCreateProjects,
     guidedIntent: pendingIntent,
     clearGuidedIntent: clearPendingIntent,
   };

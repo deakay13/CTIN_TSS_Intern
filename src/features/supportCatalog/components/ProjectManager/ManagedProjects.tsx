@@ -206,7 +206,7 @@ export const ManagedProjects: React.FC<
   }, [catalog, dynamicDeviceOptions.length, formVM.isImportModalOpen]);
 
   React.useEffect(() => {
-    if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomer") return;
+    if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomerAndDevice") return;
     if (!canCreateProjects) {
       clearGuidedIntent();
       return;
@@ -230,7 +230,9 @@ export const ManagedProjects: React.FC<
         customer.isActive === true &&
         customer.code.trim().toLowerCase() === normalizedCode,
     );
-    if (matches.length === 1) formVM.openAddModalForCustomer(matches[0]);
+    if (matches.length === 1) {
+      formVM.openAddModalForCustomerAndDevice(matches[0], guidedIntent.deviceId);
+    }
     else addToast("warning", "Không thể tạo Dự án", "Không tìm thấy Khách hàng phù hợp trong phạm vi dữ liệu của bạn.");
     clearGuidedIntent();
   }, [
@@ -240,7 +242,7 @@ export const ManagedProjects: React.FC<
     contextFilter.customerCode,
     contextFilter.invalid,
     dynamicCategories,
-    formVM.openAddModalForCustomer,
+    formVM.openAddModalForCustomerAndDevice,
     guidedIntent,
     isCategoriesLoading,
     loadCategories,
@@ -359,7 +361,7 @@ export const ManagedProjects: React.FC<
       )}
       <ProjectMetricCards totalCount={totalCount} />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
-        {categoriesError && guidedIntent?.kind === "createProjectForCustomer" && (
+        {categoriesError && guidedIntent?.kind === "createProjectForCustomerAndDevice" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={categoriesError} />
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={() => { void loadCategories(); }} />

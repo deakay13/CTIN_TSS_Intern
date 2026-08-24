@@ -18,7 +18,10 @@ import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
 import ReportSourceRowValidationError, {
   isReportSourceRowValidationError,
 } from "./ReportSourceRowValidationError";
-import type { ReportSourceValidationReason } from "../domain/models/ReportDataQuality";
+import type {
+  IReportSourceValidationDiagnostic,
+  ReportSourceValidationReason,
+} from "../domain/models/ReportDataQuality";
 
 const SLA_STATUSES: readonly ReportSlaStatus[] = [
   "Not Started",
@@ -190,13 +193,14 @@ export class ReportSharePointMapper {
 
   public mapStatusActivity(
     row: Record<string, unknown>,
-  ): IReportStatusActivityFact {
+  ): IReportStatusActivityFact | undefined {
     return this.withRowIdentity(row, this.rawLookupId(row, "TicketId"), () => {
       this.requiredChoice(
         row.ActivityType,
         ["Status"],
         "TSS_TicketActivities.ActivityType",
       );
+      if (this.isStatusTransitionAudit(row.NewValueJson)) return undefined;
       const previous = this.parseStatusJson(
         row.PreviousValueJson,
         "PreviousValueJson",
@@ -304,8 +308,8 @@ export class ReportSharePointMapper {
         if (trimmed.startsWith("{") || trimmed.startsWith('"')) {
           try {
             const parsed: unknown = JSON.parse(trimmed);
-            if (this.isRecord(parsed) && typeof parsed.status === "string") {
-              rawStatus = parsed.status;
+            if (this.isRecord(parsed)) {
+              rawStatus = this.statusFromRecord(parsed) ?? trimmed;
             } else if (typeof parsed === "string") {
               rawStatus = parsed;
             } else {
@@ -318,8 +322,7 @@ export class ReportSharePointMapper {
           rawStatus = trimmed;
         }
       } else if (this.isRecord(value)) {
-        if (typeof value.status === "string") rawStatus = value.status;
-        else if (typeof value.Value === "string") rawStatus = value.Value;
+        rawStatus = this.statusFromRecord(value) ?? value;
       }
       const mapped = mapSharePointTicketStatus(rawStatus);
       if (!mapped && field === "PreviousValueJson") {
@@ -330,9 +333,92 @@ export class ReportSharePointMapper {
       if (field === "PreviousValueJson") {
         return "New";
       }
-      if (isReportSourceRowValidationError(error)) throw error;
+      if (isReportSourceRowValidationError(error)) {
+        throw error.withDiagnostic(this.describeStatusValue(value));
+      }
       throw error;
     }
+  }
+
+  private describeStatusValue(value: unknown): IReportSourceValidationDiagnostic {
+    if (value === undefined || value === null) {
+      return { valueShape: "empty" };
+    }
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return { valueShape: "empty" };
+      if (!trimmed.startsWith("{") && !trimmed.startsWith('"')) {
+        return { valueShape: "plainText" };
+      }
+      try {
+        return this.describeParsedStatusValue(JSON.parse(trimmed));
+      } catch (_error) {
+        return { valueShape: "invalidJson" };
+      }
+    }
+    if (this.isRecord(value)) return this.describeParsedStatusValue(value);
+    return { valueShape: "invalidType" };
+  }
+
+  private describeParsedStatusValue(value: unknown): IReportSourceValidationDiagnostic {
+    if (typeof value === "string") return { valueShape: "jsonString" };
+    if (!this.isRecord(value)) return { valueShape: "jsonObject" };
+
+    if (typeof value.status === "string") {
+      return {
+        valueShape: "statusEnvelope",
+        statusSource: "status",
+        statusCandidate: this.statusCandidate(value.status),
+      };
+    }
+    const changes = value.changes;
+    if (this.isRecord(changes) && typeof changes.status === "string") {
+      return {
+        valueShape: "transitionJournal",
+        statusSource: "changes.status",
+        statusCandidate: this.statusCandidate(changes.status),
+      };
+    }
+    if (typeof value.targetStatus === "string") {
+      return {
+        valueShape: "transitionJournal",
+        statusSource: "targetStatus",
+        statusCandidate: this.statusCandidate(value.targetStatus),
+      };
+    }
+    return { valueShape: "jsonObject" };
+  }
+
+  private statusFromRecord(value: Record<string, unknown>): string | undefined {
+    if (typeof value.status === "string") return value.status;
+    if (typeof value.Value === "string") return value.Value;
+    const changes = value.changes;
+    if (this.isRecord(changes) && typeof changes.status === "string") {
+      return changes.status;
+    }
+    return typeof value.targetStatus === "string" ? value.targetStatus : undefined;
+  }
+
+  public isStatusTransitionAudit(value: unknown): boolean {
+    let parsed: unknown = value;
+    if (typeof value === "string") {
+      try {
+        parsed = JSON.parse(value);
+      } catch (_error) {
+        return false;
+      }
+    }
+    if (!this.isRecord(parsed) || typeof parsed.operationKey !== "string") {
+      return false;
+    }
+    return parsed.outcome === "RetryRequired" || parsed.outcome === "Superseded";
+  }
+
+  private statusCandidate(value: string): string | undefined {
+    const candidate = value.trim();
+    return candidate.length > 0 && candidate.length <= 64
+      ? candidate
+      : undefined;
   }
 
 

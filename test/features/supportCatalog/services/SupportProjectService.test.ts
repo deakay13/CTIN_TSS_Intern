@@ -68,6 +68,19 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
     })).rejects.toThrow("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
   });
 
+  it("throws error when the project has no Device", async () => {
+    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
+    await expect(service.save({
+      code: "DA-VNPT-2026",
+      projectName: "Dự án VNPT",
+      customerName: "Tập đoàn VNPT",
+      owningRegion: "North",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      isActive: true,
+    })).rejects.toThrow("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
+  });
+
   it("throws error when code is duplicate (case-insensitive)", async () => {
     const existing = [{ id: 10, code: "DA-VNPT-2026", projectName: "Dự án VNPT", customerName: "VNPT", owningRegion: "North", customerServiceStartAt: validStart, customerServiceEndAt: validEnd, isActive: true }];
     const service = new SupportProjectService(mockCatalog(existing), allowAllAuthorizer);
@@ -79,6 +92,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
       owningRegion: "North",
       customerServiceStartAt: validStart,
       customerServiceEndAt: validEnd,
+      deviceIds: [21],
       isActive: true,
     })).rejects.toThrow('Mã Dự án "DA-VNPT-2026" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!');
   });
@@ -97,6 +111,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
       owningRegion: "North",
       customerServiceStartAt: validStart,
       customerServiceEndAt: validEnd,
+      deviceIds: [21],
       isActive: true,
     })).rejects.toThrow('Không thể kích hoạt Dự án vì Khách hàng "VNPT Inactive" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!');
   });
@@ -110,6 +125,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
       owningRegion: "North",
       customerServiceStartAt: validStart,
       customerServiceEndAt: validEnd,
+      deviceIds: [21],
       isActive: true,
     });
 
@@ -121,6 +137,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
       owningRegion: "North",
       customerServiceStartAt: validStart,
       customerServiceEndAt: validEnd,
+      deviceIds: [21],
       isActive: true,
     });
   });

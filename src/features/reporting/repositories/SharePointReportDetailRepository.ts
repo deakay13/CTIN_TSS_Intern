@@ -422,6 +422,7 @@ export class SharePointReportDetailRepository extends ListRepository implements 
           error.reason,
           error.listCode,
           `${error.listCode}:${error.itemId ?? "unknown"}:${error.fieldCode}:${error.reason}`,
+          error.toQuarantineViolation(),
         );
       }
     });
@@ -449,6 +450,7 @@ export class SharePointReportDetailRepository extends ListRepository implements 
           error.reason,
           error.listCode,
           `${error.listCode}:${definitionId}:${error.fieldCode}:${error.reason}`,
+          error.toQuarantineViolation(owner.ticketId),
         ));
       }
     });

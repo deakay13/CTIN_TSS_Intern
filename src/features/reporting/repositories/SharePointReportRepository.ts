@@ -6,6 +6,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import {
   REPORT_ACTIVITY_FIELDS,
+  REPORT_ACTIVITY_PERSISTENCE_STATES,
   REPORT_LISTS,
   REPORT_LEASE_MS,
   REPORT_PAGE_SIZE,
@@ -215,17 +216,24 @@ export class SharePointReportRepository
       this.readPages(
         REPORT_LISTS.ticketActivities,
         {
-          select: [REPORT_ACTIVITY_FIELDS.id, `${REPORT_ACTIVITY_FIELDS.ticketId}/Id`],
+          select: [
+            REPORT_ACTIVITY_FIELDS.id,
+            `${REPORT_ACTIVITY_FIELDS.ticketId}/Id`,
+            REPORT_ACTIVITY_FIELDS.newValueJson,
+          ],
           expand: [REPORT_ACTIVITY_FIELDS.ticketId],
           filter: `${REPORT_ACTIVITY_FIELDS.occurredAt} ge '${request.fromInclusiveUtc}' and ` +
             `${REPORT_ACTIVITY_FIELDS.occurredAt} le '${request.buildStartedAtUtc}' and ` +
-            `${REPORT_ACTIVITY_FIELDS.activityType} eq 'Status'`,
+            `${REPORT_ACTIVITY_FIELDS.activityType} eq 'Status' and ` +
+            `${REPORT_ACTIVITY_FIELDS.persistenceState} eq '${REPORT_ACTIVITY_PERSISTENCE_STATES.completed}'`,
           orderBy: [
             { field: REPORT_ACTIVITY_FIELDS.occurredAt, ascending: true },
             { field: REPORT_ACTIVITY_FIELDS.id, ascending: true },
           ],
         },
-        (row) => this.readLookupId(row, REPORT_ACTIVITY_FIELDS.ticketId),
+        (row) => this.mapper.isStatusTransitionAudit(row.NewValueJson)
+          ? undefined
+          : this.readLookupId(row, REPORT_ACTIVITY_FIELDS.ticketId),
         request.budget, "related", request.signal, quality, undefined, shouldLogTrace,
       ),
       this.readPages(
@@ -362,7 +370,7 @@ export class SharePointReportRepository
     listTitle: string, select: string[], expand: string[],
     filter: (ids: readonly number[]) => string,
     orderBy: Array<{ field: string; ascending: boolean }>,
-    map: (row: Record<string, unknown>) => T,
+    map: (row: Record<string, unknown>) => T | undefined,
     ticketIds: readonly number[],
     request: ILoadReportSourceRequest,
     quality: ReportSourceQualityPolicy,
@@ -470,7 +478,7 @@ export class SharePointReportRepository
       filter: string;
       orderBy: Array<{ field: string; ascending: boolean }>;
     },
-    map: (row: Record<string, unknown>) => T,
+    map: (row: Record<string, unknown>) => T | undefined,
     budget: IReportWorkBudgetPort,
     budgetKind: "tickets" | "related",
     signal?: AbortSignal,
@@ -502,7 +510,8 @@ export class SharePointReportRepository
       page.items.forEach((row) => {
         if (observeCandidate) quality?.observeCandidate(observeCandidate(row));
         try {
-          mapped.push(map(row));
+          const mappedRow = map(row);
+          if (mappedRow !== undefined) mapped.push(mappedRow);
         } catch (error) {
           if (!quality || !isReportSourceRowValidationError(error)) throw error;
           if (error.ticketId === undefined) {
@@ -513,6 +522,7 @@ export class SharePointReportRepository
             error.reason,
             error.listCode,
             `${error.listCode}:${error.itemId ?? "unknown"}:${error.fieldCode}:${error.reason}`,
+            error.toQuarantineViolation(),
           );
         }
       });

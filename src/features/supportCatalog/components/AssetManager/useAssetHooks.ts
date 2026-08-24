@@ -225,11 +225,7 @@ export function useAssetMobileActions({
 export interface IUseAssetGuidedCreationProps {
   guidedIntent?: import("../../navigation/mdmGuidedCreation").MdmGuidedCreationIntent;
   canCreateDevices: boolean;
-  isProjectsLoading: boolean;
-  projectsError?: string;
-  contextFilter: import("../../navigation/mdmNavigation").IMdmListContextFilter;
-  projects: readonly import("../../models/ISupportProject").ISupportProject[];
-  openAddModalForProject: (project: import("../../models/ISupportProject").ISupportProject) => void;
+  openAddModalForCustomer: (customerCode: string) => void;
   clearGuidedIntent: () => void;
   addToast: (type: any, title: string, message: string) => void;
 }
@@ -237,43 +233,29 @@ export interface IUseAssetGuidedCreationProps {
 export function useAssetGuidedCreation({
   guidedIntent,
   canCreateDevices,
-  isProjectsLoading,
-  projectsError,
-  contextFilter,
-  projects,
-  openAddModalForProject,
+  openAddModalForCustomer,
   clearGuidedIntent,
   addToast
 }: IUseAssetGuidedCreationProps) {
   React.useEffect(() => {
-    if (!guidedIntent || guidedIntent.kind !== "createDeviceForProject") return;
+    if (!guidedIntent || guidedIntent.kind !== "createDeviceForCustomer") return;
     if (!canCreateDevices) {
       clearGuidedIntent();
       return;
     }
-    if (isProjectsLoading || projectsError) return;
-    if (
-      contextFilter.invalid ||
-      contextFilter.projectId !== guidedIntent.projectId
-    ) {
+    const customerCode = guidedIntent.customerCode.trim();
+    if (!customerCode) {
       addToast("warning", "Không thể tạo Thiết bị", "Liên kết tạo Thiết bị không còn hợp lệ.");
       clearGuidedIntent();
       return;
     }
-    const project = projects.find((item) => item.id === guidedIntent.projectId);
-    if (project) openAddModalForProject(project);
-    else addToast("warning", "Không thể tạo Thiết bị", "Không tìm thấy Dự án phù hợp trong phạm vi dữ liệu của bạn.");
+    openAddModalForCustomer(customerCode);
     clearGuidedIntent();
   }, [
     canCreateDevices,
     clearGuidedIntent,
-    contextFilter.invalid,
-    contextFilter.projectId,
-    openAddModalForProject,
+    openAddModalForCustomer,
     guidedIntent,
-    isProjectsLoading,
-    projects,
-    projectsError,
     addToast
   ]);
 }

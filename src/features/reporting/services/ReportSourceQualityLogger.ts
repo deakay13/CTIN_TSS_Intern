@@ -20,6 +20,6 @@ export const logReportSourceQuality = (
     reasonCounts: dataQuality.reasonCounts,
     listCounts: evidence.listCounts,
     sampleTicketIds: evidence.ticketIds.slice(0, 20),
+    violationSamples: evidence.violationSamples ?? [],
   }));
 };
-

@@ -15,10 +15,11 @@ describe("useProjectForm - Unit Tests", () => {
       onSaveMock,
       parseDateFilter,
       formatDateDisplay,
-      [{ value: "1", label: "SLA Vàng" }],
-      [{ value: "2", label: "Team NOC" }],
+      [{ value: "21", label: "Thiết bị 21" }],
+      [{ value: "2", label: "PO 2" }],
+      [],
       [{ id: 10, code: "CUST-10", name: "VNPT" }],
-      true,
+      jest.fn(),
       jest.fn(),
       jest.fn(),
       {}
@@ -55,6 +56,7 @@ describe("useProjectForm - Unit Tests", () => {
         supportTeam: "2",
         isActive: true,
         status: "Active",
+        deviceIds: ["21"],
       });
     });
 
@@ -82,6 +84,7 @@ describe("useProjectForm - Unit Tests", () => {
         supportTeam: "2",
         isActive: true,
         status: "Active",
+        deviceIds: ["21"],
       });
     });
 
@@ -93,23 +96,53 @@ describe("useProjectForm - Unit Tests", () => {
     expect(onSaveMock).toHaveBeenCalledWith(
       expect.objectContaining({
         code: "PRJ-VALID",
+        deviceIds: [21],
         isActive: true,
       }),
       undefined
     );
   });
 
-  it("locks the selected Customer for guided creation", async () => {
+  it("requires at least one Device when creating a project", async () => {
     let hook: any;
     create(<TestHook callback={(res) => (hook = res)} />);
 
     act(() => {
-      hook.openAddModalForCustomer({
+      hook.setDraft({
+        code: "PRJ-NO-DEVICE",
+        projectName: "Dự án chưa có thiết bị",
+        customerName: "10",
+        customerServiceStartAt: "01/10/2026",
+        customerServiceEndAt: "31/12/2026",
+        deviceIds: [],
+      });
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(hook.formError).toBe("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it("locks the selected Customer and preselects the Device for guided creation", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.openAddModalForCustomerAndDevice({
         id: 10,
         code: "KH-010",
         name: "Khách hàng Mười",
         isActive: true,
-      });
+      }, 42);
+    });
+
+    expect(hook.creationContext.customerCode).toBe("KH-010");
+    expect(hook.draft.deviceIds).toEqual(["42"]);
+
+    act(() => {
       hook.setDraft((current: any) => ({
         ...current,
         code: "PRJ-GUIDED",
@@ -118,17 +151,19 @@ describe("useProjectForm - Unit Tests", () => {
         owningRegion: "North",
         customerServiceStartAt: "01/10/2026",
         customerServiceEndAt: "31/12/2026",
+        deviceIds: ["43"],
       }));
     });
-
-    expect(hook.creationContext.customerCode).toBe("KH-010");
 
     await act(async () => {
       await hook.handleSave();
     });
 
     expect(onSaveMock).toHaveBeenCalledWith(
-      expect.objectContaining({ customerName: "10" }),
+      expect.objectContaining({
+        customerName: "10",
+        deviceIds: expect.arrayContaining([42, 43]),
+      }),
       undefined,
     );
   });

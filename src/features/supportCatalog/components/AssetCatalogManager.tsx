@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
@@ -17,7 +18,10 @@ import { AssetModals } from "./AssetManager/AssetModals";
 import { AssetListSection } from "./AssetManager/AssetListSection";
 import { useAssetCatalogManager } from "./AssetManager/useAssetCatalogManager";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
-import { type MdmGuidedCreationIntent } from "../navigation/mdmGuidedCreation";
+import {
+  buildCreateProjectForCustomerAndDeviceNavigation,
+  type MdmGuidedCreationIntent,
+} from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
@@ -40,6 +44,7 @@ export interface IAssetCatalogManagerProps {
   readonly onClearContext?: () => void;
   readonly canViewProjects?: boolean;
   readonly canCreateDevices?: boolean;
+  readonly canCreateProjects?: boolean;
   readonly guidedIntent?: MdmGuidedCreationIntent;
   clearGuidedIntent(): void;
   rmaRepository?: IAssetRmaRepository;
@@ -53,10 +58,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   onClearContext = () => undefined,
   canViewProjects = false,
   canCreateDevices = false,
+  canCreateProjects = false,
   guidedIntent,
   clearGuidedIntent = () => undefined,
   rmaRepository,
 }) => {
+  const navigate = useNavigate();
   const {
     isMobile,
     isTablet,
@@ -64,6 +71,8 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     canImport,
     canReplaceSerial,
     toasts,
+    nextProjectCreation,
+    dismissNextProjectCreation,
     removeToast,
     vm,
     listVM,
@@ -97,7 +106,17 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,
-  } = useAssetCatalogManager(catalog, contextFilter, hasContext, guidedIntent, clearGuidedIntent, canCreateDevices, rmaRepository);
+  } = useAssetCatalogManager(catalog, contextFilter, hasContext, guidedIntent, clearGuidedIntent, canCreateDevices, canCreateProjects, rmaRepository);
+
+  const continueToProject = React.useCallback(() => {
+    if (!nextProjectCreation) return;
+    const target = buildCreateProjectForCustomerAndDeviceNavigation(
+      nextProjectCreation.customerCode,
+      nextProjectCreation.asset.id,
+    );
+    dismissNextProjectCreation();
+    if (target) navigate(target.path, { state: target.state });
+  }, [dismissNextProjectCreation, navigate, nextProjectCreation]);
 
   return (
     <>
@@ -128,9 +147,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         canReplaceSerial={canReplaceSerial}
         canViewProjects={canViewProjects}
         dynamicVendorOptions={dynamicVendorOptions}
-        projectsError={projectsError}
-        guidedIntent={guidedIntent}
-        loadProjects={loadProjects}
+        nextProjectCreation={nextProjectCreation}
+        onContinueToProject={continueToProject}
+        onDismissNextProject={dismissNextProjectCreation}
         formVM={formVM}
         handleEdit={handleEdit}
         openRmaModal={openRmaModal}

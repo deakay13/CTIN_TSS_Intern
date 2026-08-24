@@ -1,6 +1,5 @@
 import * as React from "react";
 import { type AssetStatus } from "../models/IAsset";
-import { type ISupportProject } from "../models/ISupportProject";
 
 export interface IAssetFormValues {
   assetCode: string;
@@ -29,9 +28,7 @@ export const EMPTY_DRAFT: IAssetFormValues = {
 };
 
 export interface IAssetCreationContext {
-  readonly projectId: number;
-  readonly projectCode: string;
-  readonly projectName?: string;
+  readonly customerCode: string;
 }
 
 export const parseAssetFormDate = (value: string): Date | undefined => {
@@ -55,7 +52,10 @@ export const parseAssetFormDate = (value: string): Date | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
-export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) => {
+export const useAssetForm = (
+  onSave: (draft: any, id?: number) => Promise<any>,
+  onCreated?: (asset: any, context: IAssetCreationContext) => void,
+) => {
   const [draft, setDraft] = React.useState<IAssetFormValues>(EMPTY_DRAFT);
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
@@ -79,14 +79,12 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     setIsModalOpen(true);
   }, []);
 
-  const openAddModalForProject = (project: ISupportProject) => {
+  const openAddModalForCustomer = (customerCode: string) => {
     setDraft({ ...EMPTY_DRAFT });
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext({
-      projectId: project.id,
-      projectCode: project.code,
-      projectName: project.projectName,
+      customerCode,
     });
     setIsModalOpen(true);
   };
@@ -131,7 +129,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     }
 
     try {
-      await onSave(
+      const saved = await onSave(
         {
           ...draft,
           supportProjectId: undefined,
@@ -140,6 +138,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
         },
         editingId
       );
+      if (!editingId && saved && creationContext) onCreated?.(saved, creationContext);
       closeModal();
     } catch (err: any) {
       setFormError(err.message || "Lỗi khi lưu thông tin thiết bị.");
@@ -159,7 +158,7 @@ export const useAssetForm = (onSave: (draft: any, id?: number) => Promise<any>) 
     creationContext,
     closeModal,
     openAddModal,
-    openAddModalForProject,
+    openAddModalForCustomer,
     openEditModal,
     handleSave,
   };

@@ -43,8 +43,8 @@ describe("useAssetForm - Unit Tests", () => {
     expect(onSaveMock).not.toHaveBeenCalled();
   });
 
-  function TestHook({ callback }: { callback: (hookResult: any) => void }): JSX.Element | null {
-    const result = useAssetForm(onSaveMock);
+  function TestHook({ callback, onCreated }: { callback: (hookResult: any) => void; onCreated?: jest.Mock }): JSX.Element | null {
+    const result = useAssetForm(onSaveMock, onCreated);
     callback(result);
     return null;
   }
@@ -91,7 +91,7 @@ describe("useAssetForm - Unit Tests", () => {
       expect.objectContaining({
         assetCode: "AST-999",
         serialNumber: "SN-999-ABC",
-        supportProjectId: 10,
+        supportProjectId: undefined,
       }),
       undefined
     );
@@ -135,12 +135,13 @@ describe("useAssetForm - Unit Tests", () => {
     expect(savedDraft.warrantyEndAt.toISOString()).toBe("2026-08-30T00:00:00.000Z");
   });
 
-  it("locks the selected Project for guided creation", async () => {
+  it("keeps Customer context for guided creation and notifies the next Project step", async () => {
     let hook: any;
-    create(<TestHook callback={(res) => (hook = res)} />);
+    const onCreated = jest.fn();
+    create(<TestHook callback={(res) => (hook = res)} onCreated={onCreated} />);
 
     act(() => {
-      hook.openAddModalForProject({ id: 42, code: "DA-042", isActive: false });
+      hook.openAddModalForCustomer("KH-010");
       hook.setDraft((current: any) => ({
         ...current,
         assetCode: "AST-GUIDED",
@@ -149,19 +150,22 @@ describe("useAssetForm - Unit Tests", () => {
         serialNumber: "SN-GUIDED",
         vendorName: "Cisco",
         partNumber: "PN-GUIDED",
-        supportProjectId: 999,
       }));
     });
 
-    expect(hook.creationContext.projectCode).toBe("DA-042");
+    expect(hook.creationContext.customerCode).toBe("KH-010");
 
     await act(async () => {
       await hook.handleSave();
     });
 
     expect(onSaveMock).toHaveBeenCalledWith(
-      expect.objectContaining({ supportProjectId: 42 }),
+      expect.objectContaining({ supportProjectId: undefined }),
       undefined,
+    );
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({}),
+      { customerCode: "KH-010" },
     );
   });
 });

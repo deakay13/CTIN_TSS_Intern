@@ -12,6 +12,9 @@ export interface IProjectDevicePickerProps {
   options: IProjectDeviceOption[];
   value: string[];
   onChange: (value: string[]) => void;
+  error?: string;
+  lockedValues?: readonly string[];
+  helperText?: string;
   loadOptions?: (keyword: string, selectedIds: readonly string[], nextLink?: string) => Promise<{ options: any[]; nextLink?: string }>;
 }
 
@@ -30,7 +33,15 @@ const DeviceLoadMoreSentinel: React.FC<{ onVisible: () => void }> = ({ onVisible
   return <div ref={sentinelRef} style={{ height: "1px" }} aria-hidden="true" />;
 };
 
-export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ options, value, onChange, loadOptions }) => {
+export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
+  options,
+  value,
+  onChange,
+  error,
+  lockedValues = [],
+  helperText,
+  loadOptions,
+}) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [loadedOptions, setLoadedOptions] = React.useState<IProjectDeviceOption[]>(options);
@@ -38,6 +49,10 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ optio
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   const valueRef = React.useRef(value);
   const controlRef = React.useRef<HTMLDivElement>(null);
+  const lockedValueSet = React.useMemo(
+    () => new Set(lockedValues.map(String)),
+    [lockedValues],
+  );
 
   React.useEffect(() => {
     valueRef.current = value;
@@ -89,7 +104,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ optio
 
   return <div style={{ minWidth: 0 }}>
     <label style={{ display: "block", marginBottom: "6px", fontSize: "14px", fontWeight: 600, color: "#374151" }}>
-      Thiết bị
+      Thiết bị <span aria-hidden="true" style={{ color: "#a80000" }}>*</span>
     </label>
     <div style={{ position: "relative" }} ref={controlRef}>
       <input
@@ -97,6 +112,11 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ optio
         className={cx(styles, "inputControl", isOpen && "inputControlFocused")}
         placeholder={value.length === 0 ? "Chọn thiết bị..." : ""}
         value={isOpen ? searchTerm : (value.length > 0 ? `Đã chọn ${value.length} thiết bị` : "")}
+        aria-invalid={Boolean(error)}
+        aria-describedby={[
+          helperText ? "project-device-helper" : undefined,
+          error ? "project-device-error" : undefined,
+        ].filter(Boolean).join(" ") || undefined}
         onChange={(e) => {
           setSearchTerm(e.target.value);
           if (!isOpen) setIsOpen(true);
@@ -133,11 +153,17 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ optio
         <div className={styles.memberSuggestions} role="listbox" style={{ position: "static", maxHeight: 260, padding: "8px 0" }}>
           {loadedOptions.map((option) => {
               const isSelected = value.includes(option.key);
+              const isLocked = lockedValueSet.has(String(option.key));
               return <button
                 key={option.key}
                 type="button"
                 className={cx(styles, "memberSuggestionItem", isSelected && "dropdownOptionSelected")}
-                onClick={() => onChange(isSelected ? value.filter((id) => id !== option.key) : value.concat(option.key))}
+                aria-disabled={isLocked}
+                title={isLocked ? "Thiết bị được tạo ở bước trước phải thuộc Dự án." : undefined}
+                onClick={() => {
+                  if (isSelected && isLocked) return;
+                  onChange(isSelected ? value.filter((id) => id !== option.key) : value.concat(option.key));
+                }}
                 role="option"
                 aria-selected={isSelected}
               >
@@ -151,5 +177,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({ optio
         </Callout>
       )}
     </div>
+    {helperText && <div id="project-device-helper" style={{ color: "#605e5c", fontSize: "12px", marginTop: "4px" }}>{helperText}</div>}
+    {error && <div id="project-device-error" role="alert" style={{ color: "#a80000", fontSize: "12px", marginTop: "4px" }}>{error}</div>}
   </div>;
 };

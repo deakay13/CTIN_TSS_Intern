@@ -10,6 +10,26 @@ export const REPORT_SOURCE_VALIDATION_REASONS = [
 export type ReportSourceValidationReason = typeof REPORT_SOURCE_VALIDATION_REASONS[number];
 export type ReportDataQualityStatus = "complete" | "partial" | "notEvaluated";
 export type ReportDataQualitySeverity = "none" | "moderate" | "significant";
+export type ReportSourceValueShape =
+  | "empty"
+  | "plainText"
+  | "jsonString"
+  | "statusEnvelope"
+  | "transitionJournal"
+  | "jsonObject"
+  | "invalidJson"
+  | "invalidType";
+export type ReportSourceStatusSource = "status" | "targetStatus" | "changes.status";
+
+/**
+ * Safe diagnostics for a rejected source field. Values must be scalar,
+ * bounded status values; never attach a raw SharePoint payload here.
+ */
+export interface IReportSourceValidationDiagnostic {
+  readonly valueShape: ReportSourceValueShape;
+  readonly statusSource?: ReportSourceStatusSource;
+  readonly statusCandidate?: string;
+}
 
 export interface IReportDataQuality {
   readonly status: ReportDataQualityStatus;
@@ -26,6 +46,17 @@ export interface IReportQuarantineEvidence {
   readonly ticketIds: readonly number[];
   readonly reasonCounts: Readonly<Partial<Record<ReportSourceValidationReason, number>>>;
   readonly listCounts: Readonly<Record<string, number>>;
+  readonly violationSamples?: readonly IReportQuarantineViolation[];
+}
+
+/** Repository/service-only safe samples for diagnosing quarantined source rows. */
+export interface IReportQuarantineViolation {
+  readonly ticketId: number;
+  readonly listCode: string;
+  readonly itemId?: number;
+  readonly fieldCode: string;
+  readonly reason: ReportSourceValidationReason;
+  readonly diagnostic?: IReportSourceValidationDiagnostic;
 }
 
 export interface IReportRowsResult<T> {

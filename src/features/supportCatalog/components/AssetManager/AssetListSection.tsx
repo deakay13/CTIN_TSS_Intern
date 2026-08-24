@@ -4,9 +4,8 @@ import { AssetFilterBar } from "./AssetFilterBar";
 import { AssetActionButtons } from "./AssetActionButtons";
 import { AssetCursorPagination } from "./AssetCursorPagination";
 import { PaginationControls } from "@core/ui/pagination";
-import { InlineAlert } from "@core/ui/InlineAlert";
-import ActionButton from "@core/ui/buttons/ActionButton";
 import { buildProjectPath } from "../../navigation/mdmNavigation";
+import { MdmNextStepPrompt } from "../../ui/MdmNextStepPrompt";
 
 export interface IAssetListSectionProps {
   isMobile: boolean;
@@ -26,9 +25,9 @@ export interface IAssetListSectionProps {
   canReplaceSerial: boolean;
   canViewProjects: boolean;
   dynamicVendorOptions: any[];
-  projectsError?: string;
-  guidedIntent?: any;
-  loadProjects: () => void;
+  nextProjectCreation?: { asset: { assetCode: string }; customerCode: string };
+  onContinueToProject: () => void;
+  onDismissNextProject: () => void;
   formVM: any;
   handleEdit: (asset: any) => void;
   openRmaModal: (asset: any) => void;
@@ -54,9 +53,9 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   canReplaceSerial,
   canViewProjects,
   dynamicVendorOptions,
-  projectsError,
-  guidedIntent,
-  loadProjects,
+  nextProjectCreation,
+  onContinueToProject,
+  onDismissNextProject,
   formVM,
   handleEdit,
   openRmaModal,
@@ -65,11 +64,14 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
 }) => {
   return (
     <div style={{ background: "#fff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", maxWidth: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
-      {projectsError && guidedIntent?.kind === "createDeviceForProject" && (
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-          <InlineAlert type="error" message={projectsError} />
-          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={loadProjects} />
-        </div>
+      {nextProjectCreation && (
+        <MdmNextStepPrompt
+          step={2}
+          recordLabel={`Thiết bị ${nextProjectCreation.asset.assetCode} đã được tạo.`}
+          actionLabel="Tạo Dự án"
+          onContinue={onContinueToProject}
+          onDismiss={onDismissNextProject}
+        />
       )}
 
       <AssetFilterBar

@@ -13,7 +13,7 @@ import { ExcelImportModal } from "../ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../../constants";
-import { buildCreateProjectForCustomerNavigation } from "../../navigation/mdmGuidedCreation";
+import { buildCreateDeviceForCustomerNavigation } from "../../navigation/mdmGuidedCreation";
 import { MdmNextStepPrompt } from "../../ui/MdmNextStepPrompt";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
@@ -39,7 +39,6 @@ export const ManagedCategories: React.FC<
   hasContext,
   onClearContext,
   getProjectsHref,
-  canCreateProjects,
 }) => {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
@@ -48,6 +47,7 @@ export const ManagedCategories: React.FC<
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+  const canCreateDevices = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
   const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
   const service = React.useMemo(
     () => new SupportCategoryManagementService(catalog, mdmAccess),
@@ -131,7 +131,7 @@ export const ManagedCategories: React.FC<
     const saved = await vm.save(draft, id);
     if (saved) {
       addToast("success", "Thành công", id ? "Cập nhật thông tin Khách hàng thành công!" : "Tạo mới Khách hàng thành công!");
-      if (!id && saved.isActive && canCreateProjects) setNextCustomer(saved);
+      if (!id && saved.isActive && canCreateDevices) setNextCustomer(saved);
     }
     return saved;
   }, existingCustomerCodes);
@@ -175,9 +175,9 @@ export const ManagedCategories: React.FC<
   ], [canImport, hasManageRole, mobileCreateCategory, mobileImportCategory, mobileRefreshCategories, vm.isLoading]);
   useRegisterMobileActions("support-categories", mobileActions);
 
-  const continueToProject = React.useCallback(() => {
+  const continueToDevice = React.useCallback(() => {
     if (!nextCustomer) return;
-    const target = buildCreateProjectForCustomerNavigation(nextCustomer.code);
+    const target = buildCreateDeviceForCustomerNavigation(nextCustomer.code);
     setNextCustomer(undefined);
     if (target) navigate(target.path, { state: target.state });
   }, [navigate, nextCustomer]);
@@ -209,8 +209,8 @@ export const ManagedCategories: React.FC<
           <MdmNextStepPrompt
             step={1}
             recordLabel={`Khách hàng ${nextCustomer.code} đã được tạo.`}
-            actionLabel="Tạo Dự án"
-            onContinue={continueToProject}
+            actionLabel="Tạo Thiết bị"
+            onContinue={continueToDevice}
             onDismiss={() => setNextCustomer(undefined)}
           />
         )}
