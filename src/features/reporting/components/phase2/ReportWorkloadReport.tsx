@@ -1,5 +1,6 @@
 import {
   DefaultButton,
+  Icon,
   MessageBar,
   MessageBarType,
   ProgressIndicator,
@@ -35,20 +36,59 @@ const duration = (row: IReportWorkloadRow): string => row.worklogDuration.kind =
   ? `${row.worklogDuration.value} phút`
   : REPORT_UNAVAILABLE_DISPLAY;
 
-const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ row, onOpenEngineer }) => (
-  <li className={styles.card} data-report-row="workload-card">
-    <strong className={styles.cardTitle}>{row.groupLabel}</strong>
-    <dl className={styles.fieldGrid}>
-      <div><dt>Đã phân công</dt><dd>{row.assigned}</dd></div>
-      <div><dt>Đang xử lý</dt><dd>{row.inProgress}</dd></div>
-      <div><dt>Đang chờ</dt><dd>{row.waiting}</dd></div>
-      <div><dt>Quá hạn</dt><dd>{count(row.overdue)}</dd></div>
-      <div><dt>Đã đóng</dt><dd>{row.closed}</dd></div>
-      <div><dt>Thời lượng nhật ký công việc</dt><dd>{duration(row)}</dd></div>
-    </dl>
-    {row.groupKind === "Engineer" && onOpenEngineer && <ViewButton variant="full" label="Xem phiếu" onClick={() => onOpenEngineer(row)} />}
-  </li>
-);
+const WorkloadCard: React.FC<{ readonly row: IReportWorkloadRow; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ row, onOpenEngineer }) => {
+  const isEngineer = row.groupKind === "Engineer";
+  const overdueVal = row.overdue.kind === "count" ? row.overdue.value : 0;
+  const isOverdueUnavailable = row.overdue.kind !== "count";
+
+  return (
+    <li className={styles.card} data-report-row="workload-card">
+      <div className={styles.cardHeader}>
+        <div className={styles.cardHeaderLeft}>
+          <div className={styles.cardHeaderIcon}>
+            <Icon iconName={isEngineer ? "Contact" : "People"} />
+          </div>
+          <div className={styles.cardHeaderTitleWrap}>
+            <strong className={styles.cardHeaderTitle}>{row.groupLabel}</strong>
+            <span className={styles.cardHeaderSubtitle}>{isEngineer ? "Kỹ sư xử lý" : "Đội hỗ trợ"}</span>
+          </div>
+        </div>
+      </div>
+
+      <ul className={styles.statGrid}>
+        <li className={styles.statItem}>
+          <span className={styles.statLabel}>Đã phân công</span>
+          <span className={`${styles.statValue} ${styles.statValuePrimary}`}>{row.assigned}</span>
+        </li>
+        <li className={styles.statItem}>
+          <span className={styles.statLabel}>Đang xử lý</span>
+          <span className={`${styles.statValue} ${styles.statValuePrimary}`}>{row.inProgress}</span>
+        </li>
+        <li className={styles.statItem}>
+          <span className={styles.statLabel}>Đang chờ</span>
+          <span className={`${styles.statValue} ${row.waiting > 0 ? styles.statValueWarning : styles.statValueMuted}`}>{row.waiting}</span>
+        </li>
+        <li className={styles.statItem}>
+          <span className={styles.statLabel}>Quá hạn</span>
+          <span className={`${styles.statValue} ${!isOverdueUnavailable && overdueVal > 0 ? styles.statValueDanger : styles.statValueMuted}`}>{count(row.overdue)}</span>
+        </li>
+        <li className={styles.statItem}>
+          <span className={styles.statLabel}>Đã đóng</span>
+          <span className={`${styles.statValue} ${row.closed > 0 ? styles.statValueSuccess : styles.statValueMuted}`}>{row.closed}</span>
+        </li>
+      </ul>
+
+      <div className={styles.worklogDurationStrip}>
+        <span>Thời lượng nhật ký công việc</span>
+        <strong>{duration(row)}</strong>
+      </div>
+
+      {isEngineer && onOpenEngineer && (
+        <ViewButton variant="full" label="Xem phiếu" onClick={() => onOpenEngineer(row)} />
+      )}
+    </li>
+  );
+};
 
 const WorkloadTable: React.FC<{ readonly rows: readonly IReportWorkloadRow[]; readonly onOpenEngineer?: (row: IReportWorkloadRow) => void }> = ({ rows, onOpenEngineer }) => {
   const columns: Column<IReportWorkloadRow>[] = [

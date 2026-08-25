@@ -1,4 +1,4 @@
-import { DefaultButton, MessageBar, MessageBarType, ProgressIndicator, TooltipHost } from "@fluentui/react";
+import { DefaultButton, Icon, MessageBar, MessageBarType, ProgressIndicator, TooltipHost } from "@fluentui/react";
 import * as React from "react";
 import type { IReportCustomerProjectMetrics } from "../../domain/models/ReportDetailModels";
 import type { IReportCustomerProjectState } from "../../viewmodels/useReportCustomerProjectVM";
@@ -166,14 +166,72 @@ export const ReportCustomerProjectReport: React.FC<{
         <ul className={styles.cardList}>
           {pagination.paginatedItems.map((row) => (
             <li className={styles.card} data-report-row="customer-project-card" key={`${row.grain}:${row.customerCode ?? ""}:${row.projectCode ?? ""}`}>
-              <TooltipHost content={`${row.customerName || row.customerCode || ""} / ${row.projectName || row.projectCode || ""}`}>
-                <strong>{rowLabel(row)}</strong>
-              </TooltipHost>
-              <span>Số lượng: {row.ticketVolume}; Đạt SLA: {row.slaMetCount}; Vi phạm SLA: {row.slaBreachedCount}; Chưa cấu hình: {row.slaNotConfiguredCount}</span>
-              <span>Thời gian phản hồi trung bình: {row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.responseTimeMinutes}; Thời gian giải quyết trung bình: {row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes}</span>
-              <div>Loại phiếu: {renderDimensionBadges(row.topTicketTypes)}</div>
-              <div>Nguyên nhân gốc: {renderDimensionBadges(row.topRootCauses)}</div>
-              {onDrilldown && <ViewButton variant="full" label="Xem phiếu" onClick={() => onDrilldown(row)} aria-label={`Xem phiếu ${rowLabel(row)}`} />}
+              <div className={styles.cardHeader}>
+                <div className={styles.cardHeaderLeft}>
+                  <div className={styles.cardHeaderIcon}>
+                    <Icon iconName={row.grain === "Customer" ? "CityNext" : row.grain === "Project" ? "Suitcase" : "Org"} />
+                  </div>
+                  <div className={styles.cardHeaderTitleWrap}>
+                    <TooltipHost content={`${row.customerName || row.customerCode || ""} / ${row.projectName || row.projectCode || ""}`}>
+                      <strong className={styles.cardHeaderTitle}>{rowLabel(row)}</strong>
+                    </TooltipHost>
+                  </div>
+                </div>
+                <span className={styles.badge}>{row.ticketVolume} phiếu</span>
+              </div>
+
+              <ul className={`${styles.statGrid} ${styles.statGridFourCols}`}>
+                <li className={styles.statItem}>
+                  <span className={styles.statLabel}>Số lượng</span>
+                  <span className={`${styles.statValue} ${styles.statValuePrimary}`}>{row.ticketVolume}</span>
+                </li>
+                <li className={styles.statItem}>
+                  <span className={styles.statLabel}>Đạt SLA</span>
+                  <span className={`${styles.statValue} ${row.slaMetCount > 0 ? styles.statValueSuccess : styles.statValueMuted}`}>{row.slaMetCount}</span>
+                </li>
+                <li className={styles.statItem}>
+                  <span className={styles.statLabel}>Vi phạm SLA</span>
+                  <span className={`${styles.statValue} ${row.slaBreachedCount > 0 ? styles.statValueDanger : styles.statValueMuted}`}>{row.slaBreachedCount}</span>
+                </li>
+                <li className={styles.statItem}>
+                  <span className={styles.statLabel}>Chưa cấu hình</span>
+                  <span className={`${styles.statValue} ${styles.statValueMuted}`}>{row.slaNotConfiguredCount}</span>
+                </li>
+              </ul>
+
+              <div className={styles.timeInfoRow}>
+                <div className={styles.timeInfoItem}>
+                  <span className={styles.timeInfoLabel}>Thời gian phản hồi trung bình</span>
+                  <span className={styles.timeInfoValue}>
+                    {row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${row.responseTimeMinutes} phút`}
+                  </span>
+                </div>
+                <div className={styles.timeInfoItem}>
+                  <span className={styles.timeInfoLabel}>Thời gian giải quyết trung bình</span>
+                  <span className={styles.timeInfoValue}>
+                    {row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${row.resolutionTimeMinutes} phút`}
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.dimensionSection}>
+                <span className={styles.dimensionSectionLabel}>Loại phiếu: </span>
+                {renderDimensionBadges(row.topTicketTypes)}
+              </div>
+
+              <div className={styles.dimensionSection}>
+                <span className={styles.dimensionSectionLabel}>Nguyên nhân gốc: </span>
+                {renderDimensionBadges(row.topRootCauses)}
+              </div>
+
+              {onDrilldown && (
+                <ViewButton
+                  variant="full"
+                  label="Xem phiếu"
+                  onClick={() => onDrilldown(row)}
+                  aria-label={`Xem phiếu ${rowLabel(row)}`}
+                />
+              )}
             </li>
           ))}
         </ul>

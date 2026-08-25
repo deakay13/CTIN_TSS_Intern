@@ -191,6 +191,268 @@
   overflow-wrap: anywhere;
 }
 
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cardHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cardHeaderIcon {
+  color: #1e40af;
+  font-size: 15px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background-color: #eff6ff;
+  border-radius: 6px;
+}
+
+.cardHeaderTitleWrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cardHeaderTitle {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cardHeaderSubtitle {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.statGrid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statGridTwoCols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.statGridFourCols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.statItem {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+
+.statLabel {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.statValue {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.statValueSuccess {
+  color: #15803d;
+}
+
+.statValueDanger {
+  color: #b91c1c;
+}
+
+.statValueWarning {
+  color: #b45309;
+}
+
+.statValuePrimary {
+  color: #1e40af;
+}
+
+.statValueMuted {
+  color: #64748b;
+}
+
+.worklogDurationStrip {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  color: #475569;
+  display: flex;
+  font-size: 12px;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 8px 10px;
+  box-sizing: border-box;
+
+  strong {
+    color: #0f172a;
+    font-weight: 600;
+  }
+}
+
+.timelineEligibleBanner {
+  align-items: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  color: #1e40af;
+  display: flex;
+  font-size: 12px;
+  font-weight: 500;
+  justify-content: space-between;
+  padding: 8px 10px;
+  box-sizing: border-box;
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+.eventGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.eventPill {
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  padding: 6px 10px;
+  min-width: 0;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.eventPillLabel {
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.eventPillValue {
+  font-weight: 600;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.eventWarning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  .eventPillLabel { color: #b45309; }
+  .eventPillValue { color: #92400e; }
+}
+
+.eventBreach {
+  background: #fef2f2;
+  border-color: #fecaca;
+  .eventPillLabel { color: #dc2626; }
+  .eventPillValue { color: #991b1b; }
+}
+
+.eventPause {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  .eventPillLabel { color: #64748b; }
+  .eventPillValue { color: #334155; }
+}
+
+.eventResume {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  .eventPillLabel { color: #16a34a; }
+  .eventPillValue { color: #15803d; }
+}
+
+.eventEscalation {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+  .eventPillLabel { color: #9333ea; }
+  .eventPillValue { color: #7e22ce; }
+}
+
+.timeInfoRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timeInfoItem {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeInfoLabel {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.timeInfoValue {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.dimensionSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dimensionSectionLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
 .fieldGrid {
   display: grid;
   gap: 8px;
@@ -640,7 +902,20 @@
 
 @media (max-width: 768px) {
   .region {
-    padding: 16px;
+    padding: 14px;
+  }
+
+  .card {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .fieldGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statGridFourCols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .actions,
