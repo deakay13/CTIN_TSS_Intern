@@ -49,27 +49,29 @@ export class SupportProjectQueryBuilder {
     if (request.serviceStartFrom) filters.push(`ServiceStartDate ge datetime'${this.toODataDateTime(request.serviceStartFrom)}'`);
     if (request.serviceStartTo) filters.push(`ServiceStartDate le datetime'${this.toODataDateTime(request.serviceStartTo, true)}'`);
 
-    const now = new Date().toISOString();
     if (request.status === "active") {
-      filters.push(`ServiceStartDate le datetime'${now}'`);
-      filters.push(`ServiceEndDate ge datetime'${now}'`);
+      filters.push(`(substringof('Đang áp dụng', CustomerWarning) or substringof('Active', CustomerWarning))`);
     } else if (request.status === "inactive") {
-      filters.push(`ServiceStartDate gt datetime'${now}'`);
+      filters.push(`(substringof('Ngưng áp dụng', CustomerWarning) or substringof('Chưa bắt đầu', CustomerWarning) or substringof('Inactive', CustomerWarning))`);
     } else if (request.status === "expired") {
-      filters.push(`ServiceEndDate lt datetime'${now}'`);
+      filters.push(`(substringof('Hết hạn', CustomerWarning) or substringof('Expired', CustomerWarning))`);
     }
     return filters.length > 0 ? filters.join(" and ") : undefined;
   }
 
   public static toODataDateTime(value: string, endOfDay = false): string {
+    const isDMY = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    const date = dateOnly
-      ? new Date(
-        Number(dateOnly[1]),
-        Number(dateOnly[2]) - 1,
-        Number(dateOnly[3]),
-      )
-      : new Date(value);
+    let date: Date;
+
+    if (isDMY) {
+      date = new Date(Number(isDMY[3]), Number(isDMY[2]) - 1, Number(isDMY[1]));
+    } else if (dateOnly) {
+      date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    } else {
+      date = new Date(value);
+    }
+
     if (Number.isNaN(date.getTime())) throw new Error("Ngày lọc Dự án không hợp lệ.");
     if (endOfDay) date.setHours(23, 59, 59, 999);
     return date.toISOString();
