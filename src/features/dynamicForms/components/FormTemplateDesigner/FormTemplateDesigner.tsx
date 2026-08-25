@@ -5,6 +5,7 @@ import {
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
+import { ConfirmDialog } from "@core/ui/fields";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IFormFieldDefinition } from "../../models/formField";
@@ -88,6 +89,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onArchive,
 }) => {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
+  const [deleteFieldIndex, setDeleteFieldIndex] = React.useState<number>();
 
   React.useEffect(() => {
     if (fields.length === 0) {
@@ -96,6 +98,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       setSelectedIndex(fields.length - 1);
     }
   }, [fields.length, selectedIndex]);
+
+  const selectedField = fields[selectedIndex];
 
   const updateField = (
     index: number,
@@ -158,7 +162,33 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     setSelectedIndex(nextIndex);
   };
 
-  const selectedField = fields[selectedIndex];
+  const requestDeleteSelectedField = (): void => {
+    if (template.status !== "Draft" || !canManageTemplates || !selectedField) return;
+    setDeleteFieldIndex(selectedIndex);
+  };
+
+  const confirmDeleteField = (): void => {
+    if (deleteFieldIndex === undefined || deleteFieldIndex < 0 || deleteFieldIndex >= fields.length) {
+      setDeleteFieldIndex(undefined);
+      return;
+    }
+
+    const remainingFields = fields
+      .filter((_field, index) => index !== deleteFieldIndex)
+      .map((field, index) => ({
+        ...field,
+        displayOrder: index + 1,
+      }));
+    onFieldsChange(remainingFields);
+    setSelectedIndex(remainingFields.length === 0
+      ? 0
+      : Math.min(deleteFieldIndex, remainingFields.length - 1));
+    setDeleteFieldIndex(undefined);
+  };
+
+  const fieldPendingDeletion = deleteFieldIndex === undefined
+    ? undefined
+    : fields[deleteFieldIndex];
   const blockingFindings = findings.filter((finding) =>
     finding.severity === "blocking");
   const getFindingMessage = (fieldCode: string): string | undefined =>
@@ -335,14 +365,24 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 </p>
               </div>
               {template.status === "Draft" && canManageTemplates && (
-                <IconButton
-                  className={styles.fieldListAddButton}
-                  iconProps={{ iconName: "Add" }}
-                  ariaLabel="Thêm trường"
-                  title="Thêm trường"
-                  onClick={addField}
-                  disabled={isSaving}
-                />
+                <div className={styles.fieldListActions}>
+                  <IconButton
+                    className={styles.fieldListAddButton}
+                    iconProps={{ iconName: "Add" }}
+                    ariaLabel="Thêm trường"
+                    title="Thêm trường"
+                    onClick={addField}
+                    disabled={isSaving}
+                  />
+                  <IconButton
+                    className={styles.fieldListRemoveButton}
+                    iconProps={{ iconName: "Delete" }}
+                    ariaLabel="Xóa trường đang chọn"
+                    title="Xóa trường đang chọn"
+                    onClick={requestDeleteSelectedField}
+                    disabled={isSaving || !selectedField}
+                  />
+                </div>
               )}
             </div>
             {fields.length > 0 ? (
@@ -374,6 +414,18 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             </div>
           )}
         </div>
+        <ConfirmDialog
+          open={deleteFieldIndex !== undefined && Boolean(fieldPendingDeletion)}
+          title="Xác nhận xóa trường"
+          subText={fieldPendingDeletion
+            ? `Trường "${fieldPendingDeletion.fieldCode}" sẽ bị xóa khỏi bản nháp hiện tại. Bạn có chắc chắn muốn tiếp tục?`
+            : ""}
+          confirmLabel="Xóa trường"
+          cancelLabel="Hủy bỏ"
+          confirmButtonClassName={styles.deleteConfirmButton}
+          onConfirm={confirmDeleteField}
+          onCancel={() => setDeleteFieldIndex(undefined)}
+        />
       </section>
     </FrmManagementLayout>
   );

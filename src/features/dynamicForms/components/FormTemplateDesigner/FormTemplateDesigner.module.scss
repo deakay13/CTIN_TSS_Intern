@@ -132,6 +132,10 @@
   margin-bottom: 2px;
 }
 
+.fieldListHeader > div:first-child {
+  min-width: 0;
+}
+
 .fieldListHint {
   color: $frm-color-text-secondary;
   font-size: 12px;
@@ -139,7 +143,15 @@
   margin: 0;
 }
 
-.fieldListAddButton {
+.fieldListActions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.fieldListAddButton,
+.fieldListRemoveButton {
   border: 1px solid $frm-color-brand-border-subtle;
   border-radius: $frm-border-radius-sm;
   color: $frm-color-brand-primary;
@@ -151,6 +163,47 @@
   &:focus-visible {
     background: $frm-color-brand-bg-subtle;
     color: $frm-color-brand-hover;
+  }
+}
+
+.fieldListRemoveButton {
+  border-color: #f1b6b9;
+  color: $frm-color-error-text;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-error-bg;
+    border-color: $frm-color-error-border;
+    color: $frm-color-error-border;
+  }
+}
+
+.deleteConfirmButton {
+  align-items: center;
+  background: $frm-color-error-border;
+  border: 1px solid $frm-color-error-border;
+  border-radius: $frm-border-radius-sm;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: center;
+  line-height: 1.25;
+  min-height: $frm-touch-target-min;
+  min-width: 96px;
+  padding: 0 $frm-spacing-lg;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    background: #8a1f24;
+    border-color: #8a1f24;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
   }
 }
 
@@ -205,7 +258,7 @@
 }
 
 .fieldSelectorItem {
-  flex: 0 0 clamp(220px, 24vw, 300px);
+  flex: 0 0 clamp(170px, 18vw, 220px);
   min-width: 0;
 
   &[draggable="true"] {
@@ -224,10 +277,10 @@
   color: $frm-color-text-primary;
   cursor: pointer;
   display: grid;
-  gap: 4px;
+  gap: 2px;
   @include frm-touch-target;
-  min-height: 92px;
-  padding: $frm-spacing-md;
+  min-height: 68px;
+  padding: $frm-spacing-sm $frm-spacing-md;
   position: relative;
   text-align: left;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -251,9 +304,10 @@
 }
 
 .fieldSelectorIdentity {
-  align-items: center;
+  align-items: baseline;
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   min-width: 0;
 }
 
@@ -270,7 +324,7 @@
 .fieldSelectorDragHandle {
   color: #94a3b8;
   flex: 0 0 auto;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .fieldSelectorTypeIcon {
@@ -281,7 +335,17 @@
 .fieldSelectorLabel,
 .fieldSelectorType {
   color: $frm-color-text-secondary;
-  font-size: 12px;
+}
+
+.fieldSelectorLabel {
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.fieldSelectorType {
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: normal;
 }
 
 .fieldEditorCard {
@@ -423,16 +487,16 @@
   }
 
   .fieldSelectorItem {
-    flex-basis: min(280px, calc(100vw - 64px));
+    flex-basis: min(220px, calc(100vw - 64px));
   }
 
   .fieldSelectorButton {
-    min-height: 88px;
+    min-height: 64px;
   }
 }
 
 @include frm-tablet {
   .fieldSelectorItem {
-    flex-basis: 260px;
+    flex-basis: 200px;
   }
 }

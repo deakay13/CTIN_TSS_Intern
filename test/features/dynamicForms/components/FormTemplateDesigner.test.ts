@@ -3,10 +3,12 @@ import { act, create } from "react-test-renderer";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import {
   DefaultButton,
+  IconButton,
   PrimaryButton,
   ResponsiveMode,
   setResponsiveMode,
 } from "@fluentui/react";
+import { ConfirmDialog } from "@core/ui/fields";
 import type {
   IFormFieldDefinition,
   IFormTemplateVersion,
@@ -47,7 +49,7 @@ const FIELDS: readonly IFormFieldDefinition[] = [
 ];
 
 describe("FormTemplateDesigner", () => {
-  it("shows the wireframe field summary and does not expose unsupported delete", () => {
+  it("shows the compact field summary and draft field actions", () => {
     const renderer = create(React.createElement(FormTemplateDesigner, {
       template: TEMPLATE,
       fields: FIELDS,
@@ -64,7 +66,7 @@ describe("FormTemplateDesigner", () => {
     expect(output).toContain("RootCause");
     expect(output).toContain("Nhiều dòng");
     expect(output).toContain("Bắt buộc");
-    expect(output).not.toContain("Xóa trường");
+    expect(output).toContain("Xóa trường đang chọn");
     expect(output).toContain("Lưu bản nháp");
     expect(output).toContain("Phát hành biểu mẫu");
     const renderedButtons = [
@@ -85,6 +87,9 @@ describe("FormTemplateDesigner", () => {
     expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");
+    expect(renderer.root.findAllByType(IconButton).some((node) =>
+      node.props["ariaLabel"] === "Xóa trường đang chọn"
+      && node.props.iconProps.iconName === "Delete")).toBe(true);
     renderer.unmount();
   });
 
@@ -107,6 +112,7 @@ describe("FormTemplateDesigner", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).not.toContain("Lưu bản nháp");
     expect(output).not.toContain("Thêm trường");
+    expect(output).not.toContain("Xóa trường đang chọn");
     expect(output).not.toContain("Phát hành biểu mẫu");
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.disabled).toBe(true);
     renderer.root.findAll((node) => node.props.type === "datetime-local")
@@ -183,6 +189,41 @@ describe("FormTemplateDesigner", () => {
       expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
       expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
     ]);
+    renderer.unmount();
+  });
+
+  it("confirms before removing the selected field from the Draft", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+    const removeButton = renderer.root.findAllByType(IconButton).find((node) =>
+      node.props["ariaLabel"] === "Xóa trường đang chọn");
+
+    act(() => {
+      removeButton?.props.onClick();
+    });
+    const confirmation = renderer.root.findByType(ConfirmDialog);
+    expect(confirmation.props.open).toBe(true);
+    expect(confirmation.props.subText).toContain("RootCause");
+    expect(confirmation.props.confirmLabel).toBe("Xóa trường");
+    expect(confirmation.props.confirmButtonClassName).toContain("deleteConfirmButton");
+
+    act(() => {
+      confirmation.props.onConfirm();
+    });
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
+    ]);
+    expect(renderer.root.findByType(ConfirmDialog).props.open).toBe(false);
     renderer.unmount();
   });
 

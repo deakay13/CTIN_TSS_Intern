@@ -89,13 +89,13 @@ export const FormTemplateFieldList: React.FC<IFormTemplateFieldListProps> = ({
                 aria-hidden="true"
               />
               <strong>{field.fieldCode || `Trường ${index + 1}`}</strong>
+              <span className={styles.fieldSelectorType}>
+                {getFormFieldTypeLabel(field.type)}
+                {" · "}
+                {field.required ? "Bắt buộc" : "Không bắt buộc"}
+              </span>
             </div>
             <span className={styles.fieldSelectorLabel}>{field.label || "Chưa có nhãn"}</span>
-            <span className={styles.fieldSelectorType}>
-              {getFormFieldTypeLabel(field.type)}
-              {" · "}
-              {field.required ? "Bắt buộc" : "Không bắt buộc"}
-            </span>
           </button>
         </li>
       ))}
