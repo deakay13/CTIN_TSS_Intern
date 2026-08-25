@@ -99,7 +99,7 @@ export class SharePointTicketCatalogGateway
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
         region: this.optionalText(item.Region),
-        isActive: this.inRange(item.ServiceStartDate, item.ServiceEndDate, now),
+        isActive: this.hasServiceStarted(item.ServiceStartDate, now),
       }))
       .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));
   }
@@ -196,11 +196,11 @@ export class SharePointTicketCatalogGateway
       top: 50,
     });
     const now = Date.now();
-    const activeProjects = projects.filter((p) => this.inRange(p.ServiceStartDate, p.ServiceEndDate, now));
-    if (activeProjects.length > 1) {
-      throw new Error(`Multiple active projects point to device with serial number '${normalized}'.`);
+    const eligibleProjects = projects.filter((p) => this.hasServiceStarted(p.ServiceStartDate, now));
+    if (eligibleProjects.length > 1) {
+      throw new Error(`Multiple ticket-eligible projects point to device with serial number '${normalized}'.`);
     }
-    const matchedProject = activeProjects[0];
+    const matchedProject = eligibleProjects[0];
     if (!matchedProject) {
       return undefined;
     }
@@ -367,13 +367,12 @@ export class SharePointTicketCatalogGateway
     return this.requiredId(lookup?.Id ?? valueId, field);
   }
 
-  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
-    if (!start || !end) return false;
+  private hasServiceStarted(start: unknown, now: Date | number = new Date()): boolean {
+    if (!start) return false;
     const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
-    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
     const nowDate = typeof now === "number" ? new Date(now) : now;
     const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
-    if (!startStr || !endStr || !todayStr) return false;
-    return startStr <= todayStr && todayStr <= endStr;
+    if (!startStr || !todayStr) return false;
+    return startStr <= todayStr;
   }
 }

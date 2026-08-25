@@ -72,7 +72,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
-    it("loads active projects within valid service period for the selected customer", async () => {
+    it("loads started projects for the selected customer even after their service end date", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const now = new Date();
       const past = new Date(now.getTime() - 86400000 * 10).toISOString();
@@ -97,6 +97,14 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           ServiceStartDate: past,
           ServiceEndDate: expired,
         },
+        {
+          Id: 103,
+          CustomerId: { Id: 52 },
+          ProjectCode: "FUTURE-001",
+          ProjectName: "Future project",
+          ServiceStartDate: future,
+          ServiceEndDate: future,
+        },
       ]);
 
       const projects = await catalog.getProjects(52);
@@ -108,6 +116,14 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-001",
           name: "Dự án Bảo trì Hệ thống Mạng VNPT 2026",
           region: "Miền Bắc",
+          isActive: true,
+        },
+        {
+          id: 102,
+          customerId: 52,
+          code: "EXPIRED-001",
+          name: "Expired project",
+          region: undefined,
           isActive: true,
         },
       ]);
@@ -210,11 +226,10 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems.mock.calls[0][1].filter.match(/Id eq/g)).toHaveLength(50);
     });
 
-    it("resolves active device by serial number and reverses to active project", async () => {
+    it("resolves active device by serial number to a started project even after its service end date", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const now = new Date();
       const past = new Date(now.getTime() - 86400000 * 10).toISOString();
-      const future = new Date(now.getTime() + 86400000 * 10).toISOString();
 
       jest.spyOn(catalog, "getAllItems")
         .mockResolvedValueOnce([
@@ -231,7 +246,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
             ProjectCode: "DA-2026-001",
             DeviceId: { Id: 901 },
             ServiceStartDate: past,
-            ServiceEndDate: future,
+            ServiceEndDate: new Date(now.getTime() - 86400000 * 2).toISOString(),
           },
         ]);
 
@@ -243,7 +258,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       });
     });
 
-    it("throws when multiple active projects point to the same device by serial number", async () => {
+    it("throws when multiple ticket-eligible projects point to the same device by serial number", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const today = new Date().toISOString().slice(0, 10);
 
@@ -274,7 +289,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         ]);
 
       await expect(catalog.resolveDeviceBySerial("SN-RTR-12345"))
-        .rejects.toThrow("Multiple active projects point to device with serial number 'SN-RTR-12345'.");
+        .rejects.toThrow("Multiple ticket-eligible projects point to device with serial number 'SN-RTR-12345'.");
     });
   });
 

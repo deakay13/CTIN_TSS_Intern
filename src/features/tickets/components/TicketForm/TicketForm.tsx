@@ -109,6 +109,8 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     priorityOptions: catalog.priorities,
     ticketTypeOptions: catalog.ticketTypes,
     preferredSeverityId: catalog.preferredSeverityId,
+    severityConfigurationMessage: catalog.severityConfigurationMessage,
+    isLoadingSeverityCoverage: catalog.isLoadingSeverities,
     resolveSlaConfiguration,
     resolveRoutingRecommendation,
     onSubmit,
@@ -198,6 +200,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         severities={catalog.severities}
         severityDisabled={Boolean(catalogAdapter && activeProjectId)}
         severityLoading={catalog.isLoadingSeverities}
+        severityConfigurationMessage={catalog.severityConfigurationMessage}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />

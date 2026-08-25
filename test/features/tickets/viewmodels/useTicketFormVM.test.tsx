@@ -115,7 +115,7 @@ describe("useTicketFormVM create classification", () => {
     }));
   });
 
-  it("keeps Severity and resolves SLA again when Project changes", async () => {
+  it("clears Severity until the new Project SLA coverage supplies it", async () => {
     const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
@@ -135,7 +135,7 @@ describe("useTicketFormVM create classification", () => {
     act(() => vm.handleScopeChange("supportProjectId", 11));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
-    expect(vm.values.severityId).toBe(1);
-    expect(resolveSlaConfiguration).toHaveBeenLastCalledWith(11, 1);
+    expect(vm.values.severityId).toBeUndefined();
+    expect(resolveSlaConfiguration).not.toHaveBeenCalledWith(11, 1);
   });
 });

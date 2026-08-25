@@ -68,8 +68,8 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       throw new Error(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`);
     }
     const now = Date.now();
-    if (!this.inRange(project.ServiceStartDate, project.ServiceEndDate, now)) {
-      throw new Error(`Project #${input.projectId} is outside its service period.`);
+    if (!this.hasServiceStarted(project.ServiceStartDate, now)) {
+      throw new Error(`Project #${input.projectId} has not started its service period.`);
     }
 
     const hasClassification = input.severityId !== undefined || Boolean(input.priority) || Boolean(input.ticketType);
@@ -137,13 +137,12 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     return Number.isInteger(number) && number > 0 ? number : undefined;
   }
 
-  private inRange(start: unknown, end: unknown, now: Date | number = new Date()): boolean {
-    if (!start || !end) return false;
+  private hasServiceStarted(start: unknown, now: Date | number = new Date()): boolean {
+    if (!start) return false;
     const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
-    const endStr = typeof end === "string" ? end.slice(0, 10) : (end instanceof Date ? end.toISOString().slice(0, 10) : "");
     const nowDate = typeof now === "number" ? new Date(now) : now;
     const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
-    if (!startStr || !endStr || !todayStr) return false;
-    return startStr <= todayStr && todayStr <= endStr;
+    if (!startStr || !todayStr) return false;
+    return startStr <= todayStr;
   }
 }
