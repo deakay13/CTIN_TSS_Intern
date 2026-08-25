@@ -27,8 +27,12 @@ import type {
   ISlaDatabaseExportArtifact,
   ISlaDatabaseImportOptions,
   ISlaDatabaseImportResult,
+  ISlaDefinitionImportPreviewRow,
+  ISlaWarningImportOptions,
+  ISlaWarningImportPreviewRow,
   ISlaWarningImportResult,
 } from "../services/SlaDatabaseImportService";
+import type { ISlaExcelInspection, SlaExcelImportMode } from "../services/SlaExcelImportSchema";
 import SlaNotificationAutomationService from "../services/SlaNotificationAutomationService";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
 import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFactory";
@@ -278,16 +282,49 @@ export const useSlaAdministrationVM = (
     return result;
   }, [mappings, projects, refreshDefinitions, requireCatalogPublisher]);
 
+  const inspectImportFile = React.useCallback((
+    file: File,
+    mode: SlaExcelImportMode,
+  ): Promise<ISlaExcelInspection> => SlaDatabaseImportService.inspectFile(file, mode), []);
+
+  const previewDefinitionImport = React.useCallback((
+    file: File,
+    options: ISlaDatabaseImportOptions,
+  ): Promise<readonly ISlaDefinitionImportPreviewRow[]> => {
+    requireCatalogPublisher();
+    return databaseImportRef.current!.previewDefinitions(file, {
+      ...options,
+      projects: options.projects || projects,
+      existingMappings: options.existingMappings || mappings,
+    });
+  }, [mappings, projects, requireCatalogPublisher]);
+
   const exportDefinitions = React.useCallback((): Promise<ISlaDatabaseExportArtifact> =>
     SlaDatabaseImportService.exportPolicies(policies), [policies]);
 
-  const importWarnings = React.useCallback(async (file: File): Promise<ISlaWarningImportResult> => {
+  const previewWarningImport = React.useCallback((
+    file: File,
+    options: Pick<ISlaWarningImportOptions, "columnMapping"> = {},
+  ): Promise<readonly ISlaWarningImportPreviewRow[]> => {
+    if (!canManageNotifications) throw new Error("SLA escalation permission is required.");
+    return databaseImportRef.current!.previewWarnings(file, {
+      policies,
+      existingWarnings: warnings,
+      ...options,
+    });
+  }, [canManageNotifications, policies, warnings]);
+
+  const importWarnings = React.useCallback(async (
+    file: File,
+    options: Pick<ISlaWarningImportOptions, "columnMapping" | "selectedWarningKeys"> = {},
+  ): Promise<ISlaWarningImportResult> => {
     if (!canManageNotifications) throw new Error("SLA escalation permission is required.");
     const result = await databaseImportRef.current!.importWarnings(file, {
       policies,
       existingWarnings: warnings,
       notificationChannels: ["Email"],
       skipExisting: true,
+      ...options,
     });
     setWarnings((current) => [...current, ...result.imported]);
     return result;
@@ -847,8 +884,11 @@ export const useSlaAdministrationVM = (
     publish,
     refreshDefinitions,
     importDefinitions,
+    inspectImportFile,
+    previewDefinitionImport,
     exportDefinitions,
     importWarnings,
+    previewWarningImport,
     openPolicyHistory,
     retryPolicyHistory,
     closePolicyHistory,

@@ -24,7 +24,6 @@ export interface ITicketClassificationFieldsProps {
   priorities: readonly ITicketPriorityOption[];
   ticketTypes: readonly ITicketTypeOption[];
   disabled?: boolean;
-  severityDisabled?: boolean;
   severityLoading?: boolean;
   severityConfigurationMessage?: string;
   severityConfigurationWarning?: string;
@@ -38,7 +37,6 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
   priorities,
   ticketTypes,
   disabled,
-  severityDisabled = false,
   severityLoading = false,
   severityConfigurationMessage,
   severityConfigurationWarning,
@@ -53,7 +51,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
       <div className={styles.grid}>
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || severityDisabled || severityLoading}
+          disabled={disabled || severityLoading}
           error={severityLoading ? undefined : errors.severityId}
           label={severityLoading ? "Mức độ nghiêm trọng (Đang tải...)" : "Mức độ nghiêm trọng"}
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
