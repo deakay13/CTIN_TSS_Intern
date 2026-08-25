@@ -41,6 +41,17 @@ describe("SLA Excel import modal delivery checkpoints", () => {
     expect(stylesheet).toContain("grid-template-columns: repeat(3");
     expect(stylesheet).toContain("@media (max-width: 1024px)");
     expect(stylesheet).toContain("@media (max-width: 768px)");
+    expect(component).toContain("className={styles.modal}");
+    expect(stylesheet).toContain("height: calc(100dvh - 32px)");
+    expect(stylesheet).toContain("height: calc(100dvh - 16px)");
+    expect(stylesheet).toContain("max-height: calc(100dvh - 16px)");
+    expect(component).toContain("useIsMobile");
+    expect(component).toContain("const isCompactViewport = useIsMobile(1024)");
+    expect(component).toContain("mobilePreviewList");
+    expect(component).toContain("previewTableScroll");
+    expect(component).toContain('wrapperStyle={{ overflow: "visible" }}');
+    expect(stylesheet).toContain("overflow-x: auto");
+    expect(stylesheet).toContain("overflow-wrap: anywhere");
     expect(stylesheet).toContain(":focus-visible");
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
     expect(stylesheet).toContain("min-height: 44px");

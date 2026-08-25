@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { useIsMobile } from "@core/hooks";
 import { ActionButton } from "@core/ui/buttons";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import Modal from "@core/ui/Modal/Modal";
@@ -59,9 +60,22 @@ const outcomeLabel = (outcome: IPreviewRow["outcome"], mode: SlaExcelImportMode)
 const outcomeClassName = (outcome: IPreviewRow["outcome"]): string =>
   outcome === "Create" ? styles.outcomeCreate : outcome === "Existing" ? styles.outcomeExisting : styles.outcomeInvalid;
 
+const renderPreviewOutcome = (row: IPreviewRow, mode: SlaExcelImportMode): React.ReactNode => (
+  <span className={`${styles.outcome} ${row.warnings.length && row.outcome === "Create" ? styles.outcomeWarning : outcomeClassName(row.outcome)}`}>
+    <Icon iconName={row.outcome === "Invalid" ? "ErrorBadge" : row.warnings.length && row.outcome === "Create" ? "Warning" : row.outcome === "Create" ? "CheckMark" : "Info"} />
+    {row.warnings.length && row.outcome === "Create" ? "Sẵn sàng, có cảnh báo" : outcomeLabel(row.outcome, mode)}
+  </span>
+);
+
+const renderPreviewIssues = (row: IPreviewRow): React.ReactNode => row.errors.length || row.warnings.length ? <>
+  {row.errors.length > 0 && <ul className={styles.errorList}>{row.errors.map((item) => <li key={item}>{item}</li>)}</ul>}
+  {row.warnings.length > 0 && <ul className={styles.warningList}>{row.warnings.map((item) => <li key={item}>{item}</li>)}</ul>}
+</> : "—";
+
 const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
   isOpen, mode, title, confirmSummary, inspect, preview, submit, onClose, onSuccess,
 }) => {
+  const isCompactViewport = useIsMobile(1024);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [file, setFile] = React.useState<File>();
   const [inspection, setInspection] = React.useState<ISlaExcelInspection>();
@@ -187,15 +201,12 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
     { id: "code", title: "Mã SLA", width: "210px", wrapText: true, render: (row) => row.code || "—" },
     {
       id: "outcome", title: "Trạng thái", width: "150px",
-      render: (row) => <span className={`${styles.outcome} ${row.warnings.length && row.outcome === "Create" ? styles.outcomeWarning : outcomeClassName(row.outcome)}`}><Icon iconName={row.outcome === "Invalid" ? "ErrorBadge" : row.warnings.length && row.outcome === "Create" ? "Warning" : row.outcome === "Create" ? "CheckMark" : "Info"} />{row.warnings.length && row.outcome === "Create" ? "Sẵn sàng, có cảnh báo" : outcomeLabel(row.outcome, mode)}</span>,
+      render: (row) => renderPreviewOutcome(row, mode),
     },
     { id: "summary", title: "Dữ liệu dự kiến", width: "320px", wrapText: true, render: (row) => row.summary },
     {
       id: "errors", title: "Chi tiết kiểm tra", width: "320px", wrapText: true,
-      render: (row) => row.errors.length || row.warnings.length ? <>
-        {row.errors.length > 0 && <ul className={styles.errorList}>{row.errors.map((item) => <li key={item}>{item}</li>)}</ul>}
-        {row.warnings.length > 0 && <ul className={styles.warningList}>{row.warnings.map((item) => <li key={item}>{item}</li>)}</ul>}
-      </> : "—",
+      render: (row) => renderPreviewIssues(row),
     },
   ], [mode, selectedKeys, toggleRow]);
 
@@ -211,6 +222,7 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
         title={title}
         headerIcon="ExcelDocument"
         size="xlarge"
+        className={styles.modal}
         closeOnOverlayClick={false}
         closeOnEscape={!busy}
         showCloseButton={!busy}
@@ -305,7 +317,50 @@ const SlaExcelImportModal: React.FC<ISlaExcelImportModalProps> = ({
             <span>Đã chọn: <strong>{selectedRows.length}</strong></span>
             <ActionButton variant="ghost" size="small" iconName={allSelected ? "ClearSelection" : "CheckboxComposite"} label={allSelected ? "Bỏ chọn tất cả" : selectableRows.length ? "Chọn tất cả hợp lệ" : "Không có dòng hợp lệ"} disabled={!selectableRows.length} onClick={toggleAll} />
           </div>
-          <DataTable items={pagination.paginatedItems} columns={columns} emptyTitle="Không có dữ liệu" emptyDescription="File không có dòng dữ liệu để nhập." />
+          {isCompactViewport && rows.length > 0 ? (
+            <div className={styles.mobilePreviewList} role="list" aria-label="Danh sách dòng dữ liệu đã kiểm tra">
+              {pagination.paginatedItems.map((row) => (
+                <article className={styles.mobilePreviewCard} key={row.key} role="listitem">
+                  <div className={styles.mobilePreviewHeader}>
+                    <div className={styles.mobilePreviewIdentity}>
+                      <strong>{row.code || "—"}</strong>
+                      <span>Dòng Excel {row.rowNumber}</span>
+                    </div>
+                    <div className={styles.mobilePreviewActions}>
+                      <div className={styles.mobilePreviewStatus}>{renderPreviewOutcome(row, mode)}</div>
+                      <CustomCheckbox
+                        ariaLabel={`Chọn dòng ${row.rowNumber}`}
+                        checked={selectedKeys.has(row.key)}
+                        className={styles.mobilePreviewCheckbox}
+                        disabled={!row.selectable}
+                        onChange={() => toggleRow(row.key)}
+                      />
+                    </div>
+                  </div>
+                  <dl className={styles.mobilePreviewFields}>
+                    <div className={styles.mobilePreviewField}>
+                      <dt>Dữ liệu dự kiến</dt>
+                      <dd>{row.summary}</dd>
+                    </div>
+                    <div className={styles.mobilePreviewField}>
+                      <dt>Chi tiết kiểm tra</dt>
+                      <dd>{renderPreviewIssues(row)}</dd>
+                    </div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.previewTableScroll}>
+              <DataTable
+                items={pagination.paginatedItems}
+                columns={columns}
+                wrapperStyle={{ overflow: "visible" }}
+                emptyTitle="Không có dữ liệu"
+                emptyDescription="File không có dòng dữ liệu để nhập."
+              />
+            </div>
+          )}
           <PaginationControls currentPage={pagination.currentPage} totalPages={pagination.totalPages} pageSize={pagination.pageSize} totalItems={rows.length} pageSizeOptions={[10, 20, 50, 100]} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
         </section>}
 
@@ -377,7 +432,7 @@ export const SlaWarningImportModal: React.FC<ISlaWarningImportModalProps> = ({ i
     inspect={vm.inspectImportFile}
     onClose={onClose}
     onSuccess={onSuccess}
-    preview={async (file, columnMapping) => (await vm.previewWarningImport(file, { columnMapping })).map((row: ISlaWarningImportPreviewRow) => ({
+    preview={async (file, columnMapping) => (await vm.previewWarningImport(file, { columnMapping })).map((row: ISlaWarningImportPreviewRow): IPreviewRow => ({
       key: row.key,
       rowNumber: row.rowNumber,
       code: row.slaCode,

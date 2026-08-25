@@ -69,8 +69,8 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "sla-warnings:import",
-      label: "Nhập Excel",
-      iconName: "Upload",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
       visible: vm.canManageNotifications,
       onInvoke: () => setImportOpen(true),
       ariaLabel: "Nhập chính sách cảnh báo SLA từ Excel",

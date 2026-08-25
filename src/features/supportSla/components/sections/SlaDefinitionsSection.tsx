@@ -114,8 +114,8 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "sla-definitions:import",
-      label: "Nhập Excel",
-      iconName: "Upload",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
       visible: vm.canPublishCatalog,
       onInvoke: openImport,
       ariaLabel: "Nhập chính sách SLA từ Excel",
