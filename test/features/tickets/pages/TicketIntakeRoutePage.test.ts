@@ -5,6 +5,7 @@ import { PageState } from "@core/ui/page/PageState";
 import type { ITicket } from "@features/tickets";
 import { TicketRequestFields } from "@features/tickets/components/TicketForm/TicketRequestFields";
 import type { ITicketFormValues } from "@features/tickets/components/TicketForm/TicketForm";
+import { TicketAttachmentField } from "@features/tickets/components/TicketForm/TicketAttachmentField";
 import { TicketCreatePage } from "@features/tickets/pages/createPage/TicketCreatePage";
 import {
   TicketCreateRoutePage,
@@ -127,6 +128,60 @@ describe("TicketIntakeRoutePage", () => {
       requesterEmail: "user@ctin.vn",
       source: "Portal",
     });
+  });
+
+  it("marks an imported Intake attachment invalid before Ticket creation", async () => {
+    locationSearch = "?intakeId=89256";
+    const originalFetch = globalThis.fetch;
+    const originalFile = globalThis.File;
+    class TestFile {
+      public readonly name: string;
+      public readonly size: number;
+      public readonly type: string;
+
+      public constructor(parts: unknown[], name: string, options?: { type?: string }) {
+        this.name = name;
+        this.size = parts.reduce<number>((total, part) => total + (typeof part === "object" && part && "size" in part ? Number((part as { size: number }).size) : 0), 0);
+        this.type = options?.type || "";
+      }
+    }
+    const fetchSpy = jest.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => ({ size: 1, type: "application/octet-stream" }),
+    } as Response);
+    globalThis.fetch = fetchSpy as typeof globalThis.fetch;
+    globalThis.File = TestFile as typeof globalThis.File;
+    const invalidAttachmentValues: ITicketFormValues = {
+      ...formValues,
+      attachments: [{
+        id: "intake_att_1",
+        name: "evidence.pdf",
+        size: 1,
+        linkUrl: "https://example.sharepoint.com/evidence.pdf",
+        status: "ready",
+        isExisting: true,
+      }],
+    };
+
+    try {
+      const renderer = await renderRoute({
+        intakeLoader: jest.fn().mockResolvedValue({
+          ...intakeContext(89256),
+          initialValues: invalidAttachmentValues,
+        }),
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(fetchSpy).toHaveBeenCalledWith("https://example.sharepoint.com/evidence.pdf");
+      expect(JSON.stringify(renderer.root.findByType(TicketAttachmentField).props)).toContain("loại nội dung file không được hỗ trợ");
+    } finally {
+      globalThis.fetch = originalFetch;
+      globalThis.File = originalFile;
+    }
   });
 
   it("opens the newly created ticket detail after manual creation succeeds", async () => {

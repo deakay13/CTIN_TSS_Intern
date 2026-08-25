@@ -430,7 +430,7 @@ describe("TicketForm", () => {
       const json = JSON.stringify(renderer.toJSON());
       expect(json).toContain("Kéo thả tệp vào đây hoặc");
       expect(json).toContain("Chọn tệp từ máy tính");
-      expect(json).toContain("Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 25 MB)");
+      expect(json).toContain("Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 10 MB)");
       expect(json).not.toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
     });
 
@@ -452,7 +452,7 @@ describe("TicketForm", () => {
       expect(json).toContain("Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp");
       expect(json).toContain("PDF 2.0 image with BPC.pdf");
       expect(json).toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
-      expect(json).toContain("(Tối đa 25 MB)");
+      expect(json).toContain("(Tối đa 10 MB)");
 
       // Test remove button
       const removeButtons = renderer.root.findAllByProps({ "aria-label": "Xóa Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp" });
@@ -461,6 +461,28 @@ describe("TicketForm", () => {
       expect(onChangeAttachments).toHaveBeenCalledWith([
         { id: "intake_att_2", name: "PDF 2.0 image with BPC.pdf", size: 9011, status: "ready", isExisting: true },
       ]);
+    });
+
+    it("rejects attachments outside the shared Worklog policy", () => {
+      const { TicketAttachmentField } = require("@features/tickets/components/TicketForm/TicketAttachmentField");
+      const onChangeAttachments = jest.fn();
+      const renderer = create(
+        React.createElement(TicketAttachmentField, {
+          attachments: [],
+          onChangeAttachments,
+        }),
+      );
+      const fileInput = renderer.root.findByProps({ type: "file" });
+      const largeFile = {
+        name: "large.pdf",
+        size: 10 * 1024 * 1024 + 1,
+        type: "application/pdf",
+      } as File;
+
+      fileInput.props.onChange({ target: { files: [largeFile] } });
+
+      expect(onChangeAttachments).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer.toJSON())).toContain("large.pdf: kích thước vượt quá giới hạn 10 MB");
     });
   });
 
