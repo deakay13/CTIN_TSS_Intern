@@ -66,7 +66,11 @@ describe("FormTemplateDesigner", () => {
     expect(output).toContain("RootCause");
     expect(output).toContain("Nhiều dòng");
     expect(output).toContain("Bắt buộc");
-    expect(output).toContain("Xóa trường đang chọn");
+    expect(output).not.toContain("Xóa trường đang chọn");
+    expect(output).toContain("Xóa trường RootCause");
+    expect(output).not.toContain("Di chuyển lên");
+    expect(output).not.toContain("Di chuyển xuống");
+    expect(output).not.toContain("Vị trí 1 / 2");
     expect(output).toContain("Lưu bản nháp");
     expect(output).toContain("Phát hành biểu mẫu");
     const renderedButtons = [
@@ -88,7 +92,7 @@ describe("FormTemplateDesigner", () => {
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");
     expect(renderer.root.findAllByType(IconButton).some((node) =>
-      node.props["ariaLabel"] === "Xóa trường đang chọn"
+      node.props["ariaLabel"] === "Xóa trường RootCause"
       && node.props.iconProps.iconName === "Delete")).toBe(true);
     renderer.unmount();
   });
@@ -112,7 +116,7 @@ describe("FormTemplateDesigner", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).not.toContain("Lưu bản nháp");
     expect(output).not.toContain("Thêm trường");
-    expect(output).not.toContain("Xóa trường đang chọn");
+    expect(output).not.toContain("Xóa trường RootCause");
     expect(output).not.toContain("Phát hành biểu mẫu");
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.disabled).toBe(true);
     renderer.root.findAll((node) => node.props.type === "datetime-local")
@@ -141,13 +145,6 @@ describe("FormTemplateDesigner", () => {
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("Workaround");
 
-    act(() => {
-      renderer.root.findByType(FormTemplateFieldEditor).props.onMoveUp();
-    });
-    expect(onFieldsChange).toHaveBeenCalledWith([
-      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
-      expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
-    ]);
     renderer.unmount();
   });
 
@@ -192,6 +189,55 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
+  it("provides a mobile field dropdown with ordering and per-field delete controls", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+    const trigger = renderer.root.findByProps({ "aria-label": "Chọn trường để chỉnh sửa" });
+
+    expect(trigger.props["aria-expanded"]).toBe(false);
+    act(() => {
+      trigger.props.onClick();
+    });
+    expect(renderer.root.findByProps({ id: "frm-mobile-field-options" })).toBeDefined();
+    expect(renderer.root.findAllByType(IconButton).some((node) =>
+      node.props["ariaLabel"] === "Xóa trường RootCause")).toBe(true);
+
+    const mobileItems = renderer.root.findAll((node) =>
+      node.type === "li" && node.props["data-mobile-field-index"] !== undefined);
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      getData: jest.fn(() => "1"),
+      setData: jest.fn(),
+    };
+    act(() => {
+      mobileItems[1].props.onDragStart({ dataTransfer });
+      mobileItems[0].props.onDragOver({
+        dataTransfer,
+        preventDefault: jest.fn(),
+      });
+      mobileItems[0].props.onDrop({
+        dataTransfer,
+        preventDefault: jest.fn(),
+      });
+    });
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
+      expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
+    ]);
+    renderer.unmount();
+  });
+
   it("confirms before removing the selected field from the Draft", () => {
     const onFieldsChange = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
@@ -206,7 +252,7 @@ describe("FormTemplateDesigner", () => {
       onReopenAsDraft: jest.fn(),
     }));
     const removeButton = renderer.root.findAllByType(IconButton).find((node) =>
-      node.props["ariaLabel"] === "Xóa trường đang chọn");
+      node.props["ariaLabel"] === "Xóa trường RootCause");
 
     act(() => {
       removeButton?.props.onClick();
@@ -358,11 +404,7 @@ describe("FormTemplateDesigner", () => {
     try {
       const renderer = create(React.createElement(FormTemplateFieldEditor, {
         field: numberField,
-        index: 0,
-        total: 1,
         onChange: jest.fn(),
-        onMoveUp: jest.fn(),
-        onMoveDown: jest.fn(),
       }));
 
       expect(JSON.stringify(renderer.toJSON()))

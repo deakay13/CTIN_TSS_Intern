@@ -124,12 +124,6 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     }));
   };
 
-  const moveSelectedField = (offset: -1 | 1): void => {
-    const targetIndex = selectedIndex + offset;
-    if (targetIndex < 0 || targetIndex >= fields.length) return;
-    reorderFields(selectedIndex, targetIndex);
-  };
-
   const reorderFields = (sourceIndex: number, targetIndex: number): void => {
     if (
       sourceIndex === targetIndex
@@ -162,9 +156,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     setSelectedIndex(nextIndex);
   };
 
-  const requestDeleteSelectedField = (): void => {
-    if (template.status !== "Draft" || !canManageTemplates || !selectedField) return;
-    setDeleteFieldIndex(selectedIndex);
+  const requestDeleteField = (index: number): void => {
+    if (template.status !== "Draft" || !canManageTemplates || !fields[index]) return;
+    setDeleteFieldIndex(index);
   };
 
   const confirmDeleteField = (): void => {
@@ -374,14 +368,6 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                     onClick={addField}
                     disabled={isSaving}
                   />
-                  <IconButton
-                    className={styles.fieldListRemoveButton}
-                    iconProps={{ iconName: "Delete" }}
-                    ariaLabel="Xóa trường đang chọn"
-                    title="Xóa trường đang chọn"
-                    onClick={requestDeleteSelectedField}
-                    disabled={isSaving || !selectedField}
-                  />
                 </div>
               )}
             </div>
@@ -392,6 +378,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 onSelect={setSelectedIndex}
                 disabled={template.status !== "Draft" || !canManageTemplates || !!isSaving}
                 onReorder={reorderFields}
+                onDelete={template.status === "Draft" && canManageTemplates
+                  ? requestDeleteField
+                  : undefined}
               />
             ) : (
               <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
@@ -401,12 +390,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
           {selectedField ? (
             <FormTemplateFieldEditor
               field={selectedField}
-              index={selectedIndex}
-              total={fields.length}
               disabled={template.status !== "Draft" || !canManageTemplates}
               onChange={(changes) => updateField(selectedIndex, changes)}
-              onMoveUp={() => moveSelectedField(-1)}
-              onMoveDown={() => moveSelectedField(1)}
             />
           ) : (
             <div className={styles.emptyWorkspaceMessage}>

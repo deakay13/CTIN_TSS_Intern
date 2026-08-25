@@ -150,8 +150,7 @@
   gap: 6px;
 }
 
-.fieldListAddButton,
-.fieldListRemoveButton {
+.fieldListAddButton {
   border: 1px solid $frm-color-brand-border-subtle;
   border-radius: $frm-border-radius-sm;
   color: $frm-color-brand-primary;
@@ -163,18 +162,6 @@
   &:focus-visible {
     background: $frm-color-brand-bg-subtle;
     color: $frm-color-brand-hover;
-  }
-}
-
-.fieldListRemoveButton {
-  border-color: #f1b6b9;
-  color: $frm-color-error-text;
-
-  &:hover,
-  &:focus-visible {
-    background: $frm-color-error-bg;
-    border-color: $frm-color-error-border;
-    color: $frm-color-error-border;
   }
 }
 
@@ -213,6 +200,150 @@
   overflow-x: auto;
   padding: 0 $frm-spacing-sm $frm-spacing-sm;
   scrollbar-width: thin;
+}
+
+.mobileFieldDropdown {
+  display: none;
+}
+
+.mobileFieldDropdownTrigger {
+  align-items: center;
+  background: $frm-color-bg-white;
+  border: 1px solid $frm-color-border-input;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-text-primary;
+  display: flex;
+  gap: $frm-spacing-sm;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  text-align: left;
+  width: 100%;
+}
+
+.mobileFieldDropdownTrigger:focus-visible {
+  @include frm-focus-ring;
+}
+
+.mobileFieldDropdownTriggerContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+
+  .fieldSelectorIdentity,
+  .fieldSelectorLabel {
+    max-width: 100%;
+  }
+}
+
+.mobileFieldDropdownPanel {
+  background: $frm-color-bg-white;
+  border: 1px solid $frm-color-border-input;
+  border-radius: $frm-border-radius-sm;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  margin-top: $frm-spacing-xs;
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+  padding: $frm-spacing-xs;
+}
+
+.mobileFieldDropdownList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mobileFieldDropdownItem {
+  align-items: stretch;
+  border-bottom: 1px solid $frm-color-border-neutral;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 0;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.mobileFieldDropdownItemDragging {
+  opacity: 0.65;
+}
+
+.mobileFieldDropdownDragHandle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #64748b;
+  cursor: grab;
+  display: inline-flex;
+  flex: 0 0 32px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.mobileFieldDropdownOption {
+  background: transparent;
+  border: 0;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-text-primary;
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  padding: $frm-spacing-sm;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    background: #f8fbff;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+
+  &[aria-pressed="true"] {
+    background: #f0f7ff;
+    box-shadow: inset 3px 0 0 #0078d4;
+  }
+}
+
+.mobileFieldDropdownDelete {
+  align-self: center;
+  border: 1px solid #f1b6b9;
+  color: $frm-color-error-text;
+  flex: 0 0 32px;
+  height: 32px;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-error-bg;
+    border-color: $frm-color-error-border;
+    color: $frm-color-error-border;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
 }
 
 .templateContext {
@@ -270,6 +401,12 @@
   }
 }
 
+.fieldSelectorRow {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+
 .fieldSelectorButton {
   background: $frm-color-bg-white;
   border: 1px solid $frm-color-border-input;
@@ -278,9 +415,11 @@
   cursor: pointer;
   display: grid;
   gap: 2px;
+  flex: 1 1 auto;
   @include frm-touch-target;
   min-height: 68px;
-  padding: $frm-spacing-sm $frm-spacing-md;
+  min-width: 0;
+  padding: $frm-spacing-sm 56px $frm-spacing-sm $frm-spacing-md;
   position: relative;
   text-align: left;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -301,6 +440,31 @@
 
 .fieldSelectorButton:focus-visible {
   @include frm-focus-ring;
+}
+
+.fieldSelectorDelete {
+  background: $frm-color-bg-white;
+  border: 1px solid #f1b6b9;
+  color: $frm-color-error-text;
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0;
+  z-index: 1;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-error-bg;
+    border-color: $frm-color-error-border;
+    color: $frm-color-error-border;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
 }
 
 .fieldSelectorIdentity {
@@ -399,27 +563,6 @@
   @include frm-heading-section;
 }
 
-.fieldEditorHeader p {
-  color: $frm-color-text-secondary;
-  font-size: 12px;
-  margin: 2px 0 0 0;
-}
-
-.fieldOrderActions {
-  @include frm-action-row;
-
-  :global(.ms-Button--default) {
-    border-radius: 8px;
-    transition: all 0.2s ease;
-
-    &:hover {
-      background-color: #f0f7ff;
-      border-color: #0066cc;
-      color: #0066cc;
-    }
-  }
-}
-
 .fieldSectionGroup {
   background-color: #ffffff;
   border: 1px solid #f1f5f9;
@@ -482,6 +625,14 @@
 }
 
 @include frm-mobile {
+  .fieldListScroller {
+    display: none;
+  }
+
+  .mobileFieldDropdown {
+    display: block;
+  }
+
   .fieldListCard {
     padding: $frm-spacing-md $frm-spacing-md $frm-spacing-sm;
   }
