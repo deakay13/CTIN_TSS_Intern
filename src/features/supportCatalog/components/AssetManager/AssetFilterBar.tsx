@@ -80,7 +80,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         )}
       </div>
 
-      {(!!contextFilter || !!searchTerm.trim() || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate) && (
+      {(!!contextFilter || !!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate) && (
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "16px", padding: "8px 12px", backgroundColor: "#faf9f8", borderRadius: "8px", border: "1px solid #f3f2f1", fontSize: "13px" }}>
           <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
 
@@ -106,10 +106,10 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
               <button onClick={() => setSearchTerm("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
             </span>
           )}
-          {selectedVendor && (
+          {selectedVendor && selectedVendor !== "all" && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
               Hãng: <strong>{selectedVendor}</strong>
-              <button onClick={() => setSelectedVendor("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
+              <button onClick={() => setSelectedVendor("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
             </span>
           )}
           {selectedStatus !== "all" && (

@@ -62,14 +62,18 @@ export class SupportProjectQueryBuilder {
   }
 
   public static toODataDateTime(value: string, endOfDay = false): string {
+    const isDMY = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    const date = dateOnly
-      ? new Date(
-        Number(dateOnly[1]),
-        Number(dateOnly[2]) - 1,
-        Number(dateOnly[3]),
-      )
-      : new Date(value);
+    let date: Date;
+
+    if (isDMY) {
+      date = new Date(Number(isDMY[3]), Number(isDMY[2]) - 1, Number(isDMY[1]));
+    } else if (dateOnly) {
+      date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    } else {
+      date = new Date(value);
+    }
+
     if (Number.isNaN(date.getTime())) throw new Error("Ngày lọc Dự án không hợp lệ.");
     if (endOfDay) date.setHours(23, 59, 59, 999);
     return date.toISOString();

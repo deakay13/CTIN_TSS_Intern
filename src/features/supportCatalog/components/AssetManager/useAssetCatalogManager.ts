@@ -95,7 +95,13 @@ export function useAssetCatalogManager(
     addToast
   });
 
-  const listVM = useAssetList(catalog, vm, projects, categories, contextFilter);
+  const listVM = useAssetList(
+    catalog,
+    vm,
+    projects,
+    dynamicVendorOptions,
+    contextFilter,
+  );
   const pagination = usePagination<IAsset>(
     listVM.filteredAssets,
     10,
@@ -128,7 +134,7 @@ export function useAssetCatalogManager(
   
   const rawVendorOptions = dynamicVendorOptions.map(v => ({ value: v.vendorName || v.label, label: v.label })).filter(o => !!o.value);
   const uniqueFilterOptions = Array.from(new Map(rawVendorOptions.map(item => [item.value, item])).values());
-  const vendorOptions = [{ value: "", label: "Tất cả" }, ...uniqueFilterOptions];
+  const vendorOptions = [{ value: "all", label: "Tất cả" }, ...uniqueFilterOptions];
   
   const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, []);
 

@@ -460,12 +460,23 @@ export const ManagedProjects: React.FC<
               : undefined
           }
         />
-        {vm.isCursorPaging ? (
-          <CatalogCursorPagination
-            currentPage={vm.currentPage}
-            pageSize={vm.pageSize}
-            itemCount={filteredProjects.length}
-            trueTotalCount={totalCount}
+        {vm.isCursorPaging ? (() => {
+          const isFiltered = Boolean(
+            listFilters.searchTerm ||
+            listFilters.selectedRegion ||
+            (listFilters.selectedStatus && listFilters.selectedStatus !== "all") ||
+            listFilters.startDate ||
+            listFilters.endDate ||
+            contextFilter?.customerCode ||
+            contextFilter?.projectId ||
+            contextFilter?.invalid
+          );
+          return (
+            <CatalogCursorPagination
+              currentPage={vm.currentPage}
+              pageSize={vm.pageSize}
+              itemCount={filteredProjects.length}
+              trueTotalCount={isFiltered ? undefined : totalCount}
             isLoading={vm.isLoading}
             canPrevious={vm.canPreviousPage}
             canNext={vm.canNextPage}
@@ -473,7 +484,8 @@ export const ManagedProjects: React.FC<
             onNext={vm.loadNextPage}
             onPageSizeChange={vm.setPageSize}
           />
-        ) : (
+          );
+        })() : (
           <PaginationControls
             currentPage={pagination.currentPage}
             totalPages={pagination.totalPages}
