@@ -4,7 +4,7 @@ import type { IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from ".
 import type { IReportSlaTimelineState } from "../../viewmodels/useReportSlaTimelineVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import { ReportSlaTimelineChart } from "./charts/ReportSlaTimelineChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
@@ -38,6 +38,9 @@ const renderSeverityBadge = (value: string): React.ReactNode => {
     case "low":
       text = "Thấp";
       badgeClass = `${styles.badge} ${styles.badgeLow}`;
+      break;
+    case "warranty":
+      text = "Bảo hành";
       break;
   }
   return <span className={badgeClass}>{text}</span>;

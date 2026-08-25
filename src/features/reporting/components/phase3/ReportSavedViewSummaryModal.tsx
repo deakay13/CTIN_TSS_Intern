@@ -4,7 +4,7 @@ import * as React from "react";
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core";
 
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export interface IReportSavedViewSummaryModalProps {
   readonly view: IReportSavedView | null;

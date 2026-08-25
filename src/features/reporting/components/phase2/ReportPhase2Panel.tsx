@@ -22,7 +22,7 @@ import { ReportSectionHeader } from "./ReportSectionHeader";
 import ReportSlaRiskWidget from "./ReportSlaRiskWidget";
 import ReportSlaTimelineReport from "./ReportSlaTimelineReport";
 import ReportWorkloadReport from "./ReportWorkloadReport";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 
 export type { IReportPhase2Services } from "../../services/createReportPhase2Services";
 

@@ -11,7 +11,7 @@ import type { IReportWorkloadRow } from "../../domain/models/ReportDetailModels"
 import type { IReportWorkloadState } from "../../viewmodels/useReportWorkloadVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import { ReportWorkloadChart } from "./charts/ReportWorkloadChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination, type IPaginationResult } from "@core/ui/pagination";

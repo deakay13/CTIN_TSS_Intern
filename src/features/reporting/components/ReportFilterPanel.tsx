@@ -14,7 +14,7 @@ import type { IReportDimensionOption } from "../domain/models/ReportFilterOption
 import type { IReportDateRange, IReportFilter } from "../domain/models/ReportQuery";
 import type { IReportDashboardVM } from "../viewmodels/useReportDashboardVM";
 
-import styles from "../pages/ReportDashboardPage.module.scss";
+import styles from "../styles/ReportDashboardPage.module.scss";
 
 export interface IReportFilterPanelProps {
   readonly vm: IReportDashboardVM;

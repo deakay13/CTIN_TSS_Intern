@@ -8,7 +8,7 @@ import type { IReportSavedViewShareOption } from "../../domain/models/ReportSave
 import type { IReportSavedViewFormDraft } from "../../viewmodels/useReportSavedViewsVM";
 import ReportSavedViewCriteriaEditor from "./ReportSavedViewCriteriaEditor";
 import ReportSavedViewSummaryBox from "./ReportSavedViewSummaryBox";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 const PERSONAL_SCOPE_KEY = "__personal__";
 

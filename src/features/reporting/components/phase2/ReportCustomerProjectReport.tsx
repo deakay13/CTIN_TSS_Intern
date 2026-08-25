@@ -4,7 +4,7 @@ import type { IReportCustomerProjectMetrics } from "../../domain/models/ReportDe
 import type { IReportCustomerProjectState } from "../../viewmodels/useReportCustomerProjectVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import { ReportSlaCompositionChart } from "./charts/ReportSlaCompositionChart";
 import { buildCustomerProjectBreachRanking } from "./charts/ReportChartData";
 import DataTable, { type Column } from "@core/ui/table/DataTable";

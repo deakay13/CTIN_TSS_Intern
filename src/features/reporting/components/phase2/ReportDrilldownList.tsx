@@ -17,7 +17,7 @@ import { EmptyState } from "@core";
 import { CompactPagination } from "../CompactPagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { formatSlaStateDisplay } from "@features/supportCore";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 export type ReportPhase2LayoutMode = "mobile" | "tablet" | "desktop";
