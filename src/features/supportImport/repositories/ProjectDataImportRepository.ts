@@ -10,7 +10,7 @@ export interface IProjectDataImportRepository {
   findOrCreateCustomer(customerCode: string): Promise<IProjectImportResolution>;
   findOrCreateVendor(vendorCode: string): Promise<IProjectImportResolution>;
   findOrCreateProjectPo(poCode: string): Promise<IProjectImportResolution>;
-  findOrCreateDevice(record: IParsedProjectRecord, vendorId: number): Promise<IProjectImportResolution>;
+  findOrCreateDevice(record: IParsedProjectRecord, vendorId?: number): Promise<IProjectImportResolution>;
   upsertProject(record: IParsedProjectRecord, references: IProjectImportReferenceIds): Promise<IProjectImportConflict[]>;
   getExistingSerialNumbers(): Promise<Set<string>>;
 }
@@ -52,10 +52,11 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return this.resolve("TSS_ProjectPOs", "POCode", code, ["Title", "Status"], [{ name: "Title", label: "Tiêu đề PO", value: code }], key => ({ Title: key, POCode: key, Status: "Active" }));
   }
 
-  public findOrCreateDevice(record: IParsedProjectRecord, vendorId: number): Promise<IProjectImportResolution> {
+  public findOrCreateDevice(record: IParsedProjectRecord, vendorId?: number): Promise<IProjectImportResolution> {
     return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId", "SupportStartAt", "SupportEndAt"], [
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
-      { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber }, { name: "VendorIdId", label: "Vendor", value: vendorId },
+      { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber },
+      ...(vendorId === undefined ? [] : [{ name: "VendorIdId", label: "Vendor", value: vendorId }]),
       { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup },
     ], key => ({
       DeviceCode: key,
@@ -63,7 +64,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       DeviceName: record.deviceName,
       PartNumber: record.partNumber,
       Status: SUPPORT_ASSET_STATUS.operating,
-      VendorIdId: vendorId,
+      ...(vendorId === undefined ? {} : { VendorIdId: vendorId }),
       SupportStartAt: record.startDateSup || null,
       SupportEndAt: record.endDateSup || "",
     }));

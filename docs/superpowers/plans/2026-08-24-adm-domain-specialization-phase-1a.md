@@ -10,6 +10,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-08-24-adm-domain-specialization-gate-0-design.md`
 
+## Execution outcome (2026-08-25)
+
+The plan's intended schema outcome was achieved: the three taxonomy lists were created on production and Phase 1B seed verification subsequently reported 265 matching records with no remaining creates or conflicts. The checkboxes below remain the original execution plan rather than a reconstructed task log. Ten required/index hardening warnings and a fresh full-schema export remain follow-up work; Ticket/routing scope remains unchanged.
+
 ## Global Constraints
 
 - Scope is exactly `TSS_Domains`, `TSS_Specializations`, and `TSS_Technologies`.

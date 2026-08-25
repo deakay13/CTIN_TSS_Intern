@@ -41,9 +41,11 @@ import type { WebPartContext } from '@microsoft/sp-webpart-base';
 import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
+import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 export interface ISupportTeamMasterDetailPanelProps {
   context?: WebPartContext;
+  scopeReferenceService?: TeamScopeReferenceService;
   viewModel: SupportTeamViewModel;
   employeeViewModel?: TssEmployeeViewModel;
   permissionSets?: any[]; // using any[] to avoid importing PermissionSet if not already imported
@@ -340,6 +342,7 @@ const DANGER_BUTTON_STYLES = {
 
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
   context,
+  scopeReferenceService,
   viewModel,
   employeeViewModel,
   permissionSets,
@@ -1168,6 +1171,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   <div style={{ paddingTop: '12px' }}>
                     <TeamScopeListPanel
                       context={context}
+                      referenceService={scopeReferenceService}
                       teamId={viewModel.selectedTeam.id}
                       teamCode={viewModel.selectedTeam.teamCode}
                       scopes={viewModel.currentTeamScopes}

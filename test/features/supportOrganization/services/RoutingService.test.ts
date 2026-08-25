@@ -4,6 +4,8 @@ import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrgan
 import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 import { ITicketRoutingContext } from '../../../../src/features/supportOrganization/domain/models/RoutingContext';
 import type { IRoutingSuggestionProvider } from '../../../../src/features/supportOrganization/services/IRoutingSuggestionProvider';
+import { TeamScopeReferenceService } from '../../../../src/features/supportOrganization/services/TeamScopeReferenceService';
+import { MockTeamScopeReferenceRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeReferenceRepository';
 
 describe('RoutingService', () => {
   let scopeRepo: MockTeamScopeRepository;
@@ -302,6 +304,30 @@ describe('RoutingService', () => {
         isActive: true,
       })).rejects.toThrow('Độ ưu tiên phải là số nguyên từ 1 đến 999.');
     });
+
+    it('stores a canonical Specialization code only when it is active in the ADM taxonomy', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const taxonomyRoutingService = new RoutingService(scopeRepo, teamRepo, taxonomyService);
+
+      const added = await taxonomyRoutingService.addTeamScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Specialization',
+        scopeValueKey: ' sys-srv-os ',
+        priority: 40,
+        isActive: true,
+      });
+
+      expect(added.scopeValueKey).toBe('SYS-SRV-OS');
+      await expect(taxonomyRoutingService.addTeamScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Technology',
+        scopeValueKey: 'not-active',
+        priority: 30,
+        isActive: true,
+      })).rejects.toThrow('Công nghệ không tồn tại hoặc đã ngừng hoạt động.');
+    });
   });
 
   describe('updateTeamScope', () => {
@@ -323,6 +349,31 @@ describe('RoutingService', () => {
     it.each([0, -1, 1.5, 1000])('rejects invalid update priority %s', async (priority) => {
       await expect(routingService.updateTeamScope('scope-t001', { priority }))
         .rejects.toThrow('Độ ưu tiên phải là số nguyên từ 1 đến 999.');
+    });
+
+    it('validates the merged scope when changing an existing rule to Technology', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const taxonomyRoutingService = new RoutingService(scopeRepo, teamRepo, taxonomyService);
+      const created = await taxonomyRoutingService.addTeamScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Project',
+        scopeValueKey: 'PRJ-TAXONOMY',
+        priority: 10,
+        isActive: true,
+      });
+
+      const updated = await taxonomyRoutingService.updateTeamScope(created.id, {
+        scopeType: 'Technology',
+        scopeValueKey: 'app-erp-sap',
+        priority: 30,
+      });
+
+      expect(updated).toMatchObject({
+        scopeType: 'Technology',
+        scopeValueKey: 'APP-ERP-SAP',
+        priority: 30,
+      });
     });
   });
 

@@ -1,7 +1,7 @@
 # Technical Design — Gate 0: ADM Domain, Specialization, Technology
 
 **Date:** 2026-08-24  
-**Status:** Review-ready; schema contract is locked. Seed content remains a BA/owner approval input before Phase 1B.  
+**Status:** Gate 0 contract accepted. The candidate was BA-approved and production seed completed on 2026-08-25; the original Gate 0 scope and boundaries remain unchanged.
 **Scope:** Gate 0 only. This document does not provision SharePoint, change application code, or activate ticket routing.
 
 ## 1. Purpose and boundaries
@@ -100,3 +100,10 @@ Gate 0 passes when:
 2. The seed candidate has a named BA/owner approval or an explicit waiver before Phase 1B.
 3. No Gate 0 artifact permits a Ticket provision or production activation.
 4. Phase 1A can implement only migration ID 20260824-adm-domain-specialization-v1 and verify it independently.
+
+## 8. Implementation outcome (2026-08-25)
+
+- Production now has `TSS_Domains`, `TSS_Specializations` and `TSS_Technologies`; post-seed verification reported 265 matching item records, zero remaining creates and zero conflicts.
+- The candidate's 98 aliases did not create separate master-data rows. `Description` remains blank because it is not supplied by the approved candidate.
+- Ten required/index configuration warnings remain for a separate hardening change. No Ticket field, ticket routing or runtime behavior was activated.
+- The full SharePoint schema snapshot predates this provisioning and must be regenerated before it is used to inspect the three taxonomy lists. See the [rollout history](../../../.docs/history/system/2026-08-25-adm-taxonomy-schema-and-production-seed.md).

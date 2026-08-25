@@ -3,10 +3,17 @@ import { ProjectDataParser, IParsedProjectRecord, IColumnMapping } from "../serv
 import { ProjectDataImportService, IProjectDataImportResult } from "../services/ProjectDataImportService";
 import { SPHttpClient } from "@microsoft/sp-http";
 import { ProjectDataImportRepository } from "../repositories/ProjectDataImportRepository";
+import {
+  IProjectDeviceAuditCsvArtifact,
+  IProjectDeviceAuditResult,
+  ProjectDeviceAuditService,
+} from "../services/ProjectDeviceAuditService";
+import { isBlockingProjectDeviceSourceIssueCode } from "../services/ProjectDeviceSourcePolicy";
 
 export interface IProjectDataImportVMOptions {
   spHttpClient: SPHttpClient;
   siteUrl: string;
+  deviceAuditService: ProjectDeviceAuditService;
 }
 
 export interface IProjectDataRowPreview { sourceRow: number; message: string; }
@@ -43,13 +50,17 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [existingRowCount, setExistingRowCount] = React.useState<number | null>(null);
   const [isCheckingModalOpen, setIsCheckingModalOpen] = React.useState(false);
   const [checkSteps, setCheckSteps] = React.useState<IImportCheckStep[]>(INITIAL_CHECK_STEPS);
+  const [deviceAuditResult, setDeviceAuditResult] = React.useState<IProjectDeviceAuditResult | null>(null);
+  const [deviceAuditArtifact, setDeviceAuditArtifact] = React.useState<IProjectDeviceAuditCsvArtifact | null>(null);
+  const blockingDeviceIssueCount = deviceAuditResult?.issues.filter(issue =>
+    isBlockingProjectDeviceSourceIssueCode(issue.code)
+  ).length || 0;
 
   const repositoryRef = React.useRef<ProjectDataImportRepository | null>(null);
   const getRepository = (): ProjectDataImportRepository => {
     if (!repositoryRef.current) repositoryRef.current = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
     return repositoryRef.current;
   };
-
   const closeCheckingModal = React.useCallback(() => {
     setIsCheckingModalOpen(false);
   }, []);
@@ -67,6 +78,8 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     setColumnMapping([]);
     setPreviewErrors([]);
     setExistingRowCount(null);
+    setDeviceAuditResult(null);
+    setDeviceAuditArtifact(null);
     setProgress(0);
     setStatusMessage("Đang đọc tập tin...");
 
@@ -106,7 +119,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
 
       const matchedCount = mapping.filter(m => !!m.matchedHeader).length;
       const mappingDetail = `Đã khớp ${matchedCount}/${mapping.length} cột${rowErrors.length > 0 ? ` (${rowErrors.length} dòng lỗi)` : ""}`;
-      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi import.`);
+      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi nhập.`);
 
       setCheckSteps(prev =>
         prev.map(step => {
@@ -118,17 +131,15 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
 
       activeStep = "reconcile";
       setIsCheckingExisting(true);
-      const existingSerials = await getRepository().getExistingSerialNumbers();
-      const count = parsed.filter(record => {
-        const serial = record.serialNumber.trim().toLowerCase();
-        return !!serial && existingSerials.has(serial);
-      }).length;
+      const auditService = options.deviceAuditService;
+      const auditResult = await auditService.audit(parsed);
+      const count = auditResult.existingSourceRowCount;
+      setDeviceAuditResult(auditResult);
+      setDeviceAuditArtifact(auditService.createCsv(auditResult));
       setExistingRowCount(count);
       setIsCheckingExisting(false);
 
-      const validRowCount = parsed.length - rowErrors.length;
-      const newRowCount = Math.max(0, validRowCount - count);
-      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có, ${newRowCount} dòng mới)`;
+      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có thiết bị, ${auditResult.affectedDeviceCount} thiết bị cần kiểm tra)`;
 
       setCheckSteps(prev =>
         prev.map(step => (step.id === "reconcile" ? { ...step, status: "completed", detail: reconcileDetail } : step))
@@ -150,6 +161,13 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
 
   const startImport = async () => {
     if (!records.length) return;
+    if (blockingDeviceIssueCount > 0) {
+      setError(
+        `Không thể nhập dữ liệu vì còn ${blockingDeviceIssueCount} lỗi dữ liệu thiết bị. `
+        + "Hãy tải báo cáo đối soát và sửa tập tin Excel trước khi thử lại.",
+      );
+      return;
+    }
     setIsWorking(true);
     setError(null);
     setProgress(0);
@@ -186,6 +204,9 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
     existingRowCount,
     isCheckingModalOpen,
     checkSteps,
+    deviceAuditResult,
+    deviceAuditArtifact,
+    blockingDeviceIssueCount,
     closeCheckingModal,
     handleFileChange,
     startImport

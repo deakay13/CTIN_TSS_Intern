@@ -2,6 +2,7 @@ import * as React from "react";
 import { initializeIcons } from "@fluentui/react";
 import { create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
+import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 
 import { renderHook } from "../../../../helpers/renderHook";
 
@@ -129,7 +130,7 @@ describe("useMdmPageModule route authorization mapping", () => {
     const pageShell = routeGate.props.children as React.ReactElement;
     const importPage = pageShell.props.children as React.ReactElement;
 
-    expect(importPage.props.siteUrl).toBe("https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat");
+    expect(importPage.props.siteUrl).toBe(ENV_TSS_TARGET_SITE_URL);
     hook.unmount();
   });
 

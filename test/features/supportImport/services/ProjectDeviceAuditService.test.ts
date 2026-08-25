@@ -1,0 +1,118 @@
+import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
+import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
+import type {
+  IProjectDeviceAuditRepository,
+  IProjectDeviceAuditSharePointItem,
+} from "@features/supportImport/repositories/ProjectDeviceAuditRepository";
+
+const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRecord => ({
+  sourceRow: 2,
+  id: "1",
+  projectCode: "PRJ-01",
+  projectName: "Dự án 1",
+  po: "",
+  deviceName: "Thiết bị cân bằng tải",
+  partNumber: "F5 BIG-IP 2000 Series",
+  serialNumber: "f5-kbgq-oznu",
+  customer: "Bảo Việt",
+  startDate: "2021-05-13",
+  endDate: "2024-07-08",
+  supplier: "f5",
+  startDateSup: "2023-05-15",
+  endDateSup: "2024-05-14",
+  customerWarning: "EXPIRED",
+  vendorWarning: "EXPIRED",
+  snWarranty: "",
+  ...overrides,
+});
+
+const device = (overrides: Partial<IProjectDeviceAuditSharePointItem> = {}): IProjectDeviceAuditSharePointItem => ({
+  id: 15,
+  deviceCode: "f5-kbgq-oznu",
+  serialNumber: "f5-kbgq-oznu",
+  deviceName: "F5 BIG-IP 2000 Series",
+  partNumber: "",
+  vendorCode: "f5",
+  supportStartAt: "",
+  supportEndAt: "",
+  ...overrides,
+});
+
+const repositoryWith = (devices: IProjectDeviceAuditSharePointItem[]): IProjectDeviceAuditRepository => ({
+  getAllDevices: jest.fn().mockResolvedValue(devices),
+});
+
+describe("ProjectDeviceAuditService", () => {
+  it("reports conflicting Excel values and missing SharePoint fields for a duplicated serial", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([device()]), () => new Date("2026-08-25T12:30:00Z"));
+    const result = await service.audit([
+      record({
+        sourceRow: 13125,
+        deviceName: "F5 BIG-IP 2000 Series",
+        partNumber: "",
+        supplier: "",
+        startDateSup: "",
+        endDateSup: "2024-07-08",
+      }),
+      record({ sourceRow: 24440 }),
+    ]);
+
+    expect(result.excelSerialCount).toBe(1);
+    expect(result.existingSourceRowCount).toBe(2);
+    expect(result.affectedDeviceCount).toBe(1);
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "EXCEL_CONFLICT", field: "DeviceName", sourceRows: [13125, 24440] }),
+      expect.objectContaining({ code: "SHAREPOINT_MISSING_VALUE", field: "PartNumber", suggestedValue: "F5 BIG-IP 2000 Series" }),
+      expect.objectContaining({ code: "SHAREPOINT_MISSING_VALUE", field: "SupportStartAt", suggestedValue: "2023-05-15" }),
+      expect.objectContaining({ code: "EXCEL_CONFLICT", field: "SupportEndAt" }),
+    ]));
+  });
+
+  it("does not report an issue when the canonical Excel data matches SharePoint", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({
+        deviceName: "Thiết bị cân bằng tải",
+        partNumber: "F5 BIG-IP 2000 Series",
+        supportStartAt: "2023-05-15T00:00:00Z",
+        supportEndAt: "2024-05-14",
+      }),
+    ]));
+
+    const result = await service.audit([record()]);
+
+    expect(result.issues).toEqual([]);
+    expect(result.matchedDeviceCount).toBe(1);
+    expect(result.affectedDeviceCount).toBe(0);
+  });
+
+  it("reports rows without serial, missing SharePoint devices and SharePoint-only devices", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ id: 99, serialNumber: "SP-ONLY", deviceCode: "SP-ONLY" }),
+    ]));
+
+    const result = await service.audit([
+      record({ sourceRow: 8, serialNumber: "" }),
+      record({ sourceRow: 9, serialNumber: "EXCEL-ONLY" }),
+    ]);
+
+    expect(result.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "EXCEL_MISSING_SERIAL", sourceRows: [8] }),
+      expect.objectContaining({ code: "SHAREPOINT_DEVICE_MISSING", serialNumber: "EXCEL-ONLY", sourceRows: [9] }),
+      expect.objectContaining({ code: "SHAREPOINT_ONLY", serialNumber: "SP-ONLY", sharePointId: 99 }),
+    ]));
+  });
+
+  it("exports a BOM-prefixed CSV and neutralizes spreadsheet formulas", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ deviceName: "=HYPERLINK(\"https://example.test\")" }),
+    ]), () => new Date("2026-08-25T12:30:00Z"));
+    const result = await service.audit([record({ deviceName: "Thiết bị cân bằng tải" })]);
+
+    const artifact = service.createCsv(result);
+
+    expect(artifact.fileName).toBe("doi-soat-thiet-bi-20260825-123000.csv");
+    expect(artifact.mimeType).toBe("text/csv;charset=utf-8");
+    expect(artifact.content.startsWith("\uFEFF")).toBe(true);
+    expect(artifact.content).toContain("'=HYPERLINK");
+  });
+});

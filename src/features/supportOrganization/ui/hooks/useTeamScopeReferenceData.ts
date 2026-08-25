@@ -1,58 +1,55 @@
 import * as React from 'react';
 import type { IDropdownOption } from '@fluentui/react';
 import { ScopeType } from '../../domain/models/TeamScope';
-import CatalogLookupRepository from '../../../supportCatalog/repositories/CatalogLookupRepository';
+import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 export interface ITeamScopeReferenceDataResult {
   options: IDropdownOption[];
   isLoading: boolean;
   error: Error | undefined;
+  reload: () => void;
 }
 
 export const useTeamScopeReferenceData = (
   scopeType: ScopeType,
-  catalogLookupRepo: CatalogLookupRepository | undefined
+  referenceService: TeamScopeReferenceService | undefined,
 ): ITeamScopeReferenceDataResult => {
   const [options, setOptions] = React.useState<IDropdownOption[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<Error | undefined>(undefined);
+  const [reloadVersion, setReloadVersion] = React.useState(0);
+
+  const reload = React.useCallback(() => setReloadVersion((version) => version + 1), []);
 
   React.useEffect(() => {
     let isMounted = true;
     if (scopeType === 'Default') {
       setOptions([]);
+      setError(undefined);
+      setIsLoading(false);
       return;
     }
-    
-    if (!catalogLookupRepo) return;
+
+    if (!referenceService) {
+      setOptions([]);
+      setError(new Error('Chưa cấu hình nguồn dữ liệu phạm vi nhận Ticket.'));
+      setIsLoading(false);
+      return;
+    }
 
     const fetchData = async () => {
       setIsLoading(true);
       setError(undefined);
       try {
-        let items: { value: string; label: string; code?: string; name?: string }[] = [];
-        
-        if (scopeType === 'Project') {
-          items = await catalogLookupRepo.getProjectOptions();
-        } else if (scopeType === 'Customer') {
-          items = await catalogLookupRepo.getCustomerOptions();
-        } else if (scopeType === 'Severity') {
-          items = await catalogLookupRepo.getSeverityOptions();
-        } else if (scopeType === 'SLA') {
-          items = await catalogLookupRepo.getSlaOptions();
-        } else if (scopeType === 'Technology') {
-          items = await catalogLookupRepo.getTechnologyOptions();
-        } else if (scopeType === 'Region') {
-          items = await catalogLookupRepo.getRegionOptions();
-        }
+        const items = await referenceService.loadOptions(scopeType);
 
         if (isMounted) {
-          setOptions(items.map(item => ({ 
-            key: item.value, 
-            text: item.label,
+          setOptions(items.map(item => ({
+            key: item.key,
+            text: item.text,
             data: { 
-              code: item.code || item.value, 
-              name: item.name || item.label 
+              code: item.key,
+              name: item.text,
             }
           })));
         }
@@ -65,7 +62,7 @@ export const useTeamScopeReferenceData = (
 
     fetchData();
     return () => { isMounted = false; };
-  }, [scopeType, catalogLookupRepo]);
+  }, [scopeType, referenceService, reloadVersion]);
 
-  return { options, isLoading, error };
+  return { options, isLoading, error, reload };
 };

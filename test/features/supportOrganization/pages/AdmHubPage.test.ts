@@ -8,6 +8,7 @@ jest.mock('@fluentui/react', () => {
     MessageBar: component('message-bar'),
     MessageBarType: { error: 1, success: 4 },
     Stack: component('stack'),
+    keyframes: () => 'adm-test-keyframes',
   };
 });
 
@@ -17,8 +18,26 @@ jest.mock('@core/ui', () => {
     PageLayout: (props: any) => React.createElement('page-layout', props, props.children),
   };
 });
+jest.mock('@core/ui/page/PageState', () => {
+  const React = require('react');
+  return { PageState: (props: any) => React.createElement('page-state', props) };
+});
+jest.mock('@core/ui/AccessDenied', () => {
+  const React = require('react');
+  return { AccessDenied: (props: any) => React.createElement('access-denied', props) };
+});
 
 jest.mock('@core/hooks', () => ({ useIsMobile: () => false }));
+jest.mock('@features/layout/dynamicActions', () => ({ useRegisterMobileActions: jest.fn() }));
+jest.mock('react-router-dom', () => {
+  const React = require('react');
+  return {
+    useSearchParams: () => {
+      const [params, setParams] = React.useState(new URLSearchParams('tab=employees'));
+      return [params, (next: any) => setParams(next instanceof URLSearchParams ? next : new URLSearchParams(next))];
+    },
+  };
+});
 
 jest.mock('@core/audit', () => ({
   AuditService: jest.fn(),
@@ -57,17 +76,14 @@ jest.mock('../../../../src/features/supportAccess/repositories/SharePointPermiss
 jest.mock('../../../../src/features/supportOrganization/ui/components/ResponsivePivotHeader', () => {
   const React = require('react');
   return {
-    ResponsivePivotHeader: ({ onSelectTab }: any) => React.createElement(
-      React.Fragment,
-      {},
-      React.createElement('button', {
-        'aria-label': 'Mở Ma trận Phân quyền',
-        onClick: () => onSelectTab('rbac'),
-      }),
-      React.createElement('button', {
-        'aria-label': 'Mở Phạm vi dữ liệu',
-        onClick: () => onSelectTab('datascope'),
-      }),
+    ResponsivePivotHeader: ({ onSelectTab, items }: any) => React.createElement(
+      'responsive-pivot-header',
+      { items },
+      items.map((item: any) => React.createElement('button', {
+        key: item.key,
+        'aria-label': `Mở ${item.headerText}`,
+        onClick: () => onSelectTab(item.key),
+      })),
     ),
   };
 });
@@ -119,6 +135,13 @@ jest.mock('../../../../src/features/supportOrganization/ui/components/SupportTea
 jest.mock('../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel', () => ({
   RoutingSimulatorPanel: () => null,
 }));
+
+jest.mock('../../../../src/features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel', () => {
+  const React = require('react');
+  return {
+    EmployeeCapabilityManagementPanel: (props: any) => React.createElement('employee-capability-management-panel', props),
+  };
+});
 
 import { AdmHubPage } from '../../../../src/features/supportOrganization/pages/AdmHubPage';
 import { AdmAccessProvider } from '../../../../src/features/supportAccess/ui/AdmAccessContext';
@@ -174,6 +197,13 @@ const openDataScope = async (renderer: ReactTestRenderer): Promise<void> => {
   });
 };
 
+const openCapabilities = async (renderer: ReactTestRenderer): Promise<void> => {
+  await act(async () => {
+    renderer.root.findByProps({ 'aria-label': 'Mở Ma trận năng lực' }).props.onClick();
+    await flushPageEffects();
+  });
+};
+
 const findDialog = (renderer: ReactTestRenderer) =>
   renderer.root.find((node) => (node.type as any) === 'create-assignment-dialog');
 
@@ -184,6 +214,15 @@ const findDataScopePreview = (renderer: ReactTestRenderer) =>
   renderer.root.find((node) => (node.type as any) === 'data-scope-preview-panel');
 
 describe('AdmHubPage Support Team assignment integration', () => {
+  it('adds the protected Ma trận năng lực tab and composes its management panel', async () => {
+    const renderer = await renderPage();
+    const tabs = renderer.root.findByType('responsive-pivot-header' as any).props.items;
+
+    expect(tabs.map((item: any) => item.headerText)).toContain('Ma trận năng lực');
+    await openCapabilities(renderer);
+    expect(renderer.root.findByType('employee-capability-management-panel' as any).props.service).toBeTruthy();
+  });
+
   it('passes only active repository teams to the assignment dialog', async () => {
     const renderer = await renderPage();
     await openRbac(renderer);

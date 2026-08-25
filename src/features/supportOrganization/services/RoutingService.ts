@@ -7,6 +7,7 @@ import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetec
 import { RoutingPriorityPolicy } from '../domain/policies/RoutingPriorityPolicy';
 import { normalizeTeamRegionKey } from '../constants';
 import type { IRoutingSuggestionProvider } from './IRoutingSuggestionProvider';
+import { TeamScopeReferenceService } from './TeamScopeReferenceService';
 
 type ITeamScopeConflictCandidate = Omit<ITeamScope, 'id' | 'priority'> & {
   priority?: number;
@@ -15,7 +16,8 @@ type ITeamScopeConflictCandidate = Omit<ITeamScope, 'id' | 'priority'> & {
 export class RoutingService implements IRoutingSuggestionProvider {
   constructor(
     private scopeRepo: ITeamScopeRepository,
-    private teamRepo: ISupportTeamRepository
+    private teamRepo: ISupportTeamRepository,
+    private readonly referenceService?: TeamScopeReferenceService,
   ) {}
 
   public async suggestTeamForTicket(context: ITicketRoutingContext): Promise<ITeamRoutingResult> {
@@ -41,7 +43,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
   }
 
   public async addTeamScope(scope: Omit<ITeamScope, 'id'>): Promise<ITeamScope> {
-    const normalizedScope = this.normalizeScope(scope);
+    const normalizedScope = await this.normalizeScope(scope);
     RoutingPriorityPolicy.assertValid(normalizedScope.priority);
     const conflictResult = await this.validateScopeConflict(normalizedScope);
     if (conflictResult.hasConflict) {
@@ -51,7 +53,14 @@ export class RoutingService implements IRoutingSuggestionProvider {
   }
 
   public async updateTeamScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
-    const normalizedScope = this.normalizeScope(scope);
+    const existingScope = await this.scopeRepo.getScopeById(id);
+    if (!existingScope) {
+      throw new Error(`Không tìm thấy Team Scope id=${id}.`);
+    }
+    const normalizedScope = await this.normalizeScope(
+      { ...existingScope, ...scope },
+      scope.scopeType !== undefined || scope.scopeValueKey !== undefined,
+    );
     if (normalizedScope.priority !== undefined) {
       RoutingPriorityPolicy.assertValid(normalizedScope.priority);
     }
@@ -135,15 +144,40 @@ export class RoutingService implements IRoutingSuggestionProvider {
     return { hasConflict: false };
   }
 
-  private normalizeScope<T extends Partial<ITeamScope>>(scope: T): T {
-    if (scope.scopeType !== 'Region' || !scope.scopeValueKey) {
+  private async normalizeScope<T extends Partial<ITeamScope>>(
+    scope: T,
+    shouldValidateTaxonomy: boolean = true,
+  ): Promise<T> {
+    if (!scope.scopeType) {
       return scope;
     }
 
-    return {
-      ...scope,
-      scopeValueKey: normalizeTeamRegionKey(scope.scopeValueKey),
-    };
+    if (scope.scopeType === 'Specialization' || scope.scopeType === 'Technology') {
+      if (!shouldValidateTaxonomy) {
+        return scope;
+      }
+      if (!this.referenceService) {
+        throw new Error('Chưa cấu hình danh mục ADM để kiểm tra Chuyên môn/Công nghệ.');
+      }
+      const scopeValueKey = await this.referenceService.canonicalizeScopeValue(
+        scope.scopeType,
+        scope.scopeValueKey,
+      );
+      return { ...scope, scopeValueKey };
+    }
+
+    if (scope.scopeType === 'Region' && scope.scopeValueKey) {
+      return {
+        ...scope,
+        scopeValueKey: normalizeTeamRegionKey(scope.scopeValueKey),
+      };
+    }
+
+    if (scope.scopeType === 'Default') {
+      return { ...scope, scopeValueKey: undefined };
+    }
+
+    return scope;
   }
 
   private scopeValuesEqual(

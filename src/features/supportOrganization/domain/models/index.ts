@@ -4,4 +4,6 @@ export * from './TeamMember';
 export * from './HrmEmployee';
 export * from './TeamScope';
 export * from './RoutingContext';
+export * from './TeamScopeReference';
 export * from './TssEmployeeSynchronization';
+export * from './EmployeeCapability';

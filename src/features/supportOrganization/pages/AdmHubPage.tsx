@@ -15,8 +15,11 @@ import { useAdmAccess } from "../../supportAccess/ui/AdmAccessContext";
 import { RoutingService } from "../services/RoutingService";
 import { MockTeamScopeRepository } from "../repositories/MockTeamScopeRepository";
 import { SharePointTeamScopeRepository } from "../repositories/SharePointTeamScopeRepository";
+import { MockTeamScopeReferenceRepository } from "../repositories/MockTeamScopeReferenceRepository";
+import { SharePointTeamScopeReferenceRepository } from "../repositories/SharePointTeamScopeReferenceRepository";
 import { RoutingSimulatorViewModel } from "../ui/viewModels/RoutingSimulatorViewModel";
 import { RoutingSimulatorPanel } from "../ui/components/RoutingSimulatorPanel";
+import { TeamScopeReferenceService } from "../services/TeamScopeReferenceService";
 
 import { TssEmployeeRepositoryMock } from "../repositories/mocks/TssEmployeeRepositoryMock";
 import { SupportTeamRepositoryMock } from "../repositories/mocks/SupportTeamRepositoryMock";
@@ -30,7 +33,16 @@ import { SupportTeamViewModel } from "../ui/viewModels/SupportTeamViewModel";
 
 import { TssEmployeeListPanel } from "../ui/components/TssEmployeeListPanel";
 import { SupportTeamMasterDetailPanel } from "../ui/components/SupportTeamMasterDetailPanel";
+import { ResponsivePivotHeader } from "../ui/components/ResponsivePivotHeader";
 import { AdmTabHeader } from "../ui/components/AdmTabHeader";
+import { AdmTaxonomyManagementPanel } from "../ui/components/AdmTaxonomyManagementPanel";
+import { SharePointAdmTaxonomyRepository } from "../repositories/SharePointAdmTaxonomyRepository";
+import { AdmTaxonomyRepositoryMock } from "../repositories/mocks/AdmTaxonomyRepositoryMock";
+import { AdmTaxonomyService } from "../services/AdmTaxonomyService";
+import { EmployeeCapabilityManagementPanel } from "../ui/components/EmployeeCapabilityManagementPanel";
+import { SharePointEmployeeCapabilityRepository } from "../repositories/SharePointEmployeeCapabilityRepository";
+import { EmployeeCapabilityRepositoryMock } from "../repositories/mocks/EmployeeCapabilityRepositoryMock";
+import { EmployeeCapabilityService } from "../services/EmployeeCapabilityService";
 
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
@@ -65,6 +77,8 @@ import { DataScopePreviewService } from "../../supportAccess/services/DataScopeP
 const ADM_TAB_ITEMS = [
   { key: "employees", headerText: "Nhân sự TSS", itemIcon: "People" },
   { key: "teams", headerText: "Nhóm Hỗ trợ", itemIcon: "Group" },
+  { key: "taxonomy", headerText: "Danh mục chuyên môn", itemIcon: "BuildQueue" },
+  { key: "capabilities", headerText: "Ma trận năng lực", itemIcon: "People" },
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
@@ -88,7 +102,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
-  const { teamVM, employeeVM, service } = React.useMemo(() => {
+  const { teamVM, employeeVM, service, scopeReferenceService } = React.useMemo(() => {
     const employeeRepo = isSharePointLive && context
       ? new SharePointTssEmployeeRepository(context)
       : new TssEmployeeRepositoryMock();
@@ -103,10 +117,14 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     const scopeRepo = isSharePointLive && context
       ? new SharePointTeamScopeRepository(context)
       : new MockTeamScopeRepository();
-    const routingService = new RoutingService(scopeRepo, teamRepo);
+    const referenceRepo = isSharePointLive && context
+      ? new SharePointTeamScopeReferenceRepository(context)
+      : new MockTeamScopeReferenceRepository();
+    const scopeReferenceService = new TeamScopeReferenceService(referenceRepo);
+    const routingService = new RoutingService(scopeRepo, teamRepo, scopeReferenceService);
     const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access);
     const eVM = new TssEmployeeViewModel(service);
-    return { teamVM: tVM, employeeVM: eVM, service };
+    return { teamVM: tVM, employeeVM: eVM, service, scopeReferenceService };
   }, [access, context, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
@@ -116,8 +134,30 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     const scopeRepo = isSharePointLive && context
       ? new SharePointTeamScopeRepository(context)
       : new MockTeamScopeRepository();
-    const routingService = new RoutingService(scopeRepo, teamRepo);
-    return new RoutingSimulatorViewModel(routingService, access);
+    const referenceRepo = isSharePointLive && context
+      ? new SharePointTeamScopeReferenceRepository(context)
+      : new MockTeamScopeReferenceRepository();
+    const scopeReferenceService = new TeamScopeReferenceService(referenceRepo);
+    const routingService = new RoutingService(
+      scopeRepo,
+      teamRepo,
+      scopeReferenceService,
+    );
+    return new RoutingSimulatorViewModel(routingService, access, scopeReferenceService);
+  }, [access, context, isSharePointLive]);
+
+  const taxonomyService = React.useMemo(() => {
+    const repository = isSharePointLive && context
+      ? new SharePointAdmTaxonomyRepository(context)
+      : new AdmTaxonomyRepositoryMock();
+    return new AdmTaxonomyService(repository, access);
+  }, [access, context, isSharePointLive]);
+
+  const employeeCapabilityService = React.useMemo(() => {
+    const repository = isSharePointLive && context
+      ? new SharePointEmployeeCapabilityRepository(context)
+      : new EmployeeCapabilityRepositoryMock();
+    return new EmployeeCapabilityService(repository, access);
   }, [access, context, isSharePointLive]);
 
   const { authService, permissionPreviewService, assignmentVM, setRepo, actionRepo } = React.useMemo(() => {
@@ -181,6 +221,8 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     switch (item.key) {
       case 'employees': return access.canReadEmployees || access.canSynchronizeEmployees;
       case 'teams': return access.canManageTeams;
+      case 'taxonomy': return access.canManageTeams;
+      case 'capabilities': return access.canManageTeams;
       case 'rbac': return access.canManageRoles || access.canPreviewPermissions;
       case 'datascope': return access.canPreviewPermissions;
       case 'routing': return access.canEvaluateRouting;
@@ -477,6 +519,11 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           overflow: "hidden",
         }}
       >
+        <ResponsivePivotHeader
+          selectedKey={selectedTab}
+          items={admTabItems}
+          onSelectTab={(tab) => setSearchParams({ tab })}
+        />
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
             <TssEmployeeListPanel 
@@ -485,7 +532,15 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           )}
 
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel context={context} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
+            <SupportTeamMasterDetailPanel context={context} scopeReferenceService={scopeReferenceService} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
+          )}
+
+          {selectedTab === "taxonomy" && (
+            <AdmTaxonomyManagementPanel context={context} service={taxonomyService} />
+          )}
+
+          {selectedTab === "capabilities" && (
+            <EmployeeCapabilityManagementPanel context={context} service={employeeCapabilityService} />
           )}
 
           {selectedTab === "routing" && (

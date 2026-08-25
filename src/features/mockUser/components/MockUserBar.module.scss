@@ -1,0 +1,67 @@
+.mockUserBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #fff3cd;
+  border-bottom: 2px solid #ffc107;
+  color: #856404;
+  font-size: 13px;
+  line-height: 1.4;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+
+  .warningIcon {
+    margin-right: 8px;
+    font-size: 16px;
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+
+    strong {
+      font-weight: 600;
+    }
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-left: 16px;
+    flex-shrink: 0;
+  }
+}
+
+.mockForbiddenBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #fdecea;
+  border-bottom: 2px solid #f85149;
+  color: #82071e;
+  font-size: 13px;
+  line-height: 1.4;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+
+  .warningIcon {
+    margin-right: 8px;
+    font-size: 16px;
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-left: 16px;
+    flex-shrink: 0;
+  }
+}

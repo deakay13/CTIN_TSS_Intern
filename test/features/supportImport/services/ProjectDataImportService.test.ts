@@ -73,7 +73,17 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
-  it("skips rows whose serial number already exists on SharePoint instead of reprocessing them", async () => {
+  it("rejects a row missing Supplier before any SharePoint operation, instead of merging it into a blank Vendor", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+
+    await expect(service.importData([{ ...record(2, "PRJ-01"), supplier: "" }], jest.fn())).rejects.toThrow("Không thể nhập dữ liệu");
+
+    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
+    expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
+  });
+
+  it("continues processing rows whose device already exists so project associations are preserved", async () => {
     const repository = createRepository();
     repository.getExistingSerialNumbers.mockResolvedValue(new Set(["sn-2"]));
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
@@ -81,11 +91,27 @@ describe("ProjectDataImportService", () => {
 
     const result = await service.importData([record(2, "PRJ-01"), record(3, "PRJ-01")], jest.fn());
 
-    expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(1);
+    expect(repository.getExistingSerialNumbers).not.toHaveBeenCalled();
+    expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(2);
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 2 }), 2);
     expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 3 }), 2);
-    expect(result.skippedRows).toBe(1);
-    expect(result.importedRows).toBe(1);
+    expect(result.skippedRows).toBe(0);
+    expect(result.importedRows).toBe(2);
     consoleInfo.mockRestore();
+  });
+
+  it("rejects conflicting duplicate serials before any SharePoint operation", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const first = record(13125, "PRJ-01");
+    const second = { ...record(24440, "PRJ-01"), serialNumber: first.serialNumber, deviceName: "Thiết bị khác" };
+
+    await expect(service.importData([first, second], jest.fn())).rejects.toThrow("Không thể nhập dữ liệu");
+
+    expect(repository.findOrCreateCustomer).not.toHaveBeenCalled();
+    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
+    expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
+    expect(repository.upsertProject).not.toHaveBeenCalled();
   });
 
   it("writes each project's device list once, batching every row that shares a project code", async () => {

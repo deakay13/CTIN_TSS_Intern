@@ -277,6 +277,6 @@ describe("ADM taxonomy Phase 1A operator documentation", () => {
     expect(operatorReadme).toContain("TSS_EmployeeCapabilities");
     expect(operatorReadme).toContain("Ngoài phạm vi");
     expect(sharePointReadme).toContain("ADM/taxonomy/README.md");
-    expect(taskSummary).toContain("SharePoint live chưa apply/re-inspect");
+    expect(taskSummary).toContain("BA đã duyệt toàn bộ seed candidate cho Phase 1B");
   });
 });

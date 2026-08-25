@@ -13,6 +13,8 @@ export * from './services/SupportOrganizationService';
 export { default as HrmCenterDirectoryService } from './services/HrmCenterDirectoryService';
 export * from './services/IRoutingSuggestionProvider';
 export * from './services/RoutingService';
+export * from './services/TeamScopeReferenceService';
+export * from './services/EmployeeCapabilityService';
 export * from './ui/viewModels/TssEmployeeViewModel';
 export * from './ui/viewModels/SupportTeamViewModel';
 export * from './ui/viewModels/SupportTeamMasterDetailViewModel';
@@ -23,6 +25,9 @@ export * from './ui/components/SupportTeamMasterDetailPanel';
 export * from './ui/components/TeamScopeFormDialog';
 export * from './ui/components/TeamScopeListPanel';
 export * from './ui/components/RoutingSimulatorPanel';
+export * from './ui/viewModels/EmployeeCapabilityViewModel';
+export * from './ui/components/EmployeeCapabilityFormDialog';
+export * from './ui/components/EmployeeCapabilityManagementPanel';
 
 // Legacy Phase 1 re-exports for backwards compatibility
 export { SupportOrganizationPage } from './pages/SupportOrganizationPage';

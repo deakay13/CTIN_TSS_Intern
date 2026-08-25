@@ -1,0 +1,109 @@
+import type {
+  IEmployeeCapability,
+  IEmployeeCapabilityDraft,
+  IEmployeeCapabilityMutableFields,
+  IEmployeeCapabilitySnapshot,
+} from "../../domain/models/EmployeeCapability";
+import type { IEmployeeCapabilityRepository } from "../IEmployeeCapabilityRepository";
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepository {
+  private readonly employees: IEmployeeCapabilitySnapshot["employees"] = [
+    { id: 101, title: "Nguyễn Văn An", employeeCode: "NV-101", isActive: true },
+    { id: 102, title: "Trần Thị Bình", employeeCode: "NV-102", isActive: true },
+    { id: 103, title: "Lê Văn Cường", employeeCode: "NV-103", isActive: false },
+  ];
+
+  private readonly domains: IEmployeeCapabilitySnapshot["domains"] = [
+    { id: 201, title: "Hạ tầng", isActive: true },
+    { id: 202, title: "Ứng dụng", isActive: true },
+    { id: 203, title: "Lĩnh vực cũ", isActive: false },
+  ];
+
+  private readonly specializations: IEmployeeCapabilitySnapshot["specializations"] = [
+    { id: 301, code: "NETWORK-ROUTING", title: "Định tuyến mạng", domainId: 201, isActive: true },
+    { id: 302, code: "ERP", title: "ERP", domainId: 202, isActive: true },
+    { id: 303, code: "LEGACY", title: "Chuyên môn ngừng", domainId: 203, isActive: false },
+  ];
+
+  private readonly projects: IEmployeeCapabilitySnapshot["projects"] = [
+    { id: 401, code: "PRJ-CRM", title: "CRM", isActive: true },
+    { id: 402, code: "PRJ-ARCHIVE", title: "Dự án lưu trữ", isActive: false },
+  ];
+
+  private capabilities: IEmployeeCapability[] = [{
+    id: 501,
+    capabilityKey: "EMP:101|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:PRJ-CRM",
+    employeeId: 101,
+    employeeTitle: "Nguyễn Văn An",
+    specializationId: 301,
+    specializationTitle: "Định tuyến mạng",
+    specializationCode: "NETWORK-ROUTING",
+    domainId: 201,
+    domainTitle: "Hạ tầng",
+    projectId: 401,
+    projectTitle: "CRM",
+    projectCode: "PRJ-CRM",
+    region: "Miền Bắc",
+    maxSupportLevel: "L2",
+    capabilityRole: "Engineer",
+    effectiveFrom: "2026-08-01T00:00:00.000Z",
+    isActive: true,
+  }];
+
+  public async getSnapshot(): Promise<IEmployeeCapabilitySnapshot> {
+    return clone({
+      capabilities: this.capabilities,
+      employees: this.employees,
+      domains: this.domains,
+      specializations: this.specializations,
+      projects: this.projects,
+    });
+  }
+
+  public async getByCapabilityKey(capabilityKey: string): Promise<IEmployeeCapability | undefined> {
+    return clone(this.capabilities.find((item) => item.capabilityKey === capabilityKey));
+  }
+
+  public async create(draft: IEmployeeCapabilityDraft, capabilityKey: string): Promise<IEmployeeCapability> {
+    if (this.capabilities.some((item) => item.capabilityKey === capabilityKey)) {
+      throw new Error("Capability đã tồn tại.");
+    }
+    const employee = this.employees.find((item) => item.id === draft.employeeId);
+    const specialization = this.specializations.find((item) => item.id === draft.specializationId);
+    const domain = specialization && this.domains.find((item) => item.id === specialization.domainId);
+    const project = draft.projectId === undefined ? undefined : this.projects.find((item) => item.id === draft.projectId);
+    if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
+      throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
+    }
+    const record: IEmployeeCapability = {
+      id: this.nextId(),
+      capabilityKey,
+      employeeId: employee.id,
+      employeeTitle: employee.title,
+      specializationId: specialization.id,
+      specializationTitle: specialization.title,
+      specializationCode: specialization.code,
+      domainId: domain.id,
+      domainTitle: domain.title,
+      projectId: project?.id,
+      projectTitle: project?.title,
+      projectCode: project?.code,
+      ...draft,
+    };
+    this.capabilities.push(record);
+    return clone(record);
+  }
+
+  public async update(id: number, updates: IEmployeeCapabilityMutableFields): Promise<IEmployeeCapability> {
+    const index = this.capabilities.findIndex((item) => item.id === id);
+    if (index < 0) throw new Error("Không tìm thấy năng lực cần cập nhật.");
+    this.capabilities[index] = { ...this.capabilities[index], ...updates };
+    return clone(this.capabilities[index]);
+  }
+
+  private nextId(): number {
+    return this.capabilities.reduce((maximum, item) => Math.max(maximum, item.id), 0) + 1;
+  }
+}

@@ -60,6 +60,7 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
     const children: Record<string, Pick<IChildBreadcrumb, "childLabel" | "childIcon">> = {
       employees: { childLabel: "Nhân sự TSS", childIcon: "People" },
       teams: { childLabel: "Nhóm hỗ trợ", childIcon: "Group" },
+      taxonomy: { childLabel: "Danh mục chuyên môn", childIcon: "BuildQueue" },
       rbac: { childLabel: "Ma trận phân quyền", childIcon: "Permissions" },
       datascope: { childLabel: "Phạm vi dữ liệu", childIcon: "Filter" },
       routing: { childLabel: "Mô phỏng định tuyến", childIcon: "BranchMerge" },

@@ -73,6 +73,7 @@ const sidebarItems: readonly SidebarItem[] = [
     children: [
       { id: "admEmployees", title: "Nhân sự TSS", icon: "People", path: "/adm?tab=employees" },
       { id: "admTeams", title: "Nhóm hỗ trợ", icon: "Group", path: "/adm?tab=teams" },
+      { id: "admTaxonomy", title: "Danh mục chuyên môn", icon: "BuildQueue", path: "/adm?tab=taxonomy" },
       { id: "admRbac", title: "Ma trận phân quyền", icon: "Permissions", path: "/adm?tab=rbac" },
       { id: "admDataScope", title: "Phạm vi dữ liệu", icon: "Filter", path: "/adm?tab=datascope" },
       { id: "admRouting", title: "Mô phỏng định tuyến", icon: "BranchMerge", path: "/adm?tab=routing" },
