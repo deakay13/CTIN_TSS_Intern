@@ -130,7 +130,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         id: project.id,
         value: String(project.id),
         code: project.code,
-        label: project.code || project.label,
+        label: project.label,
       })),
     }));
   }, [selectedProject, values.projectId, values.supportProjectId, visibleProjects]);
@@ -187,7 +187,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
           options={visibleProjects.map((project) => ({
             value: String(project.id),
-            label: `${project.code || project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
           }))}
           placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           required

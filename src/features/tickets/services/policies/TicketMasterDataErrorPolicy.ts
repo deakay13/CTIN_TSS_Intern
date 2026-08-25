@@ -8,6 +8,7 @@ export type TicketMasterDataFailureCode = Extract<
   | "MasterDataNotFound"
   | "MasterDataInactive"
   | "CustomerProjectMismatch"
+  | "ProjectServiceNotStarted"
   | "ProjectServiceExpired"
   | "ProjectNotFound"
   | "CustomerInactive"
@@ -57,6 +58,9 @@ export const classifyTicketMasterDataError = (error: unknown): ITicketMasterData
   }
   if (/device\s+#?\d+\s+was not found/i.test(message)) {
     return { code: "DeviceNotFound", context: context || { scope: "Device" } };
+  }
+  if (/project\s+#?\d+\s+has not started its service period/i.test(message)) {
+    return { code: "ProjectServiceNotStarted", context: context || { scope: "Project" } };
   }
   if (/project\s+#?\d+\s+(?:is not active|is outside its service period)/i.test(message)) {
     return { code: "ProjectServiceExpired", context: context || { scope: "Project" } };

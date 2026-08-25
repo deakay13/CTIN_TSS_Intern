@@ -32,6 +32,18 @@ describe("TicketMasterDataErrorPolicy", () => {
     }));
   });
 
+  it("classifies a Project whose service has not started and preserves the start date", () => {
+    const result = classifyTicketMasterDataError(contextualError(
+      "Project #61 has not started its service period.",
+      { scope: "Project", projectId: 61, projectCode: "PRJ-61", serviceStartDate: "2099-01-01T00:00:00.000Z" },
+    ));
+
+    expect(result).toEqual(expect.objectContaining({
+      code: "ProjectServiceNotStarted",
+      context: expect.objectContaining({ projectCode: "PRJ-61", serviceStartDate: "2099-01-01T00:00:00.000Z" }),
+    }));
+  });
+
   it("distinguishes Project not found from inactive Project", () => {
     expect(classifyTicketMasterDataError(new Error("Project #61 was not found."))).toEqual({
       code: "ProjectNotFound",

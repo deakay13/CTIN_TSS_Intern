@@ -12,6 +12,14 @@ describe("toTicketUserMessage", () => {
     }))).toBe("Dự án PRJ-61 đã hết hiệu lực dịch vụ từ ngày 20/08/2026. Vui lòng chọn dự án còn hiệu lực.");
   });
 
+  it("maps a Project that has not started by code and formats the start date", () => {
+    expect(toTicketUserMessage(commandError("ProjectServiceNotStarted", {
+      scope: "Project",
+      projectCode: "PRJ-61",
+      serviceStartDate: "2099-01-01T00:00:00.000Z",
+    }))).toBe("Dự án PRJ-61 chưa bắt đầu hiệu lực dịch vụ từ ngày 01/01/2099. Vui lòng chọn dự án đã bắt đầu hiệu lực.");
+  });
+
   it("uses Customer and Project context for a scope mismatch", () => {
     expect(toTicketUserMessage(commandError("CustomerProjectMismatch", {
       scope: "Project",

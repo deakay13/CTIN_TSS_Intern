@@ -67,8 +67,11 @@ export const useTicketFormCatalog = ({
   }[]>([]);
 
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
-  const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(false);
+  const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(
+    Boolean(catalogAdapter && activeProjectId && (mode === "create" || mode === "triage")),
+  );
   const [preferredSeverityId, setPreferredSeverityId] = React.useState<number | undefined>();
+  const [severityConfigurationMessage, setSeverityConfigurationMessage] = React.useState<string | undefined>();
   const [error, setError] = React.useState<string | undefined>();
   const [reloadToken, setReloadToken] = React.useState(0);
   const activeProjectIdRef = React.useRef(activeProjectId);
@@ -152,6 +155,7 @@ export const useTicketFormCatalog = ({
 
     setSeverities([]);
     setPreferredSeverityId(undefined);
+    setSeverityConfigurationMessage(undefined);
     if (!activeProjectId) {
       setIsLoadingSeverities(false);
       return () => { isMounted = false; };
@@ -160,16 +164,22 @@ export const useTicketFormCatalog = ({
     setIsLoadingSeverities(true);
     void catalogAdapter.loadProjectSlaCoverage(activeProjectId).then((coverage) => {
       if (!isMounted) return;
+      const loadedSeverities = coverage.severities.map((severity) => ({
+        id: severity.id,
+        code: severity.code,
+        label: formatTicketSeverityDisplay(severity.level) || severity.code,
+      }));
       setPreferredSeverityId(
         coverage.preferredSeverityId
           ?? coverage.defaultSeverityId
           ?? (coverage.severities.length === 1 ? coverage.severities[0].id : undefined),
       );
-      setSeverities(coverage.severities.map((severity) => ({
-        id: severity.id,
-        code: severity.code,
-        label: formatTicketSeverityDisplay(severity.level) || severity.code,
-      })));
+      setSeverities(loadedSeverities);
+      setSeverityConfigurationMessage(
+        loadedSeverities.length === 0
+          ? "Dự án chưa được áp dụng chính sách SLA nào."
+          : undefined,
+      );
     }).catch((reason: unknown) => {
       if (!isMounted) return;
       setError(toTicketUserMessage(reason, "Không thể tải mức độ nghiêm trọng theo cấu hình SLA của dự án."));
@@ -275,6 +285,7 @@ export const useTicketFormCatalog = ({
     isLoadingDevices: false,
     isLoadingSeverities,
     preferredSeverityId,
+    severityConfigurationMessage,
     loadDeviceOptions,
     error,
     retry: () => {

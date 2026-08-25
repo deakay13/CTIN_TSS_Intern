@@ -41,6 +41,8 @@ export interface IUseTicketFormVMOptions {
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
   preferredSeverityId?: number;
+  severityConfigurationMessage?: string;
+  isLoadingSeverityCoverage?: boolean;
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode?: string;
     policyRevisionLabel?: string;
@@ -64,6 +66,8 @@ export const useTicketFormVM = ({
   priorityOptions = [],
   ticketTypeOptions = [],
   preferredSeverityId,
+  severityConfigurationMessage,
+  isLoadingSeverityCoverage = false,
   resolveSlaConfiguration,
   resolveRoutingRecommendation,
   onSubmit,
@@ -105,6 +109,12 @@ export const useTicketFormVM = ({
   const routingRequestRef = React.useRef(0);
 
   React.useEffect(() => {
+    if (severityConfigurationMessage) {
+      setValues((current) => current.severityId === undefined
+        ? current
+        : { ...current, severityId: undefined });
+      return;
+    }
     if (preferredSeverityId === undefined) return;
     setValues((current) => current.severityId === preferredSeverityId
       ? current
@@ -115,7 +125,7 @@ export const useTicketFormVM = ({
       delete next.severityId;
       return next;
     });
-  }, [preferredSeverityId]);
+  }, [preferredSeverityId, severityConfigurationMessage]);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
@@ -123,6 +133,7 @@ export const useTicketFormVM = ({
     setSlaResolution(undefined);
     setSlaResolutionError(undefined);
     setIsResolvingSla(false);
+    if (isLoadingSeverityCoverage || severityConfigurationMessage) return () => { disposed = true; };
     if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
     if (!resolveSlaConfiguration) {
       setSlaResolutionError("Kết nối cấu hình SLA chưa được thiết lập để tạo phiếu yêu cầu.");
@@ -143,7 +154,7 @@ export const useTicketFormVM = ({
         if (!disposed) setIsResolvingSla(false);
       });
     return () => { disposed = true; };
-  }, [resolveSlaConfiguration, selectedProjectId, values.severityId]);
+  }, [isLoadingSeverityCoverage, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.severityId]);
 
   React.useEffect(() => {
     const requestId = routingRequestRef.current + 1;
@@ -199,6 +210,7 @@ export const useTicketFormVM = ({
         projectId: undefined,
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
       }));
       return;
     }
@@ -213,6 +225,7 @@ export const useTicketFormVM = ({
         ...(autoCustId ? { customerId: autoCustId } : {}),
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
       }));
       return;
     }
@@ -315,6 +328,7 @@ export const useTicketFormVM = ({
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
+    if (severityConfigurationMessage) nextErrors.severityId = severityConfigurationMessage;
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
     }

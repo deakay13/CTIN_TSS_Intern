@@ -211,12 +211,20 @@ describe("Tickets - Core Services Suite", () => {
       await expect(service.getActiveProject(project.id)).resolves.toEqual(project);
     });
 
-    it("rejects a project outside its customer-service window", async () => {
+    it("accepts a project after its customer-service end date", async () => {
       const catalog = createCatalog();
       catalog.listProjects.mockResolvedValue([{ ...project, customerServiceEndAt: new Date("2026-06-30T00:00:00.000Z") }]);
       const service = new TicketCatalogValidationService(catalog);
       await expect(service.getActiveProject(project.id, new Date("2026-07-22T00:00:00.000Z")))
-        .rejects.toThrow("Support project service is not active at the ticket time.");
+        .resolves.toEqual(expect.objectContaining({ id: project.id }));
+    });
+
+    it("rejects a project before its customer-service start date", async () => {
+      const catalog = createCatalog();
+      catalog.listProjects.mockResolvedValue([{ ...project, customerServiceStartAt: new Date("2026-08-01T00:00:00.000Z") }]);
+      const service = new TicketCatalogValidationService(catalog);
+      await expect(service.getActiveProject(project.id, new Date("2026-07-22T00:00:00.000Z")))
+        .rejects.toThrow("Support project service has not started at the ticket time.");
     });
 
     it("rejects a triage asset that belongs to another support project", async () => {

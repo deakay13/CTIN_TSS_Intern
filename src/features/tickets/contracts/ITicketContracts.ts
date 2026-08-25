@@ -202,6 +202,7 @@ export type TicketCommandErrorCode =
   | "MasterDataNotFound"
   | "MasterDataInactive"
   | "CustomerProjectMismatch"
+  | "ProjectServiceNotStarted"
   | "ProjectServiceExpired"
   | "ProjectNotFound"
   | "CustomerInactive"

@@ -54,14 +54,14 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
         <DropdownField
           className={styles.selectField}
           disabled={disabled || severityDisabled || severityLoading}
-          error={errors.severityId || severityConfigurationMessage}
-          label="Mức độ nghiêm trọng"
+          error={severityLoading ? undefined : errors.severityId}
+          label={severityLoading ? "Mức độ nghiêm trọng (Đang tải...)" : "Mức độ nghiêm trọng"}
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
           options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
           placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}
           required
           searchable
-          value={values.severityId === undefined ? "" : String(values.severityId)}
+          value={severityLoading || severityConfigurationMessage || values.severityId === undefined ? "" : String(values.severityId)}
         />
         <PriorityComboBoxField
           className={styles.selectField}
@@ -87,6 +87,12 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           value={values.ticketType || ""}
         />
       </div>
+      {severityLoading && (
+        <InlineAlert type="info" message="Đang tải mức độ nghiêm trọng theo liên kết SLA của dự án..." />
+      )}
+      {severityConfigurationMessage && !severityLoading && (
+        <InlineAlert type="warning" message={severityConfigurationMessage} />
+      )}
       {severityConfigurationWarning && (
         <InlineAlert type="warning" message={severityConfigurationWarning} />
       )}

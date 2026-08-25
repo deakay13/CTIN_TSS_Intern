@@ -71,6 +71,12 @@ const messageForCommandError = (
   switch (code) {
     case "CustomerProjectMismatch":
       return `Dự án ${projectLabel(context)} không thuộc khách hàng ${customerLabel(context)}. Vui lòng chọn lại dự án thuộc đúng khách hàng.`;
+    case "ProjectServiceNotStarted": {
+      const startDate = formatDate(context?.serviceStartDate);
+      return startDate
+        ? `Dự án ${projectLabel(context)} chưa bắt đầu hiệu lực dịch vụ từ ngày ${startDate}. Vui lòng chọn dự án đã bắt đầu hiệu lực.`
+        : `Dự án ${projectLabel(context)} chưa bắt đầu hiệu lực dịch vụ. Vui lòng chọn dự án đã bắt đầu hiệu lực.`;
+    }
     case "ProjectServiceExpired": {
       const endDate = formatDate(context?.serviceEndDate);
       return endDate
@@ -159,6 +165,10 @@ export const toTicketUserMessage = (
   const expiredProject = /Project\s+#?(\d+)\s+(?:is not active|is outside its service period)/i.exec(message);
   if (expiredProject) {
     return `Dự án #${expiredProject[1]} đã hết hiệu lực dịch vụ. Vui lòng chọn dự án còn hiệu lực.`;
+  }
+  const notStartedProject = /Project\s+#?(\d+)\s+has not started its service period/i.exec(message);
+  if (notStartedProject) {
+    return `Dự án #${notStartedProject[1]} chưa bắt đầu hiệu lực dịch vụ. Vui lòng chọn dự án đã bắt đầu hiệu lực.`;
   }
   const missingProject = /Project\s+#?(\d+)\s+was not found/i.exec(message);
   if (missingProject) {
