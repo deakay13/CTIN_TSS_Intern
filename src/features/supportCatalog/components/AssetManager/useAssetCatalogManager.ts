@@ -48,7 +48,6 @@ export function useAssetCatalogManager(
   const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
   const editor = React.useMemo(() => ({
     list: () => catalog.listAssets(),
-    listPage: createAssetPageReader(catalog),
     save: (draft: any, id?: number) => service.save(draft, id),
   }), [catalog, service]);
   const vm = useAssetPagedEditorVM(editor, {
@@ -154,14 +153,14 @@ export function useAssetCatalogManager(
     formVM.openEditModal({ ...asset, vendorName: matchedVendor });
   }, [dynamicVendorOptions, formVM]);
 
-  const summaryLoading = contextFilter.projectId ? vm.isLoading : !isSummaryLoaded;
-  const totalCount = contextFilter.projectId
-    ? listVM.contextAssets.length
-    : assetTotalCount ?? allAssetsForSummary.length;
-  const summaryAssets = contextFilter.projectId ? listVM.contextAssets : (allAssetsForSummary.length ? allAssetsForSummary : listVM.contextAssets);
-  const operatingCount = summaryAssets.filter((a: IAsset) => a.status === "Operating").length;
-  const replacedCount = summaryAssets.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
-  const retiredCount = summaryAssets.filter((a: IAsset) => a.status === "Retired").length;
+  const summaryLoading = vm.isLoading;
+  const metricSource = listVM.filteredAssets;
+
+  const totalCount = listVM.filteredAssets.length;
+  
+  const operatingCount = metricSource.filter((a: IAsset) => a.status === "Operating").length;
+  const replacedCount = metricSource.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
+  const retiredCount = metricSource.filter((a: IAsset) => a.status === "Retired").length;
 
   useAssetMobileActions({
     hasManageRole,

@@ -49,14 +49,12 @@ export class SupportProjectQueryBuilder {
     if (request.serviceStartFrom) filters.push(`ServiceStartDate ge datetime'${this.toODataDateTime(request.serviceStartFrom)}'`);
     if (request.serviceStartTo) filters.push(`ServiceStartDate le datetime'${this.toODataDateTime(request.serviceStartTo, true)}'`);
 
-    const now = new Date().toISOString();
     if (request.status === "active") {
-      filters.push(`ServiceStartDate le datetime'${now}'`);
-      filters.push(`ServiceEndDate ge datetime'${now}'`);
+      filters.push(`(substringof('Đang áp dụng', CustomerWarning) or substringof('Active', CustomerWarning))`);
     } else if (request.status === "inactive") {
-      filters.push(`ServiceStartDate gt datetime'${now}'`);
+      filters.push(`(substringof('Ngưng áp dụng', CustomerWarning) or substringof('Chưa bắt đầu', CustomerWarning) or substringof('Inactive', CustomerWarning))`);
     } else if (request.status === "expired") {
-      filters.push(`ServiceEndDate lt datetime'${now}'`);
+      filters.push(`(substringof('Hết hạn', CustomerWarning) or substringof('Expired', CustomerWarning))`);
     }
     return filters.length > 0 ? filters.join(" and ") : undefined;
   }

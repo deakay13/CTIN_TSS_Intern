@@ -146,15 +146,8 @@ export const useAssetList = (
     );
   }, [contextAssets, debouncedSearchTerm]);
 
-  const requiresCompleteDataset = Boolean(
-    debouncedSearchTerm.trim() ||
-    (selectedVendor && selectedVendor !== "all") ||
-    (selectedStatus && selectedStatus !== "all") ||
-    startDate ||
-    endDate ||
-    context.customerCode ||
-    context.projectId
-  );
+  // Luôn load toàn bộ dữ liệu để tính toán số liệu thống kê chính xác trên toàn hệ thống
+  const requiresCompleteDataset = true;
 
   return {
     searchTerm, setSearchTerm,

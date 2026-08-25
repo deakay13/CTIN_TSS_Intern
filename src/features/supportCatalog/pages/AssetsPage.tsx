@@ -52,7 +52,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
 
   return (
     <PageLayout
-      title="Danh sách Thiết bị"
+      title="Danh mục Thiết bị"
       description="Quản lý thông tin thiết bị, serial number, trạng thái bảo hành và RMA"
     >
       {catalog ? (

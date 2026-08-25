@@ -56,12 +56,6 @@ export const ManagedCategories: React.FC<
     const listFilters = useCategoryListFilters(contextFilter);
     const editor = React.useMemo(() => ({
       list: () => catalog.listCategories(),
-      listPage: catalog.listCategoriesPage
-        ? (request: { pageSize: number; nextLink?: string }) => catalog.listCategoriesPage!({
-          ...listFilters.pageRequest,
-          ...request,
-        })
-        : undefined,
       save: (draft: any, id?: number) => service.save(draft, id),
     }), [catalog, listFilters.pageRequest, service]);
     const vm = useCatalogCursorPagedEditorVM(
@@ -117,6 +111,14 @@ export const ManagedCategories: React.FC<
       }
     };
 
+    const requiresCompleteDataset = Boolean(
+      contextFilter.customerCode ||
+      listFilters.searchTerm.trim() ||
+      listFilters.selectedRegion ||
+      listFilters.selectedServiceGroup ||
+      listFilters.selectedStatus !== "all"
+    );
+
     const filteredCategories = React.useMemo(
       () => listFilters.filterRecords(vm.records),
       [listFilters.filterRecords, vm.records],
@@ -125,7 +127,7 @@ export const ManagedCategories: React.FC<
     const pagination = usePagination<ISupportCategory>(
       filteredCategories,
       10,
-      [contextFilter.customerCode, contextFilter.invalid],
+      [contextFilter.customerCode, contextFilter.invalid, requiresCompleteDataset],
     );
     const formVM = useCategoryForm(async (draft, id) => {
       const saved = await vm.save(draft, id);
@@ -184,9 +186,9 @@ export const ManagedCategories: React.FC<
 
     useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
-    const totalCount = categoryTotalCount ?? vm.records.length;
-    const activeCount = vm.records.filter((c) => c.isActive).length;
-    const inactiveCount = vm.records.filter((c) => !c.isActive).length;
+    const totalCount = requiresCompleteDataset ? filteredCategories.length : (categoryTotalCount ?? vm.records.length);
+    const activeCount = (requiresCompleteDataset ? filteredCategories : vm.records).filter((c) => c.isActive).length;
+    const inactiveCount = (requiresCompleteDataset ? filteredCategories : vm.records).filter((c) => !c.isActive).length;
 
     const regionOptions = [{ value: "", label: "Tất cả" }, ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
     const serviceGroupOptions = [{ value: "", label: "Tất cả" }, ...dynamicServiceGroups.map((g) => ({ value: g, label: g }))];
@@ -203,7 +205,7 @@ export const ManagedCategories: React.FC<
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
           </div>
         )}
-        <CategoryMetricCards totalCount={totalCount} activeCount={activeCount} inactiveCount={inactiveCount} isCursorPaging={vm.isCursorPaging} />
+        <CategoryMetricCards totalCount={totalCount} activeCount={activeCount} inactiveCount={inactiveCount} isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} />
         <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
           {nextCustomer && (
             <MdmNextStepPrompt

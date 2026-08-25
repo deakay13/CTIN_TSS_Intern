@@ -66,12 +66,6 @@ export const ManagedProjects: React.FC<
   const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
   const editor = React.useMemo(() => ({
     list: () => catalog.listProjects(),
-    listPage: catalog.listProjectsPage
-      ? (request: { pageSize: number; nextLink?: string }) => catalog.listProjectsPage!({
-        ...listFilters.pageRequest,
-        ...request,
-      })
-      : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
   }), [catalog, listFilters.pageRequest, service]);
   const vm = useCatalogCursorPagedEditorVM(
@@ -124,6 +118,16 @@ export const ManagedProjects: React.FC<
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
+  const requiresCompleteDataset = Boolean(
+    contextFilter.customerCode ||
+    contextFilter.projectId ||
+    listFilters.searchTerm ||
+    listFilters.selectedRegion ||
+    listFilters.selectedStatus !== "all" ||
+    listFilters.startDate ||
+    listFilters.endDate
+  );
+
   const filteredProjects = React.useMemo(
     () => listFilters.filterRecords(vm.records),
     [listFilters.filterRecords, vm.records],
@@ -137,6 +141,7 @@ export const ManagedProjects: React.FC<
       contextFilter.customerCode,
       contextFilter.projectId,
       contextFilter.invalid,
+      requiresCompleteDataset
     ],
   );
   
@@ -268,7 +273,18 @@ export const ManagedProjects: React.FC<
 
   useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
-  const totalCount = projectTotalCount ?? vm.records.length;
+  const getProjectStatus = (project: ISupportProject) => {
+    const warning = project.customerWarning?.toLowerCase() || "";
+    if (warning.includes("hết hạn") || warning.includes("expired")) return "expired";
+    if (warning.includes("ngưng áp dụng") || warning.includes("chưa bắt đầu") || warning.includes("inactive") || !project.isActive || project.status?.toLowerCase() === "draft") return "inactive";
+    return "active";
+  };
+
+  const metricSource = requiresCompleteDataset ? filteredProjects : vm.records;
+  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectTotalCount ?? vm.records.length);
+  const activeCount = metricSource.filter(p => getProjectStatus(p) === "active").length;
+  const inactiveCount = metricSource.filter(p => getProjectStatus(p) === "inactive").length;
+  const expiredCount = metricSource.filter(p => getProjectStatus(p) === "expired").length;
 
   const existingProjectCodes = React.useMemo(() => {
     const set = new Set<string>();
@@ -353,7 +369,7 @@ export const ManagedProjects: React.FC<
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
   return (
-    <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
+    <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
       {vm.error && !isMobile && (
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
@@ -361,7 +377,13 @@ export const ManagedProjects: React.FC<
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
         </div>
       )}
-      <ProjectMetricCards totalCount={totalCount} />
+      <ProjectMetricCards
+        totalCount={totalCount}
+        activeCount={activeCount}
+        inactiveCount={inactiveCount}
+        expiredCount={expiredCount}
+        isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
+      />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         {categoriesError && guidedIntent?.kind === "createProjectForCustomerAndDevice" && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
