@@ -312,11 +312,12 @@ export const SlaDefinitionsSection: React.FC<{
         <div className={styles.definitionsActions}>
           <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && <ActionButton
+            className={styles.excelImportButton}
             disabled={!vm.canPublishCatalog}
-            iconName="Upload"
-            label="Nhập Excel"
+            iconName="ExcelDocument"
+            label="Import Excel"
             onClick={openImport}
-            variant="full"
+            variant="ghost"
           />}
         {!isMobile && vm.canManageCatalog && (
           <ActionButton

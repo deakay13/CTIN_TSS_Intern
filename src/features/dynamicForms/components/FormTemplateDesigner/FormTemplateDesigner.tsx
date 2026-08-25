@@ -4,6 +4,8 @@ import {
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFrmFinding } from "../../models/frmFinding";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
@@ -151,6 +153,57 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   const toIso = (value: string): string | undefined =>
     value ? new Date(value).toISOString() : undefined;
 
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "frm-template-designer:preview",
+      label: "Xem trước",
+      iconName: "Preview",
+      disabled: isSaving,
+      onInvoke: onPreview,
+      ariaLabel: "Xem trước biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:save",
+      label: "Lưu bản nháp",
+      iconName: "Save",
+      visible: template.status === "Draft" && canManageTemplates,
+      disabled: isSaving || !isDirty,
+      loading: isSaving,
+      onInvoke: onSave,
+      ariaLabel: "Lưu bản nháp biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:publish",
+      label: "Phát hành biểu mẫu",
+      iconName: "PublishContent",
+      intent: "primary",
+      visible: template.status === "Draft" && canStartPublish,
+      disabled: isSaving || !canPublish,
+      onInvoke: onPublish,
+      ariaLabel: "Phát hành biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:reopen",
+      label: "Chỉnh sửa bản nháp",
+      iconName: "Edit",
+      intent: "primary",
+      visible: (template.status === "Published" || template.status === "Archived") && canReopenAsDraft,
+      disabled: isSaving,
+      onInvoke: onReopenAsDraft,
+      ariaLabel: "Chuyển biểu mẫu về bản nháp để chỉnh sửa",
+    },
+    {
+      id: "frm-template-designer:archive",
+      label: "Lưu trữ",
+      iconName: "Archive",
+      visible: template.status === "Published" && canArchive && Boolean(onArchive),
+      disabled: isSaving,
+      onInvoke: () => onArchive?.(),
+      ariaLabel: "Lưu trữ biểu mẫu",
+    },
+  ], [canArchive, canManageTemplates, canPublish, canReopenAsDraft, canStartPublish, isDirty, isSaving, onArchive, onPreview, onPublish, onReopenAsDraft, onSave, template.status]);
+  useRegisterMobileActions("frm-template-designer", mobileActions);
+
   return (
     <FrmManagementLayout
       activeArea="designer"
@@ -171,8 +224,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               </span>
             </div>
           </div>
-          <div className={mainStyles.actions}>
-            <DefaultButton className={styles.headerActionButton} text="Hủy" onClick={onCancel} disabled={isSaving} />
+          <div className={`${mainStyles.actions} ${mainStyles.desktopOnly}`}>
             <DefaultButton className={styles.headerActionButton} text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && canManageTemplates && (
               <DefaultButton

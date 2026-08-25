@@ -218,17 +218,18 @@ export const SlaWarningsSection: React.FC<{
           <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && vm.canManageNotifications && (
             <ActionButton
-              iconName="Add"
-              label="Tạo cảnh báo"
-              onClick={openCreate}
-              variant="full"
+              className={styles.excelImportButton}
+              iconName="ExcelDocument"
+              label="Import Excel"
+              onClick={() => setImportOpen(true)}
+              variant="ghost"
             />
           )}
           {!isMobile && vm.canManageNotifications && (
             <ActionButton
-              iconName="Upload"
-              label="Nhập cảnh báo Excel"
-              onClick={() => setImportOpen(true)}
+              iconName="Add"
+              label="Tạo cảnh báo"
+              onClick={openCreate}
               variant="full"
             />
           )}
