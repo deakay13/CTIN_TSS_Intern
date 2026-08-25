@@ -1,7 +1,7 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
-import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
+import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 import type { IAttachmentItem } from "../components/TicketForm/TicketAttachmentField";
 import type { ITicketSystemResolutionValues } from "../components/TicketForm/TicketSystemResolutionCard";
@@ -9,6 +9,7 @@ import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfi
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
+import type { ITicketCommandErrorContext } from "../contracts/ITicketContracts";
 
 export interface ITicketFormValues {
   summary: string;
@@ -84,6 +85,7 @@ export const useTicketFormVM = ({
   const submitLockRef = React.useRef(false);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>();
+  const [submitScopeError, setSubmitScopeError] = React.useState<ITicketScopeError | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
     policyCode?: string;
@@ -281,7 +283,7 @@ export const useTicketFormVM = ({
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
       routingRecommendation,
-      isProjectActive: proj?.isActive !== false,
+      isProjectActive: Boolean(proj && proj.isActive !== false),
       hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
       isResolvingSla,
       slaResolutionError,
@@ -334,11 +336,17 @@ export const useTicketFormVM = ({
     submitLockRef.current = true;
     setIsSubmitting(true);
     setSubmitError(undefined);
+    setSubmitScopeError(undefined);
     try {
       await onSubmit(values);
       setIsConfirmDialogOpen(false);
     } catch (err) {
-      setSubmitError(toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại."));
+      const message = toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại.");
+      const context = err && typeof err === "object"
+        ? (err as { ticketContext?: ITicketCommandErrorContext }).ticketContext
+        : undefined;
+      setSubmitError(message);
+      setSubmitScopeError(context ? { message, context } : undefined);
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -351,6 +359,7 @@ export const useTicketFormVM = ({
     isSubmitting,
     isConfirmDialogOpen,
     submitError,
+    submitScopeError,
     createdTicketCode,
     resolution,
     confirmSummary,

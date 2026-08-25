@@ -107,6 +107,55 @@ describe("TicketForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows a specific project expiry warning in the support scope", () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "Thiết bị lỗi",
+          description: "Mô tả",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          customerId: 20,
+          supportProjectId: 10,
+          severityId: 2,
+          priority: "P2",
+          ticketType: "Incident",
+          serial: "",
+        },
+        supportCustomers: [{ id: 20, label: "VNPT" }],
+        supportProjects: [{ id: 10, code: "PRJ-10", label: "Dự án 10", isActive: false }],
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án này hiện không còn hiệu lực");
+  });
+
+  it("renders a contextual Customer-Project warning inside the support scope", () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "Thiết bị lỗi",
+          description: "Mô tả",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          customerId: 20,
+          supportProjectId: 10,
+          serial: "",
+        },
+        supportCustomers: [{ id: 20, label: "VNPT" }],
+        supportProjects: [{ id: 10, code: "PRJ-10", label: "Dự án 10", customerId: 20 }],
+        scopeError: {
+          message: "Dự án PRJ-10 không thuộc khách hàng VNPT. Vui lòng chọn lại dự án thuộc đúng khách hàng.",
+          context: { scope: "Project", projectCode: "PRJ-10", customerName: "VNPT" },
+        },
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án PRJ-10 không thuộc khách hàng VNPT");
+  });
+
   it("reloads Project options for the Customer the user just selected", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),

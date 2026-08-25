@@ -251,7 +251,15 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         ServiceEndDate: "2099-12-31T23:59:59.000Z",
       });
 
-      await expect(gateway.validateAndSnapshot(input)).rejects.toThrow("Project #61 is outside its service period.");
+      await expect(gateway.validateAndSnapshot(input)).rejects.toMatchObject({
+        message: "Project #61 is outside its service period.",
+        ticketContext: expect.objectContaining({
+          scope: "Project",
+          projectCode: "CONMEO",
+          serviceStartDate: "2099-01-01T00:00:00.000Z",
+          serviceEndDate: "2099-12-31T23:59:59.000Z",
+        }),
+      });
     });
 
     it("rejects when input device does not match Project.DeviceIdId", async () => {
@@ -270,7 +278,14 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       await expect(gateway.validateAndSnapshot({
         ...input,
         deviceId: 100,
-      })).rejects.toThrow("Device #100 does not belong to Project #61.");
+      })).rejects.toMatchObject({
+        message: "Device #100 does not belong to Project #61.",
+        ticketContext: expect.objectContaining({
+          scope: "Device",
+          projectCode: "CONMEO",
+          deviceCode: "DEV-100",
+        }),
+      });
     });
 
     it("accepts a device that belongs to Project.DeviceId LookupMulti", async () => {

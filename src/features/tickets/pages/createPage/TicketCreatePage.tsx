@@ -14,11 +14,13 @@ import {
   type ITicketFormValues,
   type ITicketPriorityOption,
   type ITicketSeverityOption,
+  type ITicketScopeError,
   type ITicketSupportProjectOption,
   type ITicketTypeOption,
 } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
+import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
 
 export interface ITicketCreationDataSource { createTicket(values: ITicketFormValues): Promise<ITicket>; }
 
@@ -56,6 +58,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const submitLockRef = React.useRef(false);
   const [error, setError] = React.useState<string>();
+  const [scopeError, setScopeError] = React.useState<ITicketScopeError>();
   const [isCancelDialogOpen, setIsCancelDialogOpen] = React.useState(false);
 
   const submit = async (values: ITicketFormValues): Promise<void> => {
@@ -63,6 +66,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     submitLockRef.current = true;
     setIsSubmitting(true);
     setError(undefined);
+    setScopeError(undefined);
     try {
       const ticket = await dataSource.createTicket(values);
       await onCreated(ticket);
@@ -75,6 +79,10 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
     } catch (submissionError) {
       const message = toTicketUserMessage(submissionError, "Không thể tạo phiếu yêu cầu.");
       setError(message);
+      const context = submissionError && typeof submissionError === "object"
+        ? (submissionError as { ticketContext?: ITicketCommandErrorContext }).ticketContext
+        : undefined;
+      setScopeError(context ? { message, context } : undefined);
       toast.error(message);
     } finally {
       submitLockRef.current = false;
@@ -108,6 +116,7 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
         priorityOptions={priorityOptions}
         severityOptions={severityOptions}
         supportCustomers={supportCustomers}
+        scopeError={scopeError}
         supportDevices={supportDevices}
         supportProjects={supportProjects}
         ticketTypeOptions={ticketTypeOptions}

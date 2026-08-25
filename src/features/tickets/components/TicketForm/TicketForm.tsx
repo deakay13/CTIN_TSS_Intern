@@ -18,6 +18,7 @@ import {
   TicketScopeFields,
   type ITicketCustomerOption,
   type ITicketDeviceOption,
+  type ITicketScopeError,
   type ITicketScopeProjectOption,
 } from "./TicketScopeFields";
 import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
@@ -26,6 +27,7 @@ import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import styles from "../../styles/TicketForm.module.scss";
 
 export type { ITicketCustomerOption, ITicketDeviceOption } from "./TicketScopeFields";
+export type { ITicketScopeError } from "./TicketScopeFields";
 export type {
   ITicketPriorityOption,
   ITicketSeverityOption,
@@ -49,6 +51,7 @@ export interface ITicketFormProps {
   routingAdapter?: TicketRoutingAdapter;
   isSubmitting?: boolean;
   canOverrideScope?: boolean;
+  scopeError?: ITicketScopeError;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
 }
@@ -65,6 +68,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   routingAdapter,
   isSubmitting: externalIsSubmitting = false,
   canOverrideScope = false,
+  scopeError,
   onSubmit,
   onCancel,
 }) => {
@@ -179,6 +183,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         loadDeviceOptions={catalog.loadDeviceOptions}
         onChange={handleScopeChange}
         projects={catalog.projects}
+        scopeError={scopeError || vm.submitScopeError}
         values={{
           customerId: vm.values.customerId,
           supportProjectId: vm.values.supportProjectId ?? vm.values.projectId,

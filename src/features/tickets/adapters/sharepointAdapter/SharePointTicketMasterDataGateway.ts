@@ -12,6 +12,7 @@ import ListRepository from "@core/repositories/ListRepository";
 
 import { getProjectDeviceIds } from "./projectDeviceLookup";
 
+import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
 import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contracts/ITicketDependencyGateways";
 import { isOperatingSupportAssetStatus } from "@features/supportCore";
 
@@ -62,14 +63,46 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       }),
     ]);
 
-    if (!customer || customer.IsActive !== true) throw new Error(`Customer #${input.customerId} is not active.`);
-    if (!project) throw new Error(`Project #${input.projectId} was not found.`);
+    if (!customer) {
+      throw this.masterDataError(`Customer #${input.customerId} was not found.`, {
+        scope: "Customer",
+        customerId: input.customerId,
+      });
+    }
+    if (customer.IsActive !== true) {
+      throw this.masterDataError(`Customer #${input.customerId} is not active.`, {
+        scope: "Customer",
+        customerId: input.customerId,
+        customerCode: this.optionalText(customer?.CustomerCode),
+        customerName: this.optionalText(customer?.CustomerName),
+      });
+    }
+    if (!project) {
+      throw this.masterDataError(`Project #${input.projectId} was not found.`, {
+        scope: "Project",
+        customerId: input.customerId,
+        customerCode: this.optionalText(customer.CustomerCode),
+        customerName: this.optionalText(customer.CustomerName),
+        projectId: input.projectId,
+      });
+    }
+    const projectContext: ITicketCommandErrorContext = {
+      scope: "Project",
+      customerId: input.customerId,
+      customerCode: this.optionalText(customer.CustomerCode),
+      customerName: this.optionalText(customer.CustomerName),
+      projectId: input.projectId,
+      projectCode: this.optionalText(project.ProjectCode),
+      projectName: this.optionalText(project.ProjectName),
+      serviceStartDate: this.optionalDateText(project.ServiceStartDate),
+      serviceEndDate: this.optionalDateText(project.ServiceEndDate),
+    };
     if (this.lookupId(project.CustomerId, project.CustomerIdId) !== input.customerId) {
-      throw new Error(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`);
+      throw this.masterDataError(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`, projectContext);
     }
     const now = Date.now();
     if (!this.inRange(project.ServiceStartDate, project.ServiceEndDate, now)) {
-      throw new Error(`Project #${input.projectId} is outside its service period.`);
+      throw this.masterDataError(`Project #${input.projectId} is outside its service period.`, projectContext);
     }
 
     const hasClassification = input.severityId !== undefined || Boolean(input.priority) || Boolean(input.ticketType);
@@ -84,7 +117,13 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
         this.getFieldChoices(ticketsList, "Priority"),
         this.getFieldChoices(ticketsList, "TicketType"),
       ]);
-      if (!severity) throw new Error(`Severity #${input.severityId} was not found.`);
+      if (!severity) {
+        throw this.masterDataError(`Severity #${input.severityId} was not found.`, {
+          ...projectContext,
+          scope: "Severity",
+          severityId: input.severityId,
+        });
+      }
       if (!priorities.includes(input.priority)) throw new Error(`Priority '${input.priority}' is not a configured Ticket choice.`);
       if (!ticketTypes.includes(input.ticketType)) throw new Error(`TicketType '${input.ticketType}' is not a configured Ticket choice.`);
     }
@@ -95,11 +134,25 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
       });
       if (!device || !isOperatingSupportAssetStatus(device.Status)) {
-        throw new Error(`Device #${input.deviceId} is not active.`);
+        throw this.masterDataError(`Device #${input.deviceId} is not active.`, {
+          ...projectContext,
+          scope: "Device",
+          deviceId: input.deviceId,
+          deviceCode: this.optionalText(device?.DeviceCode),
+          deviceName: this.optionalText(device?.DeviceName),
+          serialNumber: this.optionalText(device?.SerialNumberNormalized),
+        });
       }
       const projectDeviceIds = getProjectDeviceIds(project.DeviceId, project.DeviceIdId);
       if (projectDeviceIds.indexOf(input.deviceId) < 0) {
-        throw new Error(`Device #${input.deviceId} does not belong to Project #${input.projectId}.`);
+        throw this.masterDataError(`Device #${input.deviceId} does not belong to Project #${input.projectId}.`, {
+          ...projectContext,
+          scope: "Device",
+          deviceId: input.deviceId,
+          deviceCode: this.optionalText(device.DeviceCode),
+          deviceName: this.optionalText(device.DeviceName),
+          serialNumber: this.optionalText(device.SerialNumberNormalized),
+        });
       }
     }
 
@@ -128,6 +181,17 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
 
   private optionalText(value: unknown): string | undefined {
     return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+
+  private optionalDateText(value: unknown): string | undefined {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString();
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+
+  private masterDataError(message: string, ticketContext: ITicketCommandErrorContext): Error {
+    const error = new Error(message) as Error & { ticketContext?: ITicketCommandErrorContext };
+    error.ticketContext = ticketContext;
+    return error;
   }
 
   private lookupId(value: unknown, valueId: unknown): number | undefined {

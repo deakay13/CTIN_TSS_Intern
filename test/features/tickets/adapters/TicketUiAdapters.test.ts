@@ -288,7 +288,7 @@ describe("TicketUiAdapters", () => {
 
       expect(result.status).toBe("New");
       expect(result.creationWarning).toContain("chưa thể tự động phân loại");
-      expect(result.creationWarning).toContain("Missing SLA");
+      expect(result.creationWarning).toContain("Dự án chưa có cấu hình SLA phù hợp");
     });
 
     it("reuses the idempotency identity when the same payload is retried", async () => {
@@ -371,6 +371,44 @@ describe("TicketUiAdapters", () => {
           ticketType: "Incident",
         }),
       ).rejects.toThrow("Request has already been created.");
+    });
+
+    it("preserves master-data error code and context when adapting a failed command", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {
+          create: jest.fn().mockResolvedValue({
+            ok: false,
+            code: "ProjectServiceExpired",
+            message: "Project #20 is outside its service period.",
+            context: {
+              scope: "Project",
+              projectId: 20,
+              projectCode: "PRJ-20",
+              serviceEndDate: "2026-08-20T23:59:59.000Z",
+            },
+          }),
+        } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      const adapter = new TicketCreateAdapter(runtime);
+      await expect(adapter.createTicket({
+        summary: "Expired project",
+        description: "Description",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P1",
+        ticketType: "Incident",
+      })).rejects.toMatchObject({
+        code: "ProjectServiceExpired",
+        ticketContext: expect.objectContaining({ projectCode: "PRJ-20", serviceEndDate: "2026-08-20T23:59:59.000Z" }),
+      });
     });
   });
 
