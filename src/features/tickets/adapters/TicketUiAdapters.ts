@@ -384,7 +384,13 @@ export class TicketCatalogAdapter {
     const projects = await this.runtime.catalogGateway.getProjects(customerId);
     const options = projects
       .filter((p) => p.isActive !== false)
-      .map((p) => ({ id: p.id, code: p.code, label: p.name || p.code, customerId: p.customerId, region: p.region }));
+      .map((p) => ({
+        id: p.id,
+        code: p.code,
+        label: p.name && p.name !== p.code ? `${p.code} - ${p.name}` : p.code,
+        customerId: p.customerId,
+        region: p.region,
+      }));
     return this.filterCreateOptions(options, (option) => ({
       id: option.id,
       customerId: option.customerId,

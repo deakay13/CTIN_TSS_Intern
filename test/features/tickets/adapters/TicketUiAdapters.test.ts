@@ -410,6 +410,7 @@ describe("TicketUiAdapters", () => {
 
       const projects = await adapter.loadProjects(1);
       expect(projects).toHaveLength(1);
+      expect(projects[0].label).toBe("P10 - Proj 10");
 
       const devices = await adapter.loadDevices(10);
       expect(devices).toHaveLength(1);
@@ -452,7 +453,7 @@ describe("TicketUiAdapters", () => {
 
       const adapter = new TicketCatalogAdapter(runtime);
       expect(await adapter.loadCustomers()).toEqual([{ id: 1, code: "CUS-1", label: "Customer 1" }]);
-      expect(await adapter.loadProjects(1)).toEqual([{ id: 1, code: "PRJ-1", label: "Project 1", customerId: 1 }]);
+      expect(await adapter.loadProjects(1)).toEqual([{ id: 1, code: "PRJ-1", label: "PRJ-1 - Project 1", customerId: 1 }]);
       expect(accessGateway.canPerform).toHaveBeenCalledTimes(4);
     });
   });
