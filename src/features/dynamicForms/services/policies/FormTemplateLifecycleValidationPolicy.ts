@@ -22,7 +22,7 @@ export const getFormTemplateResolutionConflictFinding = (
 ): IFrmFinding | undefined => {
   const conflict = findTemplateResolutionConflict(draft, allTemplates);
   if (!conflict) return undefined;
-  const conflictVersion = conflict.version > 0 ? `v${conflict.version}` : "bản nháp chưa phát hành";
+  const conflictVersion = conflict.version > 0 ? `Phiên bản ${conflict.version}` : "Bản nháp chưa phát hành";
   return {
     code: "TEMPLATE_SCOPE_PRIORITY_CONFLICT",
     severity: "blocking",

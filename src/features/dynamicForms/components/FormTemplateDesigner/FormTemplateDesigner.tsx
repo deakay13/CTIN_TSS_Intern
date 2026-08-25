@@ -12,8 +12,8 @@ import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFrmFinding } from "../../models/frmFinding";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
-import styles from "./FormTemplateDesigner.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormScopeLabel,

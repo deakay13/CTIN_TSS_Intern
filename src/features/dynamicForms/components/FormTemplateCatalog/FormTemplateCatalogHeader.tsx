@@ -1,7 +1,7 @@
 import * as React from "react";
 import { PrimaryButton } from "@fluentui/react";
-import styles from "./FormTemplateCatalog.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/FormTemplateCatalog.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 
 export interface IFormTemplateCatalogHeaderProps {
   onAdd?(): void;

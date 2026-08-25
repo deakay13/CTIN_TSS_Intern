@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon, IconButton } from "@fluentui/react";
 import type { IFormFieldDefinition, FormFieldType } from "../../models/formField";
-import styles from "./FormTemplateDesigner.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
 import { getFormFieldTypeLabel } from "../frmUiLabels";
 
 const getFieldTypeIconName = (type: FormFieldType): string => {

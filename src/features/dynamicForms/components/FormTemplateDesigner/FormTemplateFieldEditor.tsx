@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
-import styles from "./FormTemplateDesigner.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
 import { FieldBasicDetails } from "./FieldBasicDetails";
 import { FieldDisplayDetails } from "./FieldDisplayDetails";
 import { FieldConfigurationDetails } from "./FieldConfigurationDetails";
@@ -56,7 +56,7 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
         </div>
       </div>
 
-      {/* SECTION 1: BASIC DETAILS */}
+      {/* PHẦN 1: THÔNG TIN CƠ BẢN */}
       <div className={styles.fieldSectionGroup}>
         <h3 className={styles.fieldSectionTitle}>1. Thông tin cơ bản</h3>
         <FieldBasicDetails
@@ -66,7 +66,7 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
         />
       </div>
 
-      {/* SECTION 2: DISPLAY & VALUES */}
+      {/* PHẦN 2: HIỂN THỊ VÀ GIÁ TRỊ */}
       <div className={styles.fieldSectionGroup}>
         <h3 className={styles.fieldSectionTitle}>2. Hiển thị và giá trị</h3>
         <FieldDisplayDetails
@@ -76,7 +76,7 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
         />
       </div>
 
-      {/* SECTION: CHOICE OPTIONS (ALWAYS VISIBLE FOR CHOICE/MULTICHOICE) */}
+      {/* PHẦN 3: DANH SÁCH LỰA CHỌN (LUÔN HIỂN THỊ CHO KIỂU LỰA CHỌN) */}
       {isChoice && (
         <div className={styles.fieldSectionGroup}>
           <h3 className={styles.fieldSectionTitle}>3. Danh sách lựa chọn</h3>
@@ -88,7 +88,7 @@ export const FormTemplateFieldEditor: React.FC<IFormTemplateFieldEditorProps> = 
         </div>
       )}
 
-      {/* SECTION: DATA VALIDATION (ACCORDION) */}
+      {/* PHẦN KIỂM TRA DỮ LIỆU (THANH GẬP MỞ) */}
       {isValidationSupported && (
         <div className={`${styles.fieldSectionGroup} ${styles.validationSectionGroup}`}>
           <h3 className={styles.accordionHeading}>

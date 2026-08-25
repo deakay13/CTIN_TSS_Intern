@@ -4,9 +4,10 @@ import {
   getFormActionLabel,
   getFormScopeLabel,
   getFormTemplateVersionLabel,
+  getFormVersionLabel,
   getTemplateStatusLabel,
 } from "../frmUiLabels";
-import styles from "./TemplatePreview.module.scss";
+import styles from "../../styles/TemplatePreview.module.scss";
 
 export interface IResolverDiagnostic {
   resolvedTemplateCode?: string;
@@ -76,7 +77,7 @@ export const ResolverDiagnosticCard: React.FC<IResolverDiagnosticCardProps> = ({
               ? `Phát hiện xung đột: Có nhiều biểu mẫu đã phát hành cùng mức ưu tiên cho giai đoạn '${getFormActionLabel(currentDraftTemplate.action)}'.`
               : resolutionError
               ? resolutionError
-              : `Phiếu yêu cầu mẫu khớp với biểu mẫu '${resolvedTemplateCode}' v${resolvedVersion} thay vì biểu mẫu nháp hiện tại.`}
+              : `Phiếu yêu cầu mẫu khớp với biểu mẫu '${resolvedTemplateCode}' ${getFormVersionLabel(resolvedVersion || 0)} thay vì biểu mẫu nháp hiện tại.`}
             <br />
             <em>
               (Cấu trúc bên dưới được hiển thị từ biểu mẫu nháp <strong>'{currentDraftTemplate.templateCode}' {getFormTemplateVersionLabel(currentDraftTemplate)}</strong> để kiểm tra giao diện và quy tắc nhập liệu.)

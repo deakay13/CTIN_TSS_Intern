@@ -129,7 +129,7 @@ describe("DynamicForms - Components Suite", () => {
     it("lets the core footer consume remaining card height when fewer than ten rows exist", () => {
       const stylesheet = readFileSync(join(
         process.cwd(),
-        "src/features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog.module.scss",
+        "src/features/dynamicForms/styles/FormTemplateCatalog.module.scss",
       ), "utf8");
 
       expect(stylesheet).toMatch(/\.catalogPage\s*\{[\s\S]*?min-height:\s*calc\(100vh - 220px\);/);
@@ -341,16 +341,16 @@ describe("DynamicForms - Components Suite", () => {
     });
 
     it("implements all three ranges and container-aware rules in FRM stylesheets", () => {
-      const componentDir = join(process.cwd(), "src/features/dynamicForms/components");
-      const paths = [
-        join(componentDir, "DynamicForms.module.scss"),
-        join(componentDir, "FrmManagementLayout/FrmManagementLayout.module.scss"),
-        join(componentDir, "FormTemplateDesigner/FormTemplateDesigner.module.scss"),
-        join(componentDir, "EmailTemplateEditor/EmailTemplateEditor.module.scss"),
-        join(componentDir, "FormTemplateCatalog/FormTemplateCatalog.module.scss"),
-        join(componentDir, "TemplatePreview/TemplatePreview.module.scss"),
-        join(componentDir, "PublishConfirmationDialog/PublishConfirmationDialog.module.scss"),
-      ];
+      const styleDir = join(process.cwd(), "src/features/dynamicForms/styles");
+     const paths = [
+        join(styleDir, "DynamicForms.module.scss"),
+        join(styleDir, "FrmManagementLayout.module.scss"),
+        join(styleDir, "FormTemplateDesigner.module.scss"),
+        join(styleDir, "EmailTemplateEditor.module.scss"),
+        join(styleDir, "FormTemplateCatalog.module.scss"),
+        join(styleDir, "TemplatePreview.module.scss"),
+        join(styleDir, "PublishConfirmationDialog.module.scss"),
+     ];
 
       const stylesheet = paths
         .filter((p) => existsSync(p))

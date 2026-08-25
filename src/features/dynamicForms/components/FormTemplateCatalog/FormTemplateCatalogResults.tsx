@@ -1,8 +1,8 @@
 import * as React from "react";
 import { IconButton } from "@fluentui/react";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
-import styles from "./FormTemplateCatalog.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/FormTemplateCatalog.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import {
   getFormActionLabel,
   getFormScopeLabel,

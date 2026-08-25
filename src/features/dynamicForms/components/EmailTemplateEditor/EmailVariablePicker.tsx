@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon, IconButton } from "@fluentui/react";
 import { EMAIL_VARIABLE_WHITELIST } from "../../models/emailTemplate";
-import styles from "./EmailVariablePicker.module.scss";
+import styles from "../../styles/EmailVariablePicker.module.scss";
 
 interface IEmailVariableGroup {
   readonly key: string;

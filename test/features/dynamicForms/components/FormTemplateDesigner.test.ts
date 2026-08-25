@@ -64,8 +64,10 @@ describe("FormTemplateDesigner", () => {
     }));
 
     const output = JSON.stringify(renderer.toJSON());
-    expect(output).toContain("RootCause");
-    expect(output).toContain("Nhiều dòng");
+   expect(output).toContain("RootCause");
+    expect(output).toContain("Bản nháp từ Phiên bản 1");
+    expect(output).not.toContain(" v1");
+   expect(output).toContain("Nhiều dòng");
     expect(output).toContain("Bắt buộc");
     expect(output).not.toContain("Xóa trường đang chọn");
     expect(output).toContain("Xóa trường RootCause");

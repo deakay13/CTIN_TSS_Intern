@@ -2,7 +2,7 @@ import * as React from "react";
 import { DefaultButton, Dropdown, Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, TextField } from "@fluentui/react";
 import type { ICalloutProps, IDropdownStyles } from "@fluentui/react";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
-import styles from "./DynamicForms.module.scss";
+import styles from "../styles/DynamicForms.module.scss";
 
 const ticketSampleDropdownMaxHeight = 280;
 const ticketSampleDropdownCalloutProps: ICalloutProps = {

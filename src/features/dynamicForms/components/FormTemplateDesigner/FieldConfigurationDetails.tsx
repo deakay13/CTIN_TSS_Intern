@@ -1,7 +1,7 @@
 import * as React from "react";
 import { TextField } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
-import styles from "./FormTemplateDesigner.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
 
 export interface IFieldConfigurationDetailsProps {
   field: IFormFieldDefinition;

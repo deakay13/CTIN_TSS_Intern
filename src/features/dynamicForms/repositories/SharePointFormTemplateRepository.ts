@@ -221,7 +221,7 @@ export default class SharePointFormTemplateRepository
   ): Promise<IFormTemplateVersion> {
     const base = mapFormTemplateItem(item);
     if (!item.Id || !base.revisionLabel) {
-      throw new Error("Dữ liệu biểu mẫu thiếu định danh hoặc SharePoint revision.");
+      throw new Error("Dữ liệu biểu mẫu thiếu định danh hoặc phiên bản kỹ thuật SharePoint.");
     }
     const cacheKey = this.getPublicationCacheKey(item.Id, base.revisionLabel);
     const cached = this.publicationVersionCache[cacheKey];

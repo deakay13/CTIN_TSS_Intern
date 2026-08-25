@@ -7,7 +7,7 @@ import {
 } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { FormAnswerValue } from "../../models/formResponse";
-import styles from "../DynamicForms.module.scss";
+import styles from "../../styles/DynamicForms.module.scss";
 
 export interface IDynamicFieldRendererProps {
   field: IFormFieldDefinition;
