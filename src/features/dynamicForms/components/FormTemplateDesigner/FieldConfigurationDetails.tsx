@@ -2,7 +2,6 @@ import * as React from "react";
 import { TextField } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
 import styles from "./FormTemplateDesigner.module.scss";
-import { FieldChoiceEditor } from "./FieldChoiceEditor";
 
 export interface IFieldConfigurationDetailsProps {
   field: IFormFieldDefinition;
@@ -21,7 +20,6 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
     onChange({ validation: { ...field.validation, ...changes } });
   };
   const isText = field.type === "SingleLine" || field.type === "MultipleLines";
-  const isChoice = field.type === "Choice" || field.type === "MultiChoice";
   const numberRangeError = field.type === "Number" &&
     field.validation?.min !== undefined &&
     field.validation?.max !== undefined &&
@@ -32,13 +30,6 @@ export const FieldConfigurationDetails: React.FC<IFieldConfigurationDetailsProps
 
   return (
     <div className={styles.fieldConfiguration}>
-      {isChoice && (
-        <FieldChoiceEditor
-          field={field}
-          disabled={disabled}
-          onChange={onChange}
-        />
-      )}
       {isText && (
         <>
           <TextField

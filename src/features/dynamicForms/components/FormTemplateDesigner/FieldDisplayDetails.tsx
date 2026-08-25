@@ -95,13 +95,18 @@ export const FieldDisplayDetails: React.FC<IFieldDisplayDetailsProps> = ({
 
   return (
     <div className={styles.displaySectionContainer}>
-      <div className={styles.toggleRow}>
+      <div className={styles.toggleRowCard}>
+        <div className={styles.toggleRowInfo}>
+          <span className={styles.toggleRowTitle}>Bắt buộc nhập</span>
+          <span className={styles.toggleRowDesc}>
+            Yêu cầu người dùng phải điền trường này trước khi gửi biểu mẫu
+          </span>
+        </div>
         <Toggle
-          label="Bắt buộc nhập"
-          inlineLabel
           checked={field.required}
           onChange={(_event, checked) => onChange({ required: !!checked })}
           disabled={disabled}
+          ariaLabel="Bắt buộc nhập"
         />
       </div>
       <div className={styles.fieldConfiguration}>

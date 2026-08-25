@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   DefaultButton,
+  Icon,
   IconButton,
   PrimaryButton,
   TextField,
@@ -360,14 +361,16 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               </div>
               {template.status === "Draft" && canManageTemplates && (
                 <div className={styles.fieldListActions}>
-                  <IconButton
+                  <button
+                    type="button"
                     className={styles.fieldListAddButton}
-                    iconProps={{ iconName: "Add" }}
-                    ariaLabel="Thêm trường"
-                    title="Thêm trường"
                     onClick={addField}
                     disabled={isSaving}
-                  />
+                    title="Thêm trường mới"
+                  >
+                    <Icon iconName="Add" aria-hidden="true" />
+                    <span>Thêm trường</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -380,6 +383,9 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
                 onReorder={reorderFields}
                 onDelete={template.status === "Draft" && canManageTemplates
                   ? requestDeleteField
+                  : undefined}
+                onAdd={template.status === "Draft" && canManageTemplates
+                  ? addField
                   : undefined}
               />
             ) : (

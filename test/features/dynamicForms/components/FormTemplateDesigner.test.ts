@@ -15,6 +15,7 @@ import type {
 } from "@features/dynamicForms";
 import { FormTemplateDesigner } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateDesigner";
 import { FormTemplateFieldEditor } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateFieldEditor";
+import { FormTemplateFieldList } from "@features/dynamicForms/components/FormTemplateDesigner/FormTemplateFieldList";
 
 beforeAll(() => {
   initializeIcons(undefined, { disableWarnings: true });
@@ -238,6 +239,36 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
+  it("closes the mobile bottom sheet from Escape", () => {
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange: jest.fn(),
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+    const trigger = renderer.root.findByProps({ "aria-label": "Chọn trường để chỉnh sửa" });
+
+    act(() => {
+      trigger.props.onClick();
+    });
+    const sheet = renderer.root.findByProps({ role: "dialog" });
+    const preventDefault = jest.fn();
+
+    act(() => {
+      sheet.props.onKeyDown({ key: "Escape", preventDefault });
+    });
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ "aria-label": "Chọn trường để chỉnh sửa" })
+      .props["aria-expanded"]).toBe(false);
+    renderer.unmount();
+  });
+
   it("confirms before removing the selected field from the Draft", () => {
     const onFieldsChange = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {
@@ -413,5 +444,152 @@ describe("FormTemplateDesigner", () => {
     } finally {
       testGlobal.window = originalWindow;
     }
+  });
+
+  it("renders choice configuration in an always-visible section for Choice fields", () => {
+    const choiceField: IFormFieldDefinition = {
+      fieldCode: "ImpactLevel",
+      label: "Mức độ ảnh hưởng",
+      type: "Choice",
+      required: true,
+      displayOrder: 1,
+      choices: ["Cao", "Trung bình"],
+    };
+    const renderer = create(React.createElement(FormTemplateFieldEditor, {
+      field: choiceField,
+      onChange: jest.fn(),
+    }));
+
+    const jsonStr = JSON.stringify(renderer.toJSON());
+    expect(jsonStr).toContain("Danh sách lựa chọn");
+    expect(jsonStr).toContain("Mức độ ảnh hưởng");
+    renderer.unmount();
+  });
+
+  it("toggles the validation accordion on button click for text fields", () => {
+    const textField: IFormFieldDefinition = {
+      fieldCode: "Summary",
+      label: "Mô tả tóm tắt",
+      type: "SingleLine",
+      required: false,
+      displayOrder: 1,
+    };
+    const renderer = create(React.createElement(FormTemplateFieldEditor, {
+      field: textField,
+      onChange: jest.fn(),
+    }));
+
+    const accordionButton = renderer.root.findAll((node) =>
+      node.type === "button" &&
+      typeof node.props.onClick === "function" &&
+      node.props["aria-controls"] === "frm-field-validation-panel"
+    )[0];
+
+    expect(accordionButton).toBeDefined();
+    expect(accordionButton.props["aria-expanded"]).toBe(false);
+
+    act(() => {
+      accordionButton.props.onClick();
+    });
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Độ dài tối thiểu");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Biểu thức kiểm tra");
+    renderer.unmount();
+  });
+
+  it("resets the validation accordion when switching to a field without rules", () => {
+    const renderer = create(React.createElement(FormTemplateFieldEditor, {
+      field: {
+        fieldCode: "Summary",
+        label: "Mô tả tóm tắt",
+        type: "SingleLine",
+        required: false,
+        displayOrder: 1,
+        validation: { minLength: 2 },
+      },
+      onChange: jest.fn(),
+    }));
+
+    const expandedButton = renderer.root.findAll((node) =>
+      node.type === "button" && node.props["aria-controls"] === "frm-field-validation-panel"
+    )[0];
+    expect(expandedButton.props["aria-expanded"]).toBe(true);
+
+    act(() => {
+      renderer.update(React.createElement(FormTemplateFieldEditor, {
+        field: {
+          fieldCode: "Count",
+          label: "Số lượng",
+          type: "Number",
+          required: false,
+          displayOrder: 1,
+        },
+        onChange: jest.fn(),
+      }));
+    });
+
+    const collapsedButton = renderer.root.findAll((node) =>
+      node.type === "button" && node.props["aria-controls"] === "frm-field-validation-panel"
+    )[0];
+    expect(collapsedButton.props["aria-expanded"]).toBe(false);
+    renderer.unmount();
+  });
+
+  it("allows adding a field from the dashed add button at the end of the field rail", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+
+    const addTile = renderer.root.findAll((node) =>
+      node.type === "button" &&
+      node.props["aria-label"] === "Thêm trường mới" &&
+      typeof node.props.onClick === "function"
+    )[0];
+
+    expect(addTile).toBeDefined();
+    act(() => {
+      addTile.props.onClick();
+    });
+
+    expect(onFieldsChange).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        ...FIELDS,
+        expect.objectContaining({
+          fieldCode: "Field3",
+          displayOrder: 3,
+        }),
+      ])
+    );
+    renderer.unmount();
+  });
+
+  it("shows 'Chưa có mã' when fieldCode is empty instead of a fabricated fake code", () => {
+    const emptyCodeField: IFormFieldDefinition = {
+      fieldCode: "",
+      label: "Trường chưa đặt mã",
+      type: "SingleLine",
+      required: false,
+      displayOrder: 1,
+    };
+    const renderer = create(React.createElement(FormTemplateFieldList, {
+      fields: [emptyCodeField],
+      selectedIndex: 0,
+      onSelect: jest.fn(),
+      onReorder: jest.fn(),
+    }));
+
+    const jsonStr = JSON.stringify(renderer.toJSON());
+    expect(jsonStr).toContain("Chưa có mã");
+    expect(jsonStr).not.toContain("#field_1");
+    renderer.unmount();
   });
 });
