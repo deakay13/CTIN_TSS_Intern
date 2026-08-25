@@ -141,6 +141,47 @@ describe("FormTemplateDesigner", () => {
     renderer.unmount();
   });
 
+  it("reorders fields by dragging a field tab onto another tab", () => {
+    const onFieldsChange = jest.fn();
+    const renderer = create(React.createElement(FormTemplateDesigner, {
+      template: TEMPLATE,
+      fields: FIELDS,
+      onFieldsChange,
+      onSave: jest.fn(),
+      onCancel: jest.fn(),
+      onEmailTemplates: jest.fn(),
+      onPreview: jest.fn(),
+      onPublish: jest.fn(),
+      onReopenAsDraft: jest.fn(),
+    }));
+    const draggableItems = renderer.root.findAll((node) =>
+      node.type === "li" && node.props.draggable === true);
+    const dataTransfer = {
+      effectAllowed: "",
+      dropEffect: "",
+      getData: jest.fn(() => "1"),
+      setData: jest.fn(),
+    };
+
+    act(() => {
+      draggableItems[1].props.onDragStart({ dataTransfer });
+      draggableItems[0].props.onDragOver({
+        dataTransfer,
+        preventDefault: jest.fn(),
+      });
+      draggableItems[0].props.onDrop({
+        dataTransfer,
+        preventDefault: jest.fn(),
+      });
+    });
+
+    expect(onFieldsChange).toHaveBeenCalledWith([
+      expect.objectContaining({ fieldCode: "Workaround", displayOrder: 1 }),
+      expect.objectContaining({ fieldCode: "RootCause", displayOrder: 2 }),
+    ]);
+    renderer.unmount();
+  });
+
   it("normalizes the default shape when changing a field to Choice", () => {
     const onFieldsChange = jest.fn();
     const renderer = create(React.createElement(FormTemplateDesigner, {

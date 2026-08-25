@@ -29,18 +29,46 @@ const getFieldTypeIconName = (type: FormFieldType): string => {
 export interface IFormTemplateFieldListProps {
   fields: readonly IFormFieldDefinition[];
   selectedIndex: number;
+  disabled?: boolean;
   onSelect(index: number): void;
+  onReorder(sourceIndex: number, targetIndex: number): void;
 }
 
 export const FormTemplateFieldList: React.FC<IFormTemplateFieldListProps> = ({
   fields,
   selectedIndex,
+  disabled = false,
   onSelect,
+  onReorder,
 }) => (
-  <div>
+  <div className={styles.fieldListScroller}>
     <ol className={styles.fieldSelectorList}>
       {fields.map((field, index) => (
-        <li key={`${field.fieldCode}-${index}`}>
+        <li
+          key={`${field.fieldCode}-${index}`}
+          className={styles.fieldSelectorItem}
+          data-field-index={index}
+          draggable={!disabled}
+          title={disabled ? undefined : "Kéo để đổi vị trí"}
+          onDragStart={(event) => {
+            if (disabled) return;
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", String(index));
+          }}
+          onDragOver={(event) => {
+            if (disabled) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+          }}
+          onDrop={(event) => {
+            if (disabled) return;
+            event.preventDefault();
+            const sourceIndex = Number(event.dataTransfer.getData("text/plain"));
+            if (Number.isInteger(sourceIndex)) {
+              onReorder(sourceIndex, index);
+            }
+          }}
+        >
           <button
             type="button"
             className={`${styles.fieldSelectorButton} ${
@@ -49,12 +77,21 @@ export const FormTemplateFieldList: React.FC<IFormTemplateFieldListProps> = ({
             aria-pressed={selectedIndex === index}
             onClick={() => onSelect(index)}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Icon iconName={getFieldTypeIconName(field.type)} style={{ color: "#0078d4" }} />
+            <div className={styles.fieldSelectorIdentity}>
+              <Icon
+                className={styles.fieldSelectorDragHandle}
+                iconName="GripperDotsVertical"
+                aria-hidden="true"
+              />
+              <Icon
+                className={styles.fieldSelectorTypeIcon}
+                iconName={getFieldTypeIconName(field.type)}
+                aria-hidden="true"
+              />
               <strong>{field.fieldCode || `Trường ${index + 1}`}</strong>
             </div>
-            <span>{field.label || "Chưa có nhãn"}</span>
-            <span>
+            <span className={styles.fieldSelectorLabel}>{field.label || "Chưa có nhãn"}</span>
+            <span className={styles.fieldSelectorType}>
               {getFormFieldTypeLabel(field.type)}
               {" · "}
               {field.required ? "Bắt buộc" : "Không bắt buộc"}

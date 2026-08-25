@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   DefaultButton,
+  IconButton,
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
@@ -120,14 +121,33 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   const moveSelectedField = (offset: -1 | 1): void => {
     const targetIndex = selectedIndex + offset;
     if (targetIndex < 0 || targetIndex >= fields.length) return;
+    reorderFields(selectedIndex, targetIndex);
+  };
+
+  const reorderFields = (sourceIndex: number, targetIndex: number): void => {
+    if (
+      sourceIndex === targetIndex
+      || sourceIndex < 0
+      || targetIndex < 0
+      || sourceIndex >= fields.length
+      || targetIndex >= fields.length
+    ) {
+      return;
+    }
+
+    const selectedFieldCode = fields[selectedIndex]?.fieldCode;
     const reordered = [...fields];
-    [reordered[selectedIndex], reordered[targetIndex]] =
-      [reordered[targetIndex], reordered[selectedIndex]];
+    const [movedField] = reordered.splice(sourceIndex, 1);
+    reordered.splice(targetIndex, 0, movedField);
     onFieldsChange(reordered.map((field, index) => ({
       ...field,
       displayOrder: index + 1,
     })));
-    setSelectedIndex(targetIndex);
+
+    const nextSelectedIndex = selectedFieldCode
+      ? reordered.findIndex((field) => field.fieldCode === selectedFieldCode)
+      : targetIndex;
+    setSelectedIndex(nextSelectedIndex >= 0 ? nextSelectedIndex : targetIndex);
   };
 
   const addField = (): void => {
@@ -256,23 +276,33 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
         <div className={styles.designerWorkspace}>
           <div className={styles.fieldListCard}>
             <div className={styles.fieldListHeader}>
-              <h2>Danh sách trường</h2>
+              <div>
+                <h2>Danh sách trường</h2>
+                <p className={styles.fieldListHint}>
+                  Chọn trường để chỉnh sửa hoặc kéo thả để đổi thứ tự.
+                </p>
+              </div>
+              {template.status === "Draft" && canManageTemplates && (
+                <IconButton
+                  className={styles.fieldListAddButton}
+                  iconProps={{ iconName: "Add" }}
+                  ariaLabel="Thêm trường"
+                  title="Thêm trường"
+                  onClick={addField}
+                  disabled={isSaving}
+                />
+              )}
             </div>
             {fields.length > 0 ? (
               <FormTemplateFieldList
                 fields={fields}
                 selectedIndex={selectedIndex}
                 onSelect={setSelectedIndex}
+                disabled={template.status !== "Draft" || !canManageTemplates || !!isSaving}
+                onReorder={reorderFields}
               />
             ) : (
               <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
-            )}
-            {template.status === "Draft" && canManageTemplates && (
-              <DefaultButton
-                text="Thêm trường"
-                iconProps={{ iconName: "Add" }}
-                onClick={addField}
-              />
             )}
           </div>
 
@@ -288,7 +318,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
             />
           ) : (
             <div className={styles.emptyWorkspaceMessage}>
-              <p>Chọn một trường từ danh sách bên trái hoặc bấm "Thêm trường" để bắt đầu thiết kế.</p>
+              <p>Chọn một trường từ danh sách phía trên hoặc bấm nút + để bắt đầu thiết kế.</p>
             </div>
           )}
         </div>

@@ -95,16 +95,11 @@
 }
 
 .designerWorkspace {
-  align-items: start;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: $frm-spacing-xl;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
   min-width: 0;
   width: 100%;
-
-  @include frm-mobile {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 // Container-aware fallback when SharePoint container width is <= 640px
@@ -121,17 +116,50 @@
   @include frm-card;
   display: grid;
   gap: $frm-spacing-md;
+  padding-bottom: $frm-spacing-sm;
 }
 
 .fieldListHeader {
   align-items: center;
   display: flex;
+  gap: $frm-spacing-md;
   justify-content: space-between;
   margin-bottom: $frm-spacing-sm;
 }
 
 .fieldListHeader h2 {
   @include frm-heading-section;
+  margin-bottom: 2px;
+}
+
+.fieldListHint {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.fieldListAddButton {
+  border: 1px solid $frm-color-brand-border-subtle;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-brand-primary;
+  flex: 0 0 auto;
+  min-height: $frm-touch-target-min;
+  min-width: $frm-touch-target-min;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-brand-bg-subtle;
+    color: $frm-color-brand-hover;
+  }
+}
+
+.fieldListScroller {
+  margin: 0 -#{$frm-spacing-sm};
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0 $frm-spacing-sm $frm-spacing-sm;
+  scrollbar-width: thin;
 }
 
 .templateContext {
@@ -168,45 +196,92 @@
 }
 
 .fieldSelectorList {
-  display: grid;
+  display: flex;
   gap: $frm-spacing-sm;
   list-style: none;
   margin: 0;
-  padding: 0;
+  min-width: max-content;
+  padding: 2px 0 0;
+}
+
+.fieldSelectorItem {
+  flex: 0 0 clamp(220px, 24vw, 300px);
+  min-width: 0;
+
+  &[draggable="true"] {
+    cursor: grab;
+  }
+
+  &[draggable="true"]:active {
+    cursor: grabbing;
+  }
 }
 
 .fieldSelectorButton {
   background: $frm-color-bg-white;
   border: 1px solid $frm-color-border-input;
-  border-radius: 8px;
+  border-radius: 10px 10px 4px 4px;
   color: $frm-color-text-primary;
   cursor: pointer;
   display: grid;
   gap: 4px;
   @include frm-touch-target;
-  padding: $frm-spacing-sm $frm-spacing-md;
+  min-height: 92px;
+  padding: $frm-spacing-md;
+  position: relative;
   text-align: left;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   width: 100%;
-}
-
-.fieldSelectorButton span {
-  color: $frm-color-text-secondary;
-  font-size: 12px;
 }
 
 .fieldSelectorButton:hover,
 .fieldSelectorButton:focus-visible {
-  border-color: #0066cc;
+  background: #f8fbff;
+  border-color: #93c5fd;
 }
 
 .fieldSelectorButtonActive {
   background: #f0f7ff;
-  border-color: #0066cc;
+  border-color: #0078d4;
+  box-shadow: inset 0 -3px 0 #0078d4;
 }
 
 .fieldSelectorButton:focus-visible {
   @include frm-focus-ring;
+}
+
+.fieldSelectorIdentity {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fieldSelectorIdentity strong,
+.fieldSelectorLabel,
+.fieldSelectorType {
+  overflow-wrap: anywhere;
+}
+
+.fieldSelectorIdentity strong {
+  min-width: 0;
+}
+
+.fieldSelectorDragHandle {
+  color: #94a3b8;
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+
+.fieldSelectorTypeIcon {
+  color: #0078d4;
+  flex: 0 0 auto;
+}
+
+.fieldSelectorLabel,
+.fieldSelectorType {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
 }
 
 .fieldEditorCard {
@@ -340,4 +415,24 @@
   @include frm-card;
   color: $frm-color-text-secondary;
   text-align: center;
+}
+
+@include frm-mobile {
+  .fieldListCard {
+    padding: $frm-spacing-md $frm-spacing-md $frm-spacing-sm;
+  }
+
+  .fieldSelectorItem {
+    flex-basis: min(280px, calc(100vw - 64px));
+  }
+
+  .fieldSelectorButton {
+    min-height: 88px;
+  }
+}
+
+@include frm-tablet {
+  .fieldSelectorItem {
+    flex-basis: 260px;
+  }
 }
