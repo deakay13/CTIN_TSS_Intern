@@ -203,7 +203,6 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onChange={(field, value) => vm.updateField(field, value)}
         priorities={catalog.priorities}
         severities={catalog.severities}
-        severityDisabled={Boolean(catalogAdapter && activeProjectId)}
         severityLoading={catalog.isLoadingSeverities}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
         ticketTypes={catalog.ticketTypes}

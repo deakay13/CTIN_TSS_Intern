@@ -71,13 +71,17 @@ describe("FormTemplateDesigner", () => {
       ...renderer.root.findAllByType(DefaultButton),
       ...renderer.root.findAllByType(PrimaryButton),
     ];
-    ["Hủy", "Xem trước", "Lưu bản nháp", "Phát hành biểu mẫu"]
+    ["Xem trước", "Lưu bản nháp", "Phát hành biểu mẫu"]
       .forEach((label) => {
         expect(renderedButtons.some((node) =>
           node.props.text === label
           && node.props.className.includes("headerActionButton")))
           .toBe(true);
       });
+    expect(renderedButtons.some((node) =>
+      node.props.text === "Hủy"
+      && node.props.className.includes("headerActionButton")))
+      .toBe(false);
     expect(renderer.root.findAllByType(FormTemplateFieldEditor)).toHaveLength(1);
     expect(renderer.root.findByType(FormTemplateFieldEditor).props.field.fieldCode)
       .toBe("RootCause");

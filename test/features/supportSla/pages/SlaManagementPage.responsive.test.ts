@@ -76,5 +76,6 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(notificationLogPanel).toContain("onClick={onBack}");
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
+    expect(eventsSection).not.toContain('id: "sla-events:controls"');
   });
 });
