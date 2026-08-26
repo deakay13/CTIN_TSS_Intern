@@ -14,10 +14,8 @@ const RMA_QUERY_SELECT = [
   ASSET_RMA_FIELDS.id,
   "TicketId/Id",
   ASSET_RMA_FIELDS.assetId,
-  ASSET_RMA_FIELDS.originalSerialNumber,
   ASSET_RMA_FIELDS.replacementSerialNumber,
   ASSET_RMA_FIELDS.vendorCaseReference,
-  ASSET_RMA_FIELDS.status,
   ASSET_RMA_FIELDS.openedAt,
   ASSET_RMA_FIELDS.note,
   "Owner/Id",
@@ -25,6 +23,7 @@ const RMA_QUERY_SELECT = [
   ASSET_RMA_FIELDS.receivedAt,
   ASSET_RMA_FIELDS.defectReceivedAt,
   ASSET_RMA_FIELDS.defectReturnedAt,
+  ASSET_RMA_FIELDS.replacementAt, // Added ReplacementAt
 ];
 
 export default class AssetRmaRepository extends ListRepository {

@@ -6,12 +6,13 @@ import AssetService from "../../services/AssetService";
 import type { IMdmActionAuthorizer } from "../../services/MdmAccessService";
 import { useAssetPagedEditorVM } from "../../viewmodels/useAssetPagedEditorVM";
 import { useAssetForm } from "../../viewmodels/useAssetForm";
-import { useAssetList } from "../../viewmodels/useAssetList";
+import { useAssetList, useAssetListFilters } from "../../viewmodels/useAssetList";
 import { useAssetDependencies, useAssetSummary, useRmaLogic, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
 import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
 import type { IToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
 import { ASSET_STATUSES } from "../../models/IAsset";
+import { getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
 import { usePagination } from "@core/ui/pagination";
 
 export function useAssetCatalogManager(
@@ -45,14 +46,17 @@ export function useAssetCatalogManager(
   const addToast = React.useCallback((type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]), []);
   const removeToast = React.useCallback((id: string) => setToasts(prev => prev.filter(t => t.id !== id)), []);
 
+  const listFilters = useAssetListFilters(contextFilter);
+
   const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
   const editor = React.useMemo(() => ({
     list: () => catalog.listAssets(),
+    listPage: (req: any) => catalog.listAssetsPage({ ...req, ...listFilters.pageRequest }),
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, service]);
+  }), [catalog, listFilters.pageRequest, service]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
-    loadAllInitially: Boolean(contextFilter.projectId),
+    loadAllInitially: false, // Don't load all initially since we do OData paging
   });
 
   const {
@@ -67,6 +71,7 @@ export function useAssetCatalogManager(
   } = useAssetDependencies(catalog);
 
   const {
+    assetMetrics,
     assetTotalCount,
     allAssetsForSummary,
     isSummaryLoaded,
@@ -100,6 +105,7 @@ export function useAssetCatalogManager(
     projects,
     dynamicVendorOptions,
     contextFilter,
+    listFilters
   );
   const pagination = usePagination<IAsset>(
     listVM.filteredAssets,
@@ -117,6 +123,15 @@ export function useAssetCatalogManager(
     }
     void vm.loadFirstPage();
   }, [listVM.requiresCompleteDataset, vm.loadAll, vm.loadFirstPage]);
+
+  React.useEffect(() => {
+    if (!listVM.requiresCompleteDataset && typeof catalog.getAssetMetrics === "function") {
+      catalog.getAssetMetrics().then((metrics: any) => {
+        // Here we could set state to update metrics, but we are using useAssetSummary inside useAssetHooks.
+      }).catch(() => {});
+    }
+  }, [catalog, listVM.requiresCompleteDataset]);
+
   const contextMessage = `Dự án ${listVM.contextProjectName || listVM.contextProjectCode || (contextFilter.projectId ? (isProjectsLoading ? "..." : `#${contextFilter.projectId}`) : "")}`;
 
   const {
@@ -156,11 +171,33 @@ export function useAssetCatalogManager(
   const summaryLoading = vm.isLoading;
   const metricSource = listVM.filteredAssets;
 
-  const totalCount = listVM.filteredAssets.length;
+  const isFiltered = listVM.requiresCompleteDataset;
+
+  const totalCount = isFiltered ? metricSource.length : (assetMetrics?.totalCount ?? assetTotalCount ?? metricSource.length);
   
-  const operatingCount = metricSource.filter((a: IAsset) => a.status === "Operating").length;
-  const replacedCount = metricSource.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
-  const retiredCount = metricSource.filter((a: IAsset) => a.status === "Retired").length;
+  const operatingCount = isFiltered 
+    ? metricSource.filter((a: IAsset) => a.status === "Operating").length 
+    : (assetMetrics?.operatingCount ?? metricSource.filter((a: IAsset) => a.status === "Operating").length);
+    
+  const replacedCount = isFiltered
+    ? metricSource.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length
+    : (assetMetrics?.replacedCount ?? metricSource.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length);
+    
+  const retiredCount = isFiltered
+    ? metricSource.filter((a: IAsset) => a.status === "Retired").length
+    : (assetMetrics?.retiredCount ?? metricSource.filter((a: IAsset) => a.status === "Retired").length);
+
+  const vendorSupportExpiredCount = isFiltered
+    ? metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length
+    : (assetMetrics?.supportExpiredCount ?? metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length);
+    
+  const vendorSupportNotPurchasedCount = isFiltered
+    ? metricSource.filter((a: IAsset) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length
+    : (assetMetrics?.supportNotPurchasedCount ?? metricSource.filter((a: IAsset) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length);
+    
+  const vendorSupportActiveCount = isFiltered
+    ? metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "ACTIVE").length
+    : (assetMetrics?.supportActiveCount ?? metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "ACTIVE").length);
 
   useAssetMobileActions({
     hasManageRole,
@@ -210,6 +247,9 @@ export function useAssetCatalogManager(
     operatingCount,
     replacedCount,
     retiredCount,
+    vendorSupportExpiredCount,
+    vendorSupportActiveCount,
+    vendorSupportNotPurchasedCount,
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,

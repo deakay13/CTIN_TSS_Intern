@@ -73,8 +73,9 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         </div>
         <div
           style={{
-            flex: isMobile ? "1 1 100%" : "0 0 150px",
-            minWidth: isMobile ? "100%" : "140px",
+            flex: isMobile ? "1 1 100%" : "0 0 110px",
+            minWidth: isMobile ? "100%" : "110px",
+            display: "none",
           }}
         >
           <FeatureDropdownField
@@ -87,7 +88,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         </div>
         <div
           style={{
-            flex: isMobile ? "1 1 100%" : "0 0 150px",
+            flex: isMobile ? "1 1 100%" : "0 0 140px",
             minWidth: isMobile ? "100%" : "140px",
           }}
         >
@@ -100,12 +101,12 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
           />
         </div>
         {setStartDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
             <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
           </div>
         )}
         {setEndDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
             <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
           </div>
         )}
@@ -115,13 +116,15 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
             style={{
               marginLeft: isMobile ? "0" : "auto",
               display: "flex",
-              gap: "8px",
+              flexDirection: "column",
               width: isMobile ? "100%" : "auto",
-              justifyContent: isMobile ? "stretch" : "flex-end",
-              marginTop: isMobile ? "8px" : "0",
+              marginTop: isMobile ? "12px" : "0",
             }}
           >
-            {actionButtons}
+            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
+            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
+              {actionButtons}
+            </div>
           </div>
         )}
       </div>

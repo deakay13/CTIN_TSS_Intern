@@ -4,6 +4,7 @@ import { type IAsset } from "../models/IAsset";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
 import type { IMdmListContextFilter } from "../navigation/mdmNavigation";
+import { getVendorSupportStatus } from "../helpers/VendorSupportStatus";
 
 export const normalizeSearchText = (str?: string): string => {
   if (!str) return "";
@@ -28,20 +29,69 @@ export const parseDateFilter = (val?: string): Date | null => {
   return isNaN(d.getTime()) ? null : d;
 };
 
+export const useAssetListFilters = (context: IMdmListContextFilter = {}) => {
+  const initialSearch = React.useMemo(() => {
+    try {
+      const search = window.location.search || (window.location.hash.includes("?") ? window.location.hash.split("?")[1] : "");
+      const params = new URLSearchParams(search);
+      return params.get("search") || "";
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const [searchTerm, setSearchTerm] = React.useState(initialSearch);
+  const [selectedVendor, setSelectedVendor] = React.useState("all");
+  const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [selectedVendorSupportStatus, setSelectedVendorSupportStatus] = React.useState("all");
+  const [startDate, setStartDate] = React.useState("");
+  const [endDate, setEndDate] = React.useState("");
+
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  const pageRequest = React.useMemo(() => {
+    const isVendorSupportStatusFiltered = selectedVendorSupportStatus !== "all";
+    const isDateFiltered = startDate || endDate;
+
+    // Currently OData filter doesn't easily support dynamic date checks or computed statuses in listPage
+    // so we still just pass the basic ones.
+    return {
+      keyword: debouncedSearchTerm.trim() || undefined,
+      projectId: context.projectId,
+      status: selectedStatus === "all" ? undefined : selectedStatus,
+    };
+  }, [debouncedSearchTerm, context.projectId, selectedStatus]);
+
+  return {
+    searchTerm, setSearchTerm,
+    debouncedSearchTerm,
+    selectedVendor, setSelectedVendor,
+    selectedStatus, setSelectedStatus,
+    selectedVendorSupportStatus, setSelectedVendorSupportStatus,
+    startDate, setStartDate,
+    endDate, setEndDate,
+    pageRequest,
+  };
+};
+
 export const useAssetList = (
   catalog: any,
   vm: any,
   projects: readonly ISupportProject[],
   dynamicVendorOptions: any[],
   context: IMdmListContextFilter = {},
+  filters?: ReturnType<typeof useAssetListFilters>
 ) => {
-  const [searchTerm, setSearchTerm] = React.useState("");
-  const [selectedVendor, setSelectedVendor] = React.useState("all");
-  const [selectedStatus, setSelectedStatus] = React.useState("all");
-  const [startDate, setStartDate] = React.useState("");
-  const [endDate, setEndDate] = React.useState("");
-
-  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const defaultFilters = useAssetListFilters(context);
+  const f = filters || defaultFilters;
+  
+  const { 
+    searchTerm, setSearchTerm, debouncedSearchTerm,
+    selectedVendor, setSelectedVendor,
+    selectedStatus, setSelectedStatus,
+    selectedVendorSupportStatus, setSelectedVendorSupportStatus,
+    startDate, setStartDate, endDate, setEndDate 
+  } = f;
 
   const projectMap = React.useMemo(() => {
     const map = new Map<number | string, string>();
@@ -133,9 +183,13 @@ export const useAssetList = (
 
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
-      return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      
+      const vendorSupportStatus = asset.warrantyEndAt ? getVendorSupportStatus(new Date(asset.warrantyEndAt)) : "SERVICE NOT PURCHASED";
+      const matchVendorSupportStatus = selectedVendorSupportStatus === "all" ? true : vendorSupportStatus === selectedVendorSupportStatus;
+
+      return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate && matchVendorSupportStatus;
     });
-  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap, dynamicVendorOptions]);
+  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap, dynamicVendorOptions, selectedVendorSupportStatus]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
@@ -146,13 +200,20 @@ export const useAssetList = (
     );
   }, [contextAssets, debouncedSearchTerm]);
 
-  // Luôn load toàn bộ dữ liệu để tính toán số liệu thống kê chính xác trên toàn hệ thống
-  const requiresCompleteDataset = true;
+  // Because we support OData paging, requiresCompleteDataset shouldn't force fetching all items
+  // unless we're filtering on properties not supported by OData (like Date bounds or computed vendor status).
+  const requiresCompleteDataset = Boolean(
+    selectedVendor !== "all" ||
+    selectedVendorSupportStatus !== "all" ||
+    startDate ||
+    endDate
+  );
 
   return {
     searchTerm, setSearchTerm,
     selectedVendor, setSelectedVendor,
     selectedStatus, setSelectedStatus,
+    selectedVendorSupportStatus, setSelectedVendorSupportStatus,
     startDate, setStartDate,
     endDate, setEndDate,
     contextAssets,

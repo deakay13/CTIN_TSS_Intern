@@ -6,18 +6,19 @@ import {
 
 export const ASSET_RMA_FIELDS = {
   id: "Id",
-  ticketId: "TicketId",
-  assetId: "AssetId",
-  originalSerialNumber: "OriginalSerialNumber",
-  replacementSerialNumber: "ReplacementSerialNumber",
-  vendorCaseReference: "VendorCaseReference",
-  status: "Status",
-  openedAt: "OpenedAt",
+  ticketId: "TicketId", // (Lookup) Tên cột trên SP là TicketId
+  assetId: "OldDeviceIdId", // Cột trên SP là OldDeviceId (Lookup), API cần truyền OldDeviceIdId
+  originalSerialNumber: "OriginalSerialNumber", // Tạm giữ (nếu có dùng)
+  replacementSerialNumber: "NewSerial",
+  vendorCaseReference: "RmaCaseNo",
+  status: "Status", // Tạm giữ
+  openedAt: "RMACreatedDate",
   note: "Note",
-  owner: "Owner",
-  receivedAt: "ReceivedAt",
-  defectReceivedAt: "DefectReceivedAt",
-  defectReturnedAt: "DefectReturnedAt",
+  owner: "Owner", // (Lookup) Tên cột trên SP là Owner
+  receivedAt: "ReceiveDate",
+  defectReceivedAt: "DefectReceiveDate",
+  defectReturnedAt: "DefectReturnDate",
+  replacementAt: "ReplacementAt", // Cột ReplacementAt trên SP
 } as const;
 
 export type IAssetRmaListItem = Record<string, string | number | { Id?: unknown; Title?: unknown; EMail?: unknown } | undefined>;
@@ -41,11 +42,12 @@ export class AssetRmaMapper {
       ticketId: ticketId,
       assetId: this.getRequiredNumber(item, ASSET_RMA_FIELDS.assetId),
       assetCode: typeof item.AssetCode === "string" ? item.AssetCode : (typeof item.DeviceCode === "string" ? item.DeviceCode : ""),
-      originalSerialNumber: this.getRequiredString(item, ASSET_RMA_FIELDS.originalSerialNumber),
+      originalSerialNumber: this.getOptionalString(item, ASSET_RMA_FIELDS.originalSerialNumber) || "N/A", // Not in SP list, fallback to N/A
       replacementSerialNumber: this.getOptionalString(item, ASSET_RMA_FIELDS.replacementSerialNumber),
       vendorCaseReference: this.getOptionalString(item, ASSET_RMA_FIELDS.vendorCaseReference),
-      status: this.getStatus(item[ASSET_RMA_FIELDS.status]),
+      status: (this.getOptionalString(item, ASSET_RMA_FIELDS.status) as any) || "Closed", // Not in SP list, fallback to Closed
       openedAt: this.getRequiredDate(item, ASSET_RMA_FIELDS.openedAt),
+      replacementAt: this.getOptionalDate(item, ASSET_RMA_FIELDS.replacementAt),
       note: this.getOptionalString(item, ASSET_RMA_FIELDS.note),
       owner: this.getOptionalString(item, ASSET_RMA_FIELDS.owner),
       receivedAt: this.getOptionalDate(item, ASSET_RMA_FIELDS.receivedAt),
@@ -60,13 +62,17 @@ export class AssetRmaMapper {
       this.assign(data, ASSET_RMA_FIELDS.ticketId, input.ticketId);
     }
     this.assign(data, ASSET_RMA_FIELDS.assetId, input.assetId);
-    this.assign(data, ASSET_RMA_FIELDS.originalSerialNumber, input.originalSerialNumber);
+    // this.assign(data, ASSET_RMA_FIELDS.originalSerialNumber, input.originalSerialNumber); // Not in SP List
     this.assign(data, ASSET_RMA_FIELDS.replacementSerialNumber, input.replacementSerialNumber);
     this.assign(data, ASSET_RMA_FIELDS.vendorCaseReference, input.vendorCaseReference);
-    this.assign(data, ASSET_RMA_FIELDS.status, input.status || "Closed");
+    // this.assign(data, ASSET_RMA_FIELDS.status, input.status || "Closed"); // Not in SP List
     
     const openedAtStr = input.openedAt instanceof Date ? input.openedAt.toISOString() : (input.openedAt || new Date().toISOString());
     this.assign(data, ASSET_RMA_FIELDS.openedAt, openedAtStr);
+    
+    if (input.replacementAt) {
+      this.assign(data, ASSET_RMA_FIELDS.replacementAt, input.replacementAt instanceof Date ? input.replacementAt.toISOString() : input.replacementAt);
+    }
     
     this.assign(data, ASSET_RMA_FIELDS.note, input.note);
     this.assign(data, ASSET_RMA_FIELDS.owner, input.owner);
