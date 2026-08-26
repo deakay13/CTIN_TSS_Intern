@@ -112,12 +112,21 @@ const getAccessScopeKey = (access: ITicketRuntimeAccess): string =>
     Object.entries(access.snapshot.decisions).map(([action, decision]) => `${action}:${decision.allowed}`),
   ).join("|");
 
+/** Full Ticket scope starts in the global queue; scoped users keep the team queue default. */
+export const getDefaultTicketQueue = (access: ITicketRuntimeAccess): TicketQueueKind => {
+  const readDecision = access.snapshot.decisions[TICKET_PERMISSION_ACTION_CODES.read];
+  const hasFullScope = readDecision?.allowed === true
+    && (readDecision.effectiveScope.all || readDecision.effectiveScope.isSystemAdmin);
+  return hasFullScope ? "all" : "active";
+};
+
 export const useTicketListVM = ({
   access,
   dataSource,
 }: IUseTicketListVMOptions) => {
   const isMobile = useIsMobile(768);
-  const [queue, setQueue] = React.useState<TicketQueueKind>("active");
+  const accessScopeKey = getAccessScopeKey(access);
+  const [queue, setQueue] = React.useState<TicketQueueKind>(() => getDefaultTicketQueue(access));
   const [serverFilters, setServerFilters] = React.useState<ITicketListServerFilters>({});
   const [pageSize, setPageSizeState] = React.useState(isMobile ? 5 : 10);
   const [currentPage, setCurrentPage] = React.useState(1);
@@ -129,7 +138,6 @@ export const useTicketListVM = ({
   });
   const [isCountLoading, setIsCountLoading] = React.useState(true);
   const [countError, setCountError] = React.useState<string>();
-  const accessScopeKey = getAccessScopeKey(access);
   const accessRef = React.useRef(access);
   const pageCacheRef = React.useRef(new Map<number, ITicketQueuePage>());
   const cursorByPageRef = React.useRef(new Map<number, string | undefined>([[1, undefined]]));

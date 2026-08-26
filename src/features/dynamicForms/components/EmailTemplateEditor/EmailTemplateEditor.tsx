@@ -20,8 +20,8 @@ import type { IFrmTicketSample, ITicketSampleQueryPort } from "../../contracts/I
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import { TemplatePreview } from "../TemplatePreview/TemplatePreview";
-import styles from "./EmailTemplateEditor.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/EmailTemplateEditor.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import { getTemplateStatusLabel } from "../frmUiLabels";
 import { EmailTemplateStartDraft } from "./EmailTemplateStartDraft";
 import {

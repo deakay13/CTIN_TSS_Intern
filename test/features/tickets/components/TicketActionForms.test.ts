@@ -149,6 +149,57 @@ describe("Tickets - Action Forms Suite", () => {
       }, '"5"', 91);
       renderer!.unmount();
     });
+
+    it("uses FRM required flags and shows reserved-field validation inline", async () => {
+      const onResolve = jest.fn().mockResolvedValue(undefined);
+      const closureFormGateway = {
+        resolveForAction: jest.fn().mockResolvedValue({
+          templateCode: "RESOLVE-DEFAULT",
+          version: 1,
+          name: "Biểu mẫu hoàn tất",
+          action: "Resolve" as const,
+          fields: [
+            { fieldCode: "RootCause", label: "Nguyên nhân gốc", type: "MultipleLines" as const, required: true },
+            { fieldCode: "Workaround", label: "Giải pháp tạm thời", type: "MultipleLines" as const, required: true },
+            { fieldCode: "Resolution", label: "Giải pháp cuối cùng", type: "MultipleLines" as const, required: true },
+          ],
+        }),
+        validateAndStore: jest.fn().mockResolvedValue({
+          findings: [{ fieldCode: "Workaround", code: "REQUIRED", message: "Giải pháp tạm thời là bắt buộc." }],
+        }),
+        validate: jest.fn().mockResolvedValue({ valid: true }),
+      };
+      let renderer: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(React.createElement(TicketResolveForm, {
+          ticket,
+          onBack: jest.fn(),
+          onResolve,
+          closureFormGateway,
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+      });
+
+      const rootCauseLabel = renderer!.root.findAllByType("label").find((label) => label.props.htmlFor === "ticket-root-cause");
+      const workaroundLabel = renderer!.root.findAllByType("label").find((label) => label.props.htmlFor === "ticket-workaround");
+      expect(rootCauseLabel?.findAllByType("b")).toHaveLength(1);
+      expect(workaroundLabel?.findAllByType("b")).toHaveLength(1);
+
+      await act(async () => {
+        renderer!.root.findByProps({ id: "ticket-resolution" }).props.onChange({ target: { value: "Đã khắc phục" } });
+      });
+      const submit = renderer!.root.findAllByType("button").find((button) => button.props.iconName === "CheckMark");
+      await act(async () => {
+        await submit?.props.onClick();
+      });
+
+      expect(onResolve).not.toHaveBeenCalled();
+      expect(renderer!.root.findByProps({ id: "ticket-workaround" }).props["aria-invalid"]).toBe(true);
+      expect(renderer!.root.findByProps({ id: "ticket-workaround-error" }).children.join(""))
+        .toBe("Giải pháp tạm thời là bắt buộc.");
+      renderer!.unmount();
+    });
   });
 
   describe("TicketTimeline", () => {

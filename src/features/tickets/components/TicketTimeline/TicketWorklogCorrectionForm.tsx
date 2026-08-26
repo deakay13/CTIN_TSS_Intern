@@ -4,9 +4,10 @@ import { ActionButton } from "@core/ui/buttons";
 import type { ITicketWorklogInput, IWorklogLink, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketActionPanel.module.scss";
-
-const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
+import {
+  TICKET_ATTACHMENT_ACCEPT,
+  validateTicketAttachment,
+} from "../../services/policies/TicketAttachmentPolicy";
 
 export interface ITicketWorklogCorrectionFormProps {
   initialContent: string;
@@ -76,14 +77,24 @@ export const TicketWorklogCorrectionForm: React.FC<ITicketWorklogCorrectionFormP
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel} htmlFor="ticket-worklog-correction-file">Tệp đính kèm</label>
         <input
-          accept=".7z,.csv,.doc,.docx,.gif,.jpg,.jpeg,.log,.pdf,.png,.ppt,.pptx,.txt,.xls,.xlsx,.zip"
+          accept={TICKET_ATTACHMENT_ACCEPT}
           disabled={isSubmitting}
           id="ticket-worklog-correction-file"
           multiple
           onChange={(event) => {
             const selectedFiles = Array.from(event.target.files || []);
-            const invalid = selectedFiles.filter((file) => !WORKLOG_ATTACHMENT_NAME.test(file.name) || file.size > WORKLOG_MAX_ATTACHMENT_BYTES);
-            const selected = selectedFiles.filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES).map((file) => ({ name: file.name, file, size: file.size, contentType: file.type }));
+            const invalid = selectedFiles.filter((file) => Boolean(validateTicketAttachment({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            })));
+            const selected = selectedFiles.filter((file) => !validateTicketAttachment({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            })).map((file) => ({ name: file.name, file, size: file.size, contentType: file.type }));
             if (invalid.length > 0) setError(`${invalid.length} tệp không hợp lệ (tên, loại hoặc kích thước tối đa 10 MB).`);
             setAttachments((current) => [...current, ...selected]);
             event.currentTarget.value = "";

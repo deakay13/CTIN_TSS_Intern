@@ -93,7 +93,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         >
           <FeatureDropdownField
             searchable
-            label="Trạng thái"
+            label="Cảnh báo Khách hàng"
             value={selectedStatus}
             options={statusOptions}
             onChange={setSelectedStatus}

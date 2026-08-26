@@ -61,15 +61,18 @@ export const getFormScopeLabel = (value: FormScopeType): string =>
 export const getTemplateStatusLabel = (value: TemplateStatus): string =>
   STATUS_LABELS[value];
 
+export const getFormVersionLabel = (version: number): string =>
+  version > 0 ? `Phiên bản ${version}` : "Phiên bản chưa xác định";
+
 export const getFormTemplateVersionLabel = (
   template: Pick<IFormTemplateVersion, "status" | "version">,
 ): string => {
   if (template.status === "Draft") {
     return template.version > 0
-      ? `Bản nháp từ v${template.version}`
-      : "Chưa phát hành";
+      ? `Bản nháp từ ${getFormVersionLabel(template.version)}`
+      : "Bản nháp chưa phát hành";
   }
-  return `v${template.version}`;
+  return getFormVersionLabel(template.version);
 };
 
 export const getFormFieldTypeLabel = (value: FormFieldType): string =>

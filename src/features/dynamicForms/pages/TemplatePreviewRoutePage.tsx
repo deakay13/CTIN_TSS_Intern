@@ -6,7 +6,7 @@ import { DynamicFieldRenderer } from "../components/DynamicFieldRenderer/Dynamic
 import { TicketSamplePicker } from "../components/TicketSamplePicker";
 import { TicketSampleContext } from "../components/TicketSampleContext";
 import { FrmManagementLayout } from "../components/FrmManagementLayout/FrmManagementLayout";
-import styles from "../components/DynamicForms.module.scss";
+import styles from "../styles/DynamicForms.module.scss";
 import type { IFormValidationFinding } from "../models/runtimeForm";
 import type { IResolvedRuntimeForm } from "../models/runtimeForm";
 import type { IFrmTicketSample, ITicketSampleQueryPort } from "../contracts/ITicketSampleQueryPort";
@@ -17,8 +17,9 @@ import { presentFrmError } from "../viewmodels/frmErrorPresenter";
 import { useTemplatePreviewVM } from "../viewmodels/useTemplatePreviewVM";
 import { resolveRuntimeTemplateWithDiagnostics, type IRuntimeTemplateResolutionDiagnostics } from "../services/policies/runtimeTemplateResolver";
 import {
-  getFormScopeLabel,
-  getFormTemplateVersionLabel,
+ getFormScopeLabel,
+ getFormTemplateVersionLabel,
+  getFormVersionLabel,
 } from "../components/frmUiLabels";
 
 export interface ITemplatePreviewRoutePageProps {
@@ -181,7 +182,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
               {!diagnostics && !diagnosticsError && <p className={styles.previewContextMeta}>Chọn phiếu yêu cầu thực tế để xem kết quả xác định biểu mẫu.</p>}
               {diagnostics && (
                 <dl className={styles.previewContextGrid}>
-                  <div className={styles.previewContextItem}><dt>Biểu mẫu được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? `v${diagnostics.selectedVersion}` : ""}</dd></div>
+                  <div className={styles.previewContextItem}><dt>Biểu mẫu được chọn</dt><dd>{diagnostics.selectedTemplateCode || "Không có"} {diagnostics.selectedVersion ? getFormVersionLabel(diagnostics.selectedVersion) : ""}</dd></div>
                   <div className={styles.previewContextItem}><dt>Phạm vi</dt><dd>{diagnostics.selectedScopeType ? getFormScopeLabel(diagnostics.selectedScopeType) : "Không có"}{diagnostics.selectedScopeValueKey ? ` · ${diagnostics.selectedScopeValueKey}` : ""}</dd></div>
                   <div className={styles.previewContextItem}><dt>Độ ưu tiên</dt><dd>{diagnostics.priority === undefined ? "—" : diagnostics.priority}</dd></div>
                   <div className={styles.previewContextItem}><dt>Dùng biểu mẫu Mặc định</dt><dd>{diagnostics.usedDefaultFallback ? "Có" : "Không"}</dd></div>
@@ -221,7 +222,7 @@ export const TemplatePreviewRoutePage: React.FC<ITemplatePreviewRoutePageProps> 
           <p>Dữ liệu dưới đây chỉ là nội dung dự kiến; thao tác xem trước không ghi phản hồi biểu mẫu thật.</p>
           <pre className={styles.preview}>{JSON.stringify({
             TicketId: sample?.id,
-            TemplateCodeVersion: `${form.template.templateCode} v${form.template.version}`,
+            TemplateCodeVersion: `${form.template.templateCode} ${getFormVersionLabel(form.template.version)}`,
             ResponseJson: vm.answers,
           }, null, 2)}</pre>
         </div>

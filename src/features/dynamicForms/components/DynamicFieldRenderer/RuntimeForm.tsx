@@ -6,7 +6,7 @@ import type {
   IResolvedRuntimeForm,
 } from "../../models/runtimeForm";
 import { DynamicFieldRenderer } from "./DynamicFieldRenderer";
-import styles from "../DynamicForms.module.scss";
+import styles from "../../styles/DynamicForms.module.scss";
 
 export interface IRuntimeFormProps {
   form?: IResolvedRuntimeForm;

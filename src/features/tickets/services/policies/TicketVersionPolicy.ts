@@ -4,5 +4,10 @@ import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 export const isExpectedTicketVersion = (ticket: ITicketReadModel, expectedVersion?: string): boolean =>
   Boolean(expectedVersion) && expectedVersion === ticket.version;
 
-export const nextTicketVersion = (ticket: ITicketReadModel): string =>
-  String(Number(ticket.version || "0") + 1);
+export const nextTicketVersion = (ticket: ITicketReadModel): string => {
+  const currentVersion = ticket.version;
+  const numericVersion = Number(currentVersion);
+  return currentVersion && Number.isFinite(numericVersion)
+    ? String(numericVersion + 1)
+    : (currentVersion || "1");
+};

@@ -3,7 +3,7 @@ import { DefaultButton, Panel, PanelType } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import type { IFormTemplateRevision, IFormTemplateVersion } from "../../models/formTemplate";
 import { getFormTemplateVersionLabel, getTemplateStatusLabel } from "../frmUiLabels";
-import styles from "./FormTemplateHistoryPanel.module.scss";
+import styles from "../../styles/FormTemplateHistoryPanel.module.scss";
 
 export interface IFormTemplateHistoryPanelProps {
   template?: IFormTemplateVersion;
@@ -52,7 +52,7 @@ export const FormTemplateHistoryPanel: React.FC<IFormTemplateHistoryPanelProps> 
         {revisions.map((revision) => (
           <li className={styles.revision} key={revision.versionId}>
             <div className={styles.heading}>
-              <strong>{getFormTemplateVersionLabel(revision.template)} · SharePoint rev {revision.revisionLabel}</strong>
+              <strong>{getFormTemplateVersionLabel(revision.template)} · Phiên bản kỹ thuật SharePoint {revision.revisionLabel}</strong>
               {revision.isCurrentVersion && <span className={styles.current}>Hiện tại</span>}
             </div>
             <div>{getTemplateStatusLabel(revision.template.status)}</div>

@@ -4,7 +4,7 @@ import {
   FORM_FIELD_TYPES,
   type IFormFieldDefinition,
 } from "../../models/formField";
-import styles from "./FormTemplateDesigner.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
 import { getFormFieldTypeLabel } from "../frmUiLabels";
 
 const FIELD_TYPE_OPTIONS: IDropdownOption[] = FORM_FIELD_TYPES.map((type) => ({

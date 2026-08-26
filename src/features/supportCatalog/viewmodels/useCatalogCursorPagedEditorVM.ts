@@ -27,6 +27,8 @@ export interface ICatalogCursorPagedEditorVM<TRecord, TDraft> {
   loadPreviousPage(): Promise<void>;
   loadNextPage(): Promise<void>;
   setPageSize(pageSize: number): Promise<void>;
+  loadFirstPage(): Promise<void>;
+  loadAll(): Promise<void>;
 }
 
 const normalizePageSize = (pageSize: number): number =>
@@ -196,5 +198,7 @@ export const useCatalogCursorPagedEditorVM = <TRecord extends { id: number }, TD
     loadPreviousPage,
     loadNextPage,
     setPageSize,
+    loadFirstPage,
+    loadAll,
   };
 };

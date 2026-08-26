@@ -1,7 +1,7 @@
 import * as React from "react";
 import { DefaultButton, Dropdown, type IDropdownOption } from "@fluentui/react";
 import { SearchBox } from "@core/ui/SearchBox";
-import styles from "./FormTemplateCatalog.module.scss";
+import styles from "../../styles/FormTemplateCatalog.module.scss";
 
 export interface IFormTemplateCatalogFilterProps {
   search: string;

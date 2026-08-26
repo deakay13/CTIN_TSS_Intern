@@ -320,7 +320,7 @@ export default class FormTemplateLifecycleService {
     version: number,
   ): Promise<IFormTemplateVersion> {
     const template = await this.templates.get(templateCode, version);
-    if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
+    if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}', Phiên bản ${version}.`);
     return template;
   }
 

@@ -214,7 +214,7 @@ describe("SharePointReportRepository", () => {
     expect(JSON.stringify(payloads)).not.toContain("owner@example.com");
   });
 
-  it("maps completed TKT journals and ignores completed retry audit activities", async () => {
+  it("maps completed TKT journals and ignores non-transition status journals", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
@@ -242,6 +242,34 @@ describe("SharePointReportRepository", () => {
               NewValueJson: JSON.stringify({
                 operationKey: "ticket-sla:5:StatusInProgress:corr-1",
                 outcome: "RetryRequired",
+              }),
+            },
+            {
+              Id: 26,
+              TicketIdId: 5,
+              ActivityType: "Status",
+              OccurredAt: "2026-07-15T00:02:00.000Z",
+              NewValueJson: JSON.stringify({
+                schemaVersion: 1,
+                operationType: "Onsite",
+                actionCode: "ticket.milestone.record",
+                expectedVersion: '"4"',
+                changes: { onsiteAt: "2026-07-15T00:02:00.000Z", version: "NaN" },
+                slaStep: { kind: "milestone", milestone: "Onsite" },
+              }),
+            },
+            {
+              Id: 27,
+              TicketIdId: 5,
+              ActivityType: "Status",
+              OccurredAt: "2026-07-15T00:03:00.000Z",
+              NewValueJson: JSON.stringify({
+                schemaVersion: 1,
+                operationType: "Workaround",
+                actionCode: "ticket.milestone.record",
+                expectedVersion: '"5"',
+                changes: { workaroundAt: "2026-07-15T00:03:00.000Z", version: "NaN" },
+                slaStep: { kind: "milestone", milestone: "Workaround" },
               }),
             },
           ],

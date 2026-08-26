@@ -172,6 +172,42 @@ describe("TicketUiAdapters", () => {
       ).rejects.toThrow("Vui lòng chọn Customer.");
     });
 
+    it("rejects an invalid attachment before persistence", async () => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+      const largeFile = {
+        name: "large.pdf",
+        size: 10 * 1024 * 1024 + 1,
+        type: "application/pdf",
+      } as File;
+
+      await expect(adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+        attachments: [{
+          id: "large-file",
+          name: largeFile.name,
+          size: largeFile.size,
+          file: largeFile,
+          status: "ready",
+        }],
+      })).rejects.toThrow("vượt quá giới hạn 10 MB");
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it("uses injected idGenerator for deterministic correlationId and idempotencyKey", async () => {
       let passedCommand: ICreateTicketCommand | undefined;
       const mockCommandService = {

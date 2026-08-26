@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import styles from "./FrmManagementLayout.module.scss";
+import styles from "../../styles/FrmManagementLayout.module.scss";
 import { FRM_COMPACT_CONTAINER_MAX_WIDTH } from "../responsiveContract";
 
 export type FrmManagementArea =

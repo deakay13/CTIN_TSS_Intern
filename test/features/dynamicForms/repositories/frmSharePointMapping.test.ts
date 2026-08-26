@@ -63,7 +63,7 @@ describe("FRM SharePoint mapping", () => {
       Status: "Draft",
       EffectiveFrom: null,
       EffectiveTo: null,
-    })).toThrow("major version");
+    })).toThrow("không phải phiên bản chính hợp lệ");
   });
 
   it("maps SharePoint Ack to the domain Acknowledgement type", () => {

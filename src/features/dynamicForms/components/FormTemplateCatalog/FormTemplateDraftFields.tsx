@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Dropdown, type IDropdownOption, TextField } from "@fluentui/react";
 import type { FormScopeType, FormTemplateAction } from "../../models/formTemplate";
-import styles from "./FormTemplateDraftPanel.module.scss";
+import styles from "../../styles/FormTemplateDraftPanel.module.scss";
 
 export interface IFormTemplateDraftFieldsProps {
   templateCode: string;

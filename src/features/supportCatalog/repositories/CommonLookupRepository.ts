@@ -196,8 +196,8 @@ export default class CommonLookupRepository extends ListRepository {
         return items.map((item) => {
           const key = item.SeverityCode || item.Title;
           const label = item.Title;
-          return { 
-            value: key, 
+          return {
+            value: key,
             label: key && key !== label ? `${key} - ${label}` : label || key,
             code: key,
             name: label

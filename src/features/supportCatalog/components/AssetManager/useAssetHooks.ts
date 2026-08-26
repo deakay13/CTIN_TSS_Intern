@@ -55,8 +55,6 @@ export function useAssetDependencies(catalog: ISupportCatalogManagement) {
 
 export function useAssetSummary(catalog: ISupportCatalogManagement, contextProjectId?: number) {
   const [assetTotalCount, setAssetTotalCount] = React.useState<number>();
-  const [allAssetsForSummary, setAllAssetsForSummary] = React.useState<readonly IAsset[]>([]);
-  const [isSummaryLoaded, setIsSummaryLoaded] = React.useState(false);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -67,20 +65,10 @@ export function useAssetSummary(catalog: ISupportCatalogManagement, contextProje
     return () => { isMounted = false; };
   }, [catalog]);
 
-  React.useEffect(() => {
-    let isMounted = true;
-    if (contextProjectId) return () => { isMounted = false; };
-    catalog.listAssets()
-      .then((assets: readonly IAsset[]) => { if (isMounted) setAllAssetsForSummary(assets || []); })
-      .catch(() => {})
-      .finally(() => { if (isMounted) setIsSummaryLoaded(true); });
-    return () => { isMounted = false; };
-  }, [catalog, contextProjectId]);
-
   return {
     assetTotalCount,
-    allAssetsForSummary,
-    isSummaryLoaded,
+    allAssetsForSummary: [] as IAsset[],
+    isSummaryLoaded: true,
   };
 }
 
