@@ -12,6 +12,7 @@ import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
 import type { IToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
 import { ASSET_STATUSES } from "../../models/IAsset";
+import { getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
 import { usePagination } from "@core/ui/pagination";
 
 export function useAssetCatalogManager(
@@ -162,6 +163,10 @@ export function useAssetCatalogManager(
   const replacedCount = metricSource.filter((a: IAsset) => a.status === "Replaced" || a.status === "Returned").length;
   const retiredCount = metricSource.filter((a: IAsset) => a.status === "Retired").length;
 
+  const vendorSupportExpiredCount = metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length;
+  const vendorSupportNotPurchasedCount = metricSource.filter((a: IAsset) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length;
+  const vendorSupportActiveCount = metricSource.filter((a: IAsset) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "ACTIVE").length;
+
   useAssetMobileActions({
     hasManageRole,
     canImport,
@@ -210,6 +215,9 @@ export function useAssetCatalogManager(
     operatingCount,
     replacedCount,
     retiredCount,
+    vendorSupportExpiredCount,
+    vendorSupportActiveCount,
+    vendorSupportNotPurchasedCount,
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,

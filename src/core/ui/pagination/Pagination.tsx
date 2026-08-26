@@ -85,6 +85,8 @@ export interface IPaginationControlsProps {
   onPageSizeChange: (size: number) => void;
   className?: string;
   unit?: string;
+  hideInfo?: boolean;
+  hidePageSize?: boolean;
 }
 
 export interface ICursorPaginationControlsProps {
@@ -101,6 +103,8 @@ export interface ICursorPaginationControlsProps {
   pageSizeOptions?: number[];
   className?: string;
   unit?: string;
+  hideInfo?: boolean;
+  hidePageSize?: boolean;
 }
 
 const DROPDOWN_STYLES: Partial<IDropdownStyles> = {
@@ -182,9 +186,11 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
 
     return (
       <div className={`${styles.paginationContainer} ${className || ""}`}>
-        <div aria-live="polite" className={styles.paginationInfo}>
-          Hiển thị {startItem} - {endItem} / {totalItems} {unit}
-        </div>
+        {!props.hideInfo && (
+          <div aria-live="polite" className={styles.paginationInfo}>
+            Hiển thị {startItem} - {endItem} / {totalItems} {unit}
+          </div>
+        )}
 
         <div className={styles.paginationControls}>
           <button
@@ -212,16 +218,18 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
           </button>
         </div>
 
-        <div className={styles.pageSizeSelector}>
-          <label>Số dòng:</label>
-          <Dropdown
-            ariaLabel="Số dòng mỗi trang"
-            selectedKey={pageSize}
-            options={dropdownOptions}
-            onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
-            styles={DROPDOWN_STYLES}
-          />
-        </div>
+        {!props.hidePageSize && (
+          <div className={styles.pageSizeSelector}>
+            <label>Số dòng:</label>
+            <Dropdown
+              ariaLabel="Số dòng mỗi trang"
+              selectedKey={pageSize}
+              options={dropdownOptions}
+              onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
+              styles={DROPDOWN_STYLES}
+            />
+          </div>
+        )}
       </div>
     );
   }
@@ -245,9 +253,11 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
 
   return (
     <div className={`${styles.paginationContainer} ${className || ""}`}>
-      <div className={styles.paginationInfo}>
-        Hiển thị {startItem} - {endItem} / {totalItems} {unit}
-      </div>
+      {!props.hideInfo && (
+        <div className={styles.paginationInfo}>
+          Hiển thị {startItem} - {endItem} / {totalItems} {unit}
+        </div>
+      )}
 
       <div className={styles.paginationControls}>
         <button type="button"
@@ -289,16 +299,18 @@ export const PaginationControls: React.FC<IPaginationControlsProps | ICursorPagi
         </button>
       </div>
 
-      <div className={styles.pageSizeSelector}>
-        <label>Số dòng:</label>
-        <Dropdown
-          ariaLabel="Số dòng mỗi trang"
-          selectedKey={pageSize}
-          options={dropdownOptions}
-          onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
-          styles={DROPDOWN_STYLES}
-        />
-      </div>
+      {!props.hidePageSize && (
+        <div className={styles.pageSizeSelector}>
+          <label>Số dòng:</label>
+          <Dropdown
+            ariaLabel="Số dòng mỗi trang"
+            selectedKey={pageSize}
+            options={dropdownOptions}
+            onChange={(_, option) => option && onPageSizeChange(Number(option.key))}
+            styles={DROPDOWN_STYLES}
+          />
+        </div>
+      )}
     </div>
   );
 };

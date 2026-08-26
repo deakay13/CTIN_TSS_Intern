@@ -1,7 +1,6 @@
 export type VendorSupportStatus =
   | "SERVICE NOT PURCHASED"
   | "EXPIRED"
-  | "WARNING"
   | "ACTIVE";
 
 export interface IVendorSupportStatusPresentation {
@@ -23,11 +22,7 @@ const STATUS_PRESENTATIONS: Record<VendorSupportStatus, IVendorSupportStatusPres
     color: "#a80000",
     backgroundColor: "#fde7e9",
   },
-  WARNING: {
-    label: "Sắp hết hạn",
-    color: "#8a6100",
-    backgroundColor: "#fff4ce",
-  },
+
   ACTIVE: {
     label: "Đang hiệu lực",
     color: "#107c41",
@@ -53,7 +48,6 @@ export const getVendorSupportStatus = (
     (toLocalDateValue(supportEndAt) - toLocalDateValue(today)) / DAY_IN_MS,
   );
   if (remainingDays <= 0) return "EXPIRED";
-  if (remainingDays <= 45) return "WARNING";
   return "ACTIVE";
 };
 

@@ -9,7 +9,8 @@ import { AssetMetricCards } from "./AssetMetricCards";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import { buildProjectPath, type IMdmListContextFilter } from "../../navigation/mdmNavigation";
 import type { MdmGuidedCreationIntent } from "../../navigation/mdmGuidedCreation";
-import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
+import { getVendorSupportStatusPresentation, getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
+import { formatRegionDisplay } from "@features/supportCore";
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
   if (!date) return "—";
@@ -99,6 +100,10 @@ export const ReadOnlyAssets: React.FC<{
   const operatingCount = assets.filter((a) => a.status === "Operating").length;
   const replacedCount = assets.filter((a) => a.status === "Replaced" || a.status === "Returned").length;
   const retiredCount = assets.filter((a) => a.status === "Retired").length;
+  
+  const vendorSupportExpiredCount = assets.filter((a) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length;
+  const vendorSupportNotPurchasedCount = assets.filter((a) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length;
+  const vendorSupportActiveCount = assets.filter((a) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "ACTIVE").length;
 
   const contextAssets = React.useMemo(
     () =>
@@ -304,7 +309,16 @@ export const ReadOnlyAssets: React.FC<{
 
   return (
     <>
-      <AssetMetricCards summaryLoading={false} totalCount={totalCount} operatingCount={operatingCount} replacedCount={replacedCount} retiredCount={retiredCount} />
+      <AssetMetricCards 
+        summaryLoading={false} 
+        totalCount={totalCount} 
+        operatingCount={operatingCount} 
+        replacedCount={replacedCount} 
+        retiredCount={retiredCount}
+        vendorSupportExpiredCount={vendorSupportExpiredCount}
+        vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
+        vendorSupportActiveCount={vendorSupportActiveCount}
+      />
       <div
         style={{
           background: "#ffffff",

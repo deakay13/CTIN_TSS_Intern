@@ -20,6 +20,8 @@ export interface IAssetFilterBarProps {
   setStartDate: (val: string) => void;
   endDate: string;
   setEndDate: (val: string) => void;
+  selectedVendorSupportStatus?: string;
+  setSelectedVendorSupportStatus?: (val: string) => void;
   STATUS_LABELS: Record<string, string>;
   onClearAll: () => void;
   contextFilter?: IMdmContextFilterProps;
@@ -30,9 +32,11 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
   isMobile, searchTerm, setSearchTerm,
   selectedVendor, setSelectedVendor, vendorOptions,
   selectedStatus, setSelectedStatus, statusOptions,
-  startDate, setStartDate, endDate, setEndDate, STATUS_LABELS, onClearAll, contextFilter, actionButtons
+  startDate, setStartDate, endDate, setEndDate, 
+  selectedVendorSupportStatus, setSelectedVendorSupportStatus,
+  STATUS_LABELS, onClearAll, contextFilter, actionButtons
 }) => {
-  const hasActiveFilters = !!searchTerm.trim() || !!selectedVendor || selectedStatus !== "all" || !!startDate || !!endDate;
+  const hasActiveFilters = !!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate || (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all");
 
   return (
     <>
@@ -63,24 +67,42 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
           <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
         </div>
+        {setSelectedVendorSupportStatus && (
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
+            <DropdownField2
+              label="Cảnh báo Hãng"
+              searchable
+              value={selectedVendorSupportStatus || "all"}
+              options={[
+                { value: "all", label: "Tất cả" },
+                { value: "ACTIVE", label: "Đang hiệu lực" },
+                { value: "EXPIRED", label: "Đã hết hạn" },
+                { value: "SERVICE NOT PURCHASED", label: "Chưa mua dịch vụ" }
+              ]}
+              onChange={setSelectedVendorSupportStatus}
+            />
+          </div>
+        )}
 
         {actionButtons && (
           <div
             style={{
               marginLeft: isMobile ? "0" : "auto",
               display: "flex",
-              gap: "8px",
+              flexDirection: "column",
               width: isMobile ? "100%" : "auto",
-              justifyContent: isMobile ? "stretch" : "flex-end",
               marginTop: isMobile ? "8px" : "0",
             }}
           >
-            {actionButtons}
+            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
+            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
+              {actionButtons}
+            </div>
           </div>
         )}
       </div>
 
-      {(!!contextFilter || !!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate) && (
+      {(!!contextFilter || !!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate || (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all")) && (
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "16px", padding: "8px 12px", backgroundColor: "#faf9f8", borderRadius: "8px", border: "1px solid #f3f2f1", fontSize: "13px" }}>
           <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
 
@@ -126,12 +148,26 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           )}
           {endDate && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              Đến ngày: <strong>{endDate}</strong>
+              Đến ngày: <strong>{new Date(endDate).toLocaleDateString("vi-VN")}</strong>
               <button onClick={() => setEndDate("")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa">✕</button>
             </span>
           )}
+
+          {selectedVendorSupportStatus && selectedVendorSupportStatus !== "all" && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
+              Cảnh báo Hãng: <strong>{selectedVendorSupportStatus === "EXPIRED" ? "Đã hết hạn" : selectedVendorSupportStatus === "SERVICE NOT PURCHASED" ? "Chưa mua dịch vụ" : selectedVendorSupportStatus === "ACTIVE" ? "Đang hiệu lực" : selectedVendorSupportStatus}</strong>
+              <button onClick={() => setSelectedVendorSupportStatus?.("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa cảnh báo hãng">✕</button>
+            </span>
+          )}
+
           <button
             onClick={() => {
+              setSearchTerm("");
+              setSelectedVendor("all");
+              setSelectedStatus("all");
+              setStartDate("");
+              setEndDate("");
+              setSelectedVendorSupportStatus?.("all");
               if (contextFilter) {
                 contextFilter.onClear();
               }

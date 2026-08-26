@@ -205,7 +205,15 @@ export const ManagedCategories: React.FC<
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
           </div>
         )}
-        <CategoryMetricCards totalCount={totalCount} activeCount={activeCount} inactiveCount={inactiveCount} isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} />
+        <CategoryMetricCards 
+          totalCount={totalCount} 
+          activeCount={activeCount} 
+          inactiveCount={inactiveCount} 
+          isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} 
+          isLoading={vm.isLoading} 
+          activeStatus={listFilters.selectedStatus}
+          onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
+        />
         <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
           {nextCustomer && (
             <MdmNextStepPrompt

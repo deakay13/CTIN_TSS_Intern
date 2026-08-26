@@ -21,10 +21,41 @@ const formatProjectNameForTable = (value?: string): string => {
     : "";
 };
 
+const CustomerWarningBadge: React.FC<{ warning?: string }> = ({ warning }) => {
+  if (!warning) return <span style={{ color: "#a19f9d" }}>—</span>;
+  
+  const text = warning.trim();
+  const upper = text.toUpperCase();
+  const isActive = upper === "ACTIVE";
+  const isExpired = upper === "EXPIRED";
+  
+  if (isActive || isExpired) {
+    const bgColor = isActive ? "#dff6dd" : "#fdf2f2";
+    const color = isActive ? "#107c41" : "#a80000";
+    return (
+      <span style={{ 
+        display: "inline-block",
+        padding: "2px 8px", 
+        borderRadius: "12px", 
+        backgroundColor: bgColor, 
+        color: color, 
+        fontSize: "11px", 
+        fontWeight: 600,
+        textTransform: "uppercase" 
+      }}>
+        {text}
+      </span>
+    );
+  }
+  
+  return <span style={{ color: "#a80000", fontSize: "13px" }}>{text}</span>;
+};
+
 export interface IProjectTableProps {
   projects: readonly ISupportProject[];
   hasManageRole: boolean;
   onEdit: (project: ISupportProject) => void;
+  onViewDetails?: (project: ISupportProject) => void;
   getAssetsHref?: (project: ISupportProject) => string | undefined;
   getCustomerHref?: (project: ISupportProject) => string | undefined;
   emptyTitle?: string;
@@ -37,6 +68,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   projects,
   hasManageRole,
   onEdit,
+  onViewDetails,
   getAssetsHref,
   getCustomerHref,
   emptyTitle,
@@ -47,14 +79,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   const columns: Column<ISupportProject>[] = [
     {
       id: "code", title: "Mã Dự án", width: "150px", sortAccessor: (item) => item.code,
-      render: (item) => (
-        <MdmRecordLink
-          to={getAssetsHref?.(item)}
-          ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}
-        >
-          {item.code}
-        </MdmRecordLink>
-      ),
+      render: (item) => item.code,
     },
     {
       id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
@@ -78,14 +103,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
-      render: (item) => (
-        <MdmRecordLink
-          to={getCustomerHref?.(item)}
-          ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}
-        >
-          {item.customerName}
-        </MdmRecordLink>
-      ),
+      render: (item) => <div style={{ textAlign: "center" }}>{item.customerName || "—"}</div>,
     },
     {
       id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
@@ -97,41 +115,56 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "customerWarning", title: "Cảnh báo Khách hàng", width: "230px", sortAccessor: (item) => item.customerWarning || "",
-      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><CustomerWarningBadge warning={item.customerWarning} /></div>,
     },
   ];
 
-  if (hasManageRole) {
-    columns.push({
-      id: "actions",
-      title: "Thao tác",
-      width: "90px",
-      align: "center",
-      sticky: "right",
-      render: (item) => (
+  columns.push({
+    id: "actions",
+    title: "Thao tác",
+    width: "90px",
+    align: "center",
+    sticky: "right",
+    render: (item) => {
+      const actions = [];
+      if (hasManageRole) {
+        actions.push({ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) });
+      }
+      if (onViewDetails) {
+        actions.push({ key: "view", text: "Xem chi tiết", iconName: "EntryView", onClick: () => onViewDetails(item) });
+      }
+      return (
         <div style={{ display: "flex", justifyContent: "center" }} onClick={(e) => e.stopPropagation()}>
           <CatalogOverflowActions
-            actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]}
+            actions={actions}
             ariaLabel="Thao tác dự án"
           />
         </div>
-      ),
-    });
-  }
+      );
+    },
+  });
 
   const cards = projects.map((item) => ({
     key: String(item.id),
     title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code || "—"}</MdmRecordLink>,
     subtitle: formatProjectNameForTable(item.projectName) || item.code,
-    actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác dự án" /> : undefined,
+    actions: (hasManageRole || onViewDetails) ? (
+      <CatalogOverflowActions 
+        actions={[
+          ...(onViewDetails ? [{ key: "view", text: "Xem chi tiết", iconName: "EntryView", onClick: () => onViewDetails(item) }] : []),
+          ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : [])
+        ]} 
+        ariaLabel="Thao tác dự án" 
+      />
+    ) : undefined,
     fields: [
       { label: "PO", value: item.poCode || "—" },
-      { label: "Khách hàng", value: <MdmRecordLink to={getCustomerHref?.(item)} ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}>{item.customerName || "—"}</MdmRecordLink> },
+      { label: "Khách hàng", value: item.customerName || "—" },
       { label: "Tên thiết bị", value: item.deviceName || "—" },
       { label: "Serial Number", value: item.deviceSerialNumber || "—" },
       { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
       { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
-      { label: "Cảnh báo Khách hàng", value: item.customerWarning || "—" },
+      { label: "Cảnh báo KH", value: <CustomerWarningBadge warning={item.customerWarning} /> }
     ],
   }));
 

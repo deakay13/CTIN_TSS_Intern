@@ -13,6 +13,7 @@ export interface ISupportProject {
   vendorServiceEndAt?: Date;
   deviceId?: number;
   deviceIds?: number[];
+  fullDevices?: { id: number; name: string }[];
   deviceName?: string;
   devicePartNumber?: string;
   deviceSerialNumber?: string;

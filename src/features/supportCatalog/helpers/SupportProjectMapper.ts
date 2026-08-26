@@ -41,6 +41,11 @@ export class SupportProjectMapper {
     const deviceIds = this.lookupIds(item.DeviceIdId).length > 0
       ? this.lookupIds(item.DeviceIdId)
       : this.lookupIds(item.DeviceId);
+      
+    const fullDevices = deviceLookups.map(d => ({
+      id: d.Id || 0,
+      name: d.DeviceName || d.DeviceCode || d.Title || d.AssetCode || ""
+    })).filter(d => d.id > 0);
 
     let poCode = "";
     if (typeof item.POId === "object" && item.POId) {
@@ -86,6 +91,7 @@ export class SupportProjectMapper {
       vendorServiceEndAt,
       deviceId,
       deviceIds,
+      fullDevices,
       deviceName,
       devicePartNumber,
       deviceSerialNumber,

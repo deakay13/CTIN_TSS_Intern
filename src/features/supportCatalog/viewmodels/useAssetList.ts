@@ -4,6 +4,7 @@ import { type IAsset } from "../models/IAsset";
 import { type ISupportProject } from "../models/ISupportProject";
 import { type ISupportCategory } from "../models/ISupportCategory";
 import type { IMdmListContextFilter } from "../navigation/mdmNavigation";
+import { getVendorSupportStatus } from "../helpers/VendorSupportStatus";
 
 export const normalizeSearchText = (str?: string): string => {
   if (!str) return "";
@@ -35,9 +36,20 @@ export const useAssetList = (
   dynamicVendorOptions: any[],
   context: IMdmListContextFilter = {},
 ) => {
-  const [searchTerm, setSearchTerm] = React.useState("");
+  const initialSearch = React.useMemo(() => {
+    try {
+      const search = window.location.search || (window.location.hash.includes("?") ? window.location.hash.split("?")[1] : "");
+      const params = new URLSearchParams(search);
+      return params.get("search") || "";
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const [searchTerm, setSearchTerm] = React.useState(initialSearch);
   const [selectedVendor, setSelectedVendor] = React.useState("all");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+  const [selectedVendorSupportStatus, setSelectedVendorSupportStatus] = React.useState("all");
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
 
@@ -133,9 +145,13 @@ export const useAssetList = (
 
       const matchStartDate = !filterStart || (assetDate ? assetDate >= filterStart : true);
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
-      return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate;
+      
+      const vendorSupportStatus = asset.warrantyEndAt ? getVendorSupportStatus(new Date(asset.warrantyEndAt)) : "SERVICE NOT PURCHASED";
+      const matchVendorSupportStatus = selectedVendorSupportStatus === "all" ? true : vendorSupportStatus === selectedVendorSupportStatus;
+
+      return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate && matchVendorSupportStatus;
     });
-  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap, dynamicVendorOptions]);
+  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap, dynamicVendorOptions, selectedVendorSupportStatus]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
@@ -153,6 +169,7 @@ export const useAssetList = (
     searchTerm, setSearchTerm,
     selectedVendor, setSelectedVendor,
     selectedStatus, setSelectedStatus,
+    selectedVendorSupportStatus, setSelectedVendorSupportStatus,
     startDate, setStartDate,
     endDate, setEndDate,
     contextAssets,

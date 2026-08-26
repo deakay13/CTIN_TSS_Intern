@@ -75,6 +75,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
           style={{
             flex: isMobile ? "1 1 100%" : "0 0 150px",
             minWidth: isMobile ? "100%" : "140px",
+            display: "none", /* Ẩn filter khu vực theo yêu cầu nhưng giữ lại chức năng */
           }}
         >
           <FeatureDropdownField
@@ -115,13 +116,15 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
             style={{
               marginLeft: isMobile ? "0" : "auto",
               display: "flex",
-              gap: "8px",
+              flexDirection: "column",
               width: isMobile ? "100%" : "auto",
-              justifyContent: isMobile ? "stretch" : "flex-end",
-              marginTop: isMobile ? "8px" : "0",
+              marginTop: isMobile ? "12px" : "0",
             }}
           >
-            {actionButtons}
+            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
+            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
+              {actionButtons}
+            </div>
           </div>
         )}
       </div>

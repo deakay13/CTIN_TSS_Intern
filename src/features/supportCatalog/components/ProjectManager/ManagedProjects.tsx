@@ -22,6 +22,7 @@ import { CatalogCursorPagination } from "../CatalogCursorPagination";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectFilterBar } from "./ProjectFilterBar";
 import { ProjectFormModal } from "./ProjectFormModal";
+import { ProjectDetailPanel } from "./ProjectDetailPanel";
 import { ProjectMetricCards } from "./ProjectMetricCards";
 import { parseDateFilter, formatDateDisplay } from "../../helpers/utils";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
@@ -117,6 +118,8 @@ export const ManagedProjects: React.FC<
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
+
+  const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
 
   const requiresCompleteDataset = Boolean(
     contextFilter.customerCode ||
@@ -366,8 +369,7 @@ export const ManagedProjects: React.FC<
   };
 
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
-
+  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang hoạt động" }, { value: "expired", label: "Hết hạn" }];
   return (
     <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
@@ -383,6 +385,9 @@ export const ManagedProjects: React.FC<
         inactiveCount={inactiveCount}
         expiredCount={expiredCount}
         isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
+        isLoading={vm.isLoading || isCategoriesLoading}
+        activeStatus={listFilters.selectedStatus}
+        onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
       />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         {categoriesError && guidedIntent?.kind === "createProjectForCustomerAndDevice" && (
@@ -446,11 +451,12 @@ export const ManagedProjects: React.FC<
           )}
         />
         <ProjectTable
+          loading={vm.isLoading || isCategoriesLoading}
           projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}
           isMobile={isMobile || isTablet}
           hasManageRole={hasManageRole}
-          loading={vm.isLoading}
           onEdit={openEditProject}
+          onViewDetails={setDetailProject}
           getAssetsHref={
             canViewAssets
               ? (project) => buildAssetsByProjectPath(project.id)
@@ -539,6 +545,26 @@ export const ManagedProjects: React.FC<
         deviceKeys={deviceSerialSet}
         poKeys={poCodeSet}
         onImportConfirm={handleImportProjects}
+      />
+      <ProjectDetailPanel
+        isOpen={!!detailProject}
+        onDismiss={() => setDetailProject(null)}
+        project={detailProject}
+        getCustomerHref={
+          canViewCustomers
+            ? (project) => {
+                const customer = resolveProjectCustomer(
+                  project,
+                  dynamicCategories,
+                );
+                return customer
+                  ? buildCustomerPath(customer.code)
+                  : project.customerCode
+                  ? buildCustomerPath(project.customerCode)
+                  : undefined;
+              }
+            : undefined
+        }
       />
     </PageLayout>
   );
