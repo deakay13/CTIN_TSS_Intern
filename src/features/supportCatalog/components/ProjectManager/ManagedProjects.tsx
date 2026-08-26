@@ -65,10 +65,22 @@ export const ManagedProjects: React.FC<
     [catalog, mdmAccess],
   );
   const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
+  const requiresCompleteDataset = Boolean(
+    contextFilter.customerCode ||
+    contextFilter.projectId ||
+    listFilters.searchTerm ||
+    listFilters.selectedRegion ||
+    listFilters.selectedStatus !== "all" ||
+    listFilters.startDate ||
+    listFilters.endDate
+  );
   const editor = React.useMemo(() => ({
     list: () => catalog.listProjects(),
+    listPage: !requiresCompleteDataset && catalog.listProjectsPage
+      ? (request: any) => catalog.listProjectsPage!({ ...request, ...listFilters.pageRequest })
+      : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, listFilters.pageRequest, service]);
+  }), [catalog, listFilters.pageRequest, requiresCompleteDataset, service]);
   const vm = useCatalogCursorPagedEditorVM(
     editor,
     "Không thể tải danh sách Dự án.",
@@ -108,7 +120,6 @@ export const ManagedProjects: React.FC<
 
   React.useEffect(() => {
     let mounted = true;
-    loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
     
@@ -123,23 +134,13 @@ export const ManagedProjects: React.FC<
       catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
     }
     return () => { mounted = false; };
-  }, [catalog, loadSlaOptions, loadCategories]);
+  }, [catalog, loadSlaOptions]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
   const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
-
-  const requiresCompleteDataset = Boolean(
-    contextFilter.customerCode ||
-    contextFilter.projectId ||
-    listFilters.searchTerm ||
-    listFilters.selectedRegion ||
-    listFilters.selectedStatus !== "all" ||
-    listFilters.startDate ||
-    listFilters.endDate
-  );
 
   const filteredProjects = React.useMemo(
     () => listFilters.filterRecords(vm.records),
@@ -566,6 +567,11 @@ export const ManagedProjects: React.FC<
         isOpen={!!detailProject}
         onDismiss={() => setDetailProject(null)}
         project={detailProject}
+        getAssetsHref={
+          canViewAssets
+            ? (project) => buildAssetsByProjectPath(project.id)
+            : undefined
+        }
         getCustomerHref={
           canViewCustomers
             ? (project) => {

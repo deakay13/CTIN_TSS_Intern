@@ -211,7 +211,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
               )}
               <button
                 className={styles.closeButton}
-                onClick={() => onClose()}
+                onClick={handleClose}
                 aria-label="Đóng"
                 type="button"
               >
@@ -235,7 +235,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
               )}
               <button
                 className={styles.closeButton}
-                onClick={() => onClose()}
+                onClick={handleClose}
                 aria-label="Đóng"
                 type="button"
               >
