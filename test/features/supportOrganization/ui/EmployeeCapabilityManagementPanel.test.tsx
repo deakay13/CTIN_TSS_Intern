@@ -5,8 +5,10 @@ import { act, create, ReactTestRenderer } from "react-test-renderer";
 import { EmployeeCapabilityManagementPanel } from "@features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel";
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
 import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
+import { MobileActionProvider, useMobileActions } from "@features/layout/dynamicActions";
 
 let isMobile = false;
+let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
 jest.mock("@core/hooks", () => ({ useIsMobile: () => isMobile }));
 jest.mock("@core/ui/AuditHistoryPanel", () => {
   const React = require("react");
@@ -45,6 +47,11 @@ const snapshot: IEmployeeCapabilitySnapshot = {
   }],
 };
 
+const MobileActionProbe: React.FC = () => {
+  registeredMobileActions = useMobileActions().state.actions;
+  return null;
+};
+
 describe("EmployeeCapabilityManagementPanel", () => {
   const renderPanel = async (service: any): Promise<ReactTestRenderer> => {
     let renderer!: ReactTestRenderer;
@@ -55,12 +62,29 @@ describe("EmployeeCapabilityManagementPanel", () => {
     return renderer;
   };
 
-  beforeEach(() => { isMobile = false; });
+  const renderPanelWithMobileActions = async (service: any): Promise<ReactTestRenderer> => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        <MobileActionProvider>
+          <EmployeeCapabilityManagementPanel service={service} />
+          <MobileActionProbe />
+        </MobileActionProvider>,
+      );
+      await Promise.resolve();
+    });
+    return renderer;
+  };
+
+  beforeEach(() => {
+    isMobile = false;
+    registeredMobileActions = [];
+  });
 
   it("shows an empty state and primary create action after loading", async () => {
     const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(emptySnapshot) });
 
-    expect(renderer.root.findByProps({ children: "Chưa có năng lực nào." })).toBeTruthy();
+    expect(renderer.root.findByProps({ children: "Chưa có năng lực nào" })).toBeTruthy();
     expect(renderer.root.findByType(PrimaryButton).props.text).toBe("Thêm năng lực");
   });
 
@@ -80,5 +104,18 @@ describe("EmployeeCapabilityManagementPanel", () => {
     isMobile = true;
     const mobile = await renderPanel(service);
     expect(mobile.root.findAllByProps({ "data-testid": "employee-capability-card" }).length).toBeGreaterThan(0);
+  });
+
+  it("registers the mobile create action and opens the same dialog", async () => {
+    isMobile = true;
+    const renderer = await renderPanelWithMobileActions({ getSnapshot: jest.fn().mockResolvedValue(emptySnapshot) });
+
+    expect(registeredMobileActions).toHaveLength(1);
+    expect(registeredMobileActions[0].id).toBe("adm:capabilities:create");
+    expect(registeredMobileActions[0].label).toBe("Thêm năng lực");
+
+    act(() => { void registeredMobileActions[0].onInvoke(); });
+
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isOpen).toBe(true);
   });
 });

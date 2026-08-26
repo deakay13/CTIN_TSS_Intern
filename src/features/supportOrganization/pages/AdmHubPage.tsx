@@ -89,6 +89,16 @@ export interface IAdmHubPageProps {
   context?: WebPartContext;
 }
 
+interface IAdmHubMobileActionRegistrationProps {
+  readonly ownerKey: string;
+  readonly actions: readonly IMobileActionItem[];
+}
+
+const AdmHubMobileActionRegistration: React.FC<IAdmHubMobileActionRegistrationProps> = ({ ownerKey, actions }) => {
+  useRegisterMobileActions(ownerKey, actions);
+  return null;
+};
+
 export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => {
   const isMobile = useIsMobile();
   const {
@@ -441,25 +451,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     }
     return [];
   }, [access, assignmentVM, employeeVM, selectedTab, teamVM]);
-  useRegisterMobileActions(`adm:${selectedTab}`, mobileActions);
-
-  const rbacMobileActionDiagnostic = React.useMemo(() => JSON.stringify({
-    event: "ADM_RBAC_MOBILE_ACTIONS_REGISTERED",
-    timestamp: new Date().toISOString(),
-    selectedTab,
-    isMobile,
-    viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
-    canManageRoles: access.canManageRoles,
-    canPreviewPermissions: access.canPreviewPermissions,
-    registeredActions: mobileActions.map((item) => ({ id: item.id, visible: item.visible !== false })),
-    visibleActionCount: mobileActions.filter((item) => item.visible !== false).length,
-  }), [access.canManageRoles, access.canPreviewPermissions, isMobile, mobileActions, selectedTab]);
-
-  React.useEffect(() => {
-    if (selectedTab === "rbac") {
-      console.info("[ADM_RBAC_MOBILE_ACTIONS_REGISTERED]", rbacMobileActionDiagnostic);
-    }
-  }, [rbacMobileActionDiagnostic, selectedTab]);
 
   if (isAccessLoading) {
     return (
@@ -494,6 +485,9 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       title="Quản trị hệ thống"
       description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
     >
+      {selectedTab !== "taxonomy" && selectedTab !== "capabilities" && (
+        <AdmHubMobileActionRegistration ownerKey={`adm:${selectedTab}`} actions={mobileActions} />
+      )}
       <div
         style={{
           background: "#ffffff",

@@ -26,6 +26,8 @@ import { AuditService } from "@core/audit/services/AuditService";
 import { MockAuditRepository } from "@core/audit/repositories/mock/MockAuditRepository";
 import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import type {
   AdmTaxonomyKind,
@@ -352,10 +354,37 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);
+  const selectedLabel = ADM_TAXONOMY_KIND_LABELS[selectedKind];
 
   const forceRender = React.useCallback(() => {
     setRevision((value) => value + 1);
   }, []);
+  const openCreate = React.useCallback(() => {
+    setForm({ kind: selectedKind });
+  }, [selectedKind]);
+  const canShowCreateAction = !((viewModel.isLoading || viewModel.errorMessage) && !viewModel.hasData);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "adm:taxonomy:create",
+    label: `Thêm ${selectedLabel.toLocaleLowerCase()}`,
+    iconName: "Add",
+    intent: "primary",
+    visible: canShowCreateAction,
+    onInvoke: openCreate,
+    ariaLabel: `Thêm ${selectedLabel.toLocaleLowerCase()}`,
+  }], [canShowCreateAction, openCreate, selectedLabel]);
+  useRegisterMobileActions("adm:taxonomy", mobileActions);
+
+  React.useEffect(() => {
+    console.info("[ADM_TAXONOMY_MOBILE_ACTIONS_REGISTERED]", JSON.stringify({
+      event: "ADM_TAXONOMY_MOBILE_ACTIONS_REGISTERED",
+      timestamp: new Date().toISOString(),
+      isMobile,
+      viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+      selectedKind,
+      registeredActions: mobileActions.map((item) => ({ id: item.id, visible: item.visible !== false })),
+      visibleActionCount: mobileActions.filter((item) => item.visible !== false).length,
+    }));
+  }, [isMobile, mobileActions, selectedKind]);
 
   const auditRepository = React.useMemo(
     () => context ? new SharePointAuditRepository(context) : new MockAuditRepository(),
@@ -517,8 +546,6 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
     return <PageState kind="error" message={viewModel.errorMessage} action={{ label: "Thử lại", onClick: () => { void viewModel.load().then(forceRender); } }} />;
   }
 
-  const selectedLabel = ADM_TAXONOMY_KIND_LABELS[selectedKind];
-
   return (
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
       <AdmTabHeader
@@ -526,9 +553,9 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         subtitle="Quản lý cây Lĩnh vực, Chuyên môn và Công nghệ dùng chung cho các phase sau."
         badgeText="Danh mục dùng chung"
         iconName="BuildQueue"
-        actionText={`Thêm ${selectedLabel.toLocaleLowerCase()}`}
+        actionText={isMobile ? undefined : `Thêm ${selectedLabel.toLocaleLowerCase()}`}
         actionIconName="Add"
-        onActionClick={() => setForm({ kind: selectedKind })}
+        onActionClick={openCreate}
       />
 
       {viewModel.errorMessage && (

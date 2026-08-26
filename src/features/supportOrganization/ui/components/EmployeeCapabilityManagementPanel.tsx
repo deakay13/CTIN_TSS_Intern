@@ -24,6 +24,8 @@ import { AuditService } from "@core/audit/services/AuditService";
 import { MockAuditRepository } from "@core/audit/repositories/mock/MockAuditRepository";
 import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
 import { useIsMobile } from "@core/hooks";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import {
   EMPLOYEE_CAPABILITY_LEVELS,
@@ -336,6 +338,32 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     setFormItem(undefined);
     setIsFormOpen(true);
   }, []);
+  const canShowCreateAction = !(
+    (viewModel.isLoading || viewModel.errorMessage)
+    && viewModel.snapshot.capabilities.length === 0
+  );
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "adm:capabilities:create",
+    label: "Thêm năng lực",
+    iconName: "Add",
+    intent: "primary",
+    visible: canShowCreateAction,
+    onInvoke: openCreate,
+    ariaLabel: "Thêm năng lực",
+  }], [canShowCreateAction, openCreate]);
+  useRegisterMobileActions("adm:capabilities", mobileActions);
+
+  React.useEffect(() => {
+    console.info("[ADM_CAPABILITIES_MOBILE_ACTIONS_REGISTERED]", JSON.stringify({
+      event: "ADM_CAPABILITIES_MOBILE_ACTIONS_REGISTERED",
+      timestamp: new Date().toISOString(),
+      isMobile,
+      viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+      registeredActions: mobileActions.map((item) => ({ id: item.id, visible: item.visible !== false })),
+      visibleActionCount: mobileActions.filter((item) => item.visible !== false).length,
+    }));
+  }, [isMobile, mobileActions]);
+
   const openEdit = React.useCallback((item: IEmployeeCapability) => {
     setFormItem(item);
     setIsFormOpen(true);
@@ -431,7 +459,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         subtitle="Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn, khu vực và dự án."
         badgeText="Ma trận năng lực"
         iconName="PeopleAdd"
-        actionText="Thêm năng lực"
+        actionText={isMobile ? undefined : "Thêm năng lực"}
         actionIconName="Add"
         onActionClick={openCreate}
       />
