@@ -51,6 +51,7 @@ import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useHybridSlaRuntime } from "./modules/useHybridSlaRuntime";
 import { useSharePointMdmRuntime } from "./modules/useSharePointMdmRuntime";
 import { AdmTicketRoutingGateway } from "./modules/AdmTicketRoutingGateway";
+import { PlainTextPowerAutomateEmailSender } from "./modules/PlainTextPowerAutomateEmailSender";
 import type { IHybridTssRuntimeOptions } from "./useHybridTssRuntime";
 
 /**
@@ -253,7 +254,9 @@ export const useSharePointTssRuntime = (
       frm.status === "ready" && frm.services
         ? new FrmTicketEmailTemplateRenderer(frm.services.runtimeEmailService)
         : undefined,
-      new PowerAutomateEmailService(context),
+      new PlainTextPowerAutomateEmailSender(
+        new PowerAutomateEmailService(context),
+      ),
     );
     return new TicketCommandService(
       sharePointTicketStore,
