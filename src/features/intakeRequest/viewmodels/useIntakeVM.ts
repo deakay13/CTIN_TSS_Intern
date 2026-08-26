@@ -84,15 +84,6 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     void list.loadData();
   };
 
-  const acknowledge = async (id: number) => {
-    try {
-      await service.acknowledgeRequest(id);
-      void list.loadData();
-    } catch (err) {
-      list.setError(err instanceof Error ? err.message : "Lỗi xác nhận.");
-    }
-  };
-
   const markAsReplied = async (id: number) => {
     try {
       await service.markIntakeAsReplied(id);
@@ -175,7 +166,7 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     convertIntake,
     rejectIntake,
     retrySync,
-    acknowledge,
+
     markAsReplied,
     refresh: list.loadData,
   };

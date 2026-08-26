@@ -13,7 +13,7 @@ import styles from "./IntakeFilter.module.scss";
 export interface IIntakeFilterProps {
   selectedStatus: IntakeRequestStatus | "All";
   onSelectStatus(status: IntakeRequestStatus | "All"): void;
-  statusCounts: { all: number; new: number; inReview: number; confirmed: number; rejected: number; duplicate: number };
+  statusCounts: { all: number; new: number; confirmed: number; rejected: number; duplicate: number; needsInfo?: number; unreplied?: number; };
   selectedSource: TicketSource | "All";
   onSelectSource(source: TicketSource | "All"): void;
   selectedLevel: string | "All";
@@ -66,7 +66,6 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   const statusTabs: TabItem[] = React.useMemo(() => [
     { id: "All", label: `Tất cả (${statusCounts.all})` },
     { id: "New", label: `Yêu cầu mới (${statusCounts.new})` },
-    { id: "InReview", label: `Đang xem xét (${statusCounts.inReview})` },
     { id: "Confirmed", label: `Đã tạo Ticket (${statusCounts.confirmed})` },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },

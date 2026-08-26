@@ -10,7 +10,7 @@
   }
 
   @media (min-width: 1200px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -114,4 +114,24 @@
 .redBadge {
   background: #fecaca;
   color: #991b1b;
+}
+
+.purpleIcon {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.purpleBadge {
+  background: #e9d5ff;
+  color: #581c87;
+}
+
+.grayIcon {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.grayBadge {
+  background: #e5e7eb;
+  color: #374151;
 }

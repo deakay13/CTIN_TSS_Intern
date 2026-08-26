@@ -43,9 +43,7 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
           {item.status === "New" && (
             <span style={{ padding: "2px 8px", background: "#fdf6e3", color: "#8a6d3b", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #faebcc", whiteSpace: "nowrap" }}>Mới</span>
           )}
-          {item.status === "InReview" && (
-            <span style={{ padding: "2px 8px", background: "#e1f0fe", color: "#005a9e", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c7e0f4", whiteSpace: "nowrap" }}>Chờ xử lý</span>
-          )}
+
           {item.status === "Confirmed" && (
             <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã tạo</span>
           )}

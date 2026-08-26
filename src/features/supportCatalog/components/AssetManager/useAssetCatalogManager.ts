@@ -61,8 +61,7 @@ export function useAssetCatalogManager(
       listFilters.selectedVendor !== "all" ||
       listFilters.selectedVendorSupportStatus !== "all" ||
       listFilters.startDate ||
-      listFilters.endDate ||
-      listFilters.debouncedSearchTerm.trim() !== ""
+      listFilters.endDate
     ),
   });
 
@@ -82,6 +81,7 @@ export function useAssetCatalogManager(
     assetTotalCount,
     allAssetsForSummary,
     isSummaryLoaded,
+    isMetricsLoading,
   } = useAssetSummary(catalog, contextFilter.projectId);
 
   const [dynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
@@ -167,7 +167,7 @@ export function useAssetCatalogManager(
     formVM.openEditModal({ ...asset, vendorName: matchedVendor });
   }, [dynamicVendorOptions, formVM]);
 
-  const summaryLoading = vm.isLoading;
+  const summaryLoading = vm.isLoading || isMetricsLoading;
   const metricSource = listVM.filteredAssets;
 
   const isFiltered = listVM.requiresCompleteDataset;

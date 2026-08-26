@@ -60,12 +60,11 @@ export class IntakeConversionService {
     if (intake && (!intake.subject?.trim() || !intake.content?.trim() || !intake.source?.trim() || !intake.senderName?.trim())) {
       try {
         const sharePointId = await this.resolveSharePointIntakeId(payload.intakeId, intake);
-        await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
         this.logRepo.addNotificationLog({
           status: "Success",
           intakeId: sharePointId,
           sourceModule: "Intake",
-          actionType: "AutoConvertInReview",
+          actionType: "AutoConvertIncomplete",
           idempotencyKey: `Intake-AutoConvert-${payload.intakeId}`,
           entityKey: `Intake-${payload.intakeId}`,
         });
@@ -74,7 +73,7 @@ export class IntakeConversionService {
           status: "Failed",
           intakeId: payload.intakeId,
           sourceModule: "Intake",
-          actionType: "AutoConvertInReview",
+          actionType: "AutoConvertIncomplete",
           idempotencyKey: `Intake-AutoConvert-Failed-${payload.intakeId}`,
           entityKey: `Intake-${payload.intakeId}`,
           lastError: error.message || String(error),

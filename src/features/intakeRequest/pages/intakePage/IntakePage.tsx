@@ -136,16 +136,6 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
     }
   };
 
-  const handleAcknowledge = async (id: number) => {
-    try {
-      await vm.acknowledge(id);
-      toast.success("Đã xác nhận tiếp nhận Yêu cầu thành công!", { title: "Thành công" });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Không thể xác nhận tiếp nhận Yêu cầu.";
-      toast.error(msg, { title: "Lỗi xác nhận" });
-    }
-  };
-
   const handleRetrySync = async (channelId: number) => {
     try {
       await vm.retrySync(channelId);
@@ -186,8 +176,9 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       <IntakeStats
         totalRequests={vm.statusCounts.all}
         newRequests={vm.statusCounts.new}
-        acknowledgedRequests={vm.statusCounts.inReview}
         criticalRequests={vm.summary.criticalCount}
+        needsInfoRequests={vm.statusCounts.needsInfo || 0}
+        unrepliedRequests={vm.statusCounts.unreplied || 0}
       />
 
       <div className={styles.dashboardGrid}>
@@ -245,7 +236,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         onOpenEdit={vm.openEditModal}
         onOpenReply={vm.openReplyModal}
         isLoading={vm.isDetailLoading}
-        onAcknowledge={(id) => void handleAcknowledge(id)}
+
       />
 
       <IntakeEditModal

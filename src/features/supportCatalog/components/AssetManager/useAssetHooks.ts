@@ -64,16 +64,23 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
     supportNotPurchasedCount: number;
   }>();
 
+  const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
+
   React.useEffect(() => {
     let isMounted = true;
+    setIsMetricsLoading(true);
     if (typeof catalog.getAssetMetrics === "function") {
       catalog.getAssetMetrics()
         .then((metrics: any) => { if (isMounted) setAssetMetrics(metrics); })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (isMounted) setIsMetricsLoading(false); });
     } else if (typeof catalog.getAssetTotalCount === "function") {
       catalog.getAssetTotalCount()
         .then((count: number) => { if (isMounted) setAssetMetrics(prev => ({ ...prev, totalCount: count } as any)); })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (isMounted) setIsMetricsLoading(false); });
+    } else {
+      setIsMetricsLoading(false);
     }
     return () => { isMounted = false; };
   }, [catalog]);
@@ -83,6 +90,7 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
     assetTotalCount: assetMetrics?.totalCount,
     allAssetsForSummary: [] as IAsset[],
     isSummaryLoaded: true,
+    isMetricsLoading,
   };
 }
 

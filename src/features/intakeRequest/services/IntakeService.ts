@@ -75,6 +75,7 @@ export default class IntakeService {
     const activeAlerts: IIntakeNotificationItem[] = [];
     const activeNotifications: IIntakeNotificationItem[] = [];
     const unrepliedNotifications: IIntakeNotificationItem[] = [];
+    let criticalCount = 0;
 
     all.forEach((item) => {
       const code = item.intakeCode || item.requestNumber || `INT-${item.id}`;
@@ -125,44 +126,18 @@ export default class IntakeService {
           rawItem: item,
         });
       }
+      if (item.level === "S1" || item.level === "S2" || item.level === "Urgent" || item.level === "Critical" || (item.alerts && item.alerts.length > 0)) {
+        criticalCount++;
+      }
     });
 
     return {
       totalNew: newItems.length,
-      criticalCount: 0,
+      criticalCount,
       activeAlerts,
       activeNotifications,
       unrepliedNotifications,
     };
-  }
-
-  public async acknowledgeRequest(id: number): Promise<void> {
-    try {
-      const intake = await this.queryRepo.getIntakeById(id);
-      if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
-      const sharePointId = await this.resolveSharePointIntakeId(id, intake);
-      await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
-      await this.cleanupBridgeIntake(intake);
-      this.logRepo.addNotificationLog({
-        status: "Success",
-        intakeId: sharePointId,
-        sourceModule: "Intake",
-        actionType: "Acknowledge",
-        idempotencyKey: `Intake-Acknowledge-${id}`,
-        entityKey: `Intake-${id}`,
-      });
-    } catch (error: any) {
-      this.logRepo.addNotificationLog({
-        status: "Failed",
-        intakeId: id,
-        sourceModule: "Intake",
-        actionType: "Acknowledge",
-        idempotencyKey: `Intake-Acknowledge-Failed-${id}`,
-        entityKey: `Intake-${id}`,
-        lastError: error.message || String(error),
-      });
-      throw error;
-    }
   }
 
   public async markIntakeAsReplied(id: number): Promise<void> {

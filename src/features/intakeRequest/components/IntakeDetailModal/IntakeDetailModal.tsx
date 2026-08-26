@@ -24,7 +24,7 @@ export interface IIntakeDetailModalProps {
   onOpenReject?(item: IIntakeRequest): void;
   onOpenEdit?(item: IIntakeRequest): void;
   onOpenReply?(item: IIntakeRequest): void;
-  onAcknowledge?(id: number): void;
+
   isLoading?: boolean;
 }
 
@@ -38,7 +38,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onOpenReject,
   onOpenEdit,
   onOpenReply,
-  onAcknowledge,
+
   isLoading,
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
@@ -60,14 +60,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
 
   if (!item) return null;
 
-  const hasConvertBtn = access.can('intake.convert') && !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
-  const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
-  const hasEditBtn = access.can('intake.review') && !!onOpenEdit && item.status === "InReview";
-  const hasAcknowledgeBtn = access.can('intake.confirm') && item.status === "New" && !!onAcknowledge;
+  const hasConvertBtn = access.can('intake.convert') && !!onCreateTicket && item.status === "New";
+  const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && item.status === "New";
+  const hasEditBtn = access.can('intake.review') && !!onOpenEdit && item.status === "New";
+
   const hasReplyBtn = !!onOpenReply && item.status === "Confirmed" && !item.isReplied;
   const displayNote = getIntakeNoteDisplay(item.note);
 
-  const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasAcknowledgeBtn || hasReplyBtn;
+  const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasReplyBtn;
 
   const footerActions = hasAnyFooterAction ? (
     <div className={styles.footerButtons}>
@@ -108,19 +108,6 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         />
       )}
 
-      {hasAcknowledgeBtn && (
-        <ActionButton
-          iconName="CheckMark"
-          label="Xác nhận"
-          variant="ghost"
-          className={styles.acknowledgeBtn}
-          onClick={() => {
-            if (onAcknowledge) onAcknowledge(item.id);
-            onClose();
-          }}
-        />
-      )}
-
       {hasReplyBtn && (
         <ActionButton
           iconName="Mail"
@@ -143,6 +130,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       headerIcon="Message"
       width="medium"
       allowFullscreen={true}
+      closeOnOverlayClick={false}
       footer={isLoading ? undefined : footerActions}
     >
       {isLoading ? (

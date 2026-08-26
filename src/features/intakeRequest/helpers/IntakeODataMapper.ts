@@ -22,7 +22,7 @@ export class IntakeODataMapper {
     if (!raw) return "New";
     const str = String(raw).trim();
     if (/confirmed|confirm|converted|ticket|confirmticket/i.test(str)) return "Confirmed";
-    if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "InReview";
+    if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "New";
     if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
     if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
     if (/completed|hoàn tất/i.test(str)) return "Completed";

@@ -15,9 +15,7 @@ export class IntakeFilterHelper {
       }
       if (filter.status && filter.status !== "All") {
         const itemStatus = String(item.status || "").trim();
-        if (filter.status === "InReview") {
-          if (!/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(itemStatus)) return false;
-        } else if (filter.status === "Confirmed") {
+        if (filter.status === "Confirmed") {
           if (!/confirmed|confirm|converted|ticket|confirmticket/i.test(itemStatus)) return false;
         } else if (filter.status === "Rejected") {
           if (!/reject|từ chối/i.test(itemStatus)) return false;

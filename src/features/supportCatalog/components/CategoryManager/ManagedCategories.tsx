@@ -64,6 +64,8 @@ export const ManagedCategories: React.FC<
       "Không thể tải danh sách Khách hàng.",
     );
 
+    const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
+
     React.useEffect(() => {
       let isMounted = true;
       const cat = catalog as any;
@@ -73,10 +75,16 @@ export const ManagedCategories: React.FC<
       if (typeof cat?.getCategoryRegionChoices === "function") {
         cat.getCategoryRegionChoices().then((items: string[]) => { if (isMounted && items?.length) setDynamicRegions(items); }).catch(() => { });
       }
+      
+      setIsMetricsLoading(true);
       if (typeof cat?.getCategoryMetrics === "function") {
-        cat.getCategoryMetrics().then((metrics: any) => { if (isMounted) setCategoryMetrics(metrics); }).catch(() => { });
+        cat.getCategoryMetrics().then((metrics: any) => { if (isMounted) setCategoryMetrics(metrics); }).catch(() => { })
+          .finally(() => { if (isMounted) setIsMetricsLoading(false); });
       } else if (typeof cat?.getCategoryTotalCount === "function") {
-        cat.getCategoryTotalCount().then((count: number) => { if (isMounted) setCategoryTotalCount(count); }).catch(() => { });
+        cat.getCategoryTotalCount().then((count: number) => { if (isMounted) setCategoryTotalCount(count); }).catch(() => { })
+          .finally(() => { if (isMounted) setIsMetricsLoading(false); });
+      } else {
+        setIsMetricsLoading(false);
       }
       return () => { isMounted = false; };
     }, [catalog]);
@@ -218,7 +226,7 @@ export const ManagedCategories: React.FC<
           activeCount={activeCount} 
           inactiveCount={inactiveCount} 
           isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} 
-          isLoading={vm.isLoading} 
+          isLoading={vm.isLoading || isMetricsLoading} 
           activeStatus={listFilters.selectedStatus}
           onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
         />

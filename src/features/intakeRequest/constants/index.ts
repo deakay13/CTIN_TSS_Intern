@@ -7,7 +7,7 @@ export const INTAKE_PERMISSION_ACTION_CODES = {
   INTAKE_REJECT: 'intake.reject',
   INTAKE_MARK_DUPLICATE: 'intake.mark_duplicate',
   INTAKE_ATTACHMENT_MANAGE: 'intake.attachment.manage',
-  INTAKE_ACKNOWLEDGE: 'intake.acknowledge',
+
   INTAKE_RETRY: 'intake.retry',
 } as const;
 

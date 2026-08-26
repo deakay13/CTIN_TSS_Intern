@@ -98,17 +98,29 @@ export function useIntakeList(service: IntakeService) {
   const statusCounts = React.useMemo(() => {
     const all = allRawRequests.length;
     const newCount = allRawRequests.filter((r) => /new|mới/i.test(r.status)).length;
-    const inReviewCount = allRawRequests.filter((r) => /inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(r.status)).length;
-    const confirmedCount = allRawRequests.filter((r) => /confirmed|confirm|converted|ticket/i.test(r.status)).length;
+    const confirmedCount = allRawRequests.filter((r) => /confirmed|confirm|converted|ticket|completed/i.test(r.status)).length;
     const rejectedCount = allRawRequests.filter((r) => /reject|từ chối/i.test(r.status)).length;
     const duplicateCount = allRawRequests.filter((r) => /duplicate|trùng lặp/i.test(r.status)).length;
+    
+    // Cần bổ sung thông tin (Thiếu khách hàng, dự án, thiết bị, serial)
+    const needsInfoCount = allRawRequests.filter((r) => {
+      if (/confirmed|confirm|converted|ticket|completed|reject|từ chối|duplicate|trùng lặp|archived/i.test(r.status)) return false;
+      return !r.suggestedCustomerId || !r.suggestedProjectId || !r.suggestedDeviceId || !r.suggestedSerial;
+    }).length;
+
+    // Chưa phản hồi Email (Đã tạo ticket nhưng chưa gửi mail)
+    const unrepliedCount = allRawRequests.filter((r) => 
+      /confirmed|confirm|converted|ticket|completed/i.test(r.status) && !r.isReplied
+    ).length;
+
     return {
       all,
       new: newCount,
-      inReview: inReviewCount,
       confirmed: confirmedCount,
       rejected: rejectedCount,
       duplicate: duplicateCount,
+      needsInfo: needsInfoCount,
+      unreplied: unrepliedCount,
     };
   }, [allRawRequests]);
 

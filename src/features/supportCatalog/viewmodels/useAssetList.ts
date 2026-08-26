@@ -55,8 +55,9 @@ export const useAssetListFilters = (context: IMdmListContextFilter = {}) => {
     return {
       keyword: debouncedSearchTerm.trim() || undefined,
       status: selectedStatus === "all" ? undefined : selectedStatus,
+      projectId: context.invalid ? undefined : context.projectId,
     };
-  }, [debouncedSearchTerm, selectedStatus]);
+  }, [debouncedSearchTerm, selectedStatus, context.invalid, context.projectId]);
 
   return {
     searchTerm, setSearchTerm,
@@ -134,9 +135,9 @@ export const useAssetList = (
       vm.records.filter((asset: IAsset) => {
         if (context.invalid) return false;
         if (!context.projectId) return true;
-        return deviceProjectsMap
-          .get(asset.id)
-          ?.some((project) => project.id === context.projectId) || false;
+        const mappedProjects = deviceProjectsMap.get(asset.id);
+        const hasMappedProject = mappedProjects?.some((project) => project.id === context.projectId) || false;
+        return hasMappedProject || asset.supportProjectId === context.projectId;
       }),
     [vm.records, context.invalid, context.projectId, deviceProjectsMap],
   );
@@ -203,9 +204,7 @@ export const useAssetList = (
     selectedVendor !== "all" ||
     selectedVendorSupportStatus !== "all" ||
     startDate ||
-    endDate ||
-    context.projectId ||
-    debouncedSearchTerm.trim() !== ""
+    endDate
   );
 
   return {

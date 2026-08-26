@@ -176,5 +176,17 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   public async getEmployeeOptions(): Promise<{ value: string; label: string; id?: number }[]> {
     return this.lookupRepo.getEmployeeOptions();
   }
+
+  public async getProjectMetrics() {
+    return this.projectRepo.getProjectMetrics();
+  }
+
+  public async getAssetMetrics() {
+    return this.assetRepo.getAssetMetrics();
+  }
+
+  public async getCategoryMetrics() {
+    return this.categoryRepo.getCategoryMetrics();
+  }
 }
 

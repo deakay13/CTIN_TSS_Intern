@@ -65,22 +65,14 @@ export const ManagedProjects: React.FC<
     [catalog, mdmAccess],
   );
   const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
-  const requiresCompleteDataset = Boolean(
-    contextFilter.customerCode ||
-    contextFilter.projectId ||
-    listFilters.searchTerm ||
-    listFilters.selectedRegion ||
-    listFilters.selectedStatus !== "all" ||
-    listFilters.startDate ||
-    listFilters.endDate
-  );
+  const requiresCompleteDataset = false;
   const editor = React.useMemo(() => ({
     list: () => catalog.listProjects(),
-    listPage: !requiresCompleteDataset && catalog.listProjectsPage
+    listPage: catalog.listProjectsPage
       ? (request: any) => catalog.listProjectsPage!({ ...request, ...listFilters.pageRequest })
       : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, listFilters.pageRequest, requiresCompleteDataset, service]);
+  }), [catalog, listFilters.pageRequest, service]);
   const vm = useCatalogCursorPagedEditorVM(
     editor,
     "Không thể tải danh sách Dự án.",
@@ -117,21 +109,27 @@ export const ManagedProjects: React.FC<
   }, [catalog]);
 
   const [projectMetrics, setProjectMetrics] = React.useState<{ totalCount: number; activeCount: number; inactiveCount: number; expiredCount: number }>();
+  const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
 
   React.useEffect(() => {
     let mounted = true;
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
     
+    setIsMetricsLoading(true);
     if (catalog.getProjectMetrics) {
       catalog.getProjectMetrics().then((metrics: any) => {
         if (mounted) {
           setProjectMetrics(metrics);
           setProjectTotalCount(metrics.totalCount);
         }
-      }).catch(() => {});
+      }).catch(() => {})
+        .finally(() => { if (mounted) setIsMetricsLoading(false); });
     } else if (catalog.getProjectTotalCount) {
-      catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
+      catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {})
+        .finally(() => { if (mounted) setIsMetricsLoading(false); });
+    } else {
+      setIsMetricsLoading(false);
     }
     return () => { mounted = false; };
   }, [catalog, loadSlaOptions]);
@@ -402,7 +400,7 @@ export const ManagedProjects: React.FC<
         inactiveCount={inactiveCount}
         expiredCount={expiredCount}
         isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
-        isLoading={vm.isLoading || isCategoriesLoading}
+        isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
         activeStatus={listFilters.selectedStatus}
         onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
       />
