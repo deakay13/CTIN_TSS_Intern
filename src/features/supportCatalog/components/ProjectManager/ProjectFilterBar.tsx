@@ -4,8 +4,7 @@ import FeatureDropdownField from "../FeatureDropdownField";
 import DateField from "@core/ui/DateField/DateField";
 import { formatRegionDisplay } from "@features/supportCore";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
-import { type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
-import { Icon } from "@fluentui/react";
+import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface IProjectFilterBarProps {
   isMobile: boolean;
@@ -129,26 +128,12 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         )}
       </div>
 
-      {(!!contextFilter || !!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all" || !!startDate || !!endDate) && (
+      {contextFilter && <MdmContextFilter {...contextFilter} />}
+
+      {(!!searchTerm.trim() || !!selectedRegion || selectedStatus !== "all" || !!startDate || !!endDate) && (
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "16px", padding: "8px 12px", backgroundColor: "#faf9f8", borderRadius: "8px", border: "1px solid #f3f2f1", fontSize: "13px" }}>
           <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
-          
-          {contextFilter && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              {contextFilter.invalid ? (
-                <>
-                  <Icon iconName="Warning" style={{ marginRight: "4px" }} />
-                  <strong>Liên kết bộ lọc không hợp lệ</strong>
-                </>
-              ) : (
-                <>
-                  Liên kết: <strong>{contextFilter.message}</strong>
-                </>
-              )}
-              <button onClick={() => contextFilter.onClear()} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa liên kết">✕</button>
-            </span>
-          )}
-          
+
           {searchTerm.trim() && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
               Từ khóa: <strong>"{searchTerm}"</strong>

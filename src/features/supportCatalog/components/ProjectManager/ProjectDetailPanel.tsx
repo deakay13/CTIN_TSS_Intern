@@ -26,6 +26,7 @@ export interface IProjectDetailPanelProps {
   isOpen: boolean;
   onDismiss: () => void;
   project?: ISupportProject | null;
+  getAssetsHref?: (project: ISupportProject) => string | undefined;
   getCustomerHref?: (project: ISupportProject) => string | undefined;
 }
 
@@ -53,28 +54,14 @@ const parseDeviceList = (project: ISupportProject) => {
   return list;
 };
 
-const deviceColumns: Column<any>[] = [
-  { id: 'name', title: 'Thiết bị', render: (item) => item.name, width: "150px" },
-  { id: 'vendor', title: 'Hãng', render: (item) => item.vendor, width: "100px" },
-  {
-    id: "actions",
-    title: "Thao tác",
-    width: "90px",
-    align: "center",
-    render: (item) => (
-      <div style={{ display: "flex", justifyContent: "center" }} onClick={(e) => e.stopPropagation()}>
-        <IconButton
-          iconProps={{ iconName: "EntryView" }}
-          title="Xem thiết bị"
-          ariaLabel="Xem thiết bị"
-          onClick={() => {
-            window.location.hash = `#/assets?search=${encodeURIComponent(item.name)}`;
-          }}
-        />
-      </div>
-    ),
-  },
-];
+interface IProjectDeviceSummary {
+  id: string;
+  name: string;
+  vendor: string;
+}
+
+const addSearchToHref = (href: string, search: string): string =>
+  `${href}${href.indexOf("?") >= 0 ? "&" : "?"}search=${encodeURIComponent(search)}`;
 
 const centerPaginationClass = mergeStyles({
   justifyContent: "center !important",
@@ -112,8 +99,41 @@ const cardStyle: React.CSSProperties = {
   padding: "12px 14px",
 };
 
-export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen, onDismiss, project, getCustomerHref }) => {
+export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
+  isOpen,
+  onDismiss,
+  project,
+  getAssetsHref,
+  getCustomerHref,
+}) => {
   const devices = React.useMemo(() => project ? parseDeviceList(project) : [], [project]);
+  const assetsHref = project ? getAssetsHref?.(project) : undefined;
+  const deviceColumns = React.useMemo<Column<IProjectDeviceSummary>[]>(() => {
+    const columns: Column<IProjectDeviceSummary>[] = [
+      { id: "name", title: "Thiết bị", render: (item) => item.name, width: "150px" },
+      { id: "vendor", title: "Hãng", render: (item) => item.vendor, width: "100px" },
+    ];
+    if (!assetsHref) return columns;
+    return [
+      ...columns,
+      {
+        id: "actions",
+        title: "Thao tác",
+        width: "90px",
+        align: "center",
+        render: (item) => (
+          <div style={{ display: "flex", justifyContent: "center" }} onClick={(event) => event.stopPropagation()}>
+            <IconButton
+              iconProps={{ iconName: "EntryView" }}
+              title="Xem thiết bị"
+              ariaLabel="Xem thiết bị"
+              href={`#${addSearchToHref(assetsHref, item.name)}`}
+            />
+          </div>
+        ),
+      },
+    ];
+  }, [assetsHref]);
   
   const [deviceSearchText, setDeviceSearchText] = React.useState("");
   const filteredDevices = React.useMemo(() => {
@@ -212,9 +232,9 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen,
             <Label style={{ padding: 0, color: "#605e5c", fontSize: "11px", fontWeight: 700, textTransform: "uppercase" }}>
               Danh sách thiết bị ({isLoading ? 0 : filteredDevices.length})
             </Label>
-            {!isLoading && devices.length > 0 && (
+            {!isLoading && devices.length > 0 && assetsHref && (
               <a
-                href={`#/assets?projectId=${project.id}`}
+                href={`#${assetsHref}`}
                 style={{ fontSize: "12px", color: "#0078d4", textDecoration: "none", cursor: "pointer", fontWeight: 600 }}
                 title="Xem tất cả thiết bị của dự án này"
               >

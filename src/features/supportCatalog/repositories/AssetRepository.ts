@@ -60,13 +60,17 @@ export default class AssetRepository extends ListRepository {
           "DeviceCode",
           "DeviceName",
           "SerialNumberNormalized",
-          "VendorIdId",
+          "VendorId/Id",
+          "VendorId/VendorName",
+          "VendorId/VendorID",
+          "VendorId/Title",
           "PartNumber",
           "InstallationLocation",
           "SupportStartAt",
           "SupportEndAt",
           "Status",
         ],
+        expand: ["VendorId"],
         filter: this.buildPageFilter(request),
         keyword: request.keyword,
         keywordFields: ["DeviceCode", "SerialNumberNormalized", "DeviceName", "PartNumber"],
@@ -171,13 +175,17 @@ export default class AssetRepository extends ListRepository {
           "DeviceCode",
           "DeviceName",
           "SerialNumberNormalized",
-          "VendorIdId",
+          "VendorId/Id",
+          "VendorId/VendorName",
+          "VendorId/VendorID",
+          "VendorId/Title",
           "PartNumber",
           "InstallationLocation",
           "SupportStartAt",
           "SupportEndAt",
           "Status",
         ],
+        expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
     } catch (err) {
@@ -198,12 +206,7 @@ export default class AssetRepository extends ListRepository {
   }
 
   public async getDeviceTypeChoices(): Promise<string[]> {
-    try {
-      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "DeviceType");
-      return choices && choices.length > 0 ? choices : ["Switch", "Router", "Firewall", "Server"];
-    } catch {
-      return ["Switch", "Router", "Firewall", "Server"];
-    }
+    return ["Switch", "Router", "Firewall", "Server"];
   }
 
 

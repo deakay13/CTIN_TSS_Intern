@@ -50,17 +50,13 @@ export const useAssetListFilters = (context: IMdmListContextFilter = {}) => {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
   const pageRequest = React.useMemo(() => {
-    const isVendorSupportStatusFiltered = selectedVendorSupportStatus !== "all";
-    const isDateFiltered = startDate || endDate;
-
     // Currently OData filter doesn't easily support dynamic date checks or computed statuses in listPage
     // so we still just pass the basic ones.
     return {
       keyword: debouncedSearchTerm.trim() || undefined,
-      projectId: context.projectId,
       status: selectedStatus === "all" ? undefined : selectedStatus,
     };
-  }, [debouncedSearchTerm, context.projectId, selectedStatus]);
+  }, [debouncedSearchTerm, selectedStatus]);
 
   return {
     searchTerm, setSearchTerm,
@@ -203,6 +199,7 @@ export const useAssetList = (
   // Because we support OData paging, requiresCompleteDataset shouldn't force fetching all items
   // unless we're filtering on properties not supported by OData (like Date bounds, computed vendor status, or projectId).
   const requiresCompleteDataset = Boolean(
+    context.projectId ||
     selectedVendor !== "all" ||
     selectedVendorSupportStatus !== "all" ||
     startDate ||

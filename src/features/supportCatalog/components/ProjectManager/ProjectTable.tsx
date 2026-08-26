@@ -99,7 +99,14 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   const columns: Column<ISupportProject>[] = [
     {
       id: "code", title: "Mã Dự án", width: "150px", sortAccessor: (item) => item.code,
-      render: (item) => item.code,
+      render: (item) => (
+        <MdmRecordLink
+          to={getAssetsHref?.(item)}
+          ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}
+        >
+          {item.code || "—"}
+        </MdmRecordLink>
+      ),
     },
     {
       id: "projectName", title: "Tên Dự án", width: "350px", sortAccessor: (item) => item.projectName || item.code,
@@ -123,7 +130,14 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "customerName", title: "Khách hàng", width: "350px", sortAccessor: (item) => item.customerName,
-      render: (item) => renderTwoLines(item.customerName),
+      render: (item) => (
+        <MdmRecordLink
+          to={getCustomerHref?.(item)}
+          ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}
+        >
+          {renderTwoLines(item.customerName)}
+        </MdmRecordLink>
+      ),
     },
     {
       id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,
