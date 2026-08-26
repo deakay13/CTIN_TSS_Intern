@@ -46,6 +46,17 @@ describe("EmployeeCapabilityViewModel", () => {
     expect(viewModel.errorMessage).toBeUndefined();
   });
 
+  test("forwards project paging requests without adding them to the snapshot", async () => {
+    const service = {
+      getProjectPage: jest.fn().mockResolvedValue({ items: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }], nextLink: "next-page" }),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await expect(viewModel.getProjectPage("CRM", "current-page")).resolves.toMatchObject({ nextLink: "next-page" });
+    expect(service.getProjectPage).toHaveBeenCalledWith("CRM", "current-page");
+    expect(viewModel.snapshot.projects).toEqual([]);
+  });
+
   test("saves a new record and reloads on success", async () => {
     const service = {
       getSnapshot: jest.fn().mockResolvedValue(snapshot),

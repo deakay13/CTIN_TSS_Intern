@@ -21,6 +21,8 @@ import {
   type IEmployeeCapabilityDraft,
   type IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
+import { AdmProjectPicker } from "./AdmProjectPicker";
+import { AdmEmployeePicker } from "./AdmEmployeePicker";
 
 type FieldErrors = Record<"employee" | "domain" | "specialization" | "region" | "level" | "role" | "effectiveFrom" | "effectiveTo", string | undefined>;
 
@@ -45,12 +47,95 @@ const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   DomainLead: "Phụ trách lĩnh vực",
 };
 
+const FORM_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    backgroundColor: "#ffffff",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        borderColor: "#94a3b8",
+      },
+      ":focus-within": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+      "::after": {
+        display: "none",
+      },
+    },
+  },
+  field: {
+    fontSize: "13px",
+    color: "#1e293b",
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: "13px",
+        fontWeight: "600" as const,
+        color: "#334155",
+      },
+    },
+  },
+};
+
+const FORM_DROPDOWN_STYLES = {
+  root: {
+    width: "100%",
+  },
+  title: {
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    lineHeight: "34px",
+    backgroundColor: "#ffffff",
+    fontSize: "13px",
+    color: "#1e293b",
+    boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        borderColor: "#0078d4",
+        backgroundColor: "#f8fafc",
+      },
+      ":focus": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: "34px",
+    lineHeight: "34px",
+    color: "#0078d4",
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: "13px",
+        fontWeight: "600" as const,
+        color: "#334155",
+      },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: "13px",
+  },
+};
+
 export interface IEmployeeCapabilityFormDialogProps {
   readonly isOpen: boolean;
   readonly snapshot: IEmployeeCapabilitySnapshot;
   readonly item?: IEmployeeCapability;
   readonly isSaving: boolean;
   readonly errorMessage?: string;
+  loadProjectOptions(keyword: string, nextLink?: string): Promise<{
+    readonly items: readonly { id: number; code: string; title: string }[];
+    readonly nextLink?: string;
+  }>;
   onDismiss(): void;
   onSave(draft: IEmployeeCapabilityDraft): Promise<boolean>;
 }
@@ -61,6 +146,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   item,
   isSaving,
   errorMessage,
+  loadProjectOptions,
   onDismiss,
   onSave,
 }) => {
@@ -118,13 +204,9 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       : activeSpecializations,
     [activeSpecializations, isEdit, snapshot.specializations, specializationId],
   );
-  const activeProjects = React.useMemo(
-    () => snapshot.projects.filter((project) => project.isActive),
-    [snapshot.projects],
-  );
-  const projectOptions = React.useMemo(
-    () => isEdit ? snapshot.projects.filter((project) => project.isActive || project.id === projectId) : activeProjects,
-    [activeProjects, isEdit, projectId, snapshot.projects],
+  const selectedProject = React.useMemo(
+    () => projectId === undefined ? undefined : snapshot.projects.find((project) => project.id === projectId),
+    [projectId, snapshot.projects],
   );
   const specializationOptions = React.useMemo<IDropdownOption[]>(
     () => specializationRecords
@@ -196,15 +278,15 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
             Chưa có đủ dữ liệu Nhân sự, Lĩnh vực và Chuyên môn đang hoạt động để tạo năng lực.
           </MessageBar>
         )}
-        <Dropdown
+        <AdmEmployeePicker
           label="Nhân sự"
           required
-          selectedKey={employeeId}
-          options={employeeOptions.map((employee) => ({ key: employee.id, text: employee.employeeCode ? `${employee.title} — ${employee.employeeCode}` : employee.title }))}
+          value={employeeId}
+          employees={employeeOptions}
           disabled={isEdit || isSaving || activeEmployees.length === 0}
           errorMessage={errors.employee}
           placeholder="Chọn nhân sự"
-          onChange={(_, option) => setEmployeeId(Number(option?.key))}
+          onChange={(id) => setEmployeeId(id)}
         />
         <Dropdown
           label="Lĩnh vực"
@@ -214,6 +296,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           disabled={isEdit || isSaving || activeDomains.length === 0}
           errorMessage={errors.domain}
           placeholder="Chọn lĩnh vực"
+          styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => {
             setDomainId(Number(option?.key));
             setSpecializationId(undefined);
@@ -227,6 +310,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           disabled={isEdit || isSaving || !domainId || specializationOptions.length === 0}
           errorMessage={errors.specialization}
           placeholder="Chọn chuyên môn"
+          styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setSpecializationId(Number(option?.key))}
         />
         <Dropdown
@@ -237,6 +321,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           disabled={isEdit || isSaving}
           errorMessage={errors.region}
           placeholder="Chọn khu vực"
+          styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setRegion(option?.key as EmployeeCapabilityRegion)}
         />
         <Dropdown
@@ -247,6 +332,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           disabled={isSaving}
           errorMessage={errors.level}
           placeholder="Chọn cấp hỗ trợ"
+          styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setMaxSupportLevel(option?.key as EmployeeCapabilityLevel)}
         />
         <Dropdown
@@ -257,15 +343,17 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           disabled={isEdit || isSaving}
           errorMessage={errors.role}
           placeholder="Chọn vai trò"
+          styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setCapabilityRole(option?.key as EmployeeCapabilityRole)}
         />
-        <Dropdown
+        <AdmProjectPicker
           label="Dự án"
-          selectedKey={projectId}
-          options={([{ key: "", text: "Áp dụng cho mọi dự án" } as IDropdownOption]).concat(projectOptions.map((project) => ({ key: project.id, text: displayProject(project.code, project.title) })))}
+          value={projectId}
+          selectedProject={selectedProject}
           disabled={isEdit || isSaving}
           placeholder="Áp dụng cho mọi dự án"
-          onChange={(_, option) => setProjectId(option?.key === "" ? undefined : Number(option?.key))}
+          loadOptions={loadProjectOptions}
+          onChange={(id) => setProjectId(id)}
         />
         <TextField
           label="Ngày bắt đầu hiệu lực"
@@ -274,6 +362,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           value={effectiveFrom}
           disabled={isSaving}
           errorMessage={errors.effectiveFrom}
+          styles={FORM_TEXT_FIELD_STYLES}
           onChange={(_, value) => setEffectiveFrom(value || "")}
         />
         <TextField
@@ -282,6 +371,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           value={effectiveTo}
           disabled={isSaving}
           errorMessage={errors.effectiveTo}
+          styles={FORM_TEXT_FIELD_STYLES}
           onChange={(_, value) => setEffectiveTo(value || "")}
         />
         <Checkbox

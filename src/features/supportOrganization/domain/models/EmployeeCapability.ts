@@ -34,6 +34,11 @@ export interface IEmployeeCapabilityProjectReference {
   readonly isActive: boolean;
 }
 
+export interface IEmployeeCapabilityProjectPage {
+  readonly items: readonly IEmployeeCapabilityProjectReference[];
+  readonly nextLink?: string;
+}
+
 export interface IEmployeeCapabilityDraft {
   readonly employeeId: number;
   readonly specializationId: number;

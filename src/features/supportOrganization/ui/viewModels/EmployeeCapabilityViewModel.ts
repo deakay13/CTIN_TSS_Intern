@@ -4,6 +4,7 @@ import type {
   EmployeeCapabilityRole,
   IEmployeeCapability,
   IEmployeeCapabilityDraft,
+  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
@@ -48,6 +49,10 @@ export class EmployeeCapabilityViewModel {
 
   public async retry(): Promise<void> {
     await this.load();
+  }
+
+  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
+    return this.service.getProjectPage(keyword, nextLink);
   }
 
   public setSearchQuery(value: string): void {

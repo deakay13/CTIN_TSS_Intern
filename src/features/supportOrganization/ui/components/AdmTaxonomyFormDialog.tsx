@@ -48,6 +48,119 @@ type FieldErrors = Record<string, string | undefined>;
 
 const emptyErrors = (): FieldErrors => ({ code: undefined, title: undefined, parent: undefined, sortOrder: undefined });
 
+const FORM_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    backgroundColor: "#ffffff",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        borderColor: "#94a3b8",
+      },
+      ":focus-within": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+      "::after": {
+        display: "none",
+      },
+    },
+  },
+  field: {
+    fontSize: "13px",
+    color: "#1e293b",
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: "13px",
+        fontWeight: "600" as const,
+        color: "#334155",
+      },
+    },
+  },
+};
+
+const FORM_MULTILINE_TEXT_FIELD_STYLES = {
+  fieldGroup: {
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        borderColor: "#94a3b8",
+      },
+      ":focus-within": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+      "::after": {
+        display: "none",
+      },
+    },
+  },
+  field: {
+    fontSize: "13px",
+    color: "#1e293b",
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: "13px",
+        fontWeight: "600" as const,
+        color: "#334155",
+      },
+    },
+  },
+};
+
+const FORM_DROPDOWN_STYLES = {
+  root: {
+    width: "100%",
+  },
+  title: {
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    lineHeight: "34px",
+    backgroundColor: "#ffffff",
+    fontSize: "13px",
+    color: "#1e293b",
+    boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        borderColor: "#0078d4",
+        backgroundColor: "#f8fafc",
+      },
+      ":focus": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
+      },
+    },
+  },
+  caretDownWrapper: {
+    height: "34px",
+    lineHeight: "34px",
+    color: "#0078d4",
+  },
+  subComponentStyles: {
+    label: {
+      root: {
+        fontSize: "13px",
+        fontWeight: "600" as const,
+        color: "#334155",
+      },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: "13px",
+  },
+};
+
 const getParentId = (kind: AdmTaxonomyKind, item?: TaxonomyRecord): number | undefined => {
   if (!item) return undefined;
   if (kind === "specialization") return (item as IAdmSpecialization).domainId;
@@ -169,6 +282,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           disabled={isEdit || isSaving}
           errorMessage={errors.code}
           description={isEdit ? "Mã được giữ ổn định sau khi tạo." : "Mã là định danh duy nhất và không thể thay đổi sau khi tạo."}
+          styles={FORM_TEXT_FIELD_STYLES}
           onChange={(_, value) => setCode(value || "")}
         />
         <TextField
@@ -177,6 +291,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           value={title}
           disabled={isSaving}
           errorMessage={errors.title}
+          styles={FORM_TEXT_FIELD_STYLES}
           onChange={(_, value) => setTitle(value || "")}
         />
         {kind === "domain" && (
@@ -184,6 +299,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
             label="Tên tiếng Anh"
             value={englishName}
             disabled={isSaving}
+            styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, value) => setEnglishName(value || "")}
           />
         )}
@@ -196,6 +312,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
             disabled={isSaving || parentOptions.length === 0}
             errorMessage={errors.parent || (parentOptions.length === 0 ? `Chưa có ${parentLabel.toLocaleLowerCase()} đang hoạt động để chọn.` : undefined)}
             placeholder={`Chọn ${parentLabel.toLocaleLowerCase()}`}
+            styles={FORM_DROPDOWN_STYLES}
             onChange={(_, option) => setParentId(Number(option?.key))}
           />
         )}
@@ -208,6 +325,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           value={sortOrder}
           disabled={isSaving}
           errorMessage={errors.sortOrder}
+          styles={FORM_TEXT_FIELD_STYLES}
           onChange={(_, value) => setSortOrder(value || "0")}
         />
         <TextField
@@ -216,6 +334,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           rows={3}
           value={description}
           disabled={isSaving}
+          styles={FORM_MULTILINE_TEXT_FIELD_STYLES}
           onChange={(_, value) => setDescription(value || "")}
         />
       </Stack>

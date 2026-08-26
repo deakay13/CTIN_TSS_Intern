@@ -56,6 +56,7 @@ describe("EmployeeCapabilityFormDialog", () => {
         isOpen: true,
         snapshot,
         isSaving: false,
+        loadProjectOptions: jest.fn().mockResolvedValue({ items: [] }),
         onDismiss: jest.fn(),
         onSave: jest.fn().mockResolvedValue(true),
         ...overrides,

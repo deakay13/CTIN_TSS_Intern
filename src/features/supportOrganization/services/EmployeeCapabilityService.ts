@@ -3,6 +3,7 @@ import type { IAdmActionAuthorizer } from "../../supportAccess/services/AdmAcces
 import type {
   IEmployeeCapability,
   IEmployeeCapabilityDraft,
+  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilitySnapshot,
 } from "../domain/models/EmployeeCapability";
 import { EmployeeCapabilityPolicy } from "../domain/policies/EmployeeCapabilityPolicy";
@@ -19,12 +20,17 @@ export class EmployeeCapabilityService {
     return this.repository.getSnapshot();
   }
 
+  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
+    this.requireManagePermission();
+    return this.repository.getProjectPage(keyword, nextLink);
+  }
+
   public async create(draft: IEmployeeCapabilityDraft): Promise<IEmployeeCapability> {
     this.requireManagePermission();
     EmployeeCapabilityPolicy.validateChoiceValues(draft);
     EmployeeCapabilityPolicy.validateEffectivePeriod(draft.effectiveFrom, draft.effectiveTo);
 
-    const snapshot = await this.repository.getSnapshot();
+    const snapshot = await this.withSelectedProject(await this.repository.getSnapshot(), draft.projectId);
     const lineage = EmployeeCapabilityPolicy.validateReferenceLineage(snapshot, draft);
     const capabilityKey = EmployeeCapabilityPolicy.buildCapabilityKey({
       employeeId: draft.employeeId,
@@ -75,6 +81,15 @@ export class EmployeeCapabilityService {
     const capability = snapshot.capabilities.find((item) => item.id === Number(id));
     if (!capability) throw new Error("Không tìm thấy năng lực cần cập nhật.");
     return capability;
+  }
+
+  private async withSelectedProject(
+    snapshot: IEmployeeCapabilitySnapshot,
+    projectId: number | undefined,
+  ): Promise<IEmployeeCapabilitySnapshot> {
+    if (projectId === undefined || snapshot.projects.some((item) => item.id === projectId)) return snapshot;
+    const project = await this.repository.getProjectById(projectId);
+    return project ? { ...snapshot, projects: [...snapshot.projects, project] } : snapshot;
   }
 
   private async withDuplicateMessage<T>(operation: () => Promise<T>): Promise<T> {

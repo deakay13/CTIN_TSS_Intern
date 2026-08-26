@@ -520,7 +520,7 @@ export const ManagedProjects: React.FC<
       </div>
       <ProjectFormModal
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
-        draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
+        draft={formVM.draft} setDraft={formVM.setDraft} customerWarning={formVM.customerWarning} formError={formVM.formError} vmError={vm.error}
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
         dynamicCategories={dynamicCategories} dynamicDeviceOptions={dynamicDeviceOptions} dynamicPoOptions={dynamicPoOptions}
         dynamicSlaOptions={dynamicSlaOptions} isSlaOptionsLoading={isSlaOptionsLoading}

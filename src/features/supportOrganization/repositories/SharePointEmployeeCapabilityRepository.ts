@@ -10,6 +10,7 @@ import type {
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityEmployeeReference,
   IEmployeeCapabilityMutableFields,
+  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilityProjectReference,
   IEmployeeCapabilitySnapshot,
   IEmployeeCapabilitySpecializationReference,
@@ -35,6 +36,8 @@ const EMPLOYEE_SELECT = ["Id", "Title", "EmployeeKey", "IsTssActive"];
 const DOMAIN_SELECT = ["Id", "Title", "IsActive"];
 const SPECIALIZATION_SELECT = ["Id", "Title", "SpecializationCode", "DomainId/Id", "DomainId/Title", "IsActive"];
 const PROJECT_SELECT = ["Id", "Title", "ProjectCode", "ProjectName", "IsActive"];
+const PROJECT_PAGE_SIZE = 50;
+const PROJECT_REFERENCE_BATCH_SIZE = 50;
 
 export class SharePointEmployeeCapabilityRepository extends ListRepository implements IEmployeeCapabilityRepository {
   public constructor(context: WebPartContext) {
@@ -42,7 +45,7 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
   }
 
   public async getSnapshot(): Promise<IEmployeeCapabilitySnapshot> {
-    const [capabilityItems, employeeItems, domainItems, specializationItems, projectItems] = await Promise.all([
+    const [capabilityItems, employeeItems, domainItems, specializationItems] = await Promise.all([
       this.getAllItems<any>(LISTS.capabilities, {
         select: CAPABILITY_SELECT,
         expand: ["EmployeeId", "SpecializationId", "ProjectId"],
@@ -55,8 +58,8 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
         expand: ["DomainId"],
         orderBy: [{ field: "Title" }],
       }),
-      this.getAllItems<any>(LISTS.projects, { select: PROJECT_SELECT, orderBy: [{ field: "ProjectCode" }, { field: "Title" }] }),
     ]);
+    const projectItems = await this.getReferencedProjectItems(capabilityItems);
 
     const employees = employeeItems.map((item) => this.mapEmployee(item));
     const domains = domainItems.map((item) => ({
@@ -74,6 +77,27 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     };
   }
 
+  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
+    const page = nextLink
+      ? await this.getItemsByUrl<any>(nextLink)
+      : await this.getItems<any>(LISTS.projects, {
+        select: PROJECT_SELECT,
+        filter: this.projectSearchFilter(keyword),
+        orderBy: [{ field: "ProjectCode" }, { field: "Title" }],
+        top: PROJECT_PAGE_SIZE,
+      });
+
+    return {
+      items: page.items.map((item) => this.mapProject(item)),
+      nextLink: page.nextLink,
+    };
+  }
+
+  public async getProjectById(projectId: number): Promise<IEmployeeCapabilityProjectReference | undefined> {
+    const item = await this.getItemById<any>(LISTS.projects, projectId, { select: PROJECT_SELECT });
+    return item ? this.mapProject(item) : undefined;
+  }
+
   public async getByCapabilityKey(capabilityKey: string): Promise<IEmployeeCapability | undefined> {
     const snapshot = await this.getSnapshot();
     return snapshot.capabilities.find((item) => item.capabilityKey === capabilityKey);
@@ -84,7 +108,9 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     const employee = snapshot.employees.find((item) => item.id === draft.employeeId);
     const specialization = snapshot.specializations.find((item) => item.id === draft.specializationId);
     const domain = specialization && snapshot.domains.find((item) => item.id === specialization.domainId);
-    const project = draft.projectId === undefined ? undefined : snapshot.projects.find((item) => item.id === draft.projectId);
+    const project = draft.projectId === undefined
+      ? undefined
+      : snapshot.projects.find((item) => item.id === draft.projectId) || await this.getProjectById(draft.projectId);
     if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
       throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
     }
@@ -124,6 +150,31 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
       IsActive: updates.isActive,
     });
     return { ...existing, ...updates };
+  }
+
+  private async getReferencedProjectItems(capabilityItems: readonly any[]): Promise<readonly any[]> {
+    const projectIds = Array.from(new Set(capabilityItems
+      .map((item) => this.optionalLookupId(item.ProjectId, item.ProjectIdId))
+      .filter((id): id is number => id !== undefined)));
+    if (projectIds.length === 0) return [];
+
+    const batches: number[][] = [];
+    for (let index = 0; index < projectIds.length; index += PROJECT_REFERENCE_BATCH_SIZE) {
+      batches.push(projectIds.slice(index, index + PROJECT_REFERENCE_BATCH_SIZE));
+    }
+    const projectBatches = await Promise.all(batches.map((ids) => this.getAllItems<any>(LISTS.projects, {
+      select: PROJECT_SELECT,
+      filter: `(${ids.map((id) => `Id eq ${id}`).join(" or ")})`,
+      orderBy: [{ field: "ProjectCode" }, { field: "Title" }],
+    })));
+    return projectBatches.reduce<any[]>((all, batch) => all.concat(batch), []);
+  }
+
+  private projectSearchFilter(keyword: string): string | undefined {
+    const value = keyword.trim();
+    if (!value) return undefined;
+    const escaped = value.replace(/'/g, "''");
+    return `(substringof('${escaped}', ProjectCode) or substringof('${escaped}', ProjectName) or substringof('${escaped}', Title))`;
   }
 
   private createPayload(

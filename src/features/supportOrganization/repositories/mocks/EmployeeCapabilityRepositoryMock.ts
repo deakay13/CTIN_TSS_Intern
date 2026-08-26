@@ -2,6 +2,8 @@ import type {
   IEmployeeCapability,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityMutableFields,
+  IEmployeeCapabilityProjectPage,
+  IEmployeeCapabilityProjectReference,
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import type { IEmployeeCapabilityRepository } from "../IEmployeeCapabilityRepository";
@@ -53,13 +55,30 @@ export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepo
   }];
 
   public async getSnapshot(): Promise<IEmployeeCapabilitySnapshot> {
+    const referencedProjectIds = new Set(this.capabilities
+      .map((capability) => capability.projectId)
+      .filter((projectId): projectId is number => projectId !== undefined));
     return clone({
       capabilities: this.capabilities,
       employees: this.employees,
       domains: this.domains,
       specializations: this.specializations,
-      projects: this.projects,
+      projects: this.projects.filter((project) => referencedProjectIds.has(project.id)),
     });
+  }
+
+  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
+    const search = keyword.trim().toLocaleLowerCase();
+    const matching = this.projects.filter((project) => !search || `${project.code} ${project.title}`.toLocaleLowerCase().includes(search));
+    const offset = Number(nextLink);
+    const start = Number.isInteger(offset) && offset > 0 ? offset : 0;
+    const items = matching.slice(start, start + 50);
+    const nextOffset = start + items.length;
+    return clone({ items, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined });
+  }
+
+  public async getProjectById(projectId: number): Promise<IEmployeeCapabilityProjectReference | undefined> {
+    return clone(this.projects.find((project) => project.id === projectId));
   }
 
   public async getByCapabilityKey(capabilityKey: string): Promise<IEmployeeCapability | undefined> {

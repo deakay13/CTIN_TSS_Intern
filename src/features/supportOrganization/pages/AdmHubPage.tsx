@@ -443,6 +443,24 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [access, assignmentVM, employeeVM, selectedTab, teamVM]);
   useRegisterMobileActions(`adm:${selectedTab}`, mobileActions);
 
+  const rbacMobileActionDiagnostic = React.useMemo(() => JSON.stringify({
+    event: "ADM_RBAC_MOBILE_ACTIONS_REGISTERED",
+    timestamp: new Date().toISOString(),
+    selectedTab,
+    isMobile,
+    viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+    canManageRoles: access.canManageRoles,
+    canPreviewPermissions: access.canPreviewPermissions,
+    registeredActions: mobileActions.map((item) => ({ id: item.id, visible: item.visible !== false })),
+    visibleActionCount: mobileActions.filter((item) => item.visible !== false).length,
+  }), [access.canManageRoles, access.canPreviewPermissions, isMobile, mobileActions, selectedTab]);
+
+  React.useEffect(() => {
+    if (selectedTab === "rbac") {
+      console.info("[ADM_RBAC_MOBILE_ACTIONS_REGISTERED]", rbacMobileActionDiagnostic);
+    }
+  }, [rbacMobileActionDiagnostic, selectedTab]);
+
   if (isAccessLoading) {
     return (
       <PageState 
@@ -476,40 +494,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       title="Quản trị hệ thống"
       description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
     >
-      <style>{`
-        .adm-pivot-header {
-          padding: 6px 20px 0 20px !important;
-          background-color: #ffffff !important;
-          position: relative !important;
-        }
-        .adm-pivot-header .ms-Pivot {
-          border-bottom: 1px solid #e2e8f0 !important;
-          position: relative !important;
-          overflow: visible !important;
-          height: 40px !important;
-        }
-        .adm-pivot-header .ms-Pivot-link {
-          height: 40px !important;
-          line-height: 40px !important;
-          margin: 0 !important;
-          position: relative !important;
-          overflow: visible !important;
-        }
-        .adm-pivot-header .ms-Pivot-link.is-selected {
-          position: relative !important;
-          overflow: visible !important;
-        }
-        .adm-pivot-header .ms-Pivot-link.is-selected::before {
-          content: '' !important;
-          position: absolute !important;
-          bottom: -1px !important;
-          left: 0 !important;
-          width: 100% !important;
-          height: 3px !important;
-          background-color: #0078d4 !important;
-          z-index: 9999 !important;
-        }
-      `}</style>
       <div
         style={{
           background: "#ffffff",

@@ -67,6 +67,34 @@ describe("SharePointEmployeeCapabilityRepository", () => {
       select: expect.arrayContaining(["DomainId/Id", "DomainId/Title"]),
       expand: ["DomainId"],
     }));
+    expect(getAllItems).toHaveBeenCalledWith("TSS_Projects", expect.objectContaining({
+      filter: "(Id eq 35)",
+    }));
+  });
+
+  it("loads project options one SharePoint page at a time and keeps the continuation link", async () => {
+    const repository = new SharePointEmployeeCapabilityRepository({} as any);
+    const getItems = jest.spyOn(repository as any, "getItems").mockResolvedValue({
+      items: [{ Id: 35, Title: "CRM", ProjectCode: "PRJ-CRM", ProjectName: "CRM" }],
+      nextLink: "next-page",
+    });
+    const getItemsByUrl = jest.spyOn(repository as any, "getItemsByUrl").mockResolvedValue({
+      items: [{ Id: 36, Title: "ERP", ProjectCode: "PRJ-ERP", ProjectName: "ERP" }],
+    });
+
+    await expect(repository.getProjectPage("CRM")).resolves.toEqual({
+      items: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
+      nextLink: "next-page",
+    });
+    expect(getItems).toHaveBeenCalledWith("TSS_Projects", expect.objectContaining({
+      filter: "(substringof('CRM', ProjectCode) or substringof('CRM', ProjectName) or substringof('CRM', Title))",
+      top: 50,
+    }));
+
+    await expect(repository.getProjectPage("CRM", "next-page")).resolves.toMatchObject({
+      items: [{ id: 36, code: "PRJ-ERP", title: "ERP" }],
+    });
+    expect(getItemsByUrl).toHaveBeenCalledWith("next-page");
   });
 
   it("writes numeric lookup IDs and does not persist a project lookup when the project is omitted", async () => {

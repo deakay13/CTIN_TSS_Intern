@@ -18,6 +18,7 @@ export interface IProjectFormModalProps {
   editingId?: number;
   draft: IProjectFormValues;
   setDraft: React.Dispatch<React.SetStateAction<IProjectFormValues>>;
+  customerWarning: string;
   formError?: string;
   vmError?: string;
   isSaving: boolean;
@@ -48,7 +49,7 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 
 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
-  isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
+  isOpen, onClose, editingId, draft, setDraft, customerWarning, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions,
   dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext
 }) => {
@@ -219,7 +220,12 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "16px", marginBottom: "16px" }}>
-          <CustomTextField label="Cảnh báo Khách hàng" value={draft.customerWarning} onChange={(val) => setDraft((c) => ({ ...c, customerWarning: val }))} />
+          <div>
+            <CustomTextField label="Cảnh báo Khách hàng" value={customerWarning} readOnly />
+            <div role="status" aria-live="polite" style={{ color: "#605e5c", fontSize: "12px", marginTop: "4px" }}>
+              Tự động tính theo ngày kết thúc dịch vụ.
+            </div>
+          </div>
         </div>
       </form>
     </Modal>

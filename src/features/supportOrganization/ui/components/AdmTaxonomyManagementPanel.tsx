@@ -6,11 +6,13 @@ import {
   type IColumn,
   Icon,
   IconButton,
+  type IButtonStyles,
+  type ISearchBoxStyles,
+  type IDropdownStyles,
   MessageBar,
   MessageBarType,
   Pivot,
   PivotItem,
-  PrimaryButton,
   SearchBox,
   SelectionMode,
   Spinner,
@@ -28,13 +30,20 @@ import { useIsMobile } from "@core/hooks";
 import type {
   AdmTaxonomyKind,
   IAdmDomain,
+  IAdmDomainDraft,
+  IAdmDomainUpdate,
   IAdmSpecialization,
+  IAdmSpecializationDraft,
+  IAdmSpecializationUpdate,
   IAdmTechnology,
+  IAdmTechnologyDraft,
+  IAdmTechnologyUpdate,
 } from "../../domain/models/AdmTaxonomy";
 import { ADM_TAXONOMY_KIND_LABELS } from "../../domain/models/AdmTaxonomy";
 import { AdmTaxonomyService } from "../../services/AdmTaxonomyService";
 import { AdmTaxonomyViewModel, type AdmTaxonomyStatusFilter } from "../viewModels/AdmTaxonomyViewModel";
 import { AdmTaxonomyFormDialog, type TaxonomyFormDraft } from "./AdmTaxonomyFormDialog";
+import { AdmTabHeader } from "./AdmTabHeader";
 
 type TaxonomyRecord = IAdmDomain | IAdmSpecialization | IAdmTechnology;
 
@@ -60,49 +69,254 @@ const STATUS_OPTIONS = [
   { key: "Inactive", text: "Đã ngừng" },
 ];
 
-const listTitleByKind: Record<AdmTaxonomyKind, string> = {
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
+  root: {
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", boxShadow: "0 2px 4px -1px rgba(0, 120, 212, 0.1)" },
+      ":focus-within": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+      "::after": { display: "none" },
+    },
+  },
+  field: {
+    fontSize: "13.5px",
+    color: "#1e293b",
+    selectors: { "::placeholder": { color: "#94a3b8", opacity: 1 } },
+  },
+  iconContainer: { color: "#0078d4", fontSize: "15px" },
+  clearButton: {
+    selectors: {
+      ".ms-Button": { color: "#94a3b8" },
+      ".ms-Button:hover": { color: "#e11d48", backgroundColor: "#ffe4e6", borderRadius: "4px" },
+    },
+  },
+};
+
+const FILTER_CALLOUT_PROPS = {
+  calloutMaxHeight: 260,
+};
+
+const dropdownStyles = (width: number | string, calloutMinWidth = 200): Partial<IDropdownStyles> => ({
+  root: { width },
+  title: {
+    height: "36px",
+    lineHeight: "34px",
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    fontSize: "13px",
+    color: "#1e293b",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", backgroundColor: "#f8fafc" },
+      ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+    },
+  },
+  caretDownWrapper: { height: "34px", lineHeight: "34px", color: "#0078d4" },
+  dropdownItemsWrapper: {
+    maxHeight: 250,
+    overflowY: "auto",
+  },
+  dropdownItem: {
+    minHeight: 34,
+    fontSize: "13px",
+    selectors: {
+      ":hover": { backgroundColor: "#f1f5f9" },
+    },
+  },
+  dropdownItemSelected: {
+    minHeight: 34,
+    fontSize: "13px",
+    backgroundColor: "#eff6ff",
+    color: "#1d4ed8",
+    fontWeight: 600,
+    selectors: {
+      ":hover": { backgroundColor: "#dbeafe" },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: "13px",
+    whiteSpace: "nowrap",
+  },
+  callout: {
+    maxHeight: 260,
+    minWidth: typeof width === "number" ? Math.max(width, calloutMinWidth) : calloutMinWidth,
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
+    overflow: "hidden",
+  },
+});
+
+const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#0078d4",
+    borderColor: "#93c5fd",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(0, 120, 212, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#eff6ff",
+        borderColor: "#0078d4",
+        color: "#1d4ed8",
+        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#dbeafe",
+      },
+    },
+  },
+  icon: {
+    color: "#0078d4 !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_DEACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#dc2626",
+    borderColor: "#fca5a5",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(220, 38, 38, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#fef2f2",
+        borderColor: "#dc2626",
+        color: "#991b1b",
+        boxShadow: "0 2px 4px rgba(220, 38, 38, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#fee2e2",
+      },
+    },
+  },
+  icon: {
+    color: "#dc2626 !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_ACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#16a34a",
+    borderColor: "#86efac",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(22, 163, 74, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#f0fdf4",
+        borderColor: "#16a34a",
+        color: "#15803d",
+        boxShadow: "0 2px 4px rgba(22, 163, 74, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#dcfce7",
+      },
+    },
+  },
+  icon: {
+    color: "#16a34a !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_HISTORY_BUTTON_STYLES = {
+  root: {
+    height: "30px",
+    width: "30px",
+    minWidth: "30px",
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    color: "#64748b",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        backgroundColor: "#f8fafc",
+        borderColor: "#0078d4",
+        color: "#0078d4",
+        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.15)",
+      },
+      ":active": {
+        backgroundColor: "#eff6ff",
+      },
+    },
+  },
+  icon: {
+    fontSize: "13px",
+  },
+};
+
+const auditListNames: Record<AdmTaxonomyKind, string> = {
   domain: "TSS_Domains",
   specialization: "TSS_Specializations",
   technology: "TSS_Technologies",
 };
 
-const auditFieldsByKind: Record<AdmTaxonomyKind, Record<string, string>> = {
+const auditFieldLabelsByKind: Record<AdmTaxonomyKind, Record<string, string>> = {
   domain: {
-    Title: "Tên Lĩnh vực",
-    DomainCode: "Mã Lĩnh vực",
-    EnglishName: "Tên tiếng Anh",
-    Description: "Mô tả",
-    SortOrder: "Thứ tự hiển thị",
+    Title: "Tên lĩnh vực",
+    Code: "Mã lĩnh vực",
+    SortOrder: "Thứ tự",
     IsActive: "Trạng thái",
+    Notes: "Ghi chú",
   },
   specialization: {
-    Title: "Tên Chuyên môn",
-    SpecializationCode: "Mã Chuyên môn",
-    DomainId: "Lĩnh vực",
-    Description: "Mô tả",
-    SortOrder: "Thứ tự hiển thị",
+    Title: "Tên chuyên môn",
+    Code: "Mã chuyên môn",
+    DomainId: "Lĩnh vực cha",
+    SortOrder: "Thứ tự",
     IsActive: "Trạng thái",
+    Notes: "Ghi chú",
   },
   technology: {
-    Title: "Tên Công nghệ",
-    TechnologyCode: "Mã Công nghệ",
-    SpecializationId: "Chuyên môn",
-    Description: "Mô tả",
-    SortOrder: "Thứ tự hiển thị",
+    Title: "Tên công nghệ",
+    Code: "Mã công nghệ",
+    SpecializationId: "Chuyên môn cha",
+    SortOrder: "Thứ tự",
     IsActive: "Trạng thái",
+    Notes: "Ghi chú",
   },
-};
-
-const getParentTitle = (kind: AdmTaxonomyKind, item: TaxonomyRecord): string | undefined => {
-  if (kind === "specialization") return (item as IAdmSpecialization).domainTitle;
-  if (kind === "technology") return (item as IAdmTechnology).specializationTitle;
-  return undefined;
 };
 
 const parentLabelByKind: Record<AdmTaxonomyKind, string | undefined> = {
   domain: undefined,
-  specialization: "Lĩnh vực",
-  technology: "Chuyên môn",
+  specialization: "Lĩnh vực cha",
+  technology: "Chuyên môn cha",
 };
 
 const statusBadge = (isActive: boolean): React.ReactElement => (
@@ -116,10 +330,10 @@ const statusBadge = (isActive: boolean): React.ReactElement => (
       padding: "3px 8px",
       fontSize: 12,
       fontWeight: 600,
+      whiteSpace: "nowrap",
       border: `1px solid ${isActive ? "#9fd7aa" : "#cbd5e1"}`,
       background: isActive ? "#f0f9f2" : "#f8fafc",
       color: isActive ? "#107c41" : "#475569",
-      whiteSpace: "nowrap",
     }}
   >
     <Icon aria-hidden="true" iconName={isActive ? "CompletedSolid" : "Blocked2"} styles={{ root: { fontSize: 12 } }} />
@@ -127,7 +341,10 @@ const statusBadge = (isActive: boolean): React.ReactElement => (
   </span>
 );
 
-export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelProps> = ({ service, context }) => {
+export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelProps> = ({
+  service,
+  context,
+}) => {
   const viewModel = React.useMemo(() => new AdmTaxonomyViewModel(service), [service]);
   const [revision, setRevision] = React.useState(0);
   const [selectedKind, setSelectedKind] = React.useState<AdmTaxonomyKind>("domain");
@@ -135,7 +352,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);
-  const forceRender = React.useCallback(() => setRevision((value) => value + 1), []);
+
+  const forceRender = React.useCallback(() => {
+    setRevision((value) => value + 1);
+  }, []);
 
   const auditRepository = React.useMemo(
     () => context ? new SharePointAuditRepository(context) : new MockAuditRepository(),
@@ -147,57 +367,68 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   );
 
   React.useEffect(() => {
-    let isCurrent = true;
+    let current = true;
     void viewModel.load().then(() => {
-      if (isCurrent) forceRender();
+      if (current) forceRender();
     });
-    return () => { isCurrent = false; };
-  }, [forceRender, viewModel]);
-
-  const records = React.useMemo<readonly TaxonomyRecord[]>(() => {
-    if (selectedKind === "domain") return viewModel.filteredDomains;
-    if (selectedKind === "specialization") return viewModel.filteredSpecializations;
-    return viewModel.filteredTechnologies;
-  }, [revision, selectedKind, viewModel]);
-
-  const updateStatus = React.useCallback(async (confirmation: IStatusConfirmation): Promise<void> => {
-    let success = false;
-    if (confirmation.kind === "domain") {
-      success = await viewModel.setDomainActive(confirmation.item.id, confirmation.nextIsActive);
-    } else if (confirmation.kind === "specialization") {
-      success = await viewModel.setSpecializationActive(confirmation.item.id, confirmation.nextIsActive);
-    } else {
-      success = await viewModel.setTechnologyActive(confirmation.item.id, confirmation.nextIsActive);
-    }
-    forceRender();
-    if (success) setStatusConfirmation(undefined);
+    return () => {
+      current = false;
+    };
   }, [forceRender, viewModel]);
 
   const saveForm = React.useCallback(async (draft: TaxonomyFormDraft): Promise<boolean> => {
-    if (!form) return false;
-    let success = false;
-    if (form.kind === "domain") {
-      success = await viewModel.saveDomain(draft as any, form.item?.id);
-    } else if (form.kind === "specialization") {
-      success = await viewModel.saveSpecialization(draft as any, form.item?.id);
-    } else {
-      success = await viewModel.saveTechnology(draft as any, form.item?.id);
-    }
+    const kind = form?.kind ?? selectedKind;
+    const id = form?.item?.id;
+    const saved = kind === "domain"
+      ? await viewModel.saveDomain(draft as IAdmDomainDraft | IAdmDomainUpdate, id)
+      : kind === "specialization"
+        ? await viewModel.saveSpecialization(draft as IAdmSpecializationDraft | IAdmSpecializationUpdate, id)
+        : await viewModel.saveTechnology(draft as IAdmTechnologyDraft | IAdmTechnologyUpdate, id);
     forceRender();
-    return success;
-  }, [forceRender, form, viewModel]);
+    return saved;
+  }, [forceRender, form?.item?.id, form?.kind, selectedKind, viewModel]);
+
+  const updateStatus = React.useCallback(async (confirmation: IStatusConfirmation): Promise<void> => {
+    const saved = confirmation.kind === "domain"
+      ? await viewModel.setDomainActive(confirmation.item.id, confirmation.nextIsActive)
+      : confirmation.kind === "specialization"
+        ? await viewModel.setSpecializationActive(confirmation.item.id, confirmation.nextIsActive)
+        : await viewModel.setTechnologyActive(confirmation.item.id, confirmation.nextIsActive);
+    forceRender();
+    if (saved) {
+      setStatusConfirmation(undefined);
+    }
+  }, [forceRender, viewModel]);
 
   const openAudit = React.useCallback(async (kind: AdmTaxonomyKind, item: TaxonomyRecord): Promise<void> => {
     const request = auditViewModel.open(
-      listTitleByKind[kind],
+      auditListNames[kind],
       item.id,
       item.title,
-      auditFieldsByKind[kind],
+      auditFieldLabelsByKind[kind],
     );
     forceRender();
     await request;
     forceRender();
   }, [auditViewModel, forceRender]);
+
+  const getParentTitle = (kind: AdmTaxonomyKind, item: TaxonomyRecord): string | undefined => {
+    if (kind === "specialization") {
+      const parentId = (item as IAdmSpecialization).domainId;
+      return viewModel.domains.find((domain) => domain.id === parentId)?.title;
+    }
+    if (kind === "technology") {
+      const parentId = (item as IAdmTechnology).specializationId;
+      return viewModel.specializations.find((spec) => spec.id === parentId)?.title;
+    }
+    return undefined;
+  };
+
+  const records: readonly TaxonomyRecord[] = selectedKind === "domain"
+    ? viewModel.filteredDomains
+    : selectedKind === "specialization"
+      ? viewModel.filteredSpecializations
+      : viewModel.filteredTechnologies;
 
   const columns = React.useMemo<IColumn[]>(() => {
     const parentLabel = parentLabelByKind[selectedKind];
@@ -205,9 +436,12 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       {
         key: "code",
         name: "Mã",
-        minWidth: isTabletOrSmaller ? 110 : 150,
-        maxWidth: isTabletOrSmaller ? 160 : 210,
-        onRender: (item: TaxonomyRecord) => <span style={{ fontWeight: 600, color: "#1d4ed8" }}>{item.code}</span>,
+        minWidth: 100,
+        maxWidth: 130,
+        isResizable: true,
+        onRender: (item: TaxonomyRecord) => (
+          <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#1d4ed8" }}>{item.code}</span>
+        ),
       },
       {
         key: "title",
@@ -244,27 +478,26 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       {
         key: "actions",
         name: "Thao tác",
-        minWidth: isTabletOrSmaller ? 224 : 280,
-        maxWidth: isTabletOrSmaller ? 245 : 310,
+        minWidth: isTabletOrSmaller ? 220 : 260,
+        maxWidth: isTabletOrSmaller ? 245 : 290,
         onRender: (item: TaxonomyRecord) => (
-          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }}>
+          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
             <DefaultButton
               text="Chỉnh sửa"
               iconProps={{ iconName: "Edit" }}
-              styles={{ root: { borderColor: "#94a3b8", boxShadow: "0 1px 2px rgba(15,23,42,.08)" } }}
+              styles={ACTION_EDIT_BUTTON_STYLES}
               onClick={() => setForm({ kind: selectedKind, item })}
             />
             <DefaultButton
               text={item.isActive ? "Ngừng" : "Kích hoạt"}
               iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
-              styles={{ root: item.isActive
-                ? { background: "#e11d48", borderColor: "#e11d48", color: "#fff", boxShadow: "0 1px 2px rgba(225,29,72,.28)" }
-                : { background: "#0078d4", borderColor: "#0078d4", color: "#fff", boxShadow: "0 1px 2px rgba(0,120,212,.28)" } }}
+              styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
               disabled={viewModel.changingStatusId === item.id}
               onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
             />
             <IconButton
               iconProps={{ iconName: "History" }}
+              styles={ACTION_HISTORY_BUTTON_STYLES}
               title={`Xem lịch sử thay đổi ${item.title}`}
               ariaLabel={`Xem lịch sử thay đổi ${item.title}`}
               onClick={() => void openAudit(selectedKind, item)}
@@ -285,25 +518,18 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   }
 
   const selectedLabel = ADM_TAXONOMY_KIND_LABELS[selectedKind];
-  const selectedIcon = selectedKind === "domain" ? "Globe" : selectedKind === "specialization" ? "BuildQueue" : "Code";
 
   return (
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
-      <Stack horizontal={!isMobile} verticalAlign={isMobile ? undefined : "center"} horizontalAlign="space-between" tokens={{ childrenGap: 12 }}>
-        <Stack tokens={{ childrenGap: 4 }}>
-          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
-            <Icon aria-hidden="true" iconName="BuildQueue" styles={{ root: { color: "#0078d4", fontSize: 20 } }} />
-            <span style={{ fontSize: 18, fontWeight: 700, color: "#0f172a" }}>Danh mục chuyên môn</span>
-          </Stack>
-          <span style={{ color: "#475569", fontSize: 13 }}>Quản lý cây Lĩnh vực, Chuyên môn và Công nghệ dùng chung cho các phase sau.</span>
-        </Stack>
-        <PrimaryButton
-          text={`Thêm ${selectedLabel.toLocaleLowerCase()}`}
-          iconProps={{ iconName: "Add" }}
-          styles={isMobile ? { root: { width: "100%" } } : undefined}
-          onClick={() => setForm({ kind: selectedKind })}
-        />
-      </Stack>
+      <AdmTabHeader
+        title="Danh mục chuyên môn"
+        subtitle="Quản lý cây Lĩnh vực, Chuyên môn và Công nghệ dùng chung cho các phase sau."
+        badgeText="Danh mục dùng chung"
+        iconName="BuildQueue"
+        actionText={`Thêm ${selectedLabel.toLocaleLowerCase()}`}
+        actionIconName="Add"
+        onActionClick={() => setForm({ kind: selectedKind })}
+      />
 
       {viewModel.errorMessage && (
         <MessageBar
@@ -327,19 +553,28 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         <PivotItem headerText="Công nghệ" itemKey="technology" itemIcon="Code" />
       </Pivot>
 
-      <Stack horizontal={!isMobile} tokens={{ childrenGap: 10 }}>
-        <SearchBox
-          ariaLabel={`Tìm kiếm ${selectedLabel.toLocaleLowerCase()}`}
-          placeholder="Tìm theo mã, tên hoặc danh mục cha"
-          value={viewModel.searchQuery}
-          styles={{ root: { width: isMobile ? "100%" : 360 } }}
-          onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }}
-        />
+      <Stack
+        horizontal={!isMobile}
+        wrap
+        verticalAlign="center"
+        tokens={{ childrenGap: 10 }}
+        style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+      >
+        <div style={{ flex: isMobile ? undefined : "1 1 280px", width: isMobile ? "100%" : undefined }}>
+          <SearchBox
+            ariaLabel={`Tìm kiếm ${selectedLabel.toLocaleLowerCase()}`}
+            placeholder="Tìm theo mã, tên hoặc danh mục cha"
+            value={viewModel.searchQuery}
+            styles={SEARCH_BOX_STYLES}
+            onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }}
+          />
+        </div>
         <Dropdown
           ariaLabel="Lọc theo trạng thái"
           selectedKey={viewModel.statusFilter}
           options={STATUS_OPTIONS}
-          styles={{ root: { width: isMobile ? "100%" : 190 } }}
+          styles={dropdownStyles(isMobile ? "100%" : 190)}
+          calloutProps={FILTER_CALLOUT_PROPS}
           onChange={(_, option) => {
             viewModel.setStatusFilter((option?.key || "ALL") as AdmTaxonomyStatusFilter);
             forceRender();
@@ -350,8 +585,23 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       {records.length === 0 ? (
         <PageState
           kind="empty"
-          message={`Chưa có ${selectedLabel.toLocaleLowerCase()} phù hợp với điều kiện lọc.`}
-          action={{ label: `Thêm ${selectedLabel.toLocaleLowerCase()}`, onClick: () => setForm({ kind: selectedKind }) }}
+          message={
+            viewModel.searchQuery || viewModel.statusFilter !== "ALL"
+              ? `Không tìm thấy ${selectedLabel.toLocaleLowerCase()} nào phù hợp với bộ lọc hiện tại.`
+              : `Chưa có ${selectedLabel.toLocaleLowerCase()} nào trong hệ thống.`
+          }
+          action={
+            viewModel.searchQuery || viewModel.statusFilter !== "ALL"
+              ? {
+                  label: "Xóa bộ lọc",
+                  onClick: () => {
+                    viewModel.setSearchQuery("");
+                    viewModel.setStatusFilter("ALL");
+                    forceRender();
+                  },
+                }
+              : undefined
+          }
         />
       ) : isMobile ? (
         <Stack tokens={{ childrenGap: 10 }}>
@@ -369,15 +619,26 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
               )}
               <span style={{ fontSize: 13, color: "#475569" }}>Thứ tự hiển thị: {item.sortOrder}</span>
               <Stack horizontal wrap tokens={{ childrenGap: 8 }}>
-                <DefaultButton text="Chỉnh sửa" iconProps={{ iconName: "Edit" }} onClick={() => setForm({ kind: selectedKind, item })} />
+                <DefaultButton
+                  text="Chỉnh sửa"
+                  iconProps={{ iconName: "Edit" }}
+                  styles={ACTION_EDIT_BUTTON_STYLES}
+                  onClick={() => setForm({ kind: selectedKind, item })}
+                />
                 <DefaultButton
                   text={item.isActive ? "Ngừng" : "Kích hoạt"}
                   iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
-                  styles={{ root: item.isActive ? { background: "#e11d48", borderColor: "#e11d48", color: "#fff" } : { background: "#0078d4", borderColor: "#0078d4", color: "#fff" } }}
+                  styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
                   disabled={viewModel.changingStatusId === item.id}
                   onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
                 />
-                <IconButton iconProps={{ iconName: "History" }} title="Xem lịch sử thay đổi" ariaLabel={`Xem lịch sử thay đổi ${item.title}`} onClick={() => void openAudit(selectedKind, item)} />
+                <IconButton
+                  iconProps={{ iconName: "History" }}
+                  styles={ACTION_HISTORY_BUTTON_STYLES}
+                  title="Xem lịch sử thay đổi"
+                  ariaLabel={`Xem lịch sử thay đổi ${item.title}`}
+                  onClick={() => void openAudit(selectedKind, item)}
+                />
               </Stack>
             </Stack>
           ))}

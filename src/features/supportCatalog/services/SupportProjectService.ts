@@ -2,6 +2,7 @@ import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/
 import type { ISupportProject } from "../models/ISupportProject";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 import type { IMdmActionAuthorizer } from "./MdmAccessService";
+import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 
 export default class SupportProjectService {
   public constructor(
@@ -74,6 +75,9 @@ export default class SupportProjectService {
       code,
       projectName,
       customerName,
+      customerWarning: CustomerServiceWarningPolicy.calculate(
+        draft.customerServiceEndAt,
+      ),
     };
   }
 }

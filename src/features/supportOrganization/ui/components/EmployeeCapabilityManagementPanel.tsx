@@ -5,11 +5,13 @@ import {
   Dropdown,
   Icon,
   IconButton,
+  type IButtonStyles,
   type IColumn,
   type IDropdownOption,
+  type IDropdownStyles,
+  type ISearchBoxStyles,
   MessageBar,
   MessageBarType,
-  PrimaryButton,
   SearchBox,
   SelectionMode,
   Stack,
@@ -35,6 +37,7 @@ import {
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
 import { EmployeeCapabilityViewModel, type EmployeeCapabilityStatusFilter } from "../viewModels/EmployeeCapabilityViewModel";
 import { EmployeeCapabilityFormDialog } from "./EmployeeCapabilityFormDialog";
+import { AdmTabHeader } from "./AdmTabHeader";
 
 export interface IEmployeeCapabilityManagementPanelProps {
   readonly service: EmployeeCapabilityService;
@@ -51,6 +54,218 @@ const STATUS_OPTIONS = [
   { key: "Active", text: "Đang hoạt động" },
   { key: "Inactive", text: "Đã ngừng" },
 ];
+
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
+  root: {
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", boxShadow: "0 2px 4px -1px rgba(0, 120, 212, 0.1)" },
+      ":focus-within": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+      "::after": { display: "none" },
+    },
+  },
+  field: {
+    fontSize: "13.5px",
+    color: "#1e293b",
+    selectors: { "::placeholder": { color: "#94a3b8", opacity: 1 } },
+  },
+  iconContainer: { color: "#0078d4", fontSize: "15px" },
+  clearButton: {
+    selectors: {
+      ".ms-Button": { color: "#94a3b8" },
+      ".ms-Button:hover": { color: "#e11d48", backgroundColor: "#ffe4e6", borderRadius: "4px" },
+    },
+  },
+};
+
+const FILTER_CALLOUT_PROPS = {
+  calloutMaxHeight: 260,
+};
+
+const dropdownStyles = (width: number | string, calloutMinWidth = 240): Partial<IDropdownStyles> => ({
+  root: { width },
+  title: {
+    height: "36px",
+    lineHeight: "34px",
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    fontSize: "13px",
+    color: "#1e293b",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", backgroundColor: "#f8fafc" },
+      ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+    },
+  },
+  caretDownWrapper: { height: "34px", lineHeight: "34px", color: "#0078d4" },
+  dropdownItemsWrapper: {
+    maxHeight: 250,
+    overflowY: "auto",
+  },
+  dropdownItem: {
+    minHeight: 34,
+    fontSize: "13px",
+    selectors: {
+      ":hover": { backgroundColor: "#f1f5f9" },
+    },
+  },
+  dropdownItemSelected: {
+    minHeight: 34,
+    fontSize: "13px",
+    backgroundColor: "#eff6ff",
+    color: "#1d4ed8",
+    fontWeight: 600,
+    selectors: {
+      ":hover": { backgroundColor: "#dbeafe" },
+    },
+  },
+  dropdownOptionText: {
+    fontSize: "13px",
+    whiteSpace: "nowrap",
+  },
+  callout: {
+    maxHeight: 260,
+    minWidth: typeof width === "number" ? Math.max(width, calloutMinWidth) : calloutMinWidth,
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
+    overflow: "hidden",
+  },
+});
+
+const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#0078d4",
+    borderColor: "#93c5fd",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(0, 120, 212, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#eff6ff",
+        borderColor: "#0078d4",
+        color: "#1d4ed8",
+        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#dbeafe",
+      },
+    },
+  },
+  icon: {
+    color: "#0078d4 !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_DEACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#dc2626",
+    borderColor: "#fca5a5",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(220, 38, 38, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#fef2f2",
+        borderColor: "#dc2626",
+        color: "#991b1b",
+        boxShadow: "0 2px 4px rgba(220, 38, 38, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#fee2e2",
+      },
+    },
+  },
+  icon: {
+    color: "#dc2626 !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_ACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#16a34a",
+    borderColor: "#86efac",
+    borderRadius: "6px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px rgba(22, 163, 74, 0.08)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+    selectors: {
+      ":hover": {
+        backgroundColor: "#f0fdf4",
+        borderColor: "#16a34a",
+        color: "#15803d",
+        boxShadow: "0 2px 4px rgba(22, 163, 74, 0.18)",
+      },
+      ":active": {
+        backgroundColor: "#dcfce7",
+      },
+    },
+  },
+  icon: {
+    color: "#16a34a !important",
+    fontSize: "13px",
+  },
+};
+
+const ACTION_HISTORY_BUTTON_STYLES = {
+  root: {
+    height: "30px",
+    width: "30px",
+    minWidth: "30px",
+    borderRadius: "6px",
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    color: "#64748b",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+    transition: "all 0.15s ease-in-out",
+    selectors: {
+      ":hover": {
+        backgroundColor: "#f8fafc",
+        borderColor: "#0078d4",
+        color: "#0078d4",
+        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.15)",
+      },
+      ":active": {
+        backgroundColor: "#eff6ff",
+      },
+    },
+  },
+  icon: {
+    fontSize: "13px",
+  },
+};
 
 const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   Engineer: "Kỹ sư",
@@ -130,6 +345,10 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     forceRender();
     return saved;
   }, [forceRender, formItem, viewModel]);
+  const loadProjectOptions = React.useCallback(
+    (keyword: string, nextLink?: string) => viewModel.getProjectPage(keyword, nextLink),
+    [viewModel],
+  );
   const updateStatus = React.useCallback(async (confirmation: IStatusConfirmation): Promise<void> => {
     const saved = await viewModel.setActive(confirmation.item.id, confirmation.nextIsActive);
     forceRender();
@@ -154,20 +373,24 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     { key: "effective", name: "Hiệu lực", minWidth: 134, onRender: (item: IEmployeeCapability) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
     { key: "status", name: "Trạng thái", minWidth: 132, onRender: (item: IEmployeeCapability) => statusBadge(item.isActive) },
     {
-      key: "actions", name: "Thao tác", minWidth: isTabletOrSmaller ? 205 : 270, maxWidth: 300,
+      key: "actions", name: "Thao tác", minWidth: isTabletOrSmaller ? 240 : 280, maxWidth: 320,
       onRender: (item: IEmployeeCapability) => (
-        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 6 }}>
-          <DefaultButton text="Sửa" iconProps={{ iconName: "Edit" }} onClick={() => openEdit(item)} />
+        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+          <DefaultButton text="Sửa" iconProps={{ iconName: "Edit" }} styles={ACTION_EDIT_BUTTON_STYLES} onClick={() => openEdit(item)} />
           <DefaultButton
             text={item.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
             iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
-            styles={{ root: item.isActive
-              ? { background: "#e11d48", borderColor: "#e11d48", color: "#fff", boxShadow: "0 1px 2px rgba(225,29,72,.28)" }
-              : { background: "#0078d4", borderColor: "#0078d4", color: "#fff", boxShadow: "0 1px 2px rgba(0,120,212,.28)" } }}
+            styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
             disabled={viewModel.changingStatusId === item.id}
             onClick={() => setStatusConfirmation({ item, nextIsActive: !item.isActive })}
           />
-          <IconButton iconProps={{ iconName: "History" }} title="Xem lịch sử" ariaLabel={`Xem lịch sử thay đổi ${item.employeeTitle}`} onClick={() => void openAudit(item)} />
+          <IconButton
+            iconProps={{ iconName: "History" }}
+            styles={ACTION_HISTORY_BUTTON_STYLES}
+            title="Xem lịch sử"
+            ariaLabel={`Xem lịch sử thay đổi ${item.employeeTitle}`}
+            onClick={() => void openAudit(item)}
+          />
         </Stack>
       ),
     },
@@ -180,18 +403,38 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     return <PageState kind="error" message={viewModel.errorMessage} action={{ label: "Thử lại", onClick: () => { void viewModel.retry().then(forceRender); } }} />;
   }
 
+  const hasActiveFilters = Boolean(
+    viewModel.searchQuery.trim() ||
+    viewModel.domainFilterId !== undefined ||
+    viewModel.specializationFilterId !== undefined ||
+    viewModel.regionFilter ||
+    viewModel.roleFilter ||
+    viewModel.levelFilter ||
+    viewModel.statusFilter !== "ALL"
+  );
+
+  const handleResetFilters = () => {
+    viewModel.setSearchQuery("");
+    viewModel.setDomainFilterId(undefined);
+    viewModel.setSpecializationFilterId(undefined);
+    viewModel.setRegionFilter(undefined);
+    viewModel.setRoleFilter(undefined);
+    viewModel.setLevelFilter(undefined);
+    viewModel.setStatusFilter("ALL");
+    forceRender();
+  };
+
   return (
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
-      <Stack horizontal={!isMobile} verticalAlign={isMobile ? undefined : "center"} horizontalAlign="space-between" tokens={{ childrenGap: 12 }}>
-        <Stack tokens={{ childrenGap: 4 }}>
-          <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
-            <Icon aria-hidden="true" iconName="PeopleAdd" styles={{ root: { color: "#0078d4", fontSize: 20 } }} />
-            <span style={{ fontSize: 18, fontWeight: 700, color: "#0f172a" }}>Ma trận năng lực</span>
-          </Stack>
-          <span style={{ color: "#475569", fontSize: 13 }}>Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn, khu vực và dự án.</span>
-        </Stack>
-        <PrimaryButton text="Thêm năng lực" iconProps={{ iconName: "Add" }} styles={isMobile ? { root: { width: "100%" } } : undefined} onClick={openCreate} />
-      </Stack>
+      <AdmTabHeader
+        title="Ma trận năng lực"
+        subtitle="Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn, khu vực và dự án."
+        badgeText="Ma trận năng lực"
+        iconName="PeopleAdd"
+        actionText="Thêm năng lực"
+        actionIconName="Add"
+        onActionClick={openCreate}
+      />
 
       {viewModel.errorMessage && (
         <MessageBar messageBarType={MessageBarType.error} role="alert" dismissButtonAriaLabel="Đóng thông báo lỗi" onDismiss={() => { viewModel.errorMessage = undefined; forceRender(); }}>
@@ -199,20 +442,132 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </MessageBar>
       )}
 
-      <Stack horizontal={!isMobile} wrap tokens={{ childrenGap: 10 }}>
-        <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc dự án" value={viewModel.searchQuery} styles={{ root: { width: isMobile ? "100%" : 300 } }} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo lĩnh vực" placeholder="Tất cả lĩnh vực" selectedKey={viewModel.domainFilterId} options={([{ key: "", text: "Tất cả lĩnh vực" } as IDropdownOption]).concat(viewModel.snapshot.domains.map((item) => ({ key: item.id, text: item.title })))} styles={{ root: { width: isMobile ? "100%" : 175 } }} onChange={(_, option) => { viewModel.setDomainFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo chuyên môn" placeholder="Tất cả chuyên môn" selectedKey={viewModel.specializationFilterId} options={([{ key: "", text: "Tất cả chuyên môn" } as IDropdownOption]).concat(viewModel.snapshot.specializations.filter((item) => viewModel.domainFilterId === undefined || item.domainId === viewModel.domainFilterId).map((item) => ({ key: item.id, text: item.title })))} styles={{ root: { width: isMobile ? "100%" : 190 } }} onChange={(_, option) => { viewModel.setSpecializationFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo khu vực" placeholder="Tất cả khu vực" selectedKey={viewModel.regionFilter} options={[{ key: "", text: "Tất cả khu vực" }].concat(EMPLOYEE_CAPABILITY_REGIONS.map((item) => ({ key: item, text: item })))} styles={{ root: { width: isMobile ? "100%" : 145 } }} onChange={(_, option) => { viewModel.setRegionFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRegion); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo vai trò" placeholder="Tất cả vai trò" selectedKey={viewModel.roleFilter} options={[{ key: "", text: "Tất cả vai trò" }].concat(EMPLOYEE_CAPABILITY_ROLES.map((item) => ({ key: item, text: ROLE_LABELS[item] })))} styles={{ root: { width: isMobile ? "100%" : 160 } }} onChange={(_, option) => { viewModel.setRoleFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRole); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo cấp hỗ trợ" placeholder="Tất cả cấp" selectedKey={viewModel.levelFilter} options={[{ key: "", text: "Tất cả cấp" }].concat(EMPLOYEE_CAPABILITY_LEVELS.map((item) => ({ key: item, text: item })))} styles={{ root: { width: isMobile ? "100%" : 130 } }} onChange={(_, option) => { viewModel.setLevelFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityLevel); forceRender(); }} />
-        <Dropdown ariaLabel="Lọc theo trạng thái" selectedKey={viewModel.statusFilter} options={STATUS_OPTIONS} styles={{ root: { width: isMobile ? "100%" : 165 } }} onChange={(_, option) => { viewModel.setStatusFilter((option?.key || "ALL") as EmployeeCapabilityStatusFilter); forceRender(); }} />
+      <Stack
+        horizontal={!isMobile}
+        wrap
+        verticalAlign="center"
+        tokens={{ childrenGap: 10 }}
+        style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+      >
+        <div style={{ flex: isMobile ? undefined : "1 1 240px", width: isMobile ? "100%" : undefined }}>
+          <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc dự án" value={viewModel.searchQuery} styles={SEARCH_BOX_STYLES} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }} />
+        </div>
+        <Dropdown
+          ariaLabel="Lọc theo lĩnh vực"
+          placeholder="Tất cả lĩnh vực"
+          selectedKey={viewModel.domainFilterId}
+          options={([{ key: "", text: "Tất cả lĩnh vực" } as IDropdownOption]).concat(viewModel.snapshot.domains.map((item) => ({ key: item.id, text: item.title })))}
+          styles={dropdownStyles(isMobile ? "100%" : 175, 240)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setDomainFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }}
+        />
+        <Dropdown
+          ariaLabel="Lọc theo chuyên môn"
+          placeholder="Tất cả chuyên môn"
+          selectedKey={viewModel.specializationFilterId}
+          options={([{ key: "", text: "Tất cả chuyên môn" } as IDropdownOption]).concat(viewModel.snapshot.specializations.filter((item) => viewModel.domainFilterId === undefined || item.domainId === viewModel.domainFilterId).map((item) => ({ key: item.id, text: item.title })))}
+          styles={dropdownStyles(isMobile ? "100%" : 190, 290)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setSpecializationFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }}
+        />
+        <Dropdown
+          ariaLabel="Lọc theo khu vực"
+          placeholder="Tất cả khu vực"
+          selectedKey={viewModel.regionFilter}
+          options={[{ key: "", text: "Tất cả khu vực" }].concat(EMPLOYEE_CAPABILITY_REGIONS.map((item) => ({ key: item, text: item })))}
+          styles={dropdownStyles(isMobile ? "100%" : 145, 180)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setRegionFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRegion); forceRender(); }}
+        />
+        <Dropdown
+          ariaLabel="Lọc theo vai trò"
+          placeholder="Tất cả vai trò"
+          selectedKey={viewModel.roleFilter}
+          options={[{ key: "", text: "Tất cả vai trò" }].concat(EMPLOYEE_CAPABILITY_ROLES.map((item) => ({ key: item, text: ROLE_LABELS[item] })))}
+          styles={dropdownStyles(isMobile ? "100%" : 160, 200)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setRoleFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRole); forceRender(); }}
+        />
+        <Dropdown
+          ariaLabel="Lọc theo cấp hỗ trợ"
+          placeholder="Tất cả cấp"
+          selectedKey={viewModel.levelFilter}
+          options={[{ key: "", text: "Tất cả cấp" }].concat(EMPLOYEE_CAPABILITY_LEVELS.map((item) => ({ key: item, text: item })))}
+          styles={dropdownStyles(isMobile ? "100%" : 130, 150)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setLevelFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityLevel); forceRender(); }}
+        />
+        <Dropdown
+          ariaLabel="Lọc theo trạng thái"
+          selectedKey={viewModel.statusFilter}
+          options={STATUS_OPTIONS}
+          styles={dropdownStyles(isMobile ? "100%" : 165, 180)}
+          calloutProps={FILTER_CALLOUT_PROPS}
+          onChange={(_, option) => { viewModel.setStatusFilter((option?.key || "ALL") as EmployeeCapabilityStatusFilter); forceRender(); }}
+        />
       </Stack>
 
       {records.length === 0 ? (
-        <Stack tokens={{ childrenGap: 10 }} horizontalAlign="center" style={{ padding: 28, border: "1px dashed #cbd5e1", borderRadius: 8, background: "#fff" }}>
-          <span style={{ color: "#475569" }}>Chưa có năng lực nào.</span>
-          <DefaultButton text="Thêm năng lực" iconProps={{ iconName: "Add" }} onClick={openCreate} />
+        <Stack
+          verticalAlign="center"
+          horizontalAlign="center"
+          tokens={{ childrenGap: 12 }}
+          style={{
+            padding: "40px 20px",
+            background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+            borderRadius: "10px",
+            border: "1px dashed #cbd5e1",
+            margin: "8px 0",
+            textAlign: "center",
+          }}
+        >
+          <div
+            style={{
+              width: "44px",
+              height: "44px",
+              borderRadius: "50%",
+              backgroundColor: "#eff6fc",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon iconName={hasActiveFilters ? "Search" : "PeopleAdd"} style={{ fontSize: "20px", color: "#0078d4" }} />
+          </div>
+          <span style={{ fontWeight: 600, fontSize: "15px", color: "#1e293b" }}>
+            {hasActiveFilters ? "Không tìm thấy kết quả phù hợp" : "Chưa có năng lực nào"}
+          </span>
+          <span style={{ fontSize: "13px", color: "#64748b", maxWidth: "450px" }}>
+            {hasActiveFilters
+              ? "Không có dữ liệu năng lực nhân sự nào khớp với điều kiện tìm kiếm và bộ lọc đã chọn."
+              : "Hệ thống chưa có bản ghi ma trận năng lực nào. Bạn có thể nhấn nút \"+ Thêm năng lực\" ở góc trên để bắt đầu."}
+          </span>
+          {hasActiveFilters && (
+            <DefaultButton
+              text="Xóa bộ lọc"
+              iconProps={{ iconName: "ClearFilter" }}
+              onClick={handleResetFilters}
+              styles={{
+                root: {
+                  borderRadius: "6px",
+                  height: "32px",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "#0078d4",
+                  borderColor: "#93c5fd",
+                  backgroundColor: "#ffffff",
+                  marginTop: "4px",
+                  selectors: {
+                    ":hover": {
+                      backgroundColor: "#eff6ff",
+                      borderColor: "#0078d4",
+                      color: "#1d4ed8",
+                    },
+                  },
+                },
+              }}
+            />
+          )}
         </Stack>
       ) : isMobile ? (
         <Stack tokens={{ childrenGap: 10 }}>
@@ -229,9 +584,25 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
               <span>Dự án: {projectLabel(item)}</span>
               <span>Hiệu lực: {formatDate(item.effectiveFrom)} — {formatDate(item.effectiveTo)}</span>
               <Stack horizontal wrap tokens={{ childrenGap: 8 }}>
-                <DefaultButton text="Sửa" iconProps={{ iconName: "Edit" }} onClick={() => openEdit(item)} />
-                <DefaultButton text={item.isActive ? "Ngừng hoạt động" : "Kích hoạt"} iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }} styles={{ root: item.isActive ? { background: "#e11d48", borderColor: "#e11d48", color: "#fff" } : { background: "#0078d4", borderColor: "#0078d4", color: "#fff" } }} onClick={() => setStatusConfirmation({ item, nextIsActive: !item.isActive })} />
-                <IconButton iconProps={{ iconName: "History" }} title="Xem lịch sử" ariaLabel={`Xem lịch sử thay đổi ${item.employeeTitle}`} onClick={() => void openAudit(item)} />
+                <DefaultButton
+                  text="Sửa"
+                  iconProps={{ iconName: "Edit" }}
+                  styles={ACTION_EDIT_BUTTON_STYLES}
+                  onClick={() => openEdit(item)}
+                />
+                <DefaultButton
+                  text={item.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
+                  iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
+                  styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
+                  onClick={() => setStatusConfirmation({ item, nextIsActive: !item.isActive })}
+                />
+                <IconButton
+                  iconProps={{ iconName: "History" }}
+                  styles={ACTION_HISTORY_BUTTON_STYLES}
+                  title="Xem lịch sử"
+                  ariaLabel={`Xem lịch sử thay đổi ${item.employeeTitle}`}
+                  onClick={() => void openAudit(item)}
+                />
               </Stack>
             </Stack>
           ))}
@@ -242,7 +613,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </div>
       )}
 
-      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} />}
+      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} loadProjectOptions={loadProjectOptions} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} />}
 
       <ConfirmDialog
         open={!!statusConfirmation}

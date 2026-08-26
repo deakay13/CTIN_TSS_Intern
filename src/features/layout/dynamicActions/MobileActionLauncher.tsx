@@ -148,6 +148,8 @@ export const MobileActionLauncher: React.FC = () => {
   const actions = getVisibleLauncherActions(host.state.actions);
   const { isMenuOpen } = host.state;
   const { setMenuOpen } = host;
+  const isRbacRoute = location.pathname === "/adm"
+    && new URLSearchParams(location.search).get("tab") === "rbac";
 
   React.useEffect(() => {
     if (previousPathRef.current !== location.pathname) {
@@ -178,6 +180,22 @@ export const MobileActionLauncher: React.FC = () => {
     }
     previousMenuOpenRef.current = isMenuOpen;
   }, [isMenuOpen]);
+
+  React.useEffect(() => {
+    if (!isRbacRoute) return;
+
+    const visibleActions = getVisibleLauncherActions(host.state.actions);
+    console.info("[ADM_RBAC_MOBILE_ACTION_LAUNCHER]", JSON.stringify({
+      event: "ADM_RBAC_MOBILE_ACTION_LAUNCHER",
+      timestamp: new Date().toISOString(),
+      isMobile,
+      viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+      activeOwnerKey: host.state.activeOwnerKey,
+      registeredActionIds: host.state.actions.map((item) => item.id),
+      visibleActionIds: visibleActions.map((item) => item.id),
+      willRender: isMobile && visibleActions.length > 0,
+    }));
+  }, [host.state.activeOwnerKey, host.state.actions, isMobile, isRbacRoute]);
 
   if (!isMobile || actions.length === 0) return null;
 

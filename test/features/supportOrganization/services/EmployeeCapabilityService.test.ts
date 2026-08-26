@@ -42,6 +42,8 @@ const snapshot = (capabilities: readonly IEmployeeCapability[] = []): IEmployeeC
 
 const repositoryFake = (currentSnapshot = snapshot()): jest.Mocked<IEmployeeCapabilityRepository> => ({
   getSnapshot: jest.fn().mockResolvedValue(currentSnapshot),
+  getProjectPage: jest.fn().mockResolvedValue({ items: [] }),
+  getProjectById: jest.fn().mockResolvedValue(undefined),
   getByCapabilityKey: jest.fn(),
   create: jest.fn().mockResolvedValue(existing),
   update: jest.fn().mockResolvedValue(existing),
@@ -60,6 +62,29 @@ describe("EmployeeCapabilityService", () => {
 
     expect(access.require).toHaveBeenCalledWith("adm.team.manage");
     expect(access.require).toHaveBeenCalledTimes(2);
+  });
+
+  test("loads project options through the repository page contract", async () => {
+    const repository = repositoryFake();
+    repository.getProjectPage.mockResolvedValue({ items: snapshot().projects, nextLink: "next-page" });
+    const service = new EmployeeCapabilityService(repository, authorizer());
+
+    await expect(service.getProjectPage("CRM", "current-page")).resolves.toEqual({
+      items: snapshot().projects,
+      nextLink: "next-page",
+    });
+    expect(repository.getProjectPage).toHaveBeenCalledWith("CRM", "current-page");
+  });
+
+  test("loads a selected project by ID when it is not part of the capability snapshot", async () => {
+    const repository = repositoryFake({ ...snapshot(), projects: [] });
+    repository.getProjectById.mockResolvedValue(snapshot().projects[0]);
+    const service = new EmployeeCapabilityService(repository, authorizer());
+
+    await service.create(draft);
+
+    expect(repository.getProjectById).toHaveBeenCalledWith(35);
+    expect(repository.create).toHaveBeenCalled();
   });
 
   test("rejects an inactive employee before persistence", async () => {
