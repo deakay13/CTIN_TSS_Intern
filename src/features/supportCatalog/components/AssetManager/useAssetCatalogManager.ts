@@ -56,7 +56,14 @@ export function useAssetCatalogManager(
   }), [catalog, listFilters.pageRequest, service]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
-    loadAllInitially: false, // Don't load all initially since we do OData paging
+    loadAllInitially: Boolean(
+      contextFilter.projectId ||
+      listFilters.selectedVendor !== "all" ||
+      listFilters.selectedVendorSupportStatus !== "all" ||
+      listFilters.startDate ||
+      listFilters.endDate ||
+      listFilters.debouncedSearchTerm.trim() !== ""
+    ),
   });
 
   const {

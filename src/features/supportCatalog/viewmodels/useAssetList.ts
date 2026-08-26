@@ -201,12 +201,14 @@ export const useAssetList = (
   }, [contextAssets, debouncedSearchTerm]);
 
   // Because we support OData paging, requiresCompleteDataset shouldn't force fetching all items
-  // unless we're filtering on properties not supported by OData (like Date bounds or computed vendor status).
+  // unless we're filtering on properties not supported by OData (like Date bounds, computed vendor status, or projectId).
   const requiresCompleteDataset = Boolean(
     selectedVendor !== "all" ||
     selectedVendorSupportStatus !== "all" ||
     startDate ||
-    endDate
+    endDate ||
+    context.projectId ||
+    debouncedSearchTerm.trim() !== ""
   );
 
   return {

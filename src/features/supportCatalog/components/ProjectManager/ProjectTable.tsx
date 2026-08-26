@@ -203,6 +203,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
         columns={visibleColumns}
         loading={loading}
         scrollMode="page"
+        onRowClick={onViewDetails}
         emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
         emptyDescription={
           emptyDescription ||

@@ -47,12 +47,6 @@ export default class AssetRepository extends ListRepository {
     if (request.vendorId !== undefined) {
       filters.push(`VendorIdId eq ${request.vendorId}`);
     }
-    if (request.projectId !== undefined) {
-      filters.push(`SupportProjectIdId eq ${request.projectId}`);
-    }
-    if (request.deviceType) {
-      filters.push(`DeviceType eq '${this.escapeODataLiteral(request.deviceType)}'`);
-    }
     return filters.length > 0 ? filters.join(" and ") : undefined;
   }
 

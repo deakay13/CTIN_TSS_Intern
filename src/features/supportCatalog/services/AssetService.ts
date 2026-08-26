@@ -27,7 +27,12 @@ export default class AssetService {
   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
     const asset = this.normalize(draft);
 
-
+    if (asset.supportProjectId) {
+      const projects = await this.catalog.listProjects();
+      if (!projects.some((p) => p.id === asset.supportProjectId)) {
+        throw new Error("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này.");
+      }
+    }
     const assets = await this.catalog.listAssets();
     if (assets.some((item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase())) {
       throw new Error(`Mã Thiết bị "${asset.assetCode}" đã tồn tại trên hệ thống. Vui lòng chọn mã khác!`);
