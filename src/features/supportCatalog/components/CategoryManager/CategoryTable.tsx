@@ -7,6 +7,25 @@ import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
 
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
+
 export interface ICategoryTableProps {
   categories: readonly ISupportCategory[];
   hasManageRole: boolean;
@@ -43,15 +62,15 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
       ),
     },
     {
-      id: "name", title: "Tên Khách hàng", width: "220px", sortAccessor: (item) => item.name,
-      render: (item) => item.name || "—",
+      id: "name", title: "Tên Khách hàng", width: "350px", sortAccessor: (item) => item.name,
+      render: (item) => renderTwoLines(item.name),
     },
     {
       id: "phone", title: "Số điện thoại", width: "140px", sortAccessor: (item) => item.phone || "",
       render: (item) => <div style={{ textAlign: "center" }}>{item.phone || "—"}</div>,
     },
     {
-      id: "email", title: "Email", width: "180px", sortAccessor: (item) => item.email || "",
+      id: "email", title: "Email", width: "140px", sortAccessor: (item) => item.email || "",
       render: (item) => <div style={{ textAlign: "center" }}>{item.email || "—"}</div>,
     },
     {

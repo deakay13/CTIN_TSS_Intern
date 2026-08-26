@@ -5,8 +5,11 @@ import { Text } from "@fluentui/react/lib/Text";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { IconButton } from "@fluentui/react/lib/Button";
 import { Separator } from "@fluentui/react/lib/Separator";
+import SearchBox from "@core/ui/SearchBox/SearchBox";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 import { DetailsList, DetailsListLayoutMode, SelectionMode, type IColumn } from "@fluentui/react/lib/DetailsList";
 import { mergeStyles } from "@fluentui/react/lib/Styling";
+import { Shimmer, ShimmerElementType } from "@fluentui/react/lib/Shimmer";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import CatalogOverflowActions from "../CatalogOverflowActions";
 import type { ISupportProject } from "../../models/ISupportProject";
@@ -77,7 +80,7 @@ const centerPaginationClass = mergeStyles({
   justifyContent: "center !important",
 });
 
-const DetailRow: React.FC<{ label: string; value?: React.ReactNode; isAlert?: boolean; isImportant?: boolean }> = ({ label, value, isAlert, isImportant }) => (
+const DetailRow: React.FC<{ label: string; value?: React.ReactNode; isAlert?: boolean; isImportant?: boolean; isLoading?: boolean }> = ({ label, value, isAlert, isImportant, isLoading }) => (
   <div>
     <Label style={{ padding: 0, color: "#605e5c", fontSize: "11px", fontWeight: 400, textTransform: "uppercase" }}>{label}</Label>
     <div style={{
@@ -87,7 +90,7 @@ const DetailRow: React.FC<{ label: string; value?: React.ReactNode; isAlert?: bo
       marginTop: "2px",
       wordBreak: "break-word"
     }}>
-      {value || "—"}
+      {isLoading ? <Shimmer width="70%" /> : (value || "—")}
     </div>
   </div>
 );
@@ -111,6 +114,29 @@ const cardStyle: React.CSSProperties = {
 
 export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen, onDismiss, project, getCustomerHref }) => {
   const devices = React.useMemo(() => project ? parseDeviceList(project) : [], [project]);
+  
+  const [deviceSearchText, setDeviceSearchText] = React.useState("");
+  const filteredDevices = React.useMemo(() => {
+    if (!deviceSearchText) return devices;
+    const lower = deviceSearchText.toLowerCase();
+    return devices.filter(d => 
+      (d.name || "").toLowerCase().includes(lower) || 
+      (d.vendor || "").toLowerCase().includes(lower)
+    );
+  }, [devices, deviceSearchText]);
+  
+  const [isLoading, setIsLoading] = React.useState(true);
+  
+  React.useEffect(() => {
+    if (isOpen && project) {
+      setIsLoading(true);
+      setDeviceSearchText(""); // reset search
+      const timer = setTimeout(() => setIsLoading(false), 300);
+      return () => clearTimeout(timer);
+    } else {
+      setIsLoading(true);
+    }
+  }, [isOpen, project?.id]);
 
   if (!project) return null;
 
@@ -125,7 +151,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen,
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: 0 }}>
         
-        {project.customerWarning && (() => {
+        {!isLoading && project.customerWarning && (() => {
           const warningStr = project.customerWarning.trim().toUpperCase();
           const isActive = warningStr === "ACTIVE";
           const bgColor = isActive ? "#dff6dd" : "#fdf2f2";
@@ -139,23 +165,30 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen,
           );
         })()}
 
-        {/* THÔNG TIN CHUNG */}
+        {/* THÔNG TIN DỰ ÁN */}
         <div style={cardStyle}>
-          <SectionHeader title="Thông tin chung" iconName="ProjectDocument" />
+          <SectionHeader title="Thông tin dự án" iconName="ProjectDocument" />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 8px" }}>
-            <DetailRow label="Mã Dự án" value={project.code} isImportant />
-            <DetailRow label="Tên Dự án" value={formatProjectNameForTable(project.projectName) || project.projectName} />
-            <DetailRow label="PO Code" value={project.poCode} />
-            <DetailRow label="Tình trạng" value={project.isActive ? "Đang hoạt động" : "Không hoạt động"} isAlert={!project.isActive} isImportant={project.isActive} />
-            <DetailRow label="Trạng thái" value={project.status === "Active" ? "Đang chạy" : project.status === "Inactive" ? "Chưa bắt đầu" : project.status === "Expired" ? "Đã hết hạn" : project.status} />
+            <DetailRow label="Mã Dự án" value={project.code} isImportant isLoading={isLoading} />
+            <DetailRow label="PO" value={project.poCode} isLoading={isLoading} />
+            
+            <div style={{ gridColumn: "1 / -1" }}>
+              <DetailRow label="Tên Dự án" value={formatProjectNameForTable(project.projectName) || project.projectName} isLoading={isLoading} />
+            </div>
+
+            <DetailRow label="Tình trạng" value={project.isActive ? "Đang hoạt động" : "Không hoạt động"} isAlert={!project.isActive} isImportant={project.isActive} isLoading={isLoading} />
+            <DetailRow label="Trạng thái" value={project.status === "Active" ? "Đang chạy" : project.status === "Inactive" ? "Chưa bắt đầu" : project.status === "Expired" ? "Đã hết hạn" : project.status} isLoading={isLoading} />
+            
+            <DetailRow label="Ngày bắt đầu dịch vụ" value={formatDateDisplay(project.customerServiceStartAt)} isLoading={isLoading} />
+            <DetailRow label="Ngày kết thúc dịch vụ" value={formatDateDisplay(project.customerServiceEndAt)} isLoading={isLoading} />
           </div>
         </div>
 
         {/* THÔNG TIN KHÁCH HÀNG */}
         <div style={cardStyle}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <SectionHeader title="Thông tin khách hàng" iconName="ContactInfo" />
-            {getCustomerHref && getCustomerHref(project) && (
+            <SectionHeader title="Khách hàng của Dự án" iconName="ContactInfo" />
+            {!isLoading && getCustomerHref && getCustomerHref(project) && (
               <IconButton
                 iconProps={{ iconName: "EntryView" }}
                 title="Xem hồ sơ khách hàng"
@@ -166,22 +199,20 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen,
             )}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 8px" }}>
-            <DetailRow label="Tên Khách hàng" value={project.customerName} />
-            <DetailRow label="Mã Khách hàng" value={project.customerCode} />
-            <DetailRow label="Dịch vụ Bắt đầu" value={formatDateDisplay(project.customerServiceStartAt)} />
-            <DetailRow label="Dịch vụ Kết thúc" value={formatDateDisplay(project.customerServiceEndAt)} />
+            <DetailRow label="Tên Khách hàng" value={project.customerName} isLoading={isLoading} />
+            <DetailRow label="Mã Khách hàng" value={project.customerCode} isLoading={isLoading} />
           </div>
         </div>
 
         {/* THÔNG TIN HÃNG & THIẾT BỊ */}
         <div style={cardStyle}>
-          <SectionHeader title="Thông tin Hãng / Thiết bị" iconName="Devices3" />
+          <SectionHeader title="Thiết bị thuộc Dự án" iconName="Devices3" />
   
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
             <Label style={{ padding: 0, color: "#605e5c", fontSize: "11px", fontWeight: 700, textTransform: "uppercase" }}>
-              Danh sách thiết bị ({devices.length})
+              Danh sách thiết bị ({isLoading ? 0 : filteredDevices.length})
             </Label>
-            {devices.length > 0 && (
+            {!isLoading && devices.length > 0 && (
               <a
                 href={`#/assets?projectId=${project.id}`}
                 style={{ fontSize: "12px", color: "#0078d4", textDecoration: "none", cursor: "pointer", fontWeight: 600 }}
@@ -191,11 +222,28 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({ isOpen,
               </a>
             )}
           </div>
-          {devices.length > 0 ? (
+          
+          {!isLoading && devices.length > 0 && (
+            <div className={formControlStyles.fieldGroup} style={{ marginBottom: "12px", marginTop: "4px" }}>
+              <SearchBox 
+                placeholder="Tìm kiếm thiết bị, mã hãng..." 
+                value={deviceSearchText} 
+                onChange={(newValue) => setDeviceSearchText(newValue || "")} 
+              />
+            </div>
+          )}
+
+          {isLoading ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <Shimmer />
+              <Shimmer width="80%" />
+              <Shimmer width="60%" />
+            </div>
+          ) : filteredDevices.length > 0 ? (
             <div style={{ border: "1px solid #edebe9", borderRadius: "4px", overflow: "hidden", marginBottom: "4px" }}>
               <DataTable
                 columns={deviceColumns}
-                items={devices}
+                items={filteredDevices}
                 compact
                 showPagination={true}
                 pageSize={5}

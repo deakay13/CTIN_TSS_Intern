@@ -56,6 +56,7 @@ export const ManagedCategories: React.FC<
     const listFilters = useCategoryListFilters(contextFilter);
     const editor = React.useMemo(() => ({
       list: () => catalog.listCategories(),
+      listPage: (req: any) => catalog.listCategoriesPage({ ...req, ...listFilters.pageRequest }),
       save: (draft: any, id?: number) => service.save(draft, id),
     }), [catalog, listFilters.pageRequest, service]);
     const vm = useCatalogCursorPagedEditorVM(
@@ -72,7 +73,9 @@ export const ManagedCategories: React.FC<
       if (typeof cat?.getCategoryRegionChoices === "function") {
         cat.getCategoryRegionChoices().then((items: string[]) => { if (isMounted && items?.length) setDynamicRegions(items); }).catch(() => { });
       }
-      if (typeof cat?.getCategoryTotalCount === "function") {
+      if (typeof cat?.getCategoryMetrics === "function") {
+        cat.getCategoryMetrics().then((metrics: any) => { if (isMounted) setCategoryMetrics(metrics); }).catch(() => { });
+      } else if (typeof cat?.getCategoryTotalCount === "function") {
         cat.getCategoryTotalCount().then((count: number) => { if (isMounted) setCategoryTotalCount(count); }).catch(() => { });
       }
       return () => { isMounted = false; };
@@ -87,6 +90,7 @@ export const ManagedCategories: React.FC<
     const [toasts, setToasts] = React.useState<IToast[]>([]);
     const [nextCustomer, setNextCustomer] = React.useState<ISupportCategory>();
     const [categoryTotalCount, setCategoryTotalCount] = React.useState<number>();
+    const [categoryMetrics, setCategoryMetrics] = React.useState<{ totalCount: number, activeCount: number, inactiveCount: number }>();
     const navigate = useNavigate();
     const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
     const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
@@ -186,9 +190,13 @@ export const ManagedCategories: React.FC<
 
     useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
-    const totalCount = requiresCompleteDataset ? filteredCategories.length : (categoryTotalCount ?? vm.records.length);
-    const activeCount = (requiresCompleteDataset ? filteredCategories : vm.records).filter((c) => c.isActive).length;
-    const inactiveCount = (requiresCompleteDataset ? filteredCategories : vm.records).filter((c) => !c.isActive).length;
+    const totalCount = requiresCompleteDataset ? filteredCategories.length : (categoryMetrics?.totalCount ?? categoryTotalCount ?? vm.records.length);
+    const activeCount = requiresCompleteDataset 
+      ? filteredCategories.filter((c) => c.isActive).length 
+      : (categoryMetrics?.activeCount ?? vm.records.filter((c) => c.isActive).length);
+    const inactiveCount = requiresCompleteDataset 
+      ? filteredCategories.filter((c) => !c.isActive).length 
+      : (categoryMetrics?.inactiveCount ?? vm.records.filter((c) => !c.isActive).length);
 
     const regionOptions = [{ value: "", label: "Tất cả" }, ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
     const serviceGroupOptions = [{ value: "", label: "Tất cả" }, ...dynamicServiceGroups.map((g) => ({ value: g, label: g }))];

@@ -54,21 +54,13 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
         </div>
 
         {vendorOptions.length > 0 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>
         )}
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
-          <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
-        </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
-          <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
-        </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
-          <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
-        </div>
+        
         {setSelectedVendorSupportStatus && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "150px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
             <DropdownField2
               label="Cảnh báo Hãng"
               searchable
@@ -83,6 +75,16 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
             />
           </div>
         )}
+
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+          <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
+        </div>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
+        </div>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
+        </div>
 
         {actionButtons && (
           <div

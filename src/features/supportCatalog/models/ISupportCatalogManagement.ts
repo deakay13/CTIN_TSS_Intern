@@ -13,6 +13,11 @@ export type ISupportCategoryDraft = Omit<ISupportCategory, "id">;
 export interface IAssetListPageRequest {
   readonly pageSize: number;
   readonly nextLink?: string;
+  readonly keyword?: string;
+  readonly vendorId?: number;
+  readonly status?: string;
+  readonly deviceType?: string;
+  readonly projectId?: number;
 }
 
 export interface IAssetListPage {
@@ -58,11 +63,26 @@ export interface ISupportCatalogManagement {
   listProjects(): Promise<readonly ISupportProject[]>;
   listProjectsPage?(request: IProjectListPageRequest): Promise<IProjectListPage>;
   getProjectTotalCount?(): Promise<number>;
+  getProjectMetrics?(): Promise<{ 
+    totalCount: number; 
+    activeCount: number; 
+    inactiveCount: number; 
+    expiredCount: number; 
+  }>;
   findProjectByCode?(code: string): Promise<ISupportProject | undefined>;
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
   listAssetsPage?(request: IAssetListPageRequest): Promise<IAssetListPage>;
   getAssetTotalCount?(): Promise<number>;
+  getAssetMetrics?(): Promise<{ 
+    totalCount: number; 
+    operatingCount: number;
+    replacedCount: number;
+    retiredCount: number;
+    supportActiveCount: number;
+    supportExpiredCount: number;
+    supportNotPurchasedCount: number;
+  }>;
   checkSerialExists?(serialNumber: string): Promise<boolean>;
   findDuplicateSerials?(serials: string[]): Promise<Set<string>>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
@@ -70,6 +90,7 @@ export interface ISupportCatalogManagement {
   listCategories(): Promise<readonly ISupportCategory[]>;
   listCategoriesPage?(request: ICategoryListPageRequest): Promise<ICategoryListPage>;
   getCategoryTotalCount?(): Promise<number>;
+  getCategoryMetrics?(): Promise<{ totalCount: number, activeCount: number, inactiveCount: number }>;
   findCategoryByCode?(code: string): Promise<ISupportCategory | undefined>;
   saveCategory(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory>;
   getVendorOptions?(): Promise<{ value: string; label: string; id?: number; vendorName?: string; vendorCode?: string }[]>;

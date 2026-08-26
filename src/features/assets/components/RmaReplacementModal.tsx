@@ -91,12 +91,13 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
         assetCode: asset.assetCode,
         originalSerialNumber: asset.serialNumber || "",
         replacementSerialNumber: cleanNewSerial,
-        openedAt: new Date(replacementAt),
+        openedAt: rmaCreatedAt ? new Date(rmaCreatedAt) : new Date(), // Ngày mở case (RMACreatedDate)
+        replacementAt: new Date(replacementAt), // Ngày thay thế (ReplacementAt)
         vendorCaseReference: rmaCaseNo.trim() || undefined,
         ticketId: ticketId.trim() || undefined,
         note: note.trim() || undefined,
         owner: owner || undefined,
-        rmaCreatedAt: rmaCreatedAt ? new Date(rmaCreatedAt) : undefined,
+        // rmaCreatedAt was removed because it maps to openedAt now
         receivedAt: receivedAt ? new Date(receivedAt) : undefined,
         defectReceivedAt: defectReceivedAt ? new Date(defectReceivedAt) : undefined,
         defectReturnedAt: defectReturnedAt ? new Date(defectReturnedAt) : undefined,
@@ -169,7 +170,7 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
                 <DateField label="Ngày trả lỗi hãng" value={defectReturnedAt} onChange={setDefectReturnedAt} />
                 
                 <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-                  <Textarea label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
+                  <Textarea type="textarea" label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
                 </div>
               </div>
 

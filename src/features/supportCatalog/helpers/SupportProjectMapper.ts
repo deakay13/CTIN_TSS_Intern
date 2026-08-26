@@ -29,8 +29,8 @@ export class SupportProjectMapper {
         .map((device) => device.DeviceCode || device.Title || device.AssetCode || device.DeviceName || "")
         .filter((code): code is string => Boolean(code));
       const uniqueDeviceCodes = Array.from(new Set(deviceCodes));
-      deviceName = uniqueDeviceCodes.length > 2
-        ? `${uniqueDeviceCodes.slice(0, 2).join("; ")}; ...`
+      deviceName = uniqueDeviceCodes.length > 3
+        ? `${uniqueDeviceCodes.slice(0, 3).join("; ")}; ...`
         : uniqueDeviceCodes.join("; ");
       devicePartNumber = firstDevice.PartNumber || "";
       deviceSerialNumber = firstDevice.SerialNumberNormalized || firstDevice.SerialNumber || "";

@@ -11,6 +11,26 @@ import { buildProjectPath, type IMdmListContextFilter } from "../../navigation/m
 import type { MdmGuidedCreationIntent } from "../../navigation/mdmGuidedCreation";
 import { getVendorSupportStatusPresentation, getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
 import { formatRegionDisplay } from "@features/supportCore";
+import type { ISupportProject } from "../../models/ISupportProject";
+
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
   if (!date) return "—";
@@ -178,9 +198,9 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "assetName",
       title: "Tên Thiết bị",
-      width: "180px",
+      width: "350px",
       sortAccessor: (item) => item.assetName || item.assetCode,
-      render: (item) => item.assetName || item.assetCode,
+      render: (item) => renderTwoLines(item.assetName || item.assetCode),
     },
     {
       id: "supportProjectId",
@@ -206,9 +226,9 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "projectName",
       title: "Tên hợp đồng",
-      width: "180px",
+      width: "350px",
       sortAccessor: (item) => item.projectName || "",
-      render: (item) => item.projectName || "—",
+      render: (item) => renderTwoLines(item.projectName),
     },
 
     {
@@ -230,11 +250,7 @@ export const ReadOnlyAssets: React.FC<{
       title: "Serial Number",
       width: "150px",
       sortAccessor: (item) => item.serialNumber,
-      render: (item) => (
-        <span style={{ fontWeight: 600, color: "#0078d4" }}>
-          {item.serialNumber}
-        </span>
-      ),
+      render: (item) => item.serialNumber || "—",
     },
     {
       id: "warrantyStart",
@@ -253,7 +269,7 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "vendorSupportStatus",
       title: "Cảnh báo Hãng",
-      width: "230px",
+      width: "150px",
       sortAccessor: (item) => item.vendorSupportStatus || "",
       render: (item) => {
         const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");

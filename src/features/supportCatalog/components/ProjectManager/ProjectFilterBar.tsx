@@ -73,9 +73,9 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         </div>
         <div
           style={{
-            flex: isMobile ? "1 1 100%" : "0 0 150px",
-            minWidth: isMobile ? "100%" : "140px",
-            display: "none", /* Ẩn filter khu vực theo yêu cầu nhưng giữ lại chức năng */
+            flex: isMobile ? "1 1 100%" : "0 0 110px",
+            minWidth: isMobile ? "100%" : "110px",
+            display: "none",
           }}
         >
           <FeatureDropdownField
@@ -88,7 +88,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
         </div>
         <div
           style={{
-            flex: isMobile ? "1 1 100%" : "0 0 150px",
+            flex: isMobile ? "1 1 100%" : "0 0 140px",
             minWidth: isMobile ? "100%" : "140px",
           }}
         >
@@ -101,12 +101,12 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
           />
         </div>
         {setStartDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
             <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
           </div>
         )}
         {setEndDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
             <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
           </div>
         )}

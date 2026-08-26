@@ -53,20 +53,34 @@ export function useAssetDependencies(catalog: ISupportCatalogManagement) {
   };
 }
 
-export function useAssetSummary(catalog: ISupportCatalogManagement, contextProjectId?: number) {
-  const [assetTotalCount, setAssetTotalCount] = React.useState<number>();
+export function useAssetSummary(catalog: any, contextProjectId?: number) {
+  const [assetMetrics, setAssetMetrics] = React.useState<{
+    totalCount: number;
+    operatingCount: number;
+    replacedCount: number;
+    retiredCount: number;
+    supportActiveCount: number;
+    supportExpiredCount: number;
+    supportNotPurchasedCount: number;
+  }>();
 
   React.useEffect(() => {
     let isMounted = true;
-    if (!catalog.getAssetTotalCount) return () => { isMounted = false; };
-    catalog.getAssetTotalCount()
-      .then((count: number) => { if (isMounted) setAssetTotalCount(count); })
-      .catch(() => {});
+    if (typeof catalog.getAssetMetrics === "function") {
+      catalog.getAssetMetrics()
+        .then((metrics: any) => { if (isMounted) setAssetMetrics(metrics); })
+        .catch(() => {});
+    } else if (typeof catalog.getAssetTotalCount === "function") {
+      catalog.getAssetTotalCount()
+        .then((count: number) => { if (isMounted) setAssetMetrics(prev => ({ ...prev, totalCount: count } as any)); })
+        .catch(() => {});
+    }
     return () => { isMounted = false; };
   }, [catalog]);
 
   return {
-    assetTotalCount,
+    assetMetrics,
+    assetTotalCount: assetMetrics?.totalCount,
     allAssetsForSummary: [] as IAsset[],
     isSummaryLoaded: true,
   };

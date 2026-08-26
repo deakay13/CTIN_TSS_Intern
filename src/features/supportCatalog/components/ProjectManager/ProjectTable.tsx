@@ -5,13 +5,33 @@ import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import { formatRegionDisplay } from "@features/supportCore";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
+
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
 
 const formatDeviceListForTable = (value?: string): string => {
   if (!value) return "—";
   const devices = value.split(";").map((device) => device.trim()).filter(Boolean);
-  if (devices.length <= 2) return devices.join("; ");
-  return `${devices.slice(0, 2).join("; ")}; ...`;
+  if (devices.length <= 3) return devices.join("; ");
+  return `${devices.slice(0, 3).join("; ")}; ...`;
 };
 
 const formatProjectNameForTable = (value?: string): string => {
@@ -82,16 +102,16 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
       render: (item) => item.code,
     },
     {
-      id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
-      render: (item) => formatProjectNameForTable(item.projectName) || item.code,
+      id: "projectName", title: "Tên Dự án", width: "350px", sortAccessor: (item) => item.projectName || item.code,
+      render: (item) => renderTwoLines(formatProjectNameForTable(item.projectName) || item.code),
     },
     {
       id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
       render: (item) => <div style={{ textAlign: "center" }}>{item.poCode || "—"}</div>,
     },
     {
-      id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
-      render: (item) => <div style={{ textAlign: "center" }}>{item.deviceName || "—"}</div>,
+      id: "deviceName", title: "Thiết bị", width: "350px", sortAccessor: (item) => item.deviceName || "",
+      render: (item) => renderTwoLines(item.deviceName),
     },
     {
       id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
@@ -99,11 +119,11 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
-      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span></div>,
+      render: (item) => <div style={{ textAlign: "center" }}>{item.deviceSerialNumber || "—"}</div>,
     },
     {
-      id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
-      render: (item) => <div style={{ textAlign: "center" }}>{item.customerName || "—"}</div>,
+      id: "customerName", title: "Khách hàng", width: "350px", sortAccessor: (item) => item.customerName,
+      render: (item) => renderTwoLines(item.customerName),
     },
     {
       id: "customerServiceStartAt", title: "Ngày bắt đầu dịch vụ", width: "160px", sortAccessor: (item) => item.customerServiceStartAt,

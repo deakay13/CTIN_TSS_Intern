@@ -60,13 +60,13 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
           </label>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên, SĐT, email khách hàng..." />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
           <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
           <FeatureDropdownField searchable label="Nhóm dịch vụ" value={selectedServiceGroup} options={serviceGroupOptions} onChange={setSelectedServiceGroup} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
           <FeatureDropdownField searchable label="Trạng thái" value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
 

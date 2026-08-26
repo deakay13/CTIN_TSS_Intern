@@ -104,16 +104,26 @@ export const ManagedProjects: React.FC<
     }
   }, [catalog]);
 
+  const [projectMetrics, setProjectMetrics] = React.useState<{ totalCount: number; activeCount: number; inactiveCount: number; expiredCount: number }>();
+
   React.useEffect(() => {
     let mounted = true;
     loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
-    if (catalog.getProjectTotalCount) {
+    
+    if (catalog.getProjectMetrics) {
+      catalog.getProjectMetrics().then((metrics: any) => {
+        if (mounted) {
+          setProjectMetrics(metrics);
+          setProjectTotalCount(metrics.totalCount);
+        }
+      }).catch(() => {});
+    } else if (catalog.getProjectTotalCount) {
       catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
     }
     return () => { mounted = false; };
-  }, [catalog, loadSlaOptions]);
+  }, [catalog, loadSlaOptions, loadCategories]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
@@ -284,10 +294,16 @@ export const ManagedProjects: React.FC<
   };
 
   const metricSource = requiresCompleteDataset ? filteredProjects : vm.records;
-  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectTotalCount ?? vm.records.length);
-  const activeCount = metricSource.filter(p => getProjectStatus(p) === "active").length;
-  const inactiveCount = metricSource.filter(p => getProjectStatus(p) === "inactive").length;
-  const expiredCount = metricSource.filter(p => getProjectStatus(p) === "expired").length;
+  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectMetrics?.totalCount ?? projectTotalCount ?? vm.records.length);
+  const activeCount = requiresCompleteDataset 
+    ? metricSource.filter(p => getProjectStatus(p) === "active").length 
+    : (projectMetrics?.activeCount ?? metricSource.filter(p => getProjectStatus(p) === "active").length);
+  const inactiveCount = requiresCompleteDataset
+    ? metricSource.filter(p => getProjectStatus(p) === "inactive").length
+    : (projectMetrics?.inactiveCount ?? metricSource.filter(p => getProjectStatus(p) === "inactive").length);
+  const expiredCount = requiresCompleteDataset
+    ? metricSource.filter(p => getProjectStatus(p) === "expired").length
+    : (projectMetrics?.expiredCount ?? metricSource.filter(p => getProjectStatus(p) === "expired").length);
 
   const existingProjectCodes = React.useMemo(() => {
     const set = new Set<string>();
