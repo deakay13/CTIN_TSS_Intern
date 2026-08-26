@@ -11,6 +11,8 @@ import { IntakeCommandRepository } from
   "@features/intakeRequest/repositories/IntakeCommandRepository";
 import type { IFrmRuntime } from
   "@features/supportRuntime/modules/frmRuntimeTypes";
+import { PlainTextPowerAutomateEmailSender } from
+  "@features/supportRuntime/modules/PlainTextPowerAutomateEmailSender";
 
 import { FrmIntakeEmailTemplateGateway } from
   "./FrmIntakeEmailTemplateGateway";
@@ -50,7 +52,9 @@ export const createIntakeEmailReplyRuntime = (
   const queryRepository = new IntakeRequestRepository(context);
   const commandRepository = new IntakeCommandRepository(queryRepository);
   const logRepository = new IntakeLogRepository(context);
-  const emailService = new PowerAutomateEmailService(context);
+  const emailService = new PlainTextPowerAutomateEmailSender(
+    new PowerAutomateEmailService(context),
+  );
   const service = new IntakeEmailReplyService(
     new FrmIntakeEmailTemplateGateway(
       frm.services.runtimeEmailService,

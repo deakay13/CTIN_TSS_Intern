@@ -93,6 +93,8 @@ describe("TicketDetailSummary", () => {
     expect(content).toContain("Không áp dụng");
     expect(content).not.toContain("Breached");
     expect(content).not.toContain("OnTrack");
+    expect(renderer.root.findAllByType("th").map((header) => header.children.join("")))
+      .toContain("Mốc thời gian");
   });
 
   it("hiển thị chỉ những người phối hợp đang hoạt động", () => {
