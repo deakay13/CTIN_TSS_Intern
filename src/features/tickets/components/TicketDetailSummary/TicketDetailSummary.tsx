@@ -172,7 +172,7 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
           <thead>
             <tr>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Mốc SLA</th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Hạn xử lý</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Mốc thời gian</th>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Thực tế</th>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Trạng thái</th>
             </tr>
