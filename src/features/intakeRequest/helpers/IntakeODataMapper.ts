@@ -1,5 +1,7 @@
+import { formatSupportText } from "@features/supportCore";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
+import { formatCurrentIntakeEmailBody } from "./intakeEmailBodyPresentation";
 
 export class IntakeODataMapper {
   public static sanitizeText(raw?: unknown): string {
@@ -103,7 +105,9 @@ export class IntakeODataMapper {
       const subjectVal = this.sanitizeText(rawSubject);
 
       const rawBody = String(item.BodyOriginal || item.Content || "").trim();
-      const cleanBody = this.sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
+      const cleanBody = (sourceVal.toLowerCase() === "email"
+        ? formatCurrentIntakeEmailBody(rawBody, subjectVal)
+        : formatSupportText(rawBody)) || "Chưa có nội dung ghi nhận.";
 
       const rawSenderName = this.sanitizeText(item.SenderName);
       const senderEmailVal = String(item.SenderEmail || "").trim();
@@ -111,16 +115,7 @@ export class IntakeODataMapper {
 
       let resolvedSenderName = rawSenderName;
 
-      // 1. Ưu tiên Tên Khách hàng nếu đã có gợi ý/liên kết Khách hàng trong DB
-      if (typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId) {
-        const custObj = item.SuggestedCustomerId as any;
-        const custName = String(custObj.CustomerName || custObj.Title || "").trim();
-        if (custName) {
-          resolvedSenderName = custName;
-        }
-      }
-
-      // 2. Nếu chưa có Khách hàng trong DB hoặc tên đang là địa chỉ Email, cắt lấy phần tên trước chữ @
+      // Giữ đúng danh tính người gửi; thông tin khách hàng gợi ý chỉ dùng cho liên kết riêng.
       if (!resolvedSenderName || resolvedSenderName.includes("@") || resolvedSenderName.toLowerCase() === senderEmailVal.toLowerCase()) {
         const targetEmail = senderEmailVal || (rawSenderName.includes("@") ? rawSenderName : "");
         if (targetEmail.includes("@")) {

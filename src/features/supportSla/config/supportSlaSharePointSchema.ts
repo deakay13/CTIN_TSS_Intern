@@ -45,6 +45,7 @@ export const BUSINESS_CALENDAR_DAY_FIELDS = {
   id: "Id",
   title: "Title",
   date: "Date",
+  endDate: "EndDate",
   dayType: "DayType",
   calendarLookup: "CalendarId",
   dateKey: "CalendarDateKey",
@@ -135,6 +136,15 @@ export const BUSINESS_CALENDAR_SCHEMA_CONTRACT:
   },
   {
     listTitle: "TSS_BusinessCalendarDays",
+    internalName: "EndDate",
+    fieldType: "DateTime",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Inclusive date-only exception end date; legacy single-day rows use the same value as Date.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
     internalName: "DayType",
     fieldType: "Choice",
     required: true,
@@ -149,7 +159,7 @@ export const BUSINESS_CALENDAR_SCHEMA_CONTRACT:
     required: true,
     indexed: true,
     unique: true,
-    note: "System key: {CalendarItemId}|{yyyy-MM-dd}.",
+    note: "System key: {CalendarItemId}|{yyyy-MM-dd}, where yyyy-MM-dd is Date (range start).",
   },
   {
     listTitle: "TSS_BusinessCalendarPeriods",

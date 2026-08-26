@@ -78,6 +78,7 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   `${TICKET_FIELDS.deviceLookup}/DeviceCode`,
   `${TICKET_FIELDS.severityLookup}/Id`,
   `${TICKET_FIELDS.severityLookup}/SeverityCode`,
+  `${TICKET_FIELDS.severityLookup}/Level`,
   `${TICKET_FIELDS.assignedTeamLookup}/Id`,
   `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
   "Author/EMail",
@@ -153,6 +154,7 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     deviceId,
     severityId,
     severityCode: optionalText(severityLookup?.SeverityCode),
+    severityLevel: optionalText(severityLookup?.Level),
     priority: optionalText(item[TICKET_FIELDS.priority]),
     ticketType: optionalText(item[TICKET_FIELDS.ticketType]),
     serialNumber,
@@ -229,7 +231,7 @@ export function mapSharePointTicketsPartially(items: readonly TicketListItem[]):
   return { items: tickets, failures };
 }
 
-function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; TeamCode?: string } | undefined {
+function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; Level?: string; TeamCode?: string } | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
 }
 

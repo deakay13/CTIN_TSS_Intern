@@ -136,7 +136,7 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
           }
         }}
         originalSeverityId={ticket.severityId}
-        originalSeverityLabel={ticket.severity}
+        originalSeverityLabel={ticket.severity || ticket.severityCode || ticket.severityLevel}
         priorityOptions={priorityOptions}
         severities={severities}
         ticketTypes={ticketTypes}

@@ -7,6 +7,7 @@ import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
+import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import { IntakeDetailSkeleton } from "./IntakeDetailSkeleton";
 import styles from "./IntakeDetailModal.module.scss";
@@ -59,6 +60,8 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   }, [isOpen, item, context]);
 
   if (!item) return null;
+
+  const detailContent = formatSupportText(item.content || item.bodyOriginal);
 
   const hasConvertBtn = access.can('intake.convert') && !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
   const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
@@ -232,14 +235,8 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
           <div className={styles.infoRow}>
             <Icon iconName="Contact" className={styles.icon} />
-            <span>{item.senderName}</span>
+            <span>{formatSupportContact(item.senderName, item.senderEmail)}</span>
           </div>
-          {item.senderEmail && (
-            <div className={styles.infoRow}>
-              <Icon iconName="Mail" className={styles.icon} />
-              <span>{item.senderEmail}</span>
-            </div>
-          )}
           {item.senderPhone && (
             <div className={styles.infoRow}>
               <Icon iconName="Phone" className={styles.icon} />
@@ -259,9 +256,9 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
 
           <div className={styles.fieldBlock}>
-            <span className={styles.fieldSubLabel}>Nội dung chi tiết gốc:</span>
+            <span className={styles.fieldSubLabel}>Nội dung email của Intake:</span>
             <div className={styles.contentBody}>
-              {(item.content || item.bodyOriginal || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() || "Chưa có nội dung ghi nhận."}
+              {detailContent || "Chưa có nội dung ghi nhận."}
             </div>
           </div>
 

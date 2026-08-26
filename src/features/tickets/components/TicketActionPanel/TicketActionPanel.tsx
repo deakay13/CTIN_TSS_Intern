@@ -37,6 +37,7 @@ import { getTicketStatusLabel } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
 import { getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
+import { formatSupportContact, formatTicketSeverityDisplay } from "@features/supportCore";
 
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
@@ -368,7 +369,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       <dl className={styles.gridInfo}>
         <div>
           <dt>Người yêu cầu:</dt>
-          <dd>{ticket.requesterName || ticket.requesterEmail || "Chưa xác định"}</dd>
+          <dd>{formatSupportContact(ticket.requesterName, ticket.requesterEmail)}</dd>
         </div>
         <div>
           <dt>Khách hàng / Dự án:</dt>
@@ -380,7 +381,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
         </div>
         <div>
           <dt>Mức độ nghiêm trọng:</dt>
-          <dd>{ticket.severity || `Mức ${ticket.severityId || "chưa chọn"}`}</dd>
+          <dd>{formatTicketSeverityDisplay(ticket.severity || ticket.severityCode || ticket.severityLevel) || "Chưa chọn"}</dd>
         </div>
       </dl>
 

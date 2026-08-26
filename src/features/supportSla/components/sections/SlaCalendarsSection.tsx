@@ -65,7 +65,12 @@ const exceptionDayLines = (days: readonly IBusinessCalendarHoliday[]): string[] 
   days
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date))
-    .map((day) => `${formatCalendarDate(day.date)}${day.name ? ` — ${day.name}` : ""}`);
+    .map((day) => {
+      const endDate = day.endDate && day.endDate !== day.date
+        ? `–${formatCalendarDate(day.endDate)}`
+        : "";
+      return `${formatCalendarDate(day.date)}${endDate}${day.name ? ` — ${day.name}` : ""}`;
+    });
 
 const renderLines = (lines: readonly string[], emptyText: string): React.ReactNode =>
   lines.length ? (

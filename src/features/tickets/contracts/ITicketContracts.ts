@@ -259,6 +259,7 @@ export interface ITicketReadModel {
   readonly deviceId?: number;
   readonly severityId?: number;
   readonly severityCode?: string;
+  readonly severityLevel?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
   readonly serialNumber?: string;

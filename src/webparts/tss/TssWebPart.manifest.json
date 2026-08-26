@@ -1,6 +1,6 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
-  "id": "7c719e31-849c-46aa-a4f5-69528a86cc9e",
+  "id": "d0ac9ef9-5414-4150-b4c5-0e55ddc1a73a",
   "alias": "TssWebPart",
   "componentType": "WebPart",
   "version": "1.0.0",
@@ -18,7 +18,7 @@
         "default": "Advanced"
       },
       "title": {
-        "default": "TSS"
+        "default": "TSS Staging"
       },
       "description": {
         "default": "TSS tổng hợp các tính năng nghiệp vụ nội bộ."

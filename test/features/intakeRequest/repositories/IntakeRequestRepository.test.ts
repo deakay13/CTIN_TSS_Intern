@@ -83,4 +83,65 @@ describe("IntakeRequestRepository", () => {
       }),
     );
   });
+
+  it("does not merge separate records from the same sender when a message ID is missing", () => {
+    const repository = new IntakeRequestRepository();
+    const base = {
+      intakeCode: "",
+      requestNumber: "",
+      sourceType: "Email",
+      source: "Email",
+      senderName: "Tran Van Hieu",
+      senderEmail: "hieutv@ctin.vn",
+      subject: "RE: Same request",
+      bodyOriginal: "",
+      content: "",
+      receivedAt: "2026-08-25T16:00:00Z",
+      status: "New",
+    };
+
+    const merged = (repository as any).mergeIntakeRequests([], [
+      { ...base, id: 152, recordOrigin: "sharepoint" },
+      { ...base, id: 153, recordOrigin: "sharepoint", receivedAt: "2026-08-25T16:01:00Z" },
+    ]);
+
+    expect(merged.map((item: any) => item.id).sort()).toEqual([152, 153]);
+  });
+
+  it("uses the source message ID as the only duplicate key for an email", async () => {
+    const repository = new IntakeRequestRepository();
+    const getItems = jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [] } as any);
+
+    const duplicate = await repository.checkDuplicateIntake({
+      source: "Email",
+      sourceMessageId: "message-153",
+      subject: "RE: Same request",
+      senderEmail: "hieutv@ctin.vn",
+    });
+
+    expect(duplicate).toBe(false);
+    expect(getItems).toHaveBeenCalledTimes(1);
+    expect(getItems).toHaveBeenCalledWith(
+      ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+      expect.objectContaining({
+        filter: "SourceMessageId eq 'message-153'",
+        top: 1,
+      }),
+    );
+  });
+
+  it("does not guess duplicate for an email without a stable identity", async () => {
+    const repository = new IntakeRequestRepository();
+    const getItems = jest.spyOn(repository, "getItems");
+
+    const duplicate = await repository.checkDuplicateIntake({
+      source: "Email",
+      subject: "RE: Same request",
+      senderEmail: "hieutv@ctin.vn",
+    });
+
+    expect(duplicate).toBe(false);
+    expect(getItems).not.toHaveBeenCalled();
+  });
 });

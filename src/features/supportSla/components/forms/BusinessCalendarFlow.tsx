@@ -13,6 +13,11 @@ import {
   type IBusinessCalendarHoliday,
   type IBusinessWorkingPeriod,
 } from "../../models/IBusinessCalendar";
+import {
+  businessCalendarDateRangesOverlap,
+  validateBusinessCalendarDateRange,
+  type BusinessCalendarDateRangeError,
+} from "../../policies/BusinessCalendarDateRangePolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
@@ -35,6 +40,11 @@ const STATUS_OPTIONS = BUSINESS_CALENDAR_STATUSES.map((value) => ({
   value,
   label: slaCatalogStatusLabel(value),
 }));
+const DAY_RANGE_ERROR_MESSAGES: Record<BusinessCalendarDateRangeError, string> = {
+  required: "Ngày bắt đầu và ngày kết thúc là bắt buộc.",
+  invalid: "Ngày bắt đầu hoặc ngày kết thúc không hợp lệ.",
+  reversed: "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
+};
 
 const defaultPeriods = (): IBusinessWorkingPeriod[] =>
   BUSINESS_WEEKDAYS.slice(0, 5).map((weekday) => ({
@@ -86,6 +96,7 @@ export const BusinessCalendarFlow: React.FC<{
   const [periodError, setPeriodError] = React.useState<string>();
   const [dayType, setDayType] = React.useState<"Holiday" | "SpecialWorkday">("Holiday");
   const [dayDate, setDayDate] = React.useState("");
+  const [dayEndDate, setDayEndDate] = React.useState("");
   const [dayName, setDayName] = React.useState("");
   const [dayError, setDayError] = React.useState<string>();
   const [isDirty, setIsDirty] = React.useState(false);
@@ -106,6 +117,7 @@ export const BusinessCalendarFlow: React.FC<{
     setPeriodError(undefined);
     setDayType("Holiday");
     setDayDate("");
+    setDayEndDate("");
     setDayName("");
     setDayError(undefined);
     setIsDirty(false);
@@ -154,19 +166,38 @@ export const BusinessCalendarFlow: React.FC<{
   };
 
   const addDay = (): void => {
-    if (!dayDate || !dayName.trim()) {
-      setDayError("Ngày và tên ngày là bắt buộc.");
+    const missingFields: string[] = [];
+    if (!dayDate) missingFields.push("ngày bắt đầu");
+    if (!dayEndDate) missingFields.push("ngày kết thúc");
+    if (!dayName.trim()) missingFields.push("tên ngày");
+    if (missingFields.length) {
+      setDayError(`Vui lòng nhập ${missingFields.join(", ")}.`);
       return;
     }
-    if (dayEntries(calendar).some((day) => day.date === dayDate)) {
-      setDayError("Ngày này đã tồn tại trong lịch chính sách.");
+
+    const dateRangeError = validateBusinessCalendarDateRange(dayDate, dayEndDate);
+    if (dateRangeError) {
+      setDayError(DAY_RANGE_ERROR_MESSAGES[dateRangeError]);
       return;
     }
-    const entry = { date: dayDate, name: dayName.trim() };
+
+    const duplicate = dayEntries(calendar).find((day) =>
+      businessCalendarDateRangesOverlap(dayDate, dayEndDate, day.date, day.endDate));
+    if (duplicate) {
+      setDayError(`Khoảng ngày ${dayDate} - ${dayEndDate} bị trùng với ngày ${duplicate.date}${duplicate.endDate && duplicate.endDate !== duplicate.date ? ` - ${duplicate.endDate}` : ""}.`);
+      return;
+    }
+
+    const entry: IBusinessCalendarHoliday = {
+      date: dayDate,
+      endDate: dayEndDate,
+      name: dayName.trim(),
+    };
     updateCalendar(dayType === "Holiday"
       ? { holidays: [...calendar.holidays, entry] }
       : { specialWorkdays: [...(calendar.specialWorkdays || []), entry] });
     setDayDate("");
+    setDayEndDate("");
     setDayName("");
     setDayError(undefined);
   };
@@ -317,7 +348,7 @@ export const BusinessCalendarFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Ngày nghỉ và ngày làm bù</h3>
-            <p>Ngày nghỉ không tính SLA; ngày làm bù được ưu tiên theo cấu hình lịch.</p>
+            <p>Mỗi khoảng ngày được lưu thành một dòng. Ngày nghỉ không tính SLA, ngày làm bù được ưu tiên theo cấu hình lịch.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
@@ -333,7 +364,8 @@ export const BusinessCalendarFlow: React.FC<{
               }}
             />
             <CustomTextField
-              label="Ngày"
+              label="Ngày bắt đầu"
+              required
               type="date"
               value={dayDate}
               onChange={(value) => {
@@ -342,7 +374,18 @@ export const BusinessCalendarFlow: React.FC<{
               }}
             />
             <CustomTextField
+              label="Ngày kết thúc"
+              required
+              type="date"
+              value={dayEndDate}
+              onChange={(value) => {
+                setDayEndDate(value);
+                setDayError(undefined);
+              }}
+            />
+            <CustomTextField
               label="Tên ngày"
+              required
               value={dayName}
               onChange={(value) => {
                 setDayName(value);
@@ -353,7 +396,7 @@ export const BusinessCalendarFlow: React.FC<{
           {dayError && <div className={styles.infoBox} role="alert">{dayError}</div>}
           <div className={styles.holidayActions}>
             <ActionButton
-              disabled={!dayDate || !dayName.trim()}
+              disabled={!dayDate || !dayEndDate || !dayName.trim()}
               iconName="Add"
               label="Thêm ngày"
               onClick={addDay}
@@ -362,8 +405,8 @@ export const BusinessCalendarFlow: React.FC<{
           </div>
           <ul className={styles.holidayList}>
             {dayEntries(calendar).map((day) => (
-              <li key={`${day.dayType}-${day.date}-${day.name}`}>
-                <span>{day.date} · {day.name} ({day.dayType === "Holiday" ? "Nghỉ lễ" : "Làm bù"})</span>
+              <li key={`${day.dayType}-${day.date}-${day.endDate || day.date}-${day.name}`}>
+                <span>{day.date}{day.endDate && day.endDate !== day.date ? ` – ${day.endDate}` : ""} · {day.name} ({day.dayType === "Holiday" ? "Nghỉ lễ" : "Làm bù"})</span>
                 <DeleteButton
                   confirmDialog={{
                     title: "Xóa ngày?",
@@ -372,8 +415,8 @@ export const BusinessCalendarFlow: React.FC<{
                   label="Xóa"
                   variant="ghost"
                   onClick={() => updateCalendar(day.dayType === "Holiday"
-                    ? { holidays: calendar.holidays.filter((item) => item.date !== day.date || item.name !== day.name) }
-                    : { specialWorkdays: (calendar.specialWorkdays || []).filter((item) => item.date !== day.date || item.name !== day.name) })}
+                    ? { holidays: calendar.holidays.filter((item) => item.date !== day.date || item.endDate !== day.endDate || item.name !== day.name) }
+                    : { specialWorkdays: (calendar.specialWorkdays || []).filter((item) => item.date !== day.date || item.endDate !== day.endDate || item.name !== day.name) })}
                 />
               </li>
             ))}

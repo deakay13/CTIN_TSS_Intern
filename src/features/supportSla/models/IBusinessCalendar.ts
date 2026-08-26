@@ -27,7 +27,10 @@ export interface IBusinessWorkingPeriod {
 }
 
 export interface IBusinessCalendarHoliday {
+  /** Inclusive start date persisted in the SharePoint Date column. */
   date: string;
+  /** Inclusive end date persisted in the SharePoint EndDate column. */
+  endDate?: string;
   name: string;
 }
 

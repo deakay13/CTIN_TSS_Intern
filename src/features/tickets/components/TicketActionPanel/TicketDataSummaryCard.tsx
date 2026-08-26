@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import type { ITicket } from "../../models/ITicket";
 import styles from "../../styles/TicketActionPanel.module.scss";
 
@@ -50,15 +51,7 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
         </div>
         <div>
           <dt>Người yêu cầu:</dt>
-          <dd>
-            {ticket.requesterName || ticket.requesterEmail ? (
-              <>
-                {ticket.requesterName} {ticket.requesterEmail ? `(${ticket.requesterEmail})` : ""}
-              </>
-            ) : (
-              "Chưa xác định"
-            )}
-          </dd>
+          <dd>{formatSupportContact(ticket.requesterName, ticket.requesterEmail)}</dd>
         </div>
       </dl>
 
@@ -75,7 +68,7 @@ export const TicketDataSummaryCard: React.FC<ITicketDataSummaryCardProps> = ({
           {ticket.description && (
             <div className={styles.detailBlock}>
               <strong>Mô tả chi tiết:</strong>
-              <p>{ticket.description}</p>
+              <p>{formatSupportText(ticket.description)}</p>
             </div>
           )}
         </div>

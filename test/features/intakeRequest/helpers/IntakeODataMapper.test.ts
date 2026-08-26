@@ -10,6 +10,7 @@ describe("IntakeODataMapper", () => {
       SenderName: "Nguyen Van B",
       SenderEmail: "b@ctin.vn",
       SenderPhone: "0901234567",
+      BodyOriginal: "Dear CTIN,&#160;Hiện đang lỗi&#58; card<br/>Best Regards",
       Severity: { Level: "Critical" },
       Created: "2026-08-12T10:00:00Z",
       SuggestedCustomerId: { Id: 15, Title: "Tập đoàn EVN", CustomerCode: "CUST-EVN", CustomerName: "Tập đoàn EVN" },
@@ -30,9 +31,11 @@ describe("IntakeODataMapper", () => {
     expect(result.subject).toBe("Sự cố đường truyền");
     expect(result.source).toBe("Hotline");
     expect(result.status).toBe("New");
-    expect(result.senderName).toBe("Tập đoàn EVN");
+    expect(result.senderName).toBe("Nguyen Van B");
     expect(result.senderEmail).toBe("b@ctin.vn");
     expect(result.senderPhone).toBe("0901234567");
+    expect(result.bodyOriginal).toBe("Dear CTIN,&#160;Hiện đang lỗi&#58; card<br/>Best Regards");
+    expect(result.content).toBe("Dear CTIN, Hiện đang lỗi: card\nBest Regards");
     expect(result.level).toBe("Critical");
     expect(result.suggestedCustomerId).toBe("CUST-EVN - Tập đoàn EVN");
     expect(result.suggestedCustomerRawId).toBe(15);
@@ -57,5 +60,50 @@ describe("IntakeODataMapper", () => {
 
     expect(result.id).toBe(102);
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
+  });
+
+  it("keeps the current email content per Intake when the same sender has a reply thread", () => {
+    const currentEmail = (body: string) => ({
+      SourceType: "Email",
+      SenderName: "Tran Van Hieu",
+      SenderEmail: "hieutv@ctin.vn",
+      Subject: "RE: Same request",
+      BodyOriginal: [
+        body,
+        "Best Regards,",
+        "Tran Van Hieu",
+        "From: Tran Van Hieu",
+        "Sent: Tuesday, August 25, 2026 10:37 PM",
+        "To: CTIN Flow ERP",
+        "Subject: Same request",
+        "Nội dung cũ của email trước",
+      ].join("\n"),
+    });
+
+    const results = IntakeODataMapper.mapODataToIntakeRequests([
+      { Id: 152, SourceMessageId: "message-152", ...currentEmail("Yêu cầu của Intake 152") },
+      { Id: 153, SourceMessageId: "message-153", ...currentEmail("Yêu cầu của Intake 153") },
+    ], {});
+
+    expect(results).toHaveLength(2);
+    expect(results[0].senderEmail).toBe(results[1].senderEmail);
+    expect(results[0].content).toContain("Yêu cầu của Intake 152");
+    expect(results[0].content).not.toContain("Yêu cầu của Intake 153");
+    expect(results[1].content).toContain("Yêu cầu của Intake 153");
+    expect(results[1].content).not.toContain("Yêu cầu của Intake 152");
+    expect(results[0].bodyOriginal).toContain("Nội dung cũ của email trước");
+  });
+
+  it("keeps the quoted incident in a forwarded email", () => {
+    const result = IntakeODataMapper.mapODataToIntakeRequests([{
+      Id: 150,
+      SourceType: "Email",
+      SenderName: "Tran Van Hieu",
+      SenderEmail: "hieutv@ctin.vn",
+      Subject: "FW: Network incident",
+      BodyOriginal: "Best Regards,\nTran Van Hieu\nFrom: CPT QuickSupport\nSent: Tuesday, August 25, 2026 3:21 PM\nSubject: Network incident\nThiết bị không hoạt động.",
+    }], {})[0];
+
+    expect(result.content).toContain("Thiết bị không hoạt động.");
   });
 });
