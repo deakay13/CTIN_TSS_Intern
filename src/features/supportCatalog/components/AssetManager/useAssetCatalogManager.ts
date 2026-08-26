@@ -56,7 +56,7 @@ export function useAssetCatalogManager(
   }), [catalog, listFilters.pageRequest, service]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
-    loadAllInitially: false, // Don't load all initially since we do OData paging
+    loadAllInitially: Boolean(contextFilter.projectId),
   });
 
   const {
@@ -123,14 +123,6 @@ export function useAssetCatalogManager(
     }
     void vm.loadFirstPage();
   }, [listVM.requiresCompleteDataset, vm.loadAll, vm.loadFirstPage]);
-
-  React.useEffect(() => {
-    if (!listVM.requiresCompleteDataset && typeof catalog.getAssetMetrics === "function") {
-      catalog.getAssetMetrics().then((metrics: any) => {
-        // Here we could set state to update metrics, but we are using useAssetSummary inside useAssetHooks.
-      }).catch(() => {});
-    }
-  }, [catalog, listVM.requiresCompleteDataset]);
 
   const contextMessage = `Dự án ${listVM.contextProjectName || listVM.contextProjectCode || (contextFilter.projectId ? (isProjectsLoading ? "..." : `#${contextFilter.projectId}`) : "")}`;
 

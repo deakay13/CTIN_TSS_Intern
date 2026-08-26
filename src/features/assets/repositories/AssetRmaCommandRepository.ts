@@ -14,6 +14,21 @@ export class AssetRmaCommandRepository {
   }
 
   public async create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase> {
+    if (!Number.isInteger(input.assetId) || input.assetId <= 0) {
+      throw new Error("Thiết bị RMA không hợp lệ.");
+    }
+    if (!input.replacementSerialNumber?.trim()) {
+      throw new Error("Số Serial thay thế là bắt buộc.");
+    }
+    if (!input.replacementAt) {
+      throw new Error("Ngày thay thế là bắt buộc.");
+    }
+    if (!input.owner) {
+      throw new Error("Người phụ trách là bắt buộc.");
+    }
+    if (!input.receivedAt) {
+      throw new Error("Ngày nhận thiết bị mới là bắt buộc.");
+    }
     const item = await this.repo.addItem<IAssetRmaListItem>(
       this.getConfiguredListTitle(),
       AssetRmaMapper.toListItem(input),

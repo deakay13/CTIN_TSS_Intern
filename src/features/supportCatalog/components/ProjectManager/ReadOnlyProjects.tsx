@@ -129,6 +129,18 @@ export const ReadOnlyProjects: React.FC<
         isOpen={!!detailProject}
         onDismiss={() => setDetailProject(null)}
         project={detailProject}
+        getAssetsHref={
+          canViewAssets
+            ? (project) => buildAssetsByProjectPath(project.id)
+            : undefined
+        }
+        getCustomerHref={
+          canViewCustomers
+            ? (project) => project.customerCode
+              ? buildCustomerPath(project.customerCode)
+              : undefined
+            : undefined
+        }
       />
     </PageLayout>
   );
