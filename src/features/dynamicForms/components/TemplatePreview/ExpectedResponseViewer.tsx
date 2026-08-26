@@ -1,5 +1,5 @@
 import * as React from "react";
-import styles from "./TemplatePreview.module.scss";
+import styles from "../../styles/TemplatePreview.module.scss";
 
 export interface IExpectedResponseViewerProps {
   responseJson: string;

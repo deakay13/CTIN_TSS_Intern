@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { IEmailTemplatePreview } from "../../services/TemplatePreviewService";
-import styles from "./TemplatePreview.module.scss";
+import styles from "../../styles/TemplatePreview.module.scss";
 
 export interface ITemplatePreviewProps {
   title: string;

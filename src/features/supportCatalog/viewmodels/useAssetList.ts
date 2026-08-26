@@ -32,11 +32,11 @@ export const useAssetList = (
   catalog: any,
   vm: any,
   projects: readonly ISupportProject[],
-  categories: readonly ISupportCategory[],
+  dynamicVendorOptions: any[],
   context: IMdmListContextFilter = {},
 ) => {
   const [searchTerm, setSearchTerm] = React.useState("");
-  const [selectedVendor, setSelectedVendor] = React.useState("");
+  const [selectedVendor, setSelectedVendor] = React.useState("all");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
@@ -114,7 +114,13 @@ export const useAssetList = (
             matchesSearch(project.projectName, term),
         );
 
-      const matchVendor = !selectedVendor || asset.vendorName === selectedVendor;
+      let vName = asset.vendorName;
+      if (!vName && asset.vendorId) {
+        const found = dynamicVendorOptions.find((o: any) => o.id === asset.vendorId);
+        if (found) vName = found.vendorName || found.value;
+      }
+
+      const matchVendor = selectedVendor === "all" ? true : vName === selectedVendor;
       const matchStatus = selectedStatus === "all" ? true : asset.status === selectedStatus;
 
       const filterStart = parseDateFilter(startDate);
@@ -129,7 +135,7 @@ export const useAssetList = (
       const matchEndDate = !filterEndDay || (assetDate ? assetDate <= filterEndDay : true);
       return matchSearch && matchVendor && matchStatus && matchStartDate && matchEndDate;
     });
-  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap]);
+  }, [contextAssets, debouncedSearchTerm, selectedVendor, selectedStatus, startDate, endDate, deviceProjectsMap, dynamicVendorOptions]);
 
   const exactSnLookupAsset = React.useMemo(() => {
     const term = debouncedSearchTerm.trim().toLowerCase();
@@ -140,14 +146,8 @@ export const useAssetList = (
     );
   }, [contextAssets, debouncedSearchTerm]);
 
-  const requiresCompleteDataset = Boolean(
-    context.projectId ||
-    debouncedSearchTerm.trim() ||
-    selectedVendor ||
-    selectedStatus !== "all" ||
-    startDate ||
-    endDate,
-  );
+  // Luôn load toàn bộ dữ liệu để tính toán số liệu thống kê chính xác trên toàn hệ thống
+  const requiresCompleteDataset = true;
 
   return {
     searchTerm, setSearchTerm,

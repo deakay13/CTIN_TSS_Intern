@@ -89,9 +89,14 @@ export const ReportWorkloadChart: React.FC<IReportWorkloadChartProps> = ({ rows 
       },
       yaxis: {
         labels: {
+          maxWidth: 130,
+          style: {
+            fontSize: "11px",
+            colors: ["#475569"],
+          },
           formatter: (value) => {
             const str = String(value);
-            return str.length > 15 ? str.substring(0, 15) + "..." : str;
+            return str.length > 18 ? str.substring(0, 18) + "..." : str;
           },
         },
       },

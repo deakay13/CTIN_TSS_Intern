@@ -32,6 +32,11 @@ describe("Tickets - Policies Suite", () => {
       expect(isExpectedTicketVersion({ version: "4" } as any, undefined)).toBe(false);
       expect(nextTicketVersion({ version: "4" } as any)).toBe("5");
     });
+
+    it("preserves opaque SharePoint ETags in the command projection", () => {
+      expect(nextTicketVersion({ version: '"4"' } as any)).toBe('"4"');
+      expect(nextTicketVersion({ version: 'W/"4"' } as any)).toBe('W/"4"');
+    });
   });
 
   describe("TicketCreateInputPolicy", () => {

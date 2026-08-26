@@ -27,6 +27,7 @@ import { SlaDefinitionFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
+import { SlaDefinitionImportModal } from "../import/SlaExcelImportModal";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
 const formatMinutes = (value?: number): string =>
@@ -73,13 +74,34 @@ export const SlaDefinitionsSection: React.FC<{
   const [searchText, setSearchText] = React.useState("");
   const [selectedMonth, setSelectedMonth] = React.useState("all");
   const [selectedYear, setSelectedYear] = React.useState("all");
-  const [isImporting, setIsImporting] = React.useState(false);
-  const importInputRef = React.useRef<HTMLInputElement>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
 
   const openCreate = React.useCallback((): void => {
     setSeed(undefined);
     setFormOpen(true);
   }, []);
+  const importOptions = React.useMemo(() => {
+    const activeCalendars = vm.calendars.filter((item) => item.status === "Published" || item.isActive);
+    const calendarKey = (item: typeof vm.calendars[number]): string =>
+      `${item.code} ${item.name}`.toLowerCase().replace(/\s+/g, "");
+    const weekendCalendar = activeCalendars.find((item) => /24[\/x]7/.test(calendarKey(item)));
+    const businessHoursCalendar = activeCalendars.find((item) =>
+      !/24[\/x]7/.test(calendarKey(item)) && /bảohành|business|bìnhthường/.test(calendarKey(item)))
+      || activeCalendars.find((item) => !/24[\/x]7/.test(calendarKey(item)));
+    return weekendCalendar && businessHoursCalendar ? {
+      weekendCalendarId: weekendCalendar.id,
+      businessHoursCalendarId: businessHoursCalendar.id,
+      status: "Published" as const,
+      skipExisting: true,
+    } : undefined;
+  }, [vm.calendars]);
+  const openImport = React.useCallback((): void => {
+    if (!importOptions) {
+      toast.error("Cần có đủ lịch 24/7 và lịch bảo hành bình thường để nhập SLA.");
+      return;
+    }
+    setImportOpen(true);
+  }, [importOptions, toast]);
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
     {
       id: "sla-definitions:create",
@@ -92,15 +114,13 @@ export const SlaDefinitionsSection: React.FC<{
     },
     {
       id: "sla-definitions:import",
-      label: "Nhập Excel",
-      iconName: "Upload",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
       visible: vm.canPublishCatalog,
-      disabled: isImporting,
-      loading: isImporting,
-      onInvoke: () => importInputRef.current?.click(),
+      onInvoke: openImport,
       ariaLabel: "Nhập chính sách SLA từ Excel",
     },
-  ], [isImporting, openCreate, vm.canManageCatalog, vm.canPublishCatalog]);
+  ], [openCreate, openImport, vm.canManageCatalog, vm.canPublishCatalog]);
   useRegisterMobileActions("sla-definitions", mobileActions);
 
   const years = React.useMemo(() => Array.from(new Set(vm.policies
@@ -290,48 +310,14 @@ export const SlaDefinitionsSection: React.FC<{
           </select>
         </div>
         <div className={styles.definitionsActions}>
-          <input
-            ref={importInputRef}
-            accept=".xlsx"
-            aria-label="Chọn file Excel SLA"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              const activeCalendars = vm.calendars.filter((item) => item.status === "Published" || item.isActive);
-              const calendarKey = (item: typeof vm.calendars[number]): string =>
-                `${item.code} ${item.name}`.toLowerCase().replace(/\s+/g, "");
-              const weekendCalendar = activeCalendars.find((item) => /24[\/x]7/.test(calendarKey(item)));
-              const businessHoursCalendar = activeCalendars.find((item) =>
-                !/24[\/x]7/.test(calendarKey(item)) && /bảohành|business|bìnhthường/.test(calendarKey(item)))
-                || activeCalendars.find((item) => !/24[\/x]7/.test(calendarKey(item)));
-              if (!weekendCalendar || !businessHoursCalendar) {
-                toast.error("Cần có đủ lịch 24/7 và lịch bảo hành bình thường để nhập SLA.");
-                return;
-              }
-              setIsImporting(true);
-              void vm.importDefinitions(file, {
-                weekendCalendarId: weekendCalendar.id,
-                businessHoursCalendarId: businessHoursCalendar.id,
-                status: "Published",
-                skipExisting: true,
-              }).then((result) => {
-                toast.success(`Đã nhập ${result.imported.length} SLA, cập nhật ${result.updated.length} mức độ sự cố và ${result.importedMappings.length} liên kết dự án; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
-              }).catch((error) => {
-                toast.error(error instanceof Error ? error.message : "Không thể nhập file Excel SLA.");
-              }).finally(() => setIsImporting(false));
-            }}
-            style={{ display: "none" }}
-            type="file"
-          />
           <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && <ActionButton
-            disabled={isImporting || !vm.canPublishCatalog}
-            iconName="Upload"
-            label="Nhập Excel"
-            loading={isImporting}
-            onClick={() => importInputRef.current?.click()}
-            variant="full"
+            className={styles.excelImportButton}
+            disabled={!vm.canPublishCatalog}
+            iconName="ExcelDocument"
+            label="Import Excel"
+            onClick={openImport}
+            variant="ghost"
           />}
         {!isMobile && vm.canManageCatalog && (
           <ActionButton
@@ -428,6 +414,14 @@ export const SlaDefinitionsSection: React.FC<{
         onDismiss={vm.closePolicyHistory}
         state={vm.policyHistory}
       />
+
+      {importOptions && <SlaDefinitionImportModal
+        isOpen={importOpen}
+        vm={vm}
+        options={importOptions}
+        onClose={() => setImportOpen(false)}
+        onSuccess={toast.success}
+      />}
 
       {vm.policyHistory.isOpen && vm.policyHistory.errorMessage && (
         <Layer>

@@ -1,7 +1,7 @@
 import { Icon, PrimaryButton, Spinner, SpinnerSize } from "@fluentui/react";
 import * as React from "react";
 
-import styles from "../pages/ReportDashboardPage.module.scss";
+import styles from "../styles/ReportDashboardPage.module.scss";
 
 export interface IReportRebuildActionProps {
   readonly canCancel?: boolean;

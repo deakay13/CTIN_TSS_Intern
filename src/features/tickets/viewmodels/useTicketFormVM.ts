@@ -1,7 +1,7 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
-import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
+import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 import type { IAttachmentItem } from "../components/TicketForm/TicketAttachmentField";
 import type { ITicketSystemResolutionValues } from "../components/TicketForm/TicketSystemResolutionCard";
@@ -9,6 +9,7 @@ import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfi
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
+import type { ITicketCommandErrorContext } from "../contracts/ITicketContracts";
 
 export interface ITicketFormValues {
   summary: string;
@@ -40,6 +41,8 @@ export interface IUseTicketFormVMOptions {
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
   preferredSeverityId?: number;
+  severityConfigurationMessage?: string;
+  isLoadingSeverityCoverage?: boolean;
   resolveSlaConfiguration?(projectId: number, severityId: number): Promise<{
     policyCode?: string;
     policyRevisionLabel?: string;
@@ -63,6 +66,8 @@ export const useTicketFormVM = ({
   priorityOptions = [],
   ticketTypeOptions = [],
   preferredSeverityId,
+  severityConfigurationMessage,
+  isLoadingSeverityCoverage = false,
   resolveSlaConfiguration,
   resolveRoutingRecommendation,
   onSubmit,
@@ -84,6 +89,7 @@ export const useTicketFormVM = ({
   const submitLockRef = React.useRef(false);
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | undefined>();
+  const [submitScopeError, setSubmitScopeError] = React.useState<ITicketScopeError | undefined>();
   const [createdTicketCode, setCreatedTicketCode] = React.useState<string | undefined>();
   const [slaResolution, setSlaResolution] = React.useState<{
     policyCode?: string;
@@ -103,6 +109,12 @@ export const useTicketFormVM = ({
   const routingRequestRef = React.useRef(0);
 
   React.useEffect(() => {
+    if (severityConfigurationMessage) {
+      setValues((current) => current.severityId === undefined
+        ? current
+        : { ...current, severityId: undefined });
+      return;
+    }
     if (preferredSeverityId === undefined) return;
     setValues((current) => current.severityId === preferredSeverityId
       ? current
@@ -113,7 +125,7 @@ export const useTicketFormVM = ({
       delete next.severityId;
       return next;
     });
-  }, [preferredSeverityId]);
+  }, [preferredSeverityId, severityConfigurationMessage]);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
@@ -121,6 +133,7 @@ export const useTicketFormVM = ({
     setSlaResolution(undefined);
     setSlaResolutionError(undefined);
     setIsResolvingSla(false);
+    if (isLoadingSeverityCoverage || severityConfigurationMessage) return () => { disposed = true; };
     if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
     if (!resolveSlaConfiguration) {
       setSlaResolutionError("Kết nối cấu hình SLA chưa được thiết lập để tạo phiếu yêu cầu.");
@@ -141,7 +154,7 @@ export const useTicketFormVM = ({
         if (!disposed) setIsResolvingSla(false);
       });
     return () => { disposed = true; };
-  }, [resolveSlaConfiguration, selectedProjectId, values.severityId]);
+  }, [isLoadingSeverityCoverage, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.severityId]);
 
   React.useEffect(() => {
     const requestId = routingRequestRef.current + 1;
@@ -197,6 +210,7 @@ export const useTicketFormVM = ({
         projectId: undefined,
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
       }));
       return;
     }
@@ -211,6 +225,7 @@ export const useTicketFormVM = ({
         ...(autoCustId ? { customerId: autoCustId } : {}),
         deviceId: undefined,
         serial: "",
+        severityId: undefined,
       }));
       return;
     }
@@ -281,7 +296,7 @@ export const useTicketFormVM = ({
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
       routingRecommendation,
-      isProjectActive: proj?.isActive !== false,
+      isProjectActive: Boolean(proj && proj.isActive !== false),
       hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
       isResolvingSla,
       slaResolutionError,
@@ -313,6 +328,7 @@ export const useTicketFormVM = ({
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
+    if (severityConfigurationMessage) nextErrors.severityId = severityConfigurationMessage;
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
     }
@@ -334,11 +350,17 @@ export const useTicketFormVM = ({
     submitLockRef.current = true;
     setIsSubmitting(true);
     setSubmitError(undefined);
+    setSubmitScopeError(undefined);
     try {
       await onSubmit(values);
       setIsConfirmDialogOpen(false);
     } catch (err) {
-      setSubmitError(toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại."));
+      const message = toTicketUserMessage(err, "Không thể tạo phiếu yêu cầu. Vui lòng thử lại.");
+      const context = err && typeof err === "object"
+        ? (err as { ticketContext?: ITicketCommandErrorContext }).ticketContext
+        : undefined;
+      setSubmitError(message);
+      setSubmitScopeError(context ? { message, context } : undefined);
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -351,6 +373,7 @@ export const useTicketFormVM = ({
     isSubmitting,
     isConfirmDialogOpen,
     submitError,
+    submitScopeError,
     createdTicketCode,
     resolution,
     confirmSummary,

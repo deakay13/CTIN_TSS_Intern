@@ -1,10 +1,10 @@
-import { DefaultButton, MessageBar, MessageBarType, ProgressIndicator } from "@fluentui/react";
+import { DefaultButton, Icon, MessageBar, MessageBarType, ProgressIndicator } from "@fluentui/react";
 import * as React from "react";
 import type { IReportSlaTimelineEventMetric, IReportSlaTimelineMetrics } from "../../domain/models/ReportDetailModels";
 import type { IReportSlaTimelineState } from "../../viewmodels/useReportSlaTimelineVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import { ReportSlaTimelineChart } from "./charts/ReportSlaTimelineChart";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
@@ -38,6 +38,9 @@ const renderSeverityBadge = (value: string): React.ReactNode => {
     case "low":
       text = "Thấp";
       badgeClass = `${styles.badge} ${styles.badgeLow}`;
+      break;
+    case "warranty":
+      text = "Bảo hành";
       break;
   }
   return <span className={badgeClass}>{text}</span>;
@@ -170,12 +173,76 @@ export const ReportSlaTimelineReport: React.FC<{ readonly state: IReportSlaTimel
     { id: "escalation", title: "Chuyển cấp", width: "140px", render: (row) => metricText(row.escalation) },
   ];
   
-  if (layoutMode === "mobile") return <div><ReportDataQualityNotice compact dataQuality={state.dataQuality} />{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><ul className={styles.cardList}>{pagination.paginatedItems.map((row) => {
-    const total = totalEligibleByDay[row.day] || 0;
-    const ratio = total === 0 ? 0 : (row.eligibleTicketSlaCount / total) * 100;
-    return <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}><strong>{row.day} · {renderSeverityBadge(row.severityKey)}</strong><span>{row.slaDefinitionKey}; SLA đủ điều kiện: {row.eligibleTicketSlaCount} ({ratio.toFixed(1)}%)</span><span>Cảnh báo: {metricText(row.warning)}; Vi phạm: {metricText(row.breach)}; Tạm dừng: {metricText(row.pause)}; Tiếp tục: {metricText(row.resume)}; Chuyển cấp: {metricText(row.escalation)}</span></li>;
-  })}</ul><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  if (layoutMode === "mobile") {
+    return (
+      <div>
+        <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
+        {renderHeader()}
+        <ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} />
+        <ul className={styles.cardList}>
+          {pagination.paginatedItems.map((row) => {
+            const total = totalEligibleByDay[row.day] || 0;
+            const ratio = total === 0 ? 0 : (row.eligibleTicketSlaCount / total) * 100;
+            return (
+              <li className={styles.card} data-report-row="sla-timeline-card" key={`${row.day}:${row.severityKey}:${row.slaDefinitionKey}`}>
+                <div className={styles.cardHeader}>
+                  <div className={styles.cardHeaderLeft}>
+                    <div className={styles.cardHeaderIcon}>
+                      <Icon iconName="TimelineDelivery" />
+                    </div>
+                    <div className={styles.cardHeaderTitleWrap}>
+                      <strong className={styles.cardHeaderTitle}>{row.day}</strong>
+                      <span className={styles.cardHeaderSubtitle}>{row.slaDefinitionKey}</span>
+                    </div>
+                  </div>
+                  {renderSeverityBadge(row.severityKey)}
+                </div>
+
+                <div className={styles.timelineEligibleBanner}>
+                  <span>SLA đủ điều kiện: </span>
+                  <strong>{row.eligibleTicketSlaCount} ({ratio.toFixed(1)}%)</strong>
+                </div>
+
+                <ul className={styles.eventGrid}>
+                  <li className={`${styles.eventPill} ${styles.eventWarning}`}>
+                    <span className={styles.eventPillLabel}>Cảnh báo: </span>
+                    <span className={styles.eventPillValue}>{metricText(row.warning)}</span>
+                  </li>
+                  <li className={`${styles.eventPill} ${styles.eventBreach}`}>
+                    <span className={styles.eventPillLabel}>Vi phạm: </span>
+                    <span className={styles.eventPillValue}>{metricText(row.breach)}</span>
+                  </li>
+                  <li className={`${styles.eventPill} ${styles.eventPause}`}>
+                    <span className={styles.eventPillLabel}>Tạm dừng: </span>
+                    <span className={styles.eventPillValue}>{metricText(row.pause)}</span>
+                  </li>
+                  <li className={`${styles.eventPill} ${styles.eventResume}`}>
+                    <span className={styles.eventPillLabel}>Tiếp tục: </span>
+                    <span className={styles.eventPillValue}>{metricText(row.resume)}</span>
+                  </li>
+                  <li className={`${styles.eventPill} ${styles.eventEscalation}`}>
+                    <span className={styles.eventPillLabel}>Chuyển cấp: </span>
+                    <span className={styles.eventPillValue}>{metricText(row.escalation)}</span>
+                  </li>
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+        <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
+      </div>
+    );
+  }
   
-  return <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA"><ReportDataQualityNotice compact dataQuality={state.dataQuality} />{renderHeader()}<ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} /><DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" /><CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" /></div>;
+  return (
+    <div className={styles.tableRegion} role="region" aria-label="Chỉ số diễn biến SLA">
+      <ReportDataQualityNotice compact dataQuality={state.dataQuality} />
+      {renderHeader()}
+      <ReportSlaTimelineChart activeGroup={activeGroup} layoutMode={layoutMode} />
+      <DataTable columns={columns} items={pagination.paginatedItems} scrollMode="page" />
+      <CompactPagination {...pagination} totalItems={state.rows.length} onPageChange={pagination.setCurrentPage} onPageSizeChange={pagination.setPageSize} unit="dòng" />
+    </div>
+  );
 };
+
 export default ReportSlaTimelineReport;

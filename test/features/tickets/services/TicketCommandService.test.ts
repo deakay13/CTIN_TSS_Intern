@@ -22,13 +22,14 @@ describe("TicketCommandService", () => {
     const store = new MockTicketStore();
     const access = new MockTicketAccessGateway();
     const routing = new MockTicketRoutingGateway();
+    const masterData = new MockTicketMasterDataGateway();
     const assignmentEligibility: ITicketAssignmentEligibilityGateway = {
       validate: async () => ({ allowed: true }),
     };
     const service = new TicketCommandService(
       store,
       access,
-      new MockTicketMasterDataGateway(),
+      masterData,
       slaWithSnapshot,
       notifications,
       routing,
@@ -39,8 +40,74 @@ describe("TicketCommandService", () => {
       undefined,
       assignmentEligibility,
     );
-    return { service, sla, notifications, store, access, routing, assignmentEligibility };
+    return { service, sla, notifications, store, access, routing, masterData, assignmentEligibility };
   };
+
+  it("preserves master-data code and context for create and triage without persisting", async () => {
+    const { service, store, masterData } = createService();
+    const createError = Object.assign(new Error("Project #2 is outside its service period."), {
+      ticketContext: {
+        scope: "Project",
+        projectId: 2,
+        projectCode: "PRJ-2",
+        serviceEndDate: "2026-08-20T23:59:59.000Z",
+      },
+    });
+    jest.spyOn(masterData, "validateAndSnapshot").mockRejectedValueOnce(createError);
+
+    const failedCreate = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-25T00:00:00.000Z"),
+      correlationId: "corr-expired-create",
+      subject: "Expired project",
+      description: "Description",
+      source: "Manual",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+    });
+
+    expect(failedCreate).toEqual(expect.objectContaining({
+      ok: false,
+      code: "ProjectServiceExpired",
+      context: expect.objectContaining({ projectCode: "PRJ-2", serviceEndDate: "2026-08-20T23:59:59.000Z" }),
+    }));
+    expect(await store.list()).toHaveLength(0);
+
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-25T00:00:00.000Z"),
+      correlationId: "corr-triage-base",
+      subject: "Triage project",
+      description: "Description",
+      source: "Manual",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+    });
+    const triageError = Object.assign(new Error("Project #2 does not belong to Customer #1."), {
+      ticketContext: { scope: "Project", projectId: 2, projectCode: "PRJ-2", customerId: 1, customerName: "Customer 1" },
+    });
+    (masterData.validateAndSnapshot as jest.Mock).mockRejectedValueOnce(triageError);
+
+    const failedTriage = await service.triage({
+      actor,
+      occurredAt: new Date("2026-08-25T00:00:00.000Z"),
+      correlationId: "corr-mismatch-triage",
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      severityId: 3,
+      priority: "P1",
+      ticketType: "Incident",
+    });
+
+    expect(failedTriage).toEqual(expect.objectContaining({
+      ok: false,
+      code: "CustomerProjectMismatch",
+      context: expect.objectContaining({ projectCode: "PRJ-2", customerName: "Customer 1" }),
+    }));
+    expect((await store.getById(created.value!.id))?.status).toBe("New");
+  });
 
   it("creates a New unclassified Ticket without starting SLA", async () => {
     const { service, sla } = createService();

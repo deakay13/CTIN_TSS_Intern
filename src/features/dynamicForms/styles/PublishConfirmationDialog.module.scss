@@ -1,0 +1,14 @@
+@import "./frmTokens";
+@import "./frmMixins";
+
+.dialogContent {
+  display: grid;
+  gap: $frm-spacing-md;
+  padding: $frm-spacing-sm 0;
+}
+
+.warningList {
+  color: $frm-color-text-primary;
+  margin: 0;
+  padding-left: $frm-spacing-xl;
+}

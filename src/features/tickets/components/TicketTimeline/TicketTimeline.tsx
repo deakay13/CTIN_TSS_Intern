@@ -8,9 +8,10 @@ import type { ITicketWorklogInput, IWorklogAttachmentInput } from "../../contrac
 import { TicketWorklogCorrectionForm } from "./TicketWorklogCorrectionForm";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketTimeline.module.scss";
-
-const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
+import {
+  TICKET_ATTACHMENT_ACCEPT,
+  validateTicketAttachment,
+} from "../../services/policies/TicketAttachmentPolicy";
 
 const EVENT_LABELS: Readonly<Record<string, string>> = {
   Created: "Đã khởi tạo",
@@ -169,14 +170,19 @@ const TimelineWorklogActions: React.FC<{
     {onCorrectWorklog && <ActionButton iconName="Edit" label="Correction" onClick={() => setIsEditing(true)} size="small" variant="ghost" />}
     {event.persistenceState === "Pending" && onRetryWorklogAttachments && <>
       <input
-        accept=".7z,.csv,.doc,.docx,.gif,.jpg,.jpeg,.log,.pdf,.png,.ppt,.pptx,.txt,.xls,.xlsx,.zip"
+        accept={TICKET_ATTACHMENT_ACCEPT}
         aria-label="Chọn lại attachment Worklog"
         disabled={isRetrying}
         multiple
         onChange={async (inputEvent) => {
           const selectedFiles = Array.from(inputEvent.target.files || []);
           const files = selectedFiles
-            .filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES)
+            .filter((file) => !validateTicketAttachment({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            }))
             .map((file) => ({ name: file.name, file, size: file.size, contentType: file.type }));
           inputEvent.currentTarget.value = "";
           setActionError(undefined);

@@ -146,7 +146,8 @@ export class TicketCommandService implements ITicketCommandService {
         deviceId: command.deviceId,
       });
     } catch (error) {
-      return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Master data validation failed.");
+      const classification = classifyTicketMasterDataError(error);
+      return this.failure(classification.code, error instanceof Error ? error.message : "Master data validation failed.", classification.context);
     }
     const createResource: ITicketAuthorizationResource = {
       id: 0,
@@ -243,7 +244,8 @@ export class TicketCommandService implements ITicketCommandService {
         ticketType: command.ticketType.trim(),
       });
     } catch (error) {
-      return this.failure(classifyTicketMasterDataError(error), error instanceof Error ? error.message : "Triage master data validation failed.");
+      const classification = classifyTicketMasterDataError(error);
+      return this.failure(classification.code, error instanceof Error ? error.message : "Triage master data validation failed.", classification.context);
     }
 
     const candidate: ITicketReadModel = {
@@ -883,7 +885,11 @@ export class TicketCommandService implements ITicketCommandService {
     return this.access.canPerform(actor, ticket, actionCode);
   }
 
-  private failure<T>(code: NonNullable<ITicketCommandResult<T>["code"]>, message: string): ITicketCommandResult<T> {
-    return { ok: false, code, message };
+  private failure<T>(
+    code: NonNullable<ITicketCommandResult<T>["code"]>,
+    message: string,
+    context?: import("../contracts/ITicketContracts").ITicketCommandErrorContext,
+  ): ITicketCommandResult<T> {
+    return { ok: false, code, message, context };
   }
 }

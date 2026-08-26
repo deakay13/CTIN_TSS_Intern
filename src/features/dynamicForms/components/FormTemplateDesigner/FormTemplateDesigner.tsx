@@ -1,14 +1,19 @@
 import * as React from "react";
 import {
   DefaultButton,
+  Icon,
+  IconButton,
   PrimaryButton,
   TextField,
 } from "@fluentui/react";
+import { ConfirmDialog } from "@core/ui/fields";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IFormFieldDefinition } from "../../models/formField";
 import type { IFrmFinding } from "../../models/frmFinding";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
-import styles from "./FormTemplateDesigner.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/FormTemplateDesigner.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import { FrmManagementLayout } from "../FrmManagementLayout/FrmManagementLayout";
 import {
   getFormScopeLabel,
@@ -85,6 +90,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   onArchive,
 }) => {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
+  const [deleteFieldIndex, setDeleteFieldIndex] = React.useState<number>();
 
   React.useEffect(() => {
     if (fields.length === 0) {
@@ -93,6 +99,8 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
       setSelectedIndex(fields.length - 1);
     }
   }, [fields.length, selectedIndex]);
+
+  const selectedField = fields[selectedIndex];
 
   const updateField = (
     index: number,
@@ -117,17 +125,30 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     }));
   };
 
-  const moveSelectedField = (offset: -1 | 1): void => {
-    const targetIndex = selectedIndex + offset;
-    if (targetIndex < 0 || targetIndex >= fields.length) return;
+  const reorderFields = (sourceIndex: number, targetIndex: number): void => {
+    if (
+      sourceIndex === targetIndex
+      || sourceIndex < 0
+      || targetIndex < 0
+      || sourceIndex >= fields.length
+      || targetIndex >= fields.length
+    ) {
+      return;
+    }
+
+    const selectedFieldCode = fields[selectedIndex]?.fieldCode;
     const reordered = [...fields];
-    [reordered[selectedIndex], reordered[targetIndex]] =
-      [reordered[targetIndex], reordered[selectedIndex]];
+    const [movedField] = reordered.splice(sourceIndex, 1);
+    reordered.splice(targetIndex, 0, movedField);
     onFieldsChange(reordered.map((field, index) => ({
       ...field,
       displayOrder: index + 1,
     })));
-    setSelectedIndex(targetIndex);
+
+    const nextSelectedIndex = selectedFieldCode
+      ? reordered.findIndex((field) => field.fieldCode === selectedFieldCode)
+      : targetIndex;
+    setSelectedIndex(nextSelectedIndex >= 0 ? nextSelectedIndex : targetIndex);
   };
 
   const addField = (): void => {
@@ -136,7 +157,33 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
     setSelectedIndex(nextIndex);
   };
 
-  const selectedField = fields[selectedIndex];
+  const requestDeleteField = (index: number): void => {
+    if (template.status !== "Draft" || !canManageTemplates || !fields[index]) return;
+    setDeleteFieldIndex(index);
+  };
+
+  const confirmDeleteField = (): void => {
+    if (deleteFieldIndex === undefined || deleteFieldIndex < 0 || deleteFieldIndex >= fields.length) {
+      setDeleteFieldIndex(undefined);
+      return;
+    }
+
+    const remainingFields = fields
+      .filter((_field, index) => index !== deleteFieldIndex)
+      .map((field, index) => ({
+        ...field,
+        displayOrder: index + 1,
+      }));
+    onFieldsChange(remainingFields);
+    setSelectedIndex(remainingFields.length === 0
+      ? 0
+      : Math.min(deleteFieldIndex, remainingFields.length - 1));
+    setDeleteFieldIndex(undefined);
+  };
+
+  const fieldPendingDeletion = deleteFieldIndex === undefined
+    ? undefined
+    : fields[deleteFieldIndex];
   const blockingFindings = findings.filter((finding) =>
     finding.severity === "blocking");
   const getFindingMessage = (fieldCode: string): string | undefined =>
@@ -150,6 +197,57 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
   };
   const toIso = (value: string): string | undefined =>
     value ? new Date(value).toISOString() : undefined;
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "frm-template-designer:preview",
+      label: "Xem trước",
+      iconName: "Preview",
+      disabled: isSaving,
+      onInvoke: onPreview,
+      ariaLabel: "Xem trước biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:save",
+      label: "Lưu bản nháp",
+      iconName: "Save",
+      visible: template.status === "Draft" && canManageTemplates,
+      disabled: isSaving || !isDirty,
+      loading: isSaving,
+      onInvoke: onSave,
+      ariaLabel: "Lưu bản nháp biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:publish",
+      label: "Phát hành biểu mẫu",
+      iconName: "PublishContent",
+      intent: "primary",
+      visible: template.status === "Draft" && canStartPublish,
+      disabled: isSaving || !canPublish,
+      onInvoke: onPublish,
+      ariaLabel: "Phát hành biểu mẫu",
+    },
+    {
+      id: "frm-template-designer:reopen",
+      label: "Chỉnh sửa bản nháp",
+      iconName: "Edit",
+      intent: "primary",
+      visible: (template.status === "Published" || template.status === "Archived") && canReopenAsDraft,
+      disabled: isSaving,
+      onInvoke: onReopenAsDraft,
+      ariaLabel: "Chuyển biểu mẫu về bản nháp để chỉnh sửa",
+    },
+    {
+      id: "frm-template-designer:archive",
+      label: "Lưu trữ",
+      iconName: "Archive",
+      visible: template.status === "Published" && canArchive && Boolean(onArchive),
+      disabled: isSaving,
+      onInvoke: () => onArchive?.(),
+      ariaLabel: "Lưu trữ biểu mẫu",
+    },
+  ], [canArchive, canManageTemplates, canPublish, canReopenAsDraft, canStartPublish, isDirty, isSaving, onArchive, onPreview, onPublish, onReopenAsDraft, onSave, template.status]);
+  useRegisterMobileActions("frm-template-designer", mobileActions);
 
   return (
     <FrmManagementLayout
@@ -171,8 +269,7 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
               </span>
             </div>
           </div>
-          <div className={mainStyles.actions}>
-            <DefaultButton className={styles.headerActionButton} text="Hủy" onClick={onCancel} disabled={isSaving} />
+          <div className={`${mainStyles.actions} ${mainStyles.desktopOnly}`}>
             <DefaultButton className={styles.headerActionButton} text="Xem trước" onClick={onPreview} disabled={isSaving} />
             {template.status === "Draft" && canManageTemplates && (
               <DefaultButton
@@ -256,42 +353,70 @@ export const FormTemplateDesigner: React.FC<IFormTemplateDesignerProps> = ({
         <div className={styles.designerWorkspace}>
           <div className={styles.fieldListCard}>
             <div className={styles.fieldListHeader}>
-              <h2>Danh sách trường</h2>
+              <div>
+                <h2>Danh sách trường</h2>
+                <p className={styles.fieldListHint}>
+                  Chọn trường để chỉnh sửa hoặc kéo thả để đổi thứ tự.
+                </p>
+              </div>
+              {template.status === "Draft" && canManageTemplates && (
+                <div className={styles.fieldListActions}>
+                  <button
+                    type="button"
+                    className={styles.fieldListAddButton}
+                    onClick={addField}
+                    disabled={isSaving}
+                    title="Thêm trường mới"
+                  >
+                    <Icon iconName="Add" aria-hidden="true" />
+                    <span>Thêm trường</span>
+                  </button>
+                </div>
+              )}
             </div>
             {fields.length > 0 ? (
               <FormTemplateFieldList
                 fields={fields}
                 selectedIndex={selectedIndex}
                 onSelect={setSelectedIndex}
+                disabled={template.status !== "Draft" || !canManageTemplates || !!isSaving}
+                onReorder={reorderFields}
+                onDelete={template.status === "Draft" && canManageTemplates
+                  ? requestDeleteField
+                  : undefined}
+                onAdd={template.status === "Draft" && canManageTemplates
+                  ? addField
+                  : undefined}
               />
             ) : (
               <p role="status">Biểu mẫu này chưa có trường. Thêm trường đầu tiên để bắt đầu.</p>
-            )}
-            {template.status === "Draft" && canManageTemplates && (
-              <DefaultButton
-                text="Thêm trường"
-                iconProps={{ iconName: "Add" }}
-                onClick={addField}
-              />
             )}
           </div>
 
           {selectedField ? (
             <FormTemplateFieldEditor
               field={selectedField}
-              index={selectedIndex}
-              total={fields.length}
               disabled={template.status !== "Draft" || !canManageTemplates}
               onChange={(changes) => updateField(selectedIndex, changes)}
-              onMoveUp={() => moveSelectedField(-1)}
-              onMoveDown={() => moveSelectedField(1)}
             />
           ) : (
             <div className={styles.emptyWorkspaceMessage}>
-              <p>Chọn một trường từ danh sách bên trái hoặc bấm "Thêm trường" để bắt đầu thiết kế.</p>
+              <p>Chọn một trường từ danh sách phía trên hoặc bấm nút + để bắt đầu thiết kế.</p>
             </div>
           )}
         </div>
+        <ConfirmDialog
+          open={deleteFieldIndex !== undefined && Boolean(fieldPendingDeletion)}
+          title="Xác nhận xóa trường"
+          subText={fieldPendingDeletion
+            ? `Trường "${fieldPendingDeletion.fieldCode}" sẽ bị xóa khỏi bản nháp hiện tại. Bạn có chắc chắn muốn tiếp tục?`
+            : ""}
+          confirmLabel="Xóa trường"
+          cancelLabel="Hủy bỏ"
+          confirmButtonClassName={styles.deleteConfirmButton}
+          onConfirm={confirmDeleteField}
+          onCancel={() => setDeleteFieldIndex(undefined)}
+        />
       </section>
     </FrmManagementLayout>
   );

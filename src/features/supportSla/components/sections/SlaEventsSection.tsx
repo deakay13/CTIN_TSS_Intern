@@ -230,15 +230,7 @@ export const SlaEventsSection: React.FC<{
       onInvoke: () => setShowNotificationLog((current) => !current),
       ariaLabel: showNotificationLog ? "Quay lại danh sách sự kiện SLA" : "Xem nhật ký cảnh báo SLA",
     },
-    {
-      id: "sla-events:controls",
-      label: "Điều khiển SLA",
-      iconName: "Settings",
-      visible: !showNotificationLog && vm.ticketSla.snapshot.ticketId > 0 && (vm.canOperateSla || vm.canRecalculateSla),
-      onInvoke: () => setActivePage("controls"),
-      ariaLabel: "Mở điều khiển SLA cho phiếu đang chọn",
-    },
-  ], [isEvaluatingNotifications, showNotificationLog, vm.canManageNotifications, vm.canOperateSla, vm.canRecalculateSla, vm.ticketSla.snapshot.ticketId]);
+  ], [isEvaluatingNotifications, showNotificationLog, vm.canManageNotifications]);
   useRegisterMobileActions("sla-events", mobileActions);
 
   const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([

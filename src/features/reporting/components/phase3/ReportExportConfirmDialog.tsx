@@ -4,7 +4,7 @@ import * as React from "react";
 import { Modal } from "@core/ui";
 import type { ReportExportFormat } from "../../domain/models/ReportExport";
 import type { ReportType } from "../../domain/models/ReportSavedView";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export type ReportPhase3LayoutMode = "mobile" | "tablet" | "desktop";
 

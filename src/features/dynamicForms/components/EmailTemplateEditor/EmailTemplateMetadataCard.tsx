@@ -18,7 +18,7 @@ import {
 } from "../../models/formTemplate";
 import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
 import type { IFrmFinding } from "../../models/frmFinding";
-import styles from "./EmailTemplateEditor.module.scss";
+import styles from "../../styles/EmailTemplateEditor.module.scss";
 import {
   getEmailTemplateTypeLabel,
   getFormScopeLabel,

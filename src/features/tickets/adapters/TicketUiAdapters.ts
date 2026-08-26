@@ -8,6 +8,8 @@ import type {
   ITriageTicketCommand,
   ITicketQueryInput,
   TktStatus,
+  ITicketCommandErrorContext,
+  TicketCommandErrorCode,
 } from "../contracts/ITicketContracts";
 import type {
   ITicketCatalogGateway,
@@ -45,6 +47,11 @@ import type { ITicketCreationDataSource } from "../pages/createPage/TicketCreate
 import type { ITicketQueueDataSource, ITicketQueueItem, TicketQueueKind } from "../viewmodels/useTicketListVM";
 import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
 import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../services/ticketDiagnostics";
+import { toTicketUserMessage } from "../viewmodels/ticketUserMessage";
+import {
+  ticketAttachmentValidationMessage,
+  validateTicketAttachment,
+} from "../services/policies/TicketAttachmentPolicy";
 import {
   mapCanonicalStatusToUiStatus,
   mapReadModelToQueueItem,
@@ -149,6 +156,21 @@ function mergeOperationalSla(
   };
 }
 
+const validateCreateAttachments = (attachments: ITicketFormValues["attachments"]): void => {
+  for (const attachment of attachments || []) {
+    const validationCode = validateTicketAttachment({
+      name: attachment.name,
+      file: attachment.file,
+      size: attachment.size,
+      contentType: attachment.file?.type,
+    });
+    if (validationCode) {
+      const detail = attachment.errorMessage || ticketAttachmentValidationMessage(validationCode);
+      throw new Error(`Tệp "${attachment.name}" không thể đính kèm: ${detail}.`);
+    }
+  }
+};
+
 /** Adapter for Create Ticket UI */
 export class TicketCreateAdapter implements ITicketCreationDataSource {
   private static sequence = 1;
@@ -192,6 +214,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.source === "Email" && !values.requesterEmail?.trim()) {
       throw new Error("Email channel requires requester email.");
     }
+    validateCreateAttachments(values.attachments);
 
     const payloadIdentity = JSON.stringify({
       subject: values.summary.trim(),
@@ -260,9 +283,18 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     const result = await this.runtime.commandService.create(command);
 
     if (!result.ok || !result.value) {
+      ticketDiagnosticWarn("[TKT_CREATE_COMMAND_FAILED]", {
+        correlationId: identity.correlationId,
+        code: result.code,
+        context: result.context,
+      });
       const errorMessage = result.message || `Lỗi tạo Ticket (${result.code || "ValidationFailed"})`;
-      const error = new Error(errorMessage) as Error & { code?: string };
+      const error = new Error(errorMessage) as Error & {
+        code?: TicketCommandErrorCode;
+        ticketContext?: ITicketCommandErrorContext;
+      };
       error.code = result.code;
+      error.ticketContext = result.context;
       throw error;
     }
 
@@ -283,10 +315,29 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
         finalReadModel = triageResult.value;
         if (triageResult.warning) warnings.push(triageResult.warning);
       } else {
-        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${triageResult.message || triageResult.code || "Không xác định"}.`);
+        ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_FAILED]", {
+          correlationId: `${identity.correlationId}:triage`,
+          code: triageResult.code,
+          context: triageResult.context,
+        });
+        const triageError = new Error(triageResult.message || "Triage failed.") as Error & {
+          code?: TicketCommandErrorCode;
+          ticketContext?: ITicketCommandErrorContext;
+        };
+        triageError.code = triageResult.code;
+        triageError.ticketContext = triageResult.context;
+        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(triageError, "Không thể tự động phân loại phiếu yêu cầu.")}`);
       }
     } catch (error) {
-      warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${error instanceof Error ? error.message : String(error)}.`);
+      const commandError = error && typeof error === "object"
+        ? error as { code?: TicketCommandErrorCode; ticketContext?: ITicketCommandErrorContext }
+        : undefined;
+      ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_THROWN]", {
+        correlationId: `${identity.correlationId}:triage`,
+        code: commandError?.code,
+        context: commandError?.ticketContext,
+      });
+      warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
     }
 
     const ticket = mapReadModelToTicket(finalReadModel);
@@ -308,12 +359,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     let uploaded: readonly ISharePointAttachment[] = [];
     try {
       uploaded = await Promise.all(attachments.map(async (attachment) => {
-        if (attachment.linkUrl) {
-          throw new Error(`Attachment link '${attachment.name}' cannot be stored in native SharePoint attachments.`);
-        }
-        if (!attachment.file) {
-          throw new Error(`Attachment '${attachment.name}' has no file content.`);
-        }
+        if (!attachment.file) throw new Error(`Tệp "${attachment.name}" chưa có nội dung để tải lên.`);
         return this.runtime.attachmentGateway!.upload(ticket.id, attachment.name, attachment.file);
       }));
     } catch (error) {
@@ -384,7 +430,13 @@ export class TicketCatalogAdapter {
     const projects = await this.runtime.catalogGateway.getProjects(customerId);
     const options = projects
       .filter((p) => p.isActive !== false)
-      .map((p) => ({ id: p.id, code: p.code, label: p.name || p.code, customerId: p.customerId, region: p.region }));
+      .map((p) => ({
+        id: p.id,
+        code: p.code,
+        label: p.name && p.name !== p.code ? `${p.code} - ${p.name}` : p.code,
+        customerId: p.customerId,
+        region: p.region,
+      }));
     return this.filterCreateOptions(options, (option) => ({
       id: option.id,
       customerId: option.customerId,

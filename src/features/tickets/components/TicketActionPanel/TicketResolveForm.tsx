@@ -16,6 +16,8 @@ import { TicketDynamicFormField } from "./TicketDynamicFormField";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import { TicketResolutionContentFields } from "./TicketResolutionContentFields";
 import {
+  getTicketResolutionContentErrors,
+  getTicketResolutionContentRequirements,
   initializeTicketDynamicFormAnswers,
   supplementalFormFields,
   syncTicketResolutionAnswers,
@@ -154,6 +156,10 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
   };
 
   const submitDisabled = isSubmitting || isFormLoading || !!formError || !resolvedForm || !content.resolution?.trim();
+  const resolutionContentRequiredFields = resolvedForm
+    ? { ...getTicketResolutionContentRequirements(resolvedForm.fields), resolution: true }
+    : undefined;
+  const resolutionContentErrors = getTicketResolutionContentErrors(formFindings);
 
   return (
     <div className={styles.formBox}>
@@ -165,6 +171,8 @@ export const TicketResolveForm: React.FC<ITicketResolveFormProps> = ({
         value={content}
         mode="resolve"
         disabled={isSubmitting || Boolean(storedResponse)}
+        errors={resolutionContentErrors}
+        requiredFields={resolutionContentRequiredFields}
         onChange={setContent}
       />
       <div className={styles.fieldBlock}>

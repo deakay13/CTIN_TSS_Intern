@@ -44,14 +44,24 @@ export const ReadOnlyProjects: React.FC<
       ? `Khách hàng ${contextFilter.customerCode}`
       : `Dự án ${contextProjectLabel}`;
 
+  const getProjectStatus = (project: ISupportProject) => {
+    const warning = project.customerWarning?.toLowerCase() || "";
+    if (warning.includes("hết hạn") || warning.includes("expired")) return "expired";
+    if (warning.includes("ngưng áp dụng") || warning.includes("chưa bắt đầu") || warning.includes("inactive") || !project.isActive || project.status?.toLowerCase() === "draft") return "inactive";
+    return "active";
+  };
+
   const totalCount = projects.length;
+  const activeCount = projects.filter(p => getProjectStatus(p) === "active").length;
+  const inactiveCount = projects.filter(p => getProjectStatus(p) === "inactive").length;
+  const expiredCount = projects.filter(p => getProjectStatus(p) === "expired").length;
 
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
   return (
-    <PageLayout title="Hỗ trợ dự án" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
-      <ProjectMetricCards totalCount={totalCount} />
+    <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
+      <ProjectMetricCards totalCount={totalCount} activeCount={activeCount} inactiveCount={inactiveCount} expiredCount={expiredCount} />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         <ProjectFilterBar
           isMobile={isMobile}

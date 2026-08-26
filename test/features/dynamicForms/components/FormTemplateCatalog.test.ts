@@ -72,7 +72,7 @@ describe("FormTemplateCatalog", () => {
     templateButtons[0].props.onClick();
     expect(onOpen).toHaveBeenCalledWith(TEMPLATES[0]);
     expect(templateButtons[0].props["aria-label"])
-      .toBe("Mở biểu mẫu CLOSE-DEFAULT, v3");
+      .toBe("Mở biểu mẫu CLOSE-DEFAULT, Phiên bản 3");
     expect(renderer.root.findAllByProps({ className: "status statusPublished" }))
       .toHaveLength(2);
     renderer.unmount();

@@ -5,6 +5,7 @@ import styles from "../../styles/TicketForm.module.scss";
 export interface ITicketScopeOverrideAlertProps {
   isProjectSelected: boolean;
   isProjectActive: boolean;
+  projectUnavailable?: boolean;
   isOverride?: boolean;
   overrideReason?: string;
   overrideError?: string;
@@ -16,6 +17,7 @@ export interface ITicketScopeOverrideAlertProps {
 export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> = ({
   isProjectSelected,
   isProjectActive,
+  projectUnavailable = false,
   isOverride = false,
   overrideReason = "",
   overrideError,
@@ -23,11 +25,16 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
   canOverrideScope = false,
   onChange,
 }) => {
-  if (!isProjectSelected || isProjectActive) return null;
+  if (!isProjectSelected || (!projectUnavailable && isProjectActive)) return null;
 
   return (
     <div className={styles.noticeMargin}>
-      {!isOverride ? (
+      {projectUnavailable ? (
+        <InlineAlert
+          type="error"
+          message="Không tìm thấy dự án đã chọn trong danh mục hỗ trợ. Vui lòng tải lại danh mục hoặc chọn lại dự án."
+        />
+      ) : !isOverride ? (
         <InlineAlert
           type="error"
           message="Dự án này hiện không còn hiệu lực hoặc không có dịch vụ hỗ trợ đang hoạt động. Bạn không thể tạo phiếu trong phạm vi này nếu không có quyền tạo ngoại lệ."
@@ -39,7 +46,7 @@ export const TicketScopeOverrideAlert: React.FC<ITicketScopeOverrideAlertProps> 
         />
       )}
 
-      {canOverrideScope && (
+      {!projectUnavailable && canOverrideScope && (
         <div className={styles.overrideSection}>
           {!isOverride ? (
             <button

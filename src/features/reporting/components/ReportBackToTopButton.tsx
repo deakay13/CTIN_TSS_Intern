@@ -1,7 +1,7 @@
 import * as React from "react";
 import { IconButton } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
-import styles from "./ReportBackToTopButton.module.scss";
+import styles from "../styles/ReportBackToTopButton.module.scss";
 
 export const ReportBackToTopButton: React.FC = () => {
   const isMobile = useIsMobile(768);

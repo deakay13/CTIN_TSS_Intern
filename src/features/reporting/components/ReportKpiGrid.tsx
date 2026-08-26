@@ -3,7 +3,7 @@ import * as React from "react";
 import type { ReportMetricKey } from "../domain/models/ReportDetailModels";
 import type { IReportMetrics } from "../domain/models/ReportMetrics";
 
-import styles from "../pages/ReportDashboardPage.module.scss";
+import styles from "../styles/ReportDashboardPage.module.scss";
 
 export interface IReportKpiGridProps {
   readonly metrics: IReportMetrics;

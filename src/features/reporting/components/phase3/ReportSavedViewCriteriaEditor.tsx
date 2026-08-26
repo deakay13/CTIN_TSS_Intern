@@ -5,7 +5,7 @@ import { DateField, MultiSelectDropdown } from "@core";
 
 import type { IReportDimensionOption, IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportDateRange, IReportFilter, IReportQuery } from "../../domain/models/ReportQuery";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export interface IReportSavedViewCriteriaEditorProps {
   readonly query: IReportQuery;

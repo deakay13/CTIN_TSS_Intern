@@ -22,7 +22,7 @@ import {
 import { useScopeCatalogOptions } from "./useScopeCatalogOptions";
 import { useFormTemplateDraftState } from "./useFormTemplateDraftState";
 import { FormTemplateDraftFields } from "./FormTemplateDraftFields";
-import styles from "./FormTemplateDraftPanel.module.scss";
+import styles from "../../styles/FormTemplateDraftPanel.module.scss";
 
 const ACTION_OPTIONS: IDropdownOption[] =
   FORM_TEMPLATE_ACTIONS.map((action) => ({

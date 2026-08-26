@@ -23,6 +23,13 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const definitionsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaDefinitionsSection.tsx",
+    ),
+    "utf8",
+  );
   const notificationLogPanel = readFileSync(
     join(
       process.cwd(),
@@ -71,10 +78,17 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(warningsSection).not.toContain("Quét và gửi cảnh báo");
     expect(warningsSection).not.toContain("Nhật ký cảnh báo");
     expect(warningsSection).not.toContain("notificationLogs");
+    expect(warningsSection).toContain('label: "Import Excel"');
+    expect(warningsSection).toContain('iconName: "ExcelDocument"');
+    expect(warningsSection).not.toContain('label: "Nhập Excel"');
+    expect(definitionsSection).toContain('label: "Import Excel"');
+    expect(definitionsSection).toContain('iconName: "ExcelDocument"');
+    expect(definitionsSection).not.toContain('label: "Nhập Excel"');
     expect(notificationLogPanel).toContain('aria-label="Nhật ký cảnh báo SLA"');
     expect(notificationLogPanel).toContain('label="Quay lại Sự kiện SLA"');
     expect(notificationLogPanel).toContain("onClick={onBack}");
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
+    expect(eventsSection).not.toContain('id: "sla-events:controls"');
   });
 });

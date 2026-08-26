@@ -1,3 +1,8 @@
+import type {
+  ITicketCommandErrorContext,
+  TicketCommandErrorCode,
+} from "../contracts/ITicketContracts";
+
 const VIETNAMESE_TEXT_PATTERN = /[À-ỹ]/;
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -16,7 +21,85 @@ const statusLabel = (status: string): string => STATUS_LABELS[status.trim()] || 
 
 const messageOf = (error: unknown): string => {
   if (error instanceof Error) return error.message.trim();
+  if (error && typeof error === "object" && typeof (error as { message?: unknown }).message === "string") {
+    return String((error as { message: string }).message).trim();
+  }
   return typeof error === "string" ? error.trim() : "";
+};
+
+const errorCodeOf = (error: unknown): TicketCommandErrorCode | undefined => {
+  if (!error || typeof error !== "object") return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code as TicketCommandErrorCode : undefined;
+};
+
+const errorContextOf = (error: unknown): ITicketCommandErrorContext | undefined => {
+  if (!error || typeof error !== "object") return undefined;
+  const details = error as { ticketContext?: ITicketCommandErrorContext; context?: ITicketCommandErrorContext };
+  return details.ticketContext || details.context;
+};
+
+const formatDate = (value?: string): string | undefined => {
+  if (!value) return undefined;
+  const dateOnly = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return undefined;
+  const [year, month, day] = dateOnly.split("-");
+  return `${day}/${month}/${year}`;
+};
+
+const formatIdentifier = (value?: string | number, fallback = "đã chọn"): string => {
+  if (value === undefined || value === null || String(value).trim() === "") return fallback;
+  return String(value).trim();
+};
+
+const projectLabel = (context?: ITicketCommandErrorContext): string =>
+  formatIdentifier(context?.projectCode || context?.projectName || context?.projectId, "đã chọn");
+
+const customerLabel = (context?: ITicketCommandErrorContext): string =>
+  formatIdentifier(context?.customerName || context?.customerCode || context?.customerId, "đã chọn");
+
+const deviceLabel = (context?: ITicketCommandErrorContext): string =>
+  formatIdentifier(
+    context?.deviceCode || context?.serialNumber || context?.deviceName || context?.deviceId,
+    "đã chọn",
+  );
+
+const messageForCommandError = (
+  code: TicketCommandErrorCode | undefined,
+  context?: ITicketCommandErrorContext,
+): string | undefined => {
+  switch (code) {
+    case "CustomerProjectMismatch":
+      return `Dự án ${projectLabel(context)} không thuộc khách hàng ${customerLabel(context)}. Vui lòng chọn lại dự án thuộc đúng khách hàng.`;
+    case "ProjectServiceNotStarted": {
+      const startDate = formatDate(context?.serviceStartDate);
+      return startDate
+        ? `Dự án ${projectLabel(context)} chưa bắt đầu hiệu lực dịch vụ từ ngày ${startDate}. Vui lòng chọn dự án đã bắt đầu hiệu lực.`
+        : `Dự án ${projectLabel(context)} chưa bắt đầu hiệu lực dịch vụ. Vui lòng chọn dự án đã bắt đầu hiệu lực.`;
+    }
+    case "ProjectServiceExpired": {
+      const endDate = formatDate(context?.serviceEndDate);
+      return endDate
+        ? `Dự án ${projectLabel(context)} đã hết hiệu lực dịch vụ từ ngày ${endDate}. Vui lòng chọn dự án còn hiệu lực.`
+        : `Dự án ${projectLabel(context)} đã hết hiệu lực dịch vụ. Vui lòng chọn dự án còn hiệu lực.`;
+    }
+    case "ProjectNotFound":
+      return `Không tìm thấy dự án ${projectLabel(context)} trong danh mục hỗ trợ. Vui lòng tải lại danh mục.`;
+    case "CustomerInactive":
+      return `Khách hàng ${customerLabel(context)} hiện không hoạt động nên không thể tạo phiếu.`;
+    case "DeviceNotFound":
+      return `Không tìm thấy thiết bị ${deviceLabel(context)} trong danh mục.`;
+    case "DeviceProjectMismatch":
+      return `Thiết bị ${deviceLabel(context)} không thuộc dự án ${projectLabel(context)}.`;
+    case "SeverityNotFound":
+      return context?.severityId
+        ? `Mức độ nghiêm trọng #${context.severityId} đã chọn không còn hợp lệ.`
+        : "Mức độ nghiêm trọng đã chọn không còn hợp lệ.";
+    case "SlaNotConfigured":
+      return "Dự án chưa có cấu hình SLA phù hợp với mức độ nghiêm trọng đã chọn.";
+    default:
+      return undefined;
+  }
 };
 
 /**
@@ -28,6 +111,8 @@ export const toTicketUserMessage = (
   fallback = "Không thể thực hiện thao tác với phiếu yêu cầu.",
 ): string => {
   const message = messageOf(error);
+  const specificMessage = messageForCommandError(errorCodeOf(error), errorContextOf(error));
+  if (specificMessage) return specificMessage;
   if (!message) return fallback;
 
   if (/Ticket version has changed|ConcurrencyConflict/i.test(message)) {
@@ -72,6 +157,34 @@ export const toTicketUserMessage = (
   }
   if (/SLA configuration gateway is not configured/i.test(message)) {
     return "Kết nối cấu hình SLA cho phiếu yêu cầu chưa được thiết lập.";
+  }
+  const projectCustomerMismatch = /Project\s+#?(\d+)\s+does not belong to Customer\s+#?(\d+)/i.exec(message);
+  if (projectCustomerMismatch) {
+    return `Dự án #${projectCustomerMismatch[1]} không thuộc khách hàng #${projectCustomerMismatch[2]}. Vui lòng chọn lại dự án thuộc đúng khách hàng.`;
+  }
+  const expiredProject = /Project\s+#?(\d+)\s+(?:is not active|is outside its service period)/i.exec(message);
+  if (expiredProject) {
+    return `Dự án #${expiredProject[1]} đã hết hiệu lực dịch vụ. Vui lòng chọn dự án còn hiệu lực.`;
+  }
+  const notStartedProject = /Project\s+#?(\d+)\s+has not started its service period/i.exec(message);
+  if (notStartedProject) {
+    return `Dự án #${notStartedProject[1]} chưa bắt đầu hiệu lực dịch vụ. Vui lòng chọn dự án đã bắt đầu hiệu lực.`;
+  }
+  const missingProject = /Project\s+#?(\d+)\s+was not found/i.exec(message);
+  if (missingProject) {
+    return `Không tìm thấy dự án #${missingProject[1]} trong danh mục hỗ trợ. Vui lòng tải lại danh mục.`;
+  }
+  const inactiveCustomer = /Customer\s+#?(\d+)\s+is not active/i.exec(message);
+  if (inactiveCustomer) {
+    return `Khách hàng #${inactiveCustomer[1]} hiện không hoạt động nên không thể tạo phiếu.`;
+  }
+  const missingDevice = /Device\s+#?(\d+)\s+(?:was not found|is not active)/i.exec(message);
+  if (missingDevice) {
+    return `Không tìm thấy thiết bị #${missingDevice[1]} trong danh mục hỗ trợ.`;
+  }
+  const deviceProjectMismatch = /Device\s+#?(\d+)\s+does not belong to Project\s+#?(\d+)/i.exec(message);
+  if (deviceProjectMismatch) {
+    return `Thiết bị #${deviceProjectMismatch[1]} không thuộc dự án #${deviceProjectMismatch[2]}.`;
   }
   if (/Project #?\d+ is not Active/i.test(message)) {
     return "Dự án đã chọn không ở trạng thái đang hoạt động tại thời điểm tạo phiếu.";

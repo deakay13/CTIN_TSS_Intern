@@ -408,10 +408,14 @@ export class ReportSharePointMapper {
         return false;
       }
     }
-    if (!this.isRecord(parsed) || typeof parsed.operationKey !== "string") {
-      return false;
+    if (!this.isRecord(parsed)) return false;
+    if (typeof parsed.operationKey === "string" &&
+      (parsed.outcome === "RetryRequired" || parsed.outcome === "Superseded")) {
+      return true;
     }
-    return parsed.outcome === "RetryRequired" || parsed.outcome === "Superseded";
+    const slaStep = parsed.slaStep;
+    return this.isRecord(slaStep) && slaStep.kind === "milestone" &&
+      this.statusFromRecord(parsed) === undefined;
   }
 
   private statusCandidate(value: string): string | undefined {
