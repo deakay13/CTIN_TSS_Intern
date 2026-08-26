@@ -103,8 +103,8 @@ export const SlaMappingsSection: React.FC<{
     },
     {
       id: "priority",
-      title: "Ưu tiên",
-      width: "90px",
+      title: "Mức độ ưu tiên dự án",
+      width: "170px",
       sortAccessor: (mapping) => mapping.priority,
       render: (mapping) => String(mapping.priority),
     },
@@ -207,7 +207,7 @@ export const SlaMappingsSection: React.FC<{
             fields: [
               { label: "Mức độ", value: slaSeverityLabel(mapping.severity) },
               { label: "Áp dụng SLA", value: vm.policies.find((item) => item.id === mapping.slaDefinitionId)?.code || "Không tìm thấy SLA" },
-              { label: "Ưu tiên", value: String(mapping.priority) },
+              { label: "Mức độ ưu tiên dự án", value: String(mapping.priority) },
               { label: "Hiệu lực từ", value: mapping.effectiveFrom },
               { label: "Hiệu lực đến", value: mapping.effectiveTo || "Không giới hạn" },
             ],

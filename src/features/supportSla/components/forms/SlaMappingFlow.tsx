@@ -159,11 +159,11 @@ export const SlaMappingFlow: React.FC<{
               })}
             />
             <CustomTextField
-              label="Mức ưu tiên (1 là cao nhất)"
+              label="Mức độ ưu tiên dự án (1 là cao nhất)"
               required
               type="number"
               value={String(mapping.priority)}
-              error={attemptedSubmit && (!Number.isInteger(mapping.priority) || mapping.priority <= 0) ? "Vui lòng nhập mức ưu tiên lớn hơn 0." : undefined}
+              error={attemptedSubmit && (!Number.isInteger(mapping.priority) || mapping.priority <= 0) ? "Vui lòng nhập mức độ ưu tiên dự án lớn hơn 0." : undefined}
               onChange={(value) => updateMapping({ priority: Number(value) })}
             />
             <CustomTextField
