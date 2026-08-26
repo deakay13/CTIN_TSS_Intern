@@ -29,8 +29,8 @@ export class SupportProjectMapper {
         .map((device) => device.DeviceCode || device.Title || device.AssetCode || device.DeviceName || "")
         .filter((code): code is string => Boolean(code));
       const uniqueDeviceCodes = Array.from(new Set(deviceCodes));
-      deviceName = uniqueDeviceCodes.length > 2
-        ? `${uniqueDeviceCodes.slice(0, 2).join("; ")}; ...`
+      deviceName = uniqueDeviceCodes.length > 3
+        ? `${uniqueDeviceCodes.slice(0, 3).join("; ")}; ...`
         : uniqueDeviceCodes.join("; ");
       devicePartNumber = firstDevice.PartNumber || "";
       deviceSerialNumber = firstDevice.SerialNumberNormalized || firstDevice.SerialNumber || "";
@@ -41,6 +41,11 @@ export class SupportProjectMapper {
     const deviceIds = this.lookupIds(item.DeviceIdId).length > 0
       ? this.lookupIds(item.DeviceIdId)
       : this.lookupIds(item.DeviceId);
+      
+    const fullDevices = deviceLookups.map(d => ({
+      id: d.Id || 0,
+      name: d.DeviceName || d.DeviceCode || d.Title || d.AssetCode || ""
+    })).filter(d => d.id > 0);
 
     let poCode = "";
     if (typeof item.POId === "object" && item.POId) {
@@ -86,6 +91,7 @@ export class SupportProjectMapper {
       vendorServiceEndAt,
       deviceId,
       deviceIds,
+      fullDevices,
       deviceName,
       devicePartNumber,
       deviceSerialNumber,

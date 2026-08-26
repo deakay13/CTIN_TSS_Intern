@@ -9,7 +9,28 @@ import { AssetMetricCards } from "./AssetMetricCards";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import { buildProjectPath, type IMdmListContextFilter } from "../../navigation/mdmNavigation";
 import type { MdmGuidedCreationIntent } from "../../navigation/mdmGuidedCreation";
-import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
+import { getVendorSupportStatusPresentation, getVendorSupportStatus } from "../../helpers/VendorSupportStatus";
+import { formatRegionDisplay } from "@features/supportCore";
+import type { ISupportProject } from "../../models/ISupportProject";
+
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
 
 const formatDateDisplay = (date: Date | string | undefined): string => {
   if (!date) return "—";
@@ -99,6 +120,10 @@ export const ReadOnlyAssets: React.FC<{
   const operatingCount = assets.filter((a) => a.status === "Operating").length;
   const replacedCount = assets.filter((a) => a.status === "Replaced" || a.status === "Returned").length;
   const retiredCount = assets.filter((a) => a.status === "Retired").length;
+  
+  const vendorSupportExpiredCount = assets.filter((a) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "EXPIRED").length;
+  const vendorSupportNotPurchasedCount = assets.filter((a) => !a.warrantyEndAt || getVendorSupportStatus(new Date(a.warrantyEndAt)) === "SERVICE NOT PURCHASED").length;
+  const vendorSupportActiveCount = assets.filter((a) => a.warrantyEndAt && getVendorSupportStatus(new Date(a.warrantyEndAt)) === "ACTIVE").length;
 
   const contextAssets = React.useMemo(
     () =>
@@ -173,9 +198,9 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "assetName",
       title: "Tên Thiết bị",
-      width: "180px",
+      width: "350px",
       sortAccessor: (item) => item.assetName || item.assetCode,
-      render: (item) => item.assetName || item.assetCode,
+      render: (item) => renderTwoLines(item.assetName || item.assetCode),
     },
     {
       id: "supportProjectId",
@@ -201,9 +226,9 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "projectName",
       title: "Tên hợp đồng",
-      width: "180px",
+      width: "350px",
       sortAccessor: (item) => item.projectName || "",
-      render: (item) => item.projectName || "—",
+      render: (item) => renderTwoLines(item.projectName),
     },
 
     {
@@ -225,11 +250,7 @@ export const ReadOnlyAssets: React.FC<{
       title: "Serial Number",
       width: "150px",
       sortAccessor: (item) => item.serialNumber,
-      render: (item) => (
-        <span style={{ fontWeight: 600, color: "#0078d4" }}>
-          {item.serialNumber}
-        </span>
-      ),
+      render: (item) => item.serialNumber || "—",
     },
     {
       id: "warrantyStart",
@@ -248,7 +269,7 @@ export const ReadOnlyAssets: React.FC<{
     {
       id: "vendorSupportStatus",
       title: "Cảnh báo Hãng",
-      width: "230px",
+      width: "150px",
       sortAccessor: (item) => item.vendorSupportStatus || "",
       render: (item) => {
         const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
@@ -304,7 +325,16 @@ export const ReadOnlyAssets: React.FC<{
 
   return (
     <>
-      <AssetMetricCards summaryLoading={false} totalCount={totalCount} operatingCount={operatingCount} replacedCount={replacedCount} retiredCount={retiredCount} />
+      <AssetMetricCards 
+        summaryLoading={false} 
+        totalCount={totalCount} 
+        operatingCount={operatingCount} 
+        replacedCount={replacedCount} 
+        retiredCount={retiredCount}
+        vendorSupportExpiredCount={vendorSupportExpiredCount}
+        vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
+        vendorSupportActiveCount={vendorSupportActiveCount}
+      />
       <div
         style={{
           background: "#ffffff",

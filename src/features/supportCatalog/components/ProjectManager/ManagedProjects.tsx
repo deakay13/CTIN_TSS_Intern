@@ -22,6 +22,7 @@ import { CatalogCursorPagination } from "../CatalogCursorPagination";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectFilterBar } from "./ProjectFilterBar";
 import { ProjectFormModal } from "./ProjectFormModal";
+import { ProjectDetailPanel } from "./ProjectDetailPanel";
 import { ProjectMetricCards } from "./ProjectMetricCards";
 import { parseDateFilter, formatDateDisplay } from "../../helpers/utils";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
@@ -64,10 +65,22 @@ export const ManagedProjects: React.FC<
     [catalog, mdmAccess],
   );
   const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
+  const requiresCompleteDataset = Boolean(
+    contextFilter.customerCode ||
+    contextFilter.projectId ||
+    listFilters.searchTerm ||
+    listFilters.selectedRegion ||
+    listFilters.selectedStatus !== "all" ||
+    listFilters.startDate ||
+    listFilters.endDate
+  );
   const editor = React.useMemo(() => ({
     list: () => catalog.listProjects(),
+    listPage: !requiresCompleteDataset && catalog.listProjectsPage
+      ? (request: any) => catalog.listProjectsPage!({ ...request, ...listFilters.pageRequest })
+      : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, listFilters.pageRequest, service]);
+  }), [catalog, listFilters.pageRequest, requiresCompleteDataset, service]);
   const vm = useCatalogCursorPagedEditorVM(
     editor,
     "Không thể tải danh sách Dự án.",
@@ -103,12 +116,21 @@ export const ManagedProjects: React.FC<
     }
   }, [catalog]);
 
+  const [projectMetrics, setProjectMetrics] = React.useState<{ totalCount: number; activeCount: number; inactiveCount: number; expiredCount: number }>();
+
   React.useEffect(() => {
     let mounted = true;
-    loadCategories().then(() => { if (!mounted) return; }).catch(() => {});
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
-    if (catalog.getProjectTotalCount) {
+    
+    if (catalog.getProjectMetrics) {
+      catalog.getProjectMetrics().then((metrics: any) => {
+        if (mounted) {
+          setProjectMetrics(metrics);
+          setProjectTotalCount(metrics.totalCount);
+        }
+      }).catch(() => {});
+    } else if (catalog.getProjectTotalCount) {
       catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
     }
     return () => { mounted = false; };
@@ -118,15 +140,7 @@ export const ManagedProjects: React.FC<
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
   const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-  const requiresCompleteDataset = Boolean(
-    contextFilter.customerCode ||
-    contextFilter.projectId ||
-    listFilters.searchTerm ||
-    listFilters.selectedRegion ||
-    listFilters.selectedStatus !== "all" ||
-    listFilters.startDate ||
-    listFilters.endDate
-  );
+  const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
 
   const filteredProjects = React.useMemo(
     () => listFilters.filterRecords(vm.records),
@@ -281,10 +295,16 @@ export const ManagedProjects: React.FC<
   };
 
   const metricSource = requiresCompleteDataset ? filteredProjects : vm.records;
-  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectTotalCount ?? vm.records.length);
-  const activeCount = metricSource.filter(p => getProjectStatus(p) === "active").length;
-  const inactiveCount = metricSource.filter(p => getProjectStatus(p) === "inactive").length;
-  const expiredCount = metricSource.filter(p => getProjectStatus(p) === "expired").length;
+  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectMetrics?.totalCount ?? projectTotalCount ?? vm.records.length);
+  const activeCount = requiresCompleteDataset 
+    ? metricSource.filter(p => getProjectStatus(p) === "active").length 
+    : (projectMetrics?.activeCount ?? metricSource.filter(p => getProjectStatus(p) === "active").length);
+  const inactiveCount = requiresCompleteDataset
+    ? metricSource.filter(p => getProjectStatus(p) === "inactive").length
+    : (projectMetrics?.inactiveCount ?? metricSource.filter(p => getProjectStatus(p) === "inactive").length);
+  const expiredCount = requiresCompleteDataset
+    ? metricSource.filter(p => getProjectStatus(p) === "expired").length
+    : (projectMetrics?.expiredCount ?? metricSource.filter(p => getProjectStatus(p) === "expired").length);
 
   const existingProjectCodes = React.useMemo(() => {
     const set = new Set<string>();
@@ -366,8 +386,7 @@ export const ManagedProjects: React.FC<
   };
 
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
-
+  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang hoạt động" }, { value: "expired", label: "Hết hạn" }];
   return (
     <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
@@ -383,6 +402,9 @@ export const ManagedProjects: React.FC<
         inactiveCount={inactiveCount}
         expiredCount={expiredCount}
         isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
+        isLoading={vm.isLoading || isCategoriesLoading}
+        activeStatus={listFilters.selectedStatus}
+        onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
       />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
         {categoriesError && guidedIntent?.kind === "createProjectForCustomerAndDevice" && (
@@ -446,11 +468,12 @@ export const ManagedProjects: React.FC<
           )}
         />
         <ProjectTable
+          loading={vm.isLoading || isCategoriesLoading}
           projects={vm.isCursorPaging ? filteredProjects : pagination.paginatedItems}
           isMobile={isMobile || isTablet}
           hasManageRole={hasManageRole}
-          loading={vm.isLoading}
           onEdit={openEditProject}
+          onViewDetails={setDetailProject}
           getAssetsHref={
             canViewAssets
               ? (project) => buildAssetsByProjectPath(project.id)
@@ -539,6 +562,31 @@ export const ManagedProjects: React.FC<
         deviceKeys={deviceSerialSet}
         poKeys={poCodeSet}
         onImportConfirm={handleImportProjects}
+      />
+      <ProjectDetailPanel
+        isOpen={!!detailProject}
+        onDismiss={() => setDetailProject(null)}
+        project={detailProject}
+        getAssetsHref={
+          canViewAssets
+            ? (project) => buildAssetsByProjectPath(project.id)
+            : undefined
+        }
+        getCustomerHref={
+          canViewCustomers
+            ? (project) => {
+                const customer = resolveProjectCustomer(
+                  project,
+                  dynamicCategories,
+                );
+                return customer
+                  ? buildCustomerPath(customer.code)
+                  : project.customerCode
+                  ? buildCustomerPath(project.customerCode)
+                  : undefined;
+              }
+            : undefined
+        }
       />
     </PageLayout>
   );

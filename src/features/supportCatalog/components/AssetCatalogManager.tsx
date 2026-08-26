@@ -103,6 +103,9 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     operatingCount,
     replacedCount,
     retiredCount,
+    vendorSupportExpiredCount,
+    vendorSupportNotPurchasedCount,
+    vendorSupportActiveCount,
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,
@@ -127,7 +130,16 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
           <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
         </div>
       )}
-      <AssetMetricCards summaryLoading={summaryLoading} totalCount={totalCount} operatingCount={operatingCount} replacedCount={replacedCount} retiredCount={retiredCount} />
+      <AssetMetricCards 
+        summaryLoading={summaryLoading} 
+        totalCount={totalCount} 
+        operatingCount={operatingCount} 
+        replacedCount={replacedCount} 
+        retiredCount={retiredCount} 
+        vendorSupportExpiredCount={vendorSupportExpiredCount}
+        vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
+        vendorSupportActiveCount={vendorSupportActiveCount}
+      />
 
       <AssetListSection
         isMobile={isMobile}

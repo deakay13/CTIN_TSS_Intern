@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
+import { Shimmer } from "@fluentui/react/lib/Shimmer";
 import { useIsMobile } from "@core/hooks";
 
 export interface ICategoryMetricCardsProps {
@@ -7,42 +8,64 @@ export interface ICategoryMetricCardsProps {
   activeCount: number;
   inactiveCount: number;
   isCursorPaging?: boolean;
+  isLoading?: boolean;
+  activeStatus?: string;
+  onStatusClick?: (status: string) => void;
 }
 
-export const CategoryMetricCards: React.FC<ICategoryMetricCardsProps> = ({ totalCount, activeCount, inactiveCount, isCursorPaging }) => {
+export const CategoryMetricCards: React.FC<ICategoryMetricCardsProps> = ({ 
+  totalCount, activeCount, inactiveCount, isCursorPaging, isLoading,
+  activeStatus, onStatusClick 
+}) => {
   const isMobile = useIsMobile(768);
+
+  const cardStyle = {
+    background: "#ffffff", 
+    padding: "20px", 
+    borderRadius: "12px", 
+    border: "1px solid #e1dfdd", 
+    boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.04)", 
+    display: "flex", 
+    alignItems: "center", 
+    justifyContent: "space-between",
+  };
   return (
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
-      <div style={{ background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      {/* TỔNG SỐ */}
+      <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "13px", color: "#605e5c", fontWeight: 500 }}>TỔNG SỐ KHÁCH HÀNG</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>TỔNG SỐ KHÁCH HÀNG</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{totalCount}</span>
+            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{totalCount}</span>}
           </div>
         </div>
-        <div style={{ width: "48px", height: "48px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", flexShrink: 0, background: "#eff6ff", color: "#2563eb" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#eff6ff", color: "#2563eb" }}>
           <Icon iconName="People" />
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+
+      {/* ĐANG HOẠT ĐỘNG */}
+      <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "13px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "KHÁCH HÀNG ĐANG HOẠT ĐỘNG" : "HOẠT ĐỘNG"}</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "KHÁCH HÀNG ĐANG HOẠT ĐỘNG" : "HOẠT ĐỘNG"}</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{activeCount}</span>
+            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{activeCount}</span>}
           </div>
         </div>
-        <div style={{ width: "48px", height: "48px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", flexShrink: 0, background: "#f0fdf4", color: "#16a34a" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#f0fdf4", color: "#16a34a" }}>
           <Icon iconName="SkypeCircleCheck" />
         </div>
       </div>
-      <div style={{ background: "#ffffff", padding: "20px", borderRadius: "12px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.04)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+
+      {/* KHÔNG HOẠT ĐỘNG */}
+      <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "13px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "KHÁCH HÀNG KHÔNG HOẠT ĐỘNG" : "KHÔNG HOẠT ĐỘNG"}</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "KHÁCH HÀNG KHÔNG HOẠT ĐỘNG" : "KHÔNG HOẠT ĐỘNG"}</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{inactiveCount}</span>
+            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{inactiveCount}</span>}
           </div>
         </div>
-        <div style={{ width: "48px", height: "48px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", flexShrink: 0, background: "#fef2f2", color: "#dc2626" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#fef2f2", color: "#dc2626" }}>
           <Icon iconName="Blocked2" />
         </div>
       </div>

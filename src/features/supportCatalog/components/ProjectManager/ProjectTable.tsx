@@ -5,13 +5,33 @@ import CatalogOverflowActions from "../CatalogOverflowActions";
 import { type ISupportProject } from "../../models/ISupportProject";
 import { formatDateDisplay } from "../../helpers/utils";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
+import { formatRegionDisplay } from "@features/supportCore";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
+
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
 
 const formatDeviceListForTable = (value?: string): string => {
   if (!value) return "—";
   const devices = value.split(";").map((device) => device.trim()).filter(Boolean);
-  if (devices.length <= 2) return devices.join("; ");
-  return `${devices.slice(0, 2).join("; ")}; ...`;
+  if (devices.length <= 3) return devices.join("; ");
+  return `${devices.slice(0, 3).join("; ")}; ...`;
 };
 
 const formatProjectNameForTable = (value?: string): string => {
@@ -21,10 +41,41 @@ const formatProjectNameForTable = (value?: string): string => {
     : "";
 };
 
+const CustomerWarningBadge: React.FC<{ warning?: string }> = ({ warning }) => {
+  if (!warning) return <span style={{ color: "#a19f9d" }}>—</span>;
+  
+  const text = warning.trim();
+  const upper = text.toUpperCase();
+  const isActive = upper === "ACTIVE";
+  const isExpired = upper === "EXPIRED";
+  
+  if (isActive || isExpired) {
+    const bgColor = isActive ? "#dff6dd" : "#fdf2f2";
+    const color = isActive ? "#107c41" : "#a80000";
+    return (
+      <span style={{ 
+        display: "inline-block",
+        padding: "2px 8px", 
+        borderRadius: "12px", 
+        backgroundColor: bgColor, 
+        color: color, 
+        fontSize: "11px", 
+        fontWeight: 600,
+        textTransform: "uppercase" 
+      }}>
+        {text}
+      </span>
+    );
+  }
+  
+  return <span style={{ color: "#a80000", fontSize: "13px" }}>{text}</span>;
+};
+
 export interface IProjectTableProps {
   projects: readonly ISupportProject[];
   hasManageRole: boolean;
   onEdit: (project: ISupportProject) => void;
+  onViewDetails?: (project: ISupportProject) => void;
   getAssetsHref?: (project: ISupportProject) => string | undefined;
   getCustomerHref?: (project: ISupportProject) => string | undefined;
   emptyTitle?: string;
@@ -37,6 +88,7 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   projects,
   hasManageRole,
   onEdit,
+  onViewDetails,
   getAssetsHref,
   getCustomerHref,
   emptyTitle,
@@ -52,21 +104,21 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
           to={getAssetsHref?.(item)}
           ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}
         >
-          {item.code}
+          {item.code || "—"}
         </MdmRecordLink>
       ),
     },
     {
-      id: "projectName", title: "Tên Dự án", width: "200px", sortAccessor: (item) => item.projectName || item.code,
-      render: (item) => formatProjectNameForTable(item.projectName) || item.code,
+      id: "projectName", title: "Tên Dự án", width: "350px", sortAccessor: (item) => item.projectName || item.code,
+      render: (item) => renderTwoLines(formatProjectNameForTable(item.projectName) || item.code),
     },
     {
       id: "poCode", title: "PO", width: "120px", sortAccessor: (item) => item.poCode || "",
       render: (item) => <div style={{ textAlign: "center" }}>{item.poCode || "—"}</div>,
     },
     {
-      id: "deviceName", title: "Tên thiết bị", width: "160px", sortAccessor: (item) => item.deviceName || "",
-      render: (item) => <div style={{ textAlign: "center" }}>{item.deviceName || "—"}</div>,
+      id: "deviceName", title: "Thiết bị", width: "350px", sortAccessor: (item) => item.deviceName || "",
+      render: (item) => renderTwoLines(item.deviceName),
     },
     {
       id: "devicePartNumber", title: "PartNumber", width: "140px", sortAccessor: (item) => item.devicePartNumber || "",
@@ -74,16 +126,16 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "deviceSerialNumber", title: "Serial Number", width: "150px", sortAccessor: (item) => item.deviceSerialNumber || "",
-      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.deviceSerialNumber || "—"}</span></div>,
+      render: (item) => <div style={{ textAlign: "center" }}>{item.deviceSerialNumber || "—"}</div>,
     },
     {
-      id: "customerName", title: "Khách hàng", width: "160px", sortAccessor: (item) => item.customerName,
+      id: "customerName", title: "Khách hàng", width: "350px", sortAccessor: (item) => item.customerName,
       render: (item) => (
         <MdmRecordLink
           to={getCustomerHref?.(item)}
           ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}
         >
-          {item.customerName}
+          {renderTwoLines(item.customerName)}
         </MdmRecordLink>
       ),
     },
@@ -97,41 +149,56 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
     {
       id: "customerWarning", title: "Cảnh báo Khách hàng", width: "230px", sortAccessor: (item) => item.customerWarning || "",
-      render: (item) => item.customerWarning ? <span style={{ color: "#a80000", fontSize: "13px" }}>{item.customerWarning}</span> : <span style={{ color: "#a19f9d" }}>—</span>,
+      render: (item) => <div style={{ textAlign: "center" }}><CustomerWarningBadge warning={item.customerWarning} /></div>,
     },
   ];
 
-  if (hasManageRole) {
-    columns.push({
-      id: "actions",
-      title: "Thao tác",
-      width: "90px",
-      align: "center",
-      sticky: "right",
-      render: (item) => (
+  columns.push({
+    id: "actions",
+    title: "Thao tác",
+    width: "90px",
+    align: "center",
+    sticky: "right",
+    render: (item) => {
+      const actions = [];
+      if (hasManageRole) {
+        actions.push({ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) });
+      }
+      if (onViewDetails) {
+        actions.push({ key: "view", text: "Xem chi tiết", iconName: "EntryView", onClick: () => onViewDetails(item) });
+      }
+      return (
         <div style={{ display: "flex", justifyContent: "center" }} onClick={(e) => e.stopPropagation()}>
           <CatalogOverflowActions
-            actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]}
+            actions={actions}
             ariaLabel="Thao tác dự án"
           />
         </div>
-      ),
-    });
-  }
+      );
+    },
+  });
 
   const cards = projects.map((item) => ({
     key: String(item.id),
     title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code || "—"}</MdmRecordLink>,
     subtitle: formatProjectNameForTable(item.projectName) || item.code,
-    actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác dự án" /> : undefined,
+    actions: (hasManageRole || onViewDetails) ? (
+      <CatalogOverflowActions 
+        actions={[
+          ...(onViewDetails ? [{ key: "view", text: "Xem chi tiết", iconName: "EntryView", onClick: () => onViewDetails(item) }] : []),
+          ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : [])
+        ]} 
+        ariaLabel="Thao tác dự án" 
+      />
+    ) : undefined,
     fields: [
       { label: "PO", value: item.poCode || "—" },
-      { label: "Khách hàng", value: <MdmRecordLink to={getCustomerHref?.(item)} ariaLabel={`Xem Khách hàng của Dự án ${item.code}`}>{item.customerName || "—"}</MdmRecordLink> },
+      { label: "Khách hàng", value: item.customerName || "—" },
       { label: "Tên thiết bị", value: item.deviceName || "—" },
       { label: "Serial Number", value: item.deviceSerialNumber || "—" },
       { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
       { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
-      { label: "Cảnh báo Khách hàng", value: item.customerWarning || "—" },
+      { label: "Cảnh báo KH", value: <CustomerWarningBadge warning={item.customerWarning} /> }
     ],
   }));
 

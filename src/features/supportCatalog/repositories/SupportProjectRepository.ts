@@ -118,6 +118,64 @@ export default class SupportProjectRepository extends ListRepository {
     return data.ItemCount || 0;
   }
 
+  public async getProjectMetrics(): Promise<{ 
+    totalCount: number; 
+    activeCount: number; 
+    inactiveCount: number; 
+    expiredCount: number; 
+  }> {
+    const listTitle = SupportProjectQueryBuilder.getConfiguredListTitle().replace(/'/g, "''");
+    let totalCount = 0;
+    try {
+      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
+      const response = await this.context.spHttpClient.get(
+        endpoint,
+        SPHttpClient.configurations.v1,
+        { headers: { Accept: "application/json;odata=nometadata" } }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        totalCount = data.ItemCount || 0;
+      }
+    } catch {}
+
+    let activeCount = 0, inactiveCount = 0, expiredCount = 0;
+    try {
+      const result = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
+        select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
+        top: 4999
+      });
+      const now = Date.now();
+      
+      result.forEach((item) => {
+        const warning = (item.CustomerWarning || "").toLowerCase();
+        let isExpired = false;
+        let isNotStarted = false;
+        
+        if (warning.includes("hết hạn") || warning.includes("expired")) {
+          isExpired = true;
+        } else if (warning.includes("ngưng áp dụng") || warning.includes("chưa bắt đầu") || warning.includes("inactive")) {
+          isNotStarted = true;
+        } else {
+          if (item.ServiceEndDate) {
+            const endAt = new Date(item.ServiceEndDate).getTime();
+            if (!isNaN(endAt) && endAt < now) isExpired = true;
+          }
+          if (item.ServiceStartDate) {
+            const startAt = new Date(item.ServiceStartDate).getTime();
+            if (!isNaN(startAt) && startAt > now) isNotStarted = true;
+          }
+        }
+        
+        if (isExpired) expiredCount++;
+        else if (isNotStarted) inactiveCount++;
+        else activeCount++;
+      });
+    } catch {}
+
+    return { totalCount, activeCount, inactiveCount, expiredCount };
+  }
+
   public async getByCode(code: string): Promise<ISupportProject | undefined> {
     const normalized = code.trim();
     if (!normalized) return undefined;

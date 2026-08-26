@@ -20,6 +20,8 @@ export interface ISidePanelProps {
   footer?: React.ReactNode;
   /** If true, clicking overlay or pressing Escape will not call onClose, but onCloseAttempt instead */
   isBlocking?: boolean;
+  /** Whether the panel should close when the overlay is clicked. Defaults to true. */
+  closeOnOverlayClick?: boolean;
   /** Called when the user attempts to close a blocking panel */
   onCloseAttempt?: () => void;
   /** Children content for panel body */
@@ -36,6 +38,7 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
   width = "medium",
   footer,
   isBlocking = false,
+  closeOnOverlayClick = true,
   onCloseAttempt,
   children,
   allowFullscreen = false,
@@ -152,11 +155,11 @@ export const SidePanel: React.FC<ISidePanelProps> = ({
   // Handle overlay click
   const handleOverlayClick = React.useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
+      if (e.target === e.currentTarget && closeOnOverlayClick) {
         handleClose();
       }
     },
-    [handleClose],
+    [handleClose, closeOnOverlayClick],
   );
 
   // Don't render until we have a container or if not needed

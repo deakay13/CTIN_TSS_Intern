@@ -7,6 +7,7 @@ import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useProjectList } from "../../viewmodels/useProjectList";
 import { ProjectTable } from "./ProjectTable";
 import { ProjectFilterBar } from "./ProjectFilterBar";
+import { ProjectDetailPanel } from "./ProjectDetailPanel";
 import { ProjectMetricCards } from "./ProjectMetricCards";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
 import type { IProjectNavigationProps } from "./types";
@@ -56,6 +57,8 @@ export const ReadOnlyProjects: React.FC<
   const inactiveCount = projects.filter(p => getProjectStatus(p) === "inactive").length;
   const expiredCount = projects.filter(p => getProjectStatus(p) === "expired").length;
 
+  const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
+
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
@@ -88,6 +91,7 @@ export const ReadOnlyProjects: React.FC<
           isMobile={isMobile || isTablet}
           hasManageRole={false}
           onEdit={() => {}}
+          onViewDetails={setDetailProject}
           getAssetsHref={
             canViewAssets
               ? (project) => buildAssetsByProjectPath(project.id)
@@ -121,6 +125,23 @@ export const ReadOnlyProjects: React.FC<
           onPageSizeChange={pagination.setPageSize}
         />
       </div>
+      <ProjectDetailPanel
+        isOpen={!!detailProject}
+        onDismiss={() => setDetailProject(null)}
+        project={detailProject}
+        getAssetsHref={
+          canViewAssets
+            ? (project) => buildAssetsByProjectPath(project.id)
+            : undefined
+        }
+        getCustomerHref={
+          canViewCustomers
+            ? (project) => project.customerCode
+              ? buildCustomerPath(project.customerCode)
+              : undefined
+            : undefined
+        }
+      />
     </PageLayout>
   );
 };
