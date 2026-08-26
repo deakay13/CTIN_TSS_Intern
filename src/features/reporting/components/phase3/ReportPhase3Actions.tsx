@@ -13,7 +13,7 @@ import { useReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportExportAction from "./ReportExportAction";
 import { ReportSavedViewSummaryModal } from "./ReportSavedViewSummaryModal";
 import ReportSavedViewsPanel from "./ReportSavedViewsPanel";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export interface IReportPhase3ActionsProps {
   readonly savedViewsQuery: IReportQuery;

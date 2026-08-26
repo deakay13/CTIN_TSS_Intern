@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import type { IFrmTicketSample } from "../contracts/ITicketSampleQueryPort";
-import styles from "./DynamicForms.module.scss";
+import styles from "../styles/DynamicForms.module.scss";
 
 export interface ITicketSampleContextProps {
   sample: IFrmTicketSample;

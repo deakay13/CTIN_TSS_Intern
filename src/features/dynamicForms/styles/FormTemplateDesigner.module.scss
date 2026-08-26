@@ -1,0 +1,1030 @@
+@import "./frmTokens";
+@import "./frmMixins";
+
+.headerActionButton {
+  border-radius: 8px;
+}
+
+.publishValidationSummary {
+  background: #fff4ce;
+  border-left: 4px solid #8a6d00;
+  color: #3b3100;
+  margin-bottom: $frm-spacing-lg;
+  padding: $frm-spacing-md;
+
+  ul {
+    margin: $frm-spacing-xs 0 0;
+    padding-left: $frm-spacing-xl;
+  }
+}
+
+.effectivePeriodCard {
+  @include frm-card;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  margin-bottom: $frm-spacing-lg;
+
+  :global(.ms-TextField-fieldGroup) {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    height: 36px;
+    line-height: 34px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #0066cc;
+    }
+
+    &:focus,
+    &:focus-within {
+      border-color: #0066cc;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+    }
+  }
+
+  :global(.ms-Label) {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding: 0;
+  }
+}
+
+.effectivePeriodHeader {
+  display: grid;
+  gap: $frm-spacing-xs;
+
+  h2 {
+    @include frm-heading-section;
+    margin-bottom: 0;
+  }
+
+  p {
+    color: $frm-color-text-secondary;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+  }
+}
+
+.effectivePeriodGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-lg;
+  max-width: 640px;
+  width: 100%;
+
+  :global(.ms-TextField) {
+    flex: 1;
+    max-width: 280px;
+    min-width: 220px;
+  }
+
+  @include frm-mobile {
+    max-width: 100%;
+
+    :global(.ms-TextField) {
+      max-width: 100%;
+    }
+  }
+}
+
+.designerWorkspace {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-xl;
+  min-width: 0;
+  width: 100%;
+}
+
+// Container-aware fallback when SharePoint container width is <= 640px
+:global([class*="compactShell"]) {
+  .designerWorkspace,
+  .effectivePeriodGrid,
+  .fieldGrid,
+  .fieldConfiguration {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fieldListCard {
+  @include frm-card;
+  border-radius: 8px;
+  display: grid;
+  gap: $frm-spacing-md;
+  padding-bottom: $frm-spacing-sm;
+}
+
+.fieldListHeader {
+  align-items: center;
+  display: flex;
+  gap: $frm-spacing-md;
+  justify-content: space-between;
+  margin-bottom: $frm-spacing-sm;
+}
+
+.fieldListHeader h2 {
+  @include frm-heading-section;
+  margin-bottom: 2px;
+}
+
+.fieldListHeader > div:first-child {
+  min-width: 0;
+}
+
+.fieldListHint {
+  color: $frm-color-text-secondary;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.fieldListActions {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.fieldListAddButton {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid $frm-color-brand-primary;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-brand-primary;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  height: 36px;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-brand-bg-subtle;
+    border-color: $frm-color-brand-hover;
+    color: $frm-color-brand-hover;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.deleteConfirmButton {
+  align-items: center;
+  background: $frm-color-error-border;
+  border: 1px solid $frm-color-error-border;
+  border-radius: $frm-border-radius-sm;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: center;
+  line-height: 1.25;
+  min-height: $frm-touch-target-min;
+  min-width: 96px;
+  padding: 0 $frm-spacing-lg;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    background: #8a1f24;
+    border-color: #8a1f24;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.fieldListScrollerWrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 8px;
+    width: 24px;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  &.fieldListScrollerWrapperLeftFade::before {
+    opacity: 0.9;
+  }
+
+  &.fieldListScrollerWrapperRightFade::after {
+    opacity: 0.9;
+  }
+
+  &::before {
+    left: 0;
+    background: linear-gradient(to right, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0));
+  }
+
+  &::after {
+    right: 0;
+    background: linear-gradient(to left, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0));
+  }
+}
+
+.fieldListScroller {
+  margin: 0 -#{$frm-spacing-sm};
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0 $frm-spacing-sm $frm-spacing-sm;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobileFieldDropdown {
+  display: none;
+}
+
+.mobileFieldDropdownTrigger {
+  align-items: center;
+  background: $frm-color-bg-white;
+  border: 1px solid $frm-color-border-input;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-text-primary;
+  display: flex;
+  gap: $frm-spacing-sm;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: $frm-spacing-sm $frm-spacing-md;
+  text-align: left;
+  width: 100%;
+}
+
+.mobileFieldDropdownTrigger:focus-visible {
+  @include frm-focus-ring;
+}
+
+.mobileFieldDropdownTriggerContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+
+  .fieldSummaryContainer {
+    max-width: 100%;
+  }
+}
+
+.mobileBottomSheetOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 9998;
+  animation: fadeInSheet 0.2s ease-out;
+}
+
+.mobileBottomSheetPanel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-height: 80vh;
+  background: #ffffff;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.18);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  animation: slideUpSheet 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.mobileBottomSheetHandleBar {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #cbd5e1;
+  margin: 10px auto 4px auto;
+  flex: 0 0 auto;
+}
+
+.mobileBottomSheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 10px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  flex: 0 0 auto;
+}
+
+.mobileBottomSheetTitle {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.mobileBottomSheetCloseButton {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  color: #64748b;
+}
+
+.mobileBottomSheetBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 6px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobileBottomSheetFooter {
+  padding: 12px 16px 16px 16px;
+  border-top: 1px solid #f1f5f9;
+  background: #ffffff;
+  flex: 0 0 auto;
+}
+
+.mobileBottomSheetAddButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  background: #0078d4;
+  color: #ffffff;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: #106ebe;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.mobileFieldDropdownList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mobileFieldDropdownItem {
+  align-items: stretch;
+  border-bottom: 1px solid $frm-color-border-neutral;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 0;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.mobileFieldDropdownItemDragging {
+  opacity: 0.65;
+}
+
+.mobileFieldDropdownDragHandle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #64748b;
+  cursor: grab;
+  display: inline-flex;
+  flex: 0 0 44px;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 44px;
+  width: 44px;
+  padding: 0;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.mobileFieldDropdownOption {
+  background: transparent;
+  border: 0;
+  border-radius: $frm-border-radius-sm;
+  color: $frm-color-text-primary;
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  padding: $frm-spacing-sm;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    background: #f8fbff;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+
+  &[aria-pressed="true"] {
+    background: #f0f7ff;
+    box-shadow: inset 3px 0 0 #0078d4;
+  }
+}
+
+.mobileFieldDropdownDelete {
+  align-self: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #64748b;
+  flex: 0 0 44px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
+  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-error-bg;
+    color: $frm-color-error-border;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+@keyframes fadeInSheet {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUpSheet {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.templateContext {
+  align-items: center;
+  color: $frm-color-text-secondary;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: $frm-spacing-sm;
+  margin-top: $frm-spacing-xs;
+}
+
+.templateStatus {
+  border-radius: $frm-border-radius-pill;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px $frm-spacing-md;
+}
+
+.templateStatusDraft {
+  background: $frm-color-status-draft-bg;
+  color: $frm-color-status-draft-text;
+}
+
+.templateStatusPublished {
+  background: $frm-color-status-published-bg;
+  color: $frm-color-status-published-text;
+}
+
+.templateStatusArchived {
+  background: $frm-color-status-archived-bg;
+  color: $frm-color-status-archived-text;
+}
+
+.fieldSelectorList {
+  display: flex;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  min-width: max-content;
+  padding: 4px 2px 8px;
+}
+
+.fieldSelectorItem {
+  flex: 0 0 clamp(190px, 20vw, 230px);
+  min-width: 0;
+
+  &[draggable="true"] {
+    cursor: grab;
+  }
+
+  &[draggable="true"]:active {
+    cursor: grabbing;
+  }
+}
+
+.fieldSelectorRow {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+
+.fieldSelectorButton {
+  background: $frm-color-bg-white;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: $frm-color-text-primary;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 82px;
+  min-width: 0;
+  padding: 10px 44px 10px 12px;
+  position: relative;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+}
+
+.fieldSelectorButton:hover,
+.fieldSelectorButton:focus-visible {
+  background: #f8fafc;
+  border-color: #93c5fd;
+}
+
+.fieldSelectorButtonActive {
+  background: #ffffff;
+  border-color: #0078d4;
+  border-top: 3px solid #0078d4;
+  box-shadow: 0 4px 12px rgba(0, 120, 212, 0.14);
+}
+
+.fieldSelectorButton:focus-visible {
+  @include frm-focus-ring;
+}
+
+.fieldSelectorDelete {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #94a3b8;
+  opacity: 0.5;
+  position: absolute;
+  right: 2px;
+  top: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  height: 44px;
+  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 1;
+  transition: all 0.15s ease;
+
+  .fieldSelectorRow:hover & {
+    opacity: 1;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: $frm-color-error-bg;
+    color: $frm-color-error-border;
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.fieldSummaryContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.fieldSummaryHeader {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fieldSelectorDragHandle {
+  color: #94a3b8;
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.fieldSelectorTitle {
+  color: #0f172a;
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fieldSummaryMeta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fieldTypeBadge {
+  align-items: center;
+  background: #f1f5f9;
+  border-radius: 4px;
+  color: #475569;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 500;
+  gap: 4px;
+  padding: 2px 6px;
+}
+
+.fieldTypeBadgeIcon {
+  color: #0078d4;
+  font-size: 11px;
+}
+
+.fieldRequiredBadge {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 4px;
+  color: #b91c1c;
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+}
+
+.fieldOptionalBadge {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  color: #64748b;
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 5px;
+}
+
+.fieldSelectorCode {
+  color: #64748b;
+  font-family: monospace;
+  font-size: 10px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fieldSelectorCodeMissing {
+  color: #b91c1c;
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.fieldSelectorAddWrapper {
+  display: flex;
+  flex: 0 0 130px;
+}
+
+.fieldSelectorAddDashedButton {
+  align-items: center;
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 8px;
+  color: #0078d4;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+  justify-content: center;
+  min-height: 82px;
+  padding: 8px;
+  transition: all 0.2s ease;
+  width: 100%;
+
+  &:hover,
+  &:focus-visible {
+    background: #f0f7ff;
+    border-color: #0078d4;
+  }
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.fieldSelectorAddDashedIcon {
+  font-size: 18px;
+}
+
+.fieldEditorCard {
+  @include frm-card;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-lg;
+
+  :global(.ms-TextField-fieldGroup),
+  :global(.ms-Dropdown-title) {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    height: 36px;
+    line-height: 34px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: #f8fafc;
+      border-color: #0066cc;
+    }
+
+    &:focus,
+    &:focus-within {
+      border-color: #0066cc;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+    }
+  }
+
+  :global(.ms-Label) {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    padding: 0;
+  }
+}
+
+.fieldEditorHeader {
+  align-items: flex-start;
+  border-bottom: 1px solid $frm-color-border-neutral;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $frm-spacing-md;
+  justify-content: space-between;
+  padding-bottom: $frm-spacing-md;
+}
+
+.fieldEditorHeader h2 {
+  @include frm-heading-section;
+}
+
+.fieldSectionGroup {
+  background-color: #ffffff;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  padding: 16px;
+}
+
+.fieldSectionTitle {
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin: 0;
+  padding-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.validationSectionGroup {
+  border-radius: 8px;
+}
+
+.accordionHeading {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  width: 100%;
+}
+
+.accordionHeaderButton {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+
+  &:focus-visible {
+    @include frm-focus-ring;
+  }
+}
+
+.accordionTitleWrapper {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accordionTitleText {
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin: 0;
+  padding-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.accordionIcon {
+  color: #0078d4;
+  font-size: 14px;
+}
+
+.accordionSubtitle {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+}
+
+.accordionChevron {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.accordionContent {
+  border-top: 1px solid #f1f5f9;
+  margin-top: $frm-spacing-xs;
+  padding-top: $frm-spacing-md;
+}
+
+.displaySectionContainer {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-md;
+  width: 100%;
+}
+
+.toggleRowCard {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  padding: 10px 14px;
+}
+
+.toggleRowInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggleRowTitle {
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toggleRowDesc {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.fieldGrid {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fieldConfiguration {
+  display: grid;
+  gap: $frm-spacing-md;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+
+  @include frm-mobile {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emptyWorkspaceMessage {
+  @include frm-card;
+  color: $frm-color-text-secondary;
+  text-align: center;
+}
+
+@include frm-mobile {
+  .designerWorkspace {
+    padding-bottom: 88px;
+  }
+
+  .fieldListScroller {
+    display: none;
+  }
+
+  .mobileFieldDropdown {
+    display: block;
+  }
+
+  .fieldListCard {
+    padding: $frm-spacing-md $frm-spacing-md $frm-spacing-sm;
+  }
+
+  .fieldSectionGroup {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+
+    &:not(:last-child) {
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 16px;
+    }
+  }
+
+  .fieldSelectorItem {
+    flex-basis: min(220px, calc(100vw - 64px));
+  }
+
+  .fieldSelectorButton {
+    min-height: 52px;
+  }
+}
+
+@include frm-tablet {
+  .fieldSelectorItem {
+    flex-basis: 200px;
+  }
+}

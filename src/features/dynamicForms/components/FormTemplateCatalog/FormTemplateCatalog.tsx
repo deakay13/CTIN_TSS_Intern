@@ -3,8 +3,8 @@ import { PrimaryButton } from "@fluentui/react";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import type { IFormTemplateVersion } from "../../models/formTemplate";
-import styles from "./FormTemplateCatalog.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/FormTemplateCatalog.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import {
   getFormActionLabel,
   getFormScopeLabel,

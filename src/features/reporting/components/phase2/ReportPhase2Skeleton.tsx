@@ -1,7 +1,7 @@
 import { Shimmer, ShimmerElementType } from "@fluentui/react";
 import * as React from "react";
 
-import styles from "../../pages/ReportDashboardPage.module.scss";
+import styles from "../../styles/ReportDashboardPage.module.scss";
 
 export const ReportPhase2Skeleton: React.FC = () => (
   <div

@@ -1,0 +1,397 @@
+.dropZone {
+  border: 1px dashed #0078d4;
+  border-radius: 8px;
+  background: #f8fbfe;
+  min-height: 96px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.modal {
+  // Give the flex modal a real height so its body can shrink and scroll on
+  // short tablet/mobile viewports while the header and footer stay visible.
+  @media (max-width: 1024px) {
+    height: calc(100vh - 32px);
+    height: calc(100dvh - 32px);
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+  }
+
+  @media (max-width: 640px) {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #605e5c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.step:not(:last-child)::after {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: -16%;
+  width: 32%;
+  height: 1px;
+  background: #c8c6c4;
+  content: "";
+}
+
+.stepNumber {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #8a8886;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.stepActive {
+  color: #005a9e;
+}
+
+.stepActive .stepNumber {
+  border-color: #0078d4;
+  background: #0078d4;
+  color: #fff;
+}
+
+.stepComplete {
+  color: #107c41;
+}
+
+.stepComplete .stepNumber {
+  border-color: #107c41;
+  background: #dff6dd;
+  color: #107c41;
+}
+
+.dropZone:focus-visible,
+.mappingTargetInput:focus-visible,
+.mappingSelect:focus-visible {
+  outline: 2px solid #005a9e;
+  outline-offset: 2px;
+}
+
+.dropZoneActive {
+  background: #deecf9;
+  border-style: solid;
+}
+
+.fileName {
+  color: #107c41;
+  font-weight: 600;
+}
+
+.mappingSection,
+.previewSection,
+.confirmationSection {
+  margin-top: 18px;
+}
+
+.previewTableScroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobilePreviewList {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 10px;
+}
+
+.mobilePreviewCard {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d5e2ef;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.mobilePreviewHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edebe9;
+}
+
+.mobilePreviewIdentity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobilePreviewIdentity strong,
+.mobilePreviewIdentity span,
+.mobilePreviewField dd {
+  overflow-wrap: anywhere;
+}
+
+.mobilePreviewIdentity strong {
+  color: #323130;
+  line-height: 1.35;
+}
+
+.mobilePreviewIdentity span,
+.mobilePreviewField dt {
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.mobilePreviewActions {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mobilePreviewStatus {
+  min-width: 0;
+  max-width: 150px;
+  text-align: right;
+}
+
+.mobilePreviewStatus .outcome {
+  justify-content: flex-end;
+  white-space: normal;
+  text-align: right;
+}
+
+.mobilePreviewCheckbox {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.mobilePreviewFields {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.mobilePreviewField {
+  min-width: 0;
+}
+
+.mobilePreviewField dt {
+  margin-bottom: 3px;
+}
+
+.mobilePreviewField dd {
+  margin: 0;
+  color: #323130;
+  line-height: 1.45;
+}
+
+.sectionHeading {
+  margin: 0 0 10px;
+  color: #323130;
+  font-size: 16px;
+}
+
+.mappingGrid {
+  overflow: hidden;
+  border: 1px solid #edebe9;
+  border-radius: 6px;
+}
+
+.mappingSummary {
+  margin: 0 0 12px;
+  color: #605e5c;
+  font-size: 13px;
+}
+
+.mappingHeader,
+.mappingRow {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(260px, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.mappingHeader {
+  padding: 10px 12px;
+  background: #f3f2f1;
+  color: #323130;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mappingRow {
+  padding: 8px 12px;
+  border-top: 1px solid #edebe9;
+}
+
+.mappingTargetInput,
+.mappingSelect {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #8a8886;
+  border-radius: 4px;
+  padding: 0 10px;
+  color: #323130;
+}
+
+.mappingTargetInput {
+  background: #f8f8f8;
+  font-weight: 600;
+}
+
+.mappingSelect {
+  background: #fff;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  border: 1px solid #c7e0f4;
+  border-radius: 6px;
+  background: #eff6fc;
+  color: #323130;
+}
+
+.errorSummary {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #a80000;
+  background: #fde7e9;
+  color: #750b1c;
+}
+
+.errorList {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.warningList {
+  margin: 0;
+  padding-left: 18px;
+  color: #8a5700;
+}
+
+.errorList + .warningList {
+  margin-top: 6px;
+}
+
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.outcomeCreate { color: #107c41; }
+.outcomeWarning { color: #8a5700; }
+.outcomeExisting { color: #8a5700; }
+.outcomeInvalid { color: #a80000; }
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.footerActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.confirmationCard {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #c7e0f4;
+  border-radius: 8px;
+  background: #f8fbfe;
+  color: #323130;
+}
+
+.confirmationCard p {
+  margin: 6px 0 12px;
+}
+
+.confirmationIcon {
+  flex: 0 0 auto;
+  color: #107c41;
+  font-size: 28px;
+}
+
+.confirmationMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px 0;
+  border-top: 1px solid #d5e2ef;
+  border-bottom: 1px solid #d5e2ef;
+}
+
+.confirmationNote {
+  color: #605e5c;
+  font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+  .mappingHeader,
+  .mappingRow { grid-template-columns: minmax(180px, 0.85fr) minmax(220px, 1.15fr); }
+}
+
+@media (max-width: 768px) {
+  .stepper { gap: 4px; }
+  .step { flex-direction: column; gap: 4px; text-align: center; }
+  .step:not(:last-child)::after { display: none; }
+  .dropZone { padding: 16px; }
+  .mappingHeader { display: none; }
+  .mappingRow { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+  .mappingRow:first-of-type { border-top: 0; }
+  .confirmationCard { padding: 16px; }
+  .footer { align-items: stretch; flex-direction: column; }
+  .footerActions { justify-content: stretch; }
+  .footerActions > * { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropZone { transition: none; }
+}

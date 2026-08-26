@@ -16,8 +16,8 @@ import {
   type IFormTemplateScope,
 } from "../../models/formTemplate";
 import type { IFrmScopeCatalogPort } from "../../contracts/IFrmScopeCatalogPort";
-import styles from "./EmailTemplateEditor.module.scss";
-import mainStyles from "../DynamicForms.module.scss";
+import styles from "../../styles/EmailTemplateEditor.module.scss";
+import mainStyles from "../../styles/DynamicForms.module.scss";
 import { getEmailTemplateTypeLabel, getFormScopeLabel } from "../frmUiLabels";
 import { useScopeCatalogOptions } from "../FormTemplateCatalog/useScopeCatalogOptions";
 

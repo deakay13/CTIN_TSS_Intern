@@ -331,6 +331,19 @@
   background: #f8fafc;
 }
 
+.excelImportButton {
+  background-color: #f0fdf4 !important;
+  color: #107c41 !important;
+  border-color: #107c41 !important;
+  font-weight: 600;
+}
+
+.excelImportButton:hover:not(:disabled) {
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+  border-color: #15803d !important;
+}
+
 .definitionsFilters,
 .definitionsActions {
   display: flex;

@@ -185,32 +185,61 @@ export interface IMilestoneCommand extends ITicketCommandMeta {
   readonly milestone: "FirstResponse" | "Onsite" | "Workaround" | "Resolved" | "Closed";
 }
 
+export type TicketCommandErrorCode =
+  | "ValidationFailed"
+  | "Forbidden"
+  | "NotFound"
+  | "TransitionConflict"
+  | "ConcurrencyConflict"
+  | "DuplicateRequest"
+  | "CreatedWithWarnings"
+  | "CompletedWithWarnings"
+  | "DependencyUnavailable"
+  | "NotConfigured"
+  | "RequesterRequired"
+  | "RequesterEmailInvalid"
+  | "EmailChannelRequiresRequesterEmail"
+  | "MasterDataNotFound"
+  | "MasterDataInactive"
+  | "CustomerProjectMismatch"
+  | "ProjectServiceNotStarted"
+  | "ProjectServiceExpired"
+  | "ProjectNotFound"
+  | "CustomerInactive"
+  | "DeviceNotFound"
+  | "DeviceProjectMismatch"
+  | "SeverityNotFound"
+  | "SlaNotConfigured"
+  | "TicketCodeAllocationFailed"
+  | "RetryRequired"
+  | "DataQualityConflict";
+
+export type TicketCommandErrorScope = "Customer" | "Project" | "Device" | "Severity" | "SLA";
+
+/** Safe business context used to render a specific TKT error without exposing raw adapter errors. */
+export interface ITicketCommandErrorContext {
+  readonly scope?: TicketCommandErrorScope;
+  readonly customerId?: number;
+  readonly customerCode?: string;
+  readonly customerName?: string;
+  readonly projectId?: number;
+  readonly projectCode?: string;
+  readonly projectName?: string;
+  readonly serviceStartDate?: string;
+  readonly serviceEndDate?: string;
+  readonly deviceId?: number;
+  readonly deviceCode?: string;
+  readonly deviceName?: string;
+  readonly serialNumber?: string;
+  readonly severityId?: number;
+}
+
 export interface ITicketCommandResult<T> {
   readonly ok: boolean;
   readonly value?: T;
-  readonly code?:
-    | "ValidationFailed"
-    | "Forbidden"
-    | "NotFound"
-    | "TransitionConflict"
-    | "ConcurrencyConflict"
-    | "DuplicateRequest"
-    | "CreatedWithWarnings"
-    | "CompletedWithWarnings"
-     | "DependencyUnavailable"
-    | "NotConfigured"
-    | "RequesterRequired"
-    | "RequesterEmailInvalid"
-    | "EmailChannelRequiresRequesterEmail"
-    | "MasterDataNotFound"
-    | "MasterDataInactive"
-    | "DeviceProjectMismatch"
-    | "SeverityNotFound"
-    | "SlaNotConfigured"
-    | "TicketCodeAllocationFailed"
-    | "RetryRequired"
-    | "DataQualityConflict";
+  readonly code?: TicketCommandErrorCode;
   readonly message?: string;
+  readonly context?: ITicketCommandErrorContext;
   readonly warning?: string;
 }
 

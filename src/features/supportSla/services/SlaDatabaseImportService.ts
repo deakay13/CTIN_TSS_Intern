@@ -19,6 +19,13 @@ import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type { TicketSeverity } from "@features/supportCore";
 import { TICKET_SEVERITIES } from "@features/supportCore";
 import { SLA_CALENDAR_DAY_MINUTES } from "./SlaDurationUnitPolicy";
+import {
+  inspectSlaExcelFile,
+  resolveSlaExcelHeaders,
+  type ISlaExcelInspection,
+  type SlaExcelColumnMapping,
+  type SlaExcelImportMode,
+} from "./SlaExcelImportSchema";
 
 const SHEET_NAME = "SLA";
 const DEFAULT_EFFECTIVE_FROM = (): string => new Date().toISOString();
@@ -35,6 +42,8 @@ export interface ISlaDatabaseImportOptions {
   status?: SlaPolicyLifecycleStatus;
   /** When true, existing SLA codes are reported as skipped instead of failing. */
   skipExisting?: boolean;
+  columnMapping?: SlaExcelColumnMapping;
+  selectedRowNumbers?: readonly number[];
 }
 
 export interface ISlaDatabaseImportRow {
@@ -71,6 +80,8 @@ export interface ISlaWarningImportOptions {
   existingWarnings?: readonly ISlaWarningPolicyDefinition[];
   notificationChannels?: readonly SlaWarningNotificationChannel[];
   skipExisting?: boolean;
+  columnMapping?: SlaExcelColumnMapping;
+  selectedWarningKeys?: readonly string[];
 }
 
 export interface ISlaWarningImportResult {
@@ -80,7 +91,7 @@ export interface ISlaWarningImportResult {
   invalid: readonly { rowNumber: number; slaCode: string; error: string }[];
 }
 
-interface IParsedWarningRow {
+export interface IParsedWarningRow {
   rowNumber: number;
   slaCode: string;
   thresholds: readonly {
@@ -89,6 +100,30 @@ interface IParsedWarningRow {
     thresholdMinutes: number;
   }[];
   error?: string;
+}
+
+export interface ISlaDefinitionImportPreviewRow {
+  key: string;
+  rowNumber: number;
+  code: string;
+  projectCodes: readonly string[];
+  severity?: string;
+  responseMinutes?: number;
+  resolutionMinutes?: number;
+  outcome: "Create" | "Existing" | "Invalid";
+  errors: readonly string[];
+  warnings: readonly string[];
+}
+
+export interface ISlaWarningImportPreviewRow {
+  key: string;
+  rowNumber: number;
+  slaCode: string;
+  action?: SlaWarningAction;
+  milestone?: SlaWarningMilestone;
+  thresholdMinutes?: number;
+  outcome: "Create" | "Existing" | "Invalid";
+  errors: readonly string[];
 }
 
 type CellValue = ExcelJSModule.Cell["value"];
@@ -102,6 +137,84 @@ type CellValue = ExcelJSModule.Cell["value"];
 export default class SlaDatabaseImportService {
   public constructor(private readonly dataSource: ISlaAdministrationDataSource) {}
 
+  public static inspectFile(file: File, mode: SlaExcelImportMode): Promise<ISlaExcelInspection> {
+    return inspectSlaExcelFile(file, mode);
+  }
+
+  public async previewDefinitions(
+    file: File,
+    options: ISlaDatabaseImportOptions,
+  ): Promise<readonly ISlaDefinitionImportPreviewRow[]> {
+    const rows = await SlaDatabaseImportService.parseFile(file, options);
+    const existingPolicies = await this.dataSource.loadPolicies();
+    const existingCodes = new Set(existingPolicies.map((item) => SlaDatabaseImportService.slaCodeKey(item.code)));
+    return rows.map((row) => {
+      const errors = row.error ? [row.error] : [];
+      const warnings: string[] = [];
+      if (row.source.projectCodes.length && !row.source.severity) {
+        warnings.push("Không xác định được Severity/Priority; SLA vẫn được nhập nhưng liên kết dự án sẽ bị bỏ qua.");
+      }
+      row.source.projectCodes.forEach((rawCode) => {
+        const normalized = SlaDatabaseImportService.normalizeProjectCode(rawCode);
+        if (!options.projects?.some((project) =>
+          SlaDatabaseImportService.normalizeProjectCode(project.code) === normalized)) {
+          warnings.push(`Không tìm thấy dự án có mã '${rawCode}'; SLA vẫn được nhập nhưng liên kết này sẽ bị bỏ qua.`);
+        }
+      });
+      const code = row.draft?.code || "";
+      return {
+        key: String(row.rowNumber),
+        rowNumber: row.rowNumber,
+        code,
+        projectCodes: row.source.projectCodes,
+        severity: row.source.severity || row.source.priority,
+        responseMinutes: row.draft?.responseMinutes,
+        resolutionMinutes: row.draft?.resolutionMinutes,
+        outcome: errors.length ? "Invalid" : existingCodes.has(SlaDatabaseImportService.slaCodeKey(code)) ? "Existing" : "Create",
+        errors,
+        warnings,
+      };
+    });
+  }
+
+  public async previewWarnings(
+    file: File,
+    options: ISlaWarningImportOptions,
+  ): Promise<readonly ISlaWarningImportPreviewRow[]> {
+    const rows = await SlaDatabaseImportService.parseWarningFile(file, options.columnMapping);
+    const policyByCode = new Map(options.policies.map((policy) => [SlaDatabaseImportService.slaCodeKey(policy.code), policy]));
+    const existingKeys = new Set((options.existingWarnings || []).map((warning) =>
+      [warning.slaDefinitionId, warning.milestone, warning.thresholdMinutes, warning.action].join(":")));
+    const result: ISlaWarningImportPreviewRow[] = [];
+    rows.forEach((row) => {
+      const policy = policyByCode.get(SlaDatabaseImportService.slaCodeKey(row.slaCode));
+      const rowErrors = row.error ? [row.error] : !policy ? ["Không tìm thấy SLA Definition tương ứng."] : [];
+      if (!row.thresholds.length) {
+        result.push({
+          key: `${row.rowNumber}:empty`, rowNumber: row.rowNumber, slaCode: row.slaCode,
+          outcome: "Invalid", errors: rowErrors.length ? rowErrors : ["Dòng không có ngưỡng cảnh báo."],
+        });
+        return;
+      }
+      row.thresholds.forEach((threshold) => {
+        const duplicateKey = policy
+          ? [policy.id, threshold.milestone, threshold.thresholdMinutes, threshold.action].join(":")
+          : "";
+        result.push({
+          key: `${row.rowNumber}:${threshold.action}`,
+          rowNumber: row.rowNumber,
+          slaCode: row.slaCode,
+          action: threshold.action,
+          milestone: threshold.milestone,
+          thresholdMinutes: threshold.thresholdMinutes,
+          outcome: rowErrors.length ? "Invalid" : existingKeys.has(duplicateKey) ? "Existing" : "Create",
+          errors: rowErrors,
+        });
+      });
+    });
+    return result;
+  }
+
   public async importFile(
     file: File,
     options: ISlaDatabaseImportOptions,
@@ -114,14 +227,16 @@ export default class SlaDatabaseImportService {
     const skipped: { rowNumber: number; code: string; reason: string }[] = [];
     const existingPolicies = options.skipExisting ? await this.dataSource.loadPolicies() : [];
     const existingCodes = options.skipExisting
-      ? new Set(existingPolicies.map((item) => item.code.trim()))
+      ? new Set(existingPolicies.map((item) => SlaDatabaseImportService.slaCodeKey(item.code)))
       : new Set<string>();
 
     for (const row of rows) {
       if (!row.draft || row.error) continue;
+      if (options.selectedRowNumbers && options.selectedRowNumbers.indexOf(row.rowNumber) < 0) continue;
       const code = row.draft.code;
-      if (existingCodes.has(code)) {
-        const existing = existingPolicies.find((item) => item.code.trim() === code);
+      const codeKey = SlaDatabaseImportService.slaCodeKey(code);
+      if (existingCodes.has(codeKey)) {
+        const existing = existingPolicies.find((item) => SlaDatabaseImportService.slaCodeKey(item.code) === codeKey);
         let policyForMapping = existing;
         if (existing && row.source.severity && !existing.severity && this.dataSource.updatePolicySeverity) {
           policyForMapping = await this.dataSource.updatePolicySeverity(existing, row.source.severity);
@@ -139,7 +254,7 @@ export default class SlaDatabaseImportService {
         draft: row.draft,
       });
       imported.push(saved);
-      existingCodes.add(code);
+      existingCodes.add(codeKey);
       await this.saveProjectMappings(row, saved, options, importedMappings, invalid);
     }
 
@@ -214,8 +329,8 @@ export default class SlaDatabaseImportService {
     file: File,
     options: ISlaWarningImportOptions,
   ): Promise<ISlaWarningImportResult> {
-    const rows = await SlaDatabaseImportService.parseWarningFile(file);
-    const policyByCode = new Map(options.policies.map((policy) => [policy.code.trim(), policy]));
+    const rows = await SlaDatabaseImportService.parseWarningFile(file, options.columnMapping);
+    const policyByCode = new Map(options.policies.map((policy) => [SlaDatabaseImportService.slaCodeKey(policy.code), policy]));
     const existingKeys = new Set(
       (options.existingWarnings || []).map((warning) =>
         [warning.slaDefinitionId, warning.milestone, warning.thresholdMinutes, warning.action].join(":")),
@@ -232,7 +347,7 @@ export default class SlaDatabaseImportService {
         invalid.push({ rowNumber: row.rowNumber, slaCode: row.slaCode, error: row.error });
         continue;
       }
-      const policy = policyByCode.get(row.slaCode);
+      const policy = policyByCode.get(SlaDatabaseImportService.slaCodeKey(row.slaCode));
       if (!policy) {
         invalid.push({ rowNumber: row.rowNumber, slaCode: row.slaCode, error: "Không tìm thấy SLA Definition tương ứng." });
         continue;
@@ -242,6 +357,8 @@ export default class SlaDatabaseImportService {
         continue;
       }
       for (const threshold of row.thresholds) {
+        const selectionKey = `${row.rowNumber}:${threshold.action}`;
+        if (options.selectedWarningKeys && options.selectedWarningKeys.indexOf(selectionKey) < 0) continue;
         const key = [policy.id, threshold.milestone, threshold.thresholdMinutes, threshold.action].join(":");
         if (options.skipExisting && existingKeys.has(key)) {
           skipped.push({ rowNumber: row.rowNumber, slaCode: row.slaCode, reason: `Cảnh báo ${threshold.action} đã tồn tại.` });
@@ -277,28 +394,33 @@ export default class SlaDatabaseImportService {
     return { totalRows: rows.length, imported, skipped, invalid };
   }
 
-  public static async parseWarningFile(file: File): Promise<IParsedWarningRow[]> {
+  public static async parseWarningFile(
+    file: File,
+    columnMapping?: SlaExcelColumnMapping,
+  ): Promise<IParsedWarningRow[]> {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     const worksheet = workbook.getWorksheet(SHEET_NAME);
     if (!worksheet) throw new Error(`Không tìm thấy sheet '${SHEET_NAME}'.`);
-    const headers = new Map<string, number>();
-    worksheet.getRow(1).eachCell({ includeEmpty: true }, (cell, columnNumber) => {
-      const key = SlaDatabaseImportService.headerKey(cell.text || cell.value);
-      if (key) headers.set(key, columnNumber);
-    });
+    const headers = resolveSlaExcelHeaders(worksheet, columnMapping);
     const codeColumn = headers.get("mãsla");
     if (!codeColumn) throw new Error("Thiếu cột Mã SLA trong sheet SLA.");
     const results: IParsedWarningRow[] = [];
     for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
       const row = worksheet.getRow(rowNumber);
+      if (!SlaDatabaseImportService.hasMappedData(row, headers)) continue;
       const slaCode = SlaDatabaseImportService.cellText(row, codeColumn).trim();
-      if (!slaCode) continue;
+      if (!slaCode) {
+        results.push({ rowNumber, slaCode: "", thresholds: [], error: "Mã SLA không được để trống." });
+        continue;
+      }
       try {
         const thresholds = [
           ["mứccảnhbáosla-respondphút", "Warn", "Response", "minute"],
           ["mứccảnhbáosla-l1day", "L1", "Resolution", "day"],
           ["mứccảnhbáosla-l2day", "L2", "Resolution", "day"],
+          ["mứccảnhbáosla-l3day", "L3", "Resolution", "day"],
+          ["mứccảnhbáosla-leaderday", "Leadership", "Resolution", "day"],
         ] as const;
         const parsed = thresholds.reduce<Array<{
           action: SlaWarningAction;
@@ -373,12 +495,7 @@ export default class SlaDatabaseImportService {
     const worksheet = workbook.getWorksheet(SHEET_NAME);
     if (!worksheet) throw new Error(`Không tìm thấy sheet '${SHEET_NAME}'.`);
 
-    const headers = new Map<string, number>();
-    const headerRow = worksheet.getRow(1);
-    headerRow.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
-      const key = SlaDatabaseImportService.headerKey(cell.text || cell.value);
-      if (key) headers.set(key, columnNumber);
-    });
+    const headers = resolveSlaExcelHeaders(worksheet, options.columnMapping);
     const requiredHeaders = ["mãsla", "projectcode", "priority"];
     const missing = requiredHeaders.filter((key) => !headers.has(key));
     if (missing.length) throw new Error(`Thiếu cột bắt buộc trong sheet SLA: ${missing.join(", ")}.`);
@@ -386,17 +503,17 @@ export default class SlaDatabaseImportService {
     const results: ISlaDatabaseImportRow[] = [];
     for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
       const row = worksheet.getRow(rowNumber);
-      if (row.cellCount === 0 || !SlaDatabaseImportService.text(row.getCell(headers.get("mãsla")!).value)) continue;
+      if (!SlaDatabaseImportService.hasMappedData(row, headers)) continue;
       const code = SlaDatabaseImportService.text(row.getCell(headers.get("mãsla")!).value).trim();
       const priority = SlaDatabaseImportService.optionalText(row.getCell(headers.get("priority")!).value);
       const source = {
         projectCodes: SlaDatabaseImportService.text(row.getCell(headers.get("projectcode")!).value)
-          .split(/[;；]/).map((value) => SlaDatabaseImportService.normalizeProjectCode(value)).filter(Boolean),
+          .split(/[;；,\n]/).map((value) => SlaDatabaseImportService.normalizeProjectCode(value)).filter(Boolean),
         priority,
         severity: SlaDatabaseImportService.parseSeverity(
           SlaDatabaseImportService.cellText(row, headers.get("severity") || headers.get("mứcdộ")) || priority || "",
         ),
-        weekendIncluded: ["x", "✓", "yes", "true", "1"].indexOf(
+        weekendIncluded: ["x", "✓", "yes", "true", "1", "y", "có", "co"].indexOf(
           SlaDatabaseImportService.cellText(row, headers.get("baogồmthứbảy,chủnhật")).toLowerCase(),
         ) >= 0,
         warningValues: {
@@ -450,13 +567,13 @@ export default class SlaDatabaseImportService {
   ): number | undefined {
     const raw = SlaDatabaseImportService.optionalText(SlaDatabaseImportService.cellValue(row, headers.get(key)));
     if (!raw) return undefined;
-    const match = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(m|min|minute|minutes|d|day|days|h|hour|hours)?$/i);
+    const match = raw.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(m|min|minute|minutes|phút|phut|d|day|days|ngày|ngay|h|hour|hours|giờ|gio)?$/i);
     if (!match) throw new Error(`Giá trị thời lượng '${raw}' không hợp lệ.`);
-    const value = Number(match[1]);
+    const value = Number(match[1].replace(",", "."));
     const unit = (match[2] || defaultUnit).toLowerCase();
     if (!Number.isFinite(value) || value <= 0) throw new Error(`Giá trị thời lượng '${raw}' phải lớn hơn 0.`);
-    if (unit.startsWith("m")) return Math.round(value);
-    if (unit.startsWith("h")) return Math.round(value * 60);
+    if (unit.startsWith("m") || unit.startsWith("ph")) return Math.round(value);
+    if (unit.startsWith("h") || unit.startsWith("gi")) return Math.round(value * 60);
     return Math.round(value * (defaultUnit === "day" ? SLA_CALENDAR_DAY_MINUTES : 24 * 60));
   }
 
@@ -467,19 +584,20 @@ export default class SlaDatabaseImportService {
   ): number | undefined {
     const raw = SlaDatabaseImportService.optionalText(SlaDatabaseImportService.cellValue(row, column));
     if (!raw) return undefined;
-    const match = raw.match(/^([0-9]+(?:\.[0-9]+)?)\s*(m|min|minute|minutes|h|hour|hours|d|day|days)?$/i);
+    const match = raw.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(m|min|minute|minutes|phút|phut|h|hour|hours|giờ|gio|d|day|days|ngày|ngay)?$/i);
     if (!match) throw new Error(`Ngưỡng cảnh báo '${raw}' không hợp lệ.`);
-    const value = Number(match[1]);
+    const value = Number(match[1].replace(",", "."));
     const unit = (match[2] || defaultUnit).toLowerCase();
     if (!Number.isFinite(value) || value <= 0) throw new Error(`Ngưỡng cảnh báo '${raw}' phải lớn hơn 0.`);
-    if (unit.startsWith("d")) return Math.round(value * 24 * 60);
-    if (unit.startsWith("h")) return Math.round(value * 60);
+    if (unit.startsWith("d") || unit.startsWith("ng")) return Math.round(value * 24 * 60);
+    if (unit.startsWith("h") || unit.startsWith("gi")) return Math.round(value * 60);
     return Math.round(value);
   }
 
   private static requiredNumber(row: ExcelJSModule.Row, headers: Map<string, number>, key: string): number {
     const raw = SlaDatabaseImportService.optionalText(SlaDatabaseImportService.cellValue(row, headers.get(key)));
-    const value = raw ? Number(raw) : NaN;
+    const match = raw?.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(m|min|minute|minutes|phút|phut)?$/i);
+    const value = match ? Number(match[1].replace(",", ".")) : NaN;
     if (!Number.isFinite(value) || value <= 0) throw new Error(`Cột '${key}' phải là số dương.`);
     return value;
   }
@@ -492,6 +610,14 @@ export default class SlaDatabaseImportService {
 
   private static normalizeProjectCode(value: string): string {
     return value.replace(/[\u00a0\u200B]/g, " ").trim().replace(/\s+/g, "").toLowerCase();
+  }
+
+  private static slaCodeKey(value: string): string {
+    return value.replace(/[\u00a0\u200B\uFEFF]/g, " ").trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  private static hasMappedData(row: ExcelJSModule.Row, headers: Map<string, number>): boolean {
+    return Array.from(headers.values()).some((column) => Boolean(SlaDatabaseImportService.cellText(row, column)));
   }
 
   private static textByHeader(row: ExcelJSModule.Row, headers: Map<string, number>, key: string): string {
@@ -516,7 +642,4 @@ export default class SlaDatabaseImportService {
     return text || undefined;
   }
 
-  private static headerKey(value: CellValue): string {
-    return SlaDatabaseImportService.text(value).toLowerCase().replace(/\s+/g, "").replace(/[():]/g, "");
-  }
 }

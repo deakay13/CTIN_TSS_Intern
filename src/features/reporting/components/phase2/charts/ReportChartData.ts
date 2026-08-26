@@ -51,6 +51,7 @@ export const buildSlaTimelineGroups = (
     else if (normalized.includes("high")) severityLabel = "Cao";
     else if (normalized.includes("medium")) severityLabel = "Trung bình";
     else if (normalized.includes("low")) severityLabel = "Thấp";
+    else if (normalized.includes("warranty")) severityLabel = "Bảo hành";
       
     const label = `${severityLabel} · ${slaDefinitionKey.split("@")[0]}`;
 

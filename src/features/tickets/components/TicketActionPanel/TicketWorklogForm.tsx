@@ -5,9 +5,10 @@ import { ActionButton } from "@core/ui/buttons";
 import type { ITicket } from "../../models/ITicket";
 import type { ITicketWorklogInput, IWorklogLink, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketActionPanel.module.scss";
-
-const WORKLOG_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const WORKLOG_ATTACHMENT_NAME = /^(?!.*[\\/]).{1,255}\.(7z|csv|doc|docx|gif|jpg|jpeg|log|pdf|png|ppt|pptx|txt|xls|xlsx|zip)$/i;
+import {
+  TICKET_ATTACHMENT_ACCEPT,
+  validateTicketAttachment,
+} from "../../services/policies/TicketAttachmentPolicy";
 
 export interface ITicketWorklogFormProps {
   ticket: ITicket;
@@ -98,14 +99,24 @@ export const TicketWorklogForm: React.FC<ITicketWorklogFormProps> = ({
       <div className={styles.fieldBlock}>
         <label className={styles.fieldLabel} htmlFor="ticket-worklog-file">Tệp đính kèm</label>
         <input
-          accept=".7z,.csv,.doc,.docx,.gif,.jpg,.jpeg,.log,.pdf,.png,.ppt,.pptx,.txt,.xls,.xlsx,.zip"
+          accept={TICKET_ATTACHMENT_ACCEPT}
           disabled={isSubmitting}
           id="ticket-worklog-file"
           multiple
           onChange={(event) => {
             const selectedFiles = Array.from(event.target.files || []);
-            const invalid = selectedFiles.filter((file) => !WORKLOG_ATTACHMENT_NAME.test(file.name) || file.size > WORKLOG_MAX_ATTACHMENT_BYTES);
-            const selected = selectedFiles.filter((file) => WORKLOG_ATTACHMENT_NAME.test(file.name) && file.size <= WORKLOG_MAX_ATTACHMENT_BYTES).map((file) => ({
+            const invalid = selectedFiles.filter((file) => Boolean(validateTicketAttachment({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            })));
+            const selected = selectedFiles.filter((file) => !validateTicketAttachment({
+              name: file.name,
+              file,
+              size: file.size,
+              contentType: file.type,
+            })).map((file) => ({
               name: file.name,
               file,
               size: file.size,

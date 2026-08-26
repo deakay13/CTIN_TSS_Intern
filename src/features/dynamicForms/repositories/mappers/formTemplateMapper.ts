@@ -46,10 +46,10 @@ const optionalDate = (item: SharePointItem, field: string): string | undefined =
 
 export const parseMajorRevisionLabel = (value: string): number => {
   const match = /^(0|[1-9]\d*)\.0$/.exec(value.trim());
-  if (!match) throw new Error(`SharePoint revision '${value}' không phải major version hợp lệ.`);
+  if (!match) throw new Error(`Phiên bản kỹ thuật SharePoint '${value}' không phải phiên bản chính hợp lệ.`);
   const version = Number(match[1]);
   if (!Number.isSafeInteger(version) || version < 1) {
-    throw new Error(`SharePoint revision '${value}' không hợp lệ.`);
+    throw new Error(`Phiên bản kỹ thuật SharePoint '${value}' không hợp lệ.`);
   }
   return version;
 };

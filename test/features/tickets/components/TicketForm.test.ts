@@ -107,10 +107,59 @@ describe("TicketForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows a specific project expiry warning in the support scope", () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "Thiết bị lỗi",
+          description: "Mô tả",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          customerId: 20,
+          supportProjectId: 10,
+          severityId: 2,
+          priority: "P2",
+          ticketType: "Incident",
+          serial: "",
+        },
+        supportCustomers: [{ id: 20, label: "VNPT" }],
+        supportProjects: [{ id: 10, code: "PRJ-10", label: "Dự án 10", isActive: false }],
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án này hiện không còn hiệu lực");
+  });
+
+  it("renders a contextual Customer-Project warning inside the support scope", () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "Thiết bị lỗi",
+          description: "Mô tả",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          customerId: 20,
+          supportProjectId: 10,
+          serial: "",
+        },
+        supportCustomers: [{ id: 20, label: "VNPT" }],
+        supportProjects: [{ id: 10, code: "PRJ-10", label: "Dự án 10", customerId: 20 }],
+        scopeError: {
+          message: "Dự án PRJ-10 không thuộc khách hàng VNPT. Vui lòng chọn lại dự án thuộc đúng khách hàng.",
+          context: { scope: "Project", projectCode: "PRJ-10", customerName: "VNPT" },
+        },
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án PRJ-10 không thuộc khách hàng VNPT");
+  });
+
   it("reloads Project options for the Customer the user just selected", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([{ id: 20, label: "Customer A" }]),
-      loadProjects: jest.fn().mockResolvedValue([{ id: 10, label: "Project A", customerId: 20, isActive: true }]),
+      loadProjects: jest.fn().mockResolvedValue([{ id: 10, code: "PRJ-01", label: "PRJ-01 - Project A", customerId: 20, isActive: true }]),
       loadDevices: jest.fn().mockResolvedValue([]),
       loadSeverities: jest.fn().mockResolvedValue([{ id: 2, code: "SVRT-02", label: "Medium" }]),
       loadProjectSlaCoverage: jest.fn().mockResolvedValue({
@@ -150,7 +199,7 @@ describe("TicketForm", () => {
     const projectField = renderer.root.findAll((field) => typeof field.props.label === "string")
       .find((field) => field.props.label === "Dự án");
     expect(projectField!.props.options).toEqual([
-      { value: "10", label: "Project A" },
+      { value: "10", label: "PRJ-01 - Project A" },
     ]);
 
     await act(async () => {
@@ -220,6 +269,84 @@ describe("TicketForm", () => {
     expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(renderer.toJSON())).toContain("Thông tin dịch vụ và điều phối đề xuất");
+  });
+
+  it("shows an explicit loading state while resolving Project SLA severity coverage", () => {
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([]),
+      loadProjects: jest.fn().mockResolvedValue([]),
+      loadDevices: jest.fn().mockResolvedValue([]),
+      loadProjectSlaCoverage: jest.fn().mockReturnValue(new Promise(() => undefined)),
+      loadPriorities: jest.fn().mockResolvedValue([]),
+      loadTicketTypes: jest.fn().mockResolvedValue([]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      resolveSlaConfiguration: jest.fn(),
+    };
+
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "Loading coverage",
+        description: "Loading coverage",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 99,
+        serial: "",
+      },
+      catalogAdapter: catalogAdapter as any,
+      onSubmit: jest.fn(),
+    }));
+
+    const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
+      .find((field) => field.props.label === "Mức độ nghiêm trọng (Đang tải...)");
+    expect(severityField).toBeDefined();
+    expect(severityField!.props.placeholder).toBe("Đang tải mức độ nghiêm trọng...");
+    expect(severityField!.props.value).toBe("");
+    expect(severityField!.props.disabled).toBe(true);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Đang tải mức độ nghiêm trọng theo liên kết SLA của dự án...");
+  });
+
+  it("shows that the Project has no applicable SLA policy when mapping and default SLA are absent", async () => {
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([]),
+      loadProjects: jest.fn().mockResolvedValue([]),
+      loadDevices: jest.fn().mockResolvedValue([]),
+      loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+        projectId: 10,
+        severities: [],
+        issues: [{ code: "NoMapping", message: "Project #10 has no valid SLA mapping." }],
+      }),
+      loadPriorities: jest.fn().mockResolvedValue([]),
+      loadTicketTypes: jest.fn().mockResolvedValue([]),
+      loadSupportTeams: jest.fn().mockResolvedValue([]),
+      resolveSlaConfiguration: jest.fn(),
+    };
+
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "Missing coverage",
+        description: "Missing coverage",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 99,
+        serial: "",
+      },
+      catalogAdapter: catalogAdapter as any,
+      onSubmit: jest.fn(),
+    }));
+
+    await act(async () => {
+      for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    });
+
+    const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
+      .find((field) => field.props.label === "Mức độ nghiêm trọng");
+    expect(severityField!.props.options).toEqual([]);
+    expect(severityField!.props.value).toBe("");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án chưa được áp dụng chính sách SLA nào.");
   });
 
   it("resolves ADM routing once classification and SLA are available", async () => {
@@ -303,7 +430,7 @@ describe("TicketForm", () => {
       const json = JSON.stringify(renderer.toJSON());
       expect(json).toContain("Kéo thả tệp vào đây hoặc");
       expect(json).toContain("Chọn tệp từ máy tính");
-      expect(json).toContain("Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 25 MB)");
+      expect(json).toContain("Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 10 MB)");
       expect(json).not.toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
     });
 
@@ -325,7 +452,7 @@ describe("TicketForm", () => {
       expect(json).toContain("Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp");
       expect(json).toContain("PDF 2.0 image with BPC.pdf");
       expect(json).toContain("Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm...");
-      expect(json).toContain("(Tối đa 25 MB)");
+      expect(json).toContain("(Tối đa 10 MB)");
 
       // Test remove button
       const removeButtons = renderer.root.findAllByProps({ "aria-label": "Xóa Bang-Thac-Si-Quan-Tri-Kinh-Doanh-MBA.webp" });
@@ -334,6 +461,28 @@ describe("TicketForm", () => {
       expect(onChangeAttachments).toHaveBeenCalledWith([
         { id: "intake_att_2", name: "PDF 2.0 image with BPC.pdf", size: 9011, status: "ready", isExisting: true },
       ]);
+    });
+
+    it("rejects attachments outside the shared Worklog policy", () => {
+      const { TicketAttachmentField } = require("@features/tickets/components/TicketForm/TicketAttachmentField");
+      const onChangeAttachments = jest.fn();
+      const renderer = create(
+        React.createElement(TicketAttachmentField, {
+          attachments: [],
+          onChangeAttachments,
+        }),
+      );
+      const fileInput = renderer.root.findByProps({ type: "file" });
+      const largeFile = {
+        name: "large.pdf",
+        size: 10 * 1024 * 1024 + 1,
+        type: "application/pdf",
+      } as File;
+
+      fileInput.props.onChange({ target: { files: [largeFile] } });
+
+      expect(onChangeAttachments).not.toHaveBeenCalled();
+      expect(JSON.stringify(renderer.toJSON())).toContain("large.pdf: kích thước vượt quá giới hạn 10 MB");
     });
   });
 

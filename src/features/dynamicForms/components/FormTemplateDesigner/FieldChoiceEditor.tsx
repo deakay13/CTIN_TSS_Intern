@@ -1,7 +1,7 @@
 import * as React from "react";
 import { DefaultButton, TextField } from "@fluentui/react";
 import type { IFormFieldDefinition } from "../../models/formField";
-import styles from "./FieldChoiceEditor.module.scss";
+import styles from "../../styles/FieldChoiceEditor.module.scss";
 
 export interface IFieldChoiceEditorProps {
   field: IFormFieldDefinition;
@@ -43,12 +43,12 @@ export const FieldChoiceEditor: React.FC<IFieldChoiceEditorProps> = ({
   return (
     <div className={styles.choiceEditorContainer}>
       <label className={styles.choiceLabel}>
-        Danh sách lựa chọn (Choices) <span className={styles.requiredStar}>*</span>
+        Danh sách lựa chọn <span className={styles.requiredStar}>*</span>
       </label>
 
       <div className={styles.choiceInputRow}>
         <TextField
-          placeholder="Nhập tên lựa chọn rồi nhấn Enter..."
+          placeholder="Nhập tên lựa chọn rồi nhấn phím Enter..."
           value={inputValue}
           disabled={disabled}
           onChange={(_event, val) => setInputValue(val || "")}
@@ -64,7 +64,7 @@ export const FieldChoiceEditor: React.FC<IFieldChoiceEditorProps> = ({
 
       {choices.length === 0 ? (
         <div className={styles.emptyWarning}>
-          Chưa có lựa chọn nào. Nhập tên và bấm <strong>"Thêm"</strong> hoặc nhấn <strong>Enter</strong> để tạo item.
+          Chưa có lựa chọn nào. Nhập tên và bấm <strong>"Thêm"</strong> hoặc nhấn <strong>Enter</strong> để tạo lựa chọn.
         </div>
       ) : (
         <div className={styles.tagList}>

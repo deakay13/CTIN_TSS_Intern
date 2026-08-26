@@ -12,15 +12,15 @@ import {
 } from "@features/tickets/viewmodels/useTicketListVM";
 import { flushPromises, renderHook } from "../../../helpers/renderHook";
 
-const createAccess = (denied: readonly TicketPermissionActionCode[] = []): ITicketRuntimeAccess => {
+const createAccess = (denied: readonly TicketPermissionActionCode[] = [], all = true): ITicketRuntimeAccess => {
   const deniedSet = new Set(denied);
   const decisions = Object.fromEntries(TICKET_PERMISSION_ACTION_CODE_LIST.map((action) => [action, {
     action,
     allowed: !deniedSet.has(action),
     decision: deniedSet.has(action) ? "denied" : "granted",
-    effectiveScope: {
-      isSystemAdmin: false,
-      all: true,
+      effectiveScope: {
+        isSystemAdmin: false,
+        all,
       keyedScopes: {},
       dynamicScopes: [],
       sources: [],
@@ -79,7 +79,7 @@ const createDataSource = (items: readonly ITicketQueueItem[]): ITicketQueueDataS
 });
 
 describe("useTicketListVM", () => {
-  it("starts with the active queue and excludes closed tickets", async () => {
+  it("starts with all tickets for a user with the full data scope", async () => {
     const dataSource = createDataSource([
       createTicket({ id: 1, status: "New" }),
       createTicket({ id: 2, status: "Closed" }),
@@ -90,9 +90,25 @@ describe("useTicketListVM", () => {
       {},
     );
 
+    expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1, 2]);
+    expect(hook.getResult().queue).toBe("all");
+    expect(dataSource.loadQueue).toHaveBeenCalledTimes(1);
+    expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "all", expect.objectContaining({ pageNumber: 1, pageSize: 10 }));
+  });
+
+  it("keeps the team queue as the default for a scoped user", async () => {
+    const dataSource = createDataSource([
+      createTicket({ id: 1, status: "New" }),
+      createTicket({ id: 2, status: "Closed" }),
+    ]);
+
+    const hook = await renderHook(
+      () => useTicketListVM({ access: createAccess([], false), dataSource }),
+      {},
+    );
+
     expect(hook.getResult().items.map((ticket) => ticket.id)).toEqual([1]);
     expect(hook.getResult().queue).toBe("active");
-    expect(dataSource.loadQueue).toHaveBeenCalledTimes(1);
     expect(dataSource.loadQueue).toHaveBeenCalledWith(expect.anything(), "active", expect.objectContaining({ pageNumber: 1, pageSize: 10 }));
   });
 

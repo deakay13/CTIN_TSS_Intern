@@ -1,6 +1,6 @@
 import { Icon, PrimaryButton, Spinner, SpinnerSize } from "@fluentui/react";
 import * as React from "react";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 
 export interface IReportSectionHeaderProps {
   readonly title: string;

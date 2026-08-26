@@ -13,7 +13,7 @@ import type {
 } from "../../contracts/IFrmScopeCatalogPort";
 import { useScopeCatalogOptions } from "../FormTemplateCatalog/useScopeCatalogOptions";
 import { getFormActionLabel } from "../frmUiLabels";
-import styles from "./TemplatePreview.module.scss";
+import styles from "../../styles/TemplatePreview.module.scss";
 
 export type PreviewMode = "ticket" | "custom";
 

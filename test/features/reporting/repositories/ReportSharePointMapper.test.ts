@@ -198,6 +198,33 @@ describe("ReportSharePointMapper", () => {
     })).toBeUndefined();
   });
 
+  it.each([
+    ["Onsite", 34, "onsiteAt", "2026-08-25T00:38:46.249Z"],
+    ["Workaround", 35, "workaroundAt", "2026-08-25T16:40:40.808Z"],
+  ])("ignores completed %s milestone journals without a status transition", (
+    milestone,
+    id,
+    changedField,
+    occurredAt,
+  ) => {
+    expect(mapper.mapStatusActivity({
+      Id: id,
+      TicketIdId: 7,
+      ActivityType: "Status",
+      OccurredAt: occurredAt,
+      NewValueJson: JSON.stringify({
+        schemaVersion: 1,
+        operationType: milestone,
+        actionCode: "ticket.milestone.record",
+        expectedVersion: '"4"',
+        occurredAt,
+        slaEventKey: `ticket-sla:7:${milestone}:corr-1`,
+        changes: { [changedField]: occurredAt, version: "NaN" },
+        slaStep: { kind: "milestone", milestone },
+      }),
+    })).toBeUndefined();
+  });
+
   it("rejects a status activity whose required ActivityType is missing", () => {
     expect(() => mapper.mapStatusActivity({
       Id: 31,

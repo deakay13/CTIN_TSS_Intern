@@ -6,7 +6,7 @@ import Modal from "@core/ui/Modal/Modal";
 import type { IReportPrintPayload } from "../../domain/models/ReportExport";
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { ReportType } from "../../domain/models/ReportSavedView";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
 
 export interface IReportPrintPreviewProps {

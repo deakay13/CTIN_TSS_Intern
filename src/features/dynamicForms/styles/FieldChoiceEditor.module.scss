@@ -1,0 +1,131 @@
+@import "./frmTokens";
+@import "./frmMixins";
+
+.choiceEditorContainer {
+  display: flex;
+  flex-direction: column;
+  gap: $frm-spacing-sm;
+  margin-top: $frm-spacing-sm;
+  width: 100%;
+}
+
+.choiceLabel {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+
+  .requiredStar {
+    color: #ef4444;
+    margin-left: 2px;
+  }
+}
+
+.choiceInputRow {
+  display: flex;
+  gap: $frm-spacing-sm;
+  width: 100%;
+
+  :global(.ms-TextField) {
+    flex: 1;
+
+    :global(.ms-TextField-fieldGroup) {
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      height: 36px;
+
+      &:hover {
+        border-color: #0066cc;
+      }
+
+      &:focus-within {
+        border-color: #0066cc;
+        box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
+      }
+    }
+  }
+
+  :global(.ms-Button--default) {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #0066cc;
+    font-size: 12px;
+    font-weight: 600;
+    height: 36px;
+    padding: 0 16px;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background-color: #f0f7ff;
+      border-color: #0066cc;
+    }
+  }
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tagItem {
+  align-items: center;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  color: #1e293b;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+  padding: 4px 10px 4px 12px;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+  }
+}
+
+.tagIndex {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tagText {
+  color: #0f172a;
+}
+
+.tagDeleteBtn {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  transition: all 0.15s ease;
+  width: 18px;
+
+  &:hover {
+    background-color: #fee2e2;
+    color: #ef4444;
+  }
+}
+
+.emptyWarning {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #991b1b;
+  font-size: 12px;
+  padding: 10px 14px;
+}

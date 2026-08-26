@@ -23,6 +23,7 @@ import { SlaWarningFlow } from "../forms";
 import { SlaMetricStrip } from "../layout/SlaMetricStrip";
 import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaOverflowActions } from "../SlaOverflowActions";
+import { SlaWarningImportModal } from "../import/SlaExcelImportModal";
 import styles from "../../styles/SlaManagementPage.module.scss";
 
 const formatSlaThreshold = (thresholdMinutes: number): string => {
@@ -49,8 +50,7 @@ export const SlaWarningsSection: React.FC<{
   const [seed, setSeed] =
     React.useState<ISlaWarningPolicyDefinition>();
   const [formOpen, setFormOpen] = React.useState(false);
-  const [isImportingWarnings, setIsImportingWarnings] = React.useState(false);
-  const warningImportInputRef = React.useRef<HTMLInputElement>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
   const openCreate = React.useCallback((): void => {
@@ -69,15 +69,13 @@ export const SlaWarningsSection: React.FC<{
     },
     {
       id: "sla-warnings:import",
-      label: "Nhập Excel",
-      iconName: "Upload",
+      label: "Import Excel",
+      iconName: "ExcelDocument",
       visible: vm.canManageNotifications,
-      disabled: isImportingWarnings,
-      loading: isImportingWarnings,
-      onInvoke: () => warningImportInputRef.current?.click(),
+      onInvoke: () => setImportOpen(true),
       ariaLabel: "Nhập chính sách cảnh báo SLA từ Excel",
     },
-  ], [isImportingWarnings, openCreate, vm.canManageNotifications]);
+  ], [openCreate, vm.canManageNotifications]);
   useRegisterMobileActions("sla-warnings", mobileActions);
   const filteredWarnings = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -220,40 +218,20 @@ export const SlaWarningsSection: React.FC<{
           <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && vm.canManageNotifications && (
             <ActionButton
+              className={styles.excelImportButton}
+              iconName="ExcelDocument"
+              label="Import Excel"
+              onClick={() => setImportOpen(true)}
+              variant="ghost"
+            />
+          )}
+          {!isMobile && vm.canManageNotifications && (
+            <ActionButton
               iconName="Add"
               label="Tạo cảnh báo"
               onClick={openCreate}
               variant="full"
             />
-          )}
-          {!isMobile && vm.canManageNotifications && (
-            <>
-              <input
-                ref={warningImportInputRef}
-                accept=".xlsx"
-                aria-label="Chọn file Excel chính sách cảnh báo SLA"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file) return;
-                  setIsImportingWarnings(true);
-                  void vm.importWarnings(file).then((result) => {
-                    toast.success(`Đã nhập ${result.imported.length} chính sách cảnh báo; bỏ qua ${result.skipped.length}, lỗi ${result.invalid.length}.`);
-                  }).catch((error) => {
-                    toast.error(error instanceof Error ? error.message : "Không thể nhập chính sách cảnh báo từ Excel.");
-                  }).finally(() => setIsImportingWarnings(false));
-                }}
-                style={{ display: "none" }}
-                type="file"
-              />
-              <ActionButton
-                iconName="Upload"
-                label="Nhập cảnh báo Excel"
-                loading={isImportingWarnings}
-                onClick={() => warningImportInputRef.current?.click()}
-                variant="full"
-              />
-            </>
           )}
         </div>
       </div>
@@ -309,6 +287,12 @@ export const SlaWarningsSection: React.FC<{
         open={formOpen}
         policies={vm.policies}
         seed={seed}
+      />
+      <SlaWarningImportModal
+        isOpen={importOpen}
+        vm={vm}
+        onClose={() => setImportOpen(false)}
+        onSuccess={toast.success}
       />
     </>
   );

@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
 import { TicketDevicePicker, type ITicketDeviceOptionPage } from "./TicketDevicePicker";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "../../styles/TicketForm.module.scss";
@@ -33,6 +34,11 @@ export interface ITicketScopeValues {
   overrideReason?: string;
 }
 
+export interface ITicketScopeError {
+  readonly message: string;
+  readonly context?: ITicketCommandErrorContext;
+}
+
 export type TicketScopeField = keyof ITicketScopeValues;
 
 export interface ITicketScopeFieldsProps {
@@ -45,6 +51,7 @@ export interface ITicketScopeFieldsProps {
   isLoadingProjects?: boolean;
   isLoadingDevices?: boolean;
   canOverrideScope?: boolean;
+  scopeError?: ITicketScopeError;
   loadDeviceOptions?(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
   onChange(field: TicketScopeField, value: number | string | boolean | undefined): void;
 }
@@ -59,6 +66,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   isLoadingProjects = false,
   isLoadingDevices = false,
   canOverrideScope = false,
+  scopeError,
   loadDeviceOptions,
   onChange,
 }) => {
@@ -76,7 +84,10 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     [projects, values.supportProjectId, values.projectId],
   );
 
-  const isProjectActive = selectedProject?.isActive !== false;
+  const selectedProjectId = values.supportProjectId ?? values.projectId;
+  const isProjectSelected = selectedProjectId !== undefined;
+  const isProjectUnavailable = isProjectSelected && !selectedProject;
+  const isProjectActive = Boolean(selectedProject && selectedProject.isActive !== false);
 
   const serialOptions = React.useMemo(() => {
     const uniqueSerials = new Map<string, string>();
@@ -119,7 +130,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         id: project.id,
         value: String(project.id),
         code: project.code,
-        label: project.code || project.label,
+        label: project.label,
       })),
     }));
   }, [selectedProject, values.projectId, values.supportProjectId, visibleProjects]);
@@ -176,7 +187,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
           options={visibleProjects.map((project) => ({
             value: String(project.id),
-            label: `${project.code || project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
           }))}
           placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           required
@@ -239,7 +250,8 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         disabled={disabled}
         isOverride={values.isOverride}
         isProjectActive={isProjectActive}
-        isProjectSelected={Boolean(selectedProject)}
+        isProjectSelected={isProjectSelected}
+        projectUnavailable={isProjectUnavailable}
         onChange={(field, val) => onChange(field, val)}
         overrideError={errors.overrideReason}
         overrideReason={values.overrideReason}
@@ -248,6 +260,12 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
       {!hasCustomerCatalog && (
         <div className={styles.noticeMargin}>
           <InlineAlert type="warning" message="Danh mục khách hàng đang được tải từ SharePoint." />
+        </div>
+      )}
+
+      {(scopeError?.context?.scope === "Customer" || scopeError?.context?.scope === "Project" || scopeError?.context?.scope === "Device") && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert type="error" message={scopeError.message} />
         </div>
       )}
     </fieldset>

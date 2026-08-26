@@ -1,6 +1,11 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import styles from "../../styles/TicketForm.module.scss";
+import {
+  TICKET_ATTACHMENT_ACCEPT,
+  ticketAttachmentValidationMessage,
+  validateTicketAttachment,
+} from "../../services/policies/TicketAttachmentPolicy";
 
 export interface IAttachmentItem {
   id: string;
@@ -34,6 +39,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
 }) => {
   const [isDragOver, setIsDragOver] = React.useState(false);
   const [linkInput, setLinkInput] = React.useState("");
+  const [validationError, setValidationError] = React.useState<string>();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const isImageFile = (fileName: string): boolean => {
@@ -64,15 +70,39 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
 
   const handleFilesAdded = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const newItems: IAttachmentItem[] = Array.from(files).map((file) => ({
-      id: `${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-      name: file.name,
-      size: file.size,
-      file,
-      status: "ready",
-      isExisting: false,
-    }));
-    onChangeAttachments([...attachments, ...newItems]);
+    const validItems: IAttachmentItem[] = [];
+    const invalidItems: { name: string; message: string }[] = [];
+
+    Array.from(files).forEach((file) => {
+      const validationCode = validateTicketAttachment({
+        name: file.name,
+        file,
+        size: file.size,
+        contentType: file.type,
+      });
+      if (validationCode) {
+        invalidItems.push({ name: file.name, message: ticketAttachmentValidationMessage(validationCode) });
+        return;
+      }
+      validItems.push({
+        id: `${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+        name: file.name,
+        size: file.size,
+        file,
+        status: "ready",
+        isExisting: false,
+      });
+    });
+
+    if (invalidItems.length > 0) {
+      const details = invalidItems.slice(0, 3).map((item) => `${item.name}: ${item.message}`).join("; ");
+      const suffix = invalidItems.length > 3 ? ` và ${invalidItems.length - 3} tệp khác` : "";
+      setValidationError(`Không thể thêm tệp. ${details}${suffix}.`);
+    } else {
+      setValidationError(undefined);
+    }
+
+    if (validItems.length > 0) onChangeAttachments([...attachments, ...validItems]);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
@@ -201,6 +231,12 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
         </div>
       )}
 
+      {(validationError || attachments.some((item) => item.errorMessage)) && (
+        <div className={styles.attachmentValidationError} role="alert">
+          {validationError || attachments.filter((item) => item.errorMessage).map((item) => `${item.name}: ${item.errorMessage}`).join("; ")}
+        </div>
+      )}
+
       {/* Dòng nhập link ẩn */}
       <div className={styles.linkAddRow} style={{ display: "none" }}>
         <input
@@ -247,14 +283,14 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
             style={{ display: "none" }}
             multiple
             disabled={disabled}
-            accept="image/*,.pdf,.docx,.xlsx,.txt,.log,.png,.jpg,.jpeg,.gif,.webp"
+            accept={TICKET_ATTACHMENT_ACCEPT}
             onChange={(e) => handleFilesAdded(e.target.files)}
           />
           <Icon iconName="CloudUpload" className={styles.dropZoneCompactIcon} />
           <span className={styles.dropZoneCompactText}>
             {isDragOver ? "Thả tập tin/hình ảnh vào đây" : "Kéo thả thêm tệp hoặc Bấm vào đây để chọn thêm..."}
           </span>
-          <span className={styles.dropZoneCompactSubtext}>(Tối đa 25 MB)</span>
+          <span className={styles.dropZoneCompactSubtext}>(Tối đa 10 MB)</span>
         </div>
       ) : (
         <div
@@ -275,7 +311,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
             style={{ display: "none" }}
             multiple
             disabled={disabled}
-            accept="image/*,.pdf,.docx,.xlsx,.txt,.log,.png,.jpg,.jpeg,.gif,.webp"
+            accept={TICKET_ATTACHMENT_ACCEPT}
             onChange={(e) => handleFilesAdded(e.target.files)}
           />
           <Icon iconName="CloudUpload" className={styles.dropZoneIcon} />
@@ -286,7 +322,7 @@ export const TicketAttachmentField: React.FC<ITicketAttachmentFieldProps> = ({
               </>
             )}
           </span>
-          <span className={styles.dropZoneSubtext}>Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 25 MB)</span>
+          <span className={styles.dropZoneSubtext}>Hỗ trợ tài liệu, hình ảnh và nhật ký hệ thống (tối đa 10 MB)</span>
         </div>
       )}
     </div>

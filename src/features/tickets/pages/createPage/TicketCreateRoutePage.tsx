@@ -8,6 +8,10 @@ import type { ITicketFormValues } from "../../components/TicketForm/TicketForm";
 import type { ITicket } from "../../models/ITicket";
 import { TicketCreatePage, type ITicketCreatePageProps } from "./TicketCreatePage";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
+import {
+  ticketAttachmentValidationMessage,
+  validateTicketAttachment,
+} from "../../services/policies/TicketAttachmentPolicy";
 
 export interface ITicketIntakeCreateContext {
   readonly id: number;
@@ -262,11 +266,45 @@ export const TicketCreateRoutePage: React.FC<
                 if (response.ok) {
                   const blob = await response.blob();
                   const file = new File([blob], attachment.name, { type: blob.type });
+                  const validationCode = validateTicketAttachment({
+                    name: attachment.name,
+                    file,
+                    size: file.size,
+                    contentType: file.type,
+                  });
+                  if (validationCode) {
+                    const validationMessage = ticketAttachmentValidationMessage(validationCode);
+                    ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_INVALID]", {
+                      fileName: attachment.name,
+                      code: validationCode,
+                      size: file.size,
+                      contentType: file.type,
+                    });
+                    return {
+                      ...attachment,
+                      file: undefined,
+                      linkUrl: undefined,
+                      size: file.size,
+                      status: "error" as const,
+                      errorMessage: `Không thể import tệp từ Intake: ${validationMessage}.`,
+                    };
+                  }
                   return { ...attachment, file, linkUrl: undefined, size: file.size, isExisting: true };
                 }
+                ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_FETCH_FAILED]", {
+                  fileName: attachment.name,
+                  status: response.status,
+                });
               } catch (error) {
                 ticketDiagnosticWarn("[TKT_INTAKE_ATTACHMENT_FETCH_FAILED]", { fileName: attachment.name, error });
               }
+              return {
+                ...attachment,
+                file: undefined,
+                linkUrl: undefined,
+                status: "error" as const,
+                errorMessage: "Không thể tải tệp từ Intake về TKT. Vui lòng tải lại Intake hoặc thêm lại tệp.",
+              };
             }
             return attachment;
           }),

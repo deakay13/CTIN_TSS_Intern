@@ -16,7 +16,7 @@ import ReportSlaRiskPresentationPolicy from "../../domain/policies/ReportSlaRisk
 import type { IReportSlaRiskState } from "../../viewmodels/useReportDrilldownVM";
 import type { ReportPhase2LayoutMode } from "./ReportDrilldownList";
 import { REPORT_UNAVAILABLE_DISPLAY } from "./ReportUnavailableDisplay";
-import styles from "./ReportPhase2.module.scss";
+import styles from "../../styles/ReportPhase2.module.scss";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
 import { usePagination } from "@core/ui/pagination";
 import { EmptyState } from "@core/ui";
