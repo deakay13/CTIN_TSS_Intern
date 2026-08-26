@@ -13,6 +13,11 @@ import type {
   IBusinessCalendarHoliday,
   IBusinessCalendarRepository,
 } from "../models/IBusinessCalendar";
+import {
+  areBusinessCalendarDatesConsecutive,
+  businessCalendarRangeEndDate,
+  validateBusinessCalendarDateRange,
+} from "../policies/BusinessCalendarDateRangePolicy";
 import SlaResolverService from "../services/SlaResolverService";
 import BusinessCalendarPeriodRepository, {
   type IBusinessCalendarPeriodRecord,
@@ -36,6 +41,7 @@ interface ICalendarDayItem {
   Title?: string;
   CalendarId?: ICalendarLookup;
   Date?: string;
+  EndDate?: string;
   DayType?: "Holiday" | "SpecialWorkday";
   CalendarDateKey?: string;
 }
@@ -171,12 +177,12 @@ export default class BusinessCalendarRepository
       workingPeriods: periods
         .filter((period) => period.calendarId === item.Id)
         .map((period) => ({ ...period })),
-      holidays: days
+      holidays: this.collapseCalendarDayRanges(days
         .filter((day) => day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
-        .map((day) => this.mapHoliday(day)),
-      specialWorkdays: days
+        .map((day) => this.mapHoliday(day))),
+      specialWorkdays: this.collapseCalendarDayRanges(days
         .filter((day) => day.DayType === "SpecialWorkday" && day.CalendarId?.Id === item.Id)
-        .map((day) => this.mapHoliday(day)),
+        .map((day) => this.mapHoliday(day))),
       status,
       isActive: status === "Published",
     };
@@ -190,6 +196,7 @@ export default class BusinessCalendarRepository
         "Title",
         `${lookupField}/Id`,
         "Date",
+        "EndDate",
         "DayType",
         "CalendarDateKey",
       ],
@@ -232,6 +239,7 @@ export default class BusinessCalendarRepository
           Title: requested.holiday.name,
           CalendarIdId: calendarId,
           Date: dateKey(requested.holiday.date),
+          EndDate: dateKey(businessCalendarRangeEndDate(requested.holiday.date, requested.holiday.endDate)),
           DayType: requested.dayType,
           CalendarDateKey: `${calendarId}|${dateKey(requested.holiday.date)}`,
         });
@@ -243,6 +251,7 @@ export default class BusinessCalendarRepository
         Title: holiday.name,
         CalendarIdId: calendarId,
         Date: dateKey(holiday.date),
+        EndDate: dateKey(businessCalendarRangeEndDate(holiday.date, holiday.endDate)),
         DayType: dayType,
         CalendarDateKey: `${calendarId}|${dateKey(holiday.date)}`,
       })));
@@ -251,7 +260,43 @@ export default class BusinessCalendarRepository
   private mapHoliday(day: ICalendarDayItem): IBusinessCalendarHoliday {
     const date = this.dateOnly(day.Date);
     if (!date) throw new Error("Business calendar holiday is missing Date.");
-    return { date, name: day.Title?.trim() || date };
+    const endDate = this.dateOnly(day.EndDate) || date;
+    if (validateBusinessCalendarDateRange(date, endDate)) {
+      throw new Error("Business calendar holiday has an invalid Date/EndDate range.");
+    }
+    return endDate === date
+      ? { date, name: day.Title?.trim() || date }
+      : { date, endDate, name: day.Title?.trim() || date };
+  }
+
+  private collapseCalendarDayRanges(
+    days: readonly IBusinessCalendarHoliday[],
+  ): IBusinessCalendarHoliday[] {
+    const ranges: IBusinessCalendarHoliday[] = [];
+    days
+      .slice()
+      .sort((left, right) => left.date.localeCompare(right.date))
+      .forEach((day) => {
+        const previous = ranges[ranges.length - 1];
+        if (previous && previous.name === day.name && areBusinessCalendarDatesConsecutive(
+          businessCalendarRangeEndDate(previous.date, previous.endDate),
+          day.date,
+        )) {
+          ranges[ranges.length - 1] = {
+            ...previous,
+            endDate: businessCalendarRangeEndDate(day.date, day.endDate),
+          };
+          return;
+        }
+        ranges.push({ ...day });
+      });
+
+    return ranges.map((day) => {
+      const endDate = businessCalendarRangeEndDate(day.date, day.endDate);
+      return endDate === day.date
+        ? { date: day.date, name: day.name }
+        : { ...day, endDate };
+    });
   }
 
   private dateOnly(value: string | undefined): string {

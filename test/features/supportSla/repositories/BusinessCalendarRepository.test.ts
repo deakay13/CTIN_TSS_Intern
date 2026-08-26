@@ -146,7 +146,7 @@ describe("BusinessCalendarRepository", () => {
     const loaded = await repository.getById(12);
     await repository.save({
       ...(loaded as IBusinessCalendar),
-      holidays: [{ date: "2026-09-03", name: "Test holiday" }],
+      holidays: [{ date: "2026-09-03", endDate: "2026-09-05", name: "Test holiday" }],
     });
 
     expect(loaded?.holidays).toEqual([{
@@ -155,7 +155,10 @@ describe("BusinessCalendarRepository", () => {
     }]);
     expect(getAllItems).toHaveBeenCalledWith(
       "TSS_BusinessCalendarDays",
-      expect.objectContaining({ filter: "CalendarIdId eq 12" }),
+      expect.objectContaining({
+        filter: "CalendarIdId eq 12",
+        select: expect.arrayContaining(["Date", "EndDate"]),
+      }),
     );
     expect(updateItem).toHaveBeenCalledWith(
       "TSS_BusinessCalendars",
@@ -166,9 +169,56 @@ describe("BusinessCalendarRepository", () => {
       Title: "Test holiday",
       CalendarIdId: 12,
       Date: "2026-09-03",
+      EndDate: "2026-09-05",
       DayType: "Holiday",
       CalendarDateKey: "12|2026-09-03",
     });
+  });
+
+  it("reads one persisted range and collapses legacy consecutive rows", async () => {
+    const repository = new BusinessCalendarRepository({} as never);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 12,
+      CalendarCode: "VN-BUSINESS",
+      CalendarName: "Vietnam business hours",
+      TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: "Published",
+    });
+    const periods = (repository as unknown as {
+      periodRepository: { getAllRecords: jest.Mock };
+    }).periodRepository;
+    periods.getAllRecords = jest.fn().mockResolvedValue([]);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      {
+        Id: 31,
+        Title: "Quốc khánh",
+        CalendarId: { Id: 12 },
+        Date: "2026-08-31T00:00:00Z",
+        EndDate: "2026-09-02T00:00:00Z",
+        DayType: "Holiday",
+      },
+      {
+        Id: 32,
+        Title: "Tết Dương lịch",
+        CalendarId: { Id: 12 },
+        Date: "2027-01-01T00:00:00Z",
+        DayType: "Holiday",
+      },
+      {
+        Id: 33,
+        Title: "Tết Dương lịch",
+        CalendarId: { Id: 12 },
+        Date: "2027-01-02T00:00:00Z",
+        DayType: "Holiday",
+      },
+    ]);
+
+    const loaded = await repository.getById(12);
+
+    expect(loaded?.holidays).toEqual([
+      { date: "2026-08-31", endDate: "2026-09-02", name: "Quốc khánh" },
+      { date: "2027-01-01", endDate: "2027-01-02", name: "Tết Dương lịch" },
+    ]);
   });
 
   it("rejects an invalid ID before querying SharePoint", async () => {

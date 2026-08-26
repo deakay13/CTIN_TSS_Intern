@@ -29,6 +29,10 @@ import {
   toWorkingPeriod,
 } from "./TicketBusinessCalendarCalculator";
 import { resolveTicketLookupInternalName } from "./TicketLookupFieldResolver";
+import {
+  businessCalendarRangeEndDate,
+  expandBusinessCalendarDateRange,
+} from "@features/supportSla/policies/BusinessCalendarDateRangePolicy";
 
 interface ILookup { Id?: number; }
 interface ISlaMappingRow {
@@ -93,7 +97,7 @@ interface ISlaEventRow {
 }
 interface ISlaEventIdentityRow { Id?: number; }
 interface ICalendarRow { Id: number; Title?: string; CalendarCode?: unknown; CalendarName?: unknown; TimeZoneId?: unknown; Status?: unknown; }
-interface ICalendarDayRow { Id?: number; CalendarId?: ILookup; CalendarIdId?: unknown; Date?: unknown; DayType?: unknown; }
+interface ICalendarDayRow { Id?: number; CalendarId?: ILookup; CalendarIdId?: unknown; Date?: unknown; EndDate?: unknown; DayType?: unknown; }
 interface ICalendarPeriodRow { Id?: number; Weekday?: unknown; StartMinuteOfDay?: unknown; EndMinuteOfDay?: unknown; PeriodOrder?: unknown; }
 interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
@@ -623,7 +627,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         select: ["Id", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
       }),
       this.getAllItems<ICalendarDayRow>(daysList, {
-        select: ["Id", "CalendarId/Id", "Date", "DayType"],
+        select: ["Id", "CalendarId/Id", "Date", "EndDate", "DayType"],
         expand: ["CalendarId"],
         filter: `CalendarIdId eq ${calendarId}`,
         top: 1000,
@@ -653,8 +657,18 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     days.forEach((day) => {
       if (typeof day.Date !== "string") throw new Error(`Business Calendar #${calendarId} has a day without Date.`);
       const date = day.Date.slice(0, 10);
-      if (day.DayType === "Holiday") holidays.add(date);
-      if (day.DayType === "SpecialWorkday") specialWorkdays.add(date);
+      const endDate = typeof day.EndDate === "string" && day.EndDate.trim()
+        ? day.EndDate.slice(0, 10)
+        : date;
+      const dates = expandBusinessCalendarDateRange(
+        date,
+        businessCalendarRangeEndDate(date, endDate),
+        typeof day.DayType === "string" ? day.DayType : "",
+      ).map((entry) => entry.date);
+      dates.forEach((value) => {
+        if (day.DayType === "Holiday") holidays.add(value);
+        if (day.DayType === "SpecialWorkday") specialWorkdays.add(value);
+      });
     });
     const defaultWeekday = periods.some((period) => period.weekday === 1)
       ? 1

@@ -9,6 +9,34 @@ import {
   doSlaEffectivePeriodsOverlap,
   isSlaEffectiveAt,
 } from "./SlaEffectivePeriodPolicy";
+import {
+  businessCalendarDateRangesOverlap,
+  businessCalendarRangeEndDate,
+  validateBusinessCalendarDateRange,
+} from "../policies/BusinessCalendarDateRangePolicy";
+import type { IBusinessCalendarHoliday } from "../models/IBusinessCalendar";
+
+const validateCalendarExceptionRanges = (
+  days: readonly IBusinessCalendarHoliday[],
+  missingDateMessage: string,
+  overlapMessage: string,
+): void => {
+  days.forEach((day, index) => {
+    if (!day.date.trim()) throw new Error(missingDateMessage);
+    const endDate = businessCalendarRangeEndDate(day.date, day.endDate);
+    const dateRangeError = validateBusinessCalendarDateRange(day.date, endDate);
+    if (dateRangeError === "invalid") throw new Error("Calendar exception date is invalid.");
+    if (dateRangeError === "reversed") throw new Error("Calendar exception end date must not be before its start date.");
+    if (days.slice(0, index).some((previous) => businessCalendarDateRangesOverlap(
+      previous.date,
+      previous.endDate,
+      day.date,
+      day.endDate,
+    ))) {
+      throw new Error(overlapMessage);
+    }
+  });
+};
 
 export default class SlaResolverService {
   public validateCalendar(calendar: IBusinessCalendar): void {
@@ -19,20 +47,26 @@ export default class SlaResolverService {
     if (calendar.status === "Published" && calendar.workingPeriods.length === 0) {
       throw new Error("A Published business calendar must have at least one working period.");
     }
-    const holidays = new Set<string>();
-    calendar.holidays.forEach((holiday) => {
-      if (!holiday.date.trim()) throw new Error("Calendar holiday date is required.");
-      if (holidays.has(holiday.date)) throw new Error("Calendar cannot contain duplicate holidays.");
-      holidays.add(holiday.date);
-    });
-    const specialWorkdays = new Set<string>();
-    (calendar.specialWorkdays || []).forEach((day) => {
-      if (!day.date.trim()) throw new Error("Calendar special-workday date is required.");
-      if (specialWorkdays.has(day.date) || holidays.has(day.date)) {
-        throw new Error("Calendar cannot contain duplicate holiday/special-workday dates.");
-      }
-      specialWorkdays.add(day.date);
-    });
+    const holidays = calendar.holidays;
+    const specialWorkdays = calendar.specialWorkdays || [];
+    validateCalendarExceptionRanges(
+      holidays,
+      "Calendar holiday date is required.",
+      "Calendar holiday ranges cannot overlap.",
+    );
+    validateCalendarExceptionRanges(
+      specialWorkdays,
+      "Calendar special-workday date is required.",
+      "Calendar special-workday ranges cannot overlap.",
+    );
+    if (specialWorkdays.some((day) => holidays.some((holiday) => businessCalendarDateRangesOverlap(
+      holiday.date,
+      holiday.endDate,
+      day.date,
+      day.endDate,
+    )))) {
+      throw new Error("Calendar holiday and special-workday ranges cannot overlap.");
+    }
     const periods = calendar.workingPeriods.slice().sort((a, b) =>
       a.weekday.localeCompare(b.weekday) ||
       a.startMinuteOfDay - b.startMinuteOfDay ||
