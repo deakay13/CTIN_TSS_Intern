@@ -112,7 +112,7 @@ export const resolveRuntimeTemplateWithDiagnostics = (
     candidate.priority === winner.priority,
   );
   const conflictTemplateKeys = conflictCandidates.length > 1
-    ? conflictCandidates.map((candidate) => `${candidate.templateCode} v${candidate.version}`)
+    ? conflictCandidates.map((candidate) => `${candidate.templateCode} – Phiên bản ${candidate.version}`)
     : [];
   const diagnostics: IRuntimeTemplateResolutionDiagnostics = {
     ...baseDiagnostics,

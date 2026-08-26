@@ -49,6 +49,10 @@ import type { ITicketDetailDataSource } from "../viewmodels/useTicketDetailVM";
 import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../services/ticketDiagnostics";
 import { toTicketUserMessage } from "../viewmodels/ticketUserMessage";
 import {
+  ticketAttachmentValidationMessage,
+  validateTicketAttachment,
+} from "../services/policies/TicketAttachmentPolicy";
+import {
   mapCanonicalStatusToUiStatus,
   mapReadModelToQueueItem,
   mapReadModelToTicket,
@@ -152,6 +156,21 @@ function mergeOperationalSla(
   };
 }
 
+const validateCreateAttachments = (attachments: ITicketFormValues["attachments"]): void => {
+  for (const attachment of attachments || []) {
+    const validationCode = validateTicketAttachment({
+      name: attachment.name,
+      file: attachment.file,
+      size: attachment.size,
+      contentType: attachment.file?.type,
+    });
+    if (validationCode) {
+      const detail = attachment.errorMessage || ticketAttachmentValidationMessage(validationCode);
+      throw new Error(`Tệp "${attachment.name}" không thể đính kèm: ${detail}.`);
+    }
+  }
+};
+
 /** Adapter for Create Ticket UI */
 export class TicketCreateAdapter implements ITicketCreationDataSource {
   private static sequence = 1;
@@ -195,6 +214,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.source === "Email" && !values.requesterEmail?.trim()) {
       throw new Error("Email channel requires requester email.");
     }
+    validateCreateAttachments(values.attachments);
 
     const payloadIdentity = JSON.stringify({
       subject: values.summary.trim(),
@@ -339,12 +359,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     let uploaded: readonly ISharePointAttachment[] = [];
     try {
       uploaded = await Promise.all(attachments.map(async (attachment) => {
-        if (attachment.linkUrl) {
-          throw new Error(`Attachment link '${attachment.name}' cannot be stored in native SharePoint attachments.`);
-        }
-        if (!attachment.file) {
-          throw new Error(`Attachment '${attachment.name}' has no file content.`);
-        }
+        if (!attachment.file) throw new Error(`Tệp "${attachment.name}" chưa có nội dung để tải lên.`);
         return this.runtime.attachmentGateway!.upload(ticket.id, attachment.name, attachment.file);
       }));
     } catch (error) {

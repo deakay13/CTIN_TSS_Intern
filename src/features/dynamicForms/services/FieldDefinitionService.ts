@@ -57,7 +57,7 @@ export default class FieldDefinitionService {
       throw new Error("Cần quyền 'ManageTemplates' để cấu hình trường.");
     }
     const template = await this.templates.get(templateCode, version);
-    if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}' v${version}.`);
+    if (!template) throw new Error(`Không tìm thấy biểu mẫu '${templateCode}', Phiên bản ${version}.`);
     if (!isFrmScopeAllowed(this.authorization, "ManageTemplates", template.scope)) {
       throw new Error("Bạn không có phạm vi dữ liệu để cấu hình biểu mẫu này.");
     }
