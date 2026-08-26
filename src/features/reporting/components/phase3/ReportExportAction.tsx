@@ -11,7 +11,7 @@ import ReportExportConfirmDialog, {
   getReportPhase3LayoutMode,
   useReportPhase3ViewportWidth,
 } from "./ReportExportConfirmDialog";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 import ReportPrintPreview from "./ReportPrintPreview";
 
 export interface IReportExportActionProps {

@@ -56,6 +56,14 @@ it("uses SLA timeline cards on mobile with distinct counts and rate", () => {
     .forEach((label) => expect(rendered).toContain(label));
 });
 
+it("translates Warranty severity in the SLA timeline", () => {
+  const renderer = create(React.createElement(ReportSlaTimelineReport, { layoutMode: "mobile", onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [{ ...row, severityKey: "Warranty" }], dataQuality: completeDataQuality() } }));
+  const rendered = JSON.stringify(renderer.toJSON());
+
+  expect(rendered).toContain("Bảo hành");
+  expect(rendered).not.toContain("Warranty");
+});
+
 it.each(["tablet", "desktop"] as const)("renders every SLA timeline metric in %s table mode", (layoutMode) => {
   create(React.createElement(ReportSlaTimelineReport, { layoutMode, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row], dataQuality: completeDataQuality() } }));
   expect(renderedTimelineColumns.map((column) => column.name)).toEqual(expect.arrayContaining(["Ngày", "Mức độ sự cố", "Mã SLA", "SLA đủ điều kiện", "Cảnh báo", "Vi phạm", "Tạm dừng", "Tiếp tục", "Chuyển cấp"]));

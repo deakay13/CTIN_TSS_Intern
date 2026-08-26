@@ -1,5 +1,5 @@
 import * as React from "react";
-import styles from "../ReportPhase2.module.scss";
+import styles from "../../../styles/ReportPhase2.module.scss";
 
 export interface IReportChartFrameProps {
   readonly id: string;

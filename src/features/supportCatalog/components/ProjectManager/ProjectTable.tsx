@@ -146,15 +146,15 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
   return (
     <div className={tableStyles.verticalCenterTable} style={{ display: "contents" }}>
       <DataTable
-      items={projects as ISupportProject[]}
-      columns={visibleColumns}
-      loading={loading}
-      scrollMode="page"
-      emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
-      emptyDescription={
-        emptyDescription ||
-        "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."
-      }
+        items={projects as ISupportProject[]}
+        columns={visibleColumns}
+        loading={loading}
+        scrollMode="page"
+        emptyTitle={emptyTitle || "Không tìm thấy dự án nào"}
+        emptyDescription={
+          emptyDescription ||
+          "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."
+        }
       />
     </div>
   );

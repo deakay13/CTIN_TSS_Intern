@@ -8,6 +8,24 @@
   cursor: pointer;
 }
 
+.modal {
+  // Give the flex modal a real height so its body can shrink and scroll on
+  // short tablet/mobile viewports while the header and footer stay visible.
+  @media (max-width: 1024px) {
+    height: calc(100vh - 32px);
+    height: calc(100dvh - 32px);
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+  }
+
+  @media (max-width: 640px) {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+}
+
 .stepper {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -93,6 +111,109 @@
 .previewSection,
 .confirmationSection {
   margin-top: 18px;
+}
+
+.previewTableScroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobilePreviewList {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 10px;
+}
+
+.mobilePreviewCard {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d5e2ef;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.mobilePreviewHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edebe9;
+}
+
+.mobilePreviewIdentity {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobilePreviewIdentity strong,
+.mobilePreviewIdentity span,
+.mobilePreviewField dd {
+  overflow-wrap: anywhere;
+}
+
+.mobilePreviewIdentity strong {
+  color: #323130;
+  line-height: 1.35;
+}
+
+.mobilePreviewIdentity span,
+.mobilePreviewField dt {
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.mobilePreviewActions {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mobilePreviewStatus {
+  min-width: 0;
+  max-width: 150px;
+  text-align: right;
+}
+
+.mobilePreviewStatus .outcome {
+  justify-content: flex-end;
+  white-space: normal;
+  text-align: right;
+}
+
+.mobilePreviewCheckbox {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.mobilePreviewFields {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.mobilePreviewField {
+  min-width: 0;
+}
+
+.mobilePreviewField dt {
+  margin-bottom: 3px;
+}
+
+.mobilePreviewField dd {
+  margin: 0;
+  color: #323130;
+  line-height: 1.45;
 }
 
 .sectionHeading {

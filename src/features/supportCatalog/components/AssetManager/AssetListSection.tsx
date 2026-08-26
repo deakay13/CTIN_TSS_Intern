@@ -86,7 +86,7 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         selectedStatus={listVM.selectedStatus} setSelectedStatus={listVM.setSelectedStatus} statusOptions={statusOptions}
         startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
         STATUS_LABELS={STATUS_LABELS}
-        onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor(""); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
+        onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor("all"); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
         actionButtons={
           <AssetActionButtons
             isMobile={isMobile}
@@ -131,20 +131,32 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
             : undefined
         }
       />
-      {vm.isCursorPaging ? (
-        <AssetCursorPagination
-          currentPage={vm.currentPage}
-          pageSize={vm.pageSize}
-          itemCount={listVM.filteredAssets.length}
-          trueTotalCount={totalCount}
+      {vm.isCursorPaging ? (() => {
+        const isFiltered = Boolean(
+          listVM.searchTerm ||
+          (listVM.selectedVendor && listVM.selectedVendor !== "all") ||
+          (listVM.selectedStatus && listVM.selectedStatus !== "all") ||
+          listVM.startDate ||
+          listVM.endDate ||
+          contextFilter?.customerCode ||
+          contextFilter?.projectId ||
+          contextFilter?.invalid
+        );
+        return (
+          <AssetCursorPagination
+            currentPage={vm.currentPage}
+            pageSize={vm.pageSize}
+            itemCount={listVM.filteredAssets.length}
+            trueTotalCount={isFiltered ? undefined : totalCount}
           isLoading={vm.isLoading}
           canPrevious={vm.canPreviousPage}
           canNext={vm.canNextPage}
           onPrevious={vm.loadPreviousPage}
           onNext={vm.loadNextPage}
-          onPageSizeChange={vm.setPageSize}
-        />
-      ) : (
+            onPageSizeChange={vm.setPageSize}
+          />
+        );
+      })() : (
         <PaginationControls
           currentPage={pagination.currentPage}
           totalPages={pagination.totalPages}

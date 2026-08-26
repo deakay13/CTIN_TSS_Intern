@@ -72,15 +72,11 @@ export const useProjectListFilters = (
       const matchRegion = !selectedRegion || project.owningRegion === selectedRegion;
 
       let computedStatus = "active";
-      const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-      const isExpiredByDate = project.customerServiceEndAt && new Date(project.customerServiceEndAt) < today;
-
-      if (isExpiredByDate) {
+      const warning = project.customerWarning?.toLowerCase() || "";
+      if (warning.includes("hết hạn") || warning.includes("expired")) {
         computedStatus = "expired";
-      } else if (!project.isActive) {
+      } else if (warning.includes("ngưng áp dụng") || warning.includes("chưa bắt đầu") || warning.includes("inactive") || !project.isActive || project.status?.toLowerCase() === "draft") {
         computedStatus = "inactive";
-      } else if (project.status?.toLowerCase() === "draft") {
-        computedStatus = "draft";
       } else {
         computedStatus = "active";
       }

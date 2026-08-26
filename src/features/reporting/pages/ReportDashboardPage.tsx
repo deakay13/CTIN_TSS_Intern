@@ -41,7 +41,7 @@ import {
   type IReportDashboardVM,
 } from "../viewmodels/useReportDashboardVM";
 
-import styles from "./ReportDashboardPage.module.scss";
+import styles from "../styles/ReportDashboardPage.module.scss";
 
 const ticketNavigationPolicy = new ReportTicketNavigationPolicy();
 

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import type { IReportDashboardVM } from "../viewmodels/useReportDashboardVM";
 
-import styles from "../pages/ReportDashboardPage.module.scss";
+import styles from "../styles/ReportDashboardPage.module.scss";
 
 export interface IReportBuildStatusProps {
   readonly state: IReportDashboardVM["state"];

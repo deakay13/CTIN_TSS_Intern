@@ -3,7 +3,7 @@ import * as React from "react";
 
 import type { IReportFilterOptionSnapshot } from "../../domain/models/ReportFilterOptions";
 import type { IReportFilter, IReportQuery } from "../../domain/models/ReportQuery";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export interface IReportSavedViewSummaryBoxProps {
   readonly query: IReportQuery;

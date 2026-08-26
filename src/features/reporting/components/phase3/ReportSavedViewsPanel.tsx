@@ -6,7 +6,7 @@ import { DeleteButton, EditButton, EmptyState, ViewButton } from "@core";
 import type { IReportSavedView } from "../../domain/models/ReportSavedView";
 import type { IReportSavedViewsVM } from "../../viewmodels/useReportSavedViewsVM";
 import ReportSavedViewForm, { type ReportSavedViewLayoutMode } from "./ReportSavedViewForm";
-import styles from "./ReportPhase3.module.scss";
+import styles from "../../styles/ReportPhase3.module.scss";
 
 export interface IReportSavedViewsPanelProps {
   readonly vm: IReportSavedViewsVM;
