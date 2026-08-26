@@ -1,4 +1,8 @@
-import { mapSharePointTicket, mapSharePointTickets } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
+import {
+  mapSharePointTicket,
+  mapSharePointTickets,
+  STANDARD_TICKET_SELECT_FIELDS,
+} from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
 import {
   serializeTicketCreate,
   serializeTicketUpdate,
@@ -48,6 +52,28 @@ describe("mapSharePointTicket", () => {
 
     expect(ticket.customerId).toBe(52);
     expect(ticket.customerSnapshot).toMatchObject({ id: 52, code: "CTIN-HN" });
+  });
+
+  it("reads severity code and level from the expanded lookup instead of presenting its lookup ID", () => {
+    const ticket = mapSharePointTicket({
+      Id: 92,
+      TicketCode: "TSS-2026-0092",
+      Subject: "Severity lookup mapping",
+      Status: "New",
+      Channel: "Manual",
+      CustomerIdId: 52,
+      ProjectIdId: 101,
+      SeverityId: { Id: 26, SeverityCode: "SVRT-04", Level: "Critical" },
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+    });
+
+    expect(ticket).toMatchObject({
+      severityId: 26,
+      severityCode: "SVRT-04",
+      severityLevel: "Critical",
+    });
+    expect(STANDARD_TICKET_SELECT_FIELDS).toContain("SeverityId/Level");
   });
 
   it("rejects a CustomerCode snapshot linked to a different CustomerId", () => {

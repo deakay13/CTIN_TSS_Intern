@@ -534,7 +534,7 @@ implements IAuthorizedTicketQueryGateway {
       `${TICKET_FIELDS.customerLookup}/Id`, `${TICKET_FIELDS.customerLookup}/CustomerCode`,
       `${TICKET_FIELDS.projectLookup}/Id`, `${TICKET_FIELDS.projectLookup}/ProjectCode`,
       `${TICKET_FIELDS.assignedTeamLookup}/Id`, `${TICKET_FIELDS.assignedTeamLookup}/TeamCode`,
-      `${TICKET_FIELDS.severityLookup}/Id`, `${TICKET_FIELDS.severityLookup}/SeverityCode`,
+      `${TICKET_FIELDS.severityLookup}/Id`, `${TICKET_FIELDS.severityLookup}/SeverityCode`, `${TICKET_FIELDS.severityLookup}/Level`,
       `${TICKET_FIELDS.primaryAssignee}/Id`, `${TICKET_FIELDS.primaryAssignee}/EMail`, `${TICKET_FIELDS.primaryAssignee}/Title`,
       "Author/EMail", TICKET_FIELDS.createdAt, TICKET_FIELDS.modifiedAt, TICKET_FIELDS.slaSnapshotJson,
     ];

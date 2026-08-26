@@ -48,6 +48,26 @@ describe("TicketDetailSummary", () => {
     expect(renderTicketTypeValue()).toBe("Chưa phân loại");
   });
 
+  it("hiển thị nhãn severity thay cho ID và giữ đúng format người gửi, mô tả", () => {
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      requesterName: "Nguyễn Văn B",
+      severityId: 26,
+      severityCode: "SVRT-04",
+      description: "Dear CTIN,&#160;Hiện đang lỗi&#58; card<br/>Best Regards",
+    }} />);
+    const severityLabel = renderer.root.findAllByType("dt")
+      .find((node) => node.children.join("") === "Mức độ nghiêm trọng");
+    const requesterLabel = renderer.root.findAllByType("dt")
+      .find((node) => node.children.join("") === "Người yêu cầu");
+    const description = renderer.root.findByProps({ className: "descriptionText" });
+
+    expect(severityLabel?.parent?.findByType("dd").children.join("")).toBe("Nghiêm trọng");
+    expect(requesterLabel?.parent?.findByType("dd").children.join("")).toBe("Nguyễn Văn B (minhnv@ctin.vn)");
+    expect(description.children.join("")).toBe("Dear CTIN, Hiện đang lỗi: card\nBest Regards");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Mức 26");
+  });
+
   it.each([
     ["New", "Mới"],
     ["PendingCustomer", "Chờ khách hàng"],

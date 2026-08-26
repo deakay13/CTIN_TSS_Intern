@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import styles from "./IntakeDetailModal.module.scss";
 
 export interface IIntakeDetailInfoProps {
@@ -78,18 +79,8 @@ export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => 
         <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>
         <div className={styles.infoRow}>
           <Icon iconName="Contact" className={styles.icon} />
-          <span>
-            {item.senderName && item.senderName.includes("@")
-              ? item.senderName.split("@")[0].trim()
-              : item.senderName}
-          </span>
+          <span>{formatSupportContact(item.senderName, item.senderEmail)}</span>
         </div>
-        {item.senderEmail && (
-          <div className={styles.infoRow}>
-            <Icon iconName="Mail" className={styles.icon} />
-            <span>{item.senderEmail}</span>
-          </div>
-        )}
         <div className={styles.infoRow}>
           <Icon iconName="Phone" className={styles.icon} />
           {item.senderPhone ? (
@@ -107,8 +98,8 @@ export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => 
           <h3 className={styles.subject}>{item.subject}</h3>
         </div>
         <div className={styles.fieldBlock}>
-          <span className={styles.fieldSubLabel}>Nội dung chi tiết:</span>
-          <div className={styles.contentBody}>{item.content || item.bodyOriginal}</div>
+          <span className={styles.fieldSubLabel}>Nội dung email của Intake:</span>
+          <div className={styles.contentBody}>{formatSupportText(item.content || item.bodyOriginal)}</div>
         </div>
       </div>
 
