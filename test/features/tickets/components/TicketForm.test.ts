@@ -11,6 +11,11 @@ jest.mock("@core/ui/buttons", () => ({
 }));
 
 jest.mock("@core/ui/fields", () => ({
+  CustomTextField: (props: { label: string; value: string; trailingAction?: React.ReactNode; onChange(value: string): void }) => {
+    const { trailingAction, ...controlProps } = props;
+    const trailingLabel = React.isValidElement(trailingAction) ? trailingAction.props.label : undefined;
+    return React.createElement("custom-text-field", { ...controlProps, "data-trailing-label": trailingLabel });
+  },
   DropdownField: (props: { label: string; options: readonly unknown[]; onChange(value: string): void }) =>
     React.createElement("dropdown-field", props),
 }));
@@ -19,7 +24,34 @@ jest.mock("@core/ui/InlineAlert", () => ({
   InlineAlert: (props: { message?: string }) => React.createElement("inline-alert", props),
 }));
 
+jest.mock("@features/tickets/components/TicketForm/TicketSerialPicker", () => ({
+  TicketSerialPicker: (props: unknown) => React.createElement("serial-picker", { ...props as object, label: "Số sê-ri" }),
+}));
+
 describe("TicketForm", () => {
+  it("starts the support scope with an editable serial dropdown before manual catalog fields", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "",
+        description: "",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        serial: "",
+      },
+      onSubmit: jest.fn(),
+    }));
+
+    const serialField = renderer.root.findByProps({ label: "Số sê-ri" });
+    expect(serialField.props.label).toBe("Số sê-ri");
+    expect(serialField.props.onCommit).toEqual(expect.any(Function));
+    expect(renderer.root.findAllByProps({ "data-trailing-label": "Kiểm tra SN" })).toHaveLength(0);
+    const labels = renderer.root.findAll((node) => typeof node.props.label === "string")
+      .map((node) => node.props.label as string);
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(rendered).toContain("Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri");
+    expect(labels.indexOf("Số sê-ri")).toBeLessThan(labels.indexOf("Khách hàng"));
+  });
+
   it("uses one full-width responsive surface at the approved layout checkpoints", () => {
     const stylesheet = readFileSync(
       join(process.cwd(), "src/features/tickets/styles/TicketForm.module.scss"),
@@ -32,6 +64,7 @@ describe("TicketForm", () => {
     expect(stylesheet).toContain("@media (max-width: 768px)");
     expect(stylesheet).toContain("@media (min-width: 769px) and (max-width: 1024px)");
     expect(stylesheet).toContain("@media (min-width: 1025px)");
+    expect(stylesheet).toMatch(/\.grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
     expect(stylesheet).toMatch(/\.grid\s*\{\s*grid-template-columns:\s*1fr;/);
     expect(stylesheet).toMatch(/\.actions\s*\{\s*flex-direction:\s*column;/);
   });

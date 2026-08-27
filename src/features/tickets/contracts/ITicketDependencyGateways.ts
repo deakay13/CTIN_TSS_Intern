@@ -54,7 +54,28 @@ export interface ITicketCatalogGateway {
     items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
     nextLink?: string;
   }>;
-  resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
+  searchDevicesBySerial?(serialPrefix: string): Promise<readonly {
+    id: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    isActive: boolean;
+  }[]>;
+  resolveDeviceBySerial(serialNumber: string): Promise<{
+    id: number;
+    projectId: number;
+    customerId: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    projects?: readonly {
+      id: number;
+      customerId: number;
+      code: string;
+      name?: string;
+      serviceStartDate?: string;
+    }[];
+  } | undefined>;
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;
   getTicketTypes(): Promise<readonly ITicketTypeOption[]>;

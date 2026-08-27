@@ -213,6 +213,8 @@ describe("TicketRuntimeIntegration Suite", () => {
         resolveDeviceBySerial: jest.fn().mockResolvedValue({
           id: 1000,
           projectId: 100,
+          customerId: 10,
+          code: "DEV-1",
           serialNumber: "SN-999",
         }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
@@ -246,7 +248,7 @@ describe("TicketRuntimeIntegration Suite", () => {
 
       // Step 4: Resolve Serial
       const resolved = await adapter.resolveSerial("SN-999");
-      expect(resolved?.id).toBe(1000);
+      expect(resolved?.device.id).toBe(1000);
     });
   });
 

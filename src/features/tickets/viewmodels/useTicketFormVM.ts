@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
+import { toTicketSerialLookupMessage } from "./ticketSerialLookupMessage";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
@@ -10,6 +11,7 @@ import { validateTicketForm, type TicketFormErrors, type TicketFormField } from 
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
 import type { ITicketCommandErrorContext } from "../contracts/ITicketContracts";
+import type { ITicketSerialResolution } from "../adapters/TicketUiAdapters";
 
 export interface ITicketFormValues {
   summary: string;
@@ -53,6 +55,8 @@ export interface IUseTicketFormVMOptions {
     resolutionDueAt?: Date;
   }>;
   resolveRoutingRecommendation?(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
+  resolveSerial?(serialNumber: string): Promise<ITicketSerialResolution | undefined>;
+  onSerialResolved?(resolution: ITicketSerialResolution | undefined): void;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
 }
@@ -70,6 +74,8 @@ export const useTicketFormVM = ({
   isLoadingSeverityCoverage = false,
   resolveSlaConfiguration,
   resolveRoutingRecommendation,
+  resolveSerial,
+  onSerialResolved,
   onSubmit,
   onCancel,
 }: IUseTicketFormVMOptions) => {
@@ -107,6 +113,10 @@ export const useTicketFormVM = ({
   const [routingError, setRoutingError] = React.useState<string | undefined>();
   const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
   const routingRequestRef = React.useRef(0);
+  const serialLookupRequestRef = React.useRef(0);
+  const [serialLookupStatus, setSerialLookupStatus] = React.useState<"idle" | "checking" | "found" | "notFound" | "error">("idle");
+  const [serialLookupMessage, setSerialLookupMessage] = React.useState<string | undefined>();
+  const [serialProjectIds, setSerialProjectIds] = React.useState<readonly number[]>([]);
 
   React.useEffect(() => {
     if (severityConfigurationMessage) {
@@ -212,21 +222,24 @@ export const useTicketFormVM = ({
         serial: "",
         severityId: undefined,
       }));
+      setSerialProjectIds([]);
       return;
     }
     if (field === "supportProjectId" || field === "projectId") {
       const projId = value as number | undefined;
       const foundProj = supportProjects.find((p) => p.id === projId);
       const autoCustId = foundProj?.customerId;
+      const keepSerialResolution = projId !== undefined && serialProjectIds.includes(projId);
       setValues((prev) => ({
         ...prev,
         supportProjectId: projId,
         projectId: projId,
         ...(autoCustId ? { customerId: autoCustId } : {}),
-        deviceId: undefined,
-        serial: "",
+        deviceId: keepSerialResolution ? prev.deviceId : undefined,
+        serial: keepSerialResolution ? prev.serial : "",
         severityId: undefined,
       }));
+      if (!keepSerialResolution) setSerialProjectIds([]);
       return;
     }
     if (field === "deviceId") {
@@ -244,24 +257,84 @@ export const useTicketFormVM = ({
     }
     if (field === "serial") {
       const serialVal = (value as string) || "";
-      const foundDev = supportDevices.find(
-        (d) => (d.serial || d.serialNumber || "").trim().toLowerCase() === serialVal.trim().toLowerCase(),
-      );
-      const autoDevId = foundDev?.id;
-      const autoProjId = foundDev?.supportProjectId;
-      const foundProj = autoProjId ? supportProjects.find((p) => p.id === autoProjId) : undefined;
-      const autoCustId = foundProj?.customerId;
-      setValues((prev) => ({
-        ...prev,
-        serial: serialVal,
-        ...(autoDevId ? { deviceId: autoDevId } : {}),
-        ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
-        ...(autoCustId ? { customerId: autoCustId } : {}),
-      }));
+      setSerialLookupStatus("idle");
+      setSerialLookupMessage(undefined);
+      setSerialProjectIds([]);
+      setValues((prev) => ({ ...prev, serial: serialVal }));
       return;
     }
     setValues((prev) => ({ ...prev, [field]: value }));
   };
+
+  const checkSerial = React.useCallback(async (serialOverride?: string): Promise<void> => {
+    const serialNumber = (serialOverride || values.serial).trim();
+    if (!serialNumber) {
+      setSerialLookupStatus("error");
+      setSerialLookupMessage("Vui lòng nhập số sê-ri trước khi kiểm tra.");
+      return;
+    }
+    if (!resolveSerial) {
+      setSerialLookupStatus("error");
+      setSerialLookupMessage("Kết nối tra cứu số sê-ri chưa được thiết lập.");
+      return;
+    }
+
+    const requestId = serialLookupRequestRef.current + 1;
+    serialLookupRequestRef.current = requestId;
+    setSerialLookupStatus("checking");
+    setSerialLookupMessage("Đang kiểm tra số sê-ri trong danh mục thiết bị...");
+    try {
+      const resolved = await resolveSerial(serialNumber);
+      if (serialLookupRequestRef.current !== requestId) return;
+      if (!resolved) {
+        setValues((current) => ({
+          ...current,
+          serial: serialNumber,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+        }));
+        onSerialResolved?.(undefined);
+        setSerialProjectIds([]);
+        setSerialLookupStatus("notFound");
+        setSerialLookupMessage("Không tìm thấy số sê-ri. Vui lòng nhập thủ công Khách hàng, Dự án và Thiết bị.");
+        return;
+      }
+
+      setValues((current) => ({
+        ...current,
+        serial: resolved.serialNumber,
+        customerId: resolved.customerId,
+        supportProjectId: resolved.projectId,
+        projectId: resolved.projectId,
+        deviceId: resolved.device.id,
+        severityId: undefined,
+      }));
+      setErrors((current) => {
+        const next = { ...current };
+        delete next.serial;
+        delete next.customerId;
+        delete next.supportProjectId;
+        delete next.projectId;
+        delete next.deviceId;
+        return next;
+      });
+      onSerialResolved?.(resolved);
+      const resolvedProjects = resolved.projects || [];
+      setSerialProjectIds(resolvedProjects.map((project) => project.id));
+      setSerialLookupStatus("found");
+      setSerialLookupMessage(resolvedProjects.length > 1
+        ? `Đã tìm thấy thiết bị và ${resolvedProjects.length} dự án liên kết. Hệ thống đang chọn dự án có ngày bắt đầu dịch vụ gần nhất; bạn có thể chọn dự án khác trong danh sách.`
+        : "Đã tìm thấy thiết bị và tự động điền Khách hàng, Dự án, Thiết bị liên quan.");
+    } catch (error) {
+      if (serialLookupRequestRef.current !== requestId) return;
+      console.error("[TKT_SERIAL_LOOKUP_FAILED]", { serialNumber, error });
+      setSerialLookupStatus("error");
+      setSerialLookupMessage(toTicketSerialLookupMessage(error));
+    }
+  }, [onSerialResolved, resolveSerial, values.serial]);
 
   const updateField = <K extends TicketFormField>(field: K, value: ITicketFormValues[K]): void => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -377,7 +450,11 @@ export const useTicketFormVM = ({
     createdTicketCode,
     resolution,
     confirmSummary,
+    serialLookupStatus,
+    serialLookupMessage,
+    serialProjectIds,
     handleScopeChange,
+    checkSerial,
     updateField,
     initiateSubmit,
     confirmAndSubmit,

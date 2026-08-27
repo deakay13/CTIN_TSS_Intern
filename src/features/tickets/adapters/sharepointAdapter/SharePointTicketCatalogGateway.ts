@@ -24,7 +24,6 @@ import type {
 } from "../../contracts/ITicketDependencyGateways";
 import {
   isOperatingSupportAssetStatus,
-  SUPPORT_ASSET_OPERATING_SHAREPOINT_VALUES,
 } from "@features/supportCore";
 
 interface ILookup { Id?: number; Title?: string; }
@@ -55,10 +54,6 @@ interface ITeamMemberRow { Id?: unknown; TeamId?: ILookup; TeamIdId?: unknown; E
 interface ITicketWorkloadRow { Id?: unknown; Status?: unknown; AssignedTeamId?: ILookup; AssignedTeamIdId?: unknown; PrimaryAssignee?: IEmployeeLookup; PrimaryAssigneeId?: unknown; }
 interface ITicketSlaStatusRow { Id?: unknown; TicketId?: ILookup; TicketIdId?: unknown; SlaStatus?: string; }
 interface IEmployeeRow { Id?: unknown; Email?: unknown; Title?: unknown; FullName?: unknown; IsTssActive?: unknown; }
-
-const OPERATING_DEVICE_STATUS_FILTER = `(${SUPPORT_ASSET_OPERATING_SHAREPOINT_VALUES
-  .map((status) => `Status eq '${status}'`)
-  .join(" or ")})`;
 
 export class SharePointTicketCatalogGateway
   extends ListRepository
@@ -149,7 +144,9 @@ export class SharePointTicketCatalogGateway
       nextOffset += requestedIds.length;
       const page = await this.getItems<IDeviceRow>(deviceList, {
         select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-        filter: `${OPERATING_DEVICE_STATUS_FILTER} and (${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
+        // Query only the selective Id predicate. Status matches well over the live
+        // list-view threshold and is filtered from this bounded result below.
+        filter: `(${requestedIds.map((id) => `Id eq ${id}`).join(" or ")})`,
         top: pageSize,
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
@@ -173,42 +170,137 @@ export class SharePointTicketCatalogGateway
     };
   }
 
-  public async resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined> {
+  public async searchDevicesBySerial(serialPrefix: string): Promise<readonly {
+    id: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    isActive: boolean;
+  }[]> {
+    const normalized = serialPrefix.trim().toUpperCase();
+    if (normalized.length < 3) return [];
+    const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
+    const escaped = normalized.replace(/'/g, "''");
+    const devices = await this.getAllItems<IDeviceRow>(deviceList, {
+      select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+      // SerialNumberNormalized is indexed on the live list. Prefix search was
+      // verified against TestSite and is capped to a small suggestion set.
+      filter: `startswith(SerialNumberNormalized,'${escaped}')`,
+      top: 20,
+      orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
+    });
+    return devices
+      .filter((item) => isOperatingSupportAssetStatus(item.Status))
+      .map((item) => ({
+        id: this.requiredId(item.Id, "Device"),
+        code: this.requiredText(item.DeviceCode, "DeviceCode"),
+        name: this.optionalText(item.DeviceName),
+        serialNumber: this.requiredText(item.SerialNumberNormalized, "SerialNumberNormalized"),
+        isActive: true,
+      }));
+  }
+
+  public async resolveDeviceBySerial(serialNumber: string): Promise<{
+    id: number;
+    projectId: number;
+    customerId: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    projects?: readonly {
+      id: number;
+      customerId: number;
+      code: string;
+      name?: string;
+      serviceStartDate?: string;
+    }[];
+  } | undefined> {
     const normalized = serialNumber.trim();
     if (!normalized) return undefined;
     const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
     const escaped = normalized.replace(/'/g, "''");
-    const devices = await this.getAllItems<IDeviceRow>(deviceList, {
-      select: ["Id", "DeviceCode", "SerialNumberNormalized", "Status"],
-      filter: `${OPERATING_DEVICE_STATUS_FILTER} and SerialNumberNormalized eq '${escaped}'`,
-      top: 2,
-    });
-    if (devices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);
-    const device = devices[0];
+    let devices: IDeviceRow[];
+    try {
+      devices = await this.getAllItems<IDeviceRow>(deviceList, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        // Keep the server filter to the selective indexed serial only. Combining it
+        // with Status can still be throttled on large lists; status is checked below.
+        filter: `SerialNumberNormalized eq '${escaped}'`,
+        top: 2,
+      });
+    } catch (error) {
+      console.error("[TKT_SERIAL_LOOKUP_DEVICE_QUERY_FAILED]", {
+        listTitle: deviceList,
+        filterOrder: ["SerialNumberNormalized"],
+        error,
+      });
+      throw error;
+    }
+    const operatingDevices = devices.filter((item) => isOperatingSupportAssetStatus(item.Status));
+    if (operatingDevices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);
+    const device = operatingDevices[0];
     if (!device) return undefined;
 
     const deviceId = this.requiredId(device.Id, "Device");
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
-    const projects = await this.getAllItems<IProjectRow>(projectList, {
-      select: ["Id", "ProjectCode", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
-      expand: ["DeviceId"],
-      filter: `DeviceIdId eq ${deviceId}`,
-      top: 50,
-    });
-    const now = Date.now();
-    const eligibleProjects = projects.filter((p) => this.hasServiceStarted(p.ServiceStartDate, now));
-    if (eligibleProjects.length > 1) {
-      throw new Error(`Multiple ticket-eligible projects point to device with serial number '${normalized}'.`);
+    const now = new Date();
+    let projects: IProjectRow[];
+    try {
+      projects = await this.getAllItems<IProjectRow>(projectList, {
+        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+        expand: ["CustomerId", "DeviceId"],
+        // DeviceId is a non-indexed LookupMulti column on the live list. Filtering it
+        // directly causes SPQueryThrottledException. ServiceStartDate is indexed, so
+        // bound the server query with it and match device lookup IDs in the adapter.
+        filter: `ServiceStartDate le datetime'${now.toISOString()}'`,
+        top: 200,
+        orderBy: [{ field: "ServiceStartDate", ascending: false }],
+      });
+    } catch (error) {
+      console.error("[TKT_SERIAL_LOOKUP_PROJECT_QUERY_FAILED]", {
+        listTitle: projectList,
+        filterOrder: ["ServiceStartDate"],
+        error,
+      });
+      throw error;
     }
+    const eligibleProjects = projects
+      .filter((project) =>
+        this.hasServiceStarted(project.ServiceStartDate, now)
+        && getProjectDeviceIds(project.DeviceId, project.DeviceIdId).includes(deviceId),
+      )
+      .sort((left, right) =>
+        this.serviceStartTimestamp(right.ServiceStartDate) - this.serviceStartTimestamp(left.ServiceStartDate)
+        || this.requiredId(right.Id, "Project") - this.requiredId(left.Id, "Project"),
+      );
     const matchedProject = eligibleProjects[0];
     if (!matchedProject) {
       return undefined;
+    }
+    if (eligibleProjects.length > 1) {
+      console.warn("[TKT_SERIAL_LOOKUP_MULTIPLE_PROJECTS]", {
+        serialNumber: normalized,
+        deviceId,
+        selectedProjectId: this.requiredId(matchedProject.Id, "Project"),
+        candidateProjectIds: eligibleProjects.map((project) => this.requiredId(project.Id, "Project")),
+        selectionRule: "latest-service-start-then-highest-id",
+      });
     }
 
     return {
       id: deviceId,
       projectId: this.requiredId(matchedProject.Id, "Project"),
+      customerId: this.requiredLookupId(matchedProject.CustomerId, matchedProject.CustomerIdId, "Project.CustomerId"),
+      code: this.requiredText(device.DeviceCode, "DeviceCode"),
+      name: this.optionalText(device.DeviceName),
       serialNumber: this.requiredText(device.SerialNumberNormalized, "SerialNumberNormalized"),
+      projects: eligibleProjects.map((project) => ({
+        id: this.requiredId(project.Id, "Project"),
+        customerId: this.requiredLookupId(project.CustomerId, project.CustomerIdId, "Project.CustomerId"),
+        code: this.requiredText(project.ProjectCode, "ProjectCode"),
+        name: this.optionalText(project.ProjectName),
+        serviceStartDate: this.optionalText(project.ServiceStartDate),
+      })),
     };
   }
 
@@ -374,5 +466,14 @@ export class SharePointTicketCatalogGateway
     const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
     if (!startStr || !todayStr) return false;
     return startStr <= todayStr;
+  }
+
+  private serviceStartTimestamp(value: unknown): number {
+    const timestamp = value instanceof Date
+      ? value.getTime()
+      : typeof value === "string"
+        ? Date.parse(value)
+        : Number.NaN;
+    return Number.isFinite(timestamp) ? timestamp : 0;
   }
 }

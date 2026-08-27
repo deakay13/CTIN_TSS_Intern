@@ -464,7 +464,18 @@ describe("TicketUiAdapters", () => {
         getDevicePage: jest.fn().mockResolvedValue({
           items: [{ id: 100, projectId: 10, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true }],
         }),
-        resolveDeviceBySerial: jest.fn().mockResolvedValue({ id: 100, projectId: 10, serialNumber: "SN100" }),
+        searchDevicesBySerial: jest.fn().mockResolvedValue([{
+          id: 100, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true,
+        }]),
+        resolveDeviceBySerial: jest.fn().mockResolvedValue({
+          id: 100,
+          projectId: 10,
+          customerId: 1,
+          code: "D100",
+          name: "ASR 9010",
+          serialNumber: "SN100",
+          projects: [{ id: 10, customerId: 1, code: "P10", name: "Proj 10" }],
+        }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
         getPriorities: jest.fn().mockResolvedValue([{ code: "P1", name: "Urgent", sortOrder: 1, isActive: true }]),
         getTicketTypes: jest.fn().mockResolvedValue([{ code: "Incident", name: "Sự cố", sortOrder: 1, isActive: true }]),
@@ -494,11 +505,22 @@ describe("TicketUiAdapters", () => {
       expect(devicePage.options).toEqual([expect.objectContaining({ id: 100, serial: "SN100" })]);
       expect(mockCatalogGateway.getDevicePage).toHaveBeenCalledWith(10, "asr", undefined);
 
+      await expect(adapter.searchSerialOptions("SN1")).resolves.toEqual([
+        expect.objectContaining({ id: 100, serial: "SN100" }),
+      ]);
+      expect(mockCatalogGateway.searchDevicesBySerial).toHaveBeenCalledWith("SN1");
+
       const severities = await adapter.loadSeverities();
       expect(severities).toEqual([{ id: 1, code: "S1", label: "Nghiêm trọng" }]);
 
       const resolved = await adapter.resolveSerial("SN100");
-      expect(resolved?.id).toBe(100);
+      expect(resolved).toEqual({
+        customerId: 1,
+        projectId: 10,
+        serialNumber: "SN100",
+        device: expect.objectContaining({ id: 100, label: "ASR 9010", serial: "SN100" }),
+        projects: [{ id: 10, code: "P10", label: "P10 - Proj 10", customerId: 1, isActive: true }],
+      });
     });
 
     it("filters customer and project options through the ticket.create data scope", async () => {

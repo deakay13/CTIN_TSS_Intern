@@ -117,6 +117,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     isLoadingSeverityCoverage: catalog.isLoadingSeverities,
     resolveSlaConfiguration,
     resolveRoutingRecommendation,
+    resolveSerial: catalog.resolveSerial,
+    onSerialResolved: (resolution) => {
+      setActiveCustomerId(resolution?.customerId);
+      setActiveProjectId(resolution?.projectId);
+    },
     onSubmit,
     onCancel,
   });
@@ -128,7 +133,10 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
       setActiveCustomerId(value as number | undefined);
       setActiveProjectId(undefined);
     } else if (field === "supportProjectId" || field === "projectId") {
-      setActiveProjectId(value as number | undefined);
+      const projectId = value as number | undefined;
+      const project = catalog.projects.find((candidate) => candidate.id === projectId);
+      if (project?.customerId !== undefined) setActiveCustomerId(project.customerId);
+      setActiveProjectId(projectId);
     }
     vm.handleScopeChange(field, value);
   };
@@ -182,10 +190,15 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         isLoadingProjects={catalog.isLoadingProjects}
         isLoadingDevices={catalog.isLoadingDevices}
         canOverrideScope={canOverrideScope}
+        loadSerialOptions={catalog.searchSerialOptions}
         loadDeviceOptions={catalog.loadDeviceOptions}
+        onCheckSerial={(serialNumber) => void vm.checkSerial(serialNumber)}
         onChange={handleScopeChange}
         projects={catalog.projects}
         scopeError={scopeError || vm.submitScopeError}
+        serialLookupMessage={vm.serialLookupMessage}
+        serialLookupStatus={vm.serialLookupStatus}
+        serialProjectIds={vm.serialProjectIds}
         values={{
           customerId: vm.values.customerId,
           supportProjectId: vm.values.supportProjectId ?? vm.values.projectId,

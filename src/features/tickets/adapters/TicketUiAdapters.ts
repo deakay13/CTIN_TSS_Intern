@@ -407,6 +407,14 @@ export function mapCatalogTicketTypes(options: readonly ITicketTypeOption[]): re
 }
 
 /** Adapter for Ticket Catalog Data Loading */
+export interface ITicketSerialResolution {
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly device: ITicketDeviceOption;
+  readonly serialNumber: string;
+  readonly projects: readonly ITicketSupportProjectOption[];
+}
+
 export class TicketCatalogAdapter {
   private readonly customerKeys = new Map<number, string>();
 
@@ -486,8 +494,55 @@ export class TicketCatalogAdapter {
     return { options, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined };
   }
 
-  public async resolveSerial(serialNumber: string) {
-    return this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
+  public async searchSerialOptions(serialPrefix: string): Promise<readonly ITicketDeviceOption[]> {
+    const normalized = serialPrefix.trim();
+    if (normalized.length < 3) return [];
+    if (!this.runtime.catalogGateway.searchDevicesBySerial) {
+      const exact = await this.runtime.catalogGateway.resolveDeviceBySerial(normalized);
+      return exact ? [{
+        id: exact.id,
+        label: exact.name || exact.code,
+        serial: exact.serialNumber,
+        serialNumber: exact.serialNumber,
+      }] : [];
+    }
+    const devices = await this.runtime.catalogGateway.searchDevicesBySerial(normalized);
+    return devices
+      .filter((device) => device.isActive !== false)
+      .map((device) => ({
+        id: device.id,
+        label: device.name || device.code,
+        serial: device.serialNumber,
+        serialNumber: device.serialNumber,
+      }));
+  }
+
+  public async resolveSerial(serialNumber: string): Promise<ITicketSerialResolution | undefined> {
+    const resolved = await this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
+    if (!resolved) return undefined;
+    return {
+      customerId: resolved.customerId,
+      projectId: resolved.projectId,
+      serialNumber: resolved.serialNumber,
+      device: {
+        id: resolved.id,
+        label: resolved.name || resolved.code,
+        serial: resolved.serialNumber,
+        serialNumber: resolved.serialNumber,
+        supportProjectId: resolved.projectId,
+      },
+      projects: (resolved.projects || [{
+        id: resolved.projectId,
+        customerId: resolved.customerId,
+        code: String(resolved.projectId),
+      }]).map((project) => ({
+        id: project.id,
+        code: project.code,
+        label: project.name && project.name !== project.code ? `${project.code} - ${project.name}` : project.code,
+        customerId: project.customerId,
+        isActive: true,
+      })),
+    };
   }
 
   private mapDeviceOptions(

@@ -104,6 +104,21 @@
 .selectField { min-width: 0; }
 .selectField :global(button[aria-haspopup="listbox"]) { min-height: 48px; border-radius: 10px; }
 
+.serialPickerControl :global(input[role="combobox"]) {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding-right: 42px;
+  border-radius: 10px;
+}
+
+.serialPickerIcon {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 .helper {
   margin: 0 0 20px;
   color: #616161;

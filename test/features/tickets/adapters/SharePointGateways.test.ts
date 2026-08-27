@@ -189,11 +189,11 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          filter: expect.stringContaining("Status eq 'Operating'"),
+          filter: "(Id eq 901 or Id eq 902 or Id eq 903)",
           top: 50,
         }),
       );
-      expect(getItems.mock.calls[0][1].filter).toContain("Status eq 'Đang hoạt động'");
+      expect(getItems.mock.calls[0][1].filter).not.toContain("Status eq");
     });
 
     it("loads project device details in pages of at most fifty IDs", async () => {
@@ -223,6 +223,8 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(secondPage.items).toEqual([expect.objectContaining({ id: 51 })]);
       expect(secondPage.nextLink).toBeUndefined();
       expect(getItems).toHaveBeenCalledTimes(2);
+      expect(getItems.mock.calls[0][1].filter).toMatch(/^\(Id eq /);
+      expect(getItems.mock.calls[0][1].filter).not.toContain("Status eq");
       expect(getItems.mock.calls[0][1].filter.match(/Id eq/g)).toHaveLength(50);
     });
 
@@ -231,11 +233,12 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       const now = new Date();
       const past = new Date(now.getTime() - 86400000 * 10).toISOString();
 
-      jest.spyOn(catalog, "getAllItems")
+      const getAllItems = jest.spyOn(catalog, "getAllItems")
         .mockResolvedValueOnce([
           {
             Id: 901,
             DeviceCode: "DEV-RTR-01",
+            DeviceName: "Router trung tâm",
             SerialNumberNormalized: "SN-RTR-12345",
             Status: "Operating",
           },
@@ -244,6 +247,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           {
             Id: 101,
             ProjectCode: "DA-2026-001",
+            CustomerId: { Id: 52 },
             DeviceId: { Id: 901 },
             ServiceStartDate: past,
             ServiceEndDate: new Date(now.getTime() - 86400000 * 2).toISOString(),
@@ -254,13 +258,30 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(result).toEqual({
         id: 901,
         projectId: 101,
+        customerId: 52,
+        code: "DEV-RTR-01",
+        name: "Router trung tâm",
         serialNumber: "SN-RTR-12345",
+        projects: [{
+          id: 101,
+          customerId: 52,
+          code: "DA-2026-001",
+          name: undefined,
+          serviceStartDate: past,
+        }],
       });
+      expect(getAllItems.mock.calls[0][1]?.filter).toMatch(/^SerialNumberNormalized eq /);
+      expect(getAllItems.mock.calls[0][1]?.filter).not.toContain("Status eq");
+      expect(getAllItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        filter: expect.stringContaining("ServiceStartDate le datetime'"),
+      }));
+      expect(getAllItems.mock.calls[1][1]?.filter).not.toContain("DeviceIdId eq");
     });
 
-    it("throws when multiple ticket-eligible projects point to the same device by serial number", async () => {
+    it("selects the project with the latest service start when a serial belongs to multiple eligible projects", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const today = new Date().toISOString().slice(0, 10);
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
       jest.spyOn(catalog, "getAllItems")
         .mockResolvedValueOnce([
@@ -275,6 +296,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           {
             Id: 101,
             ProjectCode: "DA-2026-001",
+            CustomerId: { Id: 51 },
             DeviceId: { Id: 901 },
             ServiceStartDate: "2020-01-01",
             ServiceEndDate: today,
@@ -282,14 +304,76 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           {
             Id: 102,
             ProjectCode: "DA-2026-002",
+            CustomerId: { Id: 52 },
             DeviceId: { Id: 901 },
             ServiceStartDate: today,
             ServiceEndDate: "2099-12-31",
           },
         ]);
 
-      await expect(catalog.resolveDeviceBySerial("SN-RTR-12345"))
-        .rejects.toThrow("Multiple ticket-eligible projects point to device with serial number 'SN-RTR-12345'.");
+      await expect(catalog.resolveDeviceBySerial("SN-RTR-12345")).resolves.toEqual({
+        id: 901,
+        projectId: 102,
+        customerId: 52,
+        code: "DEV-RTR-01",
+        name: undefined,
+        serialNumber: "SN-RTR-12345",
+        projects: [{
+          id: 102,
+          customerId: 52,
+          code: "DA-2026-002",
+          name: undefined,
+          serviceStartDate: today,
+        }, {
+          id: 101,
+          customerId: 51,
+          code: "DA-2026-001",
+          name: undefined,
+          serviceStartDate: "2020-01-01",
+        }],
+      });
+      expect(warn).toHaveBeenCalledWith("[TKT_SERIAL_LOOKUP_MULTIPLE_PROJECTS]", expect.objectContaining({
+        selectedProjectId: 102,
+        candidateProjectIds: [102, 101],
+        selectionRule: "latest-service-start-then-highest-id",
+      }));
+      warn.mockRestore();
+    });
+
+    it("filters serial suggestions by indexed prefix with a bounded result", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([{
+        Id: 901,
+        DeviceCode: "DEV-RTR-01",
+        DeviceName: "Router trung tâm",
+        SerialNumberNormalized: "SN-RTR-12345",
+        Status: "Operating",
+      }]);
+
+      await expect(catalog.searchDevicesBySerial("sn-rtr")).resolves.toEqual([expect.objectContaining({
+        id: 901,
+        serialNumber: "SN-RTR-12345",
+      })]);
+      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "startswith(SerialNumberNormalized,'SN-RTR')",
+        top: 20,
+      }));
+      await expect(catalog.searchDevicesBySerial("sn")).resolves.toEqual([]);
+      expect(getAllItems).toHaveBeenCalledTimes(1);
+    });
+
+    it("filters inactive serial matches locally without adding Status to the large-list query", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([{
+        Id: 901,
+        DeviceCode: "DEV-RTR-01",
+        SerialNumberNormalized: "SN-RTR-12345",
+        Status: "Retired",
+      }]);
+
+      await expect(catalog.resolveDeviceBySerial("SN-RTR-12345")).resolves.toBeUndefined();
+      expect(getAllItems).toHaveBeenCalledTimes(1);
+      expect(getAllItems.mock.calls[0][1]?.filter).toBe("SerialNumberNormalized eq 'SN-RTR-12345'");
     });
   });
 

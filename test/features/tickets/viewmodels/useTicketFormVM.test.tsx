@@ -23,6 +23,81 @@ const validInitialValues = {
 };
 
 describe("useTicketFormVM create classification", () => {
+  it("maps Customer, Project, Device, and SN after the first serial lookup", async () => {
+    const serialProjects = [
+      { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
+      { id: 11, customerId: 2, code: "PRJ-02", label: "Project 02", isActive: true },
+    ];
+    const onSerialResolved = jest.fn();
+    const resolveSerial = jest.fn().mockResolvedValue({
+      customerId: 1,
+      projectId: 10,
+      serialNumber: "SN-901",
+      device: { id: 901, label: "Router trung tâm", serial: "SN-901", supportProjectId: 10 },
+      projects: serialProjects,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, customerId: undefined, supportProjectId: undefined, serial: "SN-901" },
+        supportCustomers: [...customers, { id: 2, code: "CUST-02", label: "Customer 02" }],
+        supportProjects: serialProjects,
+        resolveSerial,
+        onSerialResolved,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(resolveSerial).toHaveBeenCalledWith("SN-901");
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 1,
+      supportProjectId: 10,
+      projectId: 10,
+      deviceId: 901,
+      serial: "SN-901",
+    }));
+    expect(vm.serialLookupStatus).toBe("found");
+    expect(vm.serialProjectIds).toEqual([10, 11]);
+    expect(vm.serialLookupMessage).toContain("2 dự án liên kết");
+    expect(onSerialResolved).toHaveBeenCalledWith(expect.objectContaining({ customerId: 1, projectId: 10 }));
+
+    act(() => vm.handleScopeChange("supportProjectId", 11));
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 2,
+      supportProjectId: 11,
+      deviceId: 901,
+      serial: "SN-901",
+    }));
+  });
+
+  it("opens manual scope entry when the serial lookup has no match", async () => {
+    const onSerialResolved = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, deviceId: 901, serial: "UNKNOWN-SN" },
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        onSerialResolved,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(vm.serialLookupStatus).toBe("notFound");
+    expect(vm.values).toEqual(expect.objectContaining({ serial: "UNKNOWN-SN" }));
+    expect(vm.values.customerId).toBeUndefined();
+    expect(vm.values.supportProjectId).toBeUndefined();
+    expect(vm.values.deviceId).toBeUndefined();
+    expect(onSerialResolved).toHaveBeenCalledWith(undefined);
+  });
+
   it("preserves classification values supplied by an upstream intake source", () => {
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
