@@ -131,6 +131,7 @@ describe("TicketForm", () => {
 
     const rendered = JSON.stringify(renderer.toJSON());
     expect(renderer.root.findAllByType("li")).toHaveLength(0);
+    expect(rendered).toContain("Vui lòng kiểm tra các trường:");
     expect(rendered).toContain("Vui lòng nhập tiêu đề yêu cầu.");
     expect(rendered).toContain("Vui lòng nhập số sê-ri thiết bị.");
     expect(rendered).toContain("mức độ nghiêm trọng");

@@ -274,8 +274,19 @@ export const useTicketFormVM = ({
     if (field === "customerId") {
       serialLookupRequestRef.current += 1;
       const custId = value as number | undefined;
-      if (effectiveScopeState(values) === "OutOfScope") {
-        setValues((prev) => ({ ...prev, customerId: custId, reportedCustomerId: custId }));
+      const scopeState = effectiveScopeState(values);
+      if (scopeState === "OutOfScope" || scopeState === "Corrected") {
+        // A Customer edit during correction invalidates the previous
+        // confirmation; keep the selected Project visible and require the
+        // user to confirm the corrected relation again.
+        setValues((prev) => ({
+          ...prev,
+          customerId: custId,
+          reportedCustomerId: custId,
+          scopeResolutionState: "OutOfScope",
+          scopeStatus: "OutOfScope",
+          scopeCorrectionConfirmed: false,
+        }));
         return;
       }
       setValues((prev) => ({
@@ -300,21 +311,22 @@ export const useTicketFormVM = ({
       const foundProj = supportProjects.find((p) => p.id === projId);
       const autoCustId = foundProj?.customerId;
       const keepSerialResolution = projId !== undefined && serialProjectIds.includes(projId);
-      const isOutOfScope = effectiveScopeState(values) === "OutOfScope";
+      const isScopeReview = effectiveScopeState(values) === "OutOfScope" || effectiveScopeState(values) === "Corrected";
       setValues((prev) => ({
         ...prev,
         supportProjectId: projId,
         projectId: projId,
         ...(autoCustId ? { customerId: autoCustId } : {}),
-        deviceId: isOutOfScope ? undefined : (keepSerialResolution ? prev.deviceId : undefined),
-        serial: isOutOfScope || keepSerialResolution ? prev.serial : "",
+        deviceId: isScopeReview ? undefined : (keepSerialResolution ? prev.deviceId : undefined),
+        serial: isScopeReview || keepSerialResolution ? prev.serial : "",
         severityId: undefined,
-        scopeStatus: isOutOfScope ? "OutOfScope" : (keepSerialResolution ? "InScope" : undefined),
-        scopeResolutionState: isOutOfScope ? "OutOfScope" : (keepSerialResolution ? "Matched" : undefined),
-        reportedProjectId: isOutOfScope ? projId : prev.reportedProjectId,
-        reportedCustomerId: isOutOfScope ? (autoCustId || prev.customerId) : prev.reportedCustomerId,
+        scopeStatus: isScopeReview ? "OutOfScope" : (keepSerialResolution ? "InScope" : undefined),
+        scopeResolutionState: isScopeReview ? "OutOfScope" : (keepSerialResolution ? "Matched" : undefined),
+        scopeCorrectionConfirmed: isScopeReview ? false : prev.scopeCorrectionConfirmed,
+        reportedProjectId: isScopeReview ? projId : prev.reportedProjectId,
+        reportedCustomerId: isScopeReview ? (autoCustId || prev.customerId) : prev.reportedCustomerId,
       }));
-      if (!keepSerialResolution && !isOutOfScope) setSerialProjectIds([]);
+      if (!keepSerialResolution && !isScopeReview) setSerialProjectIds([]);
       return;
     }
     if (field === "deviceId") {
@@ -340,8 +352,16 @@ export const useTicketFormVM = ({
         return {
           ...prev,
           scopeCorrectionConfirmed: confirmed,
-          scopeResolutionState: canCorrect ? "Corrected" : (effectiveScopeState(prev) === "OutOfScope" ? "OutOfScope" : effectiveScopeState(prev)),
-          scopeStatus: canCorrect ? undefined : (effectiveScopeState(prev) === "OutOfScope" ? "OutOfScope" : prev.scopeStatus),
+          scopeResolutionState: canCorrect
+            ? "Corrected"
+            : (effectiveScopeState(prev) === "OutOfScope" || effectiveScopeState(prev) === "Corrected"
+              ? "OutOfScope"
+              : effectiveScopeState(prev)),
+          scopeStatus: canCorrect
+            ? undefined
+            : (effectiveScopeState(prev) === "OutOfScope" || effectiveScopeState(prev) === "Corrected"
+              ? "OutOfScope"
+              : prev.scopeStatus),
         };
       });
       return;

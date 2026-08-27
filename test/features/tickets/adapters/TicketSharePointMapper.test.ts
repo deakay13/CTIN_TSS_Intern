@@ -116,6 +116,28 @@ describe("mapSharePointTicket", () => {
     expect(ticket.deviceSnapshot).toBeUndefined();
   });
 
+  it("projects Corrected to the legacy InScope choice while preserving the canonical state", () => {
+    const payload = serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-CORRECTED-01",
+      subject: "Corrected scope",
+      source: "Manual",
+      status: "New",
+      serialNumber: "SN-CORRECTED-01",
+      scopeResolutionState: "Corrected",
+      customerId: 52,
+      projectId: 101,
+      customerSnapshot: { id: 52, code: "CTIN-HN" },
+      projectSnapshot: { id: 101, code: "DA-2026-001" },
+      createdAt: new Date("2026-08-12T08:00:00.000Z"),
+    });
+
+    expect(payload).toMatchObject({
+      ScopeResolutionState: "Corrected",
+      ScopeStatus: "InScope",
+    });
+  });
+
   it("reads severity code and level from the expanded lookup instead of presenting its lookup ID", () => {
     const ticket = mapSharePointTicket({
       Id: 92,

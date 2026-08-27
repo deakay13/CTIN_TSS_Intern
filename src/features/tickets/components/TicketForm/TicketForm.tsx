@@ -38,6 +38,25 @@ export type { ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 export type ITicketSupportProjectOption = ITicketScopeProjectOption;
 
 const EMPTY_TICKET_DEVICE_OPTIONS: readonly ITicketDeviceOption[] = [];
+const TICKET_FORM_ERROR_LABELS: Readonly<Record<string, string>> = {
+  summary: "Tiêu đề",
+  description: "Mô tả",
+  requesterEmail: "Người yêu cầu",
+  source: "Kênh tiếp nhận",
+  serial: "Số sê-ri",
+  deviceId: "Thiết bị",
+  customerId: "Khách hàng",
+  supportProjectId: "Dự án",
+  projectId: "Dự án",
+  severityId: "Mức độ nghiêm trọng",
+  priority: "Mức ưu tiên",
+  ticketType: "Loại phiếu",
+  serialSource: "Nguồn số sê-ri",
+  customerProvidedConfirmed: "Xác nhận của khách hàng",
+  scopeVerificationNote: "Ghi chú xác minh",
+  scopeCorrectionConfirmed: "Xác nhận hiệu chỉnh phạm vi",
+  overrideReason: "Lý do ngoại lệ",
+};
 
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
@@ -136,11 +155,20 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+  const validationSummary = Object.entries(vm.errors)
+    .filter(([, message]) => Boolean(message))
+    .map(([field, message]) => `${TICKET_FORM_ERROR_LABELS[field] || field}: ${message}`)
+    .join("; ");
 
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     if (field === "customerId") {
       setActiveCustomerId(value as number | undefined);
-      setActiveProjectId(undefined);
+      const scopeState = vm.values.scopeResolutionState || vm.values.scopeStatus;
+      const reviewingCorrection = scopeState === "OutOfScope" || scopeState === "Corrected";
+      // During scope correction keep the selected Project in the catalog so a
+      // Customer mismatch stays visible and can be validated server-side.  In
+      // the ordinary cascade, changing Customer still clears Project as before.
+      if (!reviewingCorrection) setActiveProjectId(undefined);
     } else if (field === "serial") {
       setActiveCustomerId(undefined);
       setActiveProjectId(undefined);
@@ -165,6 +193,15 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
       {vm.submitError && (
         <InlineAlert type="error" message={vm.submitError} />
+      )}
+
+      {validationSummary && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert
+            type="error"
+            message={`Vui lòng kiểm tra các trường: ${validationSummary}`}
+          />
+        </div>
       )}
 
       {catalog.error && (

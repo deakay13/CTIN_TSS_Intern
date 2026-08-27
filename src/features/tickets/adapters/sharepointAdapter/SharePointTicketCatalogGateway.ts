@@ -260,6 +260,14 @@ export class SharePointTicketCatalogGateway
         serialNumber: this.requiredText(item.SerialNumberNormalized, "SerialNumberNormalized"),
         isActive: true,
       }))
+      // Keep an exact serial at the top of the picker while still returning
+      // contains matches for characters in the middle or at the end.
+      .sort((left, right) => {
+        const leftExact = left.serialNumber.toUpperCase() === normalized;
+        const rightExact = right.serialNumber.toUpperCase() === normalized;
+        return Number(rightExact) - Number(leftExact)
+          || left.serialNumber.localeCompare(right.serialNumber);
+      })
       .slice(0, 20);
   }
 

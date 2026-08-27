@@ -373,14 +373,35 @@ export class TicketCommandService implements ITicketCommandService {
     if (preparedSla.state === "NotConfigured" || !preparedSla.policyCode) {
       return this.failure("SlaNotConfigured", "Dự án chưa có SLA đã phát hành hợp lệ; không thể hiệu chỉnh Ticket.", { scope: "SLA" });
     }
-    const updated = await this.store.update(command.ticketId, { ...candidate, slaSnapshot: preparedSla }, command.expectedVersion);
     const warnings: string[] = [];
-    try {
-      await slaValidator.startCorrected(updated, command.projectId, severityId, command.occurredAt);
-    } catch (error) {
-      warnings.push("SLA theo Dự án chưa đồng bộ; hệ thống giữ SLA Out of scope cũ và sẽ cho phép retry.");
-      ticketDiagnosticWarn("[TKT_SCOPE_CORRECTION_SLA_FAILED]", { ticketId: updated.id, error });
-    }
+    const transitionResult = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: "ScopeCorrection",
+      activityType: "Status",
+      actionCode: TICKET_PERMISSION_ACTION_CODES.scopeCorrect,
+      changes: {
+        customerId: candidate.customerId,
+        projectId: candidate.projectId,
+        deviceId: candidate.deviceId,
+        scopeResolutionState: candidate.scopeResolutionState,
+        scopeStatus: candidate.scopeStatus,
+        customerSnapshot: candidate.customerSnapshot,
+        projectSnapshot: candidate.projectSnapshot,
+        deviceSnapshot: candidate.deviceSnapshot,
+        scopeVerificationNote: candidate.scopeVerificationNote,
+        slaSnapshot: preparedSla,
+        version: nextTicketVersion(current),
+      },
+      slaStep: {
+        kind: "startCorrected",
+        projectId: command.projectId,
+        severityId,
+        occurredAt: command.occurredAt.toISOString(),
+      },
+    });
+    if (!transitionResult.ok || !transitionResult.value) return transitionResult;
+    const updated = transitionResult.value;
     try {
       await this.appendActivity(updated.id, "ScopeCorrection", command, current, updated, command.reason.trim(), undefined, undefined, `scope-correction:${updated.id}:${command.correlationId}`);
     } catch (error) {

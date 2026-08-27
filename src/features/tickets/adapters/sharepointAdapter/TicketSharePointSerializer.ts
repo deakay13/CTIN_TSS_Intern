@@ -30,7 +30,12 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   if (scopeResolutionState) {
     payload[TICKET_FIELDS.scopeResolutionState] = scopeResolutionState;
     // Keep the retired column populated during the TestSite transition.
-    payload[TICKET_FIELDS.scopeStatus] = scopeResolutionState === "Matched" ? "InScope" : scopeResolutionState;
+    // ScopeStatus predates the canonical state and does not have a Corrected
+    // choice on the live list.  Preserve the closest legacy projection while
+    // ScopeResolutionState carries the authoritative value.
+    payload[TICKET_FIELDS.scopeStatus] = scopeResolutionState === "Matched" || scopeResolutionState === "Corrected"
+      ? "InScope"
+      : scopeResolutionState;
   }
 
   if (ticket.reportedProjectId !== undefined && ticket.reportedProjectId > 0) {
@@ -131,7 +136,9 @@ export function serializeTicketUpdate(
   if (changes.scopeResolutionState !== undefined || changes.scopeStatus !== undefined) {
     const nextState = changes.scopeResolutionState || (changes.scopeStatus === "InScope" ? "Matched" : changes.scopeStatus);
     result[TICKET_FIELDS.scopeResolutionState] = nextState || null;
-    result[TICKET_FIELDS.scopeStatus] = nextState ? (nextState === "Matched" ? "InScope" : nextState) : null;
+    result[TICKET_FIELDS.scopeStatus] = nextState
+      ? (nextState === "Matched" || nextState === "Corrected" ? "InScope" : nextState)
+      : null;
   }
   if (changes.reportedProjectId !== undefined) result[TICKET_FIELDS.reportedProjectLookupId] = changes.reportedProjectId > 0 ? changes.reportedProjectId : null;
   if (changes.reportedProjectText !== undefined) result[TICKET_FIELDS.reportedProjectText] = changes.reportedProjectText?.trim() || null;

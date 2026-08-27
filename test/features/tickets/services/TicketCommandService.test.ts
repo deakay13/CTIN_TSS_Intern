@@ -211,6 +211,57 @@ describe("TicketCommandService", () => {
     expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
   });
 
+  it("journals scope correction SLA work and reconciles it without duplicating the Ticket", async () => {
+    const { service, sla, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECT",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+
+    const originalStartCorrected = sla.startCorrected.bind(sla);
+    sla.startCorrected = async () => { throw new Error("Project SLA write failed."); };
+    const failed = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-fail",
+      expectedVersion: created.value!.version,
+      ticketId: created.value!.id,
+      scopeResolutionState: "Corrected",
+      customerId: 1,
+      projectId: 2,
+      reason: "Khach hang da xac nhan du an.",
+    });
+
+    expect(failed).toEqual(expect.objectContaining({ ok: false, code: "RetryRequired" }));
+    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("OutOfScope");
+    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(1);
+
+    sla.startCorrected = originalStartCorrected;
+    const reconciled = await service.reconcilePendingSla({
+      actor,
+      occurredAt: new Date("2026-08-01T01:05:00.000Z"),
+      correlationId: "corr-scope-correction-retry",
+      ticketId: created.value!.id,
+      mode: "UserConfirmed",
+    });
+
+    expect(reconciled.ok).toBe(true);
+    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("Corrected");
+    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(0);
+    expect(sla.calls).toContain(`startCorrected:${created.value!.id}:2:15`);
+    expect(await store.list()).toHaveLength(1);
+  });
+
   it("also keeps an Email Ticket unclassified in New", async () => {
     const { service, sla } = createService();
     const result = await service.create({

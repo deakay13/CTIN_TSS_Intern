@@ -265,6 +265,14 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   public async startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt = new Date()): Promise<ITicketSlaSnapshot> {
     if (!projectId || !severityId) throw new Error("Corrected SLA requires ProjectId and SeverityId.");
     const prepared = await this.prepareConfiguration({ projectId, severityId, createdAt: occurredAt });
+    // A correction retry may reach this method after the relation POST has
+    // succeeded but before its START event was written.  Reuse the latest
+    // relation when it already points to the same Project SLA definition so a
+    // retry cannot create a second active relation.
+    const existing = await this.getTicketSla(ticket.id);
+    if (existing && existing.definition.Id === prepared.resolved.definition.Id) {
+      return this.snapshotFromRow(existing.row, existing.definition);
+    }
     const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
     const created = await this.addItem<ISlaCreatedRow>(slaList, {
       TicketIdId: ticket.id,

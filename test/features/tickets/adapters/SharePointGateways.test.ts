@@ -366,6 +366,19 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems).toHaveBeenCalledTimes(2);
     });
 
+    it("prioritizes an exact serial before other contains matches", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getItems").mockResolvedValue({ items: [
+        { Id: 902, DeviceCode: "DEV-OTHER", SerialNumberNormalized: "X-SN-RTR-12345", Status: "Operating" },
+        { Id: 901, DeviceCode: "DEV-EXACT", SerialNumberNormalized: "SN-RTR-12345", Status: "Operating" },
+      ] });
+
+      await expect(catalog.searchDevicesBySerial("sn-rtr-12345")).resolves.toEqual([
+        expect.objectContaining({ id: 901, serialNumber: "SN-RTR-12345" }),
+        expect.objectContaining({ id: 902, serialNumber: "X-SN-RTR-12345" }),
+      ]);
+    });
+
     it("falls back to indexed Id ranges when SharePoint rejects a contains query at the list threshold", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const getItems = jest.spyOn(catalog, "getItems").mockImplementation((_listTitle, query) => {

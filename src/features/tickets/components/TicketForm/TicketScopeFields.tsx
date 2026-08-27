@@ -100,8 +100,14 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   const visibleProjects = React.useMemo(
     () => projects.filter((project) => serialProjectIds.length > 0
       ? serialProjectIds.includes(project.id)
-      : values.customerId === undefined || project.customerId === undefined || project.customerId === values.customerId),
-    [projects, serialProjectIds, values.customerId],
+      : values.customerId === undefined
+        || project.customerId === undefined
+        || project.customerId === values.customerId
+        // Keep a selected Project visible while the user reviews a Customer
+        // mismatch during scope correction.  The server-side master-data
+        // policy remains authoritative and will reject an invalid pair.
+        || project.id === (values.supportProjectId ?? values.projectId)),
+    [projects, serialProjectIds, values.customerId, values.projectId, values.supportProjectId],
   );
   const visibleDevices = React.useMemo(
     () => devices.filter((device) => values.supportProjectId === undefined || device.supportProjectId === undefined || device.supportProjectId === values.supportProjectId),

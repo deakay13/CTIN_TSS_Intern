@@ -230,11 +230,19 @@ export const useTicketFormCatalog = ({
       };
     }
 
-    setProjects([]);
+    // Keep the selected Project in the option set while a correction flow
+    // reloads projects for a newly edited Customer.  Normal Customer changes
+    // clear activeProjectId first, so they still reset the list immediately.
+    if (activeProjectIdRef.current === undefined) setProjects([]);
     setIsLoadingProjects(true);
     void catalogAdapter.loadProjects(activeCustomerId).then((loaded) => {
       if (isMounted) {
-        setProjects(loaded);
+        setProjects((current) => {
+          const selectedProjectId = activeProjectIdRef.current;
+          if (!selectedProjectId || loaded.some((project) => project.id === selectedProjectId)) return loaded;
+          const selectedProject = current.find((project) => project.id === selectedProjectId);
+          return selectedProject ? [...loaded, selectedProject] : loaded;
+        });
         setIsLoadingProjects(false);
       }
     }).catch((reason: unknown) => {
