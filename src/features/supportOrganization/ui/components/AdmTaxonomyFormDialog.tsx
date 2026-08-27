@@ -7,6 +7,7 @@ import {
   Stack,
   TextField,
 } from "@fluentui/react";
+import { ConfirmDialog } from "@core/ui/fields";
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
 
 import type {
@@ -36,13 +37,22 @@ export interface IAdmTaxonomyFormDialogProps {
   readonly isOpen: boolean;
   readonly kind: AdmTaxonomyKind;
   readonly item?: TaxonomyRecord;
+  /** Parent preselected when the user continues from a parent record. */
+  readonly initialParentId?: number;
   readonly domains: readonly IAdmDomain[];
   readonly specializations: readonly IAdmSpecialization[];
+  readonly technologies?: readonly IAdmTechnology[];
   readonly isSaving: boolean;
   readonly errorMessage?: string;
   onDismiss(): void;
   onSave(draft: TaxonomyFormDraft): Promise<boolean>;
 }
+
+export const computeNextSortOrder = (items?: readonly { sortOrder?: number }[]): number => {
+  if (!items || items.length === 0) return 1;
+  const maxOrder = items.reduce((max, cur) => Math.max(max, cur.sortOrder ?? 0), 0);
+  return maxOrder + 1;
+};
 
 type FieldErrors = Record<string, string | undefined>;
 
@@ -172,8 +182,10 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
   isOpen,
   kind,
   item,
+  initialParentId,
   domains,
   specializations,
+  technologies,
   isSaving,
   errorMessage,
   onDismiss,
@@ -188,6 +200,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
   const [sortOrder, setSortOrder] = React.useState("0");
   const [parentId, setParentId] = React.useState<number | undefined>();
   const [errors, setErrors] = React.useState<FieldErrors>(emptyErrors);
+  const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -195,10 +208,21 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
     setTitle(item?.title || "");
     setEnglishName((item as IAdmDomain | undefined)?.englishName || "");
     setDescription(item?.description || "");
-    setSortOrder(String(item?.sortOrder ?? 0));
-    setParentId(getParentId(kind, item));
+    if (item) {
+      setSortOrder(String(item.sortOrder ?? 0));
+    } else {
+      const currentList =
+        kind === "domain"
+          ? domains
+          : kind === "specialization"
+            ? specializations
+            : (technologies || []);
+      setSortOrder(String(computeNextSortOrder(currentList)));
+    }
+    setParentId(getParentId(kind, item) ?? (!item ? initialParentId : undefined));
     setErrors(emptyErrors());
-  }, [isOpen, item, kind]);
+    setIsDiscardConfirmationOpen(false);
+  }, [domains, initialParentId, isOpen, item, kind, specializations, technologies]);
 
   const parentLabel = kind === "specialization" ? "Lĩnh vực" : "Chuyên môn";
   const parentOptions = React.useMemo<IDropdownOption[]>(() => {
@@ -220,7 +244,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
     if (!isEdit && !code.trim()) nextErrors.code = `Vui lòng nhập Mã ${label}.`;
     if (!title.trim()) nextErrors.title = `Vui lòng nhập Tên ${label}.`;
     if (kind !== "domain" && !parentId) nextErrors.parent = `Vui lòng chọn ${parentLabel}.`;
-    const parsedSortOrder = Number(sortOrder);
+    const parsedSortOrder = sortOrder.trim() === "" ? NaN : Number(sortOrder);
     if (!Number.isFinite(parsedSortOrder) || parsedSortOrder < 0 || !Number.isInteger(parsedSortOrder)) {
       nextErrors.sortOrder = "Thứ tự hiển thị phải là số nguyên không âm.";
     }
@@ -251,25 +275,43 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
     if (await onSave(draft)) onDismiss();
   };
 
+  const initialFormParentId = getParentId(kind, item) ?? (!item ? initialParentId : undefined);
+  const isDirty = code !== (item?.code || "")
+    || title !== (item?.title || "")
+    || englishName !== ((item as IAdmDomain | undefined)?.englishName || "")
+    || description !== (item?.description || "")
+    || sortOrder !== (item ? String(item.sortOrder ?? 0) : String(computeNextSortOrder(kind === "domain" ? domains : kind === "specialization" ? specializations : (technologies || []))))
+    || parentId !== initialFormParentId;
+
+  const requestDismiss = (): void => {
+    if (isSaving) return;
+    if (isDirty) {
+      setIsDiscardConfirmationOpen(true);
+      return;
+    }
+    onDismiss();
+  };
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onDismiss}
-      title={isEdit ? `Chỉnh sửa ${label}` : `Thêm ${label}`}
-      headerIcon={kind === "domain" ? "Globe" : kind === "specialization" ? "BuildQueue" : "Code"}
-      size="medium"
-      closeOnOverlayClick={!isSaving}
-      closeOnEscape={!isSaving}
-      footer={(
-        <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: "100%" }}>
-          <ModalSecondaryButton disabled={isSaving} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
-          <ModalPrimaryButton loading={isSaving} onClick={() => void handleSave()}>
-            {isEdit ? "Lưu thay đổi" : `Thêm ${label}`}
-          </ModalPrimaryButton>
-        </Stack>
-      )}
-    >
-      <Stack tokens={{ childrenGap: 14 }} style={{ paddingTop: 4 }}>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={requestDismiss}
+        title={isEdit ? `Chỉnh sửa ${label}` : `Thêm ${label}`}
+        headerIcon={kind === "domain" ? "Globe" : kind === "specialization" ? "BuildQueue" : "Code"}
+        size="medium"
+        closeOnOverlayClick={!isSaving}
+        closeOnEscape={!isSaving}
+        footer={(
+          <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: "100%" }}>
+            <ModalSecondaryButton disabled={isSaving} onClick={requestDismiss}>Hủy bỏ</ModalSecondaryButton>
+            <ModalPrimaryButton loading={isSaving} onClick={() => void handleSave()}>
+              {isEdit ? "Lưu thay đổi" : `Thêm ${label}`}
+            </ModalPrimaryButton>
+          </Stack>
+        )}
+      >
+        <Stack tokens={{ childrenGap: 14 }} style={{ paddingTop: 4 }}>
         {(errorMessage || Object.values(errors).some(Boolean)) && (
           <MessageBar messageBarType={MessageBarType.error} role="alert">
             {errorMessage || "Vui lòng kiểm tra các trường bắt buộc trước khi lưu."}
@@ -326,7 +368,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           disabled={isSaving}
           errorMessage={errors.sortOrder}
           styles={FORM_TEXT_FIELD_STYLES}
-          onChange={(_, value) => setSortOrder(value || "0")}
+          onChange={(_, value) => setSortOrder(value ?? "")}
         />
         <TextField
           label="Mô tả"
@@ -337,7 +379,21 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           styles={FORM_MULTILINE_TEXT_FIELD_STYLES}
           onChange={(_, value) => setDescription(value || "")}
         />
-      </Stack>
-    </Modal>
+        </Stack>
+      </Modal>
+
+      <ConfirmDialog
+        open={isDiscardConfirmationOpen}
+        title="Thông tin chưa lưu"
+        subText="Bạn có thay đổi chưa được lưu. Bạn có muốn thoát?"
+        confirmLabel="Thoát không lưu"
+        cancelLabel="Tiếp tục nhập"
+        onConfirm={() => {
+          setIsDiscardConfirmationOpen(false);
+          onDismiss();
+        }}
+        onCancel={() => setIsDiscardConfirmationOpen(false)}
+      />
+    </>
   );
 };

@@ -34,6 +34,61 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 };
 
 describe("AssetsPage", () => {
+  it("loads only the selected Project assets and defers unrelated catalogs", async () => {
+    const listAssetsByProject = jest.fn().mockResolvedValue([{
+      id: 77,
+      assetCode: "TB-077",
+      assetName: "Thiết bị Dự án",
+      assetType: "Switch",
+      supportProjectId: 10,
+      projectCode: "HTKT-N-01",
+      vendorName: "Cisco",
+      partNumber: "PN-077",
+      status: "Operating",
+    }]);
+    const scopedCatalog: jest.Mocked<ISupportCatalogManagement> = {
+      ...catalog,
+      listProjects: jest.fn(),
+      getProjectOptions: jest.fn().mockResolvedValue([{
+        value: "HTKT-N-01",
+        label: "HTKT-N-01",
+        code: "HTKT-N-01",
+        name: "Dự án Miền Bắc",
+        customerName: "North",
+        id: 10,
+      }]),
+      listAssets: jest.fn(),
+      listAssetsByProject,
+      listCategories: jest.fn(),
+      getTicketOptions: jest.fn(),
+      getEmployeeOptions: jest.fn(),
+    };
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/assets?projectId=10"] },
+          React.createElement(AssetsPage, { catalog: scopedCatalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(listAssetsByProject).toHaveBeenCalledWith(10);
+    expect(scopedCatalog.listAssets).not.toHaveBeenCalled();
+    expect(scopedCatalog.getProjectOptions).toHaveBeenCalledTimes(1);
+    expect(scopedCatalog.listProjects).not.toHaveBeenCalled();
+    expect(scopedCatalog.listCategories).not.toHaveBeenCalled();
+    expect(scopedCatalog.getTicketOptions).not.toHaveBeenCalled();
+    expect(scopedCatalog.getEmployeeOptions).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("TB-077");
+    expect(JSON.stringify(renderer!.toJSON())).toContain("/support-projects?projectId=10");
+  });
+
   it("exposes the add action for an authorized user", async () => {
     let renderer: ReturnType<typeof create>;
     await act(async () => {

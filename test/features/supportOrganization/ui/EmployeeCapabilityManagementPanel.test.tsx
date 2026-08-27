@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DetailsList, PrimaryButton } from "@fluentui/react";
+import { DefaultButton, DetailsList, Dropdown, PrimaryButton } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
 import { EmployeeCapabilityManagementPanel } from "@features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel";
@@ -7,9 +7,9 @@ import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/c
 import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
 import { MobileActionProvider, useMobileActions } from "@features/layout/dynamicActions";
 
-let isMobile = false;
+let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
-jest.mock("@core/hooks", () => ({ useIsMobile: () => isMobile }));
+jest.mock("@core/hooks", () => ({ useIsMobile: (breakpoint = 768) => viewportWidth <= breakpoint }));
 jest.mock("@core/ui/AuditHistoryPanel", () => {
   const React = require("react");
   class AuditHistoryViewModel {
@@ -22,6 +22,14 @@ jest.mock("@core/ui/AuditHistoryPanel", () => {
 jest.mock("@core/audit/services/AuditService", () => ({ AuditService: class AuditService {} }));
 jest.mock("@core/audit/repositories/mock/MockAuditRepository", () => ({ MockAuditRepository: class MockAuditRepository {} }));
 jest.mock("@core/audit/repositories/sharepoint/SharePointAuditRepository", () => ({ SharePointAuditRepository: class SharePointAuditRepository {} }));
+jest.mock("@core/ui/SidePanel", () => {
+  const React = require("react");
+  return {
+    SidePanel: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen
+      ? React.createElement("side-panel", null, children)
+      : null,
+  };
+});
 
 const emptySnapshot: IEmployeeCapabilitySnapshot = {
   capabilities: [], employees: [], domains: [], specializations: [], projects: [],
@@ -29,6 +37,8 @@ const emptySnapshot: IEmployeeCapabilitySnapshot = {
 
 const snapshot: IEmployeeCapabilitySnapshot = {
   ...emptySnapshot,
+  domains: [{ id: 3, title: "Hạ tầng", isActive: true }],
+  specializations: [{ id: 22, title: "Định tuyến mạng", code: "NETWORK-ROUTING", domainId: 3, isActive: true }],
   capabilities: [{
     id: 10,
     capabilityKey: "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:ALL",
@@ -77,7 +87,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
   };
 
   beforeEach(() => {
-    isMobile = false;
+    viewportWidth = 1440;
     registeredMobileActions = [];
   });
 
@@ -101,13 +111,18 @@ describe("EmployeeCapabilityManagementPanel", () => {
     const desktop = await renderPanel(service);
     expect(desktop.root.findByType(DetailsList).props.items).toHaveLength(1);
 
-    isMobile = true;
+    viewportWidth = 900;
+    const tablet = await renderPanel(service);
+    expect(tablet.root.findByType(DetailsList).props.compact).toBe(true);
+    expect(tablet.root.findAllByType(Dropdown)).toHaveLength(2);
+
+    viewportWidth = 390;
     const mobile = await renderPanel(service);
     expect(mobile.root.findAllByProps({ "data-testid": "employee-capability-card" }).length).toBeGreaterThan(0);
   });
 
   it("registers the mobile create action and opens the same dialog", async () => {
-    isMobile = true;
+    viewportWidth = 390;
     const renderer = await renderPanelWithMobileActions({ getSnapshot: jest.fn().mockResolvedValue(emptySnapshot) });
 
     expect(registeredMobileActions).toHaveLength(1);
@@ -117,5 +132,48 @@ describe("EmployeeCapabilityManagementPanel", () => {
     act(() => { void registeredMobileActions[0].onInvoke(); });
 
     expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isOpen).toBe(true);
+  });
+
+  it("keeps only the primary filters visible on desktop and opens advanced filters on demand", async () => {
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(2);
+    const trigger = renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Bộ lọc nâng cao");
+    expect(trigger).toBeTruthy();
+
+    act(() => trigger?.props.onClick());
+
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(6);
+  });
+
+  it("shows one mobile filter trigger and exposes all filters in the panel", async () => {
+    viewportWidth = 390;
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(0);
+    const trigger = renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Bộ lọc");
+    expect(trigger).toBeTruthy();
+
+    act(() => trigger?.props.onClick());
+
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(6);
+  });
+
+  it("counts advanced filters and lets users remove an active filter chip", async () => {
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+    const trigger = renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Bộ lọc nâng cao");
+    act(() => trigger?.props.onClick());
+
+    const regionDropdown = renderer.root.findAllByType(Dropdown).find((dropdown) => dropdown.props.ariaLabel === "Lọc theo khu vực");
+    expect(regionDropdown).toBeTruthy();
+    act(() => regionDropdown?.props.onChange(undefined, { key: "Miền Bắc", text: "Miền Bắc" }));
+
+    expect(renderer.root.findAllByType(DefaultButton).some((button) => button.props.text === "Bộ lọc nâng cao (1)")).toBe(true);
+    const chip = renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Khu vực: Miền Bắc");
+    expect(chip).toBeTruthy();
+
+    act(() => chip?.props.onClick());
+
+    expect(renderer.root.findAllByType(DefaultButton).some((button) => button.props.text === "Bộ lọc nâng cao")).toBe(true);
   });
 });

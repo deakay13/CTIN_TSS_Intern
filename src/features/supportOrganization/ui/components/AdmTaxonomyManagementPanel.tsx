@@ -26,6 +26,7 @@ import { AuditService } from "@core/audit/services/AuditService";
 import { MockAuditRepository } from "@core/audit/repositories/mock/MockAuditRepository";
 import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
 import { useIsMobile } from "@core/hooks";
+import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
@@ -171,21 +172,24 @@ const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
     whiteSpace: "nowrap",
     minWidth: "auto",
     flexShrink: 0,
-    selectors: {
-      ":hover": {
-        backgroundColor: "#eff6ff",
-        borderColor: "#0078d4",
-        color: "#1d4ed8",
-        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
-      },
-      ":active": {
-        backgroundColor: "#dbeafe",
-      },
-    },
+  },
+  rootHovered: {
+    backgroundColor: "#eff6ff",
+    borderColor: "#0078d4",
+    color: "#1d4ed8",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
+  },
+  rootPressed: {
+    backgroundColor: "#dbeafe",
+    borderColor: "#0078d4",
+    color: "#1d4ed8",
   },
   icon: {
     color: "#0078d4 !important",
     fontSize: "13px",
+  },
+  iconHovered: {
+    color: "#1d4ed8 !important",
   },
 };
 
@@ -204,21 +208,24 @@ const ACTION_DEACTIVATE_BUTTON_STYLES: IButtonStyles = {
     whiteSpace: "nowrap",
     minWidth: "auto",
     flexShrink: 0,
-    selectors: {
-      ":hover": {
-        backgroundColor: "#fef2f2",
-        borderColor: "#dc2626",
-        color: "#991b1b",
-        boxShadow: "0 2px 4px rgba(220, 38, 38, 0.18)",
-      },
-      ":active": {
-        backgroundColor: "#fee2e2",
-      },
-    },
+  },
+  rootHovered: {
+    backgroundColor: "#fef2f2",
+    borderColor: "#dc2626",
+    color: "#991b1b",
+    boxShadow: "0 2px 4px rgba(220, 38, 38, 0.18)",
+  },
+  rootPressed: {
+    backgroundColor: "#fee2e2",
+    borderColor: "#dc2626",
+    color: "#991b1b",
   },
   icon: {
     color: "#dc2626 !important",
     fontSize: "13px",
+  },
+  iconHovered: {
+    color: "#991b1b !important",
   },
 };
 
@@ -237,21 +244,24 @@ const ACTION_ACTIVATE_BUTTON_STYLES: IButtonStyles = {
     whiteSpace: "nowrap",
     minWidth: "auto",
     flexShrink: 0,
-    selectors: {
-      ":hover": {
-        backgroundColor: "#f0fdf4",
-        borderColor: "#16a34a",
-        color: "#15803d",
-        boxShadow: "0 2px 4px rgba(22, 163, 74, 0.18)",
-      },
-      ":active": {
-        backgroundColor: "#dcfce7",
-      },
-    },
+  },
+  rootHovered: {
+    backgroundColor: "#f0fdf4",
+    borderColor: "#16a34a",
+    color: "#15803d",
+    boxShadow: "0 2px 4px rgba(22, 163, 74, 0.18)",
+  },
+  rootPressed: {
+    backgroundColor: "#dcfce7",
+    borderColor: "#16a34a",
+    color: "#15803d",
   },
   icon: {
     color: "#16a34a !important",
     fontSize: "13px",
+  },
+  iconHovered: {
+    color: "#15803d !important",
   },
 };
 
@@ -266,17 +276,16 @@ const ACTION_HISTORY_BUTTON_STYLES = {
     color: "#64748b",
     boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
     transition: "all 0.15s ease-in-out",
-    selectors: {
-      ":hover": {
-        backgroundColor: "#f8fafc",
-        borderColor: "#0078d4",
-        color: "#0078d4",
-        boxShadow: "0 2px 4px rgba(0, 120, 212, 0.15)",
-      },
-      ":active": {
-        backgroundColor: "#eff6ff",
-      },
-    },
+  },
+  rootHovered: {
+    backgroundColor: "#f8fafc",
+    borderColor: "#0078d4",
+    color: "#0078d4",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.15)",
+  },
+  rootPressed: {
+    backgroundColor: "#eff6ff",
+    color: "#0078d4",
   },
   icon: {
     fontSize: "13px",
@@ -352,6 +361,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const [selectedKind, setSelectedKind] = React.useState<AdmTaxonomyKind>("domain");
   const [form, setForm] = React.useState<IFormState>();
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
+  const [statusConfirmationError, setStatusConfirmationError] = React.useState<string>();
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);
   const selectedLabel = ADM_TAXONOMY_KIND_LABELS[selectedKind];
@@ -423,10 +433,14 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       : confirmation.kind === "specialization"
         ? await viewModel.setSpecializationActive(confirmation.item.id, confirmation.nextIsActive)
         : await viewModel.setTechnologyActive(confirmation.item.id, confirmation.nextIsActive);
-    forceRender();
     if (saved) {
+      setStatusConfirmationError(undefined);
       setStatusConfirmation(undefined);
+    } else {
+      setStatusConfirmationError(viewModel.errorMessage || "Không thể thay đổi trạng thái.");
+      viewModel.errorMessage = undefined;
     }
+    forceRender();
   }, [forceRender, viewModel]);
 
   const openAudit = React.useCallback(async (kind: AdmTaxonomyKind, item: TaxonomyRecord): Promise<void> => {
@@ -522,7 +536,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
               iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
               styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
               disabled={viewModel.changingStatusId === item.id}
-              onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
+              onClick={() => {
+                setStatusConfirmationError(undefined);
+                setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive });
+              }}
             />
             <IconButton
               iconProps={{ iconName: "History" }}
@@ -657,7 +674,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
                   iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
                   styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
                   disabled={viewModel.changingStatusId === item.id}
-                  onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
+                  onClick={() => {
+                    setStatusConfirmationError(undefined);
+                    setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive });
+                  }}
                 />
                 <IconButton
                   iconProps={{ iconName: "History" }}
@@ -671,12 +691,14 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
           ))}
         </Stack>
       ) : (
-        <div style={{ overflowX: "auto", border: "1px solid #dbe4ee", borderRadius: 8 }}>
-          <DetailsList
+        <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+          <DataTable
             items={records as TaxonomyRecord[]}
             columns={columns}
-            selectionMode={SelectionMode.none}
-            compact={isTabletOrSmaller}
+            loading={viewModel.isLoading}
+            scrollMode="page"
+            showPagination={true}
+            pageSize={10}
           />
         </div>
       )}
@@ -688,6 +710,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
           item={form.item}
           domains={viewModel.domains}
           specializations={viewModel.specializations}
+          technologies={viewModel.technologies}
           isSaving={viewModel.isSaving}
           errorMessage={viewModel.errorMessage}
           onDismiss={() => setForm(undefined)}
@@ -697,17 +720,26 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
 
       <ConfirmDialog
         open={!!statusConfirmation}
-        title={statusConfirmation?.nextIsActive ? "Xác nhận kích hoạt" : "Xác nhận ngừng hoạt động"}
-        subText={statusConfirmation?.nextIsActive
+        title={statusConfirmationError
+          ? (statusConfirmation?.nextIsActive ? "Không thể kích hoạt" : "Không thể ngừng hoạt động")
+          : (statusConfirmation?.nextIsActive ? "Xác nhận kích hoạt" : "Xác nhận ngừng hoạt động")}
+        subText={statusConfirmationError || (statusConfirmation?.nextIsActive
           ? `${statusConfirmation.item.title} sẽ xuất hiện lại trong các lựa chọn mới.`
-          : `${statusConfirmation?.item.title || "Bản ghi"} sẽ không còn xuất hiện trong các lựa chọn mới. Hệ thống sẽ chặn thao tác nếu vẫn có bản ghi con đang hoạt động.`}
-        confirmLabel={statusConfirmation?.nextIsActive ? "Kích hoạt" : "Ngừng hoạt động"}
-        cancelLabel="Hủy bỏ"
+          : `${statusConfirmation?.item.title || "Bản ghi"} sẽ không còn xuất hiện trong các lựa chọn mới. Hệ thống sẽ chặn thao tác nếu vẫn có bản ghi con đang hoạt động.`)}
+        confirmLabel={statusConfirmationError
+          ? "Thử lại"
+          : (statusConfirmation?.nextIsActive ? "Kích hoạt" : "Ngừng hoạt động")}
+        cancelLabel={statusConfirmationError ? "Đóng" : "Hủy bỏ"}
         confirmDisabled={viewModel.changingStatusId !== undefined}
         cancelDisabled={viewModel.changingStatusId !== undefined}
         isConfirmLoading={viewModel.changingStatusId !== undefined}
         onConfirm={() => { if (statusConfirmation) void updateStatus(statusConfirmation); }}
-        onCancel={() => setStatusConfirmation(undefined)}
+        onCancel={() => {
+          viewModel.errorMessage = undefined;
+          setStatusConfirmationError(undefined);
+          setStatusConfirmation(undefined);
+          forceRender();
+        }}
       />
 
       <AuditHistoryPanel

@@ -18,6 +18,7 @@ import {
   IBasePickerSuggestionsProps,
   Pivot,
   PivotItem,
+  type IPivotStyles,
   CommandBar,
   ICommandBarItemProps,
   IconButton,
@@ -335,6 +336,50 @@ const DANGER_BUTTON_STYLES = {
         borderColor: '#fca5a5',
         color: '#dc2626',
         opacity: 0.7,
+      },
+    },
+  },
+};
+
+const PANEL_PIVOT_STYLES: Partial<IPivotStyles> = {
+  root: {
+    borderBottom: '1px solid #e2e8f0',
+    width: '100%',
+    boxSizing: 'border-box',
+    display: 'flex',
+    position: 'relative',
+  },
+  link: {
+    height: '44px',
+    lineHeight: '44px',
+    marginBottom: '-1px',
+    borderBottom: '3px solid transparent',
+    boxSizing: 'border-box',
+    selectors: {
+      ':hover': {
+        backgroundColor: '#f8fafc',
+        color: '#0078d4',
+      },
+      ':before': {
+        display: 'none',
+      },
+    },
+  },
+  linkIsSelected: {
+    height: '44px',
+    lineHeight: '44px',
+    marginBottom: '-1px',
+    borderBottom: '3px solid #0078d4 !important',
+    color: '#0078d4',
+    fontWeight: 600,
+    boxSizing: 'border-box',
+    selectors: {
+      ':before': {
+        display: 'none !important',
+      },
+      ':hover': {
+        backgroundColor: '#f8fafc',
+        color: '#0078d4',
       },
     },
   },
@@ -1016,7 +1061,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             )}
 
             <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
-              <Pivot aria-label="Support Team Details">
+              <Pivot aria-label="Support Team Details" styles={PANEL_PIVOT_STYLES}>
               <PivotItem headerText="Thông tin chung" itemIcon="Info">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
                   <Stack horizontal tokens={{ childrenGap: 12 }}>

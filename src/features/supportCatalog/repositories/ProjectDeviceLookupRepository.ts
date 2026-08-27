@@ -1,7 +1,36 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { ENV_TSS_DEVICES_LIST_TITLE, ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import type { IDeviceOptionPage } from "../models/ISupportCatalogManagement";
+import type { IAsset } from "../models/IAsset";
+import type { ISupportProject } from "../models/ISupportProject";
+import { AssetMapper } from "../helpers/AssetMapper";
+import { SupportProjectMapper } from "../helpers/SupportProjectMapper";
 import DeviceLookupRepository from "./DeviceLookupRepository";
+
+interface IProjectDeviceContext {
+  readonly deviceIds: number[];
+  readonly projectCode?: string;
+  readonly projectName?: string;
+}
+
+const PROJECT_DEVICE_BATCH_SIZE = 50;
+const PROJECT_DEVICE_MAX_CONCURRENCY = 4;
+
+const PROJECT_ASSET_SELECT = [
+  "Id",
+  "DeviceCode",
+  "DeviceName",
+  "SerialNumberNormalized",
+  "VendorId/Id",
+  "VendorId/VendorName",
+  "VendorId/VendorID",
+  "VendorId/Title",
+  "PartNumber",
+  "InstallationLocation",
+  "SupportStartAt",
+  "SupportEndAt",
+  "Status",
+];
 
 export default class ProjectDeviceLookupRepository extends DeviceLookupRepository {
   public constructor(context: WebPartContext) {
@@ -19,31 +48,17 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
 
     const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
     const deviceListTitle = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
-    const cacheKey = `project-device-ids:${projectId}`;
-    let deviceIds = this.cache.get(cacheKey) as number[] | undefined;
     let stage = "linked_device_ids";
     let requestedDeviceIds: number[] = [];
 
     try {
-      if (!deviceIds) {
-        const project = await this.getItemById<any>(projectListTitle, projectId, {
-          select: ["Id", "DeviceId/Id"],
-          expand: ["DeviceId"],
-        });
-        const uniqueDeviceIds = new Set<number>();
-        this.toLookupItems(project?.DeviceId || project?.DeviceIdId).forEach((item) => {
-          const id = Number(typeof item === "number" ? item : item?.Id);
-          if (Number.isInteger(id) && id > 0) uniqueDeviceIds.add(id);
-        });
-        deviceIds = Array.from(uniqueDeviceIds);
-        this.cache.set(cacheKey, deviceIds);
-      }
+      const { deviceIds } = await this.getProjectDeviceContext(projectListTitle, projectId);
 
       const normalizedKeyword = this.normalizeSearchText(keyword);
       const offset = Number(nextLink);
       let nextOffset = Number.isInteger(offset) && offset > 0 ? offset : 0;
       const options: IDeviceOptionPage["options"] = [];
-      const pageSize = 50;
+      const pageSize = PROJECT_DEVICE_BATCH_SIZE;
 
       // The project can have thousands of lookup values. Fetch each matching
       // device-detail page separately instead of expanding every lookup at once.
@@ -93,6 +108,113 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
       }, error);
       throw error;
     }
+  }
+
+  public async getProjectAssets(projectId: number): Promise<IAsset[]> {
+    if (!Number.isInteger(projectId) || projectId <= 0) return [];
+
+    const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
+    const deviceListTitle = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
+    let stage = "linked_device_ids";
+    let requestedDeviceIds: number[] = [];
+
+    try {
+      const context = await this.getProjectDeviceContext(projectListTitle, projectId);
+      if (context.deviceIds.length === 0) return [];
+
+      const batches: number[][] = [];
+      for (let offset = 0; offset < context.deviceIds.length; offset += PROJECT_DEVICE_BATCH_SIZE) {
+        batches.push(context.deviceIds.slice(offset, offset + PROJECT_DEVICE_BATCH_SIZE));
+      }
+
+      const rows: any[] = [];
+      stage = "device_details";
+      for (let offset = 0; offset < batches.length; offset += PROJECT_DEVICE_MAX_CONCURRENCY) {
+        const batchGroup = batches.slice(offset, offset + PROJECT_DEVICE_MAX_CONCURRENCY);
+        requestedDeviceIds = ([] as number[]).concat(...batchGroup);
+        const results = await Promise.all(batchGroup.map(async (deviceIds) => {
+          return this.getItems<any>(deviceListTitle, {
+            select: PROJECT_ASSET_SELECT,
+            expand: ["VendorId"],
+            filter: `(${deviceIds.map((id) => `Id eq ${id}`).join(" or ")})`,
+            top: deviceIds.length,
+            orderBy: [{ field: "DeviceCode", ascending: true }],
+          });
+        }));
+        results.forEach((result) => rows.push(...result.items));
+      }
+
+      return rows
+        .map((row) => ({
+          ...AssetMapper.mapAsset(row),
+          supportProjectId: projectId,
+          projectCode: context.projectCode,
+          projectName: context.projectName,
+        }))
+        .sort((left, right) => left.assetCode.localeCompare(right.assetCode, "vi-VN"));
+    } catch (error) {
+      this.logSharePointQueryFailure("TSS_PROJECT_ASSETS_LOAD_FAILED", {
+        projectId,
+        projectListTitle,
+        deviceListTitle,
+        stage,
+        requestedDeviceCount: requestedDeviceIds.length,
+      }, error);
+      throw error;
+    }
+  }
+
+  public async getProjectsByDeviceIds(deviceIds: readonly number[]): Promise<readonly ISupportProject[]> {
+    const uniqueDeviceIds = Array.from(new Set(deviceIds.filter((id) => Number.isInteger(id) && id > 0)));
+    if (uniqueDeviceIds.length === 0) return [];
+
+    const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
+    const projects = new Map<number, ISupportProject>();
+    const batchSize = 40;
+    for (let offset = 0; offset < uniqueDeviceIds.length; offset += batchSize) {
+      const batch = uniqueDeviceIds.slice(offset, offset + batchSize);
+      const items = await this.getAllItems<any>(projectListTitle, {
+        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "CustomerId/CustomerCode", "CustomerIdId", "DeviceId/Id"],
+        expand: ["CustomerId", "DeviceId"],
+        filter: `(${batch.map((deviceId) => `DeviceIdId eq ${deviceId}`).join(" or ")})`,
+      });
+      items.forEach((item) => {
+        const project = SupportProjectMapper.mapProject(item);
+        if (project.id > 0) projects.set(project.id, project);
+      });
+    }
+    return Array.from(projects.values());
+  }
+
+  public invalidateProjectDeviceContext(projectId: number): void {
+    if (!Number.isInteger(projectId) || projectId <= 0) return;
+    this.cache.delete(`project-device-context:${projectId}`);
+  }
+
+  private async getProjectDeviceContext(
+    projectListTitle: string,
+    projectId: number,
+  ): Promise<IProjectDeviceContext> {
+    const cacheKey = `project-device-context:${projectId}`;
+    const cached = this.cache.get(cacheKey) as IProjectDeviceContext | undefined;
+    if (cached) return cached;
+
+    const project = await this.getItemById<any>(projectListTitle, projectId, {
+      select: ["Id", "ProjectCode", "ProjectName", "DeviceId/Id"],
+      expand: ["DeviceId"],
+    });
+    const uniqueDeviceIds = new Set<number>();
+    this.toLookupItems(project?.DeviceId || project?.DeviceIdId).forEach((item) => {
+      const id = Number(typeof item === "number" ? item : item?.Id);
+      if (Number.isInteger(id) && id > 0) uniqueDeviceIds.add(id);
+    });
+    const context: IProjectDeviceContext = {
+      deviceIds: Array.from(uniqueDeviceIds),
+      projectCode: typeof project?.ProjectCode === "string" ? project.ProjectCode : undefined,
+      projectName: typeof project?.ProjectName === "string" ? project.ProjectName : undefined,
+    };
+    this.cache.set(cacheKey, context);
+    return context;
   }
 
   private toLookupItems(value: any): any[] {

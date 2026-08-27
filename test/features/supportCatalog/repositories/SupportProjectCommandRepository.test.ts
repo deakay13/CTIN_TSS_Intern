@@ -111,6 +111,26 @@ describe("SupportProjectCommandRepository", () => {
     );
   });
 
+  it("writes every selected device to the LookupMulti payload", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({
+      Id: 42,
+      ProjectCode: "PRJ-42",
+      CustomerId: { Id: 9, CustomerName: "Đạt INTERN", CustomerCode: "DAT" },
+    });
+
+    await commandRepository.create({
+      ...draft,
+      deviceIds: [21, 22],
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ DeviceIdId: { results: [21, 22] } }),
+    );
+  });
+
   it("does not write deprecated project-level vendor or vendor-support fields", async () => {
     const { repo, commandRepository } = setup();
     repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });

@@ -65,9 +65,12 @@ export const ManagedProjects: React.FC<
     [catalog, mdmAccess],
   );
   const listFilters = useProjectListFilters(dynamicCategories, contextFilter);
-  const requiresCompleteDataset = Boolean(
+  const hasScopedContext = Boolean(
     contextFilter.customerCode ||
     contextFilter.projectId ||
+    contextFilter.invalid,
+  );
+  const requiresCompleteDataset = Boolean(
     listFilters.searchTerm ||
     listFilters.selectedRegion ||
     listFilters.selectedStatus !== "all" ||
@@ -123,7 +126,10 @@ export const ManagedProjects: React.FC<
     if (typeof (catalog as any).getPoOptions === "function") (catalog as any).getPoOptions().then((o: any) => { if (mounted && o?.length) setDynamicPoOptions(o); }).catch(() => {});
     loadSlaOptions().catch(() => {});
     
-    if (catalog.getProjectMetrics) {
+    if (hasScopedContext) {
+      setProjectMetrics(undefined);
+      setProjectTotalCount(undefined);
+    } else if (catalog.getProjectMetrics) {
       catalog.getProjectMetrics().then((metrics: any) => {
         if (mounted) {
           setProjectMetrics(metrics);
@@ -134,7 +140,7 @@ export const ManagedProjects: React.FC<
       catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
     }
     return () => { mounted = false; };
-  }, [catalog, loadSlaOptions]);
+  }, [catalog, hasScopedContext, loadSlaOptions]);
 
   const [toasts, setToasts] = React.useState<IToast[]>([]);
   const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
@@ -233,16 +239,6 @@ export const ManagedProjects: React.FC<
   useRegisterMobileActions("support-projects", mobileActions);
 
   React.useEffect(() => {
-    if (!formVM.isImportModalOpen || dynamicDeviceOptions.length > 0) return;
-    if (typeof (catalog as any).getDeviceOptions !== "function") return;
-    let mounted = true;
-    (catalog as any).getDeviceOptions()
-      .then((options: any[]) => { if (mounted && options?.length) setDynamicDeviceOptions(options); })
-      .catch(() => {});
-    return () => { mounted = false; };
-  }, [catalog, dynamicDeviceOptions.length, formVM.isImportModalOpen]);
-
-  React.useEffect(() => {
     if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomerAndDevice") return;
     if (!canCreateProjects) {
       clearGuidedIntent();
@@ -294,15 +290,16 @@ export const ManagedProjects: React.FC<
     return "active";
   };
 
-  const metricSource = requiresCompleteDataset ? filteredProjects : vm.records;
-  const totalCount = requiresCompleteDataset ? filteredProjects.length : (projectMetrics?.totalCount ?? projectTotalCount ?? vm.records.length);
-  const activeCount = requiresCompleteDataset 
+  const usesLocalMetrics = requiresCompleteDataset || hasScopedContext;
+  const metricSource = usesLocalMetrics ? filteredProjects : vm.records;
+  const totalCount = usesLocalMetrics ? filteredProjects.length : (projectMetrics?.totalCount ?? projectTotalCount ?? vm.records.length);
+  const activeCount = usesLocalMetrics
     ? metricSource.filter(p => getProjectStatus(p) === "active").length 
     : (projectMetrics?.activeCount ?? metricSource.filter(p => getProjectStatus(p) === "active").length);
-  const inactiveCount = requiresCompleteDataset
+  const inactiveCount = usesLocalMetrics
     ? metricSource.filter(p => getProjectStatus(p) === "inactive").length
     : (projectMetrics?.inactiveCount ?? metricSource.filter(p => getProjectStatus(p) === "inactive").length);
-  const expiredCount = requiresCompleteDataset
+  const expiredCount = usesLocalMetrics
     ? metricSource.filter(p => getProjectStatus(p) === "expired").length
     : (projectMetrics?.expiredCount ?? metricSource.filter(p => getProjectStatus(p) === "expired").length);
 
@@ -311,14 +308,6 @@ export const ManagedProjects: React.FC<
     vm.records.forEach((r: any) => set.add(r.code.toLowerCase()));
     return set;
   }, [vm.records]);
-
-  const deviceSerialSet = React.useMemo(() => {
-    const set = new Set<string>();
-    dynamicDeviceOptions.forEach((d: any) => {
-      if (d.serial) set.add(d.serial.trim().toLowerCase());
-    });
-    return set;
-  }, [dynamicDeviceOptions]);
 
   const customerCodeSet = React.useMemo(() => {
     const set = new Set<string>();
@@ -342,6 +331,20 @@ export const ManagedProjects: React.FC<
 
   const handleImportProjects = async (validRows: any[]) => {
     let successCount = 0; const errorsList: string[] = [];
+    const serialNumbers = validRows
+      .map((row) => String(row.deviceSerialNumber || row.serialNumber || "").trim())
+      .filter(Boolean);
+    const matchedDevices = typeof catalog.findDeviceIdsBySerialNumbers === "function"
+      ? await catalog.findDeviceIdsBySerialNumbers(serialNumbers)
+      : dynamicDeviceOptions.map((device: any) => ({
+        id: Number(device.value || device.id),
+        serialNumber: String(device.serial || device.serialNumber || ""),
+      }));
+    const deviceIdBySerial = new Map(
+      matchedDevices
+        .filter((device) => Number.isInteger(device.id) && device.id > 0 && device.serialNumber)
+        .map((device) => [device.serialNumber.trim().toLowerCase(), device.id]),
+    );
 
     const grouped: Record<string, any[]> = {};
     for (const row of validRows) {
@@ -354,22 +357,27 @@ export const ManagedProjects: React.FC<
     for (const [codeLower, rows] of Object.entries(grouped)) {
       const firstRow = rows[0];
       try {
+        const projectSerialNumbers = rows
+          .map((row) => String(row.deviceSerialNumber || row.serialNumber || "").trim())
+          .filter(Boolean);
+        const deviceIds = Array.from(new Set(projectSerialNumbers
+          .map((serialNumber) => deviceIdBySerial.get(serialNumber.toLowerCase()))
+          .filter((deviceId): deviceId is number => Number.isInteger(deviceId) && deviceId > 0)));
+        if (deviceIds.length !== new Set(projectSerialNumbers.map((serialNumber) => serialNumber.toLowerCase())).size) {
+          throw new Error("Có Thiết bị không tồn tại hoặc không thể phân giải theo Số Serial.");
+        }
+
         const saved = await service.import({
           code: firstRow.code || "",
           projectName: firstRow.name || firstRow.projectName || firstRow.code || "",
           customerName: firstRow.customerCode || firstRow.customerName || "",
           customerServiceStartAt: firstRow.serviceStartDate ? new Date(firstRow.serviceStartDate) : new Date(),
           customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
-          deviceSerialNumber: firstRow.deviceSerialNumber || firstRow.serialNumber || "",
+          deviceIds,
           poCode: firstRow.poId || firstRow.poCode || "",
           customerWarning: firstRow.customerWarning || "",
         });
         if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
-        
-        const serialNumbers = rows.map(r => r.deviceSerialNumber || r.serialNumber || "").filter(Boolean);
-        if (serialNumbers.length > 0 && catalog.linkDevicesToProject) {
-           await catalog.linkDevicesToProject(saved.id, serialNumbers);
-        }
 
         successCount++;
       } catch (err: any) {
@@ -559,7 +567,6 @@ export const ManagedProjects: React.FC<
         entityType="projects"
         existingKeys={existingProjectCodes}
         referencedKeys={customerCodeSet}
-        deviceKeys={deviceSerialSet}
         poKeys={poCodeSet}
         onImportConfirm={handleImportProjects}
       />

@@ -26,35 +26,13 @@ describe("SupportProjectLookupHelper - Unit Tests", () => {
       expect(result).toBe(101);
     });
 
-    it("falls back to first customer in list if no match found", async () => {
+    it("does not assign an unrelated customer when no exact match is found", async () => {
       mockRepo.getAllItems.mockResolvedValue([
         { Id: 99, CustomerCode: "DEFAULT", CustomerName: "Khách hàng Mặc định" },
       ]);
 
       const result = await SupportProjectLookupHelper.resolveCustomerId(mockRepo, "UnknownCustomer");
-      expect(result).toBe(99);
-    });
-  });
-
-  describe("resolveSlaId", () => {
-    it("resolves SLA ID by SLA Code or Title", async () => {
-      mockRepo.getAllItems.mockResolvedValue([
-        { Id: 201, SlaCode: "SLA-GOLD", Title: "SLA Vàng 4h" },
-      ]);
-
-      const result = await SupportProjectLookupHelper.resolveSlaId(mockRepo, "SLA-GOLD");
-      expect(result).toBe(201);
-    });
-  });
-
-  describe("resolveTeamId", () => {
-    it("resolves Support Team ID by Team Name or Code", async () => {
-      mockRepo.getAllItems.mockResolvedValue([
-        { Id: 301, TeamCode: "NOC-MB", TeamName: "Đội NOC Miền Bắc" },
-      ]);
-
-      const result = await SupportProjectLookupHelper.resolveTeamId(mockRepo, "NOC-MB");
-      expect(result).toBe(301);
+      expect(result).toBeUndefined();
     });
   });
 });

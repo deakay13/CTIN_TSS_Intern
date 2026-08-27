@@ -2,17 +2,12 @@ import * as React from "react";
 import {
   DefaultButton,
   DetailsList,
-  Dropdown,
   Icon,
   IconButton,
   type IButtonStyles,
   type IColumn,
-  type IDropdownOption,
-  type IDropdownStyles,
-  type ISearchBoxStyles,
   MessageBar,
   MessageBarType,
-  SearchBox,
   SelectionMode,
   Stack,
 } from "@fluentui/react";
@@ -28,17 +23,13 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import {
-  EMPLOYEE_CAPABILITY_LEVELS,
-  EMPLOYEE_CAPABILITY_REGIONS,
-  EMPLOYEE_CAPABILITY_ROLES,
-  type EmployeeCapabilityLevel,
-  type EmployeeCapabilityRegion,
   type EmployeeCapabilityRole,
   type IEmployeeCapability,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
-import { EmployeeCapabilityViewModel, type EmployeeCapabilityStatusFilter } from "../viewModels/EmployeeCapabilityViewModel";
+import { EmployeeCapabilityViewModel } from "../viewModels/EmployeeCapabilityViewModel";
 import { EmployeeCapabilityFormDialog } from "./EmployeeCapabilityFormDialog";
+import { EmployeeCapabilityFilters } from "./EmployeeCapabilityFilters";
 import { AdmTabHeader } from "./AdmTabHeader";
 
 export interface IEmployeeCapabilityManagementPanelProps {
@@ -50,97 +41,6 @@ interface IStatusConfirmation {
   readonly item: IEmployeeCapability;
   readonly nextIsActive: boolean;
 }
-
-const STATUS_OPTIONS = [
-  { key: "ALL", text: "Tất cả trạng thái" },
-  { key: "Active", text: "Đang hoạt động" },
-  { key: "Inactive", text: "Đã ngừng" },
-];
-
-const SEARCH_BOX_STYLES: ISearchBoxStyles = {
-  root: {
-    borderRadius: "8px",
-    border: "1px solid #cbd5e1",
-    height: "36px",
-    backgroundColor: "#ffffff",
-    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
-    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-    selectors: {
-      ":hover": { borderColor: "#0078d4", boxShadow: "0 2px 4px -1px rgba(0, 120, 212, 0.1)" },
-      ":focus-within": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
-      "::after": { display: "none" },
-    },
-  },
-  field: {
-    fontSize: "13.5px",
-    color: "#1e293b",
-    selectors: { "::placeholder": { color: "#94a3b8", opacity: 1 } },
-  },
-  iconContainer: { color: "#0078d4", fontSize: "15px" },
-  clearButton: {
-    selectors: {
-      ".ms-Button": { color: "#94a3b8" },
-      ".ms-Button:hover": { color: "#e11d48", backgroundColor: "#ffe4e6", borderRadius: "4px" },
-    },
-  },
-};
-
-const FILTER_CALLOUT_PROPS = {
-  calloutMaxHeight: 260,
-};
-
-const dropdownStyles = (width: number | string, calloutMinWidth = 240): Partial<IDropdownStyles> => ({
-  root: { width },
-  title: {
-    height: "36px",
-    lineHeight: "34px",
-    borderRadius: "8px",
-    border: "1px solid #cbd5e1",
-    backgroundColor: "#ffffff",
-    fontSize: "13px",
-    color: "#1e293b",
-    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
-    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-    selectors: {
-      ":hover": { borderColor: "#0078d4", backgroundColor: "#f8fafc" },
-      ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
-    },
-  },
-  caretDownWrapper: { height: "34px", lineHeight: "34px", color: "#0078d4" },
-  dropdownItemsWrapper: {
-    maxHeight: 250,
-    overflowY: "auto",
-  },
-  dropdownItem: {
-    minHeight: 34,
-    fontSize: "13px",
-    selectors: {
-      ":hover": { backgroundColor: "#f1f5f9" },
-    },
-  },
-  dropdownItemSelected: {
-    minHeight: 34,
-    fontSize: "13px",
-    backgroundColor: "#eff6ff",
-    color: "#1d4ed8",
-    fontWeight: 600,
-    selectors: {
-      ":hover": { backgroundColor: "#dbeafe" },
-    },
-  },
-  dropdownOptionText: {
-    fontSize: "13px",
-    whiteSpace: "nowrap",
-  },
-  callout: {
-    maxHeight: 260,
-    minWidth: typeof width === "number" ? Math.max(width, calloutMinWidth) : calloutMinWidth,
-    borderRadius: "8px",
-    border: "1px solid #cbd5e1",
-    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
-    overflow: "hidden",
-  },
-});
 
 const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
   root: {
@@ -470,70 +370,14 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </MessageBar>
       )}
 
-      <Stack
-        horizontal={!isMobile}
-        wrap
-        verticalAlign="center"
-        tokens={{ childrenGap: 10 }}
-        style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}
-      >
-        <div style={{ flex: isMobile ? undefined : "1 1 240px", width: isMobile ? "100%" : undefined }}>
-          <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc dự án" value={viewModel.searchQuery} styles={SEARCH_BOX_STYLES} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }} />
-        </div>
-        <Dropdown
-          ariaLabel="Lọc theo lĩnh vực"
-          placeholder="Tất cả lĩnh vực"
-          selectedKey={viewModel.domainFilterId}
-          options={([{ key: "", text: "Tất cả lĩnh vực" } as IDropdownOption]).concat(viewModel.snapshot.domains.map((item) => ({ key: item.id, text: item.title })))}
-          styles={dropdownStyles(isMobile ? "100%" : 175, 240)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setDomainFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }}
-        />
-        <Dropdown
-          ariaLabel="Lọc theo chuyên môn"
-          placeholder="Tất cả chuyên môn"
-          selectedKey={viewModel.specializationFilterId}
-          options={([{ key: "", text: "Tất cả chuyên môn" } as IDropdownOption]).concat(viewModel.snapshot.specializations.filter((item) => viewModel.domainFilterId === undefined || item.domainId === viewModel.domainFilterId).map((item) => ({ key: item.id, text: item.title })))}
-          styles={dropdownStyles(isMobile ? "100%" : 190, 290)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setSpecializationFilterId(option?.key === "" ? undefined : Number(option?.key)); forceRender(); }}
-        />
-        <Dropdown
-          ariaLabel="Lọc theo khu vực"
-          placeholder="Tất cả khu vực"
-          selectedKey={viewModel.regionFilter}
-          options={[{ key: "", text: "Tất cả khu vực" }].concat(EMPLOYEE_CAPABILITY_REGIONS.map((item) => ({ key: item, text: item })))}
-          styles={dropdownStyles(isMobile ? "100%" : 145, 180)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setRegionFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRegion); forceRender(); }}
-        />
-        <Dropdown
-          ariaLabel="Lọc theo vai trò"
-          placeholder="Tất cả vai trò"
-          selectedKey={viewModel.roleFilter}
-          options={[{ key: "", text: "Tất cả vai trò" }].concat(EMPLOYEE_CAPABILITY_ROLES.map((item) => ({ key: item, text: ROLE_LABELS[item] })))}
-          styles={dropdownStyles(isMobile ? "100%" : 160, 200)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setRoleFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRole); forceRender(); }}
-        />
-        <Dropdown
-          ariaLabel="Lọc theo cấp hỗ trợ"
-          placeholder="Tất cả cấp"
-          selectedKey={viewModel.levelFilter}
-          options={[{ key: "", text: "Tất cả cấp" }].concat(EMPLOYEE_CAPABILITY_LEVELS.map((item) => ({ key: item, text: item })))}
-          styles={dropdownStyles(isMobile ? "100%" : 130, 150)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setLevelFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityLevel); forceRender(); }}
-        />
-        <Dropdown
-          ariaLabel="Lọc theo trạng thái"
-          selectedKey={viewModel.statusFilter}
-          options={STATUS_OPTIONS}
-          styles={dropdownStyles(isMobile ? "100%" : 165, 180)}
-          calloutProps={FILTER_CALLOUT_PROPS}
-          onChange={(_, option) => { viewModel.setStatusFilter((option?.key || "ALL") as EmployeeCapabilityStatusFilter); forceRender(); }}
-        />
-      </Stack>
+      <EmployeeCapabilityFilters
+        viewModel={viewModel}
+        isMobile={isMobile}
+        roleLabels={ROLE_LABELS}
+        hasActiveFilters={hasActiveFilters}
+        onFiltersChanged={forceRender}
+        onResetFilters={handleResetFilters}
+      />
 
       {records.length === 0 ? (
         <Stack

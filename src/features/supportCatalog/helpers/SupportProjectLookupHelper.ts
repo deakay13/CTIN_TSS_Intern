@@ -26,18 +26,7 @@ export class SupportProjectLookupHelper {
           (c.CustomerName && String(c.CustomerName).trim().toLowerCase() === target) ||
           (c.Title && String(c.Title).trim().toLowerCase() === target)
       );
-      // 2. Substring/Partial match
-      if (!match) {
-        match = customers.find(
-          (c) =>
-            (c.CustomerCode && String(c.CustomerCode).trim().toLowerCase().includes(target)) ||
-            (c.CustomerName && String(c.CustomerName).trim().toLowerCase().includes(target)) ||
-            (c.Title && String(c.Title).trim().toLowerCase().includes(target)) ||
-            target.includes(String(c.CustomerName || "").trim().toLowerCase()) ||
-            target.includes(String(c.CustomerCode || "").trim().toLowerCase())
-        );
-      }
-      return match ? match.Id : customers[0].Id;
+      return match?.Id;
     } catch {
       // ignore
     }
