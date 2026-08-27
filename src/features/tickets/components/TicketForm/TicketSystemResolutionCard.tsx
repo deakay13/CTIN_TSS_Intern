@@ -43,7 +43,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           <strong>Thông tin dịch vụ và điều phối đề xuất</strong>
           <p>{isOutOfScope
             ? "Số sê-ri ngoài phạm vi. SLA Out of scope sẽ được áp dụng sau khi hoàn tất các thông tin phân loại bắt buộc."
-            : "Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu."}</p>
+            : "Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn số sê-ri, Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu."}</p>
         </div>
       </section>
     );

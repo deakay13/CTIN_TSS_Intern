@@ -11,6 +11,9 @@ export const toTicketSerialLookupMessage = (error: unknown): string => {
   if (/SPQueryThrottledException|list view threshold|exceeds the list view threshold/i.test(message)) {
     return "Không thể tra cứu số sê-ri vì truy vấn SharePoint vượt ngưỡng danh sách. Vui lòng thu hẹp từ khóa hoặc liên hệ quản trị viên kiểm tra chỉ mục cột Số sê-ri.";
   }
+  if (/quá nhiều khoảng Id rỗng/i.test(message)) {
+    return "Danh mục thiết bị quá lớn để lọc số sê-ri an toàn. Vui lòng liên hệ quản trị viên bổ sung chỉ mục hoặc cấu hình tra cứu chuyên dụng.";
+  }
   if (/Multiple active devices use serial number/i.test(message)) {
     return "Có nhiều thiết bị đang hoạt động dùng cùng số sê-ri. Vui lòng liên hệ quản trị viên để chuẩn hóa danh mục thiết bị.";
   }

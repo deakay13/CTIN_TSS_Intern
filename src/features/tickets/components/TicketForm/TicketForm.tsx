@@ -205,6 +205,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         loadSerialOptions={catalog.searchSerialOptions}
         loadDeviceOptions={catalog.loadDeviceOptions}
         onCheckSerial={(serialNumber) => void vm.checkSerial(serialNumber)}
+        onDeviceSelected={vm.handleDeviceSelected}
         onChange={handleScopeChange}
         projects={catalog.projects}
         scopeError={scopeError || vm.submitScopeError}

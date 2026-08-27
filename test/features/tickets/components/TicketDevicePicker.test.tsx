@@ -33,8 +33,9 @@ describe("TicketDevicePicker", () => {
     ]);
   });
 
-  it("updates both device and serial when a lazy-loaded option is selected", () => {
+  it("applies a lazy-loaded device selection atomically", () => {
     const onChange = jest.fn();
+    const onDeviceSelected = jest.fn();
     const renderer = create(React.createElement(TicketScopeFields, {
       values: { customerId: 52, supportProjectId: 101, serial: "" },
       errors: {},
@@ -43,6 +44,7 @@ describe("TicketDevicePicker", () => {
       devices: [{ id: 901, label: "Router trung tâm", serial: "SN-901", supportProjectId: 101 }],
       loadDeviceOptions: jest.fn(),
       onCheckSerial: jest.fn(),
+      onDeviceSelected,
       onChange,
     }));
 
@@ -53,8 +55,8 @@ describe("TicketDevicePicker", () => {
       supportProjectId: 101,
     }));
 
-    expect(onChange).toHaveBeenNthCalledWith(1, "deviceId", 901);
-    expect(onChange).toHaveBeenNthCalledWith(2, "serial", "SN-901");
+    expect(onDeviceSelected).toHaveBeenCalledWith(expect.objectContaining({ id: 901, serial: "SN-901" }));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not reload when the parent provides a new load callback", async () => {

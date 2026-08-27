@@ -61,6 +61,7 @@ export interface ITicketScopeFieldsProps {
   loadSerialOptions?(keyword: string): Promise<readonly ITicketDeviceOption[]>;
   loadDeviceOptions?(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
   onCheckSerial(serialNumber?: string): void;
+  onDeviceSelected?(option: ITicketDeviceOption): void;
   onChange(field: TicketScopeField, value: number | string | boolean | undefined): void;
 }
 
@@ -82,6 +83,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   loadSerialOptions,
   loadDeviceOptions,
   onCheckSerial,
+  onDeviceSelected,
   onChange,
 }) => {
   const visibleProjects = React.useMemo(
@@ -180,7 +182,10 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             error={errors.deviceId}
             loadOptions={loadDeviceOptions}
             onChange={(option) => {
-              onChange("serial", option.serial || option.serialNumber || "");
+              if (onDeviceSelected) {
+                onDeviceSelected(option);
+                return;
+              }
               onChange("deviceId", option.id);
             }}
             projectId={values.supportProjectId}
@@ -193,7 +198,17 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
             label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
-            onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
+            onChange={(value) => {
+              const deviceId = value ? Number(value) : undefined;
+              const selected = deviceId === undefined
+                ? undefined
+                : visibleDevices.find((device) => device.id === deviceId);
+              if (selected && onDeviceSelected) {
+                onDeviceSelected(selected);
+                return;
+              }
+              onChange("deviceId", deviceId);
+            }}
             options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
             placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
             searchable

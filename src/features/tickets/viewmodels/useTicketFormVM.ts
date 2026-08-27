@@ -320,6 +320,41 @@ export const useTicketFormVM = ({
     setValues((prev) => ({ ...prev, [field]: value }));
   };
 
+  /**
+   * Apply a catalog device selection atomically.  A device option already
+   * carries its serial and project, so routing it through the generic serial
+   * change handler would incorrectly clear the Customer/Project cascade and
+   * leave the form in an idle lookup state.  The manual Customer -> Project ->
+   * Device flow is therefore treated as a confirmed in-scope selection.
+   */
+  const handleDeviceSelected = React.useCallback((option: ITicketDeviceOption): void => {
+    const serial = (option.serial || option.serialNumber || "").trim();
+    const optionProjectId = option.supportProjectId;
+    serialLookupRequestRef.current += 1;
+    setSerialProjectIds(optionProjectId === undefined ? [] : [optionProjectId]);
+    setSerialLookupStatus(serial ? "found" : "idle");
+    setSerialLookupMessage(serial
+      ? "Đã chọn thiết bị trong danh mục và ghi nhận số sê-ri."
+      : undefined);
+    setValues((current) => {
+      const projectId = optionProjectId ?? current.supportProjectId ?? current.projectId;
+      return {
+        ...current,
+        deviceId: option.id,
+        serial,
+        supportProjectId: projectId,
+        projectId,
+        scopeStatus: serial && current.customerId !== undefined && projectId !== undefined ? "InScope" : undefined,
+      };
+    });
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.serial;
+      delete next.deviceId;
+      return next;
+    });
+  }, []);
+
   const checkSerial = React.useCallback(async (serialOverride?: string): Promise<void> => {
     const serialNumber = (serialOverride || values.serial).trim();
     if (!serialNumber) {
@@ -547,6 +582,7 @@ export const useTicketFormVM = ({
     serialLookupMessage,
     serialProjectIds,
     handleScopeChange,
+    handleDeviceSelected,
     checkSerial,
     updateField,
     initiateSubmit,

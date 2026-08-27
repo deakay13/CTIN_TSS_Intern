@@ -48,6 +48,21 @@ interface IDeviceRow {
   SerialNumberNormalized?: unknown;
   Status?: unknown;
 }
+interface ITicketSerialHistoryRow {
+  Id?: unknown;
+  SerialNumber?: unknown;
+  ScopeStatus?: unknown;
+  CustomerId?: ILookup;
+  CustomerIdId?: unknown;
+  ProjectId?: ILookup;
+  ProjectIdId?: unknown;
+  DeviceId?: ILookup;
+  DeviceIdId?: unknown;
+  CustomerCode?: unknown;
+  ProjectCode?: unknown;
+  DeviceCode?: unknown;
+  Created?: unknown;
+}
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface ITeamRow { Id?: unknown; TeamCode?: unknown; TeamName?: unknown; Title?: unknown; IsActive?: unknown; }
 interface ITeamMemberRow { Id?: unknown; TeamId?: ILookup; TeamIdId?: unknown; EmployeeId?: IEmployeeLookup; EmployeeIdId?: unknown; MemberRole?: unknown; }
@@ -55,9 +70,15 @@ interface ITicketWorkloadRow { Id?: unknown; Status?: unknown; AssignedTeamId?: 
 interface ITicketSlaStatusRow { Id?: unknown; TicketId?: ILookup; TicketIdId?: unknown; SlaStatus?: string; }
 interface IEmployeeRow { Id?: unknown; Email?: unknown; Title?: unknown; FullName?: unknown; IsTssActive?: unknown; }
 
+const SERIAL_SEARCH_ID_RANGE_SIZE = 2000;
+const SERIAL_SEARCH_BATCH_SIZE = 8;
+const SERIAL_SEARCH_MAX_ID = 200000;
+
 export class SharePointTicketCatalogGateway
   extends ListRepository
   implements ITicketCatalogGateway {
+  private serialSearchRowsPromise?: Promise<readonly IDeviceRow[]>;
+
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -181,15 +202,35 @@ export class SharePointTicketCatalogGateway
     if (normalized.length < 3) return [];
     const deviceList = this.requiredList(ENV_TSS_DEVICES_LIST_TITLE, "TSS_DEVICES_LIST_TITLE");
     const escaped = normalized.replace(/'/g, "''");
-    const devices = await this.getAllItems<IDeviceRow>(deviceList, {
-      select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-      // SerialNumberNormalized is indexed on the live list. Prefix search was
-      // verified against TestSite and is capped to a small suggestion set.
-      filter: `startswith(SerialNumberNormalized,'${escaped}')`,
-      top: 20,
-      orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
-    });
+    let devices: readonly IDeviceRow[];
+    try {
+      const page = await this.getItems<IDeviceRow>(deviceList, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        // SharePoint REST uses substringof (OData v3).  This deliberately searches
+        // the complete normalized serial so users can find a device by characters
+        // in the middle or at the end, not only by its prefix.
+        filter: `substringof('${escaped}',SerialNumberNormalized)`,
+        top: 20,
+        orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
+      });
+      // Suggestions are intentionally capped to one page.  Do not use
+      // getAllItems here: following every nextLink would turn a type-ahead
+      // lookup into an unbounded list scan.
+      devices = page.items;
+    } catch (error) {
+      if (!this.isListViewThresholdError(error)) throw error;
+      // Contains filters cannot use the SerialNumberNormalized index on some
+      // large SharePoint lists.  Fall back to bounded Id ranges (Id is indexed)
+      // and perform the substring match locally instead of issuing an unbounded
+      // list query that would trigger SPQueryThrottledException.
+      console.warn("[TKT_SERIAL_SEARCH_THRESHOLD_FALLBACK]", {
+        listTitle: deviceList,
+        searchLength: normalized.length,
+      });
+      devices = await this.loadSerialSearchRows(deviceList);
+    }
     return devices
+      .filter((item) => this.optionalText(item.SerialNumberNormalized)?.toUpperCase().includes(normalized))
       .filter((item) => isOperatingSupportAssetStatus(item.Status))
       .map((item) => ({
         id: this.requiredId(item.Id, "Device"),
@@ -197,7 +238,57 @@ export class SharePointTicketCatalogGateway
         name: this.optionalText(item.DeviceName),
         serialNumber: this.requiredText(item.SerialNumberNormalized, "SerialNumberNormalized"),
         isActive: true,
-      }));
+      }))
+      .slice(0, 20);
+  }
+
+  private async loadSerialSearchRows(deviceList: string): Promise<readonly IDeviceRow[]> {
+    if (!this.serialSearchRowsPromise) {
+      this.serialSearchRowsPromise = this.loadSerialSearchRowsUncached(deviceList).catch((error) => {
+        this.serialSearchRowsPromise = undefined;
+        throw error;
+      });
+    }
+    return this.serialSearchRowsPromise;
+  }
+
+  private async loadSerialSearchRowsUncached(deviceList: string): Promise<readonly IDeviceRow[]> {
+    const maxIdPage = await this.getItems<{ Id?: unknown }>(deviceList, {
+      select: ["Id"],
+      // Id is the SharePoint system index.  The descending top-one query finds
+      // the upper bound without reading the whole list.
+      filter: "Id gt 0",
+      top: 1,
+      orderBy: [{ field: "Id", ascending: false }],
+    });
+    const maxId = this.toNumber(maxIdPage.items[0]?.Id);
+    if (!maxId) return [];
+    if (maxId > SERIAL_SEARCH_MAX_ID) {
+      throw new Error("Danh sách thiết bị có quá nhiều khoảng Id rỗng để tra cứu số sê-ri an toàn.");
+    }
+
+    const ranges: { start: number; end: number }[] = [];
+    for (let start = 1; start <= maxId; start += SERIAL_SEARCH_ID_RANGE_SIZE) {
+      ranges.push({ start, end: Math.min(start + SERIAL_SEARCH_ID_RANGE_SIZE, maxId + 1) });
+    }
+
+    const rows: IDeviceRow[] = [];
+    for (let offset = 0; offset < ranges.length; offset += SERIAL_SEARCH_BATCH_SIZE) {
+      const batch = ranges.slice(offset, offset + SERIAL_SEARCH_BATCH_SIZE);
+      const pages = await Promise.all(batch.map((range) => this.getItems<IDeviceRow>(deviceList, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        filter: `Id ge ${range.start} and Id lt ${range.end}`,
+        top: SERIAL_SEARCH_ID_RANGE_SIZE,
+        orderBy: [{ field: "Id", ascending: true }],
+      })));
+      pages.forEach((page) => rows.push(...page.items));
+    }
+    return rows;
+  }
+
+  private isListViewThresholdError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : String(error);
+    return /SPQueryThrottledException|list view threshold|2147024860|exceeds the list view threshold/i.test(message);
   }
 
   public async resolveDeviceBySerial(serialNumber: string): Promise<{
@@ -239,7 +330,15 @@ export class SharePointTicketCatalogGateway
     const operatingDevices = devices.filter((item) => isOperatingSupportAssetStatus(item.Status));
     if (operatingDevices.length > 1) throw new Error(`Multiple active devices use serial number '${normalized}'.`);
     const device = operatingDevices[0];
-    if (!device) return undefined;
+    if (!device) {
+      // An out-of-scope Ticket persists the SN even when MDM has no Device
+      // row.  Once an authorized correction adds all three lookup references
+      // to that Ticket, use the indexed Ticket serial as a conservative
+      // recovery path; never invent a Device ID or a master-data snapshot.
+      return devices.length === 0
+        ? this.resolveDeviceFromTicketHistory(normalized, escaped)
+        : undefined;
+    }
 
     const deviceId = this.requiredId(device.Id, "Device");
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
@@ -301,6 +400,75 @@ export class SharePointTicketCatalogGateway
         name: this.optionalText(project.ProjectName),
         serviceStartDate: this.optionalText(project.ServiceStartDate),
       })),
+    };
+  }
+
+  private async resolveDeviceFromTicketHistory(
+    normalizedSerial: string,
+    escapedSerial: string,
+  ): Promise<{
+    id: number;
+    projectId: number;
+    customerId: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    projects?: readonly {
+      id: number;
+      customerId: number;
+      code: string;
+      name?: string;
+      serviceStartDate?: string;
+    }[];
+  } | undefined> {
+    const ticketList = this.requiredList(ENV_TSS_TICKETS_LIST_TITLE, "TSS_TICKETS_LIST_TITLE");
+    const result = await this.getItems<ITicketSerialHistoryRow>(ticketList, {
+      select: [
+        "Id",
+        "SerialNumber",
+        "ScopeStatus",
+        "CustomerId/Id",
+        "ProjectId/Id",
+        "DeviceId/Id",
+        "CustomerCode",
+        "ProjectCode",
+        "DeviceCode",
+        "Created",
+      ],
+      expand: ["CustomerId", "ProjectId", "DeviceId"],
+      filter: `SerialNumber eq '${escapedSerial}'`,
+      top: 20,
+      orderBy: [{ field: "Created", ascending: false }],
+    });
+    const row = result.items.find((item) => {
+      const scopeStatus = this.optionalText(item.ScopeStatus);
+      if (scopeStatus === "OutOfScope" || scopeStatus === "NeedsReview") return false;
+      return this.lookupId(item.CustomerId, item.CustomerIdId) !== undefined
+        && this.lookupId(item.ProjectId, item.ProjectIdId) !== undefined
+        && this.lookupId(item.DeviceId, item.DeviceIdId) !== undefined
+        && this.optionalText(item.DeviceCode) !== undefined;
+    });
+    if (!row) return undefined;
+
+    const customerId = this.requiredLookupId(row.CustomerId, row.CustomerIdId, "Ticket.CustomerId");
+    const projectId = this.requiredLookupId(row.ProjectId, row.ProjectIdId, "Ticket.ProjectId");
+    const deviceId = this.requiredLookupId(row.DeviceId, row.DeviceIdId, "Ticket.DeviceId");
+    const code = this.requiredText(row.DeviceCode, "Ticket.DeviceCode");
+    const serialNumber = this.optionalText(row.SerialNumber) || normalizedSerial;
+    const projectCode = this.optionalText(row.ProjectCode) || String(projectId);
+    return {
+      id: deviceId,
+      projectId,
+      customerId,
+      code,
+      name: code,
+      serialNumber,
+      projects: [{
+        id: projectId,
+        customerId,
+        code: projectCode,
+        name: projectCode,
+      }],
     };
   }
 

@@ -132,8 +132,7 @@ describe("TicketForm", () => {
     const rendered = JSON.stringify(renderer.toJSON());
     expect(renderer.root.findAllByType("li")).toHaveLength(0);
     expect(rendered).toContain("Vui lòng nhập tiêu đề yêu cầu.");
-    expect(rendered).toContain("khách hàng");
-    expect(rendered).toContain("dự án");
+    expect(rendered).toContain("Vui lòng nhập số sê-ri thiết bị.");
     expect(rendered).toContain("mức độ nghiêm trọng");
     expect(rendered).toContain("mức ưu tiên");
     expect(rendered).toContain("loại phiếu");
@@ -297,7 +296,7 @@ describe("TicketForm", () => {
       { value: "3", label: "Cao" },
     ]);
     expect(severityField!.props.value).toBe("2");
-    expect(severityField!.props.disabled).toBe(true);
+    expect(severityField!.props.disabled).toBe(false);
     expect(catalogAdapter.loadProjectSlaCoverage).toHaveBeenCalledWith(10);
     expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
@@ -340,7 +339,7 @@ describe("TicketForm", () => {
     expect(JSON.stringify(renderer.toJSON())).toContain("Đang tải mức độ nghiêm trọng theo liên kết SLA của dự án...");
   });
 
-  it("shows that the Project has no applicable SLA policy when mapping and default SLA are absent", async () => {
+  it("keeps the SLA preview pending until the mandatory serial is checked", async () => {
     const catalogAdapter = {
       loadCustomers: jest.fn().mockResolvedValue([]),
       loadProjects: jest.fn().mockResolvedValue([]),
@@ -379,7 +378,6 @@ describe("TicketForm", () => {
       .find((field) => field.props.label === "Mức độ nghiêm trọng");
     expect(severityField!.props.options).toEqual([]);
     expect(severityField!.props.value).toBe("");
-    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án chưa được áp dụng chính sách SLA nào.");
   });
 
   it("resolves ADM routing once classification and SLA are available", async () => {

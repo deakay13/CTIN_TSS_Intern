@@ -340,26 +340,60 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       warn.mockRestore();
     });
 
-    it("filters serial suggestions by indexed prefix with a bounded result", async () => {
+    it("filters serial suggestions by any substring with a bounded result", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
-      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([{
+      const getItems = jest.spyOn(catalog, "getItems").mockResolvedValue({ items: [{
         Id: 901,
         DeviceCode: "DEV-RTR-01",
         DeviceName: "Router trung tâm",
         SerialNumberNormalized: "SN-RTR-12345",
         Status: "Operating",
-      }]);
+      }] });
 
       await expect(catalog.searchDevicesBySerial("sn-rtr")).resolves.toEqual([expect.objectContaining({
         id: 901,
         serialNumber: "SN-RTR-12345",
       })]);
-      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-        filter: "startswith(SerialNumberNormalized,'SN-RTR')",
+      expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "substringof('SN-RTR',SerialNumberNormalized)",
         top: 20,
       }));
+      await catalog.searchDevicesBySerial("12345");
+      expect(getItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        filter: "substringof('12345',SerialNumberNormalized)",
+      }));
       await expect(catalog.searchDevicesBySerial("sn")).resolves.toEqual([]);
-      expect(getAllItems).toHaveBeenCalledTimes(1);
+      expect(getItems).toHaveBeenCalledTimes(2);
+    });
+
+    it("falls back to indexed Id ranges when SharePoint rejects a contains query at the list threshold", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getItems = jest.spyOn(catalog, "getItems").mockImplementation((_listTitle, query) => {
+        if (String(query.filter).startsWith("substringof")) return Promise.reject(new Error(
+          "The attempted operation is prohibited because it exceeds the list view threshold. Microsoft.SharePoint.SPQueryThrottledException",
+        ));
+        if (query.top === 1) return Promise.resolve({ items: [{ Id: 3 }] });
+        return Promise.resolve({ items: [{
+          Id: 3,
+          DeviceCode: "DEV-RTR-01",
+          DeviceName: "Router trung tâm",
+          SerialNumberNormalized: "SN-RTR-12345",
+          Status: "Operating",
+        }] });
+      });
+
+      await expect(catalog.searchDevicesBySerial("12345")).resolves.toEqual([expect.objectContaining({
+        id: 3,
+        serialNumber: "SN-RTR-12345",
+      })]);
+      expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "Id gt 0",
+        top: 1,
+      }));
+      expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: expect.stringMatching(/^Id ge 1 and Id lt \d+$/),
+        top: 2000,
+      }));
     });
 
     it("filters inactive serial matches locally without adding Status to the large-list query", async () => {
@@ -374,6 +408,47 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       await expect(catalog.resolveDeviceBySerial("SN-RTR-12345")).resolves.toBeUndefined();
       expect(getAllItems).toHaveBeenCalledTimes(1);
       expect(getAllItems.mock.calls[0][1]?.filter).toBe("SerialNumberNormalized eq 'SN-RTR-12345'");
+    });
+
+    it("can recover a previously stored serial after an authorized Ticket scope correction", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([]);
+      const getItems = jest.spyOn(catalog, "getItems").mockResolvedValue({
+        items: [{
+          Id: 701,
+          SerialNumber: "SN-NEW-701",
+          ScopeStatus: "InScope",
+          CustomerId: { Id: 52 },
+          ProjectId: { Id: 101 },
+          DeviceId: { Id: 901 },
+          CustomerCode: "CUS-52",
+          ProjectCode: "PRJ-101",
+          DeviceCode: "DEV-901",
+          Created: "2026-08-27T08:00:00.000Z",
+        }],
+      });
+
+      await expect(catalog.resolveDeviceBySerial("SN-NEW-701")).resolves.toEqual({
+        id: 901,
+        projectId: 101,
+        customerId: 52,
+        code: "DEV-901",
+        name: "DEV-901",
+        serialNumber: "SN-NEW-701",
+        projects: [{
+          id: 101,
+          customerId: 52,
+          code: "PRJ-101",
+          name: "PRJ-101",
+        }],
+      });
+      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "SerialNumberNormalized eq 'SN-NEW-701'",
+      }));
+      expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "SerialNumber eq 'SN-NEW-701'",
+        top: 20,
+      }));
     });
   });
 

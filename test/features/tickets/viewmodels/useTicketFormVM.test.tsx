@@ -100,6 +100,38 @@ describe("useTicketFormVM create classification", () => {
     expect(onSerialResolved).toHaveBeenCalledWith(undefined);
   });
 
+  it("keeps Customer and Project when the manual flow selects a device", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        supportDevices: [{ id: 901, label: "Router", serial: "SN-901", supportProjectId: 10 }],
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleDeviceSelected({
+      id: 901,
+      label: "Router",
+      serial: "SN-901",
+      supportProjectId: 10,
+    }));
+
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 1,
+      supportProjectId: 10,
+      projectId: 10,
+      deviceId: 901,
+      serial: "SN-901",
+      scopeStatus: "InScope",
+    }));
+    expect(vm.serialLookupStatus).toBe("found");
+  });
+
   it("preserves classification values supplied by an upstream intake source", () => {
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
