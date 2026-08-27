@@ -1,5 +1,9 @@
 import type { IBusinessCalendarRepository } from "../models/IBusinessCalendar";
 import type {
+  ICalendarException,
+  ICalendarExceptionRepository,
+} from "../models/ICalendarException";
+import type {
   ISlaAdministrationDataSource,
   ISlaAdministrationSnapshot,
   ISlaRecalculationCatalog,
@@ -81,6 +85,7 @@ export interface ISharePointSlaAdministrationRepositories {
   policies: ISlaPolicyAdministrationRepository;
   warnings: ISlaWarningPolicyRepository;
   calendars: IBusinessCalendarRepository;
+  calendarExceptions: ICalendarExceptionRepository;
   mappings: ISlaProjectMappingAdministrationRepository;
   ticketWorkspace: ISlaTicketAdministrationWorkspace;
   notifications: ISlaNotificationRepository;
@@ -118,6 +123,7 @@ implements ISlaAdministrationDataSource {
       policies,
       warnings,
       calendars,
+      calendarExceptions,
       mappings,
       ticketSlas,
       notificationLogs,
@@ -125,6 +131,7 @@ implements ISlaAdministrationDataSource {
       this.loadPart("policies", this.repositories.policies.getAll()),
       this.loadPart("warnings", this.repositories.warnings.getAll()),
       this.loadPart("calendars", this.repositories.calendars.getAll()),
+      this.loadPart("calendarExceptions", this.repositories.calendarExceptions.getAll()),
       this.loadPart("mappings", this.repositories.mappings.getAll()),
       this.loadPart("ticketWorkspace", ticketSlasPromise),
       this.loadPart("notifications", this.repositories.notifications.getAll()),
@@ -133,6 +140,7 @@ implements ISlaAdministrationDataSource {
       policies,
       warnings,
       calendars,
+      calendarExceptions,
       mappings,
       ticketSla: ticketSlas[0] || emptyTicketSla(),
       ticketSlas,
@@ -148,6 +156,7 @@ implements ISlaAdministrationDataSource {
       policyCount: policies.length,
       warningCount: warnings.length,
       calendarCount: calendars.length,
+      calendarExceptionCount: calendarExceptions.length,
       mappingCount: mappings.length,
       notificationCount: notificationLogs.length,
     }));
@@ -257,6 +266,12 @@ implements ISlaAdministrationDataSource {
     calendar: Parameters<IBusinessCalendarRepository["save"]>[0],
   ): ReturnType<IBusinessCalendarRepository["save"]> {
     return this.repositories.calendars.save(calendar);
+  }
+
+  public saveCalendarException(
+    exception: ICalendarException,
+  ): Promise<ICalendarException> {
+    return this.repositories.calendarExceptions.save(exception);
   }
 
   public saveMapping(

@@ -8,6 +8,7 @@ export type SlaSection =
   | "definitions"
   | "mappings"
   | "calendars"
+  | "calendarExceptions"
   | "warnings"
   | "events";
 
@@ -27,6 +28,10 @@ export const SLA_SECTION_META: Record<
     label: "Lịch chính sách",
     description: "Thiết lập múi giờ, khung giờ hoạt động và ngày nghỉ.",
   },
+  calendarExceptions: {
+    label: "Danh sách ngày nghỉ",
+    description: "Quản lý ngày nghỉ lễ và ngày làm bù dùng chung cho các lịch chính sách.",
+  },
   warnings: {
     label: "Chính sách cảnh báo",
     description: "Cấu hình ngưỡng cảnh báo và quy tắc leo thang.",
@@ -45,6 +50,7 @@ const SLA_TABS: TabItem[] =
       definitions: "Timer",
       mappings: "Link",
       calendars: "Calendar",
+      calendarExceptions: "Calendar",
       warnings: "Warning",
       events: "Event",
     }[section],

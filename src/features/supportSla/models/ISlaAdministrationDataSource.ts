@@ -1,4 +1,5 @@
 import type { IBusinessCalendar } from "./IBusinessCalendar";
+import type { ICalendarException } from "./ICalendarException";
 import type { ISlaProjectSlaMapping } from "./ISlaMapping";
 import type { ISlaProjectOption } from "./ISlaProjectCatalog";
 import type {
@@ -19,6 +20,7 @@ export interface ISlaAdministrationSnapshot {
   policies: readonly ISlaPolicyAdministrationRecord[];
   warnings: readonly ISlaWarningPolicyDefinition[];
   calendars: readonly IBusinessCalendar[];
+  calendarExceptions: readonly ICalendarException[];
   mappings: readonly ISlaProjectSlaMapping[];
   ticketSla: ITicketSlaAggregate;
   ticketSlas?: readonly ITicketSlaAggregate[];
@@ -59,6 +61,7 @@ export interface ISlaAdministrationDataSource {
     warning: ISlaWarningPolicyDefinition,
   ): Promise<ISlaWarningPolicyDefinition>;
   saveCalendar(calendar: IBusinessCalendar): Promise<IBusinessCalendar>;
+  saveCalendarException(exception: ICalendarException): Promise<ICalendarException>;
   saveMapping(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping>;

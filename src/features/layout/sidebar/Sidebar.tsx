@@ -49,6 +49,7 @@ const sidebarItems: readonly SidebarItem[] = [
       { id: "slaDefinitions", title: "Chính sách SLA", icon: "Timer", path: "/sla-policies?section=definitions" },
       { id: "slaMappings", title: "Liên kết dự án", icon: "Link", path: "/sla-policies?section=mappings" },
       { id: "slaCalendars", title: "Lịch chính sách", icon: "Calendar", path: "/sla-policies?section=calendars" },
+      { id: "slaCalendarExceptions", title: "Danh sách ngày nghỉ", icon: "Calendar", path: "/sla-policies?section=calendarExceptions" },
       { id: "slaWarnings", title: "Chính sách cảnh báo", icon: "Warning", path: "/sla-policies?section=warnings" },
       { id: "slaEvents", title: "Sự kiện SLA", icon: "Event", path: "/sla-policies?section=events" },
     ],

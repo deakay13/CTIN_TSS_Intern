@@ -19,7 +19,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
           updatedAt: new Date("2026-01-01T00:00:00.000Z"),
         },
         events: [],
-      }, notificationLogs: [],
+      }, calendarExceptions: [], notificationLogs: [],
     } as any;
     const repositories: ISharePointSlaAdministrationRepositories = {
       policies: {
@@ -46,6 +46,10 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
         getAll: jest.fn().mockResolvedValue(fixture.calendars),
         getById: jest.fn().mockResolvedValue(fixture.calendars[0]),
         save: jest.fn(async (calendar) => ({ ...calendar, id: 97 })),
+      },
+      calendarExceptions: {
+        getAll: jest.fn().mockResolvedValue(fixture.calendarExceptions),
+        save: jest.fn(async (exception) => ({ ...exception, id: 96 })),
       },
       mappings: {
         getAll: jest.fn().mockResolvedValue(fixture.mappings),
@@ -100,6 +104,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
 
     expect(loaded.policies).toEqual(fixture.policies);
     expect(loaded.calendars).toEqual(fixture.calendars);
+    expect(loaded.calendarExceptions).toEqual(fixture.calendarExceptions);
     expect(loaded.notificationLogs).toEqual(fixture.notificationLogs);
     expect(published.id).toBe(99);
     expect(commanded).toEqual(expect.objectContaining({

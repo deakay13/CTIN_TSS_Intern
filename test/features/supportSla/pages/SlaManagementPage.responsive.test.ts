@@ -37,6 +37,27 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const calendarsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaCalendarsSection.tsx",
+    ),
+    "utf8",
+  );
+  const calendarExceptionsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/CalendarExceptionsSection.tsx",
+    ),
+    "utf8",
+  );
+  const managementPage = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/pages/SlaManagementPage.tsx",
+    ),
+    "utf8",
+  );
 
   it("uses a full-width workspace with the required checkpoints", () => {
     expect(stylesheet).toContain(".workspace");
@@ -90,5 +111,24 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
     expect(eventsSection).not.toContain('id: "sla-events:controls"');
+  });
+
+  it("keeps the shared exception catalog available at desktop, tablet and mobile checkpoints", () => {
+    expect(calendarsSection).toContain('useIsMobile(1024)');
+    expect(calendarsSection).toContain('useIsMobile(768)');
+    expect(calendarsSection).toContain('label="Danh sách ngày nghỉ"');
+    expect(calendarsSection).toContain('!isMobile && (');
+    expect(calendarsSection).toContain('exceptions={vm.calendarExceptions}');
+    expect(calendarExceptionsSection).toContain('useIsMobile(1024)');
+    expect(calendarExceptionsSection).toContain('useIsMobile(768)');
+    expect(calendarExceptionsSection).toContain("!isCompactViewport");
+    expect(calendarExceptionsSection).toContain("isCompactViewport");
+    expect(calendarExceptionsSection).toContain("SlaMobileCardList");
+    expect(calendarExceptionsSection).toContain('id: "sla-calendar-exceptions:back"');
+    expect(calendarExceptionsSection).toContain('label: "Quay lại lịch chính sách"');
+    expect(calendarExceptionsSection).toContain('label="Quay lại lịch chính sách"');
+    expect(calendarExceptionsSection).toContain('intent: "primary"');
+    expect(calendarExceptionsSection).toContain('!isMobile && (');
+    expect(managementPage).not.toContain('label="Quay lại lịch chính sách"');
   });
 });

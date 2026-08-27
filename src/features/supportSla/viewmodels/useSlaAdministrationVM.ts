@@ -4,6 +4,7 @@ import type { IAuditHistoryState } from "@core/ui/AuditHistoryPanel";
 import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
+import type { ICalendarException } from "../models/ICalendarException";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
 import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
 import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
@@ -101,6 +102,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaWarningPolicyDefinition[]>([]);
   const [calendars, setCalendars] =
     React.useState<readonly IBusinessCalendar[]>([]);
+  const [calendarExceptions, setCalendarExceptions] =
+    React.useState<readonly ICalendarException[]>([]);
   const [mappings, setMappings] =
     React.useState<readonly ISlaProjectSlaMapping[]>([]);
   const [projects, setProjects] =
@@ -162,6 +165,7 @@ export const useSlaAdministrationVM = (
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
         setCalendars(snapshot.calendars);
+        setCalendarExceptions(snapshot.calendarExceptions);
         const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
           mappingReadActionCode,
           { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
@@ -430,6 +434,26 @@ export const useSlaAdministrationVM = (
       return true;
     } catch (caught) {
       setError(thisError(caught, "Không thể lưu calendar."));
+      return false;
+    }
+  }, [canManageCalendar, dataSource]);
+
+  const saveCalendarException = React.useCallback(async (
+    exception: ICalendarException,
+  ): Promise<boolean> => {
+    try {
+      if (!canManageCalendar) {
+        throw new Error("SLA calendar permission is required.");
+      }
+      const saved = await dataSource.saveCalendarException(exception);
+      setCalendarExceptions((current) => [
+        ...current.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name)));
+      setError(undefined);
+      return true;
+    } catch (caught) {
+      setError(thisError(caught, "Không thể lưu ngày nghỉ/ngày làm bù."));
       return false;
     }
   }, [canManageCalendar, dataSource]);
@@ -856,6 +880,7 @@ export const useSlaAdministrationVM = (
     policies,
     warnings,
     calendars,
+    calendarExceptions,
     mappings,
     projects,
     severityOptions,
@@ -895,6 +920,7 @@ export const useSlaAdministrationVM = (
     archive,
     saveWarning,
     saveCalendar,
+    saveCalendarException,
     saveMapping,
     preview,
     monitorTicket,

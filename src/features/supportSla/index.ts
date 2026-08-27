@@ -22,6 +22,8 @@ export { default as SlaPolicyAdministrationRepository } from "./repositories/Sla
 export { default as SlaVersionHistoryReader } from "./integration/SlaVersionHistoryReader";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
 export { default as BusinessCalendarRepository } from "./repositories/BusinessCalendarRepository";
+export { default as CalendarExceptionRepository } from "./repositories/CalendarExceptionRepository";
+export { default as InMemoryCalendarExceptionRepository } from "./repositories/InMemoryCalendarExceptionRepository";
 export {
   default as BusinessCalendarPeriodRepository,
   type IBusinessCalendarPeriodRecord,
@@ -77,6 +79,7 @@ export {
   SLA_VERIFIED_SHAREPOINT_FIELDS,
   BUSINESS_CALENDAR_FIELDS,
   BUSINESS_CALENDAR_DAY_FIELDS,
+  CALENDAR_EXCEPTION_FIELDS,
   BUSINESS_CALENDAR_PERIOD_FIELDS,
   BUSINESS_CALENDAR_SCHEMA_CONTRACT,
   type ISlaSchemaColumnChange,
@@ -102,6 +105,14 @@ export {
   type IBusinessCalendarRepository,
   type IBusinessWorkingPeriod,
 } from "./models/IBusinessCalendar";
+export {
+  CALENDAR_EXCEPTION_DAY_TYPES,
+  CALENDAR_EXCEPTION_STATUSES,
+  type CalendarExceptionDayType,
+  type CalendarExceptionStatus,
+  type ICalendarException,
+  type ICalendarExceptionRepository,
+} from "./models/ICalendarException";
 export type {
   INewSlaPolicyVersion,
   IPublishSlaPolicyInput,

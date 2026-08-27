@@ -49,6 +49,7 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
       definitions: { childLabel: "Chính sách SLA", childIcon: "Timer" },
       mappings: { childLabel: "Liên kết dự án", childIcon: "Link" },
       calendars: { childLabel: "Lịch chính sách", childIcon: "Calendar" },
+      calendarExceptions: { childLabel: "Danh sách ngày nghỉ", childIcon: "Calendar" },
       warnings: { childLabel: "Chính sách cảnh báo", childIcon: "Warning" },
       events: { childLabel: "Sự kiện SLA", childIcon: "Event" },
     };
