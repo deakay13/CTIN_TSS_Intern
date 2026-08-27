@@ -691,14 +691,12 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
           ))}
         </Stack>
       ) : (
-        <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
-          <DataTable
+        <div style={{ overflowX: "auto", border: "1px solid #dbe4ee", borderRadius: 8 }}>
+          <DetailsList
             items={records as TaxonomyRecord[]}
             columns={columns}
-            loading={viewModel.isLoading}
-            scrollMode="page"
-            showPagination={true}
-            pageSize={10}
+            selectionMode={SelectionMode.none}
+            compact={isTabletOrSmaller}
           />
         </div>
       )}
