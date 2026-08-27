@@ -222,6 +222,12 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
     };
   }
 
+  public async startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    this.calls.push(`startCorrected:${ticket.id}:${projectId}:${severityId}`);
+    this.states.set(ticket.id, "OnTrack");
+    return { policyCode: "TEST-SLA", policyRevisionLabel: "1.0", policyVersion: 1, state: "OnTrack" };
+  }
+
   public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
     return {
       policyCode: "TEST-SLA",

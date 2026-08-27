@@ -205,8 +205,26 @@ export const useTicketFormCatalog = ({
     let isMounted = true;
 
     if (!activeCustomerId) {
-      setProjects([]);
-      setIsLoadingProjects(false);
+      // OutOfScope SN tickets may choose an existing Project. Load a bounded
+      // first page through the adapter's global-project seam instead of
+      // requiring a Customer first.
+      if (mode === "create" && catalogAdapter.loadProjects) {
+        setIsLoadingProjects(true);
+        void catalogAdapter.loadProjects().then((loaded) => {
+          if (isMounted) {
+            setProjects(loaded);
+            setIsLoadingProjects(false);
+          }
+        }).catch((reason: unknown) => {
+          if (isMounted) {
+            setIsLoadingProjects(false);
+            setError(toTicketUserMessage(reason, "Không thể tải danh sách Dự án hỗ trợ."));
+          }
+        });
+      } else {
+        setProjects([]);
+        setIsLoadingProjects(false);
+      }
       return () => {
         isMounted = false;
       };

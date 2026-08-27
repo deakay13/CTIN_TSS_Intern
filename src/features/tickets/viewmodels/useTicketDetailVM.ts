@@ -4,7 +4,7 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketEvent } from "../models/ITicketEvent";
 import type { ITicketStoredFormResponse } from "../contracts/ITicketDependencyGateways";
-import type { ITicketCommandResult, ITicketReadModel, TicketSlaReconcileMode } from "../contracts/ITicketContracts";
+import type { ITicketCommandResult, ITicketReadModel, ITicketScopeCorrectionInput, TicketSlaReconcileMode } from "../contracts/ITicketContracts";
 
 export interface ITicketDetailDataSource {
   loadTicket(ticketId: number): Promise<ITicket | undefined>;
@@ -12,6 +12,7 @@ export interface ITicketDetailDataSource {
   loadWorkflowCapabilities?(ticketId: number): Promise<Readonly<Record<string, boolean>> | undefined>;
   loadFormResponse?(ticketId: number, responseId: number): Promise<ITicketStoredFormResponse | undefined>;
   reconcilePendingSla?(ticketId: number, mode: TicketSlaReconcileMode): Promise<ITicketCommandResult<ITicketReadModel>>;
+  correctScope?(ticketId: number, input: ITicketScopeCorrectionInput, expectedVersion?: string): Promise<ITicketCommandResult<ITicketReadModel>>;
 }
 
 export interface IUseTicketDetailVMOptions {

@@ -212,6 +212,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         serialLookupMessage={vm.serialLookupMessage}
         serialLookupStatus={vm.serialLookupStatus}
         serialProjectIds={vm.serialProjectIds}
+        scopeResolutionState={vm.values.scopeResolutionState}
         scopeStatus={vm.values.scopeStatus}
         values={{
           customerId: vm.values.customerId,
@@ -221,6 +222,14 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
           isOverride: vm.values.isOverride,
           overrideReason: vm.values.overrideReason,
           scopeStatus: vm.values.scopeStatus,
+          scopeResolutionState: vm.values.scopeResolutionState,
+          reportedProjectId: vm.values.reportedProjectId,
+          reportedProjectText: vm.values.reportedProjectText,
+          reportedCustomerId: vm.values.reportedCustomerId,
+          serialSource: vm.values.serialSource,
+          customerProvidedConfirmed: vm.values.customerProvidedConfirmed,
+          scopeVerificationNote: vm.values.scopeVerificationNote,
+          scopeCorrectionConfirmed: vm.values.scopeCorrectionConfirmed,
         }}
       />
 
@@ -233,7 +242,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         severities={catalog.severities}
         severityLoading={catalog.isLoadingSeverities}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
-        severityRequired={vm.values.scopeStatus !== "OutOfScope"}
+        severityRequired={vm.values.scopeResolutionState !== "OutOfScope" && vm.values.scopeStatus !== "OutOfScope"}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />

@@ -12,9 +12,23 @@ export const TKT_STATUSES = [
 
 export type TktStatus = (typeof TKT_STATUSES)[number];
 
-/** Scope classification persisted on every newly created Ticket. */
+/** Canonical scope-resolution state persisted on every newly created Ticket. */
+export const TICKET_SCOPE_RESOLUTION_STATES = ["Matched", "NeedsReview", "OutOfScope", "Corrected"] as const;
+export type TicketScopeResolutionState = (typeof TICKET_SCOPE_RESOLUTION_STATES)[number];
+
+/**
+ * Transitional compatibility for the retired ScopeStatus column and callers.
+ * New code must use `scopeResolutionState`; `InScope` maps to `Matched`.
+ */
 export const TICKET_SCOPE_STATUSES = ["InScope", "NeedsReview", "OutOfScope"] as const;
 export type TicketScopeStatus = (typeof TICKET_SCOPE_STATUSES)[number];
+
+export const normalizeTicketScopeResolutionState = (
+  state?: TicketScopeResolutionState | TicketScopeStatus,
+): TicketScopeResolutionState | undefined => {
+  if (state === "InScope") return "Matched";
+  return state;
+};
 
 export const TKT_WAITING_REASONS = [
   "Customer",
@@ -87,8 +101,35 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly priority?: TicketPriority;
   /** Application-level create validation requires a non-empty serial number. */
   readonly serialNumber?: string;
+  readonly scopeResolutionState?: TicketScopeResolutionState;
+  /** @deprecated Use scopeResolutionState. */
   readonly scopeStatus?: TicketScopeStatus;
+  readonly reportedProjectId?: number;
+  readonly reportedProjectText?: string;
+  readonly reportedCustomerId?: number;
+  readonly serialSource?: string;
+  readonly customerProvidedConfirmed?: boolean;
+  readonly scopeVerificationNote?: string;
+  /** Manual form or Intake conversion; used to avoid breaking legacy callers. */
+  readonly creationContext?: "Manual" | "Intake";
   readonly idempotencyKey?: string;
+}
+
+export interface ICorrectTicketScopeCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  readonly scopeResolutionState: "Corrected";
+  readonly projectId: number;
+  readonly customerId: number;
+  readonly deviceId?: number;
+  readonly reason: string;
+}
+
+/** UI-safe correction input; actor, timestamp and correlation are supplied by the adapter. */
+export interface ITicketScopeCorrectionInput {
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly deviceId?: number;
+  readonly reason: string;
 }
 
 export interface IChangeTicketStatusCommand extends ITicketCommandMeta {
@@ -269,7 +310,14 @@ export interface ITicketReadModel {
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
   readonly serialNumber?: string;
+  readonly scopeResolutionState?: TicketScopeResolutionState;
   readonly scopeStatus?: TicketScopeStatus;
+  readonly reportedProjectId?: number;
+  readonly reportedProjectText?: string;
+  readonly reportedCustomerId?: number;
+  readonly serialSource?: string;
+  readonly customerProvidedConfirmed?: boolean;
+  readonly scopeVerificationNote?: string;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
   readonly deviceSnapshot?: ITicketDeviceSnapshot;
@@ -350,6 +398,7 @@ export interface ITicketWorkflowCapabilities {
   readonly canEscalate: boolean;
   readonly canUpdateResolutionContent: boolean;
   readonly canCorrectWorklog?: boolean;
+  readonly canCorrectScope?: boolean;
 }
 
 export interface ITicketQueryPage {
@@ -372,6 +421,7 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
 
 export interface ITicketCommandService {
   create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

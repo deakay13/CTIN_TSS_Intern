@@ -261,6 +261,33 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     return prepared.snapshot;
   }
 
+  /** Starts the Project SLA introduced by an explicit scope correction. */
+  public async startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt = new Date()): Promise<ITicketSlaSnapshot> {
+    if (!projectId || !severityId) throw new Error("Corrected SLA requires ProjectId and SeverityId.");
+    const prepared = await this.prepareConfiguration({ projectId, severityId, createdAt: occurredAt });
+    const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
+    const created = await this.addItem<ISlaCreatedRow>(slaList, {
+      TicketIdId: ticket.id,
+      SLADefinitionIdId: prepared.resolved.definition.Id,
+      PolicyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      ResponseDueAt: prepared.snapshot.responseDueAt?.toISOString(),
+      OnsiteDueAt: prepared.snapshot.onsiteDueAt?.toISOString(),
+      WorkaroundDueAt: prepared.snapshot.workaroundDueAt?.toISOString(),
+      ResolutionDueAt: prepared.snapshot.resolutionDueAt?.toISOString(),
+      SlaStatus: "On Track",
+    });
+    const slaId = this.requiredNumber(created.Id, "TSS_TicketSLA.Id");
+    await this.addEvent(ticket.id, slaId, "START", `${ticket.id}:CORRECTED:${projectId}:${severityId}`, undefined, {
+      policyCode: prepared.snapshot.policyCode,
+      policyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      responseDueAt: prepared.snapshot.responseDueAt,
+      onsiteDueAt: prepared.snapshot.onsiteDueAt,
+      workaroundDueAt: prepared.snapshot.workaroundDueAt,
+      resolutionDueAt: prepared.snapshot.resolutionDueAt,
+    }, occurredAt);
+    return prepared.snapshot;
+  }
+
   public async preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview> {
     let prepared: { resolved: IResolvedSlaDefinition; snapshot: ITicketSlaSnapshot };
     try {
@@ -663,9 +690,9 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "PolicyRevisionLabel", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketIdId eq ${ticketId}`,
-      top: 2,
+      top: 1,
+      orderBy: [{ field: "Id", ascending: false }],
     });
-    if (items.length > 1) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
     const row = items[0];
     if (!row) return undefined;
     const definitionId = this.lookupId(row.SLADefinitionId, row.SLADefinitionIdId);

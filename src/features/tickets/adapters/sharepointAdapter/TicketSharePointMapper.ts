@@ -4,6 +4,8 @@ import {
   TKT_CHANNELS,
   TKT_WAITING_REASONS,
   TICKET_SCOPE_STATUSES,
+  TICKET_SCOPE_RESOLUTION_STATES,
+  normalizeTicketScopeResolutionState,
   type ITicketReadModel,
   type ITicketSlaSnapshot,
   type TktStatus,
@@ -55,6 +57,13 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.deviceCode,
   TICKET_FIELDS.serialNumber,
   TICKET_FIELDS.scopeStatus,
+  TICKET_FIELDS.scopeResolutionState,
+  TICKET_FIELDS.reportedProjectLookupId,
+  TICKET_FIELDS.reportedProjectText,
+  TICKET_FIELDS.reportedCustomerLookupId,
+  TICKET_FIELDS.serialSource,
+  TICKET_FIELDS.customerProvidedConfirmed,
+  TICKET_FIELDS.scopeVerificationNote,
   TICKET_FIELDS.priority,
   TICKET_FIELDS.ticketType,
   TICKET_FIELDS.approvalStatus,
@@ -135,7 +144,12 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const projectCode = optionalText(item[TICKET_FIELDS.projectCode]);
   const deviceCode = optionalText(item[TICKET_FIELDS.deviceCode]);
   const serialNumber = optionalText(item[TICKET_FIELDS.serialNumber]);
-  const scopeStatus = optionalChoice(item[TICKET_FIELDS.scopeStatus], TICKET_SCOPE_STATUSES, "ScopeStatus");
+  const legacyScopeStatus = optionalChoice(item[TICKET_FIELDS.scopeStatus], TICKET_SCOPE_STATUSES, "ScopeStatus");
+  const rawScopeResolutionState = optionalText(item[TICKET_FIELDS.scopeResolutionState]);
+  const scopeResolutionState = rawScopeResolutionState
+    ? optionalChoice(rawScopeResolutionState, TICKET_SCOPE_RESOLUTION_STATES, "ScopeResolutionState")
+    : normalizeTicketScopeResolutionState(legacyScopeStatus);
+  const scopeStatus = legacyScopeStatus;
   const customerLookup = lookupObject(item[TICKET_FIELDS.customerLookup]);
   const projectLookup = lookupObject(item[TICKET_FIELDS.projectLookup]);
   const deviceLookup = lookupObject(item[TICKET_FIELDS.deviceLookup]);
@@ -161,7 +175,14 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     priority: optionalText(item[TICKET_FIELDS.priority]),
     ticketType: optionalText(item[TICKET_FIELDS.ticketType]),
     serialNumber,
+    scopeResolutionState,
     scopeStatus,
+    reportedProjectId: optionalLookupId(item[TICKET_FIELDS.reportedProjectLookup], item[TICKET_FIELDS.reportedProjectLookupId]),
+    reportedProjectText: optionalText(item[TICKET_FIELDS.reportedProjectText]),
+    reportedCustomerId: optionalLookupId(item[TICKET_FIELDS.reportedCustomerLookup], item[TICKET_FIELDS.reportedCustomerLookupId]),
+    serialSource: optionalText(item[TICKET_FIELDS.serialSource]),
+    customerProvidedConfirmed: item[TICKET_FIELDS.customerProvidedConfirmed] === true,
+    scopeVerificationNote: optionalText(item[TICKET_FIELDS.scopeVerificationNote]),
     assignedTeamId,
     assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
     createdByEmail: personEmail(item.Author),

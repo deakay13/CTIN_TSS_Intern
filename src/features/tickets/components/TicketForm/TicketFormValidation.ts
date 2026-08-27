@@ -20,20 +20,27 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   }
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
 
-  if (!values.serial.trim()) errors.serial = "Vui lòng nhập số sê-ri thiết bị.";
-  // Customer/Project/Device are optional by the new create contract. Scope
-  // consistency is checked again by the command service before persistence.
-  if (values.scopeStatus === "OutOfScope") {
-    if (values.customerId !== undefined) errors.customerId = "Số sê-ri ngoài phạm vi không được gắn Khách hàng.";
-    if (values.supportProjectId !== undefined || values.projectId !== undefined) {
-      errors.supportProjectId = "Số sê-ri ngoài phạm vi không được gắn Dự án.";
-    }
+  const serial = values.serial.trim();
+  if (!serial) errors.serial = "Vui lòng nhập số sê-ri thiết bị.";
+  else if (["N/A", "NA", "UNKNOWN", "TEST"].includes(serial.toUpperCase())) errors.serial = "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.";
+  const state = values.scopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+  // Customer/Project/Device are optional by the create contract. Canonical
+  // lookup consistency is checked again by the command service.
+  if (state === "OutOfScope") {
     if (values.deviceId !== undefined) errors.deviceId = "Số sê-ri ngoài phạm vi không được gắn Thiết bị.";
-  } else if (values.scopeStatus === "NeedsReview" && values.supportProjectId === undefined && values.projectId === undefined) {
+    if (!values.customerProvidedConfirmed) errors.customerProvidedConfirmed = "Vui lòng xác nhận số sê-ri do khách hàng cung cấp.";
+    if (!values.serialSource?.trim()) errors.serialSource = "Vui lòng nhập nguồn số sê-ri.";
+    if (!values.scopeVerificationNote?.trim()) errors.scopeVerificationNote = "Vui lòng nhập ghi chú xác minh số sê-ri.";
+  } else if (state === "NeedsReview" && values.supportProjectId === undefined && values.projectId === undefined) {
     errors.supportProjectId = "Vui lòng chọn Dự án liên kết với thiết bị.";
+  } else if (state === "Corrected") {
+    if (values.supportProjectId === undefined && values.projectId === undefined) errors.supportProjectId = "Vui lòng chọn Dự án để hiệu chỉnh phạm vi.";
+    if (values.customerId === undefined) errors.customerId = "Vui lòng chọn Khách hàng phù hợp với Dự án.";
+    if (!values.scopeCorrectionConfirmed) errors.scopeCorrectionConfirmed = "Vui lòng xác nhận hiệu chỉnh phạm vi.";
+    if (!values.scopeVerificationNote?.trim()) errors.scopeVerificationNote = "Vui lòng nhập lý do hiệu chỉnh phạm vi.";
   }
   // OutOfScope severity is derived from the published SLA definition.
-  if (values.scopeStatus !== "OutOfScope" && values.severityId === undefined) {
+  if (state !== "OutOfScope" && values.severityId === undefined) {
     errors.severityId = "Vui lòng chọn mức độ nghiêm trọng từ danh sách cấu hình.";
   }
   if (!values.priority) errors.priority = "Vui lòng chọn mức ưu tiên.";

@@ -2,11 +2,12 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
-import type { TicketScopeStatus } from "../../contracts/ITicketContracts";
+import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
   scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
   customerName?: string;
   projectName?: string;
   deviceName?: string;
@@ -34,8 +35,9 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
   resolution,
   onRetryRouting,
 }) => {
+  const scopeState = resolution.scopeResolutionState || (resolution.scopeStatus === "InScope" ? "Matched" : resolution.scopeStatus);
   if (!resolution.hasEnoughData) {
-    const isOutOfScope = resolution.scopeStatus === "OutOfScope";
+    const isOutOfScope = scopeState === "OutOfScope";
     return (
       <section className={styles.resolutionCardPlaceholder} aria-label="Thông tin kết quả đề xuất">
         <Icon iconName="Info" className={styles.placeholderIcon} />
@@ -84,7 +86,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           data-testid="service-status-pill"
         >
           <span className={styles.statusDot} aria-hidden="true" />
-          <span>{resolution.scopeStatus === "OutOfScope"
+          <span>{scopeState === "OutOfScope"
             ? "Ngoài phạm vi"
             : resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}</span>
         </div>
@@ -101,9 +103,9 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           <div className={styles.resolutionItem}>
             <span className={styles.itemLabel}>Trạng thái phạm vi</span>
             <strong className={styles.itemValue} data-testid="scope-status-value">
-              {resolution.scopeStatus === "OutOfScope"
+              {scopeState === "OutOfScope"
                 ? "Ngoài phạm vi"
-                : resolution.scopeStatus === "NeedsReview" ? "Cần chọn lại Dự án" : "Trong phạm vi"}
+                : scopeState === "NeedsReview" ? "Cần chọn lại Dự án" : scopeState === "Corrected" ? "Đã hiệu chỉnh" : "Trong phạm vi"}
             </strong>
           </div>
           <div className={styles.resolutionItem}>
@@ -207,7 +209,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
       </div>
 
       {/* Unified Notice Bar */}
-      {resolution.scopeStatus === "OutOfScope" ? (
+      {scopeState === "OutOfScope" ? (
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
           <div className={styles.noticeContent}>
             <Icon iconName="Info" className={styles.noticeIcon} />

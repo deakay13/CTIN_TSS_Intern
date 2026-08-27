@@ -138,6 +138,7 @@ export const useSharePointTssRuntime = (
     get(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
     resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
     startOutOfScope(ticket: ITicketReadModel, slaCode?: string): Promise<ITicketSlaSnapshot | void>;
+    startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketSlaSnapshot | void>;
   }>(() => {
     const gateway = sla.slaTicketGateway;
     if (!gateway) {
@@ -166,6 +167,7 @@ export const useSharePointTssRuntime = (
       }),
       resolveOutOfScope: (input) => outOfScopeGateway.resolveOutOfScope(input),
       startOutOfScope: (ticket, slaCode) => outOfScopeGateway.startOutOfScope(ticket, slaCode),
+      startCorrected: (ticket, projectId, severityId, occurredAt) => outOfScopeGateway.startCorrected(ticket, projectId, severityId, occurredAt),
       get: (ticketId) => gateway.get(ticketId) as Promise<ITicketSlaSnapshot | undefined>,
       signalMilestone: (ticketId, milestone, occurredAt) =>
         gateway.signalMilestone(ticketId, milestone, occurredAt),

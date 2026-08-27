@@ -3,6 +3,7 @@ import type {
   ITicketQueryService,
   ITicketActor,
   ITicketReadModel,
+  ITicketScopeCorrectionInput,
   ITicketWorkflowCapabilities,
   ICreateTicketCommand,
   ITriageTicketCommand,
@@ -58,6 +59,7 @@ import {
   mapReadModelToTicket,
 } from "./TicketUiReadModelMapper";
 import { getTicketAdapterErrorMessage, loadOperationalSla, relationFromSlaError } from "./TicketOperationalSlaLoader";
+import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 
@@ -188,15 +190,30 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.isOverride) {
       throw new Error("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
     }
-    const isOutOfScope = values.scopeStatus === "OutOfScope";
+    const explicitScopeResolutionState = values.scopeResolutionState;
+    const scopeResolutionState = explicitScopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+    const isOutOfScope = scopeResolutionState === "OutOfScope";
+    const isCorrected = scopeResolutionState === "Corrected";
+    const requiresScopeEvidence = explicitScopeResolutionState !== undefined;
     // Legacy callers can still create historical/manual tickets without a
     // scope status; the create form always sets the status after SN lookup and
     // therefore enforces the mandatory serial at its boundary.
-    if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
-    if (isOutOfScope && (values.customerId !== undefined || values.supportProjectId !== undefined || values.projectId !== undefined || values.deviceId !== undefined)) {
-      throw new Error("Ticket Ngoài phạm vi không được gắn Customer, Project hoặc Device.");
+    if (requiresScopeEvidence && (!values.serial?.trim() || ["N/A", "NA", "UNKNOWN", "TEST"].includes(values.serial.trim().toUpperCase()))) {
+      throw new Error("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
     }
-    if (!isOutOfScope && values.scopeStatus === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
+    if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
+    if (isOutOfScope && values.deviceId !== undefined) {
+      throw new Error("Số sê-ri ngoài phạm vi không được gắn Thiết bị chuẩn.");
+    }
+    if (isOutOfScope && requiresScopeEvidence) {
+      if (!values.customerProvidedConfirmed) throw new Error("Vui lòng xác nhận số sê-ri do khách hàng cung cấp.");
+      if (!values.serialSource?.trim()) throw new Error("Vui lòng nhập nguồn số sê-ri.");
+      if (!values.scopeVerificationNote?.trim()) throw new Error("Vui lòng nhập ghi chú xác minh số sê-ri.");
+      if (this.runtime.access && !this.runtime.access.canAction(TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate)) {
+        throw new Error("Bạn không có quyền tạo Ticket ngoài phạm vi.");
+      }
+    }
+    if (!isOutOfScope && scopeResolutionState === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
       throw new Error("Vui lòng chọn Project liên kết trước khi tạo Ticket.");
     }
     if (!isOutOfScope && values.customerId === undefined) {
@@ -205,6 +222,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     const projectId = values.supportProjectId ?? values.projectId;
     if (!isOutOfScope && (projectId === undefined || projectId === null)) {
       throw new Error("Vui lòng chọn Project hoặc hoàn tất tra cứu số sê-ri.");
+    }
+    if (isCorrected && (!values.customerId || !projectId || !values.scopeCorrectionConfirmed)) {
+      throw new Error("Ticket hiệu chỉnh phải có Customer, Project và xác nhận hiệu chỉnh hợp lệ.");
     }
     if (!isOutOfScope && (values.severityId === undefined || values.severityId === null)) {
       throw new Error("Vui lòng chọn Severity.");
@@ -240,6 +260,14 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       deviceId: values.deviceId,
       serialNumber: values.serial?.trim() || "",
       scopeStatus: values.scopeStatus,
+      scopeResolutionState: explicitScopeResolutionState,
+      reportedProjectId: values.reportedProjectId,
+      reportedProjectText: values.reportedProjectText,
+      reportedCustomerId: values.reportedCustomerId,
+      serialSource: values.serialSource,
+      customerProvidedConfirmed: values.customerProvidedConfirmed,
+      scopeVerificationNote: values.scopeVerificationNote,
+      creationContext: explicitScopeResolutionState ? "Manual" : undefined,
       severityId: values.severityId,
       priority: values.priority,
       ticketType: values.ticketType,
@@ -276,6 +304,8 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     identity: { correlationId: string; idempotencyKey: string },
   ): Promise<ITicket> {
     const projectId = values.supportProjectId ?? values.projectId;
+    const scopeResolutionState = values.scopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+    const isOutOfScope = scopeResolutionState === "OutOfScope";
 
     const occurredAt = new Date();
     const command: ICreateTicketCommand = {
@@ -288,14 +318,22 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       source: values.source || "Portal",
       requesterEmail: values.requesterEmail?.trim() || "",
       requesterName: values.requesterName?.trim() || "",
-      customerId: values.customerId,
-      projectId: projectId,
-      deviceId: values.deviceId,
+      customerId: isOutOfScope ? undefined : values.customerId,
+      projectId: isOutOfScope ? undefined : projectId,
+      deviceId: isOutOfScope ? undefined : values.deviceId,
       severityId: values.severityId,
       priority: values.priority,
       ticketType: values.ticketType,
       serialNumber: values.serial,
       scopeStatus: values.scopeStatus,
+      scopeResolutionState,
+      reportedProjectId: values.reportedProjectId,
+      reportedProjectText: values.reportedProjectText,
+      reportedCustomerId: values.reportedCustomerId,
+      serialSource: values.serialSource,
+      customerProvidedConfirmed: values.customerProvidedConfirmed,
+      scopeVerificationNote: values.scopeVerificationNote,
+      creationContext: "Manual",
     };
 
     const result = await this.runtime.commandService.create(command);
@@ -322,7 +360,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     // normal Project-based triage must be skipped because there is no Project
     // to resolve; attachment upload and the remaining post-create steps still
     // run for this scope just like an InScope ticket.
-    if (values.scopeStatus !== "OutOfScope") {
+    if (scopeResolutionState !== "OutOfScope") {
       try {
         const triageResult = await this.runtime.commandService.triage({
           actor: this.runtime.actor,
@@ -458,8 +496,10 @@ export class TicketCatalogAdapter {
     }));
   }
 
-  public async loadProjects(customerId: number): Promise<readonly ITicketSupportProjectOption[]> {
-    const projects = await this.runtime.catalogGateway.getProjects(customerId);
+  public async loadProjects(customerId?: number): Promise<readonly ITicketSupportProjectOption[]> {
+    const projects = customerId === undefined && this.runtime.catalogGateway.getAllProjects
+      ? await this.runtime.catalogGateway.getAllProjects()
+      : await this.runtime.catalogGateway.getProjects(customerId || 0);
     const options = projects
       .filter((p) => p.isActive !== false)
       .map((p) => ({
@@ -916,6 +956,22 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     });
   }
 
+  public correctScope(
+    ticketId: number,
+    input: ITicketScopeCorrectionInput,
+    expectedVersion?: string,
+  ): Promise<import("../contracts/ITicketContracts").ITicketCommandResult<ITicketReadModel>> {
+    return this.runtime.commandService.correctScope({
+      ticketId,
+      ...input,
+      scopeResolutionState: "Corrected",
+      actor: this.runtime.actor,
+      occurredAt: new Date(),
+      expectedVersion,
+      correlationId: `ticket-scope-correction:${ticketId}:${Date.now()}`,
+    });
+  }
+
   private async loadAllActivityPages(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
     if (!this.runtime.activityQuery?.listPage) return [];
     const records: ITicketActivityRecord[] = [];
@@ -1022,6 +1078,7 @@ export async function getWorkflowCapabilities(
     canMilestone: false,
     canUpdateResolutionContent: false,
     canCorrectWorklog: false,
+    canCorrectScope: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -1045,5 +1102,6 @@ export async function getWorkflowCapabilities(
     canMilestone: Boolean(caps.canMilestone),
     canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
     canCorrectWorklog: Boolean(caps.canCorrectWorklog),
+    canCorrectScope: Boolean(caps.canCorrectScope),
   } as ITicketWorkflowCapabilities;
 }

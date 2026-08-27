@@ -24,7 +24,25 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
   // are optional for OutOfScope tickets and must be omitted rather than sent
   // as 0 or a fabricated placeholder.
   if (customerId !== undefined) payload[TICKET_FIELDS.customerLookupId] = customerId;
-  if (ticket.scopeStatus) payload[TICKET_FIELDS.scopeStatus] = ticket.scopeStatus;
+  const scopeResolutionState = ticket.scopeResolutionState || (ticket.scopeStatus === "InScope"
+    ? "Matched"
+    : ticket.scopeStatus);
+  if (scopeResolutionState) {
+    payload[TICKET_FIELDS.scopeResolutionState] = scopeResolutionState;
+    // Keep the retired column populated during the TestSite transition.
+    payload[TICKET_FIELDS.scopeStatus] = scopeResolutionState === "Matched" ? "InScope" : scopeResolutionState;
+  }
+
+  if (ticket.reportedProjectId !== undefined && ticket.reportedProjectId > 0) {
+    payload[TICKET_FIELDS.reportedProjectLookupId] = ticket.reportedProjectId;
+  }
+  if (ticket.reportedProjectText?.trim()) payload[TICKET_FIELDS.reportedProjectText] = ticket.reportedProjectText.trim();
+  if (ticket.reportedCustomerId !== undefined && ticket.reportedCustomerId > 0) {
+    payload[TICKET_FIELDS.reportedCustomerLookupId] = ticket.reportedCustomerId;
+  }
+  if (ticket.serialSource?.trim()) payload[TICKET_FIELDS.serialSource] = ticket.serialSource.trim();
+  if (ticket.customerProvidedConfirmed !== undefined) payload[TICKET_FIELDS.customerProvidedConfirmed] = ticket.customerProvidedConfirmed;
+  if (ticket.scopeVerificationNote?.trim()) payload[TICKET_FIELDS.scopeVerificationNote] = ticket.scopeVerificationNote.trim();
 
   if (customerId !== undefined && ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
   if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
@@ -110,7 +128,17 @@ export function serializeTicketUpdate(
   if (changes.deviceSnapshot !== undefined) result[TICKET_FIELDS.deviceSnapshotJson] = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
   if (changes.slaSnapshot !== undefined) result[TICKET_FIELDS.slaSnapshotJson] = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
   if (changes.serialNumber !== undefined) result[TICKET_FIELDS.serialNumber] = changes.serialNumber || null;
-  if (changes.scopeStatus !== undefined) result[TICKET_FIELDS.scopeStatus] = changes.scopeStatus || null;
+  if (changes.scopeResolutionState !== undefined || changes.scopeStatus !== undefined) {
+    const nextState = changes.scopeResolutionState || (changes.scopeStatus === "InScope" ? "Matched" : changes.scopeStatus);
+    result[TICKET_FIELDS.scopeResolutionState] = nextState || null;
+    result[TICKET_FIELDS.scopeStatus] = nextState ? (nextState === "Matched" ? "InScope" : nextState) : null;
+  }
+  if (changes.reportedProjectId !== undefined) result[TICKET_FIELDS.reportedProjectLookupId] = changes.reportedProjectId > 0 ? changes.reportedProjectId : null;
+  if (changes.reportedProjectText !== undefined) result[TICKET_FIELDS.reportedProjectText] = changes.reportedProjectText?.trim() || null;
+  if (changes.reportedCustomerId !== undefined) result[TICKET_FIELDS.reportedCustomerLookupId] = changes.reportedCustomerId > 0 ? changes.reportedCustomerId : null;
+  if (changes.serialSource !== undefined) result[TICKET_FIELDS.serialSource] = changes.serialSource?.trim() || null;
+  if (changes.customerProvidedConfirmed !== undefined) result[TICKET_FIELDS.customerProvidedConfirmed] = changes.customerProvidedConfirmed;
+  if (changes.scopeVerificationNote !== undefined) result[TICKET_FIELDS.scopeVerificationNote] = changes.scopeVerificationNote?.trim() || null;
   return result;
 }
 

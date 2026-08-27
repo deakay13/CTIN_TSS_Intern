@@ -30,6 +30,18 @@ type ITicketListItem = Record<
   string | number | ISeverityLookupValue | undefined
 >;
 
+const LEGACY_REPOSITORY_EXCLUDED_FIELDS = new Set<string>([
+  TICKET_FIELDS.scopeResolutionState,
+  TICKET_FIELDS.reportedProjectLookup,
+  TICKET_FIELDS.reportedProjectLookupId,
+  TICKET_FIELDS.reportedProjectText,
+  TICKET_FIELDS.reportedCustomerLookup,
+  TICKET_FIELDS.reportedCustomerLookupId,
+  TICKET_FIELDS.serialSource,
+  TICKET_FIELDS.customerProvidedConfirmed,
+  TICKET_FIELDS.scopeVerificationNote,
+]);
+
 export default class TicketRepository extends ListRepository implements ITicketRepository {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
@@ -40,6 +52,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
       select: [
         ...Object.values(TICKET_FIELDS).filter(
           (field) =>
+            !LEGACY_REPOSITORY_EXCLUDED_FIELDS.has(field) &&
             field !== TICKET_FIELDS.severityLookup &&
             field !== TICKET_FIELDS.severityLookupId,
         ),
@@ -79,6 +92,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
     return [
       ...Object.values(TICKET_FIELDS).filter(
         (field) =>
+          !LEGACY_REPOSITORY_EXCLUDED_FIELDS.has(field) &&
           field !== TICKET_FIELDS.severityLookup &&
           field !== TICKET_FIELDS.severityLookupId,
       ),

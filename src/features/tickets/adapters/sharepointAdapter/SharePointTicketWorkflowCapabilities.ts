@@ -19,6 +19,7 @@ const DENIED_CAPABILITIES: Readonly<Record<string, boolean>> = {
   canMilestone: false,
   canUpdateResolutionContent: false,
   canCorrectWorklog: false,
+  canCorrectScope: false,
 };
 
 export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapabilities {
@@ -45,6 +46,8 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
       TICKET_PERMISSION_ACTION_CODES.escalate, TICKET_PERMISSION_ACTION_CODES.worklogAdd,
       TICKET_PERMISSION_ACTION_CODES.worklogCorrect,
       TICKET_PERMISSION_ACTION_CODES.milestoneRecord,
+      TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate,
+      TICKET_PERMISSION_ACTION_CODES.scopeCorrect,
     ];
     const matrix = await this.access.canPerformMany(actor, tickets, actions);
     return tickets.map((ticket, index) => {
@@ -66,6 +69,10 @@ export class SharePointTicketWorkflowCapabilities implements ITicketWorkflowCapa
         canUpdateResolutionContent: grants[TICKET_PERMISSION_ACTION_CODES.worklogAdd]
           && (ticket.status === "InProgress" || ticket.status === "Waiting"),
         canCorrectWorklog: Boolean(grants[TICKET_PERMISSION_ACTION_CODES.worklogCorrect]),
+        canCorrectScope: (ticket.scopeResolutionState === "OutOfScope"
+          || ticket.scopeStatus === "OutOfScope")
+          && Boolean(grants[TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate])
+          && Boolean(grants[TICKET_PERMISSION_ACTION_CODES.scopeCorrect]),
         canMilestone: grants[TICKET_PERMISSION_ACTION_CODES.milestoneRecord] && ticket.status === "InProgress",
         canApprove: grants[TICKET_PERMISSION_ACTION_CODES.approve] && ticket.status === "PendingApproval",
         canReject: grants[TICKET_PERMISSION_ACTION_CODES.rejectResolution] && ticket.status === "PendingApproval",

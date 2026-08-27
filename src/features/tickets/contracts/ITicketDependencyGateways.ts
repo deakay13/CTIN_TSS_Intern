@@ -45,6 +45,7 @@ export interface ITicketTeamMemberOption {
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
+  getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;
   getDevicePage?(
     projectId: number,
@@ -271,6 +272,8 @@ export interface ITicketSlaGateway {
     ticket: ITicketReadModel,
     slaCode?: string,
   ): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Starts a new Project SLA after an explicit OutOfScope -> Corrected transition. */
+  startCorrected?(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;

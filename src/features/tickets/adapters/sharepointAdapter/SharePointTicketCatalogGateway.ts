@@ -52,6 +52,7 @@ interface ITicketSerialHistoryRow {
   Id?: unknown;
   SerialNumber?: unknown;
   ScopeStatus?: unknown;
+  ScopeResolutionState?: unknown;
   CustomerId?: ILookup;
   CustomerIdId?: unknown;
   ProjectId?: ILookup;
@@ -189,6 +190,26 @@ export class SharePointTicketCatalogGateway
       items,
       nextLink: nextOffset < deviceIds.length ? String(nextOffset) : undefined,
     };
+  }
+
+  /** Bounded catalog read used only when an OutOfScope user may choose a Project. */
+  public async getAllProjects(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
+    const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
+    const page = await this.getItems<IProjectRow>(listTitle, {
+      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "ServiceStartDate", "ServiceEndDate"],
+      expand: ["CustomerId"],
+      top: 200,
+      orderBy: [{ field: "Id", ascending: false }],
+    });
+    const now = Date.now();
+    return page.items.map((item) => ({
+      id: this.requiredId(item.Id, "Project"),
+      customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
+      code: this.requiredText(item.ProjectCode, "ProjectCode"),
+      name: this.requiredText(item.ProjectName, "ProjectName"),
+      region: this.optionalText(item.Region),
+      isActive: this.hasServiceStarted(item.ServiceStartDate, now),
+    }));
   }
 
   public async searchDevicesBySerial(serialPrefix: string): Promise<readonly {
@@ -427,6 +448,7 @@ export class SharePointTicketCatalogGateway
         "Id",
         "SerialNumber",
         "ScopeStatus",
+        "ScopeResolutionState",
         "CustomerId/Id",
         "ProjectId/Id",
         "DeviceId/Id",
@@ -441,7 +463,7 @@ export class SharePointTicketCatalogGateway
       orderBy: [{ field: "Created", ascending: false }],
     });
     const row = result.items.find((item) => {
-      const scopeStatus = this.optionalText(item.ScopeStatus);
+      const scopeStatus = this.optionalText(item.ScopeResolutionState) || this.optionalText(item.ScopeStatus);
       if (scopeStatus === "OutOfScope" || scopeStatus === "NeedsReview") return false;
       return this.lookupId(item.CustomerId, item.CustomerIdId) !== undefined
         && this.lookupId(item.ProjectId, item.ProjectIdId) !== undefined
