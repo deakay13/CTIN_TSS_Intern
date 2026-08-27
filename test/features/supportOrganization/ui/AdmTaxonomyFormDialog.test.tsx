@@ -51,8 +51,11 @@ describe("AdmTaxonomyFormDialog", () => {
 
   it("preselects the parent passed from the previous creation step", async () => {
     const renderer = await renderSpecializationDialog();
+    const parentDropdown = renderer.root.findByType(Dropdown);
 
-    expect(renderer.root.findByType(Dropdown).props.selectedKey).toBe(activeDomain.id);
+    expect(parentDropdown.props.selectedKey).toBe(activeDomain.id);
+    expect(parentDropdown.props.disabled).toBe(true);
+    expect(renderer.root.findAllByProps({ children: "Được chọn từ bước trước." })).toHaveLength(1);
   });
 
   it("asks for confirmation before discarding changed form data", async () => {

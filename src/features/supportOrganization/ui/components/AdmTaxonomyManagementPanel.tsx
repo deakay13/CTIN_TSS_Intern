@@ -1,9 +1,7 @@
 import * as React from "react";
 import {
   DefaultButton,
-  DetailsList,
   Dropdown,
-  type IColumn,
   Icon,
   IconButton,
   type IButtonStyles,
@@ -14,11 +12,11 @@ import {
   Pivot,
   PivotItem,
   SearchBox,
-  SelectionMode,
   Spinner,
   Stack,
 } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { DataTable, PaginationControls, type Column } from "@core/ui";
 import { ConfirmDialog } from "@core/ui/fields";
 import { PageState } from "@core/ui/page/PageState";
 import { AuditHistoryPanel, AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
@@ -46,6 +44,7 @@ import { ADM_TAXONOMY_KIND_LABELS } from "../../domain/models/AdmTaxonomy";
 import { AdmTaxonomyService } from "../../services/AdmTaxonomyService";
 import { AdmTaxonomyViewModel, type AdmTaxonomyStatusFilter } from "../viewModels/AdmTaxonomyViewModel";
 import { AdmTaxonomyFormDialog, type TaxonomyFormDraft } from "./AdmTaxonomyFormDialog";
+import { AdmTaxonomyNextStepPrompt } from "./AdmTaxonomyNextStepPrompt";
 import { AdmTabHeader } from "./AdmTabHeader";
 
 type TaxonomyRecord = IAdmDomain | IAdmSpecialization | IAdmTechnology;
@@ -53,6 +52,14 @@ type TaxonomyRecord = IAdmDomain | IAdmSpecialization | IAdmTechnology;
 interface IFormState {
   readonly kind: AdmTaxonomyKind;
   readonly item?: TaxonomyRecord;
+  readonly initialParentId?: number;
+}
+
+interface INextStepState {
+  readonly step: 1 | 2;
+  readonly createdKind: "domain" | "specialization";
+  readonly createdRecord: IAdmDomain | IAdmSpecialization;
+  readonly nextKind: "specialization" | "technology";
 }
 
 interface IStatusConfirmation {
@@ -71,6 +78,8 @@ const STATUS_OPTIONS = [
   { key: "Active", text: "Đang hoạt động" },
   { key: "Inactive", text: "Đã ngừng" },
 ];
+
+const ADM_TAXONOMY_PAGE_SIZE = 10;
 
 const SEARCH_BOX_STYLES: ISearchBoxStyles = {
   root: {
@@ -190,6 +199,42 @@ const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
   },
   iconHovered: {
     color: "#1d4ed8 !important",
+  },
+};
+
+const ACTION_CREATE_CHILD_BUTTON_STYLES: IButtonStyles = {
+  root: {
+    height: "30px",
+    padding: "0 10px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#ffffff",
+    borderColor: "#0078d4",
+    borderRadius: "6px",
+    backgroundColor: "#0078d4",
+    boxShadow: "0 1px 2px rgba(0, 120, 212, 0.18)",
+    transition: "all 0.15s ease-in-out",
+    whiteSpace: "nowrap",
+    minWidth: "auto",
+    flexShrink: 0,
+  },
+  rootHovered: {
+    backgroundColor: "#106ebe",
+    borderColor: "#106ebe",
+    color: "#ffffff",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.24)",
+  },
+  rootPressed: {
+    backgroundColor: "#005a9e",
+    borderColor: "#005a9e",
+    color: "#ffffff",
+  },
+  icon: {
+    color: "#ffffff !important",
+    fontSize: "13px",
+  },
+  iconHovered: {
+    color: "#ffffff !important",
   },
 };
 
@@ -330,6 +375,11 @@ const parentLabelByKind: Record<AdmTaxonomyKind, string | undefined> = {
   technology: "Chuyên môn cha",
 };
 
+const childKindByKind: Partial<Record<AdmTaxonomyKind, "specialization" | "technology">> = {
+  domain: "specialization",
+  specialization: "technology",
+};
+
 const statusBadge = (isActive: boolean): React.ReactElement => (
   <span
     aria-label={`Trạng thái: ${isActive ? "Đang hoạt động" : "Đã ngừng"}`}
@@ -360,8 +410,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const [revision, setRevision] = React.useState(0);
   const [selectedKind, setSelectedKind] = React.useState<AdmTaxonomyKind>("domain");
   const [form, setForm] = React.useState<IFormState>();
+  const [nextStep, setNextStep] = React.useState<INextStepState>();
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
-  const [statusConfirmationError, setStatusConfirmationError] = React.useState<string>();
+  const [mobileCurrentPage, setMobileCurrentPage] = React.useState(1);
+  const [mobilePageSize, setMobilePageSize] = React.useState(ADM_TAXONOMY_PAGE_SIZE);
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);
   const selectedLabel = ADM_TAXONOMY_KIND_LABELS[selectedKind];
@@ -369,9 +421,33 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const forceRender = React.useCallback(() => {
     setRevision((value) => value + 1);
   }, []);
+
+  const openForm = React.useCallback((nextForm: IFormState): void => {
+    viewModel.errorMessage = undefined;
+    setNextStep(undefined);
+    setForm(nextForm);
+    forceRender();
+  }, [forceRender, viewModel]);
+
+  const dismissForm = React.useCallback((): void => {
+    viewModel.errorMessage = undefined;
+    setForm(undefined);
+    forceRender();
+  }, [forceRender, viewModel]);
+
   const openCreate = React.useCallback(() => {
-    setForm({ kind: selectedKind });
-  }, [selectedKind]);
+    openForm({ kind: selectedKind });
+  }, [openForm, selectedKind]);
+
+  const openChildCreate = React.useCallback((
+    parentKind: AdmTaxonomyKind,
+    parent: TaxonomyRecord,
+  ): void => {
+    const childKind = childKindByKind[parentKind];
+    if (!childKind || !parent.isActive) return;
+    setSelectedKind(childKind);
+    openForm({ kind: childKind, initialParentId: parent.id });
+  }, [openForm]);
   const canShowCreateAction = !((viewModel.isLoading || viewModel.errorMessage) && !viewModel.hasData);
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
     id: "adm:taxonomy:create",
@@ -418,14 +494,53 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
   const saveForm = React.useCallback(async (draft: TaxonomyFormDraft): Promise<boolean> => {
     const kind = form?.kind ?? selectedKind;
     const id = form?.item?.id;
+    const createdCode = !id && "code" in draft
+      ? draft.code.trim().toLocaleLowerCase()
+      : "";
     const saved = kind === "domain"
       ? await viewModel.saveDomain(draft as IAdmDomainDraft | IAdmDomainUpdate, id)
       : kind === "specialization"
         ? await viewModel.saveSpecialization(draft as IAdmSpecializationDraft | IAdmSpecializationUpdate, id)
         : await viewModel.saveTechnology(draft as IAdmTechnologyDraft | IAdmTechnologyUpdate, id);
+
+    if (saved && createdCode && kind === "domain") {
+      const createdRecord = viewModel.domains.find(
+        (item) => item.code.trim().toLocaleLowerCase() === createdCode,
+      );
+      if (createdRecord?.isActive) {
+        setNextStep({
+          step: 1,
+          createdKind: "domain",
+          createdRecord,
+          nextKind: "specialization",
+        });
+      }
+    } else if (saved && createdCode && kind === "specialization") {
+      const createdRecord = viewModel.specializations.find(
+        (item) => item.code.trim().toLocaleLowerCase() === createdCode,
+      );
+      if (createdRecord?.isActive) {
+        setNextStep({
+          step: 2,
+          createdKind: "specialization",
+          createdRecord,
+          nextKind: "technology",
+        });
+      }
+    }
+
     forceRender();
     return saved;
   }, [forceRender, form?.item?.id, form?.kind, selectedKind, viewModel]);
+
+  const continueToNextStep = React.useCallback((): void => {
+    if (!nextStep) return;
+    setSelectedKind(nextStep.nextKind);
+    openForm({
+      kind: nextStep.nextKind,
+      initialParentId: nextStep.createdRecord.id,
+    });
+  }, [nextStep, openForm]);
 
   const updateStatus = React.useCallback(async (confirmation: IStatusConfirmation): Promise<void> => {
     const saved = confirmation.kind === "domain"
@@ -433,14 +548,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       : confirmation.kind === "specialization"
         ? await viewModel.setSpecializationActive(confirmation.item.id, confirmation.nextIsActive)
         : await viewModel.setTechnologyActive(confirmation.item.id, confirmation.nextIsActive);
-    if (saved) {
-      setStatusConfirmationError(undefined);
-      setStatusConfirmation(undefined);
-    } else {
-      setStatusConfirmationError(viewModel.errorMessage || "Không thể thay đổi trạng thái.");
-      viewModel.errorMessage = undefined;
-    }
     forceRender();
+    if (saved) {
+      setStatusConfirmation(undefined);
+    }
   }, [forceRender, viewModel]);
 
   const openAudit = React.useCallback(async (kind: AdmTaxonomyKind, item: TaxonomyRecord): Promise<void> => {
@@ -473,73 +584,120 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       ? viewModel.filteredSpecializations
       : viewModel.filteredTechnologies;
 
-  const columns = React.useMemo<IColumn[]>(() => {
+  const mobileTotalPages = Math.max(1, Math.ceil(records.length / mobilePageSize));
+  const activeMobilePage = Math.min(mobileCurrentPage, mobileTotalPages);
+  const mobileRecords = records.slice(
+    (activeMobilePage - 1) * mobilePageSize,
+    activeMobilePage * mobilePageSize,
+  );
+
+  React.useEffect(() => {
+    if (mobileCurrentPage > mobileTotalPages) {
+      setMobileCurrentPage(mobileTotalPages);
+    }
+  }, [mobileCurrentPage, mobileTotalPages]);
+
+  React.useEffect(() => {
+    const visibleRecordCount = records.length;
+    console.info("[ADM_TAXONOMY_PAGINATION_DIAGNOSTIC]", JSON.stringify({
+      event: "ADM_TAXONOMY_PAGINATION_DIAGNOSTIC",
+      timestamp: new Date().toISOString(),
+      selectedKind,
+      viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+      isMobile,
+      isTabletOrSmaller,
+      sourceRecordCounts: {
+        domains: viewModel.domains.length,
+        specializations: viewModel.specializations.length,
+        technologies: viewModel.technologies.length,
+      },
+      visibleRecordCount,
+      renderer: isMobile ? "mobile-cards" : "DataTable",
+      pagination: {
+        enabled: true,
+        configuredPageSize: isMobile ? mobilePageSize : ADM_TAXONOMY_PAGE_SIZE,
+        currentPage: isMobile ? activeMobilePage : 1,
+        renderedRecordCount: isMobile ? mobileRecords.length : undefined,
+        expectedPageSize: 10,
+        expectedPageCount: visibleRecordCount === 0 ? 0 : Math.ceil(visibleRecordCount / (isMobile ? mobilePageSize : ADM_TAXONOMY_PAGE_SIZE)),
+      },
+    }));
+  }, [activeMobilePage, isMobile, isTabletOrSmaller, mobilePageSize, mobileRecords.length, records.length, revision, selectedKind, viewModel]);
+
+  const selectedChildKind = childKindByKind[selectedKind];
+  const selectedChildLabel = selectedChildKind
+    ? ADM_TAXONOMY_KIND_LABELS[selectedChildKind]
+    : undefined;
+
+  const columns = React.useMemo<Column<TaxonomyRecord>[]>(() => {
     const parentLabel = parentLabelByKind[selectedKind];
-    const columnsForKind: IColumn[] = [
+    const columnsForKind: Column<TaxonomyRecord>[] = [
       {
-        key: "code",
-        name: "Mã",
-        minWidth: 100,
-        maxWidth: 130,
-        isResizable: true,
-        onRender: (item: TaxonomyRecord) => (
+        id: "code",
+        title: "Mã",
+        width: "130px",
+        render: (item) => (
           <span style={{ fontFamily: "monospace", fontWeight: 600, color: "#1d4ed8" }}>{item.code}</span>
         ),
       },
       {
-        key: "title",
-        name: "Tên",
-        minWidth: 180,
-        isResizable: true,
-        onRender: (item: TaxonomyRecord) => <span>{item.title}</span>,
+        id: "title",
+        title: "Tên",
+        width: "220px",
+        wrapText: true,
+        render: (item) => <span>{item.title}</span>,
       },
     ];
     if (parentLabel) {
       columnsForKind.push({
-        key: "parent",
-        name: parentLabel,
-        minWidth: 150,
-        isResizable: true,
-        onRender: (item: TaxonomyRecord) => getParentTitle(selectedKind, item) || "—",
+        id: "parent",
+        title: parentLabel,
+        width: "190px",
+        wrapText: true,
+        render: (item) => getParentTitle(selectedKind, item) || "—",
       });
     }
     columnsForKind.push(
       {
-        key: "sortOrder",
-        name: "Thứ tự",
-        minWidth: 68,
-        maxWidth: 86,
-        onRender: (item: TaxonomyRecord) => item.sortOrder,
+        id: "sortOrder",
+        title: "Thứ tự",
+        width: "86px",
+        align: "center",
+        render: (item) => item.sortOrder,
       },
       {
-        key: "status",
-        name: "Trạng thái",
-        minWidth: 132,
-        maxWidth: 150,
-        onRender: (item: TaxonomyRecord) => statusBadge(item.isActive),
+        id: "status",
+        title: "Trạng thái",
+        width: "150px",
+        render: (item) => statusBadge(item.isActive),
       },
       {
-        key: "actions",
-        name: "Thao tác",
-        minWidth: isTabletOrSmaller ? 220 : 260,
-        maxWidth: isTabletOrSmaller ? 245 : 290,
-        onRender: (item: TaxonomyRecord) => (
+        id: "actions",
+        title: "Thao tác",
+        width: selectedChildKind ? (isTabletOrSmaller ? "360px" : "410px") : (isTabletOrSmaller ? "245px" : "290px"),
+        render: (item) => (
           <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
             <DefaultButton
               text="Chỉnh sửa"
               iconProps={{ iconName: "Edit" }}
               styles={ACTION_EDIT_BUTTON_STYLES}
-              onClick={() => setForm({ kind: selectedKind, item })}
+              onClick={() => openForm({ kind: selectedKind, item })}
             />
+            {selectedChildKind && selectedChildLabel && item.isActive && (
+              <DefaultButton
+                text={`Thêm ${selectedChildLabel.toLocaleLowerCase()}`}
+                ariaLabel={`Thêm ${selectedChildLabel.toLocaleLowerCase()} thuộc ${item.title}`}
+                iconProps={{ iconName: "Add" }}
+                styles={ACTION_CREATE_CHILD_BUTTON_STYLES}
+                onClick={() => openChildCreate(selectedKind, item)}
+              />
+            )}
             <DefaultButton
               text={item.isActive ? "Ngừng" : "Kích hoạt"}
               iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
               styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
               disabled={viewModel.changingStatusId === item.id}
-              onClick={() => {
-                setStatusConfirmationError(undefined);
-                setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive });
-              }}
+              onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
             />
             <IconButton
               iconProps={{ iconName: "History" }}
@@ -553,7 +711,16 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
       },
     );
     return columnsForKind;
-  }, [isTabletOrSmaller, openAudit, selectedKind, viewModel.changingStatusId]);
+  }, [
+    isTabletOrSmaller,
+    openAudit,
+    openChildCreate,
+    openForm,
+    selectedChildKind,
+    selectedChildLabel,
+    selectedKind,
+    viewModel.changingStatusId,
+  ]);
 
   if (viewModel.isLoading && !viewModel.hasData) {
     return <PageState kind="loading" message="Đang tải danh mục chuyên môn..." />;
@@ -589,7 +756,10 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         selectedKey={selectedKind}
         onLinkClick={(item) => {
           const next = item?.props.itemKey as AdmTaxonomyKind | undefined;
-          if (next) setSelectedKind(next);
+          if (next) {
+            setSelectedKind(next);
+            setMobileCurrentPage(1);
+          }
         }}
       >
         <PivotItem headerText="Lĩnh vực" itemKey="domain" itemIcon="Globe" />
@@ -610,7 +780,11 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
             placeholder="Tìm theo mã, tên hoặc danh mục cha"
             value={viewModel.searchQuery}
             styles={SEARCH_BOX_STYLES}
-            onChange={(_, value) => { viewModel.setSearchQuery(value || ""); forceRender(); }}
+            onChange={(_, value) => {
+              viewModel.setSearchQuery(value || "");
+              setMobileCurrentPage(1);
+              forceRender();
+            }}
           />
         </div>
         <Dropdown
@@ -621,6 +795,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
           calloutProps={FILTER_CALLOUT_PROPS}
           onChange={(_, option) => {
             viewModel.setStatusFilter((option?.key || "ALL") as AdmTaxonomyStatusFilter);
+            setMobileCurrentPage(1);
             forceRender();
           }}
         />
@@ -641,6 +816,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
                   onClick: () => {
                     viewModel.setSearchQuery("");
                     viewModel.setStatusFilter("ALL");
+                    setMobileCurrentPage(1);
                     forceRender();
                   },
                 }
@@ -649,7 +825,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         />
       ) : isMobile ? (
         <Stack tokens={{ childrenGap: 10 }}>
-          {records.map((item) => (
+          {mobileRecords.map((item) => (
             <Stack key={item.id} tokens={{ childrenGap: 10 }} style={{ padding: 14, border: "1px solid #dbe4ee", borderRadius: 8, background: "#fff" }}>
               <Stack horizontal horizontalAlign="space-between" tokens={{ childrenGap: 10 }}>
                 <Stack tokens={{ childrenGap: 3 }} style={{ minWidth: 0 }}>
@@ -667,17 +843,23 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
                   text="Chỉnh sửa"
                   iconProps={{ iconName: "Edit" }}
                   styles={ACTION_EDIT_BUTTON_STYLES}
-                  onClick={() => setForm({ kind: selectedKind, item })}
+                  onClick={() => openForm({ kind: selectedKind, item })}
                 />
+                {selectedChildKind && selectedChildLabel && item.isActive && (
+                  <DefaultButton
+                    text={`Thêm ${selectedChildLabel.toLocaleLowerCase()}`}
+                    ariaLabel={`Thêm ${selectedChildLabel.toLocaleLowerCase()} thuộc ${item.title}`}
+                    iconProps={{ iconName: "Add" }}
+                    styles={ACTION_CREATE_CHILD_BUTTON_STYLES}
+                    onClick={() => openChildCreate(selectedKind, item)}
+                  />
+                )}
                 <DefaultButton
                   text={item.isActive ? "Ngừng" : "Kích hoạt"}
                   iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
                   styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
                   disabled={viewModel.changingStatusId === item.id}
-                  onClick={() => {
-                    setStatusConfirmationError(undefined);
-                    setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive });
-                  }}
+                  onClick={() => setStatusConfirmation({ kind: selectedKind, item, nextIsActive: !item.isActive })}
                 />
                 <IconButton
                   iconProps={{ iconName: "History" }}
@@ -689,16 +871,42 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
               </Stack>
             </Stack>
           ))}
+          <PaginationControls
+            currentPage={activeMobilePage}
+            totalPages={mobileTotalPages}
+            pageSize={mobilePageSize}
+            totalItems={records.length}
+            pageSizeOptions={[5, 10, 20, 50]}
+            onPageChange={setMobileCurrentPage}
+            onPageSizeChange={(pageSize) => {
+              setMobilePageSize(pageSize);
+              setMobileCurrentPage(1);
+            }}
+            unit="mục"
+          />
         </Stack>
       ) : (
-        <div style={{ overflowX: "auto", border: "1px solid #dbe4ee", borderRadius: 8 }}>
-          <DetailsList
+        <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+          <DataTable
             items={records as TaxonomyRecord[]}
             columns={columns}
-            selectionMode={SelectionMode.none}
-            compact={isTabletOrSmaller}
+            loading={viewModel.isLoading}
+            scrollMode="page"
+            showPagination
+            pageSize={ADM_TAXONOMY_PAGE_SIZE}
           />
         </div>
+      )}
+
+      {nextStep && !form && (
+        <AdmTaxonomyNextStepPrompt
+          step={nextStep.step}
+          createdKindLabel={ADM_TAXONOMY_KIND_LABELS[nextStep.createdKind]}
+          createdRecordTitle={nextStep.createdRecord.title}
+          nextKindLabel={ADM_TAXONOMY_KIND_LABELS[nextStep.nextKind]}
+          onContinue={continueToNextStep}
+          onDismiss={() => setNextStep(undefined)}
+        />
       )}
 
       {form && (
@@ -706,38 +914,30 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
           isOpen
           kind={form.kind}
           item={form.item}
+          initialParentId={form.initialParentId}
           domains={viewModel.domains}
           specializations={viewModel.specializations}
           technologies={viewModel.technologies}
           isSaving={viewModel.isSaving}
           errorMessage={viewModel.errorMessage}
-          onDismiss={() => setForm(undefined)}
+          onDismiss={dismissForm}
           onSave={saveForm}
         />
       )}
 
       <ConfirmDialog
         open={!!statusConfirmation}
-        title={statusConfirmationError
-          ? (statusConfirmation?.nextIsActive ? "Không thể kích hoạt" : "Không thể ngừng hoạt động")
-          : (statusConfirmation?.nextIsActive ? "Xác nhận kích hoạt" : "Xác nhận ngừng hoạt động")}
-        subText={statusConfirmationError || (statusConfirmation?.nextIsActive
+        title={statusConfirmation?.nextIsActive ? "Xác nhận kích hoạt" : "Xác nhận ngừng hoạt động"}
+        subText={statusConfirmation?.nextIsActive
           ? `${statusConfirmation.item.title} sẽ xuất hiện lại trong các lựa chọn mới.`
-          : `${statusConfirmation?.item.title || "Bản ghi"} sẽ không còn xuất hiện trong các lựa chọn mới. Hệ thống sẽ chặn thao tác nếu vẫn có bản ghi con đang hoạt động.`)}
-        confirmLabel={statusConfirmationError
-          ? "Thử lại"
-          : (statusConfirmation?.nextIsActive ? "Kích hoạt" : "Ngừng hoạt động")}
-        cancelLabel={statusConfirmationError ? "Đóng" : "Hủy bỏ"}
+          : `${statusConfirmation?.item.title || "Bản ghi"} sẽ không còn xuất hiện trong các lựa chọn mới. Hệ thống sẽ chặn thao tác nếu vẫn có bản ghi con đang hoạt động.`}
+        confirmLabel={statusConfirmation?.nextIsActive ? "Kích hoạt" : "Ngừng hoạt động"}
+        cancelLabel="Hủy bỏ"
         confirmDisabled={viewModel.changingStatusId !== undefined}
         cancelDisabled={viewModel.changingStatusId !== undefined}
         isConfirmLoading={viewModel.changingStatusId !== undefined}
         onConfirm={() => { if (statusConfirmation) void updateStatus(statusConfirmation); }}
-        onCancel={() => {
-          viewModel.errorMessage = undefined;
-          setStatusConfirmationError(undefined);
-          setStatusConfirmation(undefined);
-          forceRender();
-        }}
+        onCancel={() => setStatusConfirmation(undefined)}
       />
 
       <AuditHistoryPanel

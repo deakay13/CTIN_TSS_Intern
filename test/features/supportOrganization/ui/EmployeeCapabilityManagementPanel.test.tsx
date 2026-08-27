@@ -1,7 +1,8 @@
 import * as React from "react";
-import { DefaultButton, DetailsList, Dropdown, PrimaryButton } from "@fluentui/react";
+import { DefaultButton, Dropdown, PrimaryButton } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
+import { DataTable, PaginationControls } from "@core/ui";
 import { EmployeeCapabilityManagementPanel } from "@features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel";
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
 import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
@@ -10,6 +11,15 @@ import { MobileActionProvider, useMobileActions } from "@features/layout/dynamic
 let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
 jest.mock("@core/hooks", () => ({ useIsMobile: (breakpoint = 768) => viewportWidth <= breakpoint }));
+jest.mock("@core/ui", () => {
+  const React = require("react");
+  const actual = jest.requireActual("@core/ui");
+  return {
+    ...actual,
+    DataTable: (props: any) => React.createElement("data-table", props),
+    PaginationControls: (props: any) => React.createElement("pagination-controls", props),
+  };
+});
 jest.mock("@core/ui/AuditHistoryPanel", () => {
   const React = require("react");
   class AuditHistoryViewModel {
@@ -55,6 +65,17 @@ const snapshot: IEmployeeCapabilitySnapshot = {
     effectiveFrom: "2026-08-25T00:00:00.000Z",
     isActive: true,
   }],
+};
+
+const paginatedSnapshot: IEmployeeCapabilitySnapshot = {
+  ...snapshot,
+  capabilities: Array.from({ length: 11 }, (_, index) => ({
+    ...snapshot.capabilities[0],
+    id: index + 1,
+    employeeId: index + 1,
+    employeeTitle: `Nhân sự phân trang ${index + 1}`,
+    capabilityKey: `EMP:${index + 1}|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:ALL`,
+  })),
 };
 
 const MobileActionProbe: React.FC = () => {
@@ -106,19 +127,46 @@ describe("EmployeeCapabilityManagementPanel", () => {
     expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isOpen).toBe(true);
   });
 
-  it("uses DetailsList on tablet/desktop and cards on mobile", async () => {
+  it("uses the paginated table on tablet/desktop and cards on mobile", async () => {
     const service = { getSnapshot: jest.fn().mockResolvedValue(snapshot) };
     const desktop = await renderPanel(service);
-    expect(desktop.root.findByType(DetailsList).props.items).toHaveLength(1);
+    expect(desktop.root.findByType(DataTable).props).toMatchObject({
+      items: snapshot.capabilities,
+      scrollMode: "page",
+      showPagination: true,
+      pageSize: 10,
+    });
 
     viewportWidth = 900;
     const tablet = await renderPanel(service);
-    expect(tablet.root.findByType(DetailsList).props.compact).toBe(true);
+    expect(tablet.root.findByType(DataTable).props.items).toHaveLength(1);
     expect(tablet.root.findAllByType(Dropdown)).toHaveLength(2);
 
     viewportWidth = 390;
     const mobile = await renderPanel(service);
     expect(mobile.root.findAllByProps({ "data-testid": "employee-capability-card" }).length).toBeGreaterThan(0);
+  });
+
+  it("paginates mobile capability cards in groups of 10", async () => {
+    viewportWidth = 390;
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(paginatedSnapshot) });
+
+    const pagination = renderer.root.findByType(PaginationControls);
+    expect(pagination.props).toMatchObject({
+      currentPage: 1,
+      totalPages: 2,
+      pageSize: 10,
+      totalItems: 11,
+    });
+    const findCapabilityCardElements = () => renderer.root.findAll((node) => (
+      node.type === "div" && node.props["data-testid"] === "employee-capability-card"
+    ));
+    expect(findCapabilityCardElements()).toHaveLength(10);
+
+    act(() => { pagination.props.onPageChange(2); });
+
+    expect(renderer.root.findByType(PaginationControls).props.currentPage).toBe(2);
+    expect(findCapabilityCardElements()).toHaveLength(1);
   });
 
   it("registers the mobile create action and opens the same dialog", async () => {

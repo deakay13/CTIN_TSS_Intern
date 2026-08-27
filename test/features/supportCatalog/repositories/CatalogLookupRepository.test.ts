@@ -284,7 +284,7 @@ describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
     ]);
   });
 
-  it("loads project links only for the visible device IDs", async () => {
+  it("loads and caches the minimal project-to-device projection for visible device links", async () => {
     const repository = createRepository();
     const getAllItems = jest.fn().mockResolvedValue([
       {
@@ -302,7 +302,6 @@ describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
     expect(getAllItems).toHaveBeenCalledWith(
       "TSS_Projects",
       expect.objectContaining({
-        filter: "(DeviceIdId eq 7 or DeviceIdId eq 9)",
         select: expect.arrayContaining(["DeviceId/Id", "CustomerId/Id"]),
         expand: ["CustomerId", "DeviceId"],
       }),

@@ -1,17 +1,15 @@
 import * as React from "react";
 import {
   DefaultButton,
-  DetailsList,
   Icon,
   IconButton,
   type IButtonStyles,
-  type IColumn,
   MessageBar,
   MessageBarType,
-  SelectionMode,
   Stack,
 } from "@fluentui/react";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { DataTable, PaginationControls, type Column } from "@core/ui";
 import { ConfirmDialog } from "@core/ui/fields";
 import { PageState } from "@core/ui/page/PageState";
 import { AuditHistoryPanel, AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
@@ -176,6 +174,8 @@ const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   DomainLead: "Phụ trách lĩnh vực",
 };
 
+const EMPLOYEE_CAPABILITY_PAGE_SIZE = 10;
+
 const auditFields: Record<string, string> = {
   EmployeeId: "Nhân sự",
   SpecializationId: "Chuyên môn",
@@ -215,6 +215,8 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   const [formItem, setFormItem] = React.useState<IEmployeeCapability>();
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
+  const [mobileCurrentPage, setMobileCurrentPage] = React.useState(1);
+  const [mobilePageSize, setMobilePageSize] = React.useState(EMPLOYEE_CAPABILITY_PAGE_SIZE);
   const isMobile = useIsMobile();
   const isTabletOrSmaller = useIsMobile(1024);
   const forceRender = React.useCallback(() => setRevision((value) => value + 1), []);
@@ -290,19 +292,32 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   }, [auditViewModel, forceRender]);
 
   const records = viewModel.filteredCapabilities;
-  const columns = React.useMemo<IColumn[]>(() => [
-    { key: "employee", name: "Nhân sự", minWidth: 155, isResizable: true, onRender: (item: IEmployeeCapability) => item.employeeTitle },
-    { key: "domain", name: "Lĩnh vực", minWidth: 125, isResizable: true, onRender: (item: IEmployeeCapability) => item.domainTitle },
-    { key: "specialization", name: "Chuyên môn", minWidth: 160, isResizable: true, onRender: (item: IEmployeeCapability) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
-    { key: "region", name: "Khu vực", minWidth: 104, onRender: (item: IEmployeeCapability) => item.region },
-    { key: "level", name: "Cấp hỗ trợ", minWidth: 96, onRender: (item: IEmployeeCapability) => item.maxSupportLevel },
-    { key: "role", name: "Vai trò", minWidth: 132, onRender: (item: IEmployeeCapability) => ROLE_LABELS[item.capabilityRole] },
-    { key: "project", name: "Dự án", minWidth: 160, isResizable: true, onRender: projectLabel },
-    { key: "effective", name: "Hiệu lực", minWidth: 134, onRender: (item: IEmployeeCapability) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
-    { key: "status", name: "Trạng thái", minWidth: 132, onRender: (item: IEmployeeCapability) => statusBadge(item.isActive) },
+  const mobileTotalPages = Math.max(1, Math.ceil(records.length / mobilePageSize));
+  const activeMobilePage = Math.min(mobileCurrentPage, mobileTotalPages);
+  const mobileRecords = records.slice(
+    (activeMobilePage - 1) * mobilePageSize,
+    activeMobilePage * mobilePageSize,
+  );
+
+  React.useEffect(() => {
+    if (mobileCurrentPage > mobileTotalPages) {
+      setMobileCurrentPage(mobileTotalPages);
+    }
+  }, [mobileCurrentPage, mobileTotalPages]);
+
+  const columns = React.useMemo<Column<IEmployeeCapability>[]>(() => [
+    { id: "employee", title: "Nhân sự", width: "155px", wrapText: true, render: (item) => item.employeeTitle },
+    { id: "domain", title: "Lĩnh vực", width: "125px", wrapText: true, render: (item) => item.domainTitle },
+    { id: "specialization", title: "Chuyên môn", width: "175px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
+    { id: "region", title: "Khu vực", width: "104px", render: (item) => item.region },
+    { id: "level", title: "Cấp hỗ trợ", width: "96px", render: (item) => item.maxSupportLevel },
+    { id: "role", title: "Vai trò", width: "132px", wrapText: true, render: (item) => ROLE_LABELS[item.capabilityRole] },
+    { id: "project", title: "Dự án", width: "175px", wrapText: true, render: projectLabel },
+    { id: "effective", title: "Hiệu lực", width: "150px", wrapText: true, render: (item) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
+    { id: "status", title: "Trạng thái", width: "150px", render: (item) => statusBadge(item.isActive) },
     {
-      key: "actions", name: "Thao tác", minWidth: isTabletOrSmaller ? 240 : 280, maxWidth: 320,
-      onRender: (item: IEmployeeCapability) => (
+      id: "actions", title: "Thao tác", width: isTabletOrSmaller ? "245px" : "280px",
+      render: (item) => (
         <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
           <DefaultButton text="Sửa" iconProps={{ iconName: "Edit" }} styles={ACTION_EDIT_BUTTON_STYLES} onClick={() => openEdit(item)} />
           <DefaultButton
@@ -341,6 +356,11 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.statusFilter !== "ALL"
   );
 
+  const handleFiltersChanged = (): void => {
+    setMobileCurrentPage(1);
+    forceRender();
+  };
+
   const handleResetFilters = () => {
     viewModel.setSearchQuery("");
     viewModel.setDomainFilterId(undefined);
@@ -349,7 +369,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.setRoleFilter(undefined);
     viewModel.setLevelFilter(undefined);
     viewModel.setStatusFilter("ALL");
-    forceRender();
+    handleFiltersChanged();
   };
 
   return (
@@ -375,7 +395,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         isMobile={isMobile}
         roleLabels={ROLE_LABELS}
         hasActiveFilters={hasActiveFilters}
-        onFiltersChanged={forceRender}
+        onFiltersChanged={handleFiltersChanged}
         onResetFilters={handleResetFilters}
       />
 
@@ -443,7 +463,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </Stack>
       ) : isMobile ? (
         <Stack tokens={{ childrenGap: 10 }}>
-          {records.map((item) => (
+          {mobileRecords.map((item) => (
             <Stack key={item.id} data-testid="employee-capability-card" tokens={{ childrenGap: 9 }} style={{ padding: 14, border: "1px solid #dbe4ee", borderRadius: 8, background: "#fff" }}>
               <Stack horizontal horizontalAlign="space-between" tokens={{ childrenGap: 8 }}>
                 <Stack tokens={{ childrenGap: 2 }} style={{ minWidth: 0 }}><span style={{ fontWeight: 700, color: "#0f172a" }}>{item.employeeTitle}</span><span style={{ color: "#1d4ed8", fontSize: 13 }}>{item.specializationCode}</span></Stack>
@@ -478,10 +498,30 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
               </Stack>
             </Stack>
           ))}
+          <PaginationControls
+            currentPage={activeMobilePage}
+            totalPages={mobileTotalPages}
+            pageSize={mobilePageSize}
+            totalItems={records.length}
+            pageSizeOptions={[5, 10, 20, 50]}
+            onPageChange={setMobileCurrentPage}
+            onPageSizeChange={(pageSize) => {
+              setMobilePageSize(pageSize);
+              setMobileCurrentPage(1);
+            }}
+            unit="mục"
+          />
         </Stack>
       ) : (
-        <div style={{ overflowX: "auto", border: "1px solid #dbe4ee", borderRadius: 8 }}>
-          <DetailsList items={records as IEmployeeCapability[]} columns={columns} selectionMode={SelectionMode.none} compact={isTabletOrSmaller} />
+        <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+          <DataTable
+            items={records as IEmployeeCapability[]}
+            columns={columns}
+            loading={viewModel.isLoading}
+            scrollMode="page"
+            showPagination
+            pageSize={EMPLOYEE_CAPABILITY_PAGE_SIZE}
+          />
         </div>
       )}
 

@@ -168,27 +168,34 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
     const uniqueDeviceIds = Array.from(new Set(deviceIds.filter((id) => Number.isInteger(id) && id > 0)));
     if (uniqueDeviceIds.length === 0) return [];
 
-    const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
-    const projects = new Map<number, ISupportProject>();
-    const batchSize = 40;
-    for (let offset = 0; offset < uniqueDeviceIds.length; offset += batchSize) {
-      const batch = uniqueDeviceIds.slice(offset, offset + batchSize);
-      const items = await this.getAllItems<any>(projectListTitle, {
-        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "CustomerId/CustomerCode", "CustomerIdId", "DeviceId/Id"],
-        expand: ["CustomerId", "DeviceId"],
-        filter: `(${batch.map((deviceId) => `DeviceIdId eq ${deviceId}`).join(" or ")})`,
-      });
-      items.forEach((item) => {
-        const project = SupportProjectMapper.mapProject(item);
-        if (project.id > 0) projects.set(project.id, project);
-      });
-    }
-    return Array.from(projects.values());
+    const targetDeviceIds = new Set(uniqueDeviceIds);
+    const projects = await this.getProjectDeviceLinks();
+    return projects.filter((project) => project.deviceIds?.some((deviceId) => targetDeviceIds.has(deviceId)));
   }
 
   public invalidateProjectDeviceContext(projectId: number): void {
     if (!Number.isInteger(projectId) || projectId <= 0) return;
     this.cache.delete(`project-device-context:${projectId}`);
+    this.cache.delete("project-device-links");
+  }
+
+  private async getProjectDeviceLinks(): Promise<readonly ISupportProject[]> {
+    const cacheKey = "project-device-links";
+    const cached = this.cache.get(cacheKey) as readonly ISupportProject[] | undefined;
+    if (cached) return cached;
+
+    const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
+    // SharePoint REST cannot filter a multi-value Lookup field by lookup ID.
+    // The project list is small, so cache the minimal reverse-link projection.
+    const items = await this.getAllItems<any>(projectListTitle, {
+      select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "CustomerId/CustomerCode", "CustomerIdId", "DeviceId/Id"],
+      expand: ["CustomerId", "DeviceId"],
+    });
+    const projects = items
+      .map((item) => SupportProjectMapper.mapProject(item))
+      .filter((project) => project.id > 0);
+    this.cache.set(cacheKey, projects);
+    return projects;
   }
 
   private async getProjectDeviceContext(

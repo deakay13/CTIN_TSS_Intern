@@ -201,6 +201,7 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
   const [parentId, setParentId] = React.useState<number | undefined>();
   const [errors, setErrors] = React.useState<FieldErrors>(emptyErrors);
   const [isDiscardConfirmationOpen, setIsDiscardConfirmationOpen] = React.useState(false);
+  const isParentLocked = !item && initialParentId !== undefined;
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -346,17 +347,24 @@ export const AdmTaxonomyFormDialog: React.FC<IAdmTaxonomyFormDialogProps> = ({
           />
         )}
         {kind !== "domain" && (
-          <Dropdown
-            label={parentLabel}
-            required
-            selectedKey={parentId}
-            options={parentOptions}
-            disabled={isSaving || parentOptions.length === 0}
-            errorMessage={errors.parent || (parentOptions.length === 0 ? `Chưa có ${parentLabel.toLocaleLowerCase()} đang hoạt động để chọn.` : undefined)}
-            placeholder={`Chọn ${parentLabel.toLocaleLowerCase()}`}
-            styles={FORM_DROPDOWN_STYLES}
-            onChange={(_, option) => setParentId(Number(option?.key))}
-          />
+          <Stack tokens={{ childrenGap: 4 }}>
+            <Dropdown
+              label={parentLabel}
+              required
+              selectedKey={parentId}
+              options={parentOptions}
+              disabled={isSaving || parentOptions.length === 0 || isParentLocked}
+              errorMessage={errors.parent || (parentOptions.length === 0 ? `Chưa có ${parentLabel.toLocaleLowerCase()} đang hoạt động để chọn.` : undefined)}
+              placeholder={`Chọn ${parentLabel.toLocaleLowerCase()}`}
+              styles={FORM_DROPDOWN_STYLES}
+              onChange={(_, option) => setParentId(Number(option?.key))}
+            />
+            {isParentLocked && (
+              <span style={{ color: "#64748b", fontSize: 12 }}>
+                Được chọn từ bước trước.
+              </span>
+            )}
+          </Stack>
         )}
         <TextField
           label="Thứ tự hiển thị"
