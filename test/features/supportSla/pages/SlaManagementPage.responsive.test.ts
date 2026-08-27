@@ -89,6 +89,15 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
+  it("keeps the catalog page-size selector inside its pagination surface", () => {
+    expect(stylesheet).toMatch(
+      /\.catalogPagination\s*\{[\s\S]*?position:\s*relative;/,
+    );
+    expect(stylesheet).toMatch(
+      /\.catalogPagination > div:last-child\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?right:\s*16px;/,
+    );
+  });
+
   it("places notification evaluation and its log page with SLA events", () => {
     expect(eventsSection).toContain('id: "sla-events:evaluate-notifications"');
     expect(eventsSection).toContain('id: "sla-events:notification-log"');
@@ -118,6 +127,9 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(calendarsSection).toContain('useIsMobile(768)');
     expect(calendarsSection).toContain('label="Danh sách ngày nghỉ"');
     expect(calendarsSection).toContain('!isMobile && (');
+    expect(calendarsSection).toMatch(
+      /<ActionButton\s+iconName="Calendar"\s+label="Danh sách ngày nghỉ"\s+onClick=\{openExceptionCatalog\}\s+variant="full"\s*\/>/,
+    );
     expect(calendarsSection).toContain('exceptions={vm.calendarExceptions}');
     expect(calendarExceptionsSection).toContain('useIsMobile(1024)');
     expect(calendarExceptionsSection).toContain('useIsMobile(768)');

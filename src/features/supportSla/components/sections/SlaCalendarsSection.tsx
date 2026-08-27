@@ -261,7 +261,7 @@ export const SlaCalendarsSection: React.FC<{
               iconName="Calendar"
               label="Danh sách ngày nghỉ"
               onClick={openExceptionCatalog}
-              variant="ghost"
+              variant="full"
             />
           )}
           {!isMobile && vm.canManageCalendar && (

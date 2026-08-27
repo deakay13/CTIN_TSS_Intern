@@ -26,6 +26,9 @@ interface IBreadcrumbLocationState {
 }
 
 interface IChildBreadcrumb {
+  readonly grandparentLabel?: string;
+  readonly grandparentIcon?: string;
+  readonly grandparentPath?: string;
   readonly parentLabel: string;
   readonly parentIcon: string;
   readonly childLabel: string;
@@ -45,11 +48,22 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
   }
   if (pathname === "/sla-policies") {
     const section = new URLSearchParams(search).get("section") || "definitions";
+    if (section === "calendarExceptions") {
+      return {
+        grandparentLabel: "Chính sách SLA",
+        grandparentIcon: "Timer",
+        grandparentPath: "/sla-policies?section=definitions",
+        parentLabel: "Lịch chính sách",
+        parentIcon: "Calendar",
+        childLabel: "Danh sách ngày nghỉ",
+        childIcon: "Calendar",
+        parentPath: "/sla-policies?section=calendars",
+      };
+    }
     const children: Record<string, Pick<IChildBreadcrumb, "childLabel" | "childIcon">> = {
       definitions: { childLabel: "Chính sách SLA", childIcon: "Timer" },
       mappings: { childLabel: "Liên kết dự án", childIcon: "Link" },
       calendars: { childLabel: "Lịch chính sách", childIcon: "Calendar" },
-      calendarExceptions: { childLabel: "Danh sách ngày nghỉ", childIcon: "Calendar" },
       warnings: { childLabel: "Chính sách cảnh báo", childIcon: "Warning" },
       events: { childLabel: "Sự kiện SLA", childIcon: "Event" },
     };
@@ -132,9 +146,27 @@ export const Breadcrumbs: React.FC<IBreadcrumbsProps> = ({ routes }) => {
     : "";
   const baseItems = buildBreadcrumbItems(location.pathname, routes, breadcrumbLabel || undefined);
   const childBreadcrumb = getChildBreadcrumb(location.pathname, location.search);
+  const hasGrandparent = Boolean(
+    childBreadcrumb?.grandparentLabel
+      && childBreadcrumb.grandparentIcon
+      && childBreadcrumb.grandparentPath,
+  );
   const items = childBreadcrumb && baseItems.length > 0
     ? [
-      { ...baseItems[0], path: childBreadcrumb.parentPath, label: childBreadcrumb.parentLabel, icon: childBreadcrumb.parentIcon },
+      ...(hasGrandparent ? [{
+        ...baseItems[0],
+        key: `${baseItems[0].key}:grandparent`,
+        path: childBreadcrumb.grandparentPath as string,
+        label: childBreadcrumb.grandparentLabel as string,
+        icon: childBreadcrumb.grandparentIcon as string,
+      }] : []),
+      {
+        ...baseItems[0],
+        key: hasGrandparent ? `${baseItems[0].key}:parent` : baseItems[0].key,
+        path: childBreadcrumb.parentPath,
+        label: childBreadcrumb.parentLabel,
+        icon: childBreadcrumb.parentIcon,
+      },
       { key: `${baseItems[0].key}:child`, path: location.pathname + location.search, label: childBreadcrumb.childLabel, icon: childBreadcrumb.childIcon },
     ]
     : baseItems;
