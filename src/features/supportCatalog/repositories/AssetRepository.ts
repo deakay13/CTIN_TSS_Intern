@@ -35,11 +35,48 @@ export default class AssetRepository extends ListRepository {
     return ENV_TSS_DEVICES_LIST_TITLE;
   }
 
+  private escapeODataLiteral(value: string): string {
+    return value.replace(/'/g, "''");
+  }
+
+  private buildPageFilter(request: IAssetListPageRequest): string | undefined {
+    const filters: string[] = [];
+    if (request.status && request.status !== "all") {
+      filters.push(`Status eq '${this.escapeODataLiteral(request.status)}'`);
+    }
+    if (request.vendorId !== undefined) {
+      filters.push(`VendorIdId eq ${request.vendorId}`);
+    }
+    return filters.length > 0 ? filters.join(" and ") : undefined;
+  }
+
   public async getPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
     const pageSize = Math.min(Math.max(Math.floor(request.pageSize) || 10, 1), 100);
     const result = request.nextLink
       ? await this.getItemsByUrl<any>(request.nextLink)
-      : await this.getFirstPage(pageSize);
+      : await this.getItems<any>(this.getConfiguredListTitle(), {
+        select: [
+          "Id",
+          "DeviceCode",
+          "DeviceName",
+          "SerialNumberNormalized",
+          "VendorId/Id",
+          "VendorId/VendorName",
+          "VendorId/VendorID",
+          "VendorId/Title",
+          "PartNumber",
+          "InstallationLocation",
+          "SupportStartAt",
+          "SupportEndAt",
+          "Status",
+        ],
+        expand: ["VendorId"],
+        filter: this.buildPageFilter(request),
+        keyword: request.keyword,
+        keywordFields: ["DeviceCode", "SerialNumberNormalized", "DeviceName", "PartNumber"],
+        orderBy: [{ field: "DeviceCode", ascending: true }],
+        top: pageSize,
+      });
 
     return {
       items: result.items.map((item) => AssetMapper.mapAsset(item)),
@@ -75,41 +112,58 @@ export default class AssetRepository extends ListRepository {
     return count;
   }
 
-  private async getFirstPage(pageSize: number) {
+  public async getAssetMetrics(): Promise<{ 
+    totalCount: number; 
+    operatingCount: number;
+    replacedCount: number;
+    retiredCount: number;
+    supportActiveCount: number;
+    supportExpiredCount: number;
+    supportNotPurchasedCount: number;
+  }> {
+    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
+    let totalCount = 0;
     try {
-      return await this.getItems<any>(this.getConfiguredListTitle(), {
-        select: [
-          "Id",
-          "DeviceCode",
-          "DeviceName",
-          "SerialNumberNormalized",
-          "VendorIdId",
-          "PartNumber",
-          "InstallationLocation",
-          "SupportStartAt",
-          "SupportEndAt",
-          "Status",
-        ],
-        orderBy: [{ field: "DeviceCode", ascending: true }],
-        top: pageSize,
-      });
-    } catch (err) {
-      try {
-        return await this.getItems<any>(this.getConfiguredListTitle(), {
-          orderBy: [{ field: "DeviceCode", ascending: true }],
-          top: pageSize,
-        });
-      } catch (fallbackError) {
-        try {
-          return await this.getItems<any>(this.getConfiguredListTitle(), {
-            top: pageSize,
-          });
-        } catch (rawError) {
-          console.warn("[AssetRepository] Failed to fetch device page with raw query.", { err, fallbackError, rawError });
-          throw rawError;
-        }
+      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
+      const response = await this.context.spHttpClient.get(
+        endpoint,
+        SPHttpClient.configurations.v1,
+        { headers: { Accept: "application/json;odata=nometadata" } }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        totalCount = data.ItemCount || 0;
       }
-    }
+    } catch {}
+
+    let operatingCount = 0, replacedCount = 0, retiredCount = 0;
+    let supportActiveCount = 0, supportExpiredCount = 0, supportNotPurchasedCount = 0;
+
+    try {
+      const result = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+        select: ["Id", "Status", "SupportEndAt"],
+        top: 4999
+      });
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      result.forEach((item) => {
+        const status = normalizeSupportAssetStatus(item.Status);
+        if (status === "Operating") operatingCount++;
+        else if (status === "Replaced" || status === "Returned") replacedCount++;
+        else if (status === "Retired") retiredCount++;
+
+        if (item.SupportEndAt) {
+          const endAt = new Date(item.SupportEndAt);
+          if (endAt >= today) supportActiveCount++;
+          else supportExpiredCount++;
+        } else {
+          supportNotPurchasedCount++;
+        }
+      });
+    } catch {}
+
+    return { totalCount, operatingCount, replacedCount, retiredCount, supportActiveCount, supportExpiredCount, supportNotPurchasedCount };
   }
 
   public async getAll(): Promise<IAsset[]> {
@@ -121,13 +175,17 @@ export default class AssetRepository extends ListRepository {
           "DeviceCode",
           "DeviceName",
           "SerialNumberNormalized",
-          "VendorIdId",
+          "VendorId/Id",
+          "VendorId/VendorName",
+          "VendorId/VendorID",
+          "VendorId/Title",
           "PartNumber",
           "InstallationLocation",
           "SupportStartAt",
           "SupportEndAt",
           "Status",
         ],
+        expand: ["VendorId"],
         orderBy: [{ field: "DeviceCode", ascending: true }],
       });
     } catch (err) {
@@ -148,12 +206,7 @@ export default class AssetRepository extends ListRepository {
   }
 
   public async getDeviceTypeChoices(): Promise<string[]> {
-    try {
-      const choices = await this.getFieldChoices(this.getConfiguredListTitle(), "DeviceType");
-      return choices && choices.length > 0 ? choices : ["Switch", "Router", "Firewall", "Server"];
-    } catch {
-      return ["Switch", "Router", "Firewall", "Server"];
-    }
+    return ["Switch", "Router", "Firewall", "Server"];
   }
 
 

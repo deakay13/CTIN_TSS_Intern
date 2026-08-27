@@ -19,9 +19,10 @@ export interface IAssetRmaCase {
   replacementSerialNumber?: string;
   vendorCaseReference?: string;
   status: AssetRmaStatus;
-  openedAt: Date | string;
+  openedAt: Date | string; // RMACreatedDate (Ngày mở case)
   
   // New fields unified from SupportCatalog's IDeviceReplacement
+  replacementAt?: Date | string; // Ngày thay thế
   note?: string;
   owner?: string;
   receivedAt?: Date | string;

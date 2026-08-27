@@ -54,4 +54,16 @@ describe("AssetRepository.getPage", () => {
       "https://tenant/_api/devices?$skiptoken=opaque-page-2",
     );
   });
+
+  it("does not filter TSS_Devices by a Project field owned by TSS_Projects", async () => {
+    const repository = new AssetRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [],
+    });
+
+    await repository.getPage({ pageSize: 10, projectId: 202 });
+
+    const query = getItems.mock.calls[0][1];
+    expect(query?.filter).toBeUndefined();
+  });
 });

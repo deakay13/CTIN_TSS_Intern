@@ -43,6 +43,9 @@ type DataTableProps<T> = {
   scrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
   showPagination?: boolean;
   pageSize?: number;
+  hidePaginationInfo?: boolean;
+  hidePageSizeSelector?: boolean;
+  paginationClassName?: string;
 };
 
 function getHeaderAlignClass(align?: "left" | "center" | "right"): string {
@@ -185,6 +188,9 @@ function DataTable<T>({
   scrollContainerRef,
   showPagination = false,
   pageSize = 10,
+  hidePaginationInfo,
+  hidePageSizeSelector,
+  paginationClassName,
 }: DataTableProps<T>) {
   const hasItems = items && items.length > 0;
   const isMobile = useIsMobile(768);
@@ -669,6 +675,9 @@ function DataTable<T>({
             setUserPageSize(newSize);
             setCurrentPage(1);
           }}
+          hideInfo={hidePaginationInfo}
+          hidePageSize={hidePageSizeSelector}
+          className={paginationClassName}
         />
       )}
     </div>

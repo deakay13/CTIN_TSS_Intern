@@ -70,6 +70,39 @@ export default class SupportCategoryRepository extends ListRepository {
     return data.ItemCount || 0;
   }
 
+  public async getCategoryMetrics(): Promise<{ totalCount: number, activeCount: number, inactiveCount: number }> {
+    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
+    let totalCount = 0;
+    try {
+      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
+      const response = await this.context.spHttpClient.get(
+        endpoint,
+        SPHttpClient.configurations.v1,
+        { headers: { Accept: "application/json;odata=nometadata" } }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        totalCount = data.ItemCount || 0;
+      }
+    } catch {}
+
+    let activeCount = 0;
+    try {
+      const result = await this.getAllItems<{ Id: number }>(this.getConfiguredListTitle(), {
+        select: ["Id"],
+        filter: "IsActive eq 1",
+        top: 4999
+      });
+      activeCount = result.length;
+    } catch {}
+
+    return {
+      totalCount,
+      activeCount,
+      inactiveCount: Math.max(0, totalCount - activeCount)
+    };
+  }
+
   public async getByCode(code: string): Promise<ISupportCategory | undefined> {
     const normalized = code.trim();
     if (!normalized) return undefined;

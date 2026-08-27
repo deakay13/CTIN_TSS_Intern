@@ -31,6 +31,25 @@ const formatDateDisplay = (date: Date | string | undefined): string => {
   return `${day}/${month}/${year}`;
 };
 
+const renderTwoLines = (text?: string) => {
+  if (!text) return "—";
+  return (
+    <div
+      style={{
+        display: "-webkit-box",
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        wordBreak: "break-word",
+      }}
+      title={text}
+    >
+      {text}
+    </div>
+  );
+};
+
 export interface IAssetTableProps {
   assets: readonly IAsset[];
   projectMap: Map<string | number, string>;
@@ -84,9 +103,9 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     {
       id: "assetName",
       title: "Tên Thiết bị",
-      width: "180px",
+      width: "350px",
       sortAccessor: (item) => item.assetName || item.assetCode,
-      render: (item) => item.assetName || item.assetCode || "—",
+      render: (item) => renderTwoLines(item.assetName || item.assetCode),
     },
     {
       id: "vendorName",
@@ -111,7 +130,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       title: "Serial Number",
       width: "150px",
       sortAccessor: (item) => item.serialNumber,
-      render: (item) => <div style={{ textAlign: "center" }}><span style={{ fontWeight: 600, color: "#0078d4" }}>{item.serialNumber || "—"}</span></div>,
+      render: (item) => <div style={{ textAlign: "center" }}>{item.serialNumber || "—"}</div>,
     },
     
     {
@@ -131,7 +150,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     {
       id: "vendorSupportStatus",
       title: "Cảnh báo Hãng",
-      width: "230px",
+      width: "150px",
       sortAccessor: (item) => item.vendorSupportStatus || "",
       render: (item) => {
         const presentation = getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED");
@@ -205,6 +224,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     }
     return name || "-";
   };
+
 
   const cards = assets.map((item) => ({
     key: String(item.id),

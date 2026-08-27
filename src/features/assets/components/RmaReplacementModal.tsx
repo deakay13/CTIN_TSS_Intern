@@ -66,6 +66,9 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
       setRmaError("Số Serial mới không được trùng với Serial cũ hiện tại.");
       return;
     }
+    if (!replacementAt.trim()) { setRmaError("Vui lòng chọn Ngày thay thế."); return; }
+    if (!owner.trim()) { setRmaError("Vui lòng chọn Người phụ trách."); return; }
+    if (!receivedAt.trim()) { setRmaError("Vui lòng chọn Ngày nhận thiết bị mới."); return; }
     
     setRmaSaving(true);
     setRmaError(undefined);
@@ -83,20 +86,19 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
       return;
     }
 
-    if (!replacementAt.trim()) { setRmaError("Vui lòng chọn Ngày thay thế."); setRmaSaving(false); return; }
-    
     try {
       await onSubmit({
         assetId: asset.id,
         assetCode: asset.assetCode,
         originalSerialNumber: asset.serialNumber || "",
         replacementSerialNumber: cleanNewSerial,
-        openedAt: new Date(replacementAt),
+        openedAt: rmaCreatedAt ? new Date(rmaCreatedAt) : new Date(), // Ngày mở case (RMACreatedDate)
+        replacementAt: new Date(replacementAt), // Ngày thay thế (ReplacementAt)
         vendorCaseReference: rmaCaseNo.trim() || undefined,
         ticketId: ticketId.trim() || undefined,
         note: note.trim() || undefined,
         owner: owner || undefined,
-        rmaCreatedAt: rmaCreatedAt ? new Date(rmaCreatedAt) : undefined,
+        // rmaCreatedAt was removed because it maps to openedAt now
         receivedAt: receivedAt ? new Date(receivedAt) : undefined,
         defectReceivedAt: defectReceivedAt ? new Date(defectReceivedAt) : undefined,
         defectReturnedAt: defectReturnedAt ? new Date(defectReturnedAt) : undefined,
@@ -144,7 +146,6 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
                 <CustomTextField label="Mã hồ sơ RMA" required value={rmaCaseNo} placeholder="VD: RMA-2026-089" onChange={setRmaCaseNo} />
                 <DropdownField2
                   label="Mã Ticket liên quan"
-                  required
                   searchable
                   options={ticketOptions.map(o => ({ value: o.value, label: o.label }))}
                   value={ticketId || ""}
@@ -163,13 +164,13 @@ export const RmaReplacementModal: React.FC<IRmaReplacementModalProps> = ({
                 />
                 <DateField label="Ngày tạo phiếu RMA" value={rmaCreatedAt} onChange={setRmaCreatedAt} />
                 
-                <DateField label="Ngày nhận thiết bị mới" value={receivedAt} onChange={setReceivedAt} />
+                <DateField label="Ngày nhận thiết bị mới" required value={receivedAt} onChange={setReceivedAt} />
                 <DateField label="Ngày nhập kho lỗi" value={defectReceivedAt} onChange={setDefectReceivedAt} />
                 
                 <DateField label="Ngày trả lỗi hãng" value={defectReturnedAt} onChange={setDefectReturnedAt} />
                 
                 <div style={{ gridColumn: isMobile ? "auto" : "span 2" }}>
-                  <Textarea label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
+                  <Textarea type="textarea" label="Ghi chú chi tiết" value={note} placeholder="VD: Thay thế do chập hỏng nguồn chính đài Hà Nội, bảo hành đổi mới từ hãng..." onChange={setNote} rows={3} />
                 </div>
               </div>
 

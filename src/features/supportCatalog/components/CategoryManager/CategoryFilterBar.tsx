@@ -60,13 +60,13 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
           </label>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên, SĐT, email khách hàng..." />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
           <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 160px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
           <FeatureDropdownField searchable label="Nhóm dịch vụ" value={selectedServiceGroup} options={serviceGroupOptions} onChange={setSelectedServiceGroup} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "140px" }}>
+        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
           <FeatureDropdownField searchable label="Trạng thái" value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
 
@@ -75,13 +75,15 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
             style={{
               marginLeft: isMobile ? "0" : "auto",
               display: "flex",
-              gap: "8px",
+              flexDirection: "column",
               width: isMobile ? "100%" : "auto",
-              justifyContent: isMobile ? "stretch" : "flex-end",
-              marginTop: isMobile ? "8px" : "0",
+              marginTop: isMobile ? "12px" : "0",
             }}
           >
-            {actionButtons}
+            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
+            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
+              {actionButtons}
+            </div>
           </div>
         )}
       </div>

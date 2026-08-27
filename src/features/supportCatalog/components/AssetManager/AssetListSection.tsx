@@ -84,9 +84,10 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         searchTerm={listVM.searchTerm} setSearchTerm={listVM.setSearchTerm}
         selectedVendor={listVM.selectedVendor} setSelectedVendor={listVM.setSelectedVendor} vendorOptions={vendorOptions}
         selectedStatus={listVM.selectedStatus} setSelectedStatus={listVM.setSelectedStatus} statusOptions={statusOptions}
+        selectedVendorSupportStatus={listVM.selectedVendorSupportStatus} setSelectedVendorSupportStatus={listVM.setSelectedVendorSupportStatus}
         startDate={listVM.startDate} setStartDate={listVM.setStartDate} endDate={listVM.endDate} setEndDate={listVM.setEndDate}
         STATUS_LABELS={STATUS_LABELS}
-        onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor("all"); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); }}
+        onClearAll={() => { listVM.setSearchTerm(""); listVM.setSelectedVendor("all"); listVM.setSelectedStatus("all"); listVM.setStartDate(""); listVM.setEndDate(""); listVM.setSelectedVendorSupportStatus("all"); }}
         actionButtons={
           <AssetActionButtons
             isMobile={isMobile}
