@@ -6,7 +6,16 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
   it("coordinates repository ports without exposing SharePoint to the ViewModel", async () => {
     const fixture = {
       policies: [{ id: 1, code: "SLA-CRIT", name: "Critical", severity: "Critical", calendarType: "AlwaysOn", responseMinutes: 30, resolutionMinutes: 480, effectiveFrom: "2026-01-01T00:00:00.000Z", priority: 10, isDefault: false, revisionLabel: "1.0", version: 1, etag: '"1"', status: "Published" }],
-      warnings: [], calendars: [{ id: 1, code: "VN-BUSINESS", name: "Business", timeZone: "Asia/Ho_Chi_Minh", workingPeriods: [], holidays: [], isActive: true }], mappings: [], ticketSla: {
+      warnings: [], calendars: [{ id: 1, code: "VN-BUSINESS", name: "Business", timeZone: "Asia/Ho_Chi_Minh", workingPeriods: [], holidays: [], isActive: true }], mappings: [{
+        id: 5,
+        projectId: 8,
+        projectCode: "PRJ-08",
+        severityId: 3,
+        severity: "Critical",
+        slaDefinitionId: 1,
+        priority: 10,
+        effectiveFrom: "2026-01-01",
+      }], ticketSla: {
         snapshot: {
           ticketId: 1,
           ticketCode: "TSS-1",
@@ -53,6 +62,13 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
       },
       mappings: {
         getAll: jest.fn().mockResolvedValue(fixture.mappings),
+        getProjectOptions: jest.fn().mockResolvedValue([{
+          id: 8,
+          code: "PRJ-08",
+          name: "Project 8",
+          serviceStartDate: "2026-01-01",
+          serviceEndDate: "2026-12-31",
+        }]),
         save: jest.fn(async (mapping) => ({ ...mapping, id: 96 })),
       },
       ticketWorkspace: {
@@ -101,6 +117,7 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
       },
     });
     const history = await source.loadPolicyHistory(1);
+    const synchronized = await source.synchronizeProjectMappings([5]);
 
     expect(loaded.policies).toEqual(fixture.policies);
     expect(loaded.calendars).toEqual(fixture.calendars);
@@ -114,7 +131,13 @@ describe("SharePointSlaAdministrationDataSource contract", () => {
       id: 99,
     }));
     expect(history[0].versionLabel).toBe("1.0");
-    expect(repositories.policies.getAll).toHaveBeenCalledTimes(1);
+    expect(synchronized).toEqual(expect.objectContaining({
+      total: 1,
+      updated: 0,
+      failed: 0,
+    }));
+    expect(synchronized.mappings[0].effectiveTo).toBeUndefined();
+    expect(repositories.policies.getAll).toHaveBeenCalledTimes(2);
     expect(repositories.ticketWorkspace.load).toHaveBeenCalledTimes(1);
     expect(repositories.notifications.getAll).toHaveBeenCalledTimes(1);
 

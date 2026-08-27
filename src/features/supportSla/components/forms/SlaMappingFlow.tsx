@@ -10,6 +10,7 @@ import { slaSeverityLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
+const OPEN_ENDED_DATE_KEY = "9999-12-31";
 
 const emptyMapping = (): ISlaProjectSlaMapping => ({
   id: 0,
@@ -25,10 +26,9 @@ export const SlaMappingFlow: React.FC<{
   seed?: ISlaProjectSlaMapping;
   policies: readonly ISlaPolicyAdministrationRecord[];
   projects: readonly ISlaProjectOption[];
-  severityOptions: readonly string[];
   onCancel: () => void;
   onSave: (mapping: ISlaProjectSlaMapping) => Promise<boolean>;
-}> = ({ open, seed, policies, projects, severityOptions, onCancel, onSave }) => {
+}> = ({ open, seed, policies, projects, onCancel, onSave }) => {
   const [mapping, setMapping] = React.useState<ISlaProjectSlaMapping>(
     emptyMapping,
   );
@@ -38,14 +38,21 @@ export const SlaMappingFlow: React.FC<{
 
   const published = policies.filter((policy) =>
     policy.status === "Published" &&
+    !!policy.severity &&
     policy.effectiveFrom.slice(0, 10) <= TODAY() &&
     (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
-  const eligiblePolicies = published.filter((policy) =>
-    !mapping.severity || policy.severity === mapping.severity);
-
+  const selectedPolicy = policies.find((policy) =>
+    policy.id === mapping.slaDefinitionId);
   React.useEffect(() => {
     if (!open) return;
-    setMapping(seed ? { ...seed } : emptyMapping());
+    setMapping(seed
+      ? {
+        ...seed,
+        effectiveTo: seed.effectiveTo === OPEN_ENDED_DATE_KEY
+          ? undefined
+          : seed.effectiveTo,
+      }
+      : emptyMapping());
     setIsDirty(false);
     setAttemptedSubmit(false);
   }, [open, seed]);
@@ -55,6 +62,20 @@ export const SlaMappingFlow: React.FC<{
   ): void => {
     setMapping((current) => ({ ...current, ...patch }));
     setIsDirty(true);
+  };
+
+  const selectPolicy = (value: string): void => {
+    const policy = published.find((item) => item.id === Number(value));
+    if (!policy?.severity) return;
+    updateMapping({
+      slaDefinitionId: policy.id,
+      severity: policy.severity as ISlaProjectSlaMapping["severity"],
+      severityId: policy.severityId,
+    });
+  };
+
+  const selectProject = (value: string): void => {
+    updateMapping({ projectId: Number(value) });
   };
 
   const rangeError = mapping.effectiveTo &&
@@ -103,7 +124,7 @@ export const SlaMappingFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Phạm vi áp dụng</h3>
-            <p>Chọn dự án và mức độ sự cố mà mapping này phục vụ.</p>
+            <p>Chọn dự án và SLA; mức độ nghiêm trọng sẽ tự động lấy theo SLA.</p>
           </div>
           <div className={styles.formGrid}>
             <DropdownField
@@ -117,36 +138,13 @@ export const SlaMappingFlow: React.FC<{
               searchable
               value={mapping.projectId ? String(mapping.projectId) : ""}
               error={attemptedSubmit && mapping.projectId <= 0 ? "Vui lòng chọn Dự án." : undefined}
-              onChange={(value) => updateMapping({
-                projectId: Number(value),
-              })}
+              onChange={selectProject}
             />
-            <DropdownField
-              disabled={!!seed}
-              label="Mức độ nghiêm trọng"
-              options={severityOptions.map((value) => ({ value, label: slaSeverityLabel(value) }))}
-              required
-              value={mapping.severity}
-              error={attemptedSubmit && !mapping.severity ? "Vui lòng chọn Mức độ nghiêm trọng." : undefined}
-              onChange={(value) => updateMapping({
-                severity: value as ISlaProjectSlaMapping["severity"],
-                slaDefinitionId: 0,
-              })}
-            />
-          </div>
-        </section>
-
-        <section className={styles.formSection}>
-          <div className={styles.sectionHeader}>
-            <h3>Quy tắc liên kết</h3>
-            <p>Liên kết SLA đã phát hành và khoảng thời gian áp dụng.</p>
-          </div>
-          <div className={styles.formGrid}>
             <DropdownField
               label="SLA đã phát hành"
-              options={eligiblePolicies.map((policy) => ({
+              options={published.map((policy) => ({
                 value: String(policy.id),
-                label: `${policy.code} · ${policy.version}`,
+                label: `${policy.code} · ${policy.version} · ${slaSeverityLabel(policy.severity!)}`,
               }))}
               required
               searchable
@@ -154,9 +152,24 @@ export const SlaMappingFlow: React.FC<{
                 ? String(mapping.slaDefinitionId)
                 : ""}
               error={attemptedSubmit && mapping.slaDefinitionId <= 0 ? "Vui lòng chọn SLA đã phát hành." : undefined}
-              onChange={(value) => updateMapping({
-                slaDefinitionId: Number(value),
-              })}
+              onChange={selectPolicy}
+            />
+          </div>
+        </section>
+
+        <section className={styles.formSection}>
+          <div className={styles.sectionHeader}>
+            <h3>Quy tắc liên kết</h3>
+            <p>Mức độ lấy theo SLA; để trống ngày kết thúc sẽ mặc định 9999-12-31.</p>
+          </div>
+          <div className={styles.formGrid}>
+            <CustomTextField
+              label="Mức độ nghiêm trọng"
+              placeholder="Tự động theo SLA đã chọn"
+              readOnly
+              value={selectedPolicy?.severity
+                ? slaSeverityLabel(selectedPolicy.severity)
+                : ""}
             />
             <CustomTextField
               label="Mức độ ưu tiên dự án (1 là cao nhất)"
@@ -167,16 +180,19 @@ export const SlaMappingFlow: React.FC<{
               onChange={(value) => updateMapping({ priority: Number(value) })}
             />
             <CustomTextField
-              label="Hiệu lực từ"
+              label="Hiệu lực từ (tự động)"
+              readOnly
               required
               type="date"
               value={mapping.effectiveFrom}
-              error={attemptedSubmit && !mapping.effectiveFrom ? "Vui lòng chọn thời gian bắt đầu hiệu lực." : undefined}
-              onChange={(value) => updateMapping({ effectiveFrom: value })}
+              error={attemptedSubmit && !mapping.effectiveFrom
+                ? "Vui lòng chọn thời gian bắt đầu hiệu lực."
+                : undefined}
             />
             <CustomTextField
               error={rangeError}
               label="Hiệu lực đến"
+              placeholder="Để trống = 9999-12-31"
               type="date"
               value={mapping.effectiveTo || ""}
               onChange={(value) => updateMapping({

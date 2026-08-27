@@ -13,7 +13,7 @@ const mapping: ISlaProjectSlaMapping = {
 };
 
 describe("ProjectSlaMappingRepository", () => {
-  it("loads only active projects for the SLA mapping selector", async () => {
+  it("loads contract dates for active and expired project links", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getAllItems").mockResolvedValue([
       { Id: 8, ProjectCode: "PRJ-08", ProjectName: "Triển khai A", ServiceStartDate: "2026-01-01", ServiceEndDate: "2027-01-01" },
@@ -21,7 +21,20 @@ describe("ProjectSlaMappingRepository", () => {
     ]);
 
     await expect(repository.getProjectOptions()).resolves.toEqual([
-      { id: 8, code: "PRJ-08", name: "Triển khai A" },
+      {
+        id: 8,
+        code: "PRJ-08",
+        name: "Triển khai A",
+        serviceStartDate: "2026-01-01",
+        serviceEndDate: "2027-01-01",
+      },
+      {
+        id: 9,
+        code: "PRJ-09",
+        name: "Ngừng",
+        serviceStartDate: "2025-01-01",
+        serviceEndDate: "2025-12-31",
+      },
     ]);
   });
 
@@ -135,4 +148,5 @@ describe("ProjectSlaMappingRepository", () => {
     );
     expect(result.id).toBe(6);
   });
+
 });

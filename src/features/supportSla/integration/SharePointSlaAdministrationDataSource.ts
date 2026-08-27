@@ -26,6 +26,8 @@ import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
 import SlaNotificationOutboxProcessor from "../services/SlaNotificationOutboxProcessor";
 import SlaNotificationPowerAutomateTransport from "../services/SlaNotificationPowerAutomateTransport";
+import ProjectSlaMappingSynchronizationService from "../services/ProjectSlaMappingSynchronizationService";
+import type { ISlaProjectMappingSynchronizationResult } from "../models/ISlaProjectMappingSynchronization";
 
 export interface ISlaPolicyAdministrationRepository {
   getAll(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
@@ -107,6 +109,8 @@ export interface ISharePointSlaAdministrationRepositories {
 export default class SharePointSlaAdministrationDataSource
 implements ISlaAdministrationDataSource {
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly mappingSynchronizationService =
+    new ProjectSlaMappingSynchronizationService();
   private readonly notificationProcessor = new SlaNotificationOutboxProcessor();
   private readonly notificationTransport = new SlaNotificationPowerAutomateTransport();
 
@@ -284,6 +288,27 @@ implements ISlaAdministrationDataSource {
     return this.repositories.mappings.getProjectOptions
       ? this.repositories.mappings.getProjectOptions()
       : Promise.resolve([]);
+  }
+
+  public async synchronizeProjectMappings(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult> {
+    if (!this.repositories.mappings.getProjectOptions) {
+      throw new Error("Đồng bộ liên kết dự án chưa được cấu hình.");
+    }
+    const requestedIds = new Set(mappingIds);
+    const [mappings, projects, policies, calendars] = await Promise.all([
+      this.repositories.mappings.getAll(),
+      this.repositories.mappings.getProjectOptions(),
+      this.repositories.policies.getAll(),
+      this.repositories.calendars.getAll(),
+    ]);
+    return this.mappingSynchronizationService.synchronize({
+      mappings: mappings.filter((mapping) => requestedIds.has(mapping.id)),
+      projects,
+      policies,
+      calendars,
+    });
   }
 
   public saveTicketSla(

@@ -51,6 +51,13 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const mappingsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaMappingsSection.tsx",
+    ),
+    "utf8",
+  );
   const managementPage = readFileSync(
     join(
       process.cwd(),
@@ -142,5 +149,15 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(calendarExceptionsSection).toContain('intent: "primary"');
     expect(calendarExceptionsSection).toContain('!isMobile && (');
     expect(managementPage).not.toContain('label="Quay lại lịch chính sách"');
+  });
+
+  it("keeps project-link synchronization accessible at desktop, tablet and mobile checkpoints", () => {
+    expect(mappingsSection).toContain("useIsMobile(1024)");
+    expect(mappingsSection).toContain("useIsMobile(768)");
+    expect(mappingsSection).toContain('id: "sla-mappings:synchronize"');
+    expect(mappingsSection).toContain('label="Đồng bộ liên kết dự án"');
+    expect(mappingsSection).toContain("loading={vm.isSynchronizingMappings}");
+    expect(mappingsSection).toContain('title="Đồng bộ liên kết dự án?"');
+    expect(mappingsSection).toContain("<ConfirmDialog");
   });
 });

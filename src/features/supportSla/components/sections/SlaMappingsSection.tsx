@@ -4,6 +4,7 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
+import { ConfirmDialog } from "@core/ui/fields";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
@@ -11,6 +12,10 @@ import DataTable, {
 } from "@core/ui/table/DataTable";
 
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
+import type {
+  ISlaProjectLinkProjection,
+  SlaProjectLinkStatus,
+} from "../../models/ISlaProjectMappingSynchronization";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
@@ -26,6 +31,13 @@ const formatProjectName = (value: string): string => {
     : "";
 };
 
+const LINK_STATUS_LABELS: Record<SlaProjectLinkStatus, string> = {
+  Active: "Còn hạn",
+  Expired: "Hết hạn",
+  NotStarted: "Chưa hiệu lực",
+  ConfigurationError: "Lỗi cấu hình",
+};
+
 export const SlaMappingsSection: React.FC<{
   vm: SlaAdministrationVM;
 }> = ({ vm }) => {
@@ -34,13 +46,27 @@ export const SlaMappingsSection: React.FC<{
   const toast = useToast();
   const [seed, setSeed] = React.useState<ISlaProjectSlaMapping>();
   const [formOpen, setFormOpen] = React.useState(false);
+  const [syncConfirmOpen, setSyncConfirmOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedSeverity, setSelectedSeverity] = React.useState("all");
   const openCreate = React.useCallback((): void => {
     setSeed(undefined);
     setFormOpen(true);
   }, []);
+  const openSynchronization = React.useCallback((): void => {
+    setSyncConfirmOpen(true);
+  }, []);
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
+    id: "sla-mappings:synchronize",
+    label: "Đồng bộ liên kết dự án",
+    iconName: "Sync",
+    intent: "neutral",
+    visible: vm.canManageMapping,
+    disabled: vm.mappings.length === 0,
+    loading: vm.isSynchronizingMappings,
+    onInvoke: openSynchronization,
+    ariaLabel: "Đồng bộ trạng thái hiệu lực của liên kết dự án",
+  }, {
     id: "sla-mappings:create",
     label: "Tạo liên kết",
     iconName: "Add",
@@ -48,12 +74,21 @@ export const SlaMappingsSection: React.FC<{
     visible: vm.canManageMapping,
     onInvoke: openCreate,
     ariaLabel: "Tạo liên kết dự án và SLA",
-  }], [openCreate, vm.canManageMapping]);
+  }], [
+    openCreate,
+    openSynchronization,
+    vm.canManageMapping,
+    vm.isSynchronizingMappings,
+    vm.mappings.length,
+  ]);
   useRegisterMobileActions("sla-mappings", mobileActions);
-  const today = new Date().toISOString().slice(0, 10);
-  const effectiveMappings = vm.mappings.filter((mapping) =>
-    mapping.effectiveFrom <= today &&
-    (!mapping.effectiveTo || mapping.effectiveTo > today));
+  const projectionByMappingId = React.useMemo(() => new Map(
+    vm.mappingLinkProjections.map((projection) => [projection.mappingId, projection]),
+  ), [vm.mappingLinkProjections]);
+  const effectiveMappings = vm.mappingLinkProjections.filter((projection) =>
+    projection.status === "Active");
+  const expiredMappings = vm.mappingLinkProjections.filter((projection) =>
+    projection.status === "Expired");
   const projectLabel = React.useCallback((projectId: number): string => {
     const project = vm.projects.find((item) => item.id === projectId);
     return project?.name || "Không tìm thấy tên dự án";
@@ -74,6 +109,36 @@ export const SlaMappingsSection: React.FC<{
     searchText,
     selectedSeverity,
   ]);
+
+  const statusTitle = React.useCallback((
+    projection: ISlaProjectLinkProjection | undefined,
+  ): string => {
+    if (!projection) return "Chưa xác định trạng thái liên kết";
+    if (projection.issue) return projection.issue;
+    const date = projection.effectiveTo
+      ? ` đến ${projection.effectiveTo}`
+      : "";
+    const timeZone = projection.timeZone
+      ? ` · ${projection.timeZone}`
+      : "";
+    return `${LINK_STATUS_LABELS[projection.status]}${date}${timeZone}`;
+  }, []);
+
+  const renderStatus = React.useCallback((mapping: ISlaProjectSlaMapping) => {
+    const projection = projectionByMappingId.get(mapping.id);
+    const status = projection?.status || "ConfigurationError";
+    const title = statusTitle(projection);
+    return (
+      <span
+        aria-label={title}
+        className={styles.statusBadge}
+        data-status={status}
+        title={title}
+      >
+        {LINK_STATUS_LABELS[status]}
+      </span>
+    );
+  }, [projectionByMappingId, statusTitle]);
 
   const columns = React.useMemo<Column<ISlaProjectSlaMapping>[]>(() => [
     {
@@ -123,6 +188,14 @@ export const SlaMappingsSection: React.FC<{
       render: (mapping) => mapping.effectiveTo || "Không giới hạn",
     },
     {
+      id: "status",
+      title: "Trạng thái",
+      width: "120px",
+      sortAccessor: (mapping) =>
+        projectionByMappingId.get(mapping.id)?.status || "ConfigurationError",
+      render: renderStatus,
+    },
+    {
       id: "actions",
       title: "Thao tác",
       sticky: "right",
@@ -141,11 +214,11 @@ export const SlaMappingsSection: React.FC<{
         />
       ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [projectLabel, vm.canManageMapping, vm.policies]);
+  ], [projectLabel, projectionByMappingId, renderStatus, vm.canManageMapping, vm.policies]);
 
   const visibleColumns = React.useMemo(
     () => isCompactViewport
-      ? columns.filter((column) => ["project", "severity", "sla", "priority", "actions"].includes(column.id || ""))
+      ? columns.filter((column) => ["project", "severity", "sla", "status", "actions"].includes(column.id || ""))
       : columns,
     [columns, isCompactViewport],
   );
@@ -158,6 +231,11 @@ export const SlaMappingsSection: React.FC<{
           label: "\u0110ang hi\u1ec7u l\u1ef1c",
           value: effectiveMappings.length,
           tone: "success",
+        },
+        {
+          label: "Hết hạn",
+          value: expiredMappings.length,
+          tone: expiredMappings.length ? "danger" : "default",
         },
         {
           label: "D\u1ef1 \u00e1n \u0111\u01b0\u1ee3c \u00e1p d\u1ee5ng",
@@ -174,12 +252,23 @@ export const SlaMappingsSection: React.FC<{
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
           {!isMobile && vm.canManageMapping && (
-            <ActionButton
-              iconName="Add"
-              label="Tạo liên kết"
-              onClick={openCreate}
-              variant="full"
-            />
+            <>
+              <ActionButton
+                aria-label="Đồng bộ trạng thái hiệu lực của liên kết dự án"
+                disabled={vm.mappings.length === 0}
+                iconName="Sync"
+                label="Đồng bộ liên kết dự án"
+                loading={vm.isSynchronizingMappings}
+                onClick={openSynchronization}
+                variant="ghost"
+              />
+              <ActionButton
+                iconName="Add"
+                label="Tạo liên kết"
+                onClick={openCreate}
+                variant="full"
+              />
+            </>
           )}
         </div>
       </div>
@@ -198,6 +287,7 @@ export const SlaMappingsSection: React.FC<{
             key: String(mapping.id),
             title: formatProjectName(projectLabel(mapping.projectId)),
             subtitle: slaSeverityLabel(mapping.severity),
+            status: renderStatus(mapping),
             actions: vm.canManageMapping ? (
               <SlaOverflowActions
                 ariaLabel={`Thao tác với liên kết ${mapping.projectId}`}
@@ -227,6 +317,31 @@ export const SlaMappingsSection: React.FC<{
         />
       </div>
 
+      <ConfirmDialog
+        cancelDisabled={vm.isSynchronizingMappings}
+        confirmDisabled={vm.isSynchronizingMappings || vm.mappings.length === 0}
+        confirmLabel={vm.isSynchronizingMappings ? "Đang đồng bộ..." : "Đồng bộ"}
+        isConfirmLoading={vm.isSynchronizingMappings}
+        onCancel={() => setSyncConfirmOpen(false)}
+        onConfirm={async () => {
+          const result = await vm.synchronizeMappings();
+          if (!result) {
+            toast.error(vm.error || "Không thể đồng bộ liên kết dự án.");
+            return;
+          }
+          setSyncConfirmOpen(false);
+          const summary = `Đã làm mới ${result.total} liên kết, còn hạn ${result.active}, hết hạn ${result.expired}.`;
+          if (result.failed) {
+            toast.warning(`${summary} Có ${result.failed} liên kết lỗi cấu hình.`);
+          } else {
+            toast.success(summary);
+          }
+        }}
+        open={syncConfirmOpen}
+        subText="Hệ thống sẽ đọc lại ngày kết thúc dịch vụ của dự án để tính trạng thái Còn hạn/Hết hạn. EffectiveTo của liên kết không bị thay đổi và vẫn giữ 9999-12-31 nếu chưa có yêu cầu kết thúc riêng."
+        title="Đồng bộ liên kết dự án?"
+      />
+
       <SlaMappingFlow
         onCancel={() => setFormOpen(false)}
         onSave={async (mapping) => {
@@ -240,7 +355,6 @@ export const SlaMappingsSection: React.FC<{
         open={formOpen}
         policies={vm.policies}
         projects={vm.projects}
-        severityOptions={vm.severityOptions}
         seed={seed}
       />
     </>

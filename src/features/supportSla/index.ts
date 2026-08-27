@@ -181,6 +181,17 @@ export {
 export type { ISlaProjectSlaMapping, ISlaResolutionResult } from "./models/ISlaMapping";
 export type { ISlaProjectOption } from "./models/ISlaProjectCatalog";
 export {
+  SLA_PROJECT_LINK_STATUSES,
+  type ISlaProjectLinkProjection,
+  type ISlaProjectMappingSynchronizationIssue,
+  type ISlaProjectMappingSynchronizationResult,
+  type SlaProjectLinkStatus,
+} from "./models/ISlaProjectMappingSynchronization";
+export {
+  default as ProjectSlaMappingSynchronizationService,
+  type IProjectSlaMappingSynchronizationInput,
+} from "./services/ProjectSlaMappingSynchronizationService";
+export {
   SLA_POLICY_LIFECYCLE_STATUSES,
   SLA_WARNING_ACTIONS,
   SLA_WARNING_MILESTONES,

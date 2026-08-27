@@ -2,6 +2,7 @@ import {
   InMemoryBusinessCalendarRepository,
   InMemoryCalendarExceptionRepository,
   InMemorySlaNotificationRepository,
+  ProjectSlaMappingSynchronizationService,
   SlaPolicyAdministrationService,
   SlaTicketIntegrationService,
   createSlaFeaturePersistence,
@@ -15,6 +16,8 @@ import {
   type ISlaPublishCommand,
   type ISlaPolicyCatalog,
   type ISlaProjectSlaMapping,
+  type ISlaProjectOption,
+  type ISlaProjectMappingSynchronizationResult,
   type ISlaRecalculationCatalog,
   type ISlaNotificationOutboxRecord,
   type ISlaRecipientContext,
@@ -100,6 +103,14 @@ const SEED_MAPPING: ISlaProjectSlaMapping = {
   effectiveFrom: "2026-01-01",
 };
 
+const SEED_PROJECT: ISlaProjectOption = {
+  id: 1,
+  code: "1",
+  name: "Project 1",
+  serviceStartDate: "2026-01-01",
+  serviceEndDate: "2026-12-31",
+};
+
 const RECALC_POLICY: ISlaPolicyAdministrationRecord = {
   ...SEED_POLICY,
   id: 2,
@@ -132,6 +143,7 @@ implements ISlaAdministrationDataSource {
     notificationChannels: SEED_WARNING.notificationChannels.slice(),
   }];
   private mappings: ISlaProjectSlaMapping[] = [{ ...SEED_MAPPING }];
+  private projects: ISlaProjectOption[] = [{ ...SEED_PROJECT }];
   private nextPolicyId = 3;
   private nextWarningId = 2;
   private nextMappingId = 3;
@@ -149,6 +161,8 @@ implements ISlaAdministrationDataSource {
     this.persistence.ticketSlaEvents,
   );
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly mappingSynchronizationService =
+    new ProjectSlaMappingSynchronizationService();
   private readonly policyHistories = new Map<
     number,
     IAuditVersionViewModel[]
@@ -345,6 +359,25 @@ implements ISlaAdministrationDataSource {
       saved,
     ];
     return { ...saved };
+  }
+
+  public async getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
+    return this.projects.map((project) => ({ ...project }));
+  }
+
+  public async synchronizeProjectMappings(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult> {
+    const requestedIds = new Set(mappingIds);
+    const selected = this.mappings.filter((mapping) => requestedIds.has(mapping.id));
+    const result = await this.mappingSynchronizationService.synchronize({
+      mappings: selected,
+      projects: this.projects,
+      policies: this.policies,
+      calendars: await this.calendarRepository.getAll(),
+      asOf: this.now(),
+    });
+    return result;
   }
 
   public async saveTicketSla(

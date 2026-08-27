@@ -15,6 +15,7 @@ import type {
 } from "./ISlaNotification";
 import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
 import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
+import type { ISlaProjectMappingSynchronizationResult } from "./ISlaProjectMappingSynchronization";
 
 export interface ISlaAdministrationSnapshot {
   policies: readonly ISlaPolicyAdministrationRecord[];
@@ -66,6 +67,9 @@ export interface ISlaAdministrationDataSource {
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping>;
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
+  synchronizeProjectMappings?(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult>;
   saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   /** Optional maintenance command for terminal Tickets with missing SLA side effects. */
   recoverClosedTicketSla?(ticketId: number, actor?: string): Promise<ITicketSlaAggregate>;

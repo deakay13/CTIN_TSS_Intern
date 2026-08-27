@@ -230,8 +230,20 @@ export default class ProjectSlaMappingRepository
       // Service dates control operational visibility, not whether a project
       // can be referenced by an SLA definition from the database import.
       if (!Number.isInteger(id) || id <= 0 || !code) return projects;
-      projects.push({ id, code, name: name || code });
+      projects.push({
+        id,
+        code,
+        name: name || code,
+        serviceStartDate: this.optionalDateOnly(item.ServiceStartDate),
+        serviceEndDate: this.optionalDateOnly(item.ServiceEndDate),
+      });
       return projects;
     }, []);
+  }
+
+  private optionalDateOnly(value: unknown): string | undefined {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
+      ? value.slice(0, 10)
+      : undefined;
   }
 }

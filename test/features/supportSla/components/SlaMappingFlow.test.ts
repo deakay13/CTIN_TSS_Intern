@@ -1,0 +1,156 @@
+import * as React from "react";
+import { act, create } from "react-test-renderer";
+
+jest.mock("@core/ui/fields", () => {
+  const ReactRenderer = require("react");
+  return {
+    CustomTextField: (props: unknown) => ReactRenderer.createElement(
+      "custom-text-field",
+      { "data-component": "custom-text-field", ...(props as object) },
+    ),
+    DropdownField: (props: unknown) => ReactRenderer.createElement(
+      "dropdown-field",
+      { "data-component": "dropdown-field", ...(props as object) },
+    ),
+  };
+});
+
+jest.mock("@features/supportSla/components/flow/SlaFlowShell", () => {
+  const ReactRenderer = require("react");
+  return {
+    SlaFlowShell: (props: any) => ReactRenderer.createElement(
+      "sla-flow-shell",
+      { "data-component": "sla-flow-shell", ...props },
+      props.children,
+    ),
+  };
+});
+
+import { SlaMappingFlow } from "@features/supportSla/components/forms/SlaMappingFlow";
+import type { ISlaPolicyAdministrationRecord } from "@features/supportSla/models/ISlaPolicyAdministration";
+
+const policy = (
+  id: number,
+  code: string,
+  severity?: string,
+): ISlaPolicyAdministrationRecord => ({
+  id,
+  code,
+  name: code,
+  severity,
+  severityId: severity ? id + 100 : undefined,
+  calendarType: "AlwaysOn",
+  responseMinutes: 30,
+  effectiveFrom: "2020-01-01T00:00:00.000Z",
+  effectiveTo: "2099-01-01T00:00:00.000Z",
+  revisionLabel: "1.0",
+  version: 1,
+  status: "Published",
+});
+
+describe("SlaMappingFlow", () => {
+  it("derives mapping Severity from the selected published SLA", async () => {
+    const onSave = jest.fn().mockResolvedValue(false);
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(React.createElement(SlaMappingFlow, {
+        open: true,
+        policies: [
+          policy(7, "SLA-MEDIUM", "Medium"),
+          policy(8, "SLA-NO-SEVERITY"),
+        ],
+        projects: [{
+          id: 21,
+          code: "PRJ-21",
+          name: "Project 21",
+          serviceStartDate: "2026-01-01",
+          serviceEndDate: "2026-12-31",
+        }],
+        onCancel: jest.fn(),
+        onSave,
+      }));
+    });
+
+    const dropdowns = renderer!.root.findAllByProps({
+      "data-component": "dropdown-field",
+    });
+    expect(dropdowns).toHaveLength(2);
+    expect(dropdowns[1].props.label).toBe("SLA đã phát hành");
+    expect(dropdowns[1].props.options).toEqual([
+      { value: "7", label: "SLA-MEDIUM · 1 · Trung bình" },
+    ]);
+
+    act(() => dropdowns[0].props.onChange("21"));
+    act(() => dropdowns[1].props.onChange("7"));
+
+    const severityField = renderer!.root.findAllByProps({
+      "data-component": "custom-text-field",
+    }).find((field) => field.props.label === "Mức độ nghiêm trọng");
+    expect(severityField?.props.readOnly).toBe(true);
+    expect(severityField?.props.value).toBe("Trung bình");
+
+    const effectiveFromField = renderer!.root.findAllByProps({
+      "data-component": "custom-text-field",
+    }).find((field) => field.props.label === "Hiệu lực từ (tự động)");
+    expect(effectiveFromField?.props.readOnly).toBe(true);
+    expect(effectiveFromField?.props.value).toBe(new Date().toISOString().slice(0, 10));
+
+    const effectiveToField = renderer!.root.findAllByProps({
+      "data-component": "custom-text-field",
+    }).find((field) => field.props.label === "Hiệu lực đến");
+    expect(effectiveToField?.props.required).toBeUndefined();
+    expect(effectiveToField?.props.value).toBe("");
+    expect(effectiveToField?.props.placeholder).toBe("Để trống = 9999-12-31");
+
+    await act(async () => {
+      renderer!.root.findByProps({
+        "data-component": "sla-flow-shell",
+      }).props.onSubmit();
+      await Promise.resolve();
+    });
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: 21,
+      slaDefinitionId: 7,
+      severity: "Medium",
+      severityId: 107,
+    }));
+    renderer!.unmount();
+  });
+
+  it("allows creation without project contract dates and leaves EffectiveTo open-ended", async () => {
+    const onSave = jest.fn().mockResolvedValue(false);
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(React.createElement(SlaMappingFlow, {
+        open: true,
+        policies: [policy(7, "SLA-MEDIUM", "Medium")],
+        projects: [{ id: 22, code: "PRJ-22", name: "Project 22" }],
+        onCancel: jest.fn(),
+        onSave,
+      }));
+    });
+
+    const dropdowns = renderer!.root.findAllByProps({
+      "data-component": "dropdown-field",
+    });
+    act(() => dropdowns[0].props.onChange("22"));
+    act(() => dropdowns[1].props.onChange("7"));
+
+    await act(async () => {
+      renderer!.root.findByProps({
+        "data-component": "sla-flow-shell",
+      }).props.onSubmit();
+      await Promise.resolve();
+    });
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: 22,
+      slaDefinitionId: 7,
+    }));
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("effectiveTo");
+    renderer!.unmount();
+  });
+});
