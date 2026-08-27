@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
+import type { ITicketCommandErrorContext, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import { TicketDevicePicker, type ITicketDeviceOptionPage } from "./TicketDevicePicker";
 import { TicketSerialPicker } from "./TicketSerialPicker";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
@@ -33,6 +33,7 @@ export interface ITicketScopeValues {
   serial: string;
   isOverride?: boolean;
   overrideReason?: string;
+  scopeStatus?: TicketScopeStatus;
 }
 
 export interface ITicketScopeError {
@@ -56,6 +57,7 @@ export interface ITicketScopeFieldsProps {
   serialLookupStatus?: "idle" | "checking" | "found" | "notFound" | "error";
   serialLookupMessage?: string;
   serialProjectIds?: readonly number[];
+  scopeStatus?: TicketScopeStatus;
   loadSerialOptions?(keyword: string): Promise<readonly ITicketDeviceOption[]>;
   loadDeviceOptions?(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
   onCheckSerial(serialNumber?: string): void;
@@ -76,6 +78,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   serialLookupStatus = "idle",
   serialLookupMessage,
   serialProjectIds = [],
+  scopeStatus,
   loadSerialOptions,
   loadDeviceOptions,
   onCheckSerial,
@@ -98,6 +101,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   );
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
+  const isOutOfScope = scopeStatus === "OutOfScope";
   const isProjectSelected = selectedProjectId !== undefined;
   const isProjectUnavailable = isProjectSelected && !isLoadingProjects && !selectedProject;
   const isProjectActive = Boolean(selectedProject && selectedProject.isActive !== false);
@@ -125,13 +129,14 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền Khách hàng, Dự án và Thiết bị; nếu không, bạn có thể nhập thủ công các trường còn lại.
+        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket được đánh dấu Ngoài phạm vi và các trường liên quan sẽ bị khóa.
       </p>
 
       <div className={styles.grid}>
         <div className={styles.selectField}>
           <TicketSerialPicker
             disabled={disabled}
+            required
             error={errors.serial}
             loadOptions={loadSerialOptions || (async () => [])}
             onCommit={onCheckSerial}
@@ -143,20 +148,19 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || isOutOfScope}
           error={errors.customerId}
           label="Khách hàng"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
           options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
           placeholder="Chọn Khách hàng..."
-          required
           searchable
           value={values.customerId === undefined ? "" : String(values.customerId)}
         />
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || values.customerId === undefined || isLoadingProjects}
+          disabled={disabled || isOutOfScope || (values.customerId === undefined && serialProjectIds.length === 0) || isLoadingProjects}
           error={errors.supportProjectId}
           label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
@@ -164,8 +168,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             value: String(project.id),
             label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
           }))}
-          placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
-          required
+          placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           searchable
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />
@@ -173,12 +176,12 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         {loadDeviceOptions ? (
           <TicketDevicePicker
             className={styles.selectField}
-            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
             loadOptions={loadDeviceOptions}
             onChange={(option) => {
-              onChange("deviceId", option.id);
               onChange("serial", option.serial || option.serialNumber || "");
+              onChange("deviceId", option.id);
             }}
             projectId={values.supportProjectId}
             selectedOption={visibleDevices.find((device) => device.id === values.deviceId)}
@@ -187,7 +190,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         ) : (
           <DropdownField
             className={styles.selectField}
-            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
             label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
             onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}

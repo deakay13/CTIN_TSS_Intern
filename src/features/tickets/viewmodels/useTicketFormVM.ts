@@ -10,7 +10,7 @@ import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfi
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
-import type { ITicketCommandErrorContext } from "../contracts/ITicketContracts";
+import type { ITicketCommandErrorContext, TicketScopeStatus } from "../contracts/ITicketContracts";
 import type { ITicketSerialResolution } from "../adapters/TicketUiAdapters";
 
 export interface ITicketFormValues {
@@ -31,6 +31,7 @@ export interface ITicketFormValues {
   priority?: string;
   isOverride?: boolean;
   overrideReason?: string;
+  scopeStatus?: TicketScopeStatus;
   attachments?: readonly IAttachmentItem[];
 }
 
@@ -54,6 +55,16 @@ export interface IUseTicketFormVMOptions {
     responseDueAt?: Date;
     resolutionDueAt?: Date;
   }>;
+  resolveOutOfScopeSla?(): Promise<{
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
+    responseMinutes?: number;
+    resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
+    severityId?: number;
+  }>;
   resolveRoutingRecommendation?(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
   resolveSerial?(serialNumber: string): Promise<ITicketSerialResolution | undefined>;
   onSerialResolved?(resolution: ITicketSerialResolution | undefined): void;
@@ -73,6 +84,7 @@ export const useTicketFormVM = ({
   severityConfigurationMessage,
   isLoadingSeverityCoverage = false,
   resolveSlaConfiguration,
+  resolveOutOfScopeSla,
   resolveRoutingRecommendation,
   resolveSerial,
   onSerialResolved,
@@ -135,7 +147,7 @@ export const useTicketFormVM = ({
       delete next.severityId;
       return next;
     });
-  }, [preferredSeverityId, severityConfigurationMessage]);
+  }, [preferredSeverityId, severityConfigurationMessage, values.severityId]);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   React.useEffect(() => {
@@ -143,6 +155,32 @@ export const useTicketFormVM = ({
     setSlaResolution(undefined);
     setSlaResolutionError(undefined);
     setIsResolvingSla(false);
+    if (values.scopeStatus === "OutOfScope") {
+      if (!resolveOutOfScopeSla) {
+        setSlaResolutionError("Chưa cấu hình tra cứu SLA Ngoài phạm vi.");
+        return () => { disposed = true; };
+      }
+      setIsResolvingSla(true);
+      void resolveOutOfScopeSla()
+        .then((resolved) => {
+          if (resolved.state !== "NotConfigured" && !resolved.policyCode) {
+            throw new Error("SLA Ngoài phạm vi không trả về cấu hình đã phát hành hợp lệ.");
+          }
+          if (!disposed) {
+            setSlaResolution(resolved);
+            if (resolved.severityId !== undefined) {
+              setValues((current) => current.severityId === resolved.severityId ? current : { ...current, severityId: resolved.severityId });
+            }
+          }
+        })
+        .catch((error) => {
+          if (!disposed) setSlaResolutionError(toTicketUserMessage(error, "Không thể xác định SLA Ngoài phạm vi."));
+        })
+        .finally(() => {
+          if (!disposed) setIsResolvingSla(false);
+        });
+      return () => { disposed = true; };
+    }
     if (isLoadingSeverityCoverage || severityConfigurationMessage) return () => { disposed = true; };
     if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
     if (!resolveSlaConfiguration) {
@@ -164,7 +202,7 @@ export const useTicketFormVM = ({
         if (!disposed) setIsResolvingSla(false);
       });
     return () => { disposed = true; };
-  }, [isLoadingSeverityCoverage, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.severityId]);
+  }, [isLoadingSeverityCoverage, resolveOutOfScopeSla, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.scopeStatus, values.severityId]);
 
   React.useEffect(() => {
     const requestId = routingRequestRef.current + 1;
@@ -212,6 +250,7 @@ export const useTicketFormVM = ({
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     if (field === "customerId") {
+      serialLookupRequestRef.current += 1;
       const custId = value as number | undefined;
       setValues((prev) => ({
         ...prev,
@@ -221,7 +260,10 @@ export const useTicketFormVM = ({
         deviceId: undefined,
         serial: "",
         severityId: undefined,
+        scopeStatus: undefined,
       }));
+      setSerialLookupStatus("idle");
+      setSerialLookupMessage(undefined);
       setSerialProjectIds([]);
       return;
     }
@@ -238,6 +280,7 @@ export const useTicketFormVM = ({
         deviceId: keepSerialResolution ? prev.deviceId : undefined,
         serial: keepSerialResolution ? prev.serial : "",
         severityId: undefined,
+        scopeStatus: keepSerialResolution ? "InScope" : undefined,
       }));
       if (!keepSerialResolution) setSerialProjectIds([]);
       return;
@@ -252,15 +295,26 @@ export const useTicketFormVM = ({
         deviceId: devId,
         ...(devSerial ? { serial: devSerial } : {}),
         ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
+        scopeStatus: undefined,
       }));
       return;
     }
     if (field === "serial") {
       const serialVal = (value as string) || "";
+      serialLookupRequestRef.current += 1;
       setSerialLookupStatus("idle");
       setSerialLookupMessage(undefined);
       setSerialProjectIds([]);
-      setValues((prev) => ({ ...prev, serial: serialVal }));
+      setValues((prev) => ({
+        ...prev,
+        serial: serialVal,
+        customerId: undefined,
+        supportProjectId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        severityId: undefined,
+        scopeStatus: undefined,
+      }));
       return;
     }
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -281,6 +335,20 @@ export const useTicketFormVM = ({
 
     const requestId = serialLookupRequestRef.current + 1;
     serialLookupRequestRef.current = requestId;
+    // A new lookup invalidates every previous mapping. This also prevents a
+    // slow response for an older SN from repopulating the form.
+    setValues((current) => ({
+      ...current,
+      serial: serialNumber,
+      customerId: undefined,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+      severityId: undefined,
+      scopeStatus: undefined,
+    }));
+    setSerialProjectIds([]);
+    onSerialResolved?.(undefined);
     setSerialLookupStatus("checking");
     setSerialLookupMessage("Đang kiểm tra số sê-ri trong danh mục thiết bị...");
     try {
@@ -295,22 +363,25 @@ export const useTicketFormVM = ({
           projectId: undefined,
           deviceId: undefined,
           severityId: undefined,
+          scopeStatus: "OutOfScope",
         }));
-        onSerialResolved?.(undefined);
         setSerialProjectIds([]);
         setSerialLookupStatus("notFound");
-        setSerialLookupMessage("Không tìm thấy số sê-ri. Vui lòng nhập thủ công Khách hàng, Dự án và Thiết bị.");
+        setSerialLookupMessage("Không tìm thấy số sê-ri trong danh mục. Ticket sẽ được tạo Ngoài phạm vi; Khách hàng, Dự án và Thiết bị chưa thể bổ sung ở bước này.");
         return;
       }
 
+      const resolvedProjects = resolved.projects || [];
+      const hasMultipleProjects = resolvedProjects.length > 1;
       setValues((current) => ({
         ...current,
         serial: resolved.serialNumber,
         customerId: resolved.customerId,
-        supportProjectId: resolved.projectId,
-        projectId: resolved.projectId,
+        supportProjectId: hasMultipleProjects ? undefined : resolved.projectId,
+        projectId: hasMultipleProjects ? undefined : resolved.projectId,
         deviceId: resolved.device.id,
         severityId: undefined,
+        scopeStatus: hasMultipleProjects ? "NeedsReview" : "InScope",
       }));
       setErrors((current) => {
         const next = { ...current };
@@ -322,15 +393,15 @@ export const useTicketFormVM = ({
         return next;
       });
       onSerialResolved?.(resolved);
-      const resolvedProjects = resolved.projects || [];
       setSerialProjectIds(resolvedProjects.map((project) => project.id));
       setSerialLookupStatus("found");
       setSerialLookupMessage(resolvedProjects.length > 1
-        ? `Đã tìm thấy thiết bị và ${resolvedProjects.length} dự án liên kết. Hệ thống đang chọn dự án có ngày bắt đầu dịch vụ gần nhất; bạn có thể chọn dự án khác trong danh sách.`
+        ? `Đã tìm thấy thiết bị và ${resolvedProjects.length} dự án liên kết. Vui lòng chọn đúng Dự án trước khi tạo Ticket.`
         : "Đã tìm thấy thiết bị và tự động điền Khách hàng, Dự án, Thiết bị liên quan.");
     } catch (error) {
       if (serialLookupRequestRef.current !== requestId) return;
       console.error("[TKT_SERIAL_LOOKUP_FAILED]", { serialNumber, error });
+      setValues((current) => ({ ...current, serial: serialNumber, scopeStatus: undefined }));
       setSerialLookupStatus("error");
       setSerialLookupMessage(toTicketSerialLookupMessage(error));
     }
@@ -357,6 +428,7 @@ export const useTicketFormVM = ({
       return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
     };
     return {
+      scopeStatus: values.scopeStatus,
       customerName: cust?.label,
       projectName: proj?.label,
       deviceName: dev?.label,
@@ -369,8 +441,10 @@ export const useTicketFormVM = ({
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
       routingRecommendation,
-      isProjectActive: Boolean(proj && proj.isActive !== false),
-      hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
+      isProjectActive: values.scopeStatus === "OutOfScope" ? true : Boolean(proj && proj.isActive !== false),
+      hasEnoughData: values.scopeStatus === "OutOfScope"
+        ? Boolean(values.serial.trim() && slaResolution?.policyCode && values.priority && values.ticketType)
+        : Boolean(cust && proj && values.severityId && values.ticketType && slaResolution?.policyCode),
       isResolvingSla,
       slaResolutionError,
       isResolvingRouting,
@@ -386,6 +460,7 @@ export const useTicketFormVM = ({
 
     return {
       summary: values.summary,
+      scopeStatus: values.scopeStatus,
       customerName: cust?.label,
       projectName: proj?.label,
       severityLabel: sev?.label || sev?.code,
@@ -401,18 +476,36 @@ export const useTicketFormVM = ({
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
-    if (severityConfigurationMessage) nextErrors.severityId = severityConfigurationMessage;
+    if (severityConfigurationMessage && values.scopeStatus !== "OutOfScope") nextErrors.severityId = severityConfigurationMessage;
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (serialLookupStatus === "idle") {
+      setSubmitError("Vui lòng kiểm tra số sê-ri trước khi tạo Ticket.");
+      return;
+    }
+    if (serialLookupStatus === "checking") {
+      setSubmitError("Đang kiểm tra số sê-ri. Vui lòng chờ kết quả.");
+      return;
+    }
+    if (serialLookupStatus === "error") {
+      setSubmitError("Chưa thể xác nhận số sê-ri. Vui lòng thử lại.");
+      return;
+    }
+    if (serialLookupStatus === "found" && values.scopeStatus === "NeedsReview" && selectedProjectId === undefined) {
+      setSubmitError("Thiết bị thuộc nhiều Dự án. Vui lòng chọn một Dự án trước khi tạo Ticket.");
+      return;
+    }
     if (isResolvingSla) {
       setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
       return;
     }
     if (!slaResolution || slaResolution.state === "NotConfigured" || slaResolutionError) {
-      setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
+      setSubmitError(slaResolutionError || (values.scopeStatus === "OutOfScope"
+        ? "Không thể xác định SLA Ngoài phạm vi đã phát hành."
+        : "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn."));
       return;
     }
     setIsConfirmDialogOpen(true);

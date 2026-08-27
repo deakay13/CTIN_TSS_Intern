@@ -23,7 +23,7 @@ const validInitialValues = {
 };
 
 describe("useTicketFormVM create classification", () => {
-  it("maps Customer, Project, Device, and SN after the first serial lookup", async () => {
+  it("maps Customer and Device, then requires a Project choice when SN links to multiple Projects", async () => {
     const serialProjects = [
       { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
       { id: 11, customerId: 2, code: "PRJ-02", label: "Project 02", isActive: true },
@@ -55,10 +55,11 @@ describe("useTicketFormVM create classification", () => {
     expect(resolveSerial).toHaveBeenCalledWith("SN-901");
     expect(vm.values).toEqual(expect.objectContaining({
       customerId: 1,
-      supportProjectId: 10,
-      projectId: 10,
+      supportProjectId: undefined,
+      projectId: undefined,
       deviceId: 901,
       serial: "SN-901",
+      scopeStatus: "NeedsReview",
     }));
     expect(vm.serialLookupStatus).toBe("found");
     expect(vm.serialProjectIds).toEqual([10, 11]);
@@ -71,6 +72,7 @@ describe("useTicketFormVM create classification", () => {
       supportProjectId: 11,
       deviceId: 901,
       serial: "SN-901",
+      scopeStatus: "InScope",
     }));
   });
 
@@ -144,24 +146,79 @@ describe("useTicketFormVM create classification", () => {
 
   it("resolves SLA before opening the confirmation dialog", async () => {
     const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01", responseMinutes: 30 });
+    const resolveSerial = jest.fn().mockResolvedValue({
+      customerId: 1,
+      projectId: 10,
+      serialNumber: "SN-901",
+      device: { id: 901, label: "Router", serial: "SN-901", supportProjectId: 10 },
+      projects: [{ id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true }],
+    });
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
       vm = useTicketFormVM({
-        initialValues: validInitialValues,
+        initialValues: { ...validInitialValues, serial: "SN-901", scopeStatus: "InScope" },
         supportCustomers: customers,
         supportProjects: projects,
         severityOptions: severities,
+        preferredSeverityId: 1,
         resolveSlaConfiguration,
+        resolveSerial,
         onSubmit: jest.fn(),
       });
       return null;
     };
 
     create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     act(() => vm.initiateSubmit());
 
     expect(resolveSlaConfiguration).toHaveBeenCalledWith(10, 1);
+    expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
+  it("marks an unknown serial OutOfScope, locks scope values, and resolves the OutOfScope SLA", async () => {
+    const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
+      policyCode: "Out of scope",
+      responseMinutes: 500,
+      resolutionMinutes: 720000,
+      severityId: 15,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+          serial: "UNKNOWN-SN",
+        },
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        resolveOutOfScopeSla,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(vm.serialLookupStatus).toBe("notFound");
+    expect(vm.values).toEqual(expect.objectContaining({
+      serial: "UNKNOWN-SN",
+      scopeStatus: "OutOfScope",
+      customerId: undefined,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+      severityId: 15,
+    }));
+    expect(resolveOutOfScopeSla).toHaveBeenCalled();
+    act(() => vm.initiateSubmit());
     expect(vm.isConfirmDialogOpen).toBe(true);
   });
 

@@ -14,6 +14,7 @@ import {
 } from "@features/supportCore";
 
 import { TICKET_FIELDS } from "../config/ticketSharePointSchema";
+import { TICKET_SCOPE_STATUSES } from "../contracts/ITicketContracts";
 import type { ITicket } from "../models/ITicket";
 import type { ITicketSla } from "@features/supportSla/models/ITicketSla";
 import type { ITicketRepository } from "../models/ITicketRepository";
@@ -100,6 +101,7 @@ export default class TicketRepository extends ListRepository implements ITicketR
       severityId: severity?.id,
       severity: severity?.code,
       severityLevel: severity?.level,
+      scopeStatus: this.getOptionalChoice(item, TICKET_FIELDS.scopeStatus, TICKET_SCOPE_STATUSES),
       supportProjectId: this.getOptionalNumber(item, TICKET_FIELDS.supportProjectId),
       assetId: this.getOptionalNumber(item, TICKET_FIELDS.assetId),
       slaPolicyId: this.getOptionalNumber(item, TICKET_FIELDS.slaPolicyId),

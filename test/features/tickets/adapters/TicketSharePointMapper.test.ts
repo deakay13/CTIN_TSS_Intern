@@ -54,6 +54,68 @@ describe("mapSharePointTicket", () => {
     expect(ticket.customerSnapshot).toMatchObject({ id: 52, code: "CTIN-HN" });
   });
 
+  it("persists an OutOfScope Ticket without fabricated scope lookups", () => {
+    const payload = serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-OUT-01",
+      subject: "Unknown serial",
+      description: "Serial is outside the catalogue.",
+      source: "Manual",
+      status: "New",
+      requesterEmail: "requester@ctin.vn",
+      serialNumber: "UNKNOWN-SN",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+      severityId: 15,
+      slaSnapshot: { policyCode: "Out of scope", state: "OnTrack" },
+      createdAt: new Date("2026-08-12T08:00:00.000Z"),
+    });
+
+    expect(payload).toMatchObject({
+      SerialNumber: "UNKNOWN-SN",
+      ScopeStatus: "OutOfScope",
+      SeverityIdId: 15,
+      SlaSnapshotJson: JSON.stringify({ policyCode: "Out of scope", state: "OnTrack" }),
+    });
+    expect(payload).not.toHaveProperty("CustomerIdId");
+    expect(payload).not.toHaveProperty("ProjectIdId");
+    expect(payload).not.toHaveProperty("DeviceIdId");
+    expect(payload).not.toHaveProperty("CustomerCode");
+    expect(payload).not.toHaveProperty("ProjectCode");
+  });
+
+  it("maps ScopeStatus and leaves OutOfScope lookup snapshots empty", () => {
+    const ticket = mapSharePointTicket({
+      Id: 93,
+      TicketCode: "TSS-2026-OUT-93",
+      Subject: "Unknown serial",
+      Status: "New",
+      Channel: "Manual",
+      SerialNumber: "UNKNOWN-SN",
+      ScopeStatus: "OutOfScope",
+      SeverityIdId: 15,
+      Priority: "P2",
+      TicketType: "Incident",
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+      SlaSnapshotJson: '{"policyCode":"Out of scope","state":"OnTrack"}',
+    });
+
+    expect(ticket).toMatchObject({
+      scopeStatus: "OutOfScope",
+      serialNumber: "UNKNOWN-SN",
+      severityId: 15,
+      slaSnapshot: expect.objectContaining({ policyCode: "Out of scope" }),
+    });
+    expect(ticket.customerId).toBeUndefined();
+    expect(ticket.projectId).toBeUndefined();
+    expect(ticket.deviceId).toBeUndefined();
+    expect(ticket.customerSnapshot).toBeUndefined();
+    expect(ticket.projectSnapshot).toBeUndefined();
+    expect(ticket.deviceSnapshot).toBeUndefined();
+  });
+
   it("reads severity code and level from the expanded lookup instead of presenting its lookup ID", () => {
     const ticket = mapSharePointTicket({
       Id: 92,
@@ -300,13 +362,14 @@ describe("mapSharePointTicket", () => {
       {
         Id: 37,
         TicketCode: "TSS-REP-QA-TKT-37",
-        Subject: "Missing project",
+        Subject: "Invalid scope status",
         Status: "New",
         Channel: "Portal",
         CustomerIdId: 1,
+        ScopeStatus: "Unknown",
         ApprovalStatus: "NotRequired",
         Created: "2026-08-05T08:00:00.000Z",
       },
-    ])).toThrow("TSS-REP-QA-TKT-36: Ticket has invalid Status 'Unknown'. | TSS-REP-QA-TKT-37: Ticket is missing required lookup ProjectId.");
+    ])).toThrow("TSS-REP-QA-TKT-36: Ticket has invalid Status 'Unknown'. | TSS-REP-QA-TKT-37: Ticket has invalid ScopeStatus 'Unknown'.");
   });
 });

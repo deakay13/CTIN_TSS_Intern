@@ -12,6 +12,10 @@ export const TKT_STATUSES = [
 
 export type TktStatus = (typeof TKT_STATUSES)[number];
 
+/** Scope classification persisted on every newly created Ticket. */
+export const TICKET_SCOPE_STATUSES = ["InScope", "NeedsReview", "OutOfScope"] as const;
+export type TicketScopeStatus = (typeof TICKET_SCOPE_STATUSES)[number];
+
 export const TKT_WAITING_REASONS = [
   "Customer",
   "Vendor",
@@ -74,14 +78,16 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly source: string;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
-  readonly customerId: number;
-  readonly projectId: number;
+  readonly customerId?: number;
+  readonly projectId?: number;
   readonly deviceId?: number;
   /** Classification is assigned later by the Triage workflow. */
   readonly severityId?: number;
   readonly ticketType?: string;
   readonly priority?: TicketPriority;
+  /** Application-level create validation requires a non-empty serial number. */
   readonly serialNumber?: string;
+  readonly scopeStatus?: TicketScopeStatus;
   readonly idempotencyKey?: string;
 }
 
@@ -254,8 +260,8 @@ export interface ITicketReadModel {
   readonly approvalStatus?: TktApprovalStatus;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
-  readonly customerId: number;
-  readonly projectId: number;
+  readonly customerId?: number;
+  readonly projectId?: number;
   readonly deviceId?: number;
   readonly severityId?: number;
   readonly severityCode?: string;
@@ -263,6 +269,7 @@ export interface ITicketReadModel {
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
   readonly serialNumber?: string;
+  readonly scopeStatus?: TicketScopeStatus;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
   readonly deviceSnapshot?: ITicketDeviceSnapshot;

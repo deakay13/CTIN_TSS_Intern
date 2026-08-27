@@ -198,6 +198,30 @@ export class MockTicketSlaGateway implements ITicketSlaGateway {
   public readonly calls: string[] = [];
   public readonly states = new Map<number, string>();
 
+  public async resolveOutOfScope(input: { slaCode: string }): Promise<{ severityId: number; snapshot: NonNullable<ITicketReadModel["slaSnapshot"]> }> {
+    this.calls.push(`resolveOutOfScope:${input.slaCode}`);
+    return {
+      severityId: 15,
+      snapshot: {
+        policyCode: input.slaCode,
+        policyRevisionLabel: "1.0",
+        policyVersion: 1,
+        state: "OnTrack",
+      },
+    };
+  }
+
+  public async startOutOfScope(ticket: ITicketReadModel, slaCode = "Out of scope"): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    this.calls.push(`startOutOfScope:${ticket.id}:${slaCode}`);
+    this.states.set(ticket.id, "OnTrack");
+    return {
+      policyCode: slaCode,
+      policyRevisionLabel: "1.0",
+      policyVersion: 1,
+      state: "OnTrack",
+    };
+  }
+
   public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
     return {
       policyCode: "TEST-SLA",

@@ -135,6 +135,82 @@ describe("TicketCommandService", () => {
     expect(sla.calls).not.toContain("start:1");
   });
 
+  it("creates an OutOfScope Ticket from the serial and starts the code-based SLA without master-data lookups", async () => {
+    const { service, sla, masterData, store } = createService();
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({
+      scopeStatus: "OutOfScope",
+      serialNumber: "UNKNOWN-SN",
+      severityId: 15,
+      slaSnapshot: expect.objectContaining({ policyCode: "Out of scope" }),
+    }));
+    expect(result.value).not.toEqual(expect.objectContaining({ customerId: expect.anything(), projectId: expect.anything(), deviceId: expect.anything() }));
+    expect(validateAndSnapshot).not.toHaveBeenCalled();
+    expect(sla.calls).toEqual(expect.arrayContaining([
+      "resolveOutOfScope:Out of scope",
+      `startOutOfScope:${result.value!.id}:Out of scope`,
+    ]));
+    expect((await store.list()).every((ticket) => ticket.scopeStatus === "OutOfScope")).toBe(true);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
+  });
+
+  it("does not duplicate an OutOfScope Ticket when SLA relation creation fails and is retried", async () => {
+    const { service, sla, store } = createService();
+    sla.startOutOfScope = async () => { throw new Error("TSS_TicketSLA write failed."); };
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-retry",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-RETRY",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CreatedWithWarnings" }));
+    expect(result.warning).toContain("đồng bộ SLA Ngoài phạm vi");
+    expect(await store.list()).toHaveLength(1);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(true);
+
+    sla.startOutOfScope = async (ticket, slaCode = "Out of scope") => {
+      sla.calls.push(`startOutOfScope:${ticket.id}:${slaCode}`);
+      sla.states.set(ticket.id, "OnTrack");
+      return { policyCode: slaCode, state: "OnTrack" };
+    };
+    const reconciled = await service.reconcilePendingSla({
+      actor,
+      occurredAt: new Date("2026-08-01T00:05:00.000Z"),
+      correlationId: "corr-out-of-scope-reconcile",
+      ticketId: result.value!.id,
+      mode: "UserConfirmed",
+    });
+
+    expect(reconciled.ok).toBe(true);
+    expect(await store.list()).toHaveLength(1);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
+  });
+
   it("also keeps an Email Ticket unclassified in New", async () => {
     const { service, sla } = createService();
     const result = await service.create({

@@ -2,8 +2,8 @@ import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
-  const customerId = requiredLookupId(ticket.customerId, "CustomerId");
-  if (ticket.customerSnapshot && ticket.customerSnapshot.id !== customerId) {
+  const customerId = optionalLookupId(ticket.customerId);
+  if (customerId !== undefined && ticket.customerSnapshot && ticket.customerSnapshot.id !== customerId) {
     throw new Error("Ticket CustomerCode snapshot does not belong to the selected CustomerId.");
   }
   const payload: Record<string, unknown> = {
@@ -18,13 +18,16 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     [TICKET_FIELDS.priority]: ticket.priority || "",
     [TICKET_FIELDS.ticketType]: ticket.ticketType || "",
     [TICKET_FIELDS.serialNumber]: ticket.serialNumber || "",
-    // SharePoint lookup writes use the numeric target item Id. CustomerCode is
-    // persisted separately below as a historical snapshot/business key.
-    [TICKET_FIELDS.customerLookupId]: customerId,
   };
 
-  if (ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
-  if (ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
+  // SharePoint lookup writes use the numeric target item Id. Scope lookups
+  // are optional for OutOfScope tickets and must be omitted rather than sent
+  // as 0 or a fabricated placeholder.
+  if (customerId !== undefined) payload[TICKET_FIELDS.customerLookupId] = customerId;
+  if (ticket.scopeStatus) payload[TICKET_FIELDS.scopeStatus] = ticket.scopeStatus;
+
+  if (customerId !== undefined && ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
+  if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
 
   if (ticket.rootCause) payload[TICKET_FIELDS.rootCause] = ticket.rootCause;
@@ -51,8 +54,8 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     payload[TICKET_FIELDS.severityLookupId] = ticket.severityId;
   }
 
-  if (ticket.customerSnapshot) payload[TICKET_FIELDS.customerSnapshotJson] = JSON.stringify(ticket.customerSnapshot);
-  if (ticket.projectSnapshot) payload[TICKET_FIELDS.projectSnapshotJson] = JSON.stringify(ticket.projectSnapshot);
+  if (customerId !== undefined && ticket.customerSnapshot) payload[TICKET_FIELDS.customerSnapshotJson] = JSON.stringify(ticket.customerSnapshot);
+  if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot) payload[TICKET_FIELDS.projectSnapshotJson] = JSON.stringify(ticket.projectSnapshot);
   if (ticket.deviceSnapshot) payload[TICKET_FIELDS.deviceSnapshotJson] = JSON.stringify(ticket.deviceSnapshot);
   if (ticket.slaSnapshot) payload[TICKET_FIELDS.slaSnapshotJson] = JSON.stringify(ticket.slaSnapshot);
   if (ticket.assignedTeamId !== undefined && ticket.assignedTeamId > 0) {
@@ -106,6 +109,8 @@ export function serializeTicketUpdate(
   if (changes.projectSnapshot !== undefined) result[TICKET_FIELDS.projectSnapshotJson] = changes.projectSnapshot ? JSON.stringify(changes.projectSnapshot) : null;
   if (changes.deviceSnapshot !== undefined) result[TICKET_FIELDS.deviceSnapshotJson] = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
   if (changes.slaSnapshot !== undefined) result[TICKET_FIELDS.slaSnapshotJson] = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
+  if (changes.serialNumber !== undefined) result[TICKET_FIELDS.serialNumber] = changes.serialNumber || null;
+  if (changes.scopeStatus !== undefined) result[TICKET_FIELDS.scopeStatus] = changes.scopeStatus || null;
   return result;
 }
 
@@ -113,10 +118,7 @@ function toIso(value: Date | undefined): string | undefined {
   return value ? value.toISOString() : undefined;
 }
 
-function requiredLookupId(value: number, field: string): number {
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`Ticket ${field} must be a positive SharePoint item Id.`);
-  }
-  return value;
+function optionalLookupId(value: number | undefined): number | undefined {
+  return Number.isInteger(value) && (value as number) > 0 ? value : undefined;
 }
 

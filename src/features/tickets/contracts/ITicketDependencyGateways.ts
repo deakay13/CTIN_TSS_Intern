@@ -258,6 +258,19 @@ export interface ITicketTeamVisibilityGateway {
 
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Resolves and validates a published SLA by business code without a Project. */
+  resolveOutOfScope?(input: {
+    slaCode: string;
+    occurredAt?: Date;
+  }): Promise<{
+    severityId: number;
+    snapshot: NonNullable<ITicketReadModel["slaSnapshot"]>;
+  }>;
+  /** Creates the durable Ticket-SLA relation for an OutOfScope Ticket. */
+  startOutOfScope?(
+    ticket: ITicketReadModel,
+    slaCode?: string,
+  ): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;

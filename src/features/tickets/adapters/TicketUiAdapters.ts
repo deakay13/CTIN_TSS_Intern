@@ -67,6 +67,7 @@ export interface ITicketWorkflowCapabilitiesGateway {
 }
 
 export interface ITicketSlaConfigurationPreview {
+  readonly severityId?: number;
   readonly policyCode?: string;
   readonly policyRevisionLabel?: string;
   readonly state?: string;
@@ -113,6 +114,7 @@ export interface ITicketProjectSlaCoverage {
 
 export interface ITicketSlaConfigurationGateway {
   preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview>;
+  resolveOutOfScope?(input?: { occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview>;
   getProjectCoverage(input: { projectId: number; occurredAt?: Date }): Promise<ITicketProjectSlaCoverage>;
 }
 
@@ -186,14 +188,25 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.isOverride) {
       throw new Error("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
     }
-    if (values.customerId === undefined || values.customerId === null) {
-      throw new Error("Vui lòng chọn Customer.");
+    const isOutOfScope = values.scopeStatus === "OutOfScope";
+    // Legacy callers can still create historical/manual tickets without a
+    // scope status; the create form always sets the status after SN lookup and
+    // therefore enforces the mandatory serial at its boundary.
+    if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
+    if (isOutOfScope && (values.customerId !== undefined || values.supportProjectId !== undefined || values.projectId !== undefined || values.deviceId !== undefined)) {
+      throw new Error("Ticket Ngoài phạm vi không được gắn Customer, Project hoặc Device.");
+    }
+    if (!isOutOfScope && values.scopeStatus === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
+      throw new Error("Vui lòng chọn Project liên kết trước khi tạo Ticket.");
+    }
+    if (!isOutOfScope && values.customerId === undefined) {
+      throw new Error("Vui lòng chọn Customer hoặc hoàn tất tra cứu số sê-ri.");
     }
     const projectId = values.supportProjectId ?? values.projectId;
-    if (projectId === undefined || projectId === null) {
-      throw new Error("Vui lòng chọn Project.");
+    if (!isOutOfScope && (projectId === undefined || projectId === null)) {
+      throw new Error("Vui lòng chọn Project hoặc hoàn tất tra cứu số sê-ri.");
     }
-    if (values.severityId === undefined || values.severityId === null) {
+    if (!isOutOfScope && (values.severityId === undefined || values.severityId === null)) {
       throw new Error("Vui lòng chọn Severity.");
     }
     if (!values.priority) {
@@ -226,6 +239,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial?.trim() || "",
+      scopeStatus: values.scopeStatus,
       severityId: values.severityId,
       priority: values.priority,
       ticketType: values.ticketType,
@@ -277,7 +291,11 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       customerId: values.customerId,
       projectId: projectId,
       deviceId: values.deviceId,
+      severityId: values.severityId,
+      priority: values.priority,
+      ticketType: values.ticketType,
       serialNumber: values.serial,
+      scopeStatus: values.scopeStatus,
     };
 
     const result = await this.runtime.commandService.create(command);
@@ -300,44 +318,50 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
 
     let finalReadModel = result.value;
     const warnings = result.warning ? [result.warning] : [];
-    try {
-      const triageResult = await this.runtime.commandService.triage({
-        actor: this.runtime.actor,
-        occurredAt,
-        correlationId: `${identity.correlationId}:triage`,
-        expectedVersion: result.value.version,
-        ticketId: result.value.id,
-        severityId: values.severityId as number,
-        priority: values.priority as ITriageTicketCommand["priority"],
-        ticketType: values.ticketType as string,
-      });
-      if (triageResult.ok && triageResult.value) {
-        finalReadModel = triageResult.value;
-        if (triageResult.warning) warnings.push(triageResult.warning);
-      } else {
-        ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_FAILED]", {
+    // OutOfScope creation starts its SLA inside the command service. The
+    // normal Project-based triage must be skipped because there is no Project
+    // to resolve; attachment upload and the remaining post-create steps still
+    // run for this scope just like an InScope ticket.
+    if (values.scopeStatus !== "OutOfScope") {
+      try {
+        const triageResult = await this.runtime.commandService.triage({
+          actor: this.runtime.actor,
+          occurredAt,
           correlationId: `${identity.correlationId}:triage`,
-          code: triageResult.code,
-          context: triageResult.context,
+          expectedVersion: result.value.version,
+          ticketId: result.value.id,
+          severityId: values.severityId as number,
+          priority: values.priority as ITriageTicketCommand["priority"],
+          ticketType: values.ticketType as string,
         });
-        const triageError = new Error(triageResult.message || "Triage failed.") as Error & {
-          code?: TicketCommandErrorCode;
-          ticketContext?: ITicketCommandErrorContext;
-        };
-        triageError.code = triageResult.code;
-        triageError.ticketContext = triageResult.context;
-        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(triageError, "Không thể tự động phân loại phiếu yêu cầu.")}`);
+        if (triageResult.ok && triageResult.value) {
+          finalReadModel = triageResult.value;
+          if (triageResult.warning) warnings.push(triageResult.warning);
+        } else {
+          ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_FAILED]", {
+            correlationId: `${identity.correlationId}:triage`,
+            code: triageResult.code,
+            context: triageResult.context,
+          });
+          const triageError = new Error(triageResult.message || "Triage failed.") as Error & {
+            code?: TicketCommandErrorCode;
+            ticketContext?: ITicketCommandErrorContext;
+          };
+          triageError.code = triageResult.code;
+          triageError.ticketContext = triageResult.context;
+          warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(triageError, "Không thể tự động phân loại phiếu yêu cầu.")}`);
+        }
+      } catch (error) {
+        const commandError = error && typeof error === "object"
+          ? error as { code?: TicketCommandErrorCode; ticketContext?: ITicketCommandErrorContext }
+          : undefined;
+        ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_THROWN]", {
+          correlationId: `${identity.correlationId}:triage`,
+          code: commandError?.code,
+          context: commandError?.ticketContext,
+        });
+        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
       }
-    } catch (error) {
-      const commandError = error && typeof error === "object"
-        ? error as { code?: TicketCommandErrorCode; ticketContext?: ITicketCommandErrorContext }
-        : undefined;
-      ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_THROWN]", {
-        correlationId: `${identity.correlationId}:triage`,
-        code: commandError?.code,
-        context: commandError?.ticketContext,
-      });
-      warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
     }
 
     const ticket = mapReadModelToTicket(finalReadModel);
@@ -607,6 +631,13 @@ export class TicketCatalogAdapter {
       throw new Error("SLA configuration gateway is not configured for Ticket creation.");
     }
     return this.runtime.slaConfigurationGateway.preview({ projectId, severityId });
+  }
+
+  public async resolveOutOfScopeSla(): Promise<ITicketSlaConfigurationPreview> {
+    if (!this.runtime.slaConfigurationGateway?.resolveOutOfScope) {
+      throw new Error("SLA Ngoài phạm vi chưa được cấu hình cho Ticket.");
+    }
+    return this.runtime.slaConfigurationGateway.resolveOutOfScope({ occurredAt: new Date() });
   }
 
   public async loadTeamMembers(teamId?: number): Promise<readonly {

@@ -9,6 +9,7 @@ import styles from "../../styles/TicketForm.module.scss";
 export interface ITicketSerialPickerProps {
   value: string;
   disabled?: boolean;
+  required?: boolean;
   error?: string;
   status?: "idle" | "checking" | "found" | "notFound" | "error";
   loadOptions(keyword: string): Promise<readonly ITicketDeviceOption[]>;
@@ -21,6 +22,7 @@ const MIN_SEARCH_LENGTH = 3;
 export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
   value,
   disabled = false,
+  required = false,
   error,
   status = "idle",
   loadOptions,
@@ -71,7 +73,7 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
 
   return (
     <div className={controlStyles.fieldGroup}>
-      <label className={controlStyles.fieldLabel} htmlFor={inputIdRef.current}>Số sê-ri</label>
+      <label className={controlStyles.fieldLabel} htmlFor={inputIdRef.current}>Số sê-ri {required ? <span aria-hidden="true" style={{ color: "#a4262c" }}> *</span> : null}</label>
       <div className={`${controlStyles.dropdownField} ${styles.serialPickerControl}`}>
         <input
           ref={inputRef}

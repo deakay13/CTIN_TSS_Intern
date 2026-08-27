@@ -25,6 +25,7 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   priority: readModel.priority,
   ticketType: readModel.ticketType,
   serialNumber: readModel.serialNumber,
+  scopeStatus: readModel.scopeStatus,
   severityLevel: readModel.severityLevel,
   rootCause: readModel.rootCause,
   workaround: readModel.workaround,
