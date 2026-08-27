@@ -7,7 +7,7 @@ import type { IMdmActionAuthorizer } from "../../services/MdmAccessService";
 import { useAssetPagedEditorVM } from "../../viewmodels/useAssetPagedEditorVM";
 import { useAssetForm } from "../../viewmodels/useAssetForm";
 import { useAssetList, useAssetListFilters } from "../../viewmodels/useAssetList";
-import { useAssetDependencies, useAssetSummary, useRmaLogic, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
+import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useRmaLogic, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
 import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
 import type { IToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
@@ -50,25 +50,38 @@ export function useAssetCatalogManager(
 
   const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
   const editor = React.useMemo(() => ({
-    list: () => catalog.listAssets(),
+    list: () => contextFilter.projectId && catalog.listAssetsByProject
+      ? catalog.listAssetsByProject(contextFilter.projectId)
+      : catalog.listAssets(),
     listPage: (req: any) => catalog.listAssetsPage({ ...req, ...listFilters.pageRequest }),
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, listFilters.pageRequest, service]);
+  }), [catalog, contextFilter.projectId, listFilters.pageRequest, service]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
     loadAllInitially: Boolean(contextFilter.projectId),
   });
 
   const {
+    isRmaFormOpen,
+    setIsRmaFormOpen,
+    isRmaHistoryOpen,
+    setIsRmaHistoryOpen,
+    rmaTargetAsset,
+    rmaCases,
+    openRmaModal,
+    openRmaHistory,
+    handleRmaSubmit,
+  } = useRmaLogic(rmaRepository, vm.reload);
+
+  const {
     projects,
     isProjectsLoading,
     projectsError,
     loadProjects,
-    categories,
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,
-  } = useAssetDependencies(catalog);
+  } = useAssetDependencies(catalog, isRmaFormOpen);
 
   const {
     assetMetrics,
@@ -91,6 +104,12 @@ export function useAssetCatalogManager(
     }
   });
 
+  const linkedProjects = useAssetProjectLinks(catalog, vm.records, contextFilter.projectId);
+  const projectsForList = React.useMemo(
+    () => [...projects, ...linkedProjects],
+    [projects, linkedProjects],
+  );
+
   useAssetGuidedCreation({
     guidedIntent,
     canCreateDevices,
@@ -102,7 +121,7 @@ export function useAssetCatalogManager(
   const listVM = useAssetList(
     catalog,
     vm,
-    projects,
+    projectsForList,
     dynamicVendorOptions,
     contextFilter,
     listFilters
@@ -126,18 +145,6 @@ export function useAssetCatalogManager(
 
   const contextMessage = `Dự án ${listVM.contextProjectName || listVM.contextProjectCode || (contextFilter.projectId ? (isProjectsLoading ? "..." : `#${contextFilter.projectId}`) : "")}`;
 
-  const {
-    isRmaFormOpen,
-    setIsRmaFormOpen,
-    isRmaHistoryOpen,
-    setIsRmaHistoryOpen,
-    rmaTargetAsset,
-    rmaCases,
-    openRmaModal,
-    openRmaHistory,
-    handleRmaSubmit,
-  } = useRmaLogic(rmaRepository, vm.reload);
-  
   const rawVendorOptions = dynamicVendorOptions.map(v => ({ value: v.vendorName || v.label, label: v.label })).filter(o => !!o.value);
   const uniqueFilterOptions = Array.from(new Map(rawVendorOptions.map(item => [item.value, item])).values());
   const vendorOptions = [{ value: "all", label: "Tất cả" }, ...uniqueFilterOptions];

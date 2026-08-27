@@ -109,7 +109,7 @@ export class CatalogExcelValidatorHelper {
       }
     }
 
-    if (data.deviceSerialNumber && deviceKeys) {
+    if (data.deviceSerialNumber && deviceKeys.size > 0) {
       const target = data.deviceSerialNumber.trim().toLowerCase();
       if (!deviceKeys.has(target)) {
         errors.push(

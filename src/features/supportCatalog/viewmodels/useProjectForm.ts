@@ -1,5 +1,6 @@
 import * as React from "react";
 import { type ISupportCategory } from "../models/ISupportCategory";
+import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 
 export interface IProjectFormValues {
   code: string;
@@ -11,7 +12,6 @@ export interface IProjectFormValues {
   deviceIds: string[];
   poId: string;
   slaDefinitionId: string;
-  customerWarning: string;
 }
 
 export const EMPTY_DRAFT: IProjectFormValues = {
@@ -24,7 +24,6 @@ export const EMPTY_DRAFT: IProjectFormValues = {
   deviceIds: [],
   poId: "",
   slaDefinitionId: "",
-  customerWarning: "",
 };
 
 export interface IProjectCreationContext {
@@ -116,7 +115,6 @@ export const useProjectForm = (
         .map((deviceId: number) => String(deviceId)),
       poId: project.poId ? String(project.poId) : "",
       slaDefinitionId: project.slaDefinitionId ? String(project.slaDefinitionId) : "",
-      customerWarning: project.customerWarning || "",
     });
     setEditingId(project.id);
     setFormError(undefined);
@@ -167,5 +165,9 @@ export const useProjectForm = (
     }
   };
 
-  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomerAndDevice, openEditModal, handleSave };
+  const customerWarning = CustomerServiceWarningPolicy.calculate(
+    parseDateFilter(draft.customerServiceEndAt) || undefined,
+  );
+
+  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomerAndDevice, openEditModal, handleSave };
 };

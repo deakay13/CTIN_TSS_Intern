@@ -114,6 +114,9 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         getProjectHref={
           canViewProjects
             ? (asset) => {
+                if (asset.supportProjectId) {
+                  return buildProjectPath(asset.supportProjectId);
+                }
                 const linkedProjects = listVM.deviceProjectsMap?.get(asset.id) || [];
                 return linkedProjects.length === 1
                   ? buildProjectPath(linkedProjects[0].id)

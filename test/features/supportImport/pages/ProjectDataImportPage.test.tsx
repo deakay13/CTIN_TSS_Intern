@@ -6,11 +6,21 @@ import { initializeIcons } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
 import { useProjectDataImportVM } from "@features/supportImport/viewmodels/useProjectDataImportVM";
+import { saveAs } from "file-saver";
+import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
 
 initializeIcons(undefined, { disableWarnings: true });
 
 let mockCanImport = true;
 let mockIsAccessLoading = false;
+let mockViewportWidth = 1280;
+
+jest.mock("@core/hooks", () => ({
+  ...jest.requireActual("@core/hooks"),
+  useIsMobile: (breakpoint = 768) => mockViewportWidth <= breakpoint,
+}));
+
+jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
 
 jest.mock("@features/supportCatalog", () => ({
   useMdmAccess: () => ({
@@ -55,6 +65,7 @@ const createSampleRecord = (index: number) => ({
 describe("ProjectDataImportPage", () => {
   const dummySpHttpClient = {} as any;
   const dummySiteUrl = "https://example.sharepoint.com/sites/tss";
+  const dummyDeviceAuditService = {} as ProjectDeviceAuditService;
 
   const defaultVmState: ReturnType<typeof useProjectDataImportVM> = {
     file: null,
@@ -74,6 +85,9 @@ describe("ProjectDataImportPage", () => {
       { id: "mapping", title: "Kiểm tra cấu trúc và ánh xạ cột", status: "pending" },
       { id: "reconcile", title: "Đối soát dữ liệu với SharePoint", status: "pending" },
     ],
+    deviceAuditResult: null,
+    deviceAuditArtifact: null,
+    blockingDeviceIssueCount: 0,
     closeCheckingModal: jest.fn(),
     handleFileChange: jest.fn(),
     startImport: jest.fn(),
@@ -83,6 +97,7 @@ describe("ProjectDataImportPage", () => {
     jest.clearAllMocks();
     mockCanImport = true;
     mockIsAccessLoading = false;
+    mockViewportWidth = 1280;
     mockedUseVM.mockReturnValue({ ...defaultVmState });
   });
 
@@ -93,6 +108,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -110,12 +126,13 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Bạn không có quyền Import dữ liệu danh mục dự án");
+    expect(rootText).toContain("Bạn không có quyền nhập dữ liệu danh mục dự án");
   });
 
   it("renders Progress modal when isCheckingModalOpen is true", () => {
@@ -139,6 +156,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -169,6 +187,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -186,7 +205,7 @@ describe("ProjectDataImportPage", () => {
     expect(confirmButton?.props.disabled).toBe(true);
   });
 
-  it("displays accurate new row count on 'Xác nhận Import' button when existingRowCount is resolved", () => {
+  it("uses the total valid row count because existing devices still need their project associations processed", () => {
     const startImportMock = jest.fn();
     mockedUseVM.mockReturnValue({
       ...defaultVmState,
@@ -196,7 +215,7 @@ describe("ProjectDataImportPage", () => {
       ],
       previewErrors: [],
       isCheckingExisting: false,
-      existingRowCount: 1, // 3 valid - 1 existing = 2 new rows
+      existingRowCount: 1,
       startImport: startImportMock,
     });
 
@@ -206,17 +225,18 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
     expect(rootText).toContain("Đã có trên SharePoint: 1");
-    expect(rootText).toContain("Xác nhận Import (2 dòng mới)");
+    expect(rootText).toContain("Xác nhận nhập (3 dòng)");
 
     const buttons = renderer.root.findAllByType("button");
     const confirmButton = buttons.find((b) =>
-      b.props["aria-label"] === "Xác nhận Import (2 dòng mới)"
+      b.props["aria-label"] === "Xác nhận nhập (3 dòng)"
     );
     expect(confirmButton).toBeDefined();
     expect(confirmButton?.props.disabled).toBe(false);
@@ -246,12 +266,13 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Xác nhận Import (2 dòng)");
+    expect(rootText).toContain("Xác nhận nhập (2 dòng)");
   });
 
   it("disables 'Xác nhận Import' button when validRowCount is 0", () => {
@@ -270,6 +291,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -280,7 +302,7 @@ describe("ProjectDataImportPage", () => {
 
     const buttons = renderer.root.findAllByType("button");
     const confirmButton = buttons.find((b) =>
-      b.props["aria-label"] === "Xác nhận Import (0 dòng mới)"
+      b.props["aria-label"] === "Xác nhận nhập (0 dòng)"
     );
     expect(confirmButton).toBeDefined();
     expect(confirmButton?.props.disabled).toBe(true);
@@ -305,6 +327,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -343,6 +366,7 @@ describe("ProjectDataImportPage", () => {
         <ProjectDataImportPage
           spHttpClient={dummySpHttpClient}
           siteUrl={dummySiteUrl}
+          deviceAuditService={dummyDeviceAuditService}
         />
       );
     });
@@ -358,5 +382,105 @@ describe("ProjectDataImportPage", () => {
     });
 
     expect(closeCheckingModalMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [600, "mobile"],
+    [900, "tablet"],
+    [1280, "desktop"],
+  ])("renders the device audit result at the %s px layout checkpoint", async (width, layout) => {
+    mockViewportWidth = width;
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1)],
+      columnMapping: [{ field: "serialNumber", label: "Số serial", matchedHeader: "SerialNumber" }],
+      existingRowCount: 1,
+      deviceAuditResult: {
+        excelRowCount: 1,
+        excelSerialCount: 1,
+        sharePointDeviceCount: 1,
+        existingSourceRowCount: 1,
+        matchedDeviceCount: 0,
+        affectedDeviceCount: 1,
+        issues: [{
+          code: "SHAREPOINT_MISSING_VALUE",
+          serialNumber: "SN-1",
+          sharePointId: 1,
+          sourceRows: [2],
+          field: "PartNumber",
+          fieldLabel: "Mã linh kiện",
+          excelValue: "PN-1",
+          sharePointValue: "",
+          suggestedValue: "PN-1",
+          message: "Mã linh kiện đang trống trên SharePoint.",
+        }],
+      },
+      deviceAuditArtifact: {
+        fileName: "doi-soat-thiet-bi.csv",
+        mimeType: "text/csv;charset=utf-8",
+        content: "\uFEFFMã lỗi",
+      },
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+    });
+
+    const auditSection = renderer.root.findByProps({ "aria-label": "Kết quả đối soát thiết bị" });
+    expect(auditSection.props["data-audit-layout"]).toBe(layout);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Phát hiện 1 thiết bị cần kiểm tra");
+
+    if (layout === "desktop") {
+      const downloadButton = renderer.root.findByProps({ "aria-label": "Tải báo cáo đối soát CSV" });
+      await act(async () => {
+        await downloadButton.props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
+      });
+      expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "doi-soat-thiet-bi.csv");
+    }
+  });
+
+  it("blocks importing when the audit finds a serious Excel device issue", () => {
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1), createSampleRecord(2)],
+      columnMapping: [{ field: "serialNumber", label: "Số serial", matchedHeader: "SerialNumber" }],
+      existingRowCount: 0,
+      blockingDeviceIssueCount: 1,
+      deviceAuditResult: {
+        excelRowCount: 2,
+        excelSerialCount: 1,
+        sharePointDeviceCount: 0,
+        existingSourceRowCount: 0,
+        matchedDeviceCount: 0,
+        affectedDeviceCount: 1,
+        issues: [{
+          code: "EXCEL_CONFLICT",
+          serialNumber: "SN-1",
+          sourceRows: [2, 3],
+          field: "DeviceName",
+          fieldLabel: "Tên thiết bị",
+          excelValue: "Thiết bị A | Thiết bị B",
+          sharePointValue: "",
+          suggestedValue: "",
+          message: "Tên thiết bị có nhiều giá trị khác nhau trong Excel.",
+        }],
+      },
+      deviceAuditArtifact: {
+        fileName: "doi-soat-thiet-bi.csv",
+        mimeType: "text/csv;charset=utf-8",
+        content: "\uFEFFMã lỗi",
+      },
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+    });
+
+    const blockingAlert = renderer.root.findByProps({ role: "alert" });
+    expect(blockingAlert.children.join("")).toBe("Cần sửa 1 lỗi dữ liệu trong tập tin Excel trước khi nhập.");
+    const confirmButton = renderer.root.findByProps({ "aria-label": "Không thể nhập (1 lỗi dữ liệu)" });
+    expect(confirmButton.props.disabled).toBe(true);
   });
 });

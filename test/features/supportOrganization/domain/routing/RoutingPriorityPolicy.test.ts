@@ -9,9 +9,10 @@ describe('RoutingPriorityPolicy', () => {
       Project: 10,
       Customer: 20,
       Technology: 30,
-      Region: 40,
-      SLA: 50,
-      Severity: 50,
+      Specialization: 40,
+      Region: 50,
+      SLA: 60,
+      Severity: 60,
       Default: 999,
     });
   });

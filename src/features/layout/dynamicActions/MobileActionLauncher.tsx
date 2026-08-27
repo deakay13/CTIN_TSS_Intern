@@ -148,6 +148,9 @@ export const MobileActionLauncher: React.FC = () => {
   const actions = getVisibleLauncherActions(host.state.actions);
   const { isMenuOpen } = host.state;
   const { setMenuOpen } = host;
+  const selectedAdmTab = new URLSearchParams(location.search).get("tab");
+  const isTaxonomyOrCapabilityRoute = location.pathname === "/adm"
+    && (selectedAdmTab === "taxonomy" || selectedAdmTab === "capabilities");
 
   React.useEffect(() => {
     if (previousPathRef.current !== location.pathname) {
@@ -178,6 +181,23 @@ export const MobileActionLauncher: React.FC = () => {
     }
     previousMenuOpenRef.current = isMenuOpen;
   }, [isMenuOpen]);
+
+  React.useEffect(() => {
+    if (!isTaxonomyOrCapabilityRoute) return;
+
+    const visibleActions = getVisibleLauncherActions(host.state.actions);
+    console.info("[ADM_MOBILE_ACTION_LAUNCHER]", JSON.stringify({
+      event: "ADM_MOBILE_ACTION_LAUNCHER",
+      timestamp: new Date().toISOString(),
+      selectedTab: selectedAdmTab,
+      isMobile,
+      viewportWidth: typeof window === "undefined" ? undefined : window.innerWidth,
+      activeOwnerKey: host.state.activeOwnerKey,
+      registeredActionIds: host.state.actions.map((item) => item.id),
+      visibleActionIds: visibleActions.map((item) => item.id),
+      willRender: isMobile && visibleActions.length > 0,
+    }));
+  }, [host.state.activeOwnerKey, host.state.actions, isMobile, isTaxonomyOrCapabilityRoute, selectedAdmTab]);
 
   if (!isMobile || actions.length === 0) return null;
 

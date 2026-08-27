@@ -10,6 +10,7 @@ import type { ICurrentUser } from "@core/models";
 import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { activityLogger } from "@core/services/ActivityLogger";
 import { ENV_TSS_ALLOW_MOCK_USER } from "../../config/EnvConfig";
+import { MOCK_USER_SESSION_KEY } from "@features/mockUser/constants";
 
 export interface ITssWebPartProps {
   description?: string;
@@ -55,6 +56,8 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
     const element: React.ReactElement<ITssProps> = React.createElement(Tss, {
       context: this.context,
       currentUser: this._currentUser,
+      realUserEmail: this._currentUser.email,
+      requestedMockEmail: this.resolveRequestedMockEmail(),
     });
 
     ReactDom.render(element, this.domElement);
@@ -74,17 +77,6 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
   }
 
   private resolveCurrentUser(): ICurrentUser {
-    const mockEmail = this.getMockUserEmail();
-    if (mockEmail) {
-      console.log(`[TSS] Mock mode active. Impersonating: ${mockEmail}`);
-      return {
-        id: undefined,
-        displayName: `Mock User (${mockEmail})`,
-        email: mockEmail,
-        loginName: `i:0#.f|membership|${mockEmail}`,
-      };
-    }
-
     const pageUser = this.context.pageContext.user;
     return {
       id: this.context.pageContext.legacyPageContext?.userId as
@@ -94,6 +86,40 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
       email: pageUser?.email ?? "",
       loginName: pageUser?.loginName ?? "",
     };
+  }
+
+  /**
+   * Đọc mockUser từ URL (query hoặc hash) và lưu vào sessionStorage để giữ trạng thái
+   * giả lập khi điều hướng trong SPA. Việc quyết định có ÁP DỤNG mock hay không (dựa trên
+   * quyền admin của người dùng thật) được thực hiện bất đồng bộ ở tầng React (xem Tss.tsx),
+   * vì đây là nơi duy nhất có thể gọi được AdmAccessService.
+   */
+  private resolveRequestedMockEmail(): string | undefined {
+    const queryEmail = this.getMockUserEmail();
+    if (queryEmail) {
+      const normalized = queryEmail.trim().toLowerCase();
+      try {
+        if (typeof sessionStorage !== "undefined") {
+          sessionStorage.setItem(MOCK_USER_SESSION_KEY, normalized);
+        }
+      } catch (e) {
+        console.warn("[TSS] Failed to save mockUser to sessionStorage:", e);
+      }
+      return normalized;
+    }
+
+    if (String(ENV_TSS_ALLOW_MOCK_USER) !== "true") return undefined;
+
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        const stored = sessionStorage.getItem(MOCK_USER_SESSION_KEY);
+        if (stored) return stored.trim().toLowerCase();
+      }
+    } catch (e) {
+      console.warn("[TSS] Failed to read mockUser from sessionStorage:", e);
+    }
+
+    return undefined;
   }
 
   private getMockUserEmail(): string | null {

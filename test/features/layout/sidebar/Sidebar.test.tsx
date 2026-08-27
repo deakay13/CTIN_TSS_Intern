@@ -49,4 +49,19 @@ describe("Sidebar", () => {
     expect(activeButtons).toHaveLength(1);
     expect(activeButtons[0].props["aria-label"]).toBe("Quản lý SLA");
   });
+
+  it("shows the capability matrix in System administration", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/adm?tab=capabilities"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    const renderedMenu = JSON.stringify(renderer.toJSON());
+    const administrationPosition = renderedMenu.indexOf("Quản trị hệ thống");
+    const capabilityPosition = renderedMenu.indexOf("Ma trận năng lực");
+
+    expect(administrationPosition).toBeGreaterThanOrEqual(0);
+    expect(capabilityPosition).toBeGreaterThan(administrationPosition);
+  });
 });

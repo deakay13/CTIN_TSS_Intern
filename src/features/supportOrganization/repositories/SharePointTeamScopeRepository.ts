@@ -105,7 +105,7 @@ export class SharePointTeamScopeRepository
     return true;
   }
 
-  private async getScopeById(id: string): Promise<ITeamScope | null> {
+  public async getScopeById(id: string): Promise<ITeamScope | null> {
     try {
       const item = await this.getItemById<SharePointListItem>(this.scopesListTitle, Number(id), {
         select: [...TEAM_SCOPE_SELECT_FIELDS],

@@ -1,7 +1,8 @@
 import type { ISupportProject } from "../models/ISupportProject";
+import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 
 export class SupportProjectMapper {
-  public static mapProject(item: any): ISupportProject {
+  public static mapProject(item: any, now: Date = new Date()): ISupportProject {
     let customerName = "";
     let customerCode = "";
     if (typeof item.CustomerId === "object" && item.CustomerId) {
@@ -74,9 +75,16 @@ export class SupportProjectMapper {
     const customerServiceEndAt = this.getOptionalDate(item, "ServiceEndDate");
     const vendorServiceStartAt = this.getOptionalDate(item, "SupStartDate");
     const vendorServiceEndAt = this.getOptionalDate(item, "SupEndDate");
-    const now = Date.now();
-    const isExpired = Boolean(customerServiceEndAt && customerServiceEndAt.getTime() < now);
-    const isNotStarted = Boolean(customerServiceStartAt && customerServiceStartAt.getTime() > now);
+    const customerWarning = CustomerServiceWarningPolicy.calculate(
+      customerServiceEndAt,
+      now,
+    );
+    const today = CustomerServiceWarningPolicy.getTodayStart(now);
+    const isExpired = customerWarning === "EXPIRED";
+    const isNotStarted = Boolean(
+      customerServiceStartAt
+      && CustomerServiceWarningPolicy.getTodayStart(customerServiceStartAt) > today,
+    );
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
@@ -101,7 +109,7 @@ export class SupportProjectMapper {
       vendorID,
       slaDefinitionId,
       slaDefinitionLabel,
-      customerWarning: typeof item.CustomerWarning === "string" ? item.CustomerWarning : undefined,
+      customerWarning,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
       owningRegion: typeof item.Region === "string" ? item.Region : undefined,
       isActive: !isExpired && !isNotStarted,

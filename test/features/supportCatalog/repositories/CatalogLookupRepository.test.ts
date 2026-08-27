@@ -1,11 +1,13 @@
 /**
  * @jest-environment node
  */
-import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+import CommonLookupRepository from "@features/supportCatalog/repositories/CommonLookupRepository";
+import ProjectLookupRepository from "@features/supportCatalog/repositories/ProjectLookupRepository";
+import ProjectDeviceLookupRepository from "@features/supportCatalog/repositories/ProjectDeviceLookupRepository";
 
 describe("CatalogLookupRepository.getSlaOptions", () => {
   it("returns SharePoint IDs for published SLA definitions that are currently effective", async () => {
-    const repository = Object.create(CatalogLookupRepository.prototype) as CatalogLookupRepository;
+    const repository = Object.create(CommonLookupRepository.prototype) as CommonLookupRepository;
     const getAllItems = jest.fn().mockResolvedValue([
       {
         Id: 7,
@@ -45,7 +47,7 @@ describe("CatalogLookupRepository.getSlaOptions", () => {
 
 describe("CatalogLookupRepository.getProjectOptions", () => {
   it("expands the CustomerId lookup with its configured CustomerCode field", async () => {
-    const repository = Object.create(CatalogLookupRepository.prototype) as CatalogLookupRepository;
+    const repository = Object.create(ProjectLookupRepository.prototype) as ProjectLookupRepository;
     const getAllItems = jest.fn().mockResolvedValue([
       {
         Id: 24,
@@ -76,7 +78,7 @@ describe("CatalogLookupRepository.getProjectOptions", () => {
   });
 
   it("logs SharePoint query errors as structured JSON without list data", async () => {
-    const repository = Object.create(CatalogLookupRepository.prototype) as CatalogLookupRepository;
+    const repository = Object.create(ProjectLookupRepository.prototype) as ProjectLookupRepository;
     (repository as any).getAllItems = jest.fn().mockRejectedValue(new Error(
       "Không thể tải dữ liệu danh sách. Mã lỗi 400. {\"error\":{\"code\":\"-1\",\"message\":\"Cột Status không tồn tại.\"}}",
     ));
@@ -100,8 +102,8 @@ describe("CatalogLookupRepository.getProjectOptions", () => {
 });
 
 describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
-  const createRepository = (): CatalogLookupRepository => {
-    const repository = Object.create(CatalogLookupRepository.prototype) as CatalogLookupRepository;
+  const createRepository = (): ProjectDeviceLookupRepository => {
+    const repository = Object.create(ProjectDeviceLookupRepository.prototype) as ProjectDeviceLookupRepository;
     (repository as any).cache = new Map();
     return repository;
   };
@@ -133,7 +135,7 @@ describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
       "TSS_Projects",
       24,
       expect.objectContaining({
-        select: ["Id", "DeviceId/Id"],
+        select: expect.arrayContaining(["Id", "ProjectCode", "ProjectName", "DeviceId/Id"]),
         expand: ["DeviceId"],
       }),
     );
@@ -201,5 +203,130 @@ describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it("resolves import serial numbers in bounded indexed batches", async () => {
+    const repository = createRepository();
+    const getItems = jest.fn().mockResolvedValue({
+      items: [
+        { Id: 7, SerialNumberNormalized: "SN-007" },
+        { Id: 9, SerialNumberNormalized: "SN-009" },
+      ],
+    });
+    (repository as any).getItems = getItems;
+
+    const devices = await repository.findDeviceIdsBySerialNumbers(["SN-007", "SN-009", "SN-007"]);
+
+    expect(getItems).toHaveBeenCalledWith(
+      "TSS_Devices",
+      expect.objectContaining({
+        select: ["Id", "SerialNumberNormalized"],
+        filter: "(SerialNumberNormalized eq 'SN-007' or SerialNumberNormalized eq 'SN-009')",
+        top: 2,
+      }),
+    );
+    expect(devices).toEqual([
+      { id: 7, serialNumber: "SN-007" },
+      { id: 9, serialNumber: "SN-009" },
+    ]);
+  });
+
+  it("loads full asset records only for devices linked to the selected Project", async () => {
+    const repository = createRepository();
+    (repository as any).getItemById = jest.fn().mockResolvedValue({
+      ProjectCode: "DA-024",
+      ProjectName: "Dự án Hai Mươi Bốn",
+      DeviceId: { results: [{ Id: 7 }, { Id: 9 }] },
+    });
+    const getItems = jest.fn().mockResolvedValue({
+      items: [
+        {
+          Id: 7,
+          DeviceCode: "TB-007",
+          DeviceName: "Thiết bị Bảy",
+          VendorId: { Id: 2, VendorName: "Cisco" },
+          Status: "Operating",
+        },
+        {
+          Id: 9,
+          DeviceCode: "TB-009",
+          DeviceName: "Thiết bị Chín",
+          VendorId: { Id: 3, VendorName: "Juniper" },
+          Status: "Operating",
+        },
+      ],
+    });
+    (repository as any).getItems = getItems;
+
+    const assets = await repository.getProjectAssets(24);
+
+    expect(getItems).toHaveBeenCalledWith(
+      "TSS_Devices",
+      expect.objectContaining({
+        filter: "(Id eq 7 or Id eq 9)",
+        top: 2,
+        expand: ["VendorId"],
+      }),
+    );
+    expect(assets).toEqual([
+      expect.objectContaining({
+        id: 7,
+        supportProjectId: 24,
+        projectCode: "DA-024",
+        projectName: "Dự án Hai Mươi Bốn",
+      }),
+      expect.objectContaining({
+        id: 9,
+        supportProjectId: 24,
+        projectCode: "DA-024",
+        projectName: "Dự án Hai Mươi Bốn",
+      }),
+    ]);
+  });
+
+  it("loads and caches the minimal project-to-device projection for visible device links", async () => {
+    const repository = createRepository();
+    const getAllItems = jest.fn().mockResolvedValue([
+      {
+        Id: 24,
+        ProjectCode: "DA-024",
+        ProjectName: "Dự án Hai Mươi Bốn",
+        CustomerId: { Id: 9, CustomerCode: "KH-009", Title: "Khách hàng Chín" },
+        DeviceId: { results: [{ Id: 7 }, { Id: 9 }] },
+      },
+    ]);
+    (repository as any).getAllItems = getAllItems;
+
+    const projects = await repository.getProjectsByDeviceIds([7, 9]);
+
+    expect(getAllItems).toHaveBeenCalledWith(
+      "TSS_Projects",
+      expect.objectContaining({
+        select: expect.arrayContaining(["DeviceId/Id", "CustomerId/Id"]),
+        expand: ["CustomerId", "DeviceId"],
+      }),
+    );
+    expect(projects).toEqual([
+      expect.objectContaining({ id: 24, code: "DA-024", deviceIds: [7, 9] }),
+    ]);
+  });
+
+  it("reloads linked devices after the project relationship cache is invalidated", async () => {
+    const repository = createRepository();
+    const getItemById = jest.fn().mockResolvedValue({
+      ProjectCode: "DA-024",
+      ProjectName: "Dự án Hai Mươi Bốn",
+      DeviceId: { results: [{ Id: 7 }] },
+    });
+    (repository as any).getItemById = getItemById;
+    (repository as any).getItems = jest.fn().mockResolvedValue({
+      items: [{ Id: 7, DeviceCode: "TB-007", DeviceName: "Thiết bị Bảy", Status: "Operating" }],
+    });
+
+    await repository.getProjectAssets(24);
+    repository.invalidateProjectDeviceContext(24);
+    await repository.getProjectAssets(24);
+
+    expect(getItemById).toHaveBeenCalledTimes(2);
   });
 });

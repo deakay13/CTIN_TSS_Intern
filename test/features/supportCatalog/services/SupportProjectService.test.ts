@@ -117,28 +117,59 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
   });
 
   it("saves project successfully when all fields are valid", async () => {
-    const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
-    const result = await service.save({
-      code: " da-mobifone-2026 ",
-      projectName: " Dự án Bảo trì Mobifone ",
-      customerName: " Mobifone ",
-      owningRegion: "North",
-      customerServiceStartAt: validStart,
-      customerServiceEndAt: validEnd,
-      deviceIds: [21],
-      isActive: true,
-    });
+    jest.useFakeTimers().setSystemTime(new Date(2026, 7, 26));
+    try {
+      const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
+      const result = await service.save({
+        code: " da-mobifone-2026 ",
+        projectName: " Dự án Bảo trì Mobifone ",
+        customerName: " Mobifone ",
+        owningRegion: "North",
+        customerServiceStartAt: validStart,
+        customerServiceEndAt: validEnd,
+        deviceIds: [21],
+        isActive: true,
+      });
 
-    expect(result).toEqual({
-      id: 200,
-      code: "DA-MOBIFONE-2026",
-      projectName: "Dự án Bảo trì Mobifone",
-      customerName: "Mobifone",
-      owningRegion: "North",
-      customerServiceStartAt: validStart,
-      customerServiceEndAt: validEnd,
-      deviceIds: [21],
-      isActive: true,
-    });
+      expect(result).toEqual({
+        id: 200,
+        code: "DA-MOBIFONE-2026",
+        projectName: "Dự án Bảo trì Mobifone",
+        customerName: "Mobifone",
+        owningRegion: "North",
+        customerServiceStartAt: validStart,
+        customerServiceEndAt: validEnd,
+        customerWarning: "ACTIVE",
+        deviceIds: [21],
+        isActive: true,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("recalculates the customer warning before saving a project", async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 7, 26));
+    const catalog = mockCatalog();
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
+
+    try {
+      await service.save({
+        code: "DA-WARNING-2026",
+        projectName: "Dự án cần cảnh báo",
+        customerName: "Mobifone",
+        customerServiceStartAt: new Date(2026, 0, 1),
+        customerServiceEndAt: new Date(2026, 9, 10),
+        customerWarning: "Giá trị nhập tay",
+        deviceIds: [21],
+      });
+
+      expect(catalog.saveProject).toHaveBeenCalledWith(
+        expect.objectContaining({ customerWarning: "WARNING" }),
+        undefined,
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

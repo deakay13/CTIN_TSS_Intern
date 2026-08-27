@@ -2,15 +2,16 @@ import * as React from "react";
 import type { IAsset } from "../../models/IAsset";
 import type { ISupportCatalogManagement } from "../../models/ISupportCatalogManagement";
 import type { ISupportProject } from "../../models/ISupportProject";
-import type { ISupportCategory } from "../../models/ISupportCategory";
 import type { VendorOption } from "../AssetCatalogManager";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 
-export function useAssetDependencies(catalog: ISupportCatalogManagement) {
+export function useAssetDependencies(
+  catalog: ISupportCatalogManagement,
+  loadRmaOptions = false,
+) {
   const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
   const [projectsError, setProjectsError] = React.useState<string>();
-  const [categories, setCategories] = React.useState<readonly ISupportCategory[]>([]);
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
   const [ticketOptions, setTicketOptions] = React.useState<any[]>([]);
   const [employeeOptions, setEmployeeOptions] = React.useState<any[]>([]);
@@ -19,7 +20,22 @@ export function useAssetDependencies(catalog: ISupportCatalogManagement) {
     setIsProjectsLoading(true);
     setProjectsError(undefined);
     try {
-      setProjects((await catalog.listProjects()) || []);
+      if (catalog.getProjectOptions) {
+        const options = await catalog.getProjectOptions();
+        setProjects(options
+          .map((option) => ({
+            id: Number(option.id),
+            code: option.code || option.value,
+            projectName: option.name,
+            customerName: option.customerName || option.customerCode || "",
+            customerCode: option.customerCode,
+            customerId: Number(option.customerId) || undefined,
+            isActive: true,
+          }))
+          .filter((project) => Number.isInteger(project.id) && project.id > 0));
+      } else {
+        setProjects((await catalog.listProjects()) || []);
+      }
     } catch {
       setProjectsError("Không thể tải danh sách Dự án để tạo Thiết bị.");
     } finally {
@@ -30,27 +46,57 @@ export function useAssetDependencies(catalog: ISupportCatalogManagement) {
   React.useEffect(() => {
     let isMounted = true;
     loadProjects().then(() => { if (!isMounted) return; }).catch(() => {});
-    catalog.listCategories().then(c => { if (isMounted) setCategories(c || []); }).catch(() => {});
     if (catalog.getVendorOptions) catalog.getVendorOptions().then((o) => { if (isMounted && o?.length) setDynamicVendorOptions(o); }).catch(() => {});
 
     return () => { isMounted = false; };
   }, [catalog, loadProjects]);
 
   React.useEffect(() => {
+    if (!loadRmaOptions) return;
     if (catalog.getTicketOptions) catalog.getTicketOptions().then(setTicketOptions).catch(() => {});
     if (catalog.getEmployeeOptions) catalog.getEmployeeOptions().then(setEmployeeOptions).catch(() => {});
-  }, [catalog]);
+  }, [catalog, loadRmaOptions]);
 
   return {
     projects,
     isProjectsLoading,
     projectsError,
     loadProjects,
-    categories,
     dynamicVendorOptions,
     ticketOptions,
     employeeOptions,
   };
+}
+
+export function useAssetProjectLinks(
+  catalog: ISupportCatalogManagement,
+  assets: readonly IAsset[],
+  scopedProjectId?: number,
+): readonly ISupportProject[] {
+  const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
+  const deviceIdKey = React.useMemo(
+    () => Array.from(new Set(assets.map((asset) => asset.id).filter((id) => Number.isInteger(id) && id > 0)))
+      .sort((left, right) => left - right)
+      .join(","),
+    [assets],
+  );
+
+  React.useEffect(() => {
+    let isMounted = true;
+    const deviceIds = deviceIdKey
+      ? deviceIdKey.split(",").map(Number).filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+    if (scopedProjectId || deviceIds.length === 0 || !catalog.getProjectsByDeviceIds) {
+      setProjects([]);
+      return () => { isMounted = false; };
+    }
+    catalog.getProjectsByDeviceIds(deviceIds)
+      .then((items) => { if (isMounted) setProjects(items || []); })
+      .catch(() => { if (isMounted) setProjects([]); });
+    return () => { isMounted = false; };
+  }, [catalog, deviceIdKey, scopedProjectId]);
+
+  return projects;
 }
 
 export function useAssetSummary(catalog: any, contextProjectId?: number) {
@@ -66,6 +112,10 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
 
   React.useEffect(() => {
     let isMounted = true;
+    if (contextProjectId) {
+      setAssetMetrics(undefined);
+      return () => { isMounted = false; };
+    }
     if (typeof catalog.getAssetMetrics === "function") {
       catalog.getAssetMetrics()
         .then((metrics: any) => { if (isMounted) setAssetMetrics(metrics); })
@@ -93,12 +143,6 @@ export function useRmaLogic(rmaRepository?: import("../../../assets").IAssetRmaR
   const [isRmaHistoryOpen, setIsRmaHistoryOpen] = React.useState(false);
   const [rmaCases, setRmaCases] = React.useState<readonly import("../../../assets").IAssetRmaCase[]>([]);
 
-  React.useEffect(() => {
-    if (rmaRepository) {
-      rmaRepository.getAllCases().then(setRmaCases).catch(() => {});
-    }
-  }, [rmaRepository]);
-
   const openRmaModal = (asset: IAsset) => {
     setRmaTargetAsset(asset);
     setIsRmaFormOpen(true);
@@ -107,6 +151,9 @@ export function useRmaLogic(rmaRepository?: import("../../../assets").IAssetRmaR
   const openRmaHistory = (asset: IAsset) => {
     setRmaTargetAsset(asset);
     setIsRmaHistoryOpen(true);
+    if (rmaRepository) {
+      rmaRepository.getAllCases().then(setRmaCases).catch(() => {});
+    }
   };
 
   const handleRmaSubmit = async (draft: any) => {
