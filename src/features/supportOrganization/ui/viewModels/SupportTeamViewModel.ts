@@ -12,6 +12,12 @@ import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } fro
 import { isRegionMatch } from '@features/supportCore';
 import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
+import type { EmployeeCapabilityService } from '../../services/EmployeeCapabilityService';
+import type { IEmployeeCapabilitySnapshot } from '../../domain/models/EmployeeCapability';
+import {
+  TeamMemberEligibilityPolicy,
+  ITeamMemberEligibilityFilter,
+} from '../../domain/policies/TeamMemberEligibilityPolicy';
 
 export interface ISupportTeamFormData {
   teamCode: string;
@@ -32,6 +38,9 @@ export class SupportTeamViewModel {
   public currentTeamScopes: ITeamScope[] = [];
   public availableEmployees: ITssEmployee[] = [];
   public allMembers: ITeamMember[] = [];
+  public capabilitySnapshot: IEmployeeCapabilitySnapshot | undefined;
+  public isCapabilityLoading: boolean = false;
+  public capabilityErrorMessage: string | undefined = undefined;
   public searchQuery: string = '';
   public regionFilter: string = 'ALL';
   public statusFilter: string = 'ALL';
@@ -63,6 +72,7 @@ export class SupportTeamViewModel {
     routingService?: RoutingService,
     scopeRepo?: ITeamScopeRepository,
     private readonly authorizer?: IAdmActionAuthorizer,
+    private readonly capabilityService?: EmployeeCapabilityService,
   ) {
     if (routingService) {
       this.routingService = routingService;
@@ -86,11 +96,27 @@ export class SupportTeamViewModel {
   public async loadData(): Promise<void> {
     this.isLoading = true;
     this.errorMessage = undefined;
+    this.capabilityErrorMessage = undefined;
+    this.capabilitySnapshot = undefined;
+    this.isCapabilityLoading = Boolean(this.capabilityService);
     this.clearValidationErrors();
     try {
-      this.teams = await this.service.getAllTeams();
+      const capabilityPromise = this.capabilityService
+        ? this.capabilityService.getSnapshot().catch((error) => {
+          this.capabilityErrorMessage = error instanceof Error ? error.message : String(error);
+          return undefined;
+        })
+        : Promise.resolve(undefined);
+      const [teams, employees, capabilitySnapshot] = await Promise.all([
+        this.service.getAllTeams(),
+        this.service.getAllTssEmployees(),
+        capabilityPromise,
+      ]);
+
+      this.teams = teams;
       this.sortTeamsByModifiedDate();
-      this.availableEmployees = await this.service.getAllTssEmployees();
+      this.availableEmployees = employees;
+      this.capabilitySnapshot = capabilitySnapshot;
       if (typeof this.service.getAllMembers === 'function') {
         this.allMembers = await this.service.getAllMembers();
       }
@@ -101,7 +127,16 @@ export class SupportTeamViewModel {
       this.errorMessage = error instanceof Error ? error.message : String(error);
     } finally {
       this.isLoading = false;
+      this.isCapabilityLoading = false;
     }
+  }
+
+  public getEligibleEmployees(filter: ITeamMemberEligibilityFilter = {}): ITssEmployee[] {
+    return TeamMemberEligibilityPolicy.filterEmployees(
+      this.availableEmployees,
+      this.capabilitySnapshot,
+      { region: this.formData.region, ...filter },
+    );
   }
 
   public sortTeamsByModifiedDate(): void {

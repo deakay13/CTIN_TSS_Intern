@@ -31,7 +31,7 @@ import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
-import { TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
+import { ROUTING_PRIORITY_SUGGESTIONS, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { SearchableDropdown, SearchableOption } from '@core/ui/SearchableDropdown';
 import { MembersPicker } from '@core/ui/fields';
@@ -43,10 +43,13 @@ import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import type { ITeamScopeTaxonomySnapshot } from '../../domain/models/TeamScopeReference';
+import type { ITeamMemberEligibilityFilter } from '../../domain/policies/TeamMemberEligibilityPolicy';
 
 export interface ISupportTeamMasterDetailPanelProps {
   context?: WebPartContext;
   scopeReferenceService?: TeamScopeReferenceService;
+  canManageRouting?: boolean;
   viewModel: SupportTeamViewModel;
   employeeViewModel?: TssEmployeeViewModel;
   permissionSets?: any[]; // using any[] to avoid importing PermissionSet if not already imported
@@ -77,6 +80,16 @@ const FORM_STATUS_OPTIONS: IDropdownOption[] = [
   { key: 'Active', text: 'Hoạt động' },
   { key: 'Inactive', text: 'Ngừng hoạt động' },
 ];
+
+const EMPTY_TEAM_SCOPE_TAXONOMY: ITeamScopeTaxonomySnapshot = {
+  domains: [],
+  specializations: [],
+  technologies: [],
+};
+
+interface ISupportTeamMemberFilter extends ITeamMemberEligibilityFilter {
+  technologyKey?: string;
+}
 
 const pickerSuggestionsProps: IBasePickerSuggestionsProps = {
   suggestionsHeaderText: 'Gợi ý nhân sự TSS',
@@ -388,6 +401,7 @@ const PANEL_PIVOT_STYLES: Partial<IPivotStyles> = {
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
   context,
   scopeReferenceService,
+  canManageRouting = false,
   viewModel,
   employeeViewModel,
   permissionSets,
@@ -399,6 +413,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   const [, forceUpdate] = React.useReducer((x) => x + 1, 0);
   const [isSimulatorOpen, setIsSimulatorOpen] = React.useState<boolean>(false);
   const [isHrmSyncPanelOpen, setIsHrmSyncPanelOpen] = React.useState<boolean>(false);
+  const [memberFilter, setMemberFilter] = React.useState<ISupportTeamMemberFilter>({});
+  const [taxonomy, setTaxonomy] = React.useState<ITeamScopeTaxonomySnapshot>(EMPTY_TEAM_SCOPE_TAXONOMY);
+  const [isTaxonomyLoading, setIsTaxonomyLoading] = React.useState<boolean>(false);
+  const [taxonomyError, setTaxonomyError] = React.useState<string | undefined>(undefined);
+  const [taxonomyReloadVersion, setTaxonomyReloadVersion] = React.useState<number>(0);
 
   const tssEmployeeVM = React.useMemo(
     () => employeeViewModel || new TssEmployeeViewModel(viewModel.service),
@@ -426,6 +445,42 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       forceUpdate();
     });
   }, [viewModel]);
+
+  React.useEffect(() => {
+    let isMounted = true;
+
+    if (!scopeReferenceService) {
+      setTaxonomy(EMPTY_TEAM_SCOPE_TAXONOMY);
+      setTaxonomyError(undefined);
+      setIsTaxonomyLoading(false);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    setIsTaxonomyLoading(true);
+    setTaxonomyError(undefined);
+    void scopeReferenceService.loadTaxonomy()
+      .then((snapshot) => {
+        if (isMounted) setTaxonomy(snapshot);
+      })
+      .catch((error) => {
+        if (isMounted) {
+          setTaxonomyError(error instanceof Error ? error.message : String(error));
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsTaxonomyLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [scopeReferenceService, taxonomyReloadVersion]);
+
+  React.useEffect(() => {
+    setMemberFilter({});
+  }, [viewModel.selectedTeamId, viewModel.isEditing]);
 
   const allEmployeeTags: ITag[] = React.useMemo(() => {
     return viewModel.availableEmployees.map((e) => ({
@@ -479,10 +534,60 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   };
 
   const handleSave = async () => {
+    const wasCreating = !viewModel.selectedTeamId;
+    const scopeSelection = {
+      specializationKey: selectedSpecialization?.key,
+      technologyKey: selectedTechnology?.key,
+    };
     const savePromise = viewModel.saveTeam();
     forceUpdate();
     const success = await savePromise;
-    if (success && viewModel.successMessage) {
+
+    if (!success) {
+      forceUpdate();
+      return;
+    }
+
+    const scopeErrors: string[] = [];
+    if (wasCreating && viewModel.selectedTeamId && (scopeSelection.specializationKey || scopeSelection.technologyKey)) {
+      if (canManageRouting) {
+        if (scopeSelection.specializationKey) {
+          try {
+            await viewModel.saveTeamScope({
+              teamId: viewModel.selectedTeamId,
+              teamCode: viewModel.formData.teamCode,
+              scopeType: 'Specialization',
+              scopeValueKey: scopeSelection.specializationKey,
+              priority: ROUTING_PRIORITY_SUGGESTIONS.Specialization,
+              isActive: true,
+            });
+          } catch (error) {
+            scopeErrors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+
+        if (scopeSelection.technologyKey) {
+          try {
+            await viewModel.saveTeamScope({
+              teamId: viewModel.selectedTeamId,
+              teamCode: viewModel.formData.teamCode,
+              scopeType: 'Technology',
+              scopeValueKey: scopeSelection.technologyKey,
+              priority: ROUTING_PRIORITY_SUGGESTIONS.Technology,
+              isActive: true,
+            });
+          } catch (error) {
+            scopeErrors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+      } else {
+        scopeErrors.push('Bạn chưa có quyền lưu Phạm vi nhận Ticket; các lựa chọn taxonomy chỉ được dùng để lọc thành viên.');
+      }
+    }
+
+    if (scopeErrors.length > 0) {
+      toast.warning(`Nhóm đã được lưu nhưng phạm vi chưa hoàn tất: ${scopeErrors.join(' ')}`, { title: 'Cần kiểm tra lại' });
+    } else if (viewModel.successMessage) {
       toast.success(viewModel.successMessage, { title: 'Thành công' });
     }
     forceUpdate();
@@ -505,8 +610,85 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     );
   };
 
-  const leaderOptions: SearchableOption[] = viewModel.availableEmployees
-    .filter((e) => e.status === 'Active')
+  const selectedDomain = taxonomy.domains.find((domain) => domain.id === memberFilter.domainId);
+  const selectedSpecialization = taxonomy.specializations.find(
+    (specialization) => specialization.id === memberFilter.specializationId
+  );
+  const selectedTechnology = taxonomy.technologies.find(
+    (technology) => technology.key === memberFilter.technologyKey
+  );
+
+  const domainOptions: IDropdownOption[] = [
+    { key: 'ALL', text: 'Tất cả lĩnh vực' },
+    ...taxonomy.domains.map((domain) => ({ key: domain.id, text: `${domain.key} · ${domain.text}` })),
+  ];
+
+  const specializationOptions: IDropdownOption[] = [
+    { key: 'ALL', text: 'Tất cả chuyên môn' },
+    ...taxonomy.specializations
+      .filter((specialization) => memberFilter.domainId === undefined || specialization.domainId === memberFilter.domainId)
+      .map((specialization) => ({ key: specialization.id, text: `${specialization.key} · ${specialization.text}` })),
+  ];
+
+  const technologyOptions: IDropdownOption[] = [
+    { key: 'ALL', text: 'Tất cả công nghệ' },
+    ...taxonomy.technologies
+      .filter((technology) => memberFilter.specializationId !== undefined && technology.specializationId === memberFilter.specializationId)
+      .map((technology) => ({ key: technology.key, text: `${technology.key} · ${technology.text}` })),
+  ];
+
+  const handleMemberFilterChange = (patch: Partial<ISupportTeamMemberFilter>): void => {
+    const next = { ...memberFilter, ...patch };
+
+    if (Object.prototype.hasOwnProperty.call(patch, 'domainId')) {
+      next.specializationId = undefined;
+      next.technologyKey = undefined;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(patch, 'specializationId')) {
+      const specializationId = patch.specializationId;
+      if (specializationId === undefined) {
+        next.technologyKey = undefined;
+      } else if (next.technologyKey) {
+        const technology = taxonomy.technologies.find((item) => item.key === next.technologyKey);
+        if (!technology || technology.specializationId !== specializationId) next.technologyKey = undefined;
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(patch, 'technologyKey')) {
+      const technology = patch.technologyKey
+        ? taxonomy.technologies.find((item) => item.key === patch.technologyKey)
+        : undefined;
+      if (technology) {
+        next.specializationId = technology.specializationId;
+        const specialization = taxonomy.specializations.find((item) => item.id === technology.specializationId);
+        next.domainId = specialization?.domainId;
+      }
+    }
+
+    setMemberFilter(next);
+  };
+
+  const eligibleEmployees = React.useMemo(
+    () => viewModel.getEligibleEmployees(memberFilter),
+    [
+      memberFilter.domainId,
+      memberFilter.specializationId,
+      memberFilter.technologyKey,
+      viewModel.availableEmployees,
+      viewModel.capabilitySnapshot,
+      viewModel.formData.region,
+    ]
+  );
+
+  const activeFilterLabels: string[] = [
+    `Khu vực: ${formatTeamRegionText(viewModel.formData.region)}`,
+    selectedDomain ? `Lĩnh vực: ${selectedDomain.text}` : undefined,
+    selectedSpecialization ? `Chuyên môn: ${selectedSpecialization.text}` : undefined,
+    selectedTechnology ? `Công nghệ: ${selectedTechnology.text}` : undefined,
+  ].filter((item): item is string => Boolean(item));
+
+  const leaderOptions: SearchableOption[] = eligibleEmployees
     .map((e) => ({
       value: e.employeeId,
       label: `${e.displayName} (${e.employeeId})`,
@@ -517,8 +699,8 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   const memberSuggestions: IUserInfo[] = React.useMemo(() => {
     const leaderId = viewModel.formData.primaryLeaderId;
     const backupIds = new Set(viewModel.formData.backupIds || []);
-    return viewModel.availableEmployees
-      .filter((e) => e.status === 'Active' && e.employeeId !== leaderId && !backupIds.has(e.employeeId))
+    return eligibleEmployees
+      .filter((e) => e.employeeId !== leaderId && !backupIds.has(e.employeeId))
       .map((e) => ({
         id: e.employeeId,
         title: `${e.displayName} (${e.employeeId})`,
@@ -526,13 +708,13 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         email: e.email,
         loginName: e.upn || e.email || e.employeeId,
       }));
-  }, [viewModel.availableEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.backupIds]);
+  }, [eligibleEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.backupIds]);
 
   const backupSuggestions: IUserInfo[] = React.useMemo(() => {
     const leaderId = viewModel.formData.primaryLeaderId;
     const memberIds = new Set(viewModel.formData.memberIds || []);
-    return viewModel.availableEmployees
-      .filter((e) => e.status === 'Active' && e.employeeId !== leaderId && !memberIds.has(e.employeeId))
+    return eligibleEmployees
+      .filter((e) => e.employeeId !== leaderId && !memberIds.has(e.employeeId))
       .map((e) => ({
         id: e.employeeId,
         title: `${e.displayName} (${e.employeeId})`,
@@ -540,7 +722,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         email: e.email,
         loginName: e.upn || e.email || e.employeeId,
       }));
-  }, [viewModel.availableEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.memberIds]);
+  }, [eligibleEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.memberIds]);
 
   const selectedMembersInfo: IUserInfo[] = React.useMemo(() => {
     return (viewModel.formData.memberIds || []).map((id) => {
@@ -700,6 +882,26 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
           bottom: -1px !important;
           height: 2px !important;
           z-index: 2 !important;
+        }
+        .support-team-member-filter-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 12px;
+          width: 100%;
+        }
+        .support-team-member-filter-grid .ms-Dropdown-title {
+          min-height: 44px !important;
+          line-height: 42px !important;
+        }
+        @media (min-width: 769px) and (max-width: 1024px) {
+          .support-team-member-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 768px) {
+          .support-team-member-filter-grid {
+            grid-template-columns: 1fr;
+          }
         }
         @media (max-width: 768px) {
           .support-team-container {
@@ -1171,6 +1373,130 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
               <PivotItem headerText="Thành viên nhóm" itemIcon="People">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
+                  <div
+                    style={{
+                      border: '1px solid #dbeafe',
+                      borderRadius: '8px',
+                      backgroundColor: '#f8fbff',
+                      padding: isMobile ? '12px' : '16px',
+                    }}
+                  >
+                    <Stack tokens={{ childrenGap: 12 }}>
+                      <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap>
+                        <Stack tokens={{ childrenGap: 3 }}>
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1e3a8a' }}>
+                            Lọc nhân sự theo phạm vi nhóm
+                          </span>
+                          <span style={{ fontSize: '12px', color: '#475569' }}>
+                            Chọn theo cây Lĩnh vực → Chuyên môn → Công nghệ để thu hẹp danh sách gợi ý.
+                          </span>
+                        </Stack>
+                        <span
+                          role="status"
+                          aria-live="polite"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#0369a1', fontSize: '12px', fontWeight: 600 }}
+                        >
+                          {viewModel.isCapabilityLoading && <Spinner size={SpinnerSize.xSmall} />}
+                          {viewModel.isCapabilityLoading ? 'Đang tải năng lực...' : `${eligibleEmployees.length} ứng viên phù hợp`}
+                        </span>
+                      </Stack>
+
+                      {taxonomyError && (
+                        <MessageBar messageBarType={MessageBarType.error}>
+                          <Stack horizontal verticalAlign="center" horizontalAlign="space-between" wrap tokens={{ childrenGap: 8 }}>
+                            <span>Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ: {taxonomyError}</span>
+                            <DefaultButton
+                              text="Thử lại"
+                              onClick={() => setTaxonomyReloadVersion((version) => version + 1)}
+                              disabled={isTaxonomyLoading}
+                              styles={{ root: { minHeight: '44px' } }}
+                            />
+                          </Stack>
+                        </MessageBar>
+                      )}
+
+                      <div className="support-team-member-filter-grid">
+                        <Dropdown
+                          label="Lĩnh vực"
+                          placeholder={isTaxonomyLoading ? 'Đang tải danh mục...' : 'Chọn Lĩnh vực'}
+                          selectedKey={memberFilter.domainId ?? 'ALL'}
+                          options={domainOptions}
+                          disabled={!viewModel.isEditing || isTaxonomyLoading || taxonomy.domains.length === 0}
+                          styles={FORM_DROPDOWN_STYLES}
+                          onChange={(_event, option) => {
+                            const domainId = option?.key && option.key !== 'ALL' ? Number(option.key) : undefined;
+                            handleMemberFilterChange({ domainId });
+                          }}
+                        />
+                        <Dropdown
+                          label="Chuyên môn"
+                          placeholder="Chọn Chuyên môn"
+                          selectedKey={memberFilter.specializationId ?? 'ALL'}
+                          options={specializationOptions}
+                          disabled={!viewModel.isEditing || isTaxonomyLoading || memberFilter.domainId === undefined}
+                          styles={FORM_DROPDOWN_STYLES}
+                          onChange={(_event, option) => {
+                            const specializationId = option?.key && option.key !== 'ALL' ? Number(option.key) : undefined;
+                            handleMemberFilterChange({ specializationId });
+                          }}
+                        />
+                        <Dropdown
+                          label="Công nghệ"
+                          placeholder="Chọn Công nghệ"
+                          selectedKey={memberFilter.technologyKey ?? 'ALL'}
+                          options={technologyOptions}
+                          disabled={!viewModel.isEditing || isTaxonomyLoading || memberFilter.specializationId === undefined}
+                          styles={FORM_DROPDOWN_STYLES}
+                          onChange={(_event, option) => {
+                            const technologyKey = option?.key && option.key !== 'ALL' ? String(option.key) : undefined;
+                            handleMemberFilterChange({ technologyKey });
+                          }}
+                        />
+                      </div>
+
+                      <div
+                        aria-label="Phạm vi lọc đang áp dụng"
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}
+                      >
+                        <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>Đang lọc:</span>
+                        {activeFilterLabels.map((item) => (
+                          <span
+                            key={item}
+                            style={{
+                              border: '1px solid #bfdbfe',
+                              borderRadius: '999px',
+                              backgroundColor: '#eff6ff',
+                              color: '#1d4ed8',
+                              padding: '4px 8px',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+
+                      {viewModel.capabilityErrorMessage && (
+                        <MessageBar messageBarType={MessageBarType.warning}>
+                          Chưa tải được ma trận năng lực nhân sự. Hệ thống chỉ cho phép chọn nhân sự khi đã xác định được năng lực phù hợp.
+                        </MessageBar>
+                      )}
+                      {memberFilter.technologyKey && (
+                        <MessageBar messageBarType={MessageBarType.info}>
+                          Công nghệ đang thu hẹp theo Chuyên môn cha. Ma trận năng lực hiện chưa lưu Công nghệ riêng cho từng nhân viên nên hệ thống chưa coi đây là chứng nhận Công nghệ.
+                        </MessageBar>
+                      )}
+                      {!viewModel.isCapabilityLoading
+                        && (memberFilter.domainId !== undefined || memberFilter.specializationId !== undefined)
+                        && eligibleEmployees.length === 0 && (
+                          <MessageBar messageBarType={MessageBarType.warning}>
+                            Không tìm thấy nhân sự đang hoạt động có năng lực phù hợp với phạm vi đã chọn.
+                          </MessageBar>
+                        )}
+                    </Stack>
+                  </div>
+
                   <MembersPicker
                     label="Thành viên chính"
                     badgeVariant="primary"

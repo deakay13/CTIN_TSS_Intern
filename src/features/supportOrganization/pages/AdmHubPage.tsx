@@ -112,6 +112,13 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
+  const employeeCapabilityService = React.useMemo(() => {
+    const repository = isSharePointLive && context
+      ? new SharePointEmployeeCapabilityRepository(context)
+      : new EmployeeCapabilityRepositoryMock();
+    return new EmployeeCapabilityService(repository, access);
+  }, [access, context, isSharePointLive]);
+
   const { teamVM, employeeVM, service, scopeReferenceService } = React.useMemo(() => {
     const employeeRepo = isSharePointLive && context
       ? new SharePointTssEmployeeRepository(context)
@@ -132,10 +139,10 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       : new MockTeamScopeReferenceRepository();
     const scopeReferenceService = new TeamScopeReferenceService(referenceRepo);
     const routingService = new RoutingService(scopeRepo, teamRepo, scopeReferenceService);
-    const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access);
+    const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access, employeeCapabilityService);
     const eVM = new TssEmployeeViewModel(service);
     return { teamVM: tVM, employeeVM: eVM, service, scopeReferenceService };
-  }, [access, context, isSharePointLive]);
+  }, [access, context, employeeCapabilityService, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
     const teamRepo = isSharePointLive && context
@@ -161,13 +168,6 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       ? new SharePointAdmTaxonomyRepository(context)
       : new AdmTaxonomyRepositoryMock();
     return new AdmTaxonomyService(repository, access);
-  }, [access, context, isSharePointLive]);
-
-  const employeeCapabilityService = React.useMemo(() => {
-    const repository = isSharePointLive && context
-      ? new SharePointEmployeeCapabilityRepository(context)
-      : new EmployeeCapabilityRepositoryMock();
-    return new EmployeeCapabilityService(repository, access);
   }, [access, context, isSharePointLive]);
 
   const { authService, permissionPreviewService, assignmentVM, setRepo, actionRepo } = React.useMemo(() => {
@@ -510,7 +510,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           )}
 
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel context={context} scopeReferenceService={scopeReferenceService} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
+            <SupportTeamMasterDetailPanel context={context} scopeReferenceService={scopeReferenceService} canManageRouting={access.canManageRouting} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
           )}
 
           {selectedTab === "taxonomy" && (
