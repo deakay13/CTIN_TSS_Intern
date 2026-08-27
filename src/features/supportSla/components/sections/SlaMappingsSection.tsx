@@ -60,7 +60,7 @@ export const SlaMappingsSection: React.FC<{
     id: "sla-mappings:synchronize",
     label: "Đồng bộ liên kết dự án",
     iconName: "Sync",
-    intent: "neutral",
+    intent: "primary",
     visible: vm.canManageMapping,
     disabled: vm.mappings.length === 0,
     loading: vm.isSynchronizingMappings,
@@ -260,7 +260,7 @@ export const SlaMappingsSection: React.FC<{
                 label="Đồng bộ liên kết dự án"
                 loading={vm.isSynchronizingMappings}
                 onClick={openSynchronization}
-                variant="ghost"
+                variant="full"
               />
               <ActionButton
                 iconName="Add"

@@ -156,6 +156,12 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(mappingsSection).toContain("useIsMobile(768)");
     expect(mappingsSection).toContain('id: "sla-mappings:synchronize"');
     expect(mappingsSection).toContain('label="Đồng bộ liên kết dự án"');
+    expect(mappingsSection).toMatch(
+      /id: "sla-mappings:synchronize"[\s\S]*?intent: "primary"[\s\S]*?id: "sla-mappings:create"/,
+    );
+    expect(mappingsSection).toMatch(
+      /iconName="Sync"[\s\S]*?variant="full"[\s\S]*?iconName="Add"/,
+    );
     expect(mappingsSection).toContain("loading={vm.isSynchronizingMappings}");
     expect(mappingsSection).toContain('title="Đồng bộ liên kết dự án?"');
     expect(mappingsSection).toContain("<ConfirmDialog");
