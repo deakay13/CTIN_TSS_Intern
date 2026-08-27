@@ -12,6 +12,7 @@ const cloneCalendar = (calendar: IBusinessCalendar): IBusinessCalendar => ({
   workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
   holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
   specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
+  exceptions: calendar.exceptions?.map((exception) => ({ ...exception })),
 });
 
 export default class MockBusinessCalendarRepository implements IBusinessCalendarRepository {

@@ -566,7 +566,37 @@ export const PermissionCatalogModal: React.FC<IPermissionCatalogModalProps> = ({
           </MessageBar>
         )}
 
-        <Pivot selectedKey={activePivot} onLinkClick={(item) => item && setActivePivot(item.props.itemKey || "sets")}>
+        <Pivot
+          selectedKey={activePivot}
+          styles={{
+            root: { borderBottom: "1px solid #e2e8f0", width: "100%", boxSizing: "border-box", display: "flex", position: "relative" },
+            link: {
+              height: "44px",
+              lineHeight: "44px",
+              marginBottom: "-1px",
+              borderBottom: "3px solid transparent",
+              boxSizing: "border-box",
+              selectors: {
+                ":hover": { backgroundColor: "#f8fafc", color: "#0078d4" },
+                ":before": { display: "none" },
+              },
+            },
+            linkIsSelected: {
+              height: "44px",
+              lineHeight: "44px",
+              marginBottom: "-1px",
+              borderBottom: "3px solid #0078d4 !important",
+              color: "#0078d4",
+              fontWeight: 600,
+              boxSizing: "border-box",
+              selectors: {
+                ":before": { display: "none !important" },
+                ":hover": { backgroundColor: "#f8fafc", color: "#0078d4" },
+              },
+            },
+          }}
+          onLinkClick={(item) => item && setActivePivot(item.props.itemKey || "sets")}
+        >
           {/* TAB 1: DANH MỤC TẬP QUYỀN */}
           <PivotItem headerText="Danh mục Tập quyền" itemIcon="Shield" itemKey="sets">
             <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: "12px" }}>

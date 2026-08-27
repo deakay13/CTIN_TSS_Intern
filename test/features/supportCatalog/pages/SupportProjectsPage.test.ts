@@ -98,6 +98,92 @@ describe("SupportProjectsPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).toContain("Dự án phân trang");
   });
 
+  it("uses server paging for a Customer hyperlink without loading all Projects", async () => {
+    const listProjectsPage = jest.fn().mockResolvedValue({
+      items: [{
+        id: 21,
+        code: "PRJ-021",
+        projectName: "Dự án của khách hàng",
+        customerName: "Khách hàng Hai Mốt",
+        customerCode: "KH-021",
+        isActive: true,
+      }],
+    });
+    const customerContextCatalog: jest.Mocked<ISupportCatalogManagement> = {
+      ...catalog,
+      listProjects: jest.fn(),
+      listProjectsPage,
+      getProjectMetrics: jest.fn().mockResolvedValue({ totalCount: 1, activeCount: 1, inactiveCount: 0, expiredCount: 0 }),
+      getProjectTotalCount: jest.fn().mockResolvedValue(1),
+    };
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/support-projects?customerCode=KH-021"] },
+          React.createElement(SupportProjectsPage, { catalog: customerContextCatalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(listProjectsPage).toHaveBeenCalledWith(expect.objectContaining({
+      nextLink: undefined,
+      pageSize: 10,
+      customerCode: "KH-021",
+    }));
+    expect(customerContextCatalog.listProjects).not.toHaveBeenCalled();
+    expect(customerContextCatalog.getProjectMetrics).not.toHaveBeenCalled();
+    expect(customerContextCatalog.getProjectTotalCount).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Dự án PRJ-021");
+  });
+
+  it("uses server paging for a Project hyperlink without loading all Projects", async () => {
+    const listProjectsPage = jest.fn().mockResolvedValue({
+      items: [{
+        id: 21,
+        code: "PRJ-021",
+        projectName: "Dự án Hai Mốt",
+        customerName: "Khách hàng Hai Mốt",
+        customerCode: "KH-021",
+        isActive: true,
+      }],
+    });
+    const projectContextCatalog: jest.Mocked<ISupportCatalogManagement> = {
+      ...catalog,
+      listProjects: jest.fn(),
+      listProjectsPage,
+      getProjectMetrics: jest.fn().mockResolvedValue({ totalCount: 1, activeCount: 1, inactiveCount: 0, expiredCount: 0 }),
+      getProjectTotalCount: jest.fn().mockResolvedValue(1),
+    };
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/support-projects?projectId=21"] },
+          React.createElement(SupportProjectsPage, { catalog: projectContextCatalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(listProjectsPage).toHaveBeenCalledWith(expect.objectContaining({
+      nextLink: undefined,
+      pageSize: 10,
+      projectId: 21,
+    }));
+    expect(projectContextCatalog.listProjects).not.toHaveBeenCalled();
+    expect(projectContextCatalog.getProjectMetrics).not.toHaveBeenCalled();
+    expect(projectContextCatalog.getProjectTotalCount).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Dự án PRJ-021");
+  });
+
   it("opens a Project form with a locked active Customer and selected Device from guided state", async () => {
     catalog.listCategories.mockResolvedValueOnce([
       { id: 10, code: "KH-010", name: "Khách hàng Mười", isActive: true },

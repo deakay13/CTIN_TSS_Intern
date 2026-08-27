@@ -1,5 +1,6 @@
 import { ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_CUSTOMERS_LIST_TITLE } from "@config/EnvConfig";
 import type { IProjectListPageRequest } from "../models/ISupportCatalogManagement";
+import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 
 export class SupportProjectQueryBuilder {
   public static getConfiguredListTitle(): string {
@@ -41,7 +42,11 @@ export class SupportProjectQueryBuilder {
     };
   }
 
-  public static buildPageFilter(request: IProjectListPageRequest, customerId?: number): string | undefined {
+  public static buildPageFilter(
+    request: IProjectListPageRequest,
+    customerId?: number,
+    now: Date = new Date(),
+  ): string | undefined {
     const filters: string[] = [];
     if (customerId) filters.push(`CustomerIdId eq ${customerId}`);
     if (request.projectId && request.projectId > 0) filters.push(`Id eq ${request.projectId}`);
@@ -49,12 +54,13 @@ export class SupportProjectQueryBuilder {
     if (request.serviceStartFrom) filters.push(`ServiceStartDate ge datetime'${this.toODataDateTime(request.serviceStartFrom)}'`);
     if (request.serviceStartTo) filters.push(`ServiceStartDate le datetime'${this.toODataDateTime(request.serviceStartTo, true)}'`);
 
+    const todayEnd = CustomerServiceWarningPolicy.getTodayEnd(now).toISOString();
     if (request.status === "active") {
-      filters.push(`(substringof('Đang áp dụng', CustomerWarning) or substringof('Active', CustomerWarning))`);
+      filters.push(`(ServiceStartDate le datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}')`);
     } else if (request.status === "inactive") {
-      filters.push(`(substringof('Ngưng áp dụng', CustomerWarning) or substringof('Chưa bắt đầu', CustomerWarning) or substringof('Inactive', CustomerWarning))`);
+      filters.push(`(ServiceStartDate gt datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}')`);
     } else if (request.status === "expired") {
-      filters.push(`(substringof('Hết hạn', CustomerWarning) or substringof('Expired', CustomerWarning))`);
+      filters.push(`ServiceEndDate le datetime'${todayEnd}'`);
     }
     return filters.length > 0 ? filters.join(" and ") : undefined;
   }

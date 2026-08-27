@@ -37,6 +37,18 @@ describe("ProjectDataImportRepository device creation", () => {
     expect(devicePayload).not.toHaveProperty("Title");
   });
 
+  it("creates a device without VendorIdId when no vendor is resolved", async () => {
+    const get = jest.fn().mockResolvedValueOnce(jsonResponse({ value: [] }));
+    const post = jest.fn().mockResolvedValueOnce(jsonResponse({ Id: 4 }));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice({ ...record, supplier: "" }, undefined);
+
+    expect(device).toEqual({ id: 4, conflicts: [] });
+    const devicePayload = JSON.parse(post.mock.calls[0][2].body as string);
+    expect(devicePayload).not.toHaveProperty("VendorIdId");
+  });
+
   it("reuses created references and appends devices to the same project", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
     const post = jest.fn()

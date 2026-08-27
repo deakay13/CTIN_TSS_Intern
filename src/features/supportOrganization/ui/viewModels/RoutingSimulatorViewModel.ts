@@ -5,13 +5,15 @@ import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeReposit
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
+import type { ITeamScopeReferenceOption } from '../../domain/models/TeamScopeReference';
+import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 const NO_MATCH_PROJECT_KEY = 'ADM_SIMULATOR_NO_MATCH';
 export const MANUAL_ROUTING_PRESET_KEY = 'preset-manual';
 
 export type RoutingSimulationMode = 'singleScope' | 'fullContext';
 export type RoutingSimulationPresetKind = 'defaultFallback' | 'noMatch' | 'scope' | 'manual';
-export type ManualRoutingScopeType = Exclude<ScopeType, 'Default' | 'Technology'>;
+export type ManualRoutingScopeType = Exclude<ScopeType, 'Default'>;
 
 export interface IRoutingSimulationPresetSummary {
   teamId: string;
@@ -36,6 +38,8 @@ const CONTEXT_KEY_BY_SCOPE_TYPE: Record<ManualRoutingScopeType, keyof ITicketRou
   Region: 'region',
   SLA: 'slaKey',
   Severity: 'severity',
+  Technology: 'technologyKey',
+  Specialization: 'specializationKey',
 };
 
 export class RoutingSimulatorViewModel {
@@ -50,10 +54,18 @@ export class RoutingSimulatorViewModel {
   public simulationMode: RoutingSimulationMode = 'singleScope';
   public manualScopeType: ManualRoutingScopeType = 'Project';
   public manualScopeValue: string = '';
+  public specializationOptions: ReadonlyArray<ITeamScopeReferenceOption> = [];
+  public technologyOptions: ReadonlyArray<ITeamScopeReferenceOption> = [];
+  public isReferenceLoading: boolean = false;
+  public referenceErrorMessage: string | undefined = undefined;
 
   private routingService: RoutingService;
 
-  constructor(routingService?: RoutingService, private readonly authorizer?: IAdmActionAuthorizer) {
+  constructor(
+    routingService?: RoutingService,
+    private readonly authorizer?: IAdmActionAuthorizer,
+    private readonly referenceService?: TeamScopeReferenceService,
+  ) {
     if (routingService) {
       this.routingService = routingService;
     } else {
@@ -153,6 +165,37 @@ export class RoutingSimulatorViewModel {
       this.presetErrorMessage = 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
     } finally {
       this.isPresetLoading = false;
+    }
+
+    await this.loadReferenceOptions();
+  }
+
+  public getOptionsForManualScope(scopeType: ManualRoutingScopeType): ReadonlyArray<ITeamScopeReferenceOption> {
+    if (scopeType === 'Specialization') return this.specializationOptions;
+    if (scopeType === 'Technology') return this.technologyOptions;
+    return [];
+  }
+
+  public async loadReferenceOptions(): Promise<void> {
+    if (!this.referenceService) {
+      return;
+    }
+
+    this.isReferenceLoading = true;
+    this.referenceErrorMessage = undefined;
+    try {
+      const [specializations, technologies] = await Promise.all([
+        this.referenceService.loadOptions('Specialization'),
+        this.referenceService.loadOptions('Technology'),
+      ]);
+      this.specializationOptions = specializations;
+      this.technologyOptions = technologies;
+    } catch (_error) {
+      this.specializationOptions = [];
+      this.technologyOptions = [];
+      this.referenceErrorMessage = 'Không thể tải danh mục Chuyên môn/Công nghệ đang hoạt động.';
+    } finally {
+      this.isReferenceLoading = false;
     }
   }
 
@@ -269,7 +312,7 @@ export class RoutingSimulatorViewModel {
 
   private createScopePreset(scope: ITeamScope): IRoutingSimulationPreset | null {
     const scopeValueKey = scope.scopeValueKey?.trim();
-    if (scope.scopeType === 'Default' || scope.scopeType === 'Technology' || !scopeValueKey) {
+    if (scope.scopeType === 'Default' || !scopeValueKey) {
       return null;
     }
     const scopeType: ManualRoutingScopeType = scope.scopeType;

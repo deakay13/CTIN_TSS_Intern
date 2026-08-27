@@ -1,6 +1,7 @@
 import { ITeamScope, ScopeType } from '../models/TeamScope';
 import { ITicketRoutingContext, ITeamMatchScore } from '../models/RoutingContext';
 import { normalizeTeamRegionKey, ROUTING_SCOPE_WEIGHTS } from '../../constants';
+import { TeamScopePrecedencePolicy } from './TeamScopePrecedencePolicy';
 
 export interface ISupportTeamSimple {
   id: string;
@@ -60,12 +61,15 @@ export class TeamScopeMatcher {
       }
 
       if (matchedScopes.length > 0) {
+        const decisiveScope = TeamScopePrecedencePolicy.getDecisiveScope(matchedScopes);
         results.push({
           teamId: team.id,
           teamCode: team.teamCode,
           teamName: team.teamName,
           totalScore,
-          highestPriority: highestPriority === Number.MAX_SAFE_INTEGER ? 999 : highestPriority,
+          highestPriority: decisiveScope.priority,
+          effectiveScopeType: decisiveScope.scopeType,
+          precedenceRank: TeamScopePrecedencePolicy.getRank(decisiveScope.scopeType),
           matchedScopes,
           matchReasons
         });
@@ -85,12 +89,15 @@ export class TeamScopeMatcher {
       );
 
       if (defaultScopes.length > 0) {
+        const decisiveScope = TeamScopePrecedencePolicy.getDecisiveScope(defaultScopes);
         fallbacks.push({
           teamId: team.id,
           teamCode: team.teamCode,
           teamName: team.teamName,
           totalScore: 0,
-          highestPriority: Math.min(...defaultScopes.map(scope => scope.priority)),
+          highestPriority: decisiveScope.priority,
+          effectiveScopeType: decisiveScope.scopeType,
+          precedenceRank: TeamScopePrecedencePolicy.getRank(decisiveScope.scopeType),
           matchedScopes: defaultScopes,
           matchReasons: ['Quy tắc điều hướng mặc định (dự phòng)']
         });
@@ -117,6 +124,10 @@ export class TeamScopeMatcher {
         return context.technologyKey && scope.scopeValueKey === context.technologyKey
           ? `Khớp Công nghệ: ${scope.scopeValueKey}`
           : undefined;
+      case 'Specialization':
+        return context.specializationKey && scope.scopeValueKey === context.specializationKey
+          ? `Khớp Chuyên môn: ${scope.scopeValueKey}`
+          : undefined;
       case 'Region':
         return context.region &&
           normalizeTeamRegionKey(scope.scopeValueKey) === normalizeTeamRegionKey(context.region)
@@ -137,8 +148,8 @@ export class TeamScopeMatcher {
     if (a.highestPriority !== b.highestPriority) {
       return a.highestPriority - b.highestPriority;
     }
-    if (a.totalScore !== b.totalScore) {
-      return b.totalScore - a.totalScore;
+    if (a.precedenceRank !== b.precedenceRank) {
+      return a.precedenceRank - b.precedenceRank;
     }
     return a.teamCode.localeCompare(b.teamCode);
   }

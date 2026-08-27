@@ -1,4 +1,5 @@
 import { ITeamMatchScore, ITeamRoutingResult } from '../models/RoutingContext';
+import { SCOPE_TYPE_LABELS } from '../models/TeamScope';
 
 export class RoutingConflictDetector {
   public static evaluateRoutingResult(rankedTeams: ITeamMatchScore[]): ITeamRoutingResult {
@@ -39,18 +40,27 @@ export class RoutingConflictDetector {
       };
     }
 
+    const top1 = rankedTeams[0];
+    const top2 = rankedTeams[1];
+    const hasSamePrecedence = top1 && top2 &&
+      (top1.precedenceRank !== undefined && top2.precedenceRank !== undefined
+        ? top1.precedenceRank === top2.precedenceRank
+        : top1.totalScore === top2.totalScore);
+
     if (
       rankedTeams.length >= 2 &&
-      rankedTeams[0].totalScore === rankedTeams[1].totalScore &&
-      rankedTeams[0].highestPriority === rankedTeams[1].highestPriority
+      top1 && top2 &&
+      top1.highestPriority === top2.highestPriority &&
+      hasSamePrecedence
     ) {
-      const top1 = rankedTeams[0];
-      const top2 = rankedTeams[1];
+      const scopeDescription = top1.effectiveScopeType
+        ? `quy tắc ${SCOPE_TYPE_LABELS[top1.effectiveScopeType]}`
+        : `mức độ phù hợp (${top1.totalScore}đ)`;
       return {
         rankedTeams,
         isConflict: true,
         requiresManualDispatch: true,
-        conflictReason: `Phát hiện mâu thuẫn đồng hạng: Đội "${top1.teamName}" (${top1.teamCode}) và Đội "${top2.teamName}" (${top2.teamCode}) có cùng mức độ phù hợp (${top1.totalScore}đ) và cùng độ ưu tiên (${top1.highestPriority}). Vui lòng điều phối thủ công.`
+        conflictReason: `Phát hiện mâu thuẫn đồng hạng: Đội "${top1.teamName}" (${top1.teamCode}) và Đội "${top2.teamName}" (${top2.teamCode}) có cùng ${scopeDescription} và cùng độ ưu tiên (${top1.highestPriority}). Vui lòng điều phối thủ công.`
       };
     }
 

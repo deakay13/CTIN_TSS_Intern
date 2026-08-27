@@ -1,0 +1,136 @@
+import type {
+  EmployeeCapabilityLevel,
+  EmployeeCapabilityRegion,
+  EmployeeCapabilityRole,
+  IEmployeeCapability,
+  IEmployeeCapabilityDraft,
+  IEmployeeCapabilityProjectPage,
+  IEmployeeCapabilitySnapshot,
+} from "../../domain/models/EmployeeCapability";
+import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
+
+export type EmployeeCapabilityStatusFilter = "ALL" | "Active" | "Inactive";
+
+const EMPTY_SNAPSHOT: IEmployeeCapabilitySnapshot = {
+  capabilities: [],
+  employees: [],
+  domains: [],
+  specializations: [],
+  projects: [],
+};
+
+export class EmployeeCapabilityViewModel {
+  public snapshot: IEmployeeCapabilitySnapshot = EMPTY_SNAPSHOT;
+  public isLoading = false;
+  public isSaving = false;
+  public changingStatusId?: number;
+  public errorMessage?: string;
+  public searchQuery = "";
+  public domainFilterId?: number;
+  public specializationFilterId?: number;
+  public regionFilter?: EmployeeCapabilityRegion;
+  public roleFilter?: EmployeeCapabilityRole;
+  public levelFilter?: EmployeeCapabilityLevel;
+  public statusFilter: EmployeeCapabilityStatusFilter = "ALL";
+
+  public constructor(private readonly service: EmployeeCapabilityService) {}
+
+  public async load(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = undefined;
+    try {
+      this.snapshot = await this.service.getSnapshot();
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể tải ma trận năng lực.");
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  public async retry(): Promise<void> {
+    await this.load();
+  }
+
+  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
+    return this.service.getProjectPage(keyword, nextLink);
+  }
+
+  public setSearchQuery(value: string): void {
+    this.searchQuery = value;
+  }
+
+  public setDomainFilterId(value?: number): void {
+    this.domainFilterId = value;
+    if (value !== undefined && this.specializationFilterId !== undefined) {
+      const specialization = this.snapshot.specializations.find((item) => item.id === this.specializationFilterId);
+      if (!specialization || specialization.domainId !== value) this.specializationFilterId = undefined;
+    }
+  }
+
+  public setSpecializationFilterId(value?: number): void {
+    this.specializationFilterId = value;
+  }
+
+  public setRegionFilter(value?: EmployeeCapabilityRegion): void { this.regionFilter = value; }
+  public setRoleFilter(value?: EmployeeCapabilityRole): void { this.roleFilter = value; }
+  public setLevelFilter(value?: EmployeeCapabilityLevel): void { this.levelFilter = value; }
+  public setStatusFilter(value: EmployeeCapabilityStatusFilter): void { this.statusFilter = value; }
+
+  public async save(draft: IEmployeeCapabilityDraft, id?: number): Promise<boolean> {
+    this.isSaving = true;
+    this.errorMessage = undefined;
+    try {
+      if (id !== undefined) await this.service.update(id, draft);
+      else await this.service.create(draft);
+      await this.reloadAfterMutation();
+      return !this.errorMessage;
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể lưu năng lực.");
+      return false;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  public async setActive(id: number, isActive: boolean): Promise<boolean> {
+    this.changingStatusId = id;
+    this.errorMessage = undefined;
+    try {
+      await this.service.setActive(id, isActive);
+      await this.reloadAfterMutation();
+      return !this.errorMessage;
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể cập nhật trạng thái năng lực.");
+      return false;
+    } finally {
+      this.changingStatusId = undefined;
+    }
+  }
+
+  public get filteredCapabilities(): readonly IEmployeeCapability[] {
+    const search = this.searchQuery.trim().toLocaleLowerCase();
+    return this.snapshot.capabilities.filter((capability) => {
+      if (this.domainFilterId !== undefined && capability.domainId !== this.domainFilterId) return false;
+      if (this.specializationFilterId !== undefined && capability.specializationId !== this.specializationFilterId) return false;
+      if (this.regionFilter && capability.region !== this.regionFilter) return false;
+      if (this.roleFilter && capability.capabilityRole !== this.roleFilter) return false;
+      if (this.levelFilter && capability.maxSupportLevel !== this.levelFilter) return false;
+      if (this.statusFilter !== "ALL" && (capability.isActive ? "Active" : "Inactive") !== this.statusFilter) return false;
+      if (!search) return true;
+      return [capability.employeeTitle, capability.specializationCode, capability.specializationTitle, capability.projectCode || "", capability.projectTitle || ""]
+        .some((value) => value.toLocaleLowerCase().includes(search));
+    });
+  }
+
+  private async reloadAfterMutation(): Promise<void> {
+    try {
+      this.snapshot = await this.service.getSnapshot();
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể tải lại ma trận năng lực.");
+    }
+  }
+
+  private messageOf(error: unknown, fallback: string): string {
+    return error instanceof Error && error.message ? error.message : fallback;
+  }
+}

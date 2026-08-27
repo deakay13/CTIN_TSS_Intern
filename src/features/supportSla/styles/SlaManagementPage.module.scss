@@ -293,6 +293,17 @@
   color: #b42318;
 }
 
+.statusBadge[data-status="Expired"],
+.statusBadge[data-status="ConfigurationError"] {
+  background: #fde7e9;
+  color: #b42318;
+}
+
+.statusBadge[data-status="NotStarted"] {
+  background: #fff5d7;
+  color: #8a5a00;
+}
+
 .eventPage {
   display: grid;
   gap: 16px;
@@ -533,6 +544,7 @@
 }
 
 .catalogPagination {
+  position: relative;
   flex: 0 0 auto;
 }
 

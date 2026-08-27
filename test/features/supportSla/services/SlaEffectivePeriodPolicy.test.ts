@@ -67,6 +67,12 @@ describe("SlaEffectivePeriodPolicy", () => {
     expect(fromDateTimeLocalInput(toDateTimeLocalInput(instant))).toBe(instant);
   });
 
+  it("round-trips datetime-local values in the selected SLA calendar timezone", () => {
+    const instant = "2026-08-01T01:15:00.000Z";
+    expect(toDateTimeLocalInput(instant, "Asia/Ho_Chi_Minh")).toBe("2026-08-01T08:15");
+    expect(fromDateTimeLocalInput("2026-08-01T08:15", "Asia/Ho_Chi_Minh")).toBe(instant);
+  });
+
   it("accepts date-only values only for explicit legacy normalization", () => {
     expect(normalizePersistedSlaInstant(
       "2026-08-01",

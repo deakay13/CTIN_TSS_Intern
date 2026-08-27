@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
@@ -84,6 +85,7 @@ export const SlaCalendarsSection: React.FC<{
 }> = ({ vm }) => {
   const isCompactViewport = useIsMobile(1024);
   const isMobile = useIsMobile(768);
+  const navigate = useNavigate();
   const toast = useToast();
   const [seed, setSeed] = React.useState<IBusinessCalendar>();
   const [formOpen, setFormOpen] = React.useState(false);
@@ -93,15 +95,27 @@ export const SlaCalendarsSection: React.FC<{
     setSeed(undefined);
     setFormOpen(true);
   }, []);
-  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [{
-    id: "sla-calendars:create",
-    label: "Thêm lịch",
-    iconName: "Add",
-    intent: "primary",
-    visible: vm.canManageCalendar,
-    onInvoke: openCreate,
-    ariaLabel: "Thêm lịch chính sách",
-  }], [openCreate, vm.canManageCalendar]);
+  const openExceptionCatalog = React.useCallback((): void => {
+    navigate("/sla-policies?section=calendarExceptions");
+  }, [navigate]);
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "sla-calendars:exceptions",
+      label: "Danh sách ngày nghỉ",
+      iconName: "Calendar",
+      onInvoke: openExceptionCatalog,
+      ariaLabel: "Mở danh sách ngày nghỉ và ngày làm bù",
+    },
+    {
+      id: "sla-calendars:create",
+      label: "Thêm lịch",
+      iconName: "Add",
+      intent: "primary",
+      visible: vm.canManageCalendar,
+      onInvoke: openCreate,
+      ariaLabel: "Thêm lịch chính sách",
+    },
+  ], [openCreate, openExceptionCatalog, vm.canManageCalendar]);
   useRegisterMobileActions("sla-calendars", mobileActions);
   const filteredCalendars = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -242,6 +256,14 @@ export const SlaCalendarsSection: React.FC<{
         </div>
         <div className={styles.catalogActions}>
           <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch chính sách" placeholder="Tìm kiếm lịch chính sách..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+          {!isMobile && (
+            <ActionButton
+              iconName="Calendar"
+              label="Danh sách ngày nghỉ"
+              onClick={openExceptionCatalog}
+              variant="full"
+            />
+          )}
           {!isMobile && vm.canManageCalendar && (
             <ActionButton
               iconName="Add"
@@ -298,6 +320,7 @@ export const SlaCalendarsSection: React.FC<{
           return saved;
         }}
         open={formOpen}
+        exceptions={vm.calendarExceptions}
         seed={seed}
       />
     </>

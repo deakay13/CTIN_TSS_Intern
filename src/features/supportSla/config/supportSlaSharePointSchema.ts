@@ -48,7 +48,22 @@ export const BUSINESS_CALENDAR_DAY_FIELDS = {
   endDate: "EndDate",
   dayType: "DayType",
   calendarLookup: "CalendarId",
+  exceptionLookup: "ExceptionId",
+  exceptionKey: "CalendarExceptionKey",
   dateKey: "CalendarDateKey",
+} as const;
+
+export const CALENDAR_EXCEPTION_FIELDS = {
+  id: "Id",
+  title: "Title",
+  code: "ExceptionCode",
+  name: "ExceptionName",
+  dayType: "DayType",
+  date: "Date",
+  endDate: "EndDate",
+  dateKey: "ExceptionDateKey",
+  status: "Status",
+  description: "Description",
 } as const;
 
 export const BUSINESS_CALENDAR_PERIOD_FIELDS = {
@@ -66,9 +81,10 @@ export interface IBusinessCalendarSchemaColumnChange {
   listTitle:
     | "TSS_BusinessCalendars"
     | "TSS_BusinessCalendarDays"
-    | "TSS_BusinessCalendarPeriods";
+    | "TSS_BusinessCalendarPeriods"
+    | "TSS_CalendarExceptions";
   internalName: string;
-  fieldType: "Text" | "Number" | "DateTime" | "Choice" | "Lookup";
+  fieldType: "Text" | "Number" | "DateTime" | "Choice" | "Lookup" | "Note";
   required: boolean;
   indexed: boolean;
   unique: boolean;
@@ -124,6 +140,25 @@ export const BUSINESS_CALENDAR_SCHEMA_CONTRACT:
     unique: false,
     lookupDisplayField: "CalendarCode",
     note: "Lookup to TSS_BusinessCalendars; display field should be CalendarCode.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "ExceptionId",
+    fieldType: "Lookup",
+    required: true,
+    indexed: true,
+    unique: false,
+    lookupDisplayField: "ExceptionName",
+    note: "Lookup to TSS_CalendarExceptions; the calendar exception catalog is the source of truth.",
+  },
+  {
+    listTitle: "TSS_BusinessCalendarDays",
+    internalName: "CalendarExceptionKey",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "System key: {CalendarItemId}|{ExceptionItemId}; prevents assigning one exception twice to the same calendar.",
   },
   {
     listTitle: "TSS_BusinessCalendarDays",
@@ -215,6 +250,78 @@ export const BUSINESS_CALENDAR_SCHEMA_CONTRACT:
     indexed: true,
     unique: true,
     note: "System key: {CalendarItemId}|{Weekday}|{PeriodOrder}.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "ExceptionCode",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "Stable reusable exception business key.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "ExceptionName",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Business display name; do not use SharePoint Title as the name.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "DayType",
+    fieldType: "Choice",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Allowed values: Holiday, SpecialWorkday.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "Date",
+    fieldType: "DateTime",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Date-only range start.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "EndDate",
+    fieldType: "DateTime",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Inclusive date-only range end.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "ExceptionDateKey",
+    fieldType: "Text",
+    required: true,
+    indexed: true,
+    unique: true,
+    note: "System key: {DayType}|{yyyy-MM-dd}|{yyyy-MM-dd}.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "Status",
+    fieldType: "Choice",
+    required: true,
+    indexed: true,
+    unique: false,
+    note: "Allowed values: Draft, Published, Archived.",
+  },
+  {
+    listTitle: "TSS_CalendarExceptions",
+    internalName: "Description",
+    fieldType: "Note",
+    required: false,
+    indexed: false,
+    unique: false,
+    note: "Optional exception notes.",
   },
 ] as const;
 
@@ -385,7 +492,8 @@ export const SLA_VERIFIED_SHAREPOINT_FIELDS = {
   definitions: ["SlaCode", "Description", "CalendarId", "SeverityId", "ResponseMinutes", "OnsiteHours", "WorkaroundHours", "ResolutionDays", "Status", "EffectiveFrom", "EffectiveTo"],
   warnings: ["MilestoneType", "ThresholdMinutes", "ActionType", "RecipientTargets"],
   calendars: ["CalendarCode", "CalendarName", "TimeZoneId", "Status"],
-  calendarDays: ["CalendarId", "Date", "DayType", "CalendarDateKey"],
+  calendarDays: ["CalendarId", "ExceptionId", "CalendarExceptionKey", "Date", "EndDate", "DayType", "CalendarDateKey"],
+  calendarExceptions: ["ExceptionCode", "ExceptionName", "DayType", "Date", "EndDate", "ExceptionDateKey", "Status", "Description"],
   calendarPeriods: ["CalendarId", "Weekday", "StartMinuteOfDay", "EndMinuteOfDay", "PeriodOrder", "PeriodKey"],
   mappings: ["ProjectId", "SeverityId", "SlaDefinitionId", "Priority"],
   ticketSla: ["TicketId", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual", "NextSlaActionAt"],
@@ -400,6 +508,8 @@ export const SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS = [
   "TSS_BusinessCalendars.TimeZoneId",
   "TSS_BusinessCalendars.Status",
   "TSS_BusinessCalendarDays.CalendarId",
+  "TSS_BusinessCalendarDays.ExceptionId",
+  "TSS_BusinessCalendarDays.CalendarExceptionKey",
   "TSS_BusinessCalendarDays.CalendarDateKey",
   "TSS_BusinessCalendarDays.DayType",
   "TSS_BusinessCalendarPeriods.CalendarId",
@@ -408,6 +518,14 @@ export const SLA_CONFIRMED_SHAREPOINT_SCHEMA_FIELDS = [
   "TSS_BusinessCalendarPeriods.EndMinuteOfDay",
   "TSS_BusinessCalendarPeriods.PeriodOrder",
   "TSS_BusinessCalendarPeriods.PeriodKey",
+  "TSS_CalendarExceptions.ExceptionCode",
+  "TSS_CalendarExceptions.ExceptionName",
+  "TSS_CalendarExceptions.DayType",
+  "TSS_CalendarExceptions.Date",
+  "TSS_CalendarExceptions.EndDate",
+  "TSS_CalendarExceptions.ExceptionDateKey",
+  "TSS_CalendarExceptions.Status",
+  "TSS_CalendarExceptions.Description",
   "TSS_SLADefinitions.Status",
   "TSS_SLAWarnings.SlaDefinitionId",
   "TSS_SLAWarnings.MilestoneType",

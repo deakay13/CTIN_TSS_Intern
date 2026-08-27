@@ -49,6 +49,8 @@ const REGION_OPTIONS: IDropdownOption[] = [
 const MANUAL_SCOPE_OPTIONS: IDropdownOption[] = [
   { key: 'Project', text: 'Dự án' },
   { key: 'Customer', text: 'Khách hàng' },
+  { key: 'Technology', text: 'Công nghệ' },
+  { key: 'Specialization', text: 'Chuyên môn' },
   { key: 'Region', text: 'Khu vực' },
   { key: 'SLA', text: 'Cam kết dịch vụ' },
   { key: 'Severity', text: 'Mức độ sự cố' },
@@ -70,6 +72,8 @@ const MODE_OPTIONS: IChoiceGroupOption[] = [
 const CONTEXT_LABELS: Array<{ key: keyof ITicketRoutingContext; label: string }> = [
   { key: 'projectKey', label: 'Mã dự án' },
   { key: 'customerKey', label: 'Mã khách hàng' },
+  { key: 'technologyKey', label: 'Công nghệ' },
+  { key: 'specializationKey', label: 'Chuyên môn' },
   { key: 'region', label: 'Khu vực' },
   { key: 'slaKey', label: 'Mức cam kết dịch vụ' },
   { key: 'severity', label: 'Mức độ sự cố' },
@@ -134,6 +138,8 @@ const BADGE_STYLE: React.CSSProperties = {
 const scopeValuePlaceholderByType: Record<ManualRoutingScopeType, string> = {
   Project: 'Ví dụ: PRJ01',
   Customer: 'Ví dụ: CUST-EVN',
+  Technology: 'Chọn công nghệ đang hoạt động',
+  Specialization: 'Chọn chuyên môn đang hoạt động',
   Region: 'Chọn khu vực',
   SLA: 'Ví dụ: SLA-24H',
   Severity: 'Ví dụ: High',
@@ -271,6 +277,24 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       );
     }
 
+    if (viewModel.manualScopeType === 'Technology' || viewModel.manualScopeType === 'Specialization') {
+      return (
+        <Dropdown
+          label="Giá trị phạm vi"
+          ariaLabel="Giá trị phạm vi"
+          placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : scopeValuePlaceholderByType[viewModel.manualScopeType]}
+          selectedKey={viewModel.manualScopeValue || undefined}
+          options={viewModel.getOptionsForManualScope(viewModel.manualScopeType).map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))}
+          disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)}
+          styles={FORM_DROPDOWN_STYLES}
+          onChange={(_event, option) => {
+            viewModel.setManualScopeValue(option?.key ? String(option.key) : '');
+            forceUpdate();
+          }}
+        />
+      );
+    }
+
     return (
       <TextField
         label="Giá trị phạm vi"
@@ -293,6 +317,8 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       </span>
       <TextField label="Mã dự án" placeholder="Ví dụ: PRJ01" value={viewModel.context.projectKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ projectKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mã khách hàng" placeholder="Ví dụ: CUST-EVN" value={viewModel.context.customerKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ customerKey: value || undefined }); forceUpdate(); }} />
+      <Dropdown label="Công nghệ" placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : 'Chọn công nghệ đang hoạt động'} selectedKey={viewModel.context.technologyKey || undefined} options={viewModel.technologyOptions.map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ technologyKey: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
+      <Dropdown label="Chuyên môn" placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : 'Chọn chuyên môn đang hoạt động'} selectedKey={viewModel.context.specializationKey || undefined} options={viewModel.specializationOptions.map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ specializationKey: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
       <Dropdown label="Khu vực" selectedKey={viewModel.context.region || ''} options={REGION_OPTIONS} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ region: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
       <TextField label="Mức cam kết dịch vụ" placeholder="Ví dụ: SLA-24H" value={viewModel.context.slaKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ slaKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mức độ sự cố" placeholder="Ví dụ: High" value={viewModel.context.severity || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ severity: value || undefined }); forceUpdate(); }} />
@@ -410,6 +436,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
             />
             {viewModel.isPresetLoading && <Spinner label="Đang tải mẫu kiểm tra" size={SpinnerSize.small} />}
             {viewModel.presetErrorMessage && <MessageBar messageBarType={MessageBarType.warning}>{viewModel.presetErrorMessage} Bạn vẫn có thể tự nhập quy tắc.</MessageBar>}
+            {viewModel.referenceErrorMessage && <MessageBar messageBarType={MessageBarType.warning}> {viewModel.referenceErrorMessage} <DefaultButton text="Tải lại" onClick={() => { void viewModel.loadReferenceOptions().then(() => forceUpdate()); }} /> </MessageBar>}
 
             {selectedPreset?.summary && (
               <div className="routing-result-card" aria-label="Tóm tắt quy tắc đã chọn">

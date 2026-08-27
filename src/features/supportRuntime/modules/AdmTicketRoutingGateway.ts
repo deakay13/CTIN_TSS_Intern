@@ -16,7 +16,12 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
     const scopes = await this.routingService.getActiveTeamScopes();
     const options = new Map<string, ITicketRoutingScopeOption>();
     scopes.forEach((scope) => {
-      if (scope.scopeType === "Default" || scope.scopeType === "Technology" || !scope.scopeValueKey) return;
+      if (
+        scope.scopeType === "Default" ||
+        scope.scopeType === "Technology" ||
+        scope.scopeType === "Specialization" ||
+        !scope.scopeValueKey
+      ) return;
       const value = scope.scopeValueKey.trim();
       if (!value) return;
       const key = `${scope.scopeType}:${value.toUpperCase()}`;

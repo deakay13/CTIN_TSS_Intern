@@ -45,6 +45,7 @@ const sidebarItems: readonly SidebarItem[] = [
     icon: "Timer",
     iconFilled: "Timer",
     path: "/sla-policies?section=definitions",
+    activePaths: ["/sla-policies"],
     children: [
       { id: "slaDefinitions", title: "Chính sách SLA", icon: "Timer", path: "/sla-policies?section=definitions" },
       { id: "slaMappings", title: "Liên kết dự án", icon: "Link", path: "/sla-policies?section=mappings" },
@@ -73,6 +74,8 @@ const sidebarItems: readonly SidebarItem[] = [
     children: [
       { id: "admEmployees", title: "Nhân sự TSS", icon: "People", path: "/adm?tab=employees" },
       { id: "admTeams", title: "Nhóm hỗ trợ", icon: "Group", path: "/adm?tab=teams" },
+      { id: "admTaxonomy", title: "Danh mục chuyên môn", icon: "BuildQueue", path: "/adm?tab=taxonomy" },
+      { id: "admCapabilities", title: "Ma trận năng lực", icon: "People", path: "/adm?tab=capabilities" },
       { id: "admRbac", title: "Ma trận phân quyền", icon: "Permissions", path: "/adm?tab=rbac" },
       { id: "admDataScope", title: "Phạm vi dữ liệu", icon: "Filter", path: "/adm?tab=datascope" },
       { id: "admRouting", title: "Mô phỏng định tuyến", icon: "BranchMerge", path: "/adm?tab=routing" },
@@ -317,6 +320,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isItemActive = (item: SidebarItem): boolean => {
     const currentPath = location.pathname;
+    if (item.activePaths?.some((p) => currentPath === p || currentPath.startsWith(p + "/"))) {
+      return true;
+    }
     if (item.children) {
       return item.children.some(
         (child) =>
@@ -327,10 +333,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // For home page, only match exact path "/"
     if (item.path === "/") {
       return currentPath === "/";
-    }
-
-    if (item.activePaths?.some((p) => currentPath === p || currentPath.startsWith(p + "/"))) {
-      return true;
     }
 
     // For other items, match exact or starts with
@@ -358,7 +360,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      <nav className={styles.sidebarNav} aria-label="Menu chính">
+      <nav className={`${styles.sidebarNav} custom-scrollbar`} aria-label="Menu chính">
         <ul className={styles.sidebarList}>
           {visibleItems.map((item, index) =>
             item.children ? (

@@ -41,6 +41,35 @@ export default class DeviceLookupRepository extends ListRepository {
     return this.getAssetOptions();
   }
 
+  public async findDeviceIdsBySerialNumbers(
+    serialNumbers: readonly string[],
+  ): Promise<readonly { id: number; serialNumber: string }[]> {
+    const uniqueSerials = Array.from(new Set(
+      serialNumbers.map((serialNumber) => serialNumber.trim()).filter(Boolean),
+    ));
+    const matches = new Map<string, { id: number; serialNumber: string }>();
+    const batchSize = 40;
+    const listTitle = ENV_TSS_DEVICES_LIST_TITLE || "TSS_Devices";
+
+    for (let offset = 0; offset < uniqueSerials.length; offset += batchSize) {
+      const batch = uniqueSerials.slice(offset, offset + batchSize);
+      const result = await this.getItems<any>(listTitle, {
+        select: ["Id", "SerialNumberNormalized"],
+        filter: `(${batch.map((serialNumber) => `SerialNumberNormalized eq '${serialNumber.replace(/'/g, "''")}'`).join(" or ")})`,
+        top: batch.length,
+      });
+      result.items.forEach((item) => {
+        const id = Number(item.Id);
+        const serialNumber = String(item.SerialNumberNormalized || "").trim();
+        if (Number.isInteger(id) && id > 0 && serialNumber) {
+          matches.set(serialNumber.toLowerCase(), { id, serialNumber });
+        }
+      });
+    }
+
+    return Array.from(matches.values());
+  }
+
   public normalizeSearchText(value: string): string {
     return value
       .normalize("NFD")

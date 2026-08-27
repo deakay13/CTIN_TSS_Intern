@@ -3,6 +3,8 @@ import { act, create } from "react-test-renderer";
 import * as ExcelJS from "exceljs";
 
 import { useProjectDataImportVM } from "@features/supportImport/viewmodels/useProjectDataImportVM";
+import { ProjectDeviceAuditRepository } from "@features/supportImport/repositories/ProjectDeviceAuditRepository";
+import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
 
 async function createWorkbookFile(): Promise<File> {
   const workbook = new ExcelJS.Workbook();
@@ -14,8 +16,23 @@ async function createWorkbookFile(): Promise<File> {
   return { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 }
 
+async function createConflictingDeviceWorkbookFile(): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Tổng hợp");
+  sheet.addRow(["ProjectCode", "ProjectName", "DeviceName", "PartNumbet", "SerialNumber", "Customer", "Supplier"]);
+  sheet.addRow(["PRJ-01", "Dự án 1", "Thiết bị A", "PN-01", "SN-DUP", "KH-01", "Cisco"]);
+  sheet.addRow(["PRJ-02", "Dự án 2", "Thiết bị B", "PN-01", "SN-DUP", "KH-02", "Cisco"]);
+  const buffer = await workbook.xlsx.writeBuffer();
+  return { name: "Project-Database-conflict.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+}
+
 const ImportProbe: React.FC<{ onReady: (vm: ReturnType<typeof useProjectDataImportVM>) => void; spHttpClient?: any }> = ({ onReady, spHttpClient }) => {
-  const vm = useProjectDataImportVM({ spHttpClient: spHttpClient || ({} as any), siteUrl: "https://example.test" });
+  const client = spHttpClient || ({} as any);
+  const auditService = React.useMemo(
+    () => new ProjectDeviceAuditService(new ProjectDeviceAuditRepository(client, "https://example.test")),
+    [client],
+  );
+  const vm = useProjectDataImportVM({ spHttpClient: client, siteUrl: "https://example.test", deviceAuditService: auditService });
   React.useEffect(() => { onReady(vm); });
   return null;
 };
@@ -50,7 +67,8 @@ describe("useProjectDataImportVM", () => {
 
   it("reports how many previewed rows already exist on SharePoint before import is confirmed", async () => {
     const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [{ Id: 1, SerialNumberNormalized: "SN-01" }] }) });
-    const spHttpClient = { get, post: jest.fn() };
+    const post = jest.fn();
+    const spHttpClient = { get, post };
     let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
     let renderer: ReturnType<typeof create>;
     await act(async () => { renderer = create(React.createElement(ImportProbe, { spHttpClient, onReady: vm => { latest = vm; } })); });
@@ -59,6 +77,29 @@ describe("useProjectDataImportVM", () => {
     await waitUntilExistingCheckSettles(() => latest);
 
     expect(latest!.existingRowCount).toBe(1);
+    expect(latest!.deviceAuditResult?.existingSourceRowCount).toBe(1);
+    expect(latest!.deviceAuditArtifact?.fileName).toMatch(/^doi-soat-thiet-bi-/);
+    expect(latest!.blockingDeviceIssueCount).toBe(0);
+    expect(post).not.toHaveBeenCalled();
+
+    renderer!.unmount();
+  });
+
+  it("does not start importing while the device audit has a blocking Excel issue", async () => {
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] as Array<Record<string, unknown>> }) });
+    const post = jest.fn();
+    const spHttpClient = { get, post };
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => { renderer = create(React.createElement(ImportProbe, { spHttpClient, onReady: vm => { latest = vm; } })); });
+
+    await act(async () => { await latest!.handleFileChange(await createConflictingDeviceWorkbookFile()); });
+    await waitUntilExistingCheckSettles(() => latest);
+
+    expect(latest!.blockingDeviceIssueCount).toBe(1);
+    await act(async () => { await latest!.startImport(); });
+    expect(latest!.error).toContain("Không thể nhập dữ liệu vì còn 1 lỗi dữ liệu thiết bị");
+    expect(post).not.toHaveBeenCalled();
 
     renderer!.unmount();
   });
@@ -105,4 +146,3 @@ describe("useProjectDataImportVM", () => {
     renderer!.unmount();
   });
 });
-

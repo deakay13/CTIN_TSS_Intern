@@ -1,6 +1,7 @@
 import { SPHttpClient } from "@microsoft/sp-http";
 import { ProjectDataImportRepository, type IProjectDataImportRepository, type IProjectImportConflict } from "../repositories/ProjectDataImportRepository";
 import { IParsedProjectRecord, ProjectDataParser } from "./ProjectDataParser";
+import { prepareProjectDeviceSource } from "./ProjectDeviceSourcePolicy";
 
 export interface IProjectDataImportFailure {
   sourceRow: number;
@@ -46,15 +47,19 @@ export class ProjectDataImportService {
     const conflicts: Array<IProjectImportConflict & { sourceRow: number }> = [];
     let importedRows = 0;
 
-    onProgress("Đang kiểm tra dữ liệu đã có trên SharePoint...", 2);
-    const existingSerials = await this.repository.getExistingSerialNumbers();
-    const rowsToImport = records.filter(record => {
-      const serial = record.serialNumber.trim().toLowerCase();
-      return !serial || !existingSerials.has(serial);
-    });
-    const skippedRows = records.length - rowsToImport.length;
+    onProgress("Đang kiểm tra tính nhất quán của dữ liệu thiết bị...", 2);
+    const sourcePreparation = prepareProjectDeviceSource(records);
+    if (sourcePreparation.issues.length > 0) {
+      const affectedRows = new Set(sourcePreparation.issues.flatMap(issue => issue.sourceRows));
+      throw new Error(
+        `Không thể nhập dữ liệu vì có ${sourcePreparation.issues.length} lỗi thiết bị tại ${affectedRows.size} dòng. `
+        + "Hãy tải báo cáo đối soát để kiểm tra và sửa tập tin Excel.",
+      );
+    }
 
-    onProgress(`Bỏ qua ${skippedRows} dòng đã có trên SharePoint. Đang xử lý thiết bị cho ${rowsToImport.length} dòng còn lại...`, 5);
+    const rowsToImport = sourcePreparation.records;
+    const skippedRows = 0;
+    onProgress(`Dữ liệu thiết bị hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 
     // Phase 1: resolve customer/vendor/po/device per row (cheap, one-off writes — safe to run per row).
     const resolvedRows: IResolvedRow[] = [];
@@ -68,10 +73,10 @@ export class ProjectDataImportService {
       } else {
         try {
           const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
-          const vendor = await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier));
+          const vendor = record.supplier ? await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier)) : undefined;
           const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
-          const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor.id));
-          conflicts.push(...[...customer.conflicts, ...vendor.conflicts, ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
+          const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor?.id));
+          conflicts.push(...[...customer.conflicts, ...(vendor ? vendor.conflicts : []), ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
           resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id });
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });

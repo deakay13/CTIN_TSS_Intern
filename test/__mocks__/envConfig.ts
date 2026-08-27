@@ -45,6 +45,7 @@ export const ENV_TSS_BUSINESS_CALENDAR_DAYS_LIST_TITLE =
   "TSS_BusinessCalendarDays";
 export const ENV_TSS_BUSINESS_CALENDAR_PERIODS_LIST_TITLE =
   "TSS_BusinessCalendarPeriods";
+export const ENV_TSS_CALENDAR_EXCEPTIONS_LIST_TITLE = "TSS_CalendarExceptions";
 export const ENV_TSS_BUSINESS_CALENDAR_PERIODS_CALENDAR_LOOKUP_FIELD =
   "CalendarId";
 export const ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE =

@@ -66,6 +66,10 @@ export class MockTeamScopeRepository implements ITeamScopeRepository {
     return this._scopes.filter(s => s.teamId === teamId);
   }
 
+  public async getScopeById(id: string): Promise<ITeamScope | null> {
+    return this._scopes.find((scope) => scope.id === id) || null;
+  }
+
   public async addScope(scope: Omit<ITeamScope, 'id'> | ITeamScope): Promise<ITeamScope> {
     const newScope: ITeamScope = {
       ...scope,

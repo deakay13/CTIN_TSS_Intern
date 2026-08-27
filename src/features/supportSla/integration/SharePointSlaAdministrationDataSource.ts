@@ -1,11 +1,18 @@
 import type { IBusinessCalendarRepository } from "../models/IBusinessCalendar";
 import type {
+  ICalendarException,
+  ICalendarExceptionRepository,
+} from "../models/ICalendarException";
+import type {
   ISlaAdministrationDataSource,
   ISlaAdministrationSnapshot,
   ISlaRecalculationCatalog,
 } from "../models/ISlaAdministrationDataSource";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
-import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
+import type {
+  ISlaProjectOption,
+  ISlaProjectServicePeriod,
+} from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -22,6 +29,8 @@ import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
 import SlaNotificationOutboxProcessor from "../services/SlaNotificationOutboxProcessor";
 import SlaNotificationPowerAutomateTransport from "../services/SlaNotificationPowerAutomateTransport";
+import ProjectSlaMappingSynchronizationService from "../services/ProjectSlaMappingSynchronizationService";
+import type { ISlaProjectMappingSynchronizationResult } from "../models/ISlaProjectMappingSynchronization";
 
 export interface ISlaPolicyAdministrationRepository {
   getAll(): Promise<readonly ISlaPolicyAdministrationRecord[]>;
@@ -54,6 +63,8 @@ export interface ISlaProjectMappingAdministrationRepository {
   getAll(): Promise<readonly ISlaProjectSlaMapping[]>;
   /** Optional MDM default SLA lookup for runtime resolution fallback. */
   getProjectDefaultSlaDefinitionId?(projectId: number): Promise<number | undefined>;
+  /** Optional contract dates used by the Ticket SLA resolver. */
+  getProjectServicePeriod?(projectId: number): Promise<ISlaProjectServicePeriod | undefined>;
   /** Optional for older host compositions that do not render the mapping form. */
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   save(mapping: ISlaProjectSlaMapping): Promise<ISlaProjectSlaMapping>;
@@ -81,6 +92,7 @@ export interface ISharePointSlaAdministrationRepositories {
   policies: ISlaPolicyAdministrationRepository;
   warnings: ISlaWarningPolicyRepository;
   calendars: IBusinessCalendarRepository;
+  calendarExceptions: ICalendarExceptionRepository;
   mappings: ISlaProjectMappingAdministrationRepository;
   ticketWorkspace: ISlaTicketAdministrationWorkspace;
   notifications: ISlaNotificationRepository;
@@ -102,6 +114,8 @@ export interface ISharePointSlaAdministrationRepositories {
 export default class SharePointSlaAdministrationDataSource
 implements ISlaAdministrationDataSource {
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly mappingSynchronizationService =
+    new ProjectSlaMappingSynchronizationService();
   private readonly notificationProcessor = new SlaNotificationOutboxProcessor();
   private readonly notificationTransport = new SlaNotificationPowerAutomateTransport();
 
@@ -118,6 +132,7 @@ implements ISlaAdministrationDataSource {
       policies,
       warnings,
       calendars,
+      calendarExceptions,
       mappings,
       ticketSlas,
       notificationLogs,
@@ -125,6 +140,7 @@ implements ISlaAdministrationDataSource {
       this.loadPart("policies", this.repositories.policies.getAll()),
       this.loadPart("warnings", this.repositories.warnings.getAll()),
       this.loadPart("calendars", this.repositories.calendars.getAll()),
+      this.loadPart("calendarExceptions", this.repositories.calendarExceptions.getAll()),
       this.loadPart("mappings", this.repositories.mappings.getAll()),
       this.loadPart("ticketWorkspace", ticketSlasPromise),
       this.loadPart("notifications", this.repositories.notifications.getAll()),
@@ -133,6 +149,7 @@ implements ISlaAdministrationDataSource {
       policies,
       warnings,
       calendars,
+      calendarExceptions,
       mappings,
       ticketSla: ticketSlas[0] || emptyTicketSla(),
       ticketSlas,
@@ -148,6 +165,7 @@ implements ISlaAdministrationDataSource {
       policyCount: policies.length,
       warningCount: warnings.length,
       calendarCount: calendars.length,
+      calendarExceptionCount: calendarExceptions.length,
       mappingCount: mappings.length,
       notificationCount: notificationLogs.length,
     }));
@@ -259,6 +277,12 @@ implements ISlaAdministrationDataSource {
     return this.repositories.calendars.save(calendar);
   }
 
+  public saveCalendarException(
+    exception: ICalendarException,
+  ): Promise<ICalendarException> {
+    return this.repositories.calendarExceptions.save(exception);
+  }
+
   public saveMapping(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
@@ -269,6 +293,27 @@ implements ISlaAdministrationDataSource {
     return this.repositories.mappings.getProjectOptions
       ? this.repositories.mappings.getProjectOptions()
       : Promise.resolve([]);
+  }
+
+  public async synchronizeProjectMappings(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult> {
+    if (!this.repositories.mappings.getProjectOptions) {
+      throw new Error("Đồng bộ liên kết dự án chưa được cấu hình.");
+    }
+    const requestedIds = new Set(mappingIds);
+    const [mappings, projects, policies, calendars] = await Promise.all([
+      this.repositories.mappings.getAll(),
+      this.repositories.mappings.getProjectOptions(),
+      this.repositories.policies.getAll(),
+      this.repositories.calendars.getAll(),
+    ]);
+    return this.mappingSynchronizationService.synchronize({
+      mappings: mappings.filter((mapping) => requestedIds.has(mapping.id)),
+      projects,
+      policies,
+      calendars,
+    });
   }
 
   public saveTicketSla(

@@ -4,4 +4,6 @@ export * from './DeactivationSafetyPolicy';
 export * from './TeamScopeMatcher';
 export * from './RoutingConflictDetector';
 export * from './RoutingPriorityPolicy';
+export * from './TeamScopePrecedencePolicy';
 export * from './TssEmployeeSynchronizationPolicy';
+export * from './EmployeeCapabilityPolicy';

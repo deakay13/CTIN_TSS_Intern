@@ -5,6 +5,7 @@ import type {
   ISlaPolicyAdministrationRecord,
 } from "../models/ISlaPolicyAdministration";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
+import type { ISlaProjectServicePeriod } from "../models/ISlaProjectCatalog";
 import type {
   ITicketSlaAggregate,
   IStartTicketSlaInput,
@@ -29,10 +30,34 @@ export interface ISlaTicketResolutionSource {
   getMappings(): Promise<readonly ISlaProjectSlaMapping[]>;
   /** Optional MDM default SLA lookup used only as a lower-priority fallback. */
   getProjectDefaultSlaDefinitionId?(projectId: number): Promise<number | undefined>;
+  /** Optional contract dates used to select the Out of scope policy. */
+  getProjectServicePeriod?(projectId: number): Promise<ISlaProjectServicePeriod | undefined>;
   calendars: IBusinessCalendarRepository;
 }
 
 const DEFAULT_PROJECT_SLA_PRIORITY = Number.MAX_SAFE_INTEGER;
+const OPEN_ENDED_SERVICE_END_DATE = "9999-12-31";
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export type SlaProjectServiceResolutionStatus = "Active" | "Expired";
+
+export interface ISlaProjectServiceResolution {
+  readonly status: SlaProjectServiceResolutionStatus;
+  readonly policyId?: number;
+  readonly policyCode?: string;
+  readonly severityId?: number;
+  readonly severity?: string;
+  readonly message?: string;
+}
+
+const normalizePolicyIdentity = (value: string | undefined): string =>
+  (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Matches the configured SLA policy identity, not a Ticket severity label. */
+export const isOutOfScopeSlaPolicy = (
+  policy: Pick<ISlaPolicyAdministrationRecord, "code" | "name">,
+): boolean => [policy.code, policy.name]
+  .some((value) => /^(?:sla)?outofscope(?:sla|policy)?$/.test(normalizePolicyIdentity(value)));
 
 /**
  * TKT-facing SLA boundary. Ticket supplies identifiers only; policy, mapping
@@ -57,70 +82,131 @@ export default class SlaTicketResolutionFacade {
     return this.prepare(input);
   }
 
+  /** Resolves the contract status and fallback policy without starting an SLA. */
+  public async resolveProjectServiceResolution(
+    projectId: number,
+    asOf: Date = new Date(),
+  ): Promise<ISlaProjectServiceResolution> {
+    const [policies, projectServicePeriod] = await Promise.all([
+      this.source.getPolicies(),
+      this.source.getProjectServicePeriod
+        ? this.source.getProjectServicePeriod(projectId)
+        : Promise.resolve(undefined),
+    ]);
+    return (await this.resolveProjectServiceResolutionForPolicies(
+      projectId,
+      projectServicePeriod,
+      policies,
+      asOf,
+    )).resolution;
+  }
+
   private async prepare(
     input: IResolveAndStartTicketSlaInput,
   ): Promise<IStartTicketSlaInput> {
-    const [policies, mappings] = await Promise.all([
+    const [policies, mappings, projectServicePeriod] = await Promise.all([
       this.source.getPolicies(),
       this.source.getMappings(),
+      this.source.getProjectServicePeriod
+        ? this.source.getProjectServicePeriod(input.projectId)
+        : Promise.resolve(undefined),
     ]);
+    const projectServiceResolution = await this.resolveProjectServiceResolutionForPolicies(
+      input.projectId,
+      projectServicePeriod,
+      policies,
+      input.openedAt,
+    );
     const effectiveDate = input.openedAt.toISOString().slice(0, 10);
     const isMappingEffective = (from: string, to?: string): boolean =>
       from <= effectiveDate && (!to || effectiveDate < to);
-    const projectMappings = mappings.filter((mapping) =>
-      mapping.projectId === input.projectId &&
-      mapping.severityId === input.severityId &&
-      isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo),
-    );
-    const effectiveCandidates = projectMappings.map((mapping) => ({
-      mapping,
-      policy: policies.find((candidate) =>
-        candidate.id === mapping.slaDefinitionId &&
-        candidate.status === "Published" &&
-        isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt)),
-    })).filter((candidate): candidate is {
+    let selected: {
       mapping: ISlaProjectSlaMapping;
       policy: ISlaPolicyAdministrationRecord;
-    } => !!candidate.policy);
-    effectiveCandidates.sort((left, right) => left.mapping.priority - right.mapping.priority);
-    if (effectiveCandidates.length > 1 &&
-      effectiveCandidates[0].mapping.priority === effectiveCandidates[1].mapping.priority) {
-      throw new Error(
-        `Multiple Published SLA Definitions have the same highest Priority for Project #${input.projectId} and Severity #${input.severityId}.`,
-      );
-    }
-    let selected = effectiveCandidates[0];
-    let resolvedMapping: ISlaProjectSlaMapping | undefined = selected?.mapping;
-    let policy: ISlaPolicyAdministrationRecord | undefined = selected?.policy;
+    } | undefined;
+    let resolvedMapping: ISlaProjectSlaMapping | undefined;
+    let policy: ISlaPolicyAdministrationRecord | undefined;
+    let isExpiredProjectFallback = false;
 
-    if (!selected && this.source.getProjectDefaultSlaDefinitionId) {
-      // MDM's TSS_Projects.SlaDefinitionId is a default definition, not a
-      // wildcard for every severity. It is valid only when the definition is
-      // Published, effective, and points to the same SeverityId as the Ticket.
-      const defaultDefinitionId = await this.source.getProjectDefaultSlaDefinitionId(input.projectId);
-      const defaultPolicy = defaultDefinitionId
-        ? policies.find((candidate) =>
-          candidate.id === defaultDefinitionId &&
+    if (projectServiceResolution.resolution.status === "Expired") {
+      const outOfScopePolicy = projectServiceResolution.policy;
+      if (!outOfScopePolicy || !outOfScopePolicy.severityId || !outOfScopePolicy.severity) {
+        throw new Error(
+          projectServiceResolution.resolution.message ||
+          `Project #${input.projectId} has expired and no valid Published Out of scope SLA is configured.`,
+        );
+      }
+      policy = outOfScopePolicy;
+      resolvedMapping = {
+        id: 0,
+        projectId: input.projectId,
+        severityId: outOfScopePolicy.severityId,
+        severity: outOfScopePolicy.severity as TicketSeverity,
+        slaDefinitionId: outOfScopePolicy.id,
+        // Contract expiry is a policy-level fallback. It intentionally does
+        // not alter the persisted Project SLA mapping or its open-ended date.
+        priority: DEFAULT_PROJECT_SLA_PRIORITY,
+        effectiveFrom: outOfScopePolicy.effectiveFrom.slice(0, 10),
+        effectiveTo: outOfScopePolicy.effectiveTo?.slice(0, 10),
+      };
+      isExpiredProjectFallback = true;
+      selected = { mapping: resolvedMapping, policy: outOfScopePolicy };
+    } else {
+      const projectMappings = mappings.filter((mapping) =>
+        mapping.projectId === input.projectId &&
+        mapping.severityId === input.severityId &&
+        isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo),
+      );
+      const effectiveCandidates = projectMappings.map((mapping) => ({
+        mapping,
+        policy: policies.find((candidate) =>
+          candidate.id === mapping.slaDefinitionId &&
           candidate.status === "Published" &&
-          candidate.severityId === input.severityId &&
-          isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt),
-        )
-        : undefined;
-      if (defaultPolicy && defaultPolicy.severity) {
-        policy = defaultPolicy;
-        resolvedMapping = {
-          id: 0,
-          projectId: input.projectId,
-          severityId: input.severityId,
-          severity: defaultPolicy.severity as TicketSeverity,
-          slaDefinitionId: defaultPolicy.id,
-          // Explicit mappings always win because this synthetic fallback is
-          // assigned the lowest precedence (highest numeric Priority).
-          priority: DEFAULT_PROJECT_SLA_PRIORITY,
-          effectiveFrom: defaultPolicy.effectiveFrom.slice(0, 10),
-          effectiveTo: defaultPolicy.effectiveTo?.slice(0, 10),
-        };
-        selected = { mapping: resolvedMapping, policy: defaultPolicy };
+          isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt)),
+      })).filter((candidate): candidate is {
+        mapping: ISlaProjectSlaMapping;
+        policy: ISlaPolicyAdministrationRecord;
+      } => !!candidate.policy);
+      effectiveCandidates.sort((left, right) => left.mapping.priority - right.mapping.priority);
+      if (effectiveCandidates.length > 1 &&
+        effectiveCandidates[0].mapping.priority === effectiveCandidates[1].mapping.priority) {
+        throw new Error(
+          `Multiple Published SLA Definitions have the same highest Priority for Project #${input.projectId} and Severity #${input.severityId}.`,
+        );
+      }
+      selected = effectiveCandidates[0];
+      resolvedMapping = selected?.mapping;
+      policy = selected?.policy;
+
+      if (!selected && this.source.getProjectDefaultSlaDefinitionId) {
+        // MDM's TSS_Projects.SlaDefinitionId is a default definition, not a
+        // wildcard for every severity. It is valid only when the definition is
+        // Published, effective, and points to the same SeverityId as the Ticket.
+        const defaultDefinitionId = await this.source.getProjectDefaultSlaDefinitionId(input.projectId);
+        const defaultPolicy = defaultDefinitionId
+          ? policies.find((candidate) =>
+            candidate.id === defaultDefinitionId &&
+            candidate.status === "Published" &&
+            candidate.severityId === input.severityId &&
+            isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, input.openedAt),
+          )
+          : undefined;
+        if (defaultPolicy && defaultPolicy.severity) {
+          policy = defaultPolicy;
+          resolvedMapping = {
+            id: 0,
+            projectId: input.projectId,
+            severityId: input.severityId,
+            severity: defaultPolicy.severity as TicketSeverity,
+            slaDefinitionId: defaultPolicy.id,
+            // Explicit mappings always win because this synthetic fallback is
+            // assigned the lowest precedence (highest numeric Priority).
+            priority: DEFAULT_PROJECT_SLA_PRIORITY,
+            effectiveFrom: defaultPolicy.effectiveFrom.slice(0, 10),
+            effectiveTo: defaultPolicy.effectiveTo?.slice(0, 10),
+          };
+          selected = { mapping: resolvedMapping, policy: defaultPolicy };
+        }
       }
     }
 
@@ -131,7 +217,15 @@ export default class SlaTicketResolutionFacade {
     }
     const severity = resolvedMapping.severity as TicketSeverity;
     const resolvedMappings = resolvedMapping.id === 0
-      ? [...mappings, resolvedMapping]
+      ? isExpiredProjectFallback
+        // TicketSlaLifecycleService resolves the policy again from mappings.
+        // An expired project must not let its persisted open-ended mapping
+        // win over the Out of scope fallback during that second resolution.
+        ? [
+          ...mappings.filter((mapping) => mapping.projectId !== input.projectId),
+          resolvedMapping,
+        ]
+        : [...mappings, resolvedMapping]
       : mappings;
     const businessCalendar = policy.businessCalendarId
       ? await this.source.calendars.getById(policy.businessCalendarId)
@@ -150,6 +244,105 @@ export default class SlaTicketResolutionFacade {
       businessCalendar,
       projectionCalendar: createSlaProjectionCalendar(businessCalendar),
     };
+  }
+
+  private async resolveProjectServiceResolutionForPolicies(
+    projectId: number,
+    projectServicePeriod: ISlaProjectServicePeriod | undefined,
+    policies: readonly ISlaPolicyAdministrationRecord[],
+    asOf: Date,
+  ): Promise<{
+    resolution: ISlaProjectServiceResolution;
+    policy?: ISlaPolicyAdministrationRecord;
+  }> {
+    const serviceEndDate = projectServicePeriod?.serviceEndDate?.trim().slice(0, 10);
+    if (!serviceEndDate || !DATE_KEY_PATTERN.test(serviceEndDate) || serviceEndDate === OPEN_ENDED_SERVICE_END_DATE) {
+      return { resolution: { status: "Active" } };
+    }
+
+    // If UTC is still before the contract end date, no supported timezone can
+    // already be after that date. Avoid loading the fallback calendar for the
+    // common active-project path.
+    if (this.dateKeyInTimeZone(asOf, "UTC") < serviceEndDate) {
+      return { resolution: { status: "Active" } };
+    }
+
+    const outOfScopePolicy = this.findEffectiveOutOfScopePolicy(policies, asOf);
+    const timeZone = outOfScopePolicy
+      ? await this.resolvePolicyTimeZone(outOfScopePolicy)
+      : "UTC";
+    const currentDate = this.dateKeyInTimeZone(asOf, timeZone);
+    if (currentDate <= serviceEndDate) {
+      return { resolution: { status: "Active" } };
+    }
+
+    if (!outOfScopePolicy) {
+      return {
+        resolution: {
+          status: "Expired",
+          message: `Project #${projectId} has expired and no Published Out of scope SLA is configured.`,
+        },
+      };
+    }
+
+    const resolution: ISlaProjectServiceResolution = {
+      status: "Expired",
+      policyId: outOfScopePolicy.id,
+      policyCode: outOfScopePolicy.code,
+      severityId: outOfScopePolicy.severityId,
+      severity: outOfScopePolicy.severity,
+      message: !outOfScopePolicy.severityId || !outOfScopePolicy.severity
+        ? `Published Out of scope SLA #${outOfScopePolicy.id} has no Severity configured.`
+        : undefined,
+    };
+    return { resolution, policy: outOfScopePolicy };
+  }
+
+  private findEffectiveOutOfScopePolicy(
+    policies: readonly ISlaPolicyAdministrationRecord[],
+    asOf: Date,
+  ): ISlaPolicyAdministrationRecord | undefined {
+    return policies
+      .filter((candidate) =>
+        candidate.status === "Published" &&
+        isOutOfScopeSlaPolicy(candidate) &&
+        isSlaEffectiveAt(candidate.effectiveFrom, candidate.effectiveTo, asOf),
+      )
+      .sort((left, right) =>
+        right.effectiveFrom.localeCompare(left.effectiveFrom) || right.id - left.id)[0];
+  }
+
+  private async resolvePolicyTimeZone(
+    policy: ISlaPolicyAdministrationRecord,
+  ): Promise<string> {
+    if (!policy.businessCalendarId) {
+      if (policy.calendarType === "AlwaysOn") return "UTC";
+      throw new Error(`Out of scope SLA policy #${policy.id} has no business calendar.`);
+    }
+    const calendar = await this.source.calendars.getById(policy.businessCalendarId);
+    const timeZone = calendar?.timeZone?.trim();
+    if (!timeZone) {
+      throw new Error(`Business calendar #${policy.businessCalendarId} has no timezone.`);
+    }
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+    } catch {
+      throw new Error(`Business calendar #${policy.businessCalendarId} has an invalid timezone.`);
+    }
+    return timeZone;
+  }
+
+  private dateKeyInTimeZone(value: Date, timeZone: string): string {
+    if (Number.isNaN(value.getTime())) throw new Error("Ticket openedAt is invalid.");
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(value);
+    const part = (type: "year" | "month" | "day"): string =>
+      parts.find((item) => item.type === type)?.value || "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
   }
 
 }

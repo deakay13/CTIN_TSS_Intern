@@ -134,6 +134,7 @@ export const useAssetList = (
       vm.records.filter((asset: IAsset) => {
         if (context.invalid) return false;
         if (!context.projectId) return true;
+        if (asset.supportProjectId === context.projectId) return true;
         return deviceProjectsMap
           .get(asset.id)
           ?.some((project) => project.id === context.projectId) || false;

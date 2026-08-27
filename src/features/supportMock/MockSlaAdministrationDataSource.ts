@@ -1,18 +1,23 @@
 import {
   InMemoryBusinessCalendarRepository,
+  InMemoryCalendarExceptionRepository,
   InMemorySlaNotificationRepository,
+  ProjectSlaMappingSynchronizationService,
   SlaPolicyAdministrationService,
   SlaTicketIntegrationService,
   createSlaFeaturePersistence,
   normalizeSlaCode,
   SlaCodeAlreadyExistsError,
   type IBusinessCalendar,
+  type ICalendarException,
   type ISlaAdministrationDataSource,
   type ISlaAdministrationSnapshot,
   type ISlaPolicyAdministrationRecord,
   type ISlaPublishCommand,
   type ISlaPolicyCatalog,
   type ISlaProjectSlaMapping,
+  type ISlaProjectOption,
+  type ISlaProjectMappingSynchronizationResult,
   type ISlaRecalculationCatalog,
   type ISlaNotificationOutboxRecord,
   type ISlaRecipientContext,
@@ -51,6 +56,27 @@ const SEED_WARNING: ISlaWarningPolicyDefinition = {
   warningKey: "1:Response:10:Warn",
 };
 
+const SEED_CALENDAR_EXCEPTIONS: readonly ICalendarException[] = [
+  {
+    id: 1,
+    code: "VN-2026-04-30",
+    name: "Ngày Giải phóng miền Nam",
+    dayType: "Holiday",
+    date: "2026-04-30",
+    endDate: "2026-04-30",
+    status: "Published",
+  },
+  {
+    id: 2,
+    code: "VN-2026-05-02-WORK",
+    name: "Làm bù ngày nghỉ lễ",
+    dayType: "SpecialWorkday",
+    date: "2026-05-02",
+    endDate: "2026-05-02",
+    status: "Published",
+  },
+];
+
 const SEED_CALENDAR: IBusinessCalendar = {
   id: 1,
   code: "VN-BUSINESS",
@@ -61,7 +87,9 @@ const SEED_CALENDAR: IBusinessCalendar = {
     startMinuteOfDay: 480,
     endMinuteOfDay: 1020,
   }],
-  holidays: [],
+  holidays: [{ date: "2026-04-30", name: "Ngày Giải phóng miền Nam" }],
+  specialWorkdays: [{ date: "2026-05-02", name: "Làm bù ngày nghỉ lễ" }],
+  exceptions: SEED_CALENDAR_EXCEPTIONS,
   status: "Published",
   isActive: true,
 };
@@ -73,6 +101,14 @@ const SEED_MAPPING: ISlaProjectSlaMapping = {
   slaDefinitionId: 1,
   priority: 10,
   effectiveFrom: "2026-01-01",
+};
+
+const SEED_PROJECT: ISlaProjectOption = {
+  id: 1,
+  code: "1",
+  name: "Project 1",
+  serviceStartDate: "2026-01-01",
+  serviceEndDate: "2026-12-31",
 };
 
 const RECALC_POLICY: ISlaPolicyAdministrationRecord = {
@@ -107,11 +143,14 @@ implements ISlaAdministrationDataSource {
     notificationChannels: SEED_WARNING.notificationChannels.slice(),
   }];
   private mappings: ISlaProjectSlaMapping[] = [{ ...SEED_MAPPING }];
+  private projects: ISlaProjectOption[] = [{ ...SEED_PROJECT }];
   private nextPolicyId = 3;
   private nextWarningId = 2;
   private nextMappingId = 3;
   private readonly calendarRepository =
     new InMemoryBusinessCalendarRepository([SEED_CALENDAR]);
+  private readonly calendarExceptionRepository =
+    new InMemoryCalendarExceptionRepository(SEED_CALENDAR_EXCEPTIONS);
   private readonly notificationRepository =
     new InMemorySlaNotificationRepository();
   private readonly persistence = createSlaFeaturePersistence({
@@ -122,6 +161,8 @@ implements ISlaAdministrationDataSource {
     this.persistence.ticketSlaEvents,
   );
   private readonly policyService = new SlaPolicyAdministrationService();
+  private readonly mappingSynchronizationService =
+    new ProjectSlaMappingSynchronizationService();
   private readonly policyHistories = new Map<
     number,
     IAuditVersionViewModel[]
@@ -136,9 +177,10 @@ implements ISlaAdministrationDataSource {
   }
 
   public async load(): Promise<ISlaAdministrationSnapshot> {
-    const [ticketSla, calendars, notificationLogs] = await Promise.all([
+    const [ticketSla, calendars, calendarExceptions, notificationLogs] = await Promise.all([
       this.ticketPromise,
       this.calendarRepository.getAll(),
+      this.calendarExceptionRepository.getAll(),
       this.notificationRepository.getAll(),
     ]);
     return {
@@ -149,6 +191,7 @@ implements ISlaAdministrationDataSource {
         notificationChannels: warning.notificationChannels.slice(),
       })),
       calendars,
+      calendarExceptions,
       mappings: this.mappings.map((mapping) => ({ ...mapping })),
       ticketSla,
       ticketSlas: [ticketSla],
@@ -298,6 +341,12 @@ implements ISlaAdministrationDataSource {
     return this.calendarRepository.save(calendar);
   }
 
+  public async saveCalendarException(
+    exception: ICalendarException,
+  ): Promise<ICalendarException> {
+    return this.calendarExceptionRepository.save(exception);
+  }
+
   public async saveMapping(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping> {
@@ -310,6 +359,25 @@ implements ISlaAdministrationDataSource {
       saved,
     ];
     return { ...saved };
+  }
+
+  public async getProjectOptions(): Promise<readonly ISlaProjectOption[]> {
+    return this.projects.map((project) => ({ ...project }));
+  }
+
+  public async synchronizeProjectMappings(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult> {
+    const requestedIds = new Set(mappingIds);
+    const selected = this.mappings.filter((mapping) => requestedIds.has(mapping.id));
+    const result = await this.mappingSynchronizationService.synchronize({
+      mappings: selected,
+      projects: this.projects,
+      policies: this.policies,
+      calendars: await this.calendarRepository.getAll(),
+      asOf: this.now(),
+    });
+    return result;
   }
 
   public async saveTicketSla(

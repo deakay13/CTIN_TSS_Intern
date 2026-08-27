@@ -11,10 +11,13 @@ import { useProjectDataImportVM } from "../viewmodels/useProjectDataImportVM";
 import { ProjectImportProgressModal } from "../components/ProjectImportProgressModal";
 import { SPHttpClient } from "@microsoft/sp-http";
 import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog";
+import { saveAs } from "file-saver";
+import type { ProjectDeviceAuditService } from "../services/ProjectDeviceAuditService";
 
 export interface IProjectDataImportPageProps {
   spHttpClient: SPHttpClient;
   siteUrl: string;
+  deviceAuditService: ProjectDeviceAuditService;
 }
 
 interface IIssueRow { sourceRow: number; message: string; }
@@ -167,10 +170,11 @@ const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; mat
   </div>
 );
 
-const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl }) => {
-  const vm = useProjectDataImportVM({ spHttpClient, siteUrl });
+const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl, deviceAuditService }) => {
+  const vm = useProjectDataImportVM({ spHttpClient, siteUrl, deviceAuditService });
   const { isLoading: isAccessLoading, access } = useMdmAccess();
   const isMobile = useIsMobile(768);
+  const isTabletOrSmaller = useIsMobile(1024);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isMappingCollapsed, setIsMappingCollapsed] = React.useState(false);
@@ -189,6 +193,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const validRowCount = vm.records.length - vm.previewErrors.length;
   const newRowCount = vm.existingRowCount !== null ? Math.max(0, validRowCount - vm.existingRowCount) : null;
   const matchedColumnCount = vm.columnMapping.filter((m) => !!m.matchedHeader).length;
+  const auditLayout = isMobile ? "mobile" : isTabletOrSmaller ? "tablet" : "desktop";
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
     e.preventDefault();
@@ -211,10 +216,18 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const getImportButtonLabel = (): string => {
     if (vm.isWorking) return "Đang xử lý...";
     if (vm.isCheckingExisting) return "Đang đối soát dữ liệu...";
-    if (vm.existingRowCount !== null) {
-      return `Xác nhận Import (${newRowCount?.toLocaleString("vi-VN")} dòng mới)`;
+    if (vm.blockingDeviceIssueCount > 0) {
+      return `Không thể nhập (${vm.blockingDeviceIssueCount.toLocaleString("vi-VN")} lỗi dữ liệu)`;
     }
-    return `Xác nhận Import (${validRowCount.toLocaleString("vi-VN")} dòng)`;
+    return `Xác nhận nhập (${validRowCount.toLocaleString("vi-VN")} dòng)`;
+  };
+
+  const downloadDeviceAuditReport = (): void => {
+    if (!vm.deviceAuditArtifact) return;
+    saveAs(
+      new Blob([vm.deviceAuditArtifact.content], { type: vm.deviceAuditArtifact.mimeType }),
+      vm.deviceAuditArtifact.fileName,
+    );
   };
 
   return (
@@ -222,7 +235,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
       {isAccessLoading ? (
         <PageState kind="loading" message="Đang xác minh quyền hạn..." />
       ) : !canImport ? (
-        <PageState kind="error" message="Bạn không có quyền Import dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
+        <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
       ) : (
         <>
           <style>{PAGE_ANIMATION_STYLE}</style>
@@ -506,9 +519,56 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                 <ColumnMappingGrid mapping={vm.columnMapping} isMobile={isMobile} />
               )}
 
+              {vm.deviceAuditResult && vm.deviceAuditArtifact && (
+                <section
+                  aria-label="Kết quả đối soát thiết bị"
+                  data-audit-layout={auditLayout}
+                  style={{
+                    marginTop: 16,
+                    padding: isMobile ? 12 : 16,
+                    borderRadius: 8,
+                    border: `1px solid ${vm.deviceAuditResult.issues.length > 0 ? "#f7d070" : "#9fd7aa"}`,
+                    backgroundColor: vm.deviceAuditResult.issues.length > 0 ? "#fff9e6" : "#f0f9f2",
+                    display: "flex",
+                    flexDirection: isMobile ? "column" : "row",
+                    alignItems: isMobile ? "stretch" : "center",
+                    justifyContent: "space-between",
+                    gap: isTabletOrSmaller ? 12 : 16,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
+                    <Icon
+                      iconName={vm.deviceAuditResult.issues.length > 0 ? "Warning" : "CompletedSolid"}
+                      style={{ color: vm.deviceAuditResult.issues.length > 0 ? "#8a6d00" : "#107c41", fontSize: 18, marginTop: 1 }}
+                    />
+                    <div>
+                      <div style={{ color: "#323130", fontSize: 14, fontWeight: 600 }}>
+                        Đối soát thiết bị hoàn tất
+                      </div>
+                      <div style={{ color: "#605e5c", fontSize: 13, lineHeight: 1.5, marginTop: 2 }}>
+                        {vm.deviceAuditResult.issues.length > 0
+                          ? `Phát hiện ${vm.deviceAuditResult.affectedDeviceCount.toLocaleString("vi-VN")} thiết bị cần kiểm tra, gồm ${vm.deviceAuditResult.issues.length.toLocaleString("vi-VN")} sai lệch.`
+                          : `Đã kiểm tra ${vm.deviceAuditResult.excelSerialCount.toLocaleString("vi-VN")} thiết bị, không phát hiện sai lệch.`}
+                      </div>
+                      {vm.blockingDeviceIssueCount > 0 && (
+                        <div role="alert" style={{ color: "#a4262c", fontSize: 13, fontWeight: 600, lineHeight: 1.5, marginTop: 4 }}>
+                          Cần sửa {vm.blockingDeviceIssueCount.toLocaleString("vi-VN")} lỗi dữ liệu trong tập tin Excel trước khi nhập.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <ActionButton
+                    variant="full"
+                    iconName="Download"
+                    label="Tải báo cáo đối soát CSV"
+                    onClick={downloadDeviceAuditReport}
+                  />
+                </section>
+              )}
+
               {vm.previewErrors.length > 0 && (
                 <IssueRowsTable
-                  title="Các dòng có lỗi (sẽ bị bỏ qua khi Import)"
+                  title="Các dòng có lỗi (sẽ bị bỏ qua khi nhập)"
                   icon="ErrorBadge"
                   tone="error"
                   rows={vm.previewErrors}
@@ -521,7 +581,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                   variant="full"
                   iconName="CloudImportExport"
                   label={getImportButtonLabel()}
-                  disabled={vm.isWorking || vm.isCheckingExisting || validRowCount === 0}
+                  disabled={vm.isWorking || vm.isCheckingExisting || validRowCount === 0 || vm.blockingDeviceIssueCount > 0}
                   loading={vm.isWorking}
                   onClick={() => vm.startImport()}
                 />

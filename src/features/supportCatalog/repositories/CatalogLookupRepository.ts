@@ -33,6 +33,10 @@ export default class CatalogLookupRepository extends ListRepository {
   public getCustomerOptions() { return this.customerLookup.getCustomerOptions(); }
   public getAssetOptions() { return this.deviceLookup.getAssetOptions(); }
   public getDeviceOptions() { return this.deviceLookup.getDeviceOptions(); }
+  public findDeviceIdsBySerialNumbers(serialNumbers: readonly string[]) { return this.deviceLookup.findDeviceIdsBySerialNumbers(serialNumbers); }
+  public getProjectAssets(projectId: number) { return this.deviceLookup.getProjectAssets(projectId); }
+  public getProjectsByDeviceIds(deviceIds: readonly number[]) { return this.deviceLookup.getProjectsByDeviceIds(deviceIds); }
+  public invalidateProjectDeviceContext(projectId: number) { this.deviceLookup.invalidateProjectDeviceContext(projectId); }
   public getProjectDeviceOptions(projectId: number, keyword: string, nextLink?: string) { return this.deviceLookup.getProjectDeviceOptions(projectId, keyword, nextLink); }
   public searchDeviceOptions(keyword: string, selectedIds?: readonly string[], nextLink?: string) { return this.deviceLookup.searchDeviceOptions(keyword, selectedIds, nextLink); }
 }

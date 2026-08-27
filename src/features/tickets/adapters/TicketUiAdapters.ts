@@ -98,7 +98,7 @@ export type TicketSlaConfigurationIssueCode =
 
 export interface ITicketProjectSlaCoverage {
   readonly projectId: number;
-  /** Severity selected automatically from the highest-priority Project mapping, or the Project default SLA. */
+  /** Severity selected automatically from the active mapping, project default, or expired-project Out of scope policy. */
   readonly preferredSeverityId?: number;
   /** Severity inherited from the Project default SLA when no effective mapping exists. */
   readonly defaultSeverityId?: number;

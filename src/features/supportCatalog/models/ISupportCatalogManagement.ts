@@ -72,6 +72,7 @@ export interface ISupportCatalogManagement {
   findProjectByCode?(code: string): Promise<ISupportProject | undefined>;
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
+  listAssetsByProject?(projectId: number): Promise<readonly IAsset[]>;
   listAssetsPage?(request: IAssetListPageRequest): Promise<IAssetListPage>;
   getAssetTotalCount?(): Promise<number>;
   getAssetMetrics?(): Promise<{ 
@@ -97,6 +98,9 @@ export interface ISupportCatalogManagement {
   getTicketOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
   getEmployeeOptions?(): Promise<{ value: string; label: string; id?: number }[]>;
   getDeviceOptions?(): Promise<{ value: string; label: string; id?: number; assetCode?: string; serialNumber?: string }[]>;
+  findDeviceIdsBySerialNumbers?(serialNumbers: readonly string[]): Promise<readonly { id: number; serialNumber: string }[]>;
+  getProjectOptions?(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]>;
+  getProjectsByDeviceIds?(deviceIds: readonly number[]): Promise<readonly ISupportProject[]>;
   searchDeviceOptions?(keyword: string, selectedIds?: readonly string[], nextLink?: string): Promise<IDeviceOptionPage>;
   getPoOptions?(): Promise<{ value: string; label: string; id?: number; poCode?: string }[]>;
   getSlaOptions?(): Promise<{ value: string; label: string }[]>;

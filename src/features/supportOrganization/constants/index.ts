@@ -7,10 +7,22 @@ export const ROUTING_PRIORITY_SUGGESTIONS: Readonly<Record<ScopeType, number>> =
   Project: 10,
   Customer: 20,
   Technology: 30,
-  Region: 40,
-  SLA: 50,
-  Severity: 50,
+  Specialization: 40,
+  Region: 50,
+  SLA: 60,
+  Severity: 60,
   Default: 999,
+};
+
+export const ROUTING_SCOPE_PRECEDENCE: Readonly<Record<ScopeType, number>> = {
+  Project: 0,
+  Customer: 1,
+  Technology: 2,
+  Specialization: 3,
+  Region: 4,
+  SLA: 5,
+  Severity: 5,
+  Default: 6,
 };
 
 export const ROUTING_SCOPE_WEIGHTS: Readonly<
@@ -19,6 +31,7 @@ export const ROUTING_SCOPE_WEIGHTS: Readonly<
   Project: 100,
   Customer: 90,
   Technology: 70,
+  Specialization: 60,
   Region: 50,
   SLA: 40,
   Severity: 40,

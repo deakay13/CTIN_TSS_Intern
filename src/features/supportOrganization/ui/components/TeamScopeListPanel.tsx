@@ -23,9 +23,11 @@ import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
 import { ConfirmDialog } from '@core/ui/fields';
+import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 export interface ITeamScopeListPanelProps {
   context?: WebPartContext;
+  referenceService?: TeamScopeReferenceService;
   teamId: string;
   teamCode: string;
   scopes: ITeamScope[];
@@ -168,6 +170,7 @@ function getPriorityBadgeStyle(priority: number): {
 
 export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   context,
+  referenceService,
   teamId,
   teamCode,
   scopes,
@@ -680,7 +683,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         teamId={teamId}
         teamCode={teamCode}
         initialScope={editingScope}
-        context={context}
+        referenceService={referenceService}
         onDismiss={() => {
           setIsDialogOpen(false);
           setEditingScope(undefined);

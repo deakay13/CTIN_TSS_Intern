@@ -15,21 +15,21 @@ import {
   IComboBoxStyles,
   Spinner,
   SpinnerSize,
+  DefaultButton,
 } from '@fluentui/react';
 import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core/ui';
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
-import type { WebPartContext } from '@microsoft/sp-webpart-base';
-import CatalogLookupRepository from '../../../supportCatalog/repositories/CatalogLookupRepository';
 import { useTeamScopeReferenceData } from '../hooks/useTeamScopeReferenceData';
+import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 export interface ITeamScopeFormDialogProps {
   isOpen: boolean;
   teamId: string;
   teamCode: string;
   initialScope?: ITeamScope;
-  context?: WebPartContext;
+  referenceService?: TeamScopeReferenceService;
   onDismiss: () => void;
   onSave: (scope: Omit<ITeamScope, 'id'> & { id?: string }) => Promise<void> | void;
 }
@@ -37,6 +37,8 @@ export interface ITeamScopeFormDialogProps {
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
   { key: 'Project', text: 'Theo dự án', data: { iconName: 'ProjectCollection' } },
   { key: 'Customer', text: 'Theo khách hàng', data: { iconName: 'Contact' } },
+  { key: 'Technology', text: 'Theo công nghệ', data: { iconName: 'Code' } },
+  { key: 'Specialization', text: 'Theo chuyên môn', data: { iconName: 'DependencyAdd' } },
   { key: 'Region', text: 'Theo khu vực địa lý', data: { iconName: 'Globe' } },
   { key: 'SLA', text: 'Theo cam kết SLA', data: { iconName: 'Clock' } },
   { key: 'Severity', text: 'Theo mức độ sự cố', data: { iconName: 'Warning' } },
@@ -161,6 +163,7 @@ const SCOPE_ICON_MAP: Record<ScopeType, string> = {
   Project: 'ProjectCollection',
   Customer: 'Contact',
   Technology: 'Code',
+  Specialization: 'DependencyAdd',
   Region: 'Globe',
   SLA: 'Clock',
   Severity: 'Warning',
@@ -236,7 +239,8 @@ const FORM_COMBO_BOX_STYLES: Partial<IComboBoxStyles> = {
 const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
   Project: 'Ví dụ: PRJ-01, PRJ-EVN...',
   Customer: 'Ví dụ: CUST-VNPT, CUST-MB...',
-  Technology: 'Ví dụ: React, SPFx, Networking...',
+  Technology: 'Chọn công nghệ từ danh mục ADM',
+  Specialization: 'Chọn chuyên môn từ danh mục ADM',
   Region: 'Ví dụ: NORTH, CENTRAL, SOUTH, ALL...',
   SLA: 'Ví dụ: SLA-247, SLA-BASIC...',
   Severity: 'Ví dụ: SEV1, SEV2, CRITICAL...',
@@ -248,7 +252,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   teamId,
   teamCode,
   initialScope,
-  context,
+  referenceService,
   onDismiss,
   onSave,
 }) => {
@@ -264,12 +268,8 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
   const toast = useToast();
 
-  const catalogRepo = React.useMemo(() => {
-    if (!context) return undefined;
-    return new CatalogLookupRepository(context);
-  }, [context]);
-
-  const { options, isLoading, error: fetchError } = useTeamScopeReferenceData(scopeType, catalogRepo);
+  const { options, isLoading, error: fetchError, reload } = useTeamScopeReferenceData(scopeType, referenceService);
+  const isTaxonomyScope = scopeType === 'Technology' || scopeType === 'Specialization';
 
   React.useEffect(() => {
     if (isOpen) {
@@ -306,6 +306,9 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
 
     if (scopeType !== 'Default' && !scopeValueKey.trim()) {
       setScopeValueError('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
+      hasError = true;
+    } else if (isTaxonomyScope && !options.some((option) => String(option.key) === scopeValueKey.trim())) {
+      setScopeValueError('Vui lòng chọn một giá trị đang hoạt động trong danh mục ADM.');
       hasError = true;
     } else {
       setScopeValueError(undefined);
@@ -348,7 +351,11 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           <ModalSecondaryButton onClick={onDismiss} disabled={isSubmitting}>
             Hủy bỏ
           </ModalSecondaryButton>
-          <ModalPrimaryButton loading={isSubmitting} onClick={handleSave}>
+          <ModalPrimaryButton
+            loading={isSubmitting}
+            disabled={isSubmitting || (scopeType !== 'Default' && (isLoading || Boolean(fetchError)))}
+            onClick={handleSave}
+          >
             {initialScope ? 'Cập nhật' : 'Lưu quy tắc'}
           </ModalPrimaryButton>
         </div>
@@ -428,7 +435,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               label="Mã giá trị"
               required
               componentRef={scopeValueComboBoxRef}
-              allowFreeform={true}
+              allowFreeform={!isTaxonomyScope}
               autoComplete="on"
               options={options}
               useComboBoxAsMenuWidth={true}
@@ -451,11 +458,10 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
                   scopeValueComboBoxRef.current?.focus(true);
                 }
               }}
-              onChange={(_, option) => {
-                if (option) {
-                  setScopeValueKey(String(option.key));
-                  if (scopeValueError) setScopeValueError(undefined);
-                }
+              onChange={(_, option, _index, value) => {
+                const nextValue = option ? String(option.key) : (value || '');
+                setScopeValueKey(nextValue);
+                if (scopeValueError) setScopeValueError(undefined);
               }}
               onRenderLabel={() => (
                 <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
@@ -501,7 +507,8 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             />
             {fetchError && (
               <MessageBar messageBarType={MessageBarType.error} style={{ marginTop: '8px' }}>
-                Lỗi tải danh mục. Vui lòng thử chọn lại Loại phạm vi.
+                Không thể tải danh mục. Vui lòng thử lại.
+                <DefaultButton text="Tải lại" onClick={reload} styles={{ root: { marginLeft: 8 } }} />
               </MessageBar>
             )}
             {!fetchError && (

@@ -19,6 +19,7 @@ const routes: readonly ITestRoute[] = [
   { key: "tickets", path: "/tickets", label: "Yêu cầu hỗ trợ", icon: "IncidentTriangle" },
   { key: "ticketDetail", path: "/tickets/:ticketId", label: "Chi tiết yêu cầu", icon: "IncidentTriangle" },
   { key: "ticketIntake", path: "/tickets/new", label: "Tạo yêu cầu", icon: "Add" },
+  { key: "slaPolicies", path: "/sla-policies", label: "Quản lý SLA", icon: "Timer" },
 ];
 
 const renderBreadcrumbs = (
@@ -81,5 +82,29 @@ describe("Breadcrumbs", () => {
       "ChevronRight",
       "IncidentTriangle",
     ]);
+  });
+
+  it("nests the holiday catalog under the policy calendar breadcrumb", () => {
+    const renderer = renderBreadcrumbs("/sla-policies?section=calendarExceptions");
+
+    expect(getVisibleLabels(renderer)).toEqual([
+      "Trang chủ",
+      "Chính sách SLA",
+      "Lịch chính sách",
+      "Danh sách ngày nghỉ",
+    ]);
+    expect(getIconNames(renderer)).toEqual([
+      "Home",
+      "ChevronRight",
+      "Timer",
+      "ChevronRight",
+      "Calendar",
+      "ChevronRight",
+      "Calendar",
+    ]);
+    expect(renderer.root.findAllByProps({ "aria-current": "page" })).toHaveLength(1);
+    expect(getVisibleLabels(renderer)[3]).toBe("Danh sách ngày nghỉ");
+    expect(renderer.root.findAllByType("a")[1].props.href).toBe("/sla-policies?section=definitions");
+    expect(renderer.root.findAllByType("a")[2].props.href).toBe("/sla-policies?section=calendars");
   });
 });

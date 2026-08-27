@@ -151,6 +151,41 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
     hook.unmount();
   });
 
+  it("synchronizes visible project mappings and exposes the refreshed status", async () => {
+    const dataSource = new MockSlaAdministrationDataSource(
+      undefined,
+      () => new Date("2026-08-27T00:00:00.000Z"),
+    );
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      {
+        actor: access(
+          SLA_PERMISSION_ACTION_CODES.view,
+          SLA_PERMISSION_ACTION_CODES.mappingManage,
+        ),
+        dataSource,
+      },
+    );
+    await act(async () => {
+      await flushPromises();
+    });
+
+    await act(async () => {
+      await hook.getResult().synchronizeMappings();
+    });
+
+    expect(hook.getResult().mappings[0].effectiveTo).toBeUndefined();
+    expect(hook.getResult().lastMappingSynchronization).toEqual(
+      expect.objectContaining({ updated: 0, unchanged: 1, failed: 0 }),
+    );
+    expect(hook.getResult().mappingLinkProjections[0]).toEqual(
+      expect.objectContaining({ status: "Active", timeZone: "UTC" }),
+    );
+    expect(hook.getResult().isSynchronizingMappings).toBe(false);
+    hook.unmount();
+  });
+
   it("lazy-loads SharePoint-style policy history into panel state", async () => {
     const dataSource = new MockSlaAdministrationDataSource();
     const hook = await renderHook(

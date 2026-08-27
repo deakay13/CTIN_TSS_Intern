@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { ActionButton, DeleteButton } from "@core/ui/buttons";
 import { CustomTextField, DropdownField } from "@core/ui/fields";
+import { MultiSelectDropdown } from "@core/ui";
 import TimeField from "@core/ui/TimeField/TimeField";
 
 import {
@@ -10,14 +11,9 @@ import {
   type BusinessCalendarStatus,
   type BusinessWeekday,
   type IBusinessCalendar,
-  type IBusinessCalendarHoliday,
   type IBusinessWorkingPeriod,
 } from "../../models/IBusinessCalendar";
-import {
-  businessCalendarDateRangesOverlap,
-  validateBusinessCalendarDateRange,
-  type BusinessCalendarDateRangeError,
-} from "../../policies/BusinessCalendarDateRangePolicy";
+import type { ICalendarException } from "../../models/ICalendarException";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
@@ -40,12 +36,6 @@ const STATUS_OPTIONS = BUSINESS_CALENDAR_STATUSES.map((value) => ({
   value,
   label: slaCatalogStatusLabel(value),
 }));
-const DAY_RANGE_ERROR_MESSAGES: Record<BusinessCalendarDateRangeError, string> = {
-  required: "Ngày bắt đầu và ngày kết thúc là bắt buộc.",
-  invalid: "Ngày bắt đầu hoặc ngày kết thúc không hợp lệ.",
-  reversed: "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
-};
-
 const defaultPeriods = (): IBusinessWorkingPeriod[] =>
   BUSINESS_WEEKDAYS.slice(0, 5).map((weekday) => ({
     weekday,
@@ -61,6 +51,7 @@ const emptyCalendar = (): IBusinessCalendar => ({
   workingPeriods: defaultPeriods(),
   holidays: [],
   specialWorkdays: [],
+  exceptions: [],
   status: "Draft",
   isActive: false,
 });
@@ -75,30 +66,35 @@ const minuteToTime = (value: number): string =>
 const statusOf = (calendar: IBusinessCalendar): BusinessCalendarStatus =>
   calendar.status || (calendar.isActive ? "Published" : "Draft");
 
-const dayEntries = (
-  calendar: IBusinessCalendar,
-): readonly (IBusinessCalendarHoliday & { dayType: "Holiday" | "SpecialWorkday" })[] => [
-  ...calendar.holidays.map((holiday) => ({ ...holiday, dayType: "Holiday" as const })),
-  ...(calendar.specialWorkdays || []).map((holiday) => ({ ...holiday, dayType: "SpecialWorkday" as const })),
-];
+const exceptionToHoliday = (exception: ICalendarException) => ({
+  date: exception.date,
+  endDate: exception.endDate === exception.date ? undefined : exception.endDate,
+  name: exception.name,
+});
+
+const exceptionTypeLabel = (exception: ICalendarException): string =>
+  exception.dayType === "Holiday" ? "Nghỉ lễ" : "Làm bù";
+
+const exceptionDateLabel = (exception: ICalendarException): string =>
+  exception.endDate !== exception.date
+    ? `${exception.date} – ${exception.endDate}`
+    : exception.date;
 
 export const BusinessCalendarFlow: React.FC<{
   open: boolean;
   seed?: IBusinessCalendar;
+  exceptions: readonly ICalendarException[];
   onCancel: () => void;
   onSave: (calendar: IBusinessCalendar) => Promise<boolean>;
-}> = ({ open, seed, onCancel, onSave }) => {
+}> = ({ open, seed, exceptions, onCancel, onSave }) => {
   const [calendar, setCalendar] = React.useState<IBusinessCalendar>(emptyCalendar);
   const [periods, setPeriods] = React.useState<readonly IBusinessWorkingPeriod[]>(defaultPeriods());
   const [periodWeekday, setPeriodWeekday] = React.useState<BusinessWeekday>("Monday");
   const [periodStart, setPeriodStart] = React.useState("08:00");
   const [periodEnd, setPeriodEnd] = React.useState("17:00");
   const [periodError, setPeriodError] = React.useState<string>();
-  const [dayType, setDayType] = React.useState<"Holiday" | "SpecialWorkday">("Holiday");
-  const [dayDate, setDayDate] = React.useState("");
-  const [dayEndDate, setDayEndDate] = React.useState("");
-  const [dayName, setDayName] = React.useState("");
-  const [dayError, setDayError] = React.useState<string>();
+  const [selectedExceptions, setSelectedExceptions] =
+    React.useState<readonly ICalendarException[]>([]);
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [attemptedSubmit, setAttemptedSubmit] = React.useState(false);
@@ -115,11 +111,7 @@ export const BusinessCalendarFlow: React.FC<{
     setPeriodStart(sourcePeriods[0] ? minuteToTime(sourcePeriods[0].startMinuteOfDay) : "08:00");
     setPeriodEnd(sourcePeriods[0] ? minuteToTime(sourcePeriods[0].endMinuteOfDay) : "17:00");
     setPeriodError(undefined);
-    setDayType("Holiday");
-    setDayDate("");
-    setDayEndDate("");
-    setDayName("");
-    setDayError(undefined);
+    setSelectedExceptions((source.exceptions || []).map((exception) => ({ ...exception })));
     setIsDirty(false);
     setAttemptedSubmit(false);
   }, [open, seed]);
@@ -129,17 +121,36 @@ export const BusinessCalendarFlow: React.FC<{
     setIsDirty(true);
   };
 
+  const selectedHolidays = selectedExceptions
+    .filter((exception) => exception.dayType === "Holiday")
+    .map(exceptionToHoliday);
+  const selectedSpecialWorkdays = selectedExceptions
+    .filter((exception) => exception.dayType === "SpecialWorkday")
+    .map(exceptionToHoliday);
+  const selectedExceptionError = selectedExceptions.some((exception, index) =>
+    selectedExceptions.slice(index + 1).some((other) =>
+      exception.dayType === other.dayType &&
+      exception.date <= other.endDate &&
+      other.date <= exception.endDate));
+  const selectedExceptionIds = selectedExceptions.map((exception) => String(exception.id));
+  const selectableExceptions = exceptions.filter((exception) =>
+    exception.status !== "Archived" || selectedExceptionIds.indexOf(String(exception.id)) >= 0);
+
   const candidate: IBusinessCalendar = {
     ...calendar,
     status: statusOf(calendar),
     isActive: statusOf(calendar) === "Published",
     workingPeriods: periods,
+    exceptions: selectedExceptions,
+    holidays: selectedHolidays,
+    specialWorkdays: selectedSpecialWorkdays,
   };
   const canSubmit = !!candidate.code.trim() &&
     !!candidate.name.trim() &&
     !!candidate.timeZone.trim() &&
     periods.length > 0 &&
     !periodError &&
+    !selectedExceptionError &&
     !!candidate.status;
 
   const addPeriod = (): void => {
@@ -165,43 +176,6 @@ export const BusinessCalendarFlow: React.FC<{
     setIsDirty(true);
   };
 
-  const addDay = (): void => {
-    const missingFields: string[] = [];
-    if (!dayDate) missingFields.push("ngày bắt đầu");
-    if (!dayEndDate) missingFields.push("ngày kết thúc");
-    if (!dayName.trim()) missingFields.push("tên ngày");
-    if (missingFields.length) {
-      setDayError(`Vui lòng nhập ${missingFields.join(", ")}.`);
-      return;
-    }
-
-    const dateRangeError = validateBusinessCalendarDateRange(dayDate, dayEndDate);
-    if (dateRangeError) {
-      setDayError(DAY_RANGE_ERROR_MESSAGES[dateRangeError]);
-      return;
-    }
-
-    const duplicate = dayEntries(calendar).find((day) =>
-      businessCalendarDateRangesOverlap(dayDate, dayEndDate, day.date, day.endDate));
-    if (duplicate) {
-      setDayError(`Khoảng ngày ${dayDate} - ${dayEndDate} bị trùng với ngày ${duplicate.date}${duplicate.endDate && duplicate.endDate !== duplicate.date ? ` - ${duplicate.endDate}` : ""}.`);
-      return;
-    }
-
-    const entry: IBusinessCalendarHoliday = {
-      date: dayDate,
-      endDate: dayEndDate,
-      name: dayName.trim(),
-    };
-    updateCalendar(dayType === "Holiday"
-      ? { holidays: [...calendar.holidays, entry] }
-      : { specialWorkdays: [...(calendar.specialWorkdays || []), entry] });
-    setDayDate("");
-    setDayEndDate("");
-    setDayName("");
-    setDayError(undefined);
-  };
-
   const submit = async (): Promise<void> => {
     setAttemptedSubmit(true);
     if (!canSubmit) return;
@@ -220,7 +194,7 @@ export const BusinessCalendarFlow: React.FC<{
     <SlaFlowShell
       canContinue
       currentStep={0}
-      description="Thiết lập mã, múi giờ, khung giờ hoạt động và ngày nghỉ dùng để cộng/trừ thời gian SLA."
+      description="Thiết lập mã, múi giờ, khung giờ hoạt động và chọn các ngày nghỉ dùng chung cho lịch chính sách."
       flowId="SLA-CALENDAR"
       isDirty={isDirty}
       isSubmitting={isSubmitting}
@@ -347,80 +321,61 @@ export const BusinessCalendarFlow: React.FC<{
 
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
-            <h3>Ngày nghỉ và ngày làm bù</h3>
-            <p>Mỗi khoảng ngày được lưu thành một dòng. Ngày nghỉ không tính SLA, ngày làm bù được ưu tiên theo cấu hình lịch.</p>
+            <h3>Ngày nghỉ và ngày làm bù dùng chung</h3>
+            <p>Chọn các ngày đã tạo trong Danh sách ngày nghỉ. Không tạo mới ngày nghỉ trực tiếp trong lịch chính sách.</p>
           </div>
-          <div className={styles.formGrid}>
-            <DropdownField
-              label="Loại ngày"
-              options={[
-                { value: "Holiday", label: "Ngày nghỉ lễ" },
-                { value: "SpecialWorkday", label: "Ngày làm bù" },
-              ]}
-              value={dayType}
-              onChange={(value) => {
-                setDayType(value as "Holiday" | "SpecialWorkday");
-                setDayError(undefined);
-              }}
-            />
-            <CustomTextField
-              label="Ngày bắt đầu"
-              required
-              type="date"
-              value={dayDate}
-              onChange={(value) => {
-                setDayDate(value);
-                setDayError(undefined);
-              }}
-            />
-            <CustomTextField
-              label="Ngày kết thúc"
-              required
-              type="date"
-              value={dayEndDate}
-              onChange={(value) => {
-                setDayEndDate(value);
-                setDayError(undefined);
-              }}
-            />
-            <CustomTextField
-              label="Tên ngày"
-              required
-              value={dayName}
-              onChange={(value) => {
-                setDayName(value);
-                setDayError(undefined);
-              }}
-            />
-          </div>
-          {dayError && <div className={styles.infoBox} role="alert">{dayError}</div>}
-          <div className={styles.holidayActions}>
-            <ActionButton
-              disabled={!dayDate || !dayEndDate || !dayName.trim()}
-              iconName="Add"
-              label="Thêm ngày"
-              onClick={addDay}
-              variant="ghost"
-            />
-          </div>
+          <MultiSelectDropdown
+            error={attemptedSubmit && selectedExceptionError
+              ? "Các khoảng ngày cùng loại không được chồng lấn trong một lịch chính sách."
+              : undefined}
+            label="Ngày nghỉ/ngày làm bù"
+            multiple
+            noOptionsText="Chưa có ngày nghỉ hoặc ngày làm bù phù hợp. Hãy tạo ở Danh sách ngày nghỉ."
+            options={selectableExceptions.map((exception) => ({
+              value: String(exception.id),
+              label: exception.name,
+              subtitle: `${exception.code} · ${exceptionDateLabel(exception)} · ${exceptionTypeLabel(exception)}`,
+            }))}
+            placeholder="Chọn ngày nghỉ hoặc ngày làm bù"
+            required={false}
+            value={selectedExceptionIds}
+            onChange={(value) => {
+              const ids = Array.isArray(value) ? value : value ? [value] : [];
+              setSelectedExceptions(exceptions
+                .filter((exception) => ids.indexOf(String(exception.id)) >= 0)
+                .map((exception) => ({ ...exception })));
+              setIsDirty(true);
+            }}
+          />
+          {attemptedSubmit && selectedExceptionError && (
+            <div className={styles.infoBox} role="alert">
+              Các khoảng ngày cùng loại không được chồng lấn trong một lịch chính sách.
+            </div>
+          )}
           <ul className={styles.holidayList}>
-            {dayEntries(calendar).map((day) => (
-              <li key={`${day.dayType}-${day.date}-${day.endDate || day.date}-${day.name}`}>
-                <span>{day.date}{day.endDate && day.endDate !== day.date ? ` – ${day.endDate}` : ""} · {day.name} ({day.dayType === "Holiday" ? "Nghỉ lễ" : "Làm bù"})</span>
+            {selectedExceptions.map((exception) => (
+              <li key={exception.id}>
+                <span>{exceptionDateLabel(exception)} · {exception.name} ({exceptionTypeLabel(exception)})</span>
                 <DeleteButton
                   confirmDialog={{
-                    title: "Xóa ngày?",
-                    message: `Xóa ${day.name} khỏi lịch chính sách hiện tại?`,
+                    title: "Bỏ ngày khỏi lịch?",
+                    message: `Bỏ ${exception.name} khỏi lịch chính sách hiện tại?`,
                   }}
-                  label="Xóa"
+                  label="Bỏ chọn"
                   variant="ghost"
-                  onClick={() => updateCalendar(day.dayType === "Holiday"
-                    ? { holidays: calendar.holidays.filter((item) => item.date !== day.date || item.endDate !== day.endDate || item.name !== day.name) }
-                    : { specialWorkdays: (calendar.specialWorkdays || []).filter((item) => item.date !== day.date || item.endDate !== day.endDate || item.name !== day.name) })}
+                  onClick={() => {
+                    setSelectedExceptions((current) => current.filter((item) => item.id !== exception.id));
+                    setIsDirty(true);
+                  }}
                 />
               </li>
             ))}
           </ul>
+          {!selectedExceptions.length && (
+            <div className={styles.infoBox} role="status">
+              Lịch này chưa sử dụng ngày nghỉ hoặc ngày làm bù dùng chung.
+            </div>
+          )}
         </section>
       </div>
     </SlaFlowShell>

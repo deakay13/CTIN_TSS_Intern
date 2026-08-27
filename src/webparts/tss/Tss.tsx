@@ -48,9 +48,18 @@ import {
 import {
   SharePointSupportTeamRepository,
   SupportTeamRepositoryMock,
+  SharePointTssEmployeeRepository,
+  TssEmployeeRepositoryMock,
 } from "@features/supportOrganization/repositories";
 import { SupportOrganizationTeamMembershipProvider } from "@features/supportOrganization/services/PermissionPreviewPrincipalProviders";
 import { AdmRouteGuard } from "./routing/AdmRouteGuard";
+import {
+  MockUserBar,
+  MockForbiddenBanner,
+  MockUserSwitcher,
+  MockUserService,
+} from "@features/mockUser";
+import type { MockModeState } from "@features/mockUser";
 
 const lightTheme = createTheme({
   palette: {
@@ -82,6 +91,8 @@ const lightTheme = createTheme({
 export interface ITssProps {
   context: WebPartContext;
   currentUser: ICurrentUser;
+  realUserEmail?: string;
+  requestedMockEmail?: string;
 }
 
 
@@ -142,10 +153,10 @@ const DeepLinkNavigator: React.FC<IDeepLinkNavigatorProps> = ({
   return <>{children}</>;
 };
 
-const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
-  const routeElements = useTssPageModules(context, currentUser);
-  const routeCatalog = routeElements.map(({ route }) => route);
+const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, requestedMockEmail }) => {
   const isSharePointLive = String(ENV_TSS_DATA_SOURCE).toLowerCase() === "sharepoint";
+  const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
+
   const admAccessService = React.useMemo(() => {
     const actionRepo = isSharePointLive
       ? new SharePointPermissionActionRepository(context)
@@ -164,6 +175,110 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
       new SupportOrganizationTeamMembershipProvider(teamRepo),
     );
   }, [context, isSharePointLive]);
+
+  const mockUserService = React.useMemo(() => {
+    const employeeRepo = isSharePointLive
+      ? new SharePointTssEmployeeRepository(context)
+      : new TssEmployeeRepositoryMock();
+    return new MockUserService(employeeRepo, admAccessService);
+  }, [context, isSharePointLive, admAccessService]);
+
+  const [mockModeState, setMockModeState] = React.useState<MockModeState>(
+    requestedMockEmail ? "checking" : "none",
+  );
+  const [mockUser, setMockUser] = React.useState<ICurrentUser | null>(null);
+  const [showMockSwitcher, setShowMockSwitcher] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!requestedMockEmail) {
+      setMockModeState("none");
+      setMockUser(null);
+      return undefined;
+    }
+
+    let cancelled = false;
+    const effectiveRealEmail = realUserEmail || context.pageContext.user.email || "";
+
+    const validateAccess = async (): Promise<void> => {
+      setMockModeState("checking");
+      try {
+        const isAdmin = await mockUserService.checkIsAdmin(effectiveRealEmail, isSiteAdmin);
+
+        // Developer ease of use: on localhost/workbench, always allow mock mode.
+        const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+        const isWorkbench = window.location.pathname.indexOf("workbench.aspx") > -1;
+        const isDevEnv = isLocalhost || isWorkbench;
+
+        if (cancelled) return;
+
+        if (isAdmin || isDevEnv) {
+          const displayName = await mockUserService.resolveDisplayName(requestedMockEmail);
+          if (cancelled) return;
+          setMockModeState("allowed");
+          setMockUser({
+            id: undefined,
+            displayName,
+            email: requestedMockEmail,
+            loginName: `i:0#.f|membership|${requestedMockEmail}`,
+          });
+          console.warn("[TSS] Mock mode ENABLED for user:", requestedMockEmail);
+        } else {
+          setMockModeState("forbidden");
+          setMockUser(null);
+          console.warn("[TSS] Mock mode DENIED - real user is not admin:", effectiveRealEmail);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          console.error("[TSS] Mock mode check failed:", e);
+          setMockModeState("forbidden");
+          setMockUser(null);
+        }
+      }
+    };
+
+    void validateAccess();
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedMockEmail, realUserEmail, isSiteAdmin, mockUserService, context]);
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.ctrlKey && event.altKey && event.shiftKey && (event.key === "M" || event.key === "m")) {
+        event.preventDefault();
+
+        const checkAdminAndOpen = async (): Promise<void> => {
+          try {
+            const effectiveRealEmail = realUserEmail || context.pageContext.user.email || "";
+            const isAdmin = await mockUserService.checkIsAdmin(effectiveRealEmail, isSiteAdmin);
+            const isLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+            const isWorkbench = window.location.pathname.indexOf("workbench.aspx") > -1;
+
+            if (isAdmin || isLocalhost || isWorkbench) {
+              setShowMockSwitcher(true);
+            } else {
+              console.warn("[TSS] Mock mode shortcut detected, but user is not admin.");
+              alert("Bạn không có quyền quản trị để sử dụng tính năng này.");
+            }
+          } catch (e) {
+            console.error("[TSS] Error validating admin for shortcut:", e);
+          }
+        };
+
+        void checkAdminAndOpen();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [context, isSiteAdmin, mockUserService, realUserEmail]);
+
+  const effectiveCurrentUser = mockUser || currentUser;
+
+  const routeElements = useTssPageModules(context, effectiveCurrentUser);
+  const routeCatalog = routeElements.map(({ route }) => route);
 
   const mdmAccessService = React.useMemo(() => {
     const actionRepo = isSharePointLive
@@ -203,8 +318,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
     );
   }, [context, isSharePointLive]);
 
-  const userEmail = currentUser.email || context.pageContext.user.email || "";
-  const isSiteAdmin = Boolean((context.pageContext.legacyPageContext as { isSiteAdmin?: boolean }).isSiteAdmin);
+  const userEmail = effectiveCurrentUser.email || context.pageContext.user.email || "";
 
   const [spotlightOpen, setSpotlightOpen] = React.useState(false);
 
@@ -241,6 +355,23 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser }) => {
       <ToastProvider position="top-right" maxToasts={5}>
         <ListPreferenceProvider>
           <ErrorBoundary>
+            {mockModeState === "allowed" && requestedMockEmail && mockUser && (
+              <MockUserBar
+                context={context}
+                isSharePointLive={isSharePointLive}
+                mockUserEmail={requestedMockEmail}
+                mockUserDisplayName={mockUser.displayName}
+              />
+            )}
+            {mockModeState === "forbidden" && <MockForbiddenBanner />}
+            {showMockSwitcher && (
+              <MockUserSwitcher
+                context={context}
+                isSharePointLive={isSharePointLive}
+                currentMockEmail={requestedMockEmail || null}
+                onDismiss={() => setShowMockSwitcher(false)}
+              />
+            )}
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                 <MdmAccessProvider
                   service={mdmAccessService}

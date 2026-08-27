@@ -183,4 +183,24 @@ describe("useProjectForm - Unit Tests", () => {
 
     expect(hook.draft.slaDefinitionId).toBe("7");
   });
+
+  it("derives the customer warning from the Service end date", () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 7, 26));
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    try {
+      act(() => {
+        hook.setDraft({
+          ...EMPTY_DRAFT,
+          customerServiceEndAt: "10/10/2026",
+        });
+      });
+
+      expect(hook.customerWarning).toBe("WARNING");
+      expect(hook.draft.customerWarning).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

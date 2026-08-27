@@ -13,6 +13,10 @@ import type {
   IBusinessCalendarHoliday,
   IBusinessCalendarRepository,
 } from "../models/IBusinessCalendar";
+import type {
+  CalendarExceptionDayType,
+  ICalendarException,
+} from "../models/ICalendarException";
 import {
   areBusinessCalendarDatesConsecutive,
   businessCalendarRangeEndDate,
@@ -36,13 +40,25 @@ interface ICalendarLookup {
   Id: number;
 }
 
+interface ICalendarExceptionLookup {
+  Id?: number;
+  ExceptionCode?: string;
+  ExceptionName?: string;
+  DayType?: unknown;
+  Date?: string;
+  EndDate?: string;
+  Status?: unknown;
+  Description?: string;
+}
+
 interface ICalendarDayItem {
   Id?: number;
   Title?: string;
   CalendarId?: ICalendarLookup;
+  ExceptionId?: ICalendarExceptionLookup;
   Date?: string;
   EndDate?: string;
-  DayType?: "Holiday" | "SpecialWorkday";
+  DayType?: unknown;
   CalendarDateKey?: string;
 }
 
@@ -142,9 +158,13 @@ export default class BusinessCalendarRepository
     if (!id) throw new Error("SharePoint did not return the created business calendar ID.");
     if (candidate.id > 0) await this.updateItem(this.listTitle(), id, values);
     await Promise.all([
-      this.syncCalendarDays(id, candidate.holidays, candidate.specialWorkdays || []),
+      this.syncCalendarDays(id, candidate),
       this.periodRepository.sync(id, candidate.workingPeriods),
     ]);
+    if (candidate.exceptions !== undefined) {
+      const hydrated = await this.getById(id);
+      if (hydrated) return hydrated;
+    }
     return this.cloneCalendar({ ...candidate, id });
   }
 
@@ -169,6 +189,27 @@ export default class BusinessCalendarRepository
         status,
       });
     }
+    const scopedDays = days.filter((day) => day.CalendarId?.Id === item.Id);
+    const assignedExceptions = scopedDays
+      .map((day) => this.mapException(day))
+      .filter((exception): exception is ICalendarException => !!exception);
+    const legacyDays = scopedDays.filter((day) => !day.ExceptionId?.Id);
+    const holidayEntries = [
+      ...legacyDays
+        .filter((day) => this.parseDayType(day.DayType) === "Holiday")
+        .map((day) => this.mapHoliday(day)),
+      ...assignedExceptions
+        .filter((exception) => exception.dayType === "Holiday")
+        .map((exception) => this.toHoliday(exception)),
+    ];
+    const specialWorkdayEntries = [
+      ...legacyDays
+        .filter((day) => this.parseDayType(day.DayType) === "SpecialWorkday")
+        .map((day) => this.mapHoliday(day)),
+      ...assignedExceptions
+        .filter((exception) => exception.dayType === "SpecialWorkday")
+        .map((exception) => this.toHoliday(exception)),
+    ];
     return {
       id: item.Id,
       code,
@@ -177,12 +218,14 @@ export default class BusinessCalendarRepository
       workingPeriods: periods
         .filter((period) => period.calendarId === item.Id)
         .map((period) => ({ ...period })),
-      holidays: this.collapseCalendarDayRanges(days
-        .filter((day) => day.DayType === "Holiday" && day.CalendarId?.Id === item.Id)
-        .map((day) => this.mapHoliday(day))),
-      specialWorkdays: this.collapseCalendarDayRanges(days
-        .filter((day) => day.DayType === "SpecialWorkday" && day.CalendarId?.Id === item.Id)
-        .map((day) => this.mapHoliday(day))),
+      // An empty exception collection is meaningful for a new catalog-backed
+      // calendar. Legacy rows without ExceptionId use undefined so an old
+      // caller can still be migrated without being silently rewritten.
+      exceptions: assignedExceptions.length || scopedDays.length === 0
+        ? assignedExceptions.map((exception) => ({ ...exception }))
+        : undefined,
+      holidays: this.collapseCalendarDayRanges(holidayEntries),
+      specialWorkdays: this.collapseCalendarDayRanges(specialWorkdayEntries),
       status,
       isActive: status === "Published",
     };
@@ -195,12 +238,17 @@ export default class BusinessCalendarRepository
         "Id",
         "Title",
         `${lookupField}/Id`,
+        // The live SharePoint lookup accepts its ID projection, but rejects
+        // custom target fields such as ExceptionId/DayType with HTTP 400.
+        // The bridge's required legacy fields remain the read projection for
+        // date, type and display data.
+        "ExceptionId/Id",
         "Date",
         "EndDate",
         "DayType",
         "CalendarDateKey",
       ],
-      expand: [lookupField],
+      expand: [lookupField, "ExceptionId"],
       filter: calendarId ? `${lookupField}Id eq ${calendarId}` : undefined,
       orderBy: [{ field: "Date" }],
       top: 1000,
@@ -208,6 +256,74 @@ export default class BusinessCalendarRepository
   }
 
   private async syncCalendarDays(
+    calendarId: number,
+    calendar: IBusinessCalendar,
+  ): Promise<void> {
+    if (calendar.exceptions !== undefined) {
+      await this.syncSelectedCalendarExceptions(calendarId, calendar.exceptions);
+      return;
+    }
+    await this.syncLegacyCalendarDays(
+      calendarId,
+      calendar.holidays,
+      calendar.specialWorkdays || [],
+    );
+  }
+
+  private async syncSelectedCalendarExceptions(
+    calendarId: number,
+    exceptions: readonly ICalendarException[],
+  ): Promise<void> {
+    const existing = await this.getCalendarDays(calendarId);
+    const desired = new Map<number, ICalendarException>();
+    exceptions
+      .filter((exception) => Number.isInteger(exception.id) && exception.id > 0)
+      .forEach((exception) => desired.set(exception.id, exception));
+
+    await Promise.all(existing.map(async (day) => {
+      const exceptionId = day.ExceptionId?.Id;
+      // Keep pre-catalog rows intact until the migration has linked them to a
+      // TSS_CalendarExceptions item. This prevents an edit from deleting data.
+      if (!exceptionId) return;
+      const requested = desired.get(exceptionId);
+      if (!requested) {
+        if (day.Id) await this.deleteItem(this.calendarDaysListTitle(), day.Id);
+        return;
+      }
+      desired.delete(exceptionId);
+      if (day.Id) {
+        await this.updateItem(
+          this.calendarDaysListTitle(),
+          day.Id,
+          this.assignmentValues(calendarId, requested),
+        );
+      }
+    }));
+
+    await Promise.all(Array.from(desired.values()).map((exception) =>
+      this.addItem(this.calendarDaysListTitle(), this.assignmentValues(calendarId, exception))));
+  }
+
+  private assignmentValues(
+    calendarId: number,
+    exception: ICalendarException,
+  ): Record<string, unknown> {
+    const date = dateKey(exception.date);
+    const endDate = dateKey(businessCalendarRangeEndDate(exception.date, exception.endDate));
+    return {
+      // The legacy required fields remain synchronized for SharePoint schema compatibility.
+      Title: exception.name,
+      CalendarIdId: calendarId,
+      ExceptionIdId: exception.id,
+      Date: date,
+      EndDate: endDate,
+      DayType: exception.dayType,
+      CalendarDateKey: `${calendarId}|${date}`,
+      CalendarExceptionKey: `${calendarId}|${exception.id}`,
+    };
+  }
+
+  private async syncLegacyCalendarDays(
     calendarId: number,
     holidays: readonly IBusinessCalendarHoliday[],
     specialWorkdays: readonly IBusinessCalendarHoliday[],
@@ -269,6 +385,36 @@ export default class BusinessCalendarRepository
       : { date, endDate, name: day.Title?.trim() || date };
   }
 
+  private mapException(day: ICalendarDayItem): ICalendarException | undefined {
+    const lookup = day.ExceptionId;
+    const id = lookup?.Id;
+    if (!id) return undefined;
+    const date = this.dateOnly(lookup.Date) || this.dateOnly(day.Date);
+    const endDate = this.dateOnly(lookup.EndDate) || this.dateOnly(day.EndDate) || date;
+    const name = lookup.ExceptionName?.trim() || day.Title?.trim() || date;
+    const code = lookup.ExceptionCode?.trim() || `EXCEPTION-${id}`;
+    if (!date || !endDate) return undefined;
+    const dayType = this.parseDayType(lookup.DayType || day.DayType);
+    const status = this.parseExceptionStatus(lookup.Status);
+    if (validateBusinessCalendarDateRange(date, endDate)) return undefined;
+    return {
+      id,
+      code,
+      name,
+      dayType,
+      date,
+      endDate,
+      status,
+      description: lookup.Description,
+    };
+  }
+
+  private toHoliday(exception: ICalendarException): IBusinessCalendarHoliday {
+    return exception.endDate === exception.date
+      ? { date: exception.date, name: exception.name }
+      : { date: exception.date, endDate: exception.endDate, name: exception.name };
+  }
+
   private collapseCalendarDayRanges(
     days: readonly IBusinessCalendarHoliday[],
   ): IBusinessCalendarHoliday[] {
@@ -309,7 +455,20 @@ export default class BusinessCalendarRepository
       workingPeriods: calendar.workingPeriods.map((period) => ({ ...period })),
       holidays: calendar.holidays.map((holiday) => ({ ...holiday })),
       specialWorkdays: (calendar.specialWorkdays || []).map((holiday) => ({ ...holiday })),
+      exceptions: calendar.exceptions?.map((exception) => ({ ...exception })),
     };
+  }
+
+  private parseDayType(value: unknown): CalendarExceptionDayType {
+    const text = choiceText(value);
+    if (text === "Holiday" || text === "SpecialWorkday") return text;
+    return "Holiday";
+  }
+
+  private parseExceptionStatus(value: unknown): "Draft" | "Published" | "Archived" {
+    const text = choiceText(value);
+    if (text === "Published" || text === "Archived") return text;
+    return "Draft";
   }
 
   private resolveStatus(calendar: IBusinessCalendar): BusinessCalendarStatus {

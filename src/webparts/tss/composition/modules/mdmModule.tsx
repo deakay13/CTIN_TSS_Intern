@@ -18,6 +18,8 @@ import { AssetRmaRepository, type IAssetRmaRepository } from "@features/assets";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
+import { ProjectDeviceAuditRepository } from "@features/supportImport/repositories/ProjectDeviceAuditRepository";
+import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
 
 import { ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 
@@ -79,6 +81,12 @@ export const useMdmPageModule = (
     return undefined; // Or mock if available
   }, [context]);
 
+  const projectDeviceAuditService = React.useMemo<ProjectDeviceAuditService | undefined>(() => {
+    if (!context) return undefined;
+    const siteUrl = ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl;
+    return new ProjectDeviceAuditService(new ProjectDeviceAuditRepository(context.spHttpClient, siteUrl));
+  }, [context]);
+
   return React.useMemo(
     () => ({
       key: "mdm",
@@ -127,8 +135,12 @@ export const useMdmPageModule = (
             message="Bạn không có quyền thực hiện import dữ liệu."
           >
             <MdmPageShell>
-              {context ? (
-                <ProjectDataImportPage spHttpClient={context.spHttpClient} siteUrl={ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl} />
+              {context && projectDeviceAuditService ? (
+                <ProjectDataImportPage
+                  spHttpClient={context.spHttpClient}
+                  siteUrl={ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl}
+                  deviceAuditService={projectDeviceAuditService}
+                />
               ) : (
                 <PageState kind="error" message="Không tìm thấy context SharePoint để thực thi import." />
               )}
@@ -142,6 +154,7 @@ export const useMdmPageModule = (
       rmaRepository,
       runtime.platform.operationsRuntime,
       context,
+      projectDeviceAuditService,
       runtime.adm.access,
     ],
   );

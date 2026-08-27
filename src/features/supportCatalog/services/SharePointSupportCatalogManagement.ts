@@ -101,16 +101,32 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
+    let saved: ISupportProject;
     if (id !== undefined && id > 0) {
-      return this.projectRepo.update(id, draft);
+      saved = await this.projectRepo.update(id, draft);
+    } else {
+      saved = await this.projectRepo.create(draft);
     }
-    return this.projectRepo.create(draft);
+    this.lookupRepo.invalidateProjectDeviceContext(saved.id);
+    return saved;
   }
 
   // Project choices removed as they are no longer in SupportProjectRepository
 
   public async getDeviceOptions(): Promise<{ value: string; label: string }[]> {
     return this.lookupRepo.getDeviceOptions();
+  }
+
+  public async findDeviceIdsBySerialNumbers(serialNumbers: readonly string[]): Promise<readonly { id: number; serialNumber: string }[]> {
+    return this.lookupRepo.findDeviceIdsBySerialNumbers(serialNumbers);
+  }
+
+  public async getProjectOptions(): Promise<{ value: string; label: string; code?: string; name?: string; customerId?: string | number; customerCode?: string; customerName?: string; id?: string | number }[]> {
+    return this.lookupRepo.getProjectOptions();
+  }
+
+  public async getProjectsByDeviceIds(deviceIds: readonly number[]): Promise<readonly ISupportProject[]> {
+    return this.lookupRepo.getProjectsByDeviceIds(deviceIds);
   }
 
   public async searchDeviceOptions(keyword: string, selectedIds?: readonly string[], nextLink?: string): Promise<IDeviceOptionPage> {
@@ -131,6 +147,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async listAssets(): Promise<readonly IAsset[]> {
     return this.assetRepo.getAll();
+  }
+
+  public async listAssetsByProject(projectId: number): Promise<readonly IAsset[]> {
+    return this.lookupRepo.getProjectAssets(projectId);
   }
 
   public async listAssetsPage(request: IAssetListPageRequest): Promise<IAssetListPage> {
