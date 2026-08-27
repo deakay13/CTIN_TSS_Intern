@@ -85,6 +85,25 @@ describe("ProjectSlaMappingRepository", () => {
     );
   });
 
+  it("reads project service dates for ticket SLA resolution", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    const getItemById = jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 8,
+      ServiceStartDate: "2026-01-01T00:00:00Z",
+      ServiceEndDate: "2026-08-24T00:00:00Z",
+    });
+
+    await expect(repository.getProjectServicePeriod(8)).resolves.toEqual({
+      serviceStartDate: "2026-01-01",
+      serviceEndDate: "2026-08-24",
+    });
+    expect(getItemById).toHaveBeenCalledWith(
+      "TSS_Projects",
+      8,
+      { select: ["Id", "ServiceStartDate", "ServiceEndDate"] },
+    );
+  });
+
   it("maps Major from the shared severity catalog", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getAllItems").mockResolvedValue([{

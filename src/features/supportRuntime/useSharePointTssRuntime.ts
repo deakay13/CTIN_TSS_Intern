@@ -195,7 +195,38 @@ export const useSharePointTssRuntime = (
         };
       },
       getProjectCoverage: async ({ projectId, occurredAt }) => {
+        const coverageAt = occurredAt || new Date();
         const severities = await catalogGateway.getSeverities();
+        const serviceResolution = gateway.getProjectServiceResolution
+          ? await gateway.getProjectServiceResolution({ projectId, occurredAt: coverageAt })
+          : undefined;
+        if (serviceResolution?.status === "Expired") {
+          const outOfScopeSeverity = serviceResolution.severityId
+            ? severities.find((severity) => severity.id === serviceResolution.severityId)
+            : undefined;
+          if (!outOfScopeSeverity) {
+            return {
+              projectId,
+              severities: [],
+              issues: [{
+                severityId: serviceResolution.severityId,
+                code: serviceResolution.severityId ? "SeverityMismatch" : "NoMapping",
+                message: serviceResolution.message ||
+                  `Project #${projectId} has expired and no valid Out of scope SLA severity is available.`,
+              }],
+            };
+          }
+          return {
+            projectId,
+            preferredSeverityId: outOfScopeSeverity.id,
+            severities: [{
+              id: outOfScopeSeverity.id,
+              code: outOfScopeSeverity.code,
+              level: outOfScopeSeverity.level,
+            }],
+            issues: [],
+          };
+        }
         const validSeverities: { id: number; code: string; level: string }[] = [];
         const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
         await Promise.all(severities.map(async (sev) => {
@@ -205,7 +236,7 @@ export const useSharePointTssRuntime = (
               ticketCode: "VALIDATE",
               projectId,
               severityId: sev.id,
-              createdAt: occurredAt || new Date(),
+              createdAt: coverageAt,
             });
             if (validation.state === "NotConfigured") {
               issues.push({

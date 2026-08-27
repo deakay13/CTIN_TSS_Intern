@@ -122,6 +122,7 @@ export const useHybridSlaRuntime = (
         getPolicies: () => policyRepository.getAll(),
         getMappings: () => mappingRepository.getAll(),
         getProjectDefaultSlaDefinitionId: (projectId) => mappingRepository.getProjectDefaultSlaDefinitionId(projectId),
+        getProjectServicePeriod: (projectId) => mappingRepository.getProjectServicePeriod(projectId),
         calendars: calendarRepository,
       },
     );

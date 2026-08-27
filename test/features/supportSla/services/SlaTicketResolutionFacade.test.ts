@@ -1,5 +1,6 @@
 import type { IBusinessCalendarRepository } from "@features/supportSla/models/IBusinessCalendar";
 import type { ISlaPolicyAdministrationRecord } from "@features/supportSla/models/ISlaPolicyAdministration";
+import TicketSlaLifecycleService from "@features/supportSla/services/TicketSlaLifecycleService";
 import SlaTicketResolutionFacade from "@features/supportSla/services/SlaTicketResolutionFacade";
 
 const policy = (overrides: Partial<ISlaPolicyAdministrationRecord> = {}): ISlaPolicyAdministrationRecord => ({
@@ -93,5 +94,88 @@ describe("SlaTicketResolutionFacade", () => {
       openedAt: new Date("2026-08-07T08:00:00Z"),
       actor: "tester@ctin.vn",
     })).rejects.toThrow("No Published SLA Definition maps Project #44 and Severity #3");
+  });
+
+  it("uses the Out of scope policy severity after the project service period expires", async () => {
+    const outOfScopePolicy = policy({
+      id: 99,
+      code: "Out of scope",
+      name: "Out of scope",
+      severity: "HTKT",
+      severityId: 18,
+    });
+    const facade = new SlaTicketResolutionFacade({} as never, {
+      getPolicies: async () => [policy(), outOfScopePolicy],
+      getMappings: async () => [{
+        id: 5,
+        projectId: 44,
+        severityId: 3,
+        severity: "Medium",
+        slaDefinitionId: 7,
+        priority: 1,
+        effectiveFrom: "2026-01-01",
+      }],
+      getProjectServicePeriod: async () => ({ serviceEndDate: "2026-08-24" }),
+      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
+    });
+
+    const prepared = await facade.validateConfiguration({
+      ticketId: 1,
+      ticketCode: "TKT-EXPIRED",
+      projectId: 44,
+      // The caller may still hold the old severity while the form is loading;
+      // the expired-project fallback must resolve the policy-owned severity.
+      severityId: 3,
+      openedAt: new Date("2026-08-27T08:00:00.000Z"),
+      actor: "tester@ctin.vn",
+    });
+
+    expect(prepared.severity).toBe("HTKT");
+    expect(prepared.mappings).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 0,
+        projectId: 44,
+        severityId: 18,
+        slaDefinitionId: 99,
+      }),
+    ]));
+
+    const started = new TicketSlaLifecycleService().start(prepared);
+    expect(started.snapshot.policyCode).toBe("Out of scope");
+  });
+
+  it("does not switch to Out of scope before the contract end date", async () => {
+    const outOfScopePolicy = policy({
+      id: 99,
+      code: "OUT_OF_SCOPE",
+      name: "OUT_OF_SCOPE",
+      severity: "HTKT",
+      severityId: 18,
+    });
+    const facade = new SlaTicketResolutionFacade({} as never, {
+      getPolicies: async () => [policy(), outOfScopePolicy],
+      getMappings: async () => [{
+        id: 5,
+        projectId: 44,
+        severityId: 3,
+        severity: "Medium",
+        slaDefinitionId: 7,
+        priority: 1,
+        effectiveFrom: "2026-01-01",
+      }],
+      getProjectServicePeriod: async () => ({ serviceEndDate: "2026-08-29" }),
+      calendars: { getById: async (_id: number): Promise<undefined> => undefined } as unknown as IBusinessCalendarRepository,
+    });
+
+    const prepared = await facade.validateConfiguration({
+      ticketId: 1,
+      ticketCode: "TKT-ACTIVE",
+      projectId: 44,
+      severityId: 3,
+      openedAt: new Date("2026-08-27T08:00:00.000Z"),
+      actor: "tester@ctin.vn",
+    });
+
+    expect(prepared.severity).toBe("Medium");
   });
 });

@@ -14,7 +14,10 @@ import {
 
 import type { ISlaProjectMappingAdministrationRepository } from "../integration/SharePointSlaAdministrationDataSource";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
-import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
+import type {
+  ISlaProjectOption,
+  ISlaProjectServicePeriod,
+} from "../models/ISlaProjectCatalog";
 
 type IMappingItem = Record<string, number | string | boolean | {
   Id: number;
@@ -152,6 +155,28 @@ export default class ProjectSlaMappingRepository
       },
     );
     return item ? this.lookupId(item.SlaDefinitionId) || undefined : undefined;
+  }
+
+  /** Reads the contract dates used by the Ticket SLA resolver. */
+  public async getProjectServicePeriod(
+    projectId: number,
+  ): Promise<ISlaProjectServicePeriod | undefined> {
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new Error("Project ID must be a positive integer.");
+    }
+    if (!ENV_TSS_PROJECTS_LIST_TITLE) {
+      throw new Error("TSS_PROJECTS_LIST_TITLE is not configured.");
+    }
+    const item = await this.getItemById<IMappingItem>(
+      ENV_TSS_PROJECTS_LIST_TITLE,
+      projectId,
+      { select: ["Id", "ServiceStartDate", "ServiceEndDate"] },
+    );
+    if (!item) return undefined;
+    return {
+      serviceStartDate: this.optionalDateOnly(item.ServiceStartDate),
+      serviceEndDate: this.optionalDateOnly(item.ServiceEndDate),
+    };
   }
 
   private listTitle(): string { if (!ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE) throw new Error("TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE is not configured."); return ENV_TSS_PROJECT_SLA_MAPPINGS_LIST_TITLE; }

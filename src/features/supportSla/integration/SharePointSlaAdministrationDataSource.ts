@@ -9,7 +9,10 @@ import type {
   ISlaRecalculationCatalog,
 } from "../models/ISlaAdministrationDataSource";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
-import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
+import type {
+  ISlaProjectOption,
+  ISlaProjectServicePeriod,
+} from "../models/ISlaProjectCatalog";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -60,6 +63,8 @@ export interface ISlaProjectMappingAdministrationRepository {
   getAll(): Promise<readonly ISlaProjectSlaMapping[]>;
   /** Optional MDM default SLA lookup for runtime resolution fallback. */
   getProjectDefaultSlaDefinitionId?(projectId: number): Promise<number | undefined>;
+  /** Optional contract dates used by the Ticket SLA resolver. */
+  getProjectServicePeriod?(projectId: number): Promise<ISlaProjectServicePeriod | undefined>;
   /** Optional for older host compositions that do not render the mapping form. */
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
   save(mapping: ISlaProjectSlaMapping): Promise<ISlaProjectSlaMapping>;

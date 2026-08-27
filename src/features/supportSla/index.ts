@@ -42,7 +42,14 @@ export { default as TicketSlaProjectionService } from "./services/TicketSlaProje
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
 export { default as SlaReportingReadModelService } from "./services/SlaReportingReadModelService";
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
-export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
+export {
+  default as SlaTicketResolutionFacade,
+  isOutOfScopeSlaPolicy,
+  type ISlaProjectServiceResolution,
+  type ISlaTicketResolutionSource,
+  type IResolveAndStartTicketSlaInput,
+  type SlaProjectServiceResolutionStatus,
+} from "./services/SlaTicketResolutionFacade";
 export { default as SlaTicketGatewayAdapter } from "./services/SlaTicketGatewayAdapter";
 export type {
   ISlaCommandAuthorizationContext,
@@ -179,7 +186,10 @@ export {
   type TicketSlaLifecycleState,
 } from "./models/ITicketSlaLifecycle";
 export type { ISlaProjectSlaMapping, ISlaResolutionResult } from "./models/ISlaMapping";
-export type { ISlaProjectOption } from "./models/ISlaProjectCatalog";
+export type {
+  ISlaProjectOption,
+  ISlaProjectServicePeriod,
+} from "./models/ISlaProjectCatalog";
 export {
   SLA_PROJECT_LINK_STATUSES,
   type ISlaProjectLinkProjection,

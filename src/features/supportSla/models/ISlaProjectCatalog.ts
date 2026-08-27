@@ -6,3 +6,9 @@ export interface ISlaProjectOption {
   serviceStartDate?: string;
   serviceEndDate?: string;
 }
+
+/** Contract period read at ticket-SLA resolution time. */
+export interface ISlaProjectServicePeriod {
+  serviceStartDate?: string;
+  serviceEndDate?: string;
+}
