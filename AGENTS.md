@@ -60,7 +60,7 @@ File này áp dụng cho toàn bộ repository.
 
 ## SharePoint
 
-- Dùng `.docs/knowledge/sharepoint/ho-tro-ky-thuat-sharepoint-schema-full.json` làm tài liệu tham chiếu đầu tiên để kiểm tra tên SharePoint List/bảng, internal field name và kiểu cột trước khi đọc hoặc ghi dữ liệu.
+- Dùng `.docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json` làm tài liệu tham chiếu đầu tiên để kiểm tra tên SharePoint List/bảng, internal field name và kiểu cột trước khi đọc hoặc ghi dữ liệu.
 - Xác minh internal field name thay vì suy ra từ display name.
 - Xác minh payload cho lookup, person, date và choice trước khi ghi dữ liệu.
 - Khi đọc cột Lookup hoặc User/Person, bắt buộc chọn thuộc tính con trong `$select` (vd: `Field/Id`, `Field/Title`) và khai báo `$expand=Field` để tránh lỗi 400 Bad Request. Khi đọc KHÔNG dùng `ensureUser`.
