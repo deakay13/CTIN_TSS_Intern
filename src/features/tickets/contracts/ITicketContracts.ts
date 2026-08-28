@@ -12,6 +12,24 @@ export const TKT_STATUSES = [
 
 export type TktStatus = (typeof TKT_STATUSES)[number];
 
+/** Canonical scope-resolution state persisted on every newly created Ticket. */
+export const TICKET_SCOPE_RESOLUTION_STATES = ["Matched", "NeedsReview", "OutOfScope", "Corrected"] as const;
+export type TicketScopeResolutionState = (typeof TICKET_SCOPE_RESOLUTION_STATES)[number];
+
+/**
+ * Transitional compatibility for the retired ScopeStatus column and callers.
+ * New code must use `scopeResolutionState`; `InScope` maps to `Matched`.
+ */
+export const TICKET_SCOPE_STATUSES = ["InScope", "NeedsReview", "OutOfScope"] as const;
+export type TicketScopeStatus = (typeof TICKET_SCOPE_STATUSES)[number];
+
+export const normalizeTicketScopeResolutionState = (
+  state?: TicketScopeResolutionState | TicketScopeStatus,
+): TicketScopeResolutionState | undefined => {
+  if (state === "InScope") return "Matched";
+  return state;
+};
+
 export const TKT_WAITING_REASONS = [
   "Customer",
   "Vendor",
@@ -74,15 +92,43 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly source: string;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
-  readonly customerId: number;
-  readonly projectId: number;
+  readonly customerId?: number;
+  readonly projectId?: number;
   readonly deviceId?: number;
   /** Classification is assigned later by the Triage workflow. */
   readonly severityId?: number;
   readonly ticketType?: string;
   readonly priority?: TicketPriority;
+  /** Application-level create validation requires a non-empty serial number. */
   readonly serialNumber?: string;
+  readonly scopeResolutionState?: TicketScopeResolutionState;
+  /** @deprecated Use scopeResolutionState. */
+  readonly scopeStatus?: TicketScopeStatus;
+  /** Manual form or Intake conversion; used to avoid breaking legacy callers. */
+  readonly creationContext?: "Manual" | "Intake";
   readonly idempotencyKey?: string;
+}
+
+export interface ICorrectTicketScopeCommand extends ITicketCommandMeta {
+  readonly ticketId: number;
+  /**
+   * Legacy request hint retained for source compatibility. Phase 2 keeps the
+   * persisted scope/SLA as OutOfScope after canonical fields are filled, so
+   * callers should omit this property and the service never persists it.
+   */
+  readonly scopeResolutionState?: "Corrected";
+  readonly projectId: number;
+  readonly customerId: number;
+  readonly deviceId?: number;
+  readonly reason: string;
+}
+
+/** UI-safe correction input; actor, timestamp and correlation are supplied by the adapter. */
+export interface ITicketScopeCorrectionInput {
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly deviceId?: number;
+  readonly reason: string;
 }
 
 export interface IChangeTicketStatusCommand extends ITicketCommandMeta {
@@ -259,8 +305,8 @@ export interface ITicketReadModel {
   readonly approvalStatus?: TktApprovalStatus;
   readonly requesterEmail?: string;
   readonly requesterName?: string;
-  readonly customerId: number;
-  readonly projectId: number;
+  readonly customerId?: number;
+  readonly projectId?: number;
   readonly deviceId?: number;
   readonly severityId?: number;
   readonly severityCode?: string;
@@ -271,6 +317,8 @@ export interface ITicketReadModel {
   readonly domainKey?: string;
   readonly specializationKey?: string;
   readonly serialNumber?: string;
+  readonly scopeResolutionState?: TicketScopeResolutionState;
+  readonly scopeStatus?: TicketScopeStatus;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
   readonly deviceSnapshot?: ITicketDeviceSnapshot;
@@ -351,6 +399,7 @@ export interface ITicketWorkflowCapabilities {
   readonly canEscalate: boolean;
   readonly canUpdateResolutionContent: boolean;
   readonly canCorrectWorklog?: boolean;
+  readonly canCorrectScope?: boolean;
 }
 
 export interface ITicketQueryPage {
@@ -373,6 +422,7 @@ export interface ITriageTicketCommand extends ITicketCommandMeta {
 
 export interface ITicketCommandService {
   create(command: ICreateTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
+  correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   changeStatus(command: IChangeTicketStatusCommand): Promise<ITicketCommandResult<ITicketReadModel>>;
   reconcilePendingSla(command: IReconcilePendingSlaCommand): Promise<ITicketCommandResult<ITicketReadModel>>;

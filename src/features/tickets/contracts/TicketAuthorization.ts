@@ -4,7 +4,9 @@ import type {
   IEffectivePermissionEvaluation,
 } from "@features/supportAccess/domain/models";
 
-/** Canonical RBAC v2 action catalog owned by TKT. */
+/** Canonical RBAC v2 action catalog owned by TKT. Scope-specific flows reuse
+ * the existing create/status-update actions; no separate scope actions are
+ * registered in the RBAC catalog. */
 export const TICKET_PERMISSION_ACTION_CODES = {
   read: "ticket.read",
   create: "ticket.create",

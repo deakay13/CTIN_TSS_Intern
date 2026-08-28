@@ -86,6 +86,39 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
     ]);
   });
 
+  it("falls back to the legacy detail projection when the scope contract is not migrated", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = { getRuntimeAccess: jest.fn().mockResolvedValue({ snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } } }) };
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any) as any;
+    const getItems = jest.spyOn(gateway, "getItems")
+      .mockRejectedValueOnce(new Error("KhÃ´ng thá»ƒ táº£i dá»¯ liá»‡u danh sÃ¡ch. MÃ£ lá»—i 400. {\"error\":{\"message\":\"The field or property 'ScopeResolutionState' does not exist.\"}}"))
+      .mockResolvedValueOnce({
+        items: [{
+          Id: 102,
+          TicketCode: "TKT-00102",
+          Subject: "Legacy scope schema",
+          Status: "Assigned",
+          Channel: "Portal",
+          ScopeStatus: "InScope",
+          CustomerId: { Id: 11, CustomerCode: "CTIN" },
+          CustomerIdId: 11,
+          ProjectId: { Id: 21, ProjectCode: "PRJ-NET" },
+          ProjectIdId: 21,
+          Created: "2026-08-10T01:00:00.000Z",
+        }],
+      });
+    jest.spyOn(gateway.participants, "list").mockResolvedValue([]);
+
+    const result = await gateway.getReadableById(actor, 102);
+
+    expect(result?.scopeResolutionState).toBe("Matched");
+    expect(getItems).toHaveBeenCalledTimes(2);
+    expect((getItems.mock.calls[0][1] as any).select).toEqual(expect.arrayContaining([TICKET_FIELDS.scopeResolutionState]));
+    expect((getItems.mock.calls[1][1] as any).select).not.toEqual(expect.arrayContaining([
+      TICKET_FIELDS.scopeResolutionState,
+    ]));
+  });
+
   it("loads tickets for Region All without resolving a literal All customer region", async () => {
     const effectiveScope = scope([" All "]);
     const access = {

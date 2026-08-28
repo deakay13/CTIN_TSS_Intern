@@ -22,7 +22,19 @@ export class MockTicketCatalogGateway implements ITicketCatalogGateway {
   public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", region: "Bắc", isActive: true }]; }
   public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", region: "Bắc", isActive: true }]; }
   public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
-  public async resolveDeviceBySerial(serialNumber: string) { return serialNumber === "SN-3" ? { id: 3, projectId: 2, serialNumber } : undefined; }
+  public async searchDevicesBySerial(serialPrefix: string) {
+    return "SN-3".startsWith(serialPrefix.trim().toUpperCase())
+      ? [{ id: 3, code: "DEV-3", name: "Device 3", serialNumber: "SN-3", isActive: true }]
+      : [];
+  }
+  public async resolveDeviceBySerial(serialNumber: string) {
+    return serialNumber === "SN-3"
+      ? {
+        id: 3, projectId: 2, customerId: 1, code: "DEV-3", name: "Device 3", serialNumber,
+        projects: [{ id: 2, customerId: 1, code: "PRJ-2", name: "Project 2" }],
+      }
+      : undefined;
+  }
   public async getSeverities() { return [
     { id: 1, code: "LOW", level: "Low", isActive: true },
     { id: 2, code: "MEDIUM", level: "Medium", isActive: true },
@@ -203,6 +215,36 @@ export class MockTicketRoutingGateway implements ITicketRoutingGateway {
 export class MockTicketSlaGateway implements ITicketSlaGateway {
   public readonly calls: string[] = [];
   public readonly states = new Map<number, string>();
+
+  public async resolveOutOfScope(input: { slaCode: string }): Promise<{ severityId: number; snapshot: NonNullable<ITicketReadModel["slaSnapshot"]> }> {
+    this.calls.push(`resolveOutOfScope:${input.slaCode}`);
+    return {
+      severityId: 15,
+      snapshot: {
+        policyCode: input.slaCode,
+        policyRevisionLabel: "1.0",
+        policyVersion: 1,
+        state: "OnTrack",
+      },
+    };
+  }
+
+  public async startOutOfScope(ticket: ITicketReadModel, slaCode = "Out of scope"): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    this.calls.push(`startOutOfScope:${ticket.id}:${slaCode}`);
+    this.states.set(ticket.id, "OnTrack");
+    return {
+      policyCode: slaCode,
+      policyRevisionLabel: "1.0",
+      policyVersion: 1,
+      state: "OnTrack",
+    };
+  }
+
+  public async startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
+    this.calls.push(`startCorrected:${ticket.id}:${projectId}:${severityId}`);
+    this.states.set(ticket.id, "OnTrack");
+    return { policyCode: "TEST-SLA", policyRevisionLabel: "1.0", policyVersion: 1, state: "OnTrack" };
+  }
 
   public async validateConfiguration(_ticket: ITicketReadModel): Promise<NonNullable<ITicketReadModel["slaSnapshot"]>> {
     return {

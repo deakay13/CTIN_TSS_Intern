@@ -6,6 +6,7 @@ const capabilityByAction: Partial<Record<TicketActionType, string>> = {
   close: "canClose", approve: "canApprove", reject: "canReject", reopen: "canReopen",
   cancel: "canCancel", escalate: "canEscalate", worklog: "canWorklog", milestone: "canMilestone",
   resolutionContent: "canUpdateResolutionContent",
+  correctScope: "canCorrectScope",
 };
 
 export const hasTicketActionCapability = (

@@ -1,9 +1,12 @@
 import * as React from "react";
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
 import styles from "../../styles/TicketForm.module.scss";
+import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 
 export interface ITicketConfirmSummary {
   summary: string;
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
   customerName?: string;
   projectName?: string;
   severityLabel?: string;
@@ -61,6 +64,12 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
           <tr>
             <th>Tiêu đề yêu cầu</th>
             <td><strong>{summary.summary}</strong></td>
+          </tr>
+          <tr>
+            <th>Trạng thái phạm vi</th>
+            <td>{(summary.scopeResolutionState || (summary.scopeStatus === "InScope" ? "Matched" : summary.scopeStatus)) === "OutOfScope"
+              ? "Ngoài phạm vi"
+              : (summary.scopeResolutionState || (summary.scopeStatus === "InScope" ? "Matched" : summary.scopeStatus)) === "NeedsReview" ? "Cần chọn Dự án" : (summary.scopeResolutionState || (summary.scopeStatus === "InScope" ? "Matched" : summary.scopeStatus)) === "Corrected" ? "Đã hiệu chỉnh" : "Trong phạm vi"}</td>
           </tr>
           <tr>
             <th>Khách hàng</th>

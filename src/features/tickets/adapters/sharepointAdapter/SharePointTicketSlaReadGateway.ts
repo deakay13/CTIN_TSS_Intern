@@ -63,14 +63,20 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       });
       const candidates = new Map<number, any>();
       byTicket.forEach((rows, ticketId) => {
+        // A scope correction intentionally leaves the previous SLA relation as
+        // history and appends a new active relation.  Read the latest relation
+        // by SharePoint item id instead of treating that valid history as a
+        // data-quality error.  Duplicate rows with the same id cannot occur in
+        // SharePoint, so the highest id is the deterministic active row.
+        const latest = [...rows].sort((left, right) => Number(right.Id || 0) - Number(left.Id || 0))[0];
         if (rows.length > 1) {
-          issues.set(ticketId, {
-            state: "Invalid",
-            message: `Ticket #${ticketId} has more than one TSS_TicketSLA row.`,
+          ticketDiagnosticWarn("[TKT_SLA_MULTIPLE_RELATIONS_LATEST_SELECTED]", {
+            ticketId,
+            relationIds: rows.map((row) => row.Id),
+            selectedId: latest?.Id,
           });
-          return;
         }
-        candidates.set(ticketId, rows[0]);
+        if (latest) candidates.set(ticketId, latest);
       });
       let definitions: ReadonlyMap<number, any>;
       try {
@@ -111,9 +117,9 @@ export class SharePointTicketSlaReadGateway extends ListRepository implements IT
       select: [...this.selectFields()],
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketIdId eq ${ticketId}`,
-      top: 2,
+      top: 1,
+      orderBy: [{ field: "Id", ascending: false }],
     });
-    if (items.length > 1) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
     const item = items[0];
     if (!item) return undefined;
     const definitionId = this.definitionId(item);

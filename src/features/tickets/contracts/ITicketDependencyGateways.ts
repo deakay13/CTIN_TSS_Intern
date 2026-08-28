@@ -47,6 +47,7 @@ export interface ITicketTeamMemberOption {
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
+  getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;
   getDevicePage?(
     projectId: number,
@@ -56,7 +57,28 @@ export interface ITicketCatalogGateway {
     items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
     nextLink?: string;
   }>;
-  resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
+  searchDevicesBySerial?(serialPrefix: string): Promise<readonly {
+    id: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    isActive: boolean;
+  }[]>;
+  resolveDeviceBySerial(serialNumber: string): Promise<{
+    id: number;
+    projectId: number;
+    customerId: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    projects?: readonly {
+      id: number;
+      customerId: number;
+      code: string;
+      name?: string;
+      serviceStartDate?: string;
+    }[];
+  } | undefined>;
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;
   getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
@@ -281,6 +303,21 @@ export interface ITicketTeamVisibilityGateway {
 
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Resolves and validates a published SLA by business code without a Project. */
+  resolveOutOfScope?(input: {
+    slaCode: string;
+    occurredAt?: Date;
+  }): Promise<{
+    severityId: number;
+    snapshot: NonNullable<ITicketReadModel["slaSnapshot"]>;
+  }>;
+  /** Creates the durable Ticket-SLA relation for an OutOfScope Ticket. */
+  startOutOfScope?(
+    ticket: ITicketReadModel,
+    slaCode?: string,
+  ): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Starts a new Project SLA after an explicit OutOfScope -> Corrected transition. */
+  startCorrected?(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;

@@ -1,9 +1,9 @@
 import * as React from "react";
-
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
-import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
+import type { ITicketCommandErrorContext, TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import { TicketDevicePicker, type ITicketDeviceOptionPage } from "./TicketDevicePicker";
+import { TicketSerialPicker } from "./TicketSerialPicker";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "../../styles/TicketForm.module.scss";
 
@@ -32,6 +32,8 @@ export interface ITicketScopeValues {
   serial: string;
   isOverride?: boolean;
   overrideReason?: string;
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
 }
 
 export interface ITicketScopeError {
@@ -52,7 +54,15 @@ export interface ITicketScopeFieldsProps {
   isLoadingDevices?: boolean;
   canOverrideScope?: boolean;
   scopeError?: ITicketScopeError;
+  serialLookupStatus?: "idle" | "checking" | "found" | "notFound" | "error";
+  serialLookupMessage?: string;
+  serialProjectIds?: readonly number[];
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
+  loadSerialOptions?(keyword: string): Promise<readonly ITicketDeviceOption[]>;
   loadDeviceOptions?(keyword: string, nextLink?: string): Promise<ITicketDeviceOptionPage>;
+  onCheckSerial(serialNumber?: string): void;
+  onDeviceSelected?(option: ITicketDeviceOption): void;
   onChange(field: TicketScopeField, value: number | string | boolean | undefined): void;
 }
 
@@ -67,12 +77,26 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   isLoadingDevices = false,
   canOverrideScope = false,
   scopeError,
+  serialLookupStatus = "idle",
+  serialLookupMessage,
+  serialProjectIds = [],
+  scopeStatus,
+  scopeResolutionState,
+  loadSerialOptions,
   loadDeviceOptions,
+  onCheckSerial,
+  onDeviceSelected,
   onChange,
 }) => {
   const visibleProjects = React.useMemo(
-    () => projects.filter((project) => values.customerId === undefined || project.customerId === undefined || project.customerId === values.customerId),
-    [projects, values.customerId],
+    () => projects.filter((project) => serialProjectIds.length > 0
+      ? serialProjectIds.includes(project.id)
+      : values.customerId === undefined
+        || project.customerId === undefined
+        || project.customerId === values.customerId
+        // Keep a selected Project visible while the catalog refreshes.
+        || project.id === (values.supportProjectId ?? values.projectId)),
+    [projects, serialProjectIds, values.customerId, values.projectId, values.supportProjectId],
   );
   const visibleDevices = React.useMemo(
     () => devices.filter((device) => values.supportProjectId === undefined || device.supportProjectId === undefined || device.supportProjectId === values.supportProjectId),
@@ -85,36 +109,11 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   );
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
+  const resolvedScopeState = scopeResolutionState || (scopeStatus === "InScope" ? "Matched" : scopeStatus);
+  const isOutOfScope = resolvedScopeState === "OutOfScope";
   const isProjectSelected = selectedProjectId !== undefined;
-  const isProjectUnavailable = isProjectSelected && !selectedProject;
+  const isProjectUnavailable = isProjectSelected && !isLoadingProjects && !selectedProject;
   const isProjectActive = Boolean(selectedProject && selectedProject.isActive !== false);
-
-  const serialOptions = React.useMemo(() => {
-    const uniqueSerials = new Map<string, string>();
-    visibleDevices.forEach((device) => {
-      const sn = (device.serial || device.serialNumber || "").trim();
-      if (sn && !uniqueSerials.has(sn)) {
-        uniqueSerials.set(sn, sn);
-      }
-    });
-    return Array.from(uniqueSerials.entries()).map(([sn, label]) => ({
-      value: sn,
-      label,
-    }));
-  }, [visibleDevices]);
-
-  const isSerialNotInMasterData = Boolean(
-    values.serial &&
-    values.serial.trim() &&
-    !serialOptions.some((opt) => opt.value.toLowerCase() === values.serial.trim().toLowerCase()),
-  );
-
-  const serialOptionsWithCurrent = React.useMemo(() => {
-    if (!values.serial || serialOptions.some((opt) => opt.value === values.serial)) {
-      return serialOptions;
-    }
-    return [{ value: values.serial, label: `${values.serial} (Tùy chỉnh)` }, ...serialOptions];
-  }, [serialOptions, values.serial]);
 
   const hasCustomerCatalog = customers.length > 0;
 
@@ -135,75 +134,39 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     }));
   }, [selectedProject, values.projectId, values.supportProjectId, visibleProjects]);
 
-  React.useEffect(() => {
-    if (!isSerialNotInMasterData) return;
-    console.warn("[TKT_INTAKE_SERIAL_NOT_IN_CATALOG]", JSON.stringify({
-      event: "TKT_INTAKE_SERIAL_NOT_IN_CATALOG",
-      selectedScope: {
-        customerId: values.customerId,
-        projectId: values.supportProjectId ?? values.projectId,
-        deviceId: values.deviceId,
-        serial: values.serial,
-      },
-      selectedProject: selectedProject
-        ? { id: selectedProject.id, label: selectedProject.label, code: selectedProject.code }
-        : undefined,
-      availableDevices: visibleDevices.map((device) => ({
-        id: device.id,
-        label: device.label,
-        serial: device.serial || device.serialNumber,
-        projectId: device.supportProjectId,
-      })),
-      availableSerials: serialOptions.map((option) => option.value),
-    }));
-  }, [isSerialNotInMasterData, selectedProject, serialOptions, values, visibleDevices]);
-
   return (
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        Chọn khách hàng và dự án hỗ trợ. Khi thay đổi khách hàng hoặc dự án, thông tin thiết bị và số sê-ri tương ứng sẽ được đặt lại để bảo đảm tính nhất quán.
+        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket.
       </p>
 
       <div className={styles.grid}>
-        <DropdownField
-          className={styles.selectField}
-          disabled={disabled}
-          error={errors.customerId}
-          label="Khách hàng"
-          onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
-          options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
-          placeholder="Chọn Khách hàng..."
-          required
-          searchable
-          value={values.customerId === undefined ? "" : String(values.customerId)}
-        />
-
-        <DropdownField
-          className={styles.selectField}
-          disabled={disabled || values.customerId === undefined || isLoadingProjects}
-          error={errors.supportProjectId}
-          label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
-          onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
-          options={visibleProjects.map((project) => ({
-            value: String(project.id),
-            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
-          }))}
-          placeholder={values.customerId === undefined ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
-          required
-          searchable
-          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
-        />
+        <div className={styles.selectField}>
+          <TicketSerialPicker
+            disabled={disabled}
+            required
+            error={errors.serial}
+            loadOptions={loadSerialOptions || (async () => [])}
+            onCommit={onCheckSerial}
+            onInputChange={(value) => onChange("serial", value)}
+            status={serialLookupStatus}
+            value={values.serial}
+          />
+        </div>
 
         {loadDeviceOptions ? (
           <TicketDevicePicker
             className={styles.selectField}
-            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
             loadOptions={loadDeviceOptions}
             onChange={(option) => {
+              if (onDeviceSelected) {
+                onDeviceSelected(option);
+                return;
+              }
               onChange("deviceId", option.id);
-              onChange("serial", option.serial || option.serialNumber || "");
             }}
             projectId={values.supportProjectId}
             selectedOption={visibleDevices.find((device) => device.id === values.deviceId)}
@@ -212,10 +175,20 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
         ) : (
           <DropdownField
             className={styles.selectField}
-            disabled={disabled || values.supportProjectId === undefined || isLoadingDevices}
+            disabled={disabled || isOutOfScope || values.supportProjectId === undefined || isLoadingDevices}
             error={errors.deviceId}
             label={isLoadingDevices ? "Thiết bị (Đang tải...)" : "Thiết bị"}
-            onChange={(value) => onChange("deviceId", value ? Number(value) : undefined)}
+            onChange={(value) => {
+              const deviceId = value ? Number(value) : undefined;
+              const selected = deviceId === undefined
+                ? undefined
+                : visibleDevices.find((device) => device.id === deviceId);
+              if (selected && onDeviceSelected) {
+                onDeviceSelected(selected);
+                return;
+              }
+              onChange("deviceId", deviceId);
+            }}
             options={visibleDevices.map((device) => ({ value: String(device.id), label: device.label }))}
             placeholder={values.supportProjectId === undefined ? "Vui lòng chọn Dự án trước" : "Không bắt buộc"}
             searchable
@@ -225,22 +198,37 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || values.supportProjectId === undefined}
-          error={errors.serial}
-          label="Số sê-ri"
-          onChange={(value) => onChange("serial", value || "")}
-          options={serialOptionsWithCurrent}
-          placeholder="Chọn hoặc nhập số sê-ri..."
+          disabled={disabled || isOutOfScope}
+          error={errors.customerId}
+          label="Khách hàng"
+          onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
+          options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
+          placeholder="Chọn Khách hàng..."
           searchable
-          value={values.serial || ""}
+          value={values.customerId === undefined ? "" : String(values.customerId)}
+        />
+
+        <DropdownField
+          className={styles.selectField}
+          disabled={disabled || isOutOfScope || (values.customerId === undefined && serialProjectIds.length === 0) || isLoadingProjects}
+          error={errors.supportProjectId}
+          label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
+          onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
+          options={visibleProjects.map((project) => ({
+            value: String(project.id),
+            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+          }))}
+          placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          searchable
+          value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />
       </div>
 
-      {isSerialNotInMasterData && (
+      {serialLookupStatus !== "idle" && serialLookupMessage && (
         <div className={styles.noticeMargin}>
           <InlineAlert
-            type="warning"
-            message="Không tìm thấy thiết bị theo số sê-ri này trong danh mục dữ liệu của dự án. Hệ thống vẫn cho phép giữ giá trị nếu đã được xác minh."
+            type={serialLookupStatus === "found" ? "success" : serialLookupStatus === "notFound" ? "warning" : serialLookupStatus === "error" ? "error" : "info"}
+            message={serialLookupMessage}
           />
         </div>
       )}

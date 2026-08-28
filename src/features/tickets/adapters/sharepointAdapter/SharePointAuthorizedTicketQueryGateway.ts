@@ -18,7 +18,7 @@ import {
   TICKET_PERMISSION_ACTION_CODES,
   hasAllTicketRegionScope,
 } from "../../contracts/TicketAuthorization";
-import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
+import { isMissingTicketScopeContractFieldError, LEGACY_TICKET_SELECT_FIELDS, mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
@@ -67,12 +67,25 @@ implements IAuthorizedTicketQueryGateway {
     if (!scope) return undefined;
     const authorizationFilter = await this.authorizationFilter(scope, actor.email);
     if (!authorizationFilter) return undefined;
-    const result = await this.getItems<TicketListItem>(this.listTitle(), {
-      select: [...this.detailSelect()],
+    const query = {
       expand: TICKET_EXPAND_FIELDS.slice(),
       filter: `(${TICKET_FIELDS.id} eq ${ticketId}) and (${authorizationFilter})`,
       top: 1,
-    });
+    } as const;
+    let result;
+    try {
+      result = await this.getItems<TicketListItem>(this.listTitle(), {
+        ...query,
+        select: [...this.detailSelect()],
+      });
+    } catch (error) {
+      if (!isMissingTicketScopeContractFieldError(error)) throw error;
+      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "detail", ticketId }));
+      result = await this.getItems<TicketListItem>(this.listTitle(), {
+        ...query,
+        select: [...LEGACY_TICKET_SELECT_FIELDS],
+      });
+    }
     if (!result.items[0]) return undefined;
     const ticket = mapSharePointTicket(result.items[0]);
     const participants = await this.participants.list(ticketId);

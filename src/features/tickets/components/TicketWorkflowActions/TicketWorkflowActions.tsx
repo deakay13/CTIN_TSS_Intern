@@ -10,6 +10,7 @@ import type { ITicketWorkflowFormGateway } from "../../contracts/ITicketDependen
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { TicketManualMilestone } from "../TicketActionPanel/TicketMilestoneForm";
+import type { ITicketScopeCorrectionValues } from "../TicketActionPanel/TicketScopeCorrectionForm";
 
 import type { ITicket } from "../../models/ITicket";
 import type {
@@ -52,6 +53,7 @@ export interface ITicketWorkflowActionsProps {
   onCorrectWorklog?(sourceActivityId: number, input: ITicketWorklogInput, reason: string): Promise<string | void> | string | void;
   onRetryWorklogAttachments?(activityId: number, attachments: readonly import("../../contracts/ITicketContracts").IWorklogAttachmentInput[]): Promise<string | void> | string | void;
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
+  onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
@@ -79,6 +81,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onEscalate,
   onWorklog,
   onMilestone,
+  onCorrectScope,
   closureFormGateway,
 }) => {
   const isMobile = useIsMobile(768);
@@ -199,6 +202,9 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         {onMilestone && can("canMilestone") && (
           <ActionButton disabled={isExecuting} iconName="Completed" label="Ghi nhận mốc SLA" onClick={() => setActiveAction("milestone")} variant="full" />
         )}
+        {onCorrectScope && can("canCorrectScope") && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope") && (
+          <ActionButton disabled={isExecuting} iconName="Edit" label="Hiệu chỉnh phạm vi" onClick={() => setActiveAction("correctScope")} variant="full" />
+        )}
       </div>
 
       <TicketActionPanel
@@ -218,6 +224,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         canMilestone={can("canMilestone")}
         canResolve={can("canResolve")}
         canTriage={can("canTriage")}
+        canCorrectScope={can("canCorrectScope")}
         initialAction={activeAction}
         isOpen={Boolean(activeAction)}
         onAssign={onAssign ? (_: number | string, assigneeEmail: string) => onAssign(assigneeEmail) : undefined}
@@ -237,6 +244,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         onTriage={onTriage ? (_: number | string, selection: ITicketTriageSelection) => onTriage(selection) : undefined}
         onSubmitTriage={onSubmitTriage ? (_: number | string, values: ITriageFormValues, expectedVersion?: string) => onSubmitTriage(values, expectedVersion) : undefined}
         onSubmitAssignment={onSubmitAssignment ? (_: number | string, values: IAssignmentFormValues, expectedVersion?: string) => onSubmitAssignment(values, expectedVersion) : undefined}
+        onCorrectScope={onCorrectScope ? (_: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string) => onCorrectScope(values, expectedVersion) : undefined}
         ticket={ticket}
         triageOptions={triageOptions}
       />

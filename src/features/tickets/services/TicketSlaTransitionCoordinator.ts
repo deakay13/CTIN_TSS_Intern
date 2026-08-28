@@ -13,7 +13,9 @@ import { nextTicketVersion } from "./policies/TicketVersionPolicy";
 type SlaStep =
   | { kind: "pause"; reason: string }
   | { kind: "resume" }
-  | { kind: "milestone"; milestone: string };
+  | { kind: "milestone"; milestone: string }
+  | { kind: "startOutOfScope"; slaCode: string; occurredAt?: string }
+  | { kind: "startCorrected"; projectId: number; severityId: number; occurredAt?: string };
 
 interface JournalPayload {
   schemaVersion: 1;
@@ -184,6 +186,20 @@ export class TicketSlaTransitionCoordinator {
     // to emit until an administrator configures a future SLA rule.
     if (ticket.slaSnapshot?.state === "NotConfigured" || ticket.slaSnapshot?.state === "Not Configured") {
       return Promise.resolve();
+    }
+    if (step.kind === "startOutOfScope") {
+      if (!this.options.sla.startOutOfScope) throw new Error("SLA OutOfScope gateway is not configured.");
+      return this.options.sla.startOutOfScope(ticket, step.slaCode).then(() => undefined);
+    }
+    if (step.kind === "startCorrected") {
+      if (!this.options.sla.startCorrected) throw new Error("SLA corrected-scope gateway is not configured.");
+      const occurredAt = step.occurredAt ? new Date(step.occurredAt) : command.occurredAt;
+      return this.options.sla.startCorrected(
+        ticket,
+        step.projectId,
+        step.severityId,
+        Number.isNaN(occurredAt.getTime()) ? command.occurredAt : occurredAt,
+      ).then(() => undefined);
     }
     if (step.kind === "pause") return this.options.sla.pause(ticket.id, step.reason, command.occurredAt, key, command.correlationId);
     if (step.kind === "resume") return this.options.sla.resume(ticket.id, command.occurredAt, key, command.correlationId);

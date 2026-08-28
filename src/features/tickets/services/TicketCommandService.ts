@@ -14,6 +14,7 @@ import type {
   IApprovalCommand,
   ITicketActionCommand,
   ICreateTicketCommand,
+  ICorrectTicketScopeCommand,
   ITriageTicketCommand,
   IMilestoneCommand,
   IResolveTicketCommand,
@@ -32,6 +33,7 @@ import type {
   ITicketReadModel,
   ITicketSlaSnapshot,
 } from "../contracts/ITicketContracts";
+import { normalizeTicketScopeResolutionState } from "../contracts/ITicketContracts";
 import { evaluateTktTransition } from "./policies/TicketTransitionPolicy";
 import type { ITicketWorkflowFormGateway, IIntakeTicketSourceGateway } from "../contracts/ITicketDependencyGateways";
 import TicketNumberService from "./TicketNumberService";
@@ -136,30 +138,87 @@ export class TicketCommandService implements ITicketCommandService {
     const requester = getTicketCreateRequester(command);
     const requesterEmail = requester.email;
     const requesterName = requester.name;
+    const createdAt = command.occurredAt || this.now();
+    const scopeResolutionState = command.scopeResolutionState || normalizeTicketScopeResolutionState(command.scopeStatus);
+    const isOutOfScope = scopeResolutionState === "OutOfScope";
+    const isCorrected = scopeResolutionState === "Corrected";
+    // Manual SN-first creation always requires a verified serial. Intake keeps
+    // its legacy compatibility until its caller audit is complete.
+    if ((command.creationContext === "Manual" || command.scopeResolutionState !== undefined) && !command.serialNumber?.trim()) {
+      return this.failure("ValidationFailed", "Số sê-ri là bắt buộc khi tạo Ticket.");
+    }
+    if (scopeResolutionState === "NeedsReview") {
+      return this.failure("ValidationFailed", "Thiết bị thuộc nhiều Dự án; cần chọn Dự án trước khi tạo Ticket.");
+    }
+    if (isCorrected) {
+      return this.failure("ValidationFailed", "Ticket đã bổ sung phạm vi phải được cập nhật tại màn hình chi tiết, không tạo mới từ form.");
+    }
+    if (isOutOfScope && (command.customerId !== undefined || command.projectId !== undefined || command.deviceId !== undefined)) {
+      return this.failure("ValidationFailed", "Ticket Ngoài phạm vi không được gắn Customer, Project hoặc Device.");
+    }
+    if (isCorrected && (command.customerId === undefined || command.projectId === undefined)) {
+      return this.failure("ValidationFailed", "Ticket hiệu chỉnh phải có Customer và Project hợp lệ.");
+    }
+    if (!isOutOfScope && !isCorrected && (command.customerId === undefined || command.projectId === undefined)) {
+      return this.failure("ValidationFailed", "Customer và Project phải được xác định từ số sê-ri trước khi tạo Ticket.");
+    }
+    // OutOfScope creation intentionally reuses the canonical Ticket create
+    // permission. It stores only the customer-provided serial, the OutOfScope
+    // state and the resolved OutOfScope SLA; canonical scope fields are added
+    // later through the Ticket-detail correction flow.
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.create))) return this.failure("Forbidden", "Actor cannot create a ticket.");
-    let snapshot;
-    try {
-      snapshot = await this.masterData.validateAndSnapshot({
-        customerId: command.customerId,
-        projectId: command.projectId,
-        deviceId: command.deviceId,
-      });
-    } catch (error) {
-      const classification = classifyTicketMasterDataError(error);
-      return this.failure(classification.code, error instanceof Error ? error.message : "Master data validation failed.", classification.context);
+
+    let snapshot: {
+      customerId: number;
+      projectId: number;
+      deviceId?: number;
+      customerCode?: string;
+      customerName?: string;
+      projectCode?: string;
+      projectName?: string;
+      deviceCode?: string;
+      serialNumber?: string;
+    } | undefined;
+    let outOfScopeSla: { severityId: number; snapshot: ITicketSlaSnapshot } | undefined;
+    if (isOutOfScope) {
+      const outOfScopeResolver = this.sla as ITicketSlaGateway & {
+        resolveOutOfScope?(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
+      };
+      if (!outOfScopeResolver.resolveOutOfScope) {
+        return this.failure("NotConfigured", "SLA Ngoài phạm vi chưa được cấu hình cho Ticket.");
+      }
+      try {
+        outOfScopeSla = await outOfScopeResolver.resolveOutOfScope({ slaCode: "Out of scope", occurredAt: createdAt });
+      } catch (error) {
+        return this.failure(
+          "SlaNotConfigured",
+          error instanceof Error ? error.message : "Không thể xác định SLA Ngoài phạm vi.",
+          { scope: "SLA" },
+        );
+      }
+    } else {
+      try {
+        snapshot = await this.masterData.validateAndSnapshot({
+          customerId: command.customerId as number,
+          projectId: command.projectId as number,
+          deviceId: command.deviceId,
+        });
+      } catch (error) {
+        const classification = classifyTicketMasterDataError(error);
+        return this.failure(classification.code, error instanceof Error ? error.message : "Master data validation failed.", classification.context);
+      }
+      const createResource: ITicketAuthorizationResource = {
+        id: 0,
+        customerId: snapshot.customerId,
+        customerKey: snapshot.customerCode,
+        projectKey: snapshot.projectCode,
+        createdByEmail: command.actor.email.trim().toLowerCase(),
+      };
+      if (!(await this.isActionAllowed(command.actor, createResource, TICKET_PERMISSION_ACTION_CODES.create))) {
+        return this.failure("Forbidden", "Actor cannot create a ticket in the selected data scope.");
+      }
     }
-    const createResource: ITicketAuthorizationResource = {
-      id: 0,
-      customerId: snapshot.customerId,
-      customerKey: snapshot.customerCode,
-      projectKey: snapshot.projectCode,
-      createdByEmail: command.actor.email.trim().toLowerCase(),
-    };
-    if (!(await this.isActionAllowed(command.actor, createResource, TICKET_PERMISSION_ACTION_CODES.create))) {
-      return this.failure("Forbidden", "Actor cannot create a ticket in the selected data scope.");
-    }
-    const createdAt = command.occurredAt || this.now();
 
     const allocator = this.numberService || (this.store.exists
       ? new TicketNumberService({ exists: (ticketNumber) => this.store.exists!(ticketNumber) })
@@ -187,13 +246,21 @@ export class TicketCommandService implements ITicketCommandService {
       requesterEmail: requesterEmail || undefined,
       requesterName: requesterName || undefined,
       createdByEmail: command.actor.email.trim().toLowerCase(),
-      customerId: snapshot.customerId,
-      projectId: snapshot.projectId,
-      deviceId: snapshot.deviceId,
-      serialNumber: command.serialNumber || snapshot.serialNumber,
-      customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
-      projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
-      deviceSnapshot: snapshot.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber } : undefined,
+      customerId: snapshot?.customerId,
+      projectId: snapshot?.projectId,
+      deviceId: snapshot?.deviceId,
+      severityId: outOfScopeSla?.severityId,
+      // Out-of-scope tickets skip the normal Project triage and keep the
+      // classification supplied by the create form.
+      priority: (isOutOfScope || isCorrected) ? command.priority : undefined,
+      ticketType: (isOutOfScope || isCorrected) ? command.ticketType : undefined,
+      serialNumber: command.serialNumber?.trim() || snapshot?.serialNumber,
+      scopeResolutionState: scopeResolutionState || (snapshot ? "Matched" : undefined),
+      scopeStatus: String(scopeResolutionState) === "Matched" ? "InScope" : String(scopeResolutionState) === "NeedsReview" ? "NeedsReview" : String(scopeResolutionState) === "OutOfScope" ? "OutOfScope" : command.scopeStatus,
+      customerSnapshot: snapshot ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName } : undefined,
+      projectSnapshot: snapshot ? { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName } : undefined,
+      deviceSnapshot: snapshot?.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber } : undefined,
+      slaSnapshot: outOfScopeSla?.snapshot,
       createdAt,
       version: "1",
     };
@@ -202,6 +269,26 @@ export class TicketCommandService implements ITicketCommandService {
     if (!created.version) throw new Error(`Ticket #${created.id} was created without a SharePoint version/ETag.`);
 
     const failedSideEffects: string[] = [];
+
+    if (isOutOfScope) {
+      try {
+        const slaResult = await this.slaTransitionCoordinator.execute({
+          ticket: created,
+          command: { ...command, ticketId: created.id },
+          operationType: "CreateOutOfScopeSla",
+          activityType: "Status",
+          actionCode: TICKET_PERMISSION_ACTION_CODES.create,
+          changes: {},
+          slaStep: { kind: "startOutOfScope", slaCode: "Out of scope" },
+        });
+        if (!slaResult.ok) {
+          failedSideEffects.push("đồng bộ SLA Ngoài phạm vi (đã ghi journal Pending để thử lại)");
+        }
+      } catch (error) {
+        failedSideEffects.push("đồng bộ SLA Ngoài phạm vi (đã tạo Ticket, cần thử lại)");
+        ticketDiagnosticWarn("[TKT_CREATE_OUT_OF_SCOPE_SLA_FAILED]", { ticketId: created.id, error });
+      }
+    }
 
     try {
       await this.appendActivity(created.id, "Created", command, undefined, created);
@@ -225,9 +312,83 @@ export class TicketCommandService implements ITicketCommandService {
     return { ok: true, value: created };
   }
 
+  public async correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
+    const current = await this.store.getById(command.ticketId);
+    if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    const currentState = current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus);
+    if (currentState !== "OutOfScope") return this.failure("ValidationFailed", "Chỉ Ticket ngoài phạm vi mới được hiệu chỉnh phạm vi.");
+    if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket đã thay đổi; vui lòng tải lại trước khi hiệu chỉnh.");
+    if (!command.reason.trim()) return this.failure("ValidationFailed", "Lý do hiệu chỉnh phạm vi là bắt buộc.");
+    // Scope correction is an edit/update of an existing Ticket. Per the
+    // business override, reuse the existing status-update permission instead
+    // of introducing a new RBAC action.
+    if (!(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.statusUpdate))) {
+      return this.failure("Forbidden", "Bạn không có quyền hiệu chỉnh phạm vi Ticket.");
+    }
+
+    let snapshot: Awaited<ReturnType<ITicketMasterDataGateway["validateAndSnapshot"]>>;
+    try {
+      snapshot = await this.masterData.validateAndSnapshot({
+        customerId: command.customerId,
+        projectId: command.projectId,
+        deviceId: command.deviceId,
+      });
+    } catch (error) {
+      const classification = classifyTicketMasterDataError(error);
+      return this.failure(classification.code, error instanceof Error ? error.message : "Không thể xác minh quan hệ Customer–Project–Device.", classification.context);
+    }
+
+    // Filling canonical Customer/Project/Device later is a data correction,
+    // not a new SLA decision. The Ticket keeps the OutOfScope SLA that was
+    // started at creation even when the selected Project has its own SLA.
+    const candidate: ITicketReadModel = {
+      ...current,
+      customerId: snapshot.customerId,
+      projectId: snapshot.projectId,
+      deviceId: snapshot.deviceId,
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
+      customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
+      projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
+      deviceSnapshot: snapshot.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber || current.serialNumber } : undefined,
+      version: nextTicketVersion(current),
+    };
+    const warnings: string[] = [];
+    const transitionResult = await this.slaTransitionCoordinator.execute({
+      ticket: current,
+      command,
+      operationType: "ScopeCorrection",
+      activityType: "Status",
+      actionCode: TICKET_PERMISSION_ACTION_CODES.statusUpdate,
+      changes: {
+        customerId: candidate.customerId,
+        projectId: candidate.projectId,
+        deviceId: candidate.deviceId,
+        scopeResolutionState: candidate.scopeResolutionState,
+        scopeStatus: candidate.scopeStatus,
+        customerSnapshot: candidate.customerSnapshot,
+        projectSnapshot: candidate.projectSnapshot,
+        deviceSnapshot: candidate.deviceSnapshot,
+        version: nextTicketVersion(current),
+      },
+    });
+    if (!transitionResult.ok || !transitionResult.value) return transitionResult;
+    const updated = transitionResult.value;
+    try {
+      await this.appendActivity(updated.id, "ScopeCorrection", command, current, updated, command.reason.trim(), undefined, undefined, `scope-correction:${updated.id}:${command.correlationId}`);
+    } catch (error) {
+      warnings.push("nhật ký hiệu chỉnh phạm vi");
+      ticketDiagnosticWarn("[TKT_SCOPE_CORRECTION_ACTIVITY_FAILED]", { ticketId: updated.id, error });
+    }
+    return warnings.length
+      ? { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket đã hiệu chỉnh, nhưng còn: ${warnings.join(", ")}.` }
+      : { ok: true, value: updated };
+  }
+
   public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
+    if ((current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus)) === "OutOfScope") return this.failure("ValidationFailed", "Ticket Ngoài phạm vi đã có SLA; không cần phân loại lại theo Project.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.triage"))) return this.failure("Forbidden", "Actor cannot triage this ticket.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");

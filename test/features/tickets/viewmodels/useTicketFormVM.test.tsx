@@ -23,6 +23,115 @@ const validInitialValues = {
 };
 
 describe("useTicketFormVM create classification", () => {
+  it("maps Customer and Device, then requires a Project choice when SN links to multiple Projects", async () => {
+    const serialProjects = [
+      { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
+      { id: 11, customerId: 2, code: "PRJ-02", label: "Project 02", isActive: true },
+    ];
+    const onSerialResolved = jest.fn();
+    const resolveSerial = jest.fn().mockResolvedValue({
+      customerId: 1,
+      projectId: 10,
+      serialNumber: "SN-901",
+      device: { id: 901, label: "Router trung tâm", serial: "SN-901", supportProjectId: 10 },
+      projects: serialProjects,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, customerId: undefined, supportProjectId: undefined, serial: "SN-901" },
+        supportCustomers: [...customers, { id: 2, code: "CUST-02", label: "Customer 02" }],
+        supportProjects: serialProjects,
+        resolveSerial,
+        onSerialResolved,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(resolveSerial).toHaveBeenCalledWith("SN-901");
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 1,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: 901,
+      serial: "SN-901",
+      scopeStatus: "NeedsReview",
+    }));
+    expect(vm.serialLookupStatus).toBe("found");
+    expect(vm.serialProjectIds).toEqual([10, 11]);
+    expect(vm.serialLookupMessage).toContain("2 dự án liên kết");
+    expect(onSerialResolved).toHaveBeenCalledWith(expect.objectContaining({ customerId: 1, projectId: 10 }));
+
+    act(() => vm.handleScopeChange("supportProjectId", 11));
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 2,
+      supportProjectId: 11,
+      deviceId: 901,
+      serial: "SN-901",
+      scopeStatus: "InScope",
+    }));
+  });
+
+  it("opens manual scope entry when the serial lookup has no match", async () => {
+    const onSerialResolved = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, deviceId: 901, serial: "UNKNOWN-SN" },
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        onSerialResolved,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(vm.serialLookupStatus).toBe("notFound");
+    expect(vm.values).toEqual(expect.objectContaining({ serial: "UNKNOWN-SN" }));
+    expect(vm.values.customerId).toBeUndefined();
+    expect(vm.values.supportProjectId).toBeUndefined();
+    expect(vm.values.deviceId).toBeUndefined();
+    expect(onSerialResolved).toHaveBeenCalledWith(undefined);
+  });
+
+  it("keeps Customer and Project when the manual flow selects a device", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        supportDevices: [{ id: 901, label: "Router", serial: "SN-901", supportProjectId: 10 }],
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleDeviceSelected({
+      id: 901,
+      label: "Router",
+      serial: "SN-901",
+      supportProjectId: 10,
+    }));
+
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 1,
+      supportProjectId: 10,
+      projectId: 10,
+      deviceId: 901,
+      serial: "SN-901",
+      scopeStatus: "InScope",
+    }));
+    expect(vm.serialLookupStatus).toBe("found");
+  });
+
   it("preserves classification values supplied by an upstream intake source", () => {
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
@@ -69,24 +178,79 @@ describe("useTicketFormVM create classification", () => {
 
   it("resolves SLA before opening the confirmation dialog", async () => {
     const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01", responseMinutes: 30 });
+    const resolveSerial = jest.fn().mockResolvedValue({
+      customerId: 1,
+      projectId: 10,
+      serialNumber: "SN-901",
+      device: { id: 901, label: "Router", serial: "SN-901", supportProjectId: 10 },
+      projects: [{ id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true }],
+    });
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {
       vm = useTicketFormVM({
-        initialValues: validInitialValues,
+        initialValues: { ...validInitialValues, serial: "SN-901", scopeStatus: "InScope" },
         supportCustomers: customers,
         supportProjects: projects,
         severityOptions: severities,
+        preferredSeverityId: 1,
         resolveSlaConfiguration,
+        resolveSerial,
         onSubmit: jest.fn(),
       });
       return null;
     };
 
     create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     act(() => vm.initiateSubmit());
 
     expect(resolveSlaConfiguration).toHaveBeenCalledWith(10, 1);
+    expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
+  it("marks an unknown serial OutOfScope and resolves the OutOfScope SLA without extra scope fields", async () => {
+    const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
+      policyCode: "Out of scope",
+      responseMinutes: 500,
+      resolutionMinutes: 720000,
+      severityId: 15,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+          serial: "UNKNOWN-SN",
+        },
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        resolveOutOfScopeSla,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(vm.serialLookupStatus).toBe("notFound");
+    expect(vm.values).toEqual(expect.objectContaining({
+      serial: "UNKNOWN-SN",
+      scopeStatus: "OutOfScope",
+      customerId: undefined,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+      severityId: 15,
+    }));
+    expect(resolveOutOfScopeSla).toHaveBeenCalled();
+    act(() => vm.initiateSubmit());
     expect(vm.isConfirmDialogOpen).toBe(true);
   });
 

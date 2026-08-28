@@ -13,6 +13,8 @@ import type {
   ITicketSlaSnapshot,
   TktApprovalStatus,
   TktWaitingReason,
+  TicketScopeStatus,
+  TicketScopeResolutionState,
 } from "../contracts/ITicketContracts";
 import type { TicketSlaRelationState } from "../contracts/ITicketDependencyGateways";
 import type { ISharePointAttachment } from "@core/models";
@@ -35,6 +37,8 @@ export interface ITicket {
   ticketType?: string;
   technologyKey?: string;
   serialNumber?: string;
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
   customerId?: number;
   supportProjectId?: number;
   categoryId?: number;

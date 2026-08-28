@@ -27,6 +27,8 @@ export interface ITicketClassificationFieldsProps {
   severityLoading?: boolean;
   severityConfigurationMessage?: string;
   severityConfigurationWarning?: string;
+  /** OutOfScope SLA supplies severity from its published definition. */
+  severityRequired?: boolean;
   onChange(field: TicketClassificationField, value: number | string | undefined): void;
 }
 
@@ -40,6 +42,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
   severityLoading = false,
   severityConfigurationMessage,
   severityConfigurationWarning,
+  severityRequired = true,
   onChange,
 }) => {
   return (
@@ -57,7 +60,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
           onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
           options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
           placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}
-          required
+          required={severityRequired}
           searchable
           value={severityLoading || severityConfigurationMessage || values.severityId === undefined ? "" : String(values.severityId)}
         />

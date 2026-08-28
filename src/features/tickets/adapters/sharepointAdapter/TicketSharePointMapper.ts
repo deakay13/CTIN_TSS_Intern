@@ -3,6 +3,9 @@ import {
   TKT_APPROVAL_STATUSES,
   TKT_CHANNELS,
   TKT_WAITING_REASONS,
+  TICKET_SCOPE_STATUSES,
+  TICKET_SCOPE_RESOLUTION_STATES,
+  normalizeTicketScopeResolutionState,
   type ITicketReadModel,
   type ITicketSlaSnapshot,
   type TktStatus,
@@ -53,6 +56,8 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.projectCode,
   TICKET_FIELDS.deviceCode,
   TICKET_FIELDS.serialNumber,
+  TICKET_FIELDS.scopeStatus,
+  TICKET_FIELDS.scopeResolutionState,
   TICKET_FIELDS.priority,
   TICKET_FIELDS.ticketType,
   TICKET_FIELDS.approvalStatus,
@@ -98,14 +103,34 @@ export const TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.slaSnapshotJson,
 ] as const;
 
+/**
+ * ScopeResolutionState was introduced after the first TestSite schema. Keep a
+ * read projection without it so existing Tickets remain readable while a site
+ * is being migrated. No reported/duplicate scope fields are part of the active
+ * contract.
+ */
+const SCOPE_CONTRACT_FIELD_NAMES = new Set<string>([
+  TICKET_FIELDS.scopeResolutionState,
+]);
+
+export const LEGACY_TICKET_SELECT_FIELDS = TICKET_SELECT_FIELDS.filter(
+  (field) => !SCOPE_CONTRACT_FIELD_NAMES.has(field),
+);
+
+export const isMissingTicketScopeContractFieldError = (error: unknown): boolean => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!/does not exist/i.test(message)) return false;
+  return Array.from(SCOPE_CONTRACT_FIELD_NAMES).some((field) => message.includes(field));
+};
+
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const id = requiredNumber(item[TICKET_FIELDS.id], "Ticket Id");
   const ticketCode = requiredText(item[TICKET_FIELDS.ticketNumber], "TicketCode");
   const subject = requiredText(item[TICKET_FIELDS.subject], "Subject");
   const status = requiredStatus(item[TICKET_FIELDS.status]);
   const source = requiredChoice(item[TICKET_FIELDS.source], TKT_CHANNELS, "Channel");
-  const customerId = lookupId(item[TICKET_FIELDS.customerLookup], item[TICKET_FIELDS.customerLookupId], "CustomerId");
-  const projectId = lookupId(item[TICKET_FIELDS.projectLookup], item[TICKET_FIELDS.projectLookupId], "ProjectId");
+  const customerId = optionalLookupId(item[TICKET_FIELDS.customerLookup], item[TICKET_FIELDS.customerLookupId]);
+  const projectId = optionalLookupId(item[TICKET_FIELDS.projectLookup], item[TICKET_FIELDS.projectLookupId]);
   const createdAt = requiredDate(item[TICKET_FIELDS.createdAt], "Created");
 
   const waitingReason = optionalChoice(
@@ -133,6 +158,12 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const projectCode = optionalText(item[TICKET_FIELDS.projectCode]);
   const deviceCode = optionalText(item[TICKET_FIELDS.deviceCode]);
   const serialNumber = optionalText(item[TICKET_FIELDS.serialNumber]);
+  const legacyScopeStatus = optionalChoice(item[TICKET_FIELDS.scopeStatus], TICKET_SCOPE_STATUSES, "ScopeStatus");
+  const rawScopeResolutionState = optionalText(item[TICKET_FIELDS.scopeResolutionState]);
+  const scopeResolutionState = rawScopeResolutionState
+    ? optionalChoice(rawScopeResolutionState, TICKET_SCOPE_RESOLUTION_STATES, "ScopeResolutionState")
+    : normalizeTicketScopeResolutionState(legacyScopeStatus);
+  const scopeStatus = legacyScopeStatus;
   const customerLookup = lookupObject(item[TICKET_FIELDS.customerLookup]);
   const projectLookup = lookupObject(item[TICKET_FIELDS.projectLookup]);
   const deviceLookup = lookupObject(item[TICKET_FIELDS.deviceLookup]);
@@ -158,6 +189,8 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     priority: optionalText(item[TICKET_FIELDS.priority]),
     ticketType: optionalText(item[TICKET_FIELDS.ticketType]),
     serialNumber,
+    scopeResolutionState,
+    scopeStatus,
     assignedTeamId,
     assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
     createdByEmail: personEmail(item.Author),
@@ -167,16 +200,20 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     workaround: richText(item[TICKET_FIELDS.workaround]),
     resolution: richText(item[TICKET_FIELDS.resolution]),
     closureFormResponseId,
-    customerSnapshot: parseSnapshot(item[TICKET_FIELDS.customerSnapshotJson], TICKET_FIELDS.customerSnapshotJson) || {
-      id: customerId,
-      code: customerCode || optionalText(customerLookup?.CustomerCode),
-      name: optionalText(customerLookup?.CustomerCode),
-    },
-    projectSnapshot: parseSnapshot(item[TICKET_FIELDS.projectSnapshotJson], TICKET_FIELDS.projectSnapshotJson) || {
-      id: projectId,
-      code: projectCode || optionalText(projectLookup?.ProjectCode),
-      name: optionalText(projectLookup?.ProjectCode),
-    },
+    customerSnapshot: customerId
+      ? parseSnapshot(item[TICKET_FIELDS.customerSnapshotJson], TICKET_FIELDS.customerSnapshotJson) || {
+          id: customerId,
+          code: customerCode || optionalText(customerLookup?.CustomerCode),
+          name: optionalText(customerLookup?.CustomerCode),
+        }
+      : undefined,
+    projectSnapshot: projectId
+      ? parseSnapshot(item[TICKET_FIELDS.projectSnapshotJson], TICKET_FIELDS.projectSnapshotJson) || {
+          id: projectId,
+          code: projectCode || optionalText(projectLookup?.ProjectCode),
+          name: optionalText(projectLookup?.ProjectCode),
+        }
+      : undefined,
     deviceSnapshot: deviceId
       ? parseSnapshot(item[TICKET_FIELDS.deviceSnapshotJson], TICKET_FIELDS.deviceSnapshotJson) || {
           id: deviceId,
@@ -233,12 +270,6 @@ export function mapSharePointTicketsPartially(items: readonly TicketListItem[]):
 
 function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; Level?: string; TeamCode?: string } | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
-}
-
-function lookupId(value: unknown, valueId: unknown, field: string): number {
-  const result = optionalLookupId(value, valueId);
-  if (!result) throw new Error(`Ticket is missing required lookup ${field}.`);
-  return result;
 }
 
 function optionalLookupId(value: unknown, valueId: unknown): number | undefined {

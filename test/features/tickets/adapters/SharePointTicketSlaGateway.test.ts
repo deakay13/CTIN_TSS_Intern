@@ -23,6 +23,69 @@ describe("SharePointTicketSlaGateway", () => {
     })).resolves.toEqual({ state: "NotConfigured" });
   });
 
+  it("resolves the published OutOfScope SLA by SlaCode without a Project", async () => {
+    const gateway = createGateway();
+    (gateway as any).periodCalendarLookupFieldPromise = Promise.resolve("CalendarId");
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([{
+        Id: 14,
+        SeverityId: { Id: 15 },
+        SlaCode: "Out of scope",
+        OData__UIVersionString: "3.0",
+        Status: "Published",
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2027-01-01T00:00:00.000Z",
+        ResponseMinutes: 500,
+        ResolutionDays: 500,
+        CalendarId: { Id: 1 },
+      }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Monday",
+        StartMinuteOfDay: 0,
+        EndMinuteOfDay: 1440,
+        PeriodOrder: 1,
+      }]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
+      Id: 1,
+      CalendarCode: "CLD-01",
+      TimeZoneId: "Asia/Ho_Chi_Minh",
+      Status: "Published",
+    });
+
+    const resolved = await gateway.resolveOutOfScope({
+      slaCode: "Out of scope",
+      occurredAt: new Date("2026-08-27T01:00:00.000Z"),
+    });
+
+    expect(resolved.severityId).toBe(15);
+    expect(resolved.snapshot).toEqual(expect.objectContaining({
+      policyCode: "Out of scope",
+      policyRevisionLabel: "3.0",
+      state: "OnTrack",
+    }));
+    expect(resolved.snapshot.responseDueAt).toBeInstanceOf(Date);
+    expect(resolved.snapshot.resolutionDueAt).toBeInstanceOf(Date);
+    expect(gateway.getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      filter: "SlaCode eq 'Out of scope'",
+      top: 20,
+    }));
+  });
+
+  it("rejects ambiguous effective OutOfScope SLA definitions", async () => {
+    const gateway = createGateway();
+    jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([
+      { Id: 14, SeverityId: { Id: 15 }, SlaCode: "Out of scope", OData__UIVersionString: "1.0", Status: "Published", EffectiveFrom: "2026-01-01T00:00:00.000Z", CalendarId: { Id: 1 }, ResponseMinutes: 500 },
+      { Id: 15, SeverityId: { Id: 15 }, SlaCode: "Out of scope", OData__UIVersionString: "2.0", Status: "Published", EffectiveFrom: "2026-02-01T00:00:00.000Z", CalendarId: { Id: 1 }, ResponseMinutes: 500 },
+    ]);
+
+    await expect(gateway.resolveOutOfScope({
+      slaCode: "Out of scope",
+      occurredAt: new Date("2026-08-27T01:00:00.000Z"),
+    })).rejects.toThrow("Có nhiều SLA 'Out of scope' đang đồng thời hiệu lực");
+  });
+
   it("uses the Project default SLA when no Project and Severity mapping exists", async () => {
     const gateway = createGateway();
     jest.spyOn(gateway, "getAllItems")

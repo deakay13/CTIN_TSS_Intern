@@ -31,6 +31,7 @@ import { TicketReasonActionForm } from "./TicketReasonActionForm";
 import { TicketWorklogForm } from "./TicketWorklogForm";
 import { TicketMilestoneForm, type TicketManualMilestone } from "./TicketMilestoneForm";
 import { TicketResolutionContentForm } from "./TicketResolutionContentForm";
+import { TicketScopeCorrectionForm, type ITicketScopeCorrectionValues } from "./TicketScopeCorrectionForm";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketActionPanel.module.scss";
 import { getTicketStatusLabel } from "../ticketStatusPresentation";
@@ -42,7 +43,7 @@ import { formatSupportContact, formatTicketSeverityDisplay } from "@features/sup
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
 
-export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
+export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 export interface ITicketAssignmentSubmissionResult { readonly warning?: string; }
 
 export interface ITicketActionPanelProps {
@@ -72,6 +73,7 @@ export interface ITicketActionPanelProps {
   canCancel?: boolean;
   canWorklog?: boolean;
   canMilestone?: boolean;
+  canCorrectScope?: boolean;
   canOverrideSla?: boolean;
   onClose(): void;
   onNavigateToDetail?(ticketId: number | string): void;
@@ -91,6 +93,7 @@ export interface ITicketActionPanelProps {
   onEscalate?(ticketId: number | string, reason: string, expectedVersion?: string, formResponseId?: number): Promise<void> | void;
   onWorklog?(ticketId: number | string, input: ITicketWorklogInput, expectedVersion?: string): Promise<string | void> | string | void;
   onMilestone?(ticketId: number | string, milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
+  onCorrectScope?(ticketId: number | string, values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
 }
 
@@ -128,6 +131,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   onEscalate,
   onWorklog,
   onMilestone,
+  onCorrectScope,
   closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType>(initialAction);
@@ -428,6 +432,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           canWorklog={effectiveCanWorklog}
           canUpdateResolutionContent={effectiveCanUpdateResolutionContent}
           canMilestone={effectiveCanMilestone}
+          canCorrectScope={Boolean(onCorrectScope) && allows("canCorrectScope")}
           onSelectAction={(action) => {
             if (action === "triage") setCurrentWizardStep(1);
             if (action === "assign") setCurrentWizardStep(2);
@@ -516,6 +521,17 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onSubmit={onUpdateResolutionContent}
           onSuccess={(msg) => { setSuccessMessage(msg); onClose(); }}
           onError={setError}
+        />
+      )}
+
+      {activeAction === "correctScope" && onCorrectScope && (
+        <TicketScopeCorrectionForm
+          catalogAdapter={catalogAdapter}
+          onBack={handleBack}
+          onError={setError}
+          onSubmit={(values, expectedVersion) => onCorrectScope(ticket.id, values, expectedVersion)}
+          onSuccess={(message) => { setSuccessMessage(message); onClose(); }}
+          ticket={ticket}
         />
       )}
 

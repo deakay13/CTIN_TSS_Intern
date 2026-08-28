@@ -8,8 +8,34 @@ import { TicketDevicePicker } from "@features/tickets/components/TicketForm/Tick
 import { TicketScopeFields } from "@features/tickets/components/TicketForm/TicketScopeFields";
 
 describe("TicketDevicePicker", () => {
-  it("updates both device and serial when a lazy-loaded option is selected", () => {
+  it("shows every Project linked to the resolved serial even across Customers", () => {
+    const renderer = create(React.createElement(TicketScopeFields, {
+      values: { customerId: 52, supportProjectId: 101, deviceId: 901, serial: "SN-901" },
+      errors: {},
+      customers: [{ id: 52, label: "Khách hàng A" }, { id: 53, label: "Khách hàng B" }],
+      projects: [
+        { id: 101, customerId: 52, label: "Dự án A" },
+        { id: 102, customerId: 53, label: "Dự án B" },
+        { id: 103, customerId: 52, label: "Dự án không gắn thiết bị" },
+      ],
+      devices: [{ id: 901, label: "Router", serial: "SN-901", supportProjectId: 101 }],
+      serialProjectIds: [101, 102],
+      loadSerialOptions: jest.fn().mockResolvedValue([]),
+      loadDeviceOptions: jest.fn(),
+      onCheckSerial: jest.fn(),
+      onChange: jest.fn(),
+    }));
+
+    const projectField = renderer.root.findByProps({ label: "Dự án" });
+    expect(projectField.props.options).toEqual([
+      { value: "101", label: "Dự án A" },
+      { value: "102", label: "Dự án B" },
+    ]);
+  });
+
+  it("applies a lazy-loaded device selection atomically", () => {
     const onChange = jest.fn();
+    const onDeviceSelected = jest.fn();
     const renderer = create(React.createElement(TicketScopeFields, {
       values: { customerId: 52, supportProjectId: 101, serial: "" },
       errors: {},
@@ -17,6 +43,8 @@ describe("TicketDevicePicker", () => {
       projects: [{ id: 101, customerId: 52, label: "Dự án miền Nam" }],
       devices: [{ id: 901, label: "Router trung tâm", serial: "SN-901", supportProjectId: 101 }],
       loadDeviceOptions: jest.fn(),
+      onCheckSerial: jest.fn(),
+      onDeviceSelected,
       onChange,
     }));
 
@@ -27,8 +55,8 @@ describe("TicketDevicePicker", () => {
       supportProjectId: 101,
     }));
 
-    expect(onChange).toHaveBeenNthCalledWith(1, "deviceId", 901);
-    expect(onChange).toHaveBeenNthCalledWith(2, "serial", "SN-901");
+    expect(onDeviceSelected).toHaveBeenCalledWith(expect.objectContaining({ id: 901, serial: "SN-901" }));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not reload when the parent provides a new load callback", async () => {

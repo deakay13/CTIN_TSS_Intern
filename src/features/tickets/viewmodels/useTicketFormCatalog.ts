@@ -1,6 +1,6 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
-import type { TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
+import type { ITicketSerialResolution, TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 import { formatTicketSeverityDisplay } from "@features/supportCore";
@@ -44,6 +44,7 @@ export const useTicketFormCatalog = ({
 }: IUseTicketFormCatalogOptions) => {
   const [customers, setCustomers] = React.useState<readonly ITicketCustomerOption[]>(supportCustomers);
   const [projects, setProjects] = React.useState<readonly ITicketScopeProjectOption[]>(supportProjects);
+  const [serialProjects, setSerialProjects] = React.useState<readonly ITicketScopeProjectOption[]>([]);
   const [devices, setDevices] = React.useState<readonly ITicketDeviceOption[]>(supportDevices);
   const [severities, setSeverities] = React.useState<readonly ITicketSeverityOption[]>(catalogAdapter ? [] : severityOptions);
   const [priorities, setPriorities] = React.useState<readonly ITicketPriorityOption[]>(priorityOptions);
@@ -76,6 +77,13 @@ export const useTicketFormCatalog = ({
   const [reloadToken, setReloadToken] = React.useState(0);
   const activeProjectIdRef = React.useRef(activeProjectId);
   activeProjectIdRef.current = activeProjectId;
+
+  const availableProjects = React.useMemo(() => {
+    const byId = new Map<number, ITicketScopeProjectOption>();
+    projects.forEach((project) => byId.set(project.id, project));
+    serialProjects.forEach((project) => byId.set(project.id, project));
+    return Array.from(byId.values());
+  }, [projects, serialProjects]);
 
   // Sync prop changes
   React.useEffect(() => {
@@ -197,18 +205,44 @@ export const useTicketFormCatalog = ({
     let isMounted = true;
 
     if (!activeCustomerId) {
-      setProjects([]);
-      setIsLoadingProjects(false);
+      // OutOfScope SN tickets may choose an existing Project. Load a bounded
+      // first page through the adapter's global-project seam instead of
+      // requiring a Customer first.
+      if (mode === "create" && catalogAdapter.loadProjects) {
+        setIsLoadingProjects(true);
+        void catalogAdapter.loadProjects().then((loaded) => {
+          if (isMounted) {
+            setProjects(loaded);
+            setIsLoadingProjects(false);
+          }
+        }).catch((reason: unknown) => {
+          if (isMounted) {
+            setIsLoadingProjects(false);
+            setError(toTicketUserMessage(reason, "Không thể tải danh sách Dự án hỗ trợ."));
+          }
+        });
+      } else {
+        setProjects([]);
+        setIsLoadingProjects(false);
+      }
       return () => {
         isMounted = false;
       };
     }
 
-    setProjects([]);
+    // Keep the selected Project in the option set while a correction flow
+    // reloads projects for a newly edited Customer.  Normal Customer changes
+    // clear activeProjectId first, so they still reset the list immediately.
+    if (activeProjectIdRef.current === undefined) setProjects([]);
     setIsLoadingProjects(true);
     void catalogAdapter.loadProjects(activeCustomerId).then((loaded) => {
       if (isMounted) {
-        setProjects(loaded);
+        setProjects((current) => {
+          const selectedProjectId = activeProjectIdRef.current;
+          if (!selectedProjectId || loaded.some((project) => project.id === selectedProjectId)) return loaded;
+          const selectedProject = current.find((project) => project.id === selectedProjectId);
+          return selectedProject ? [...loaded, selectedProject] : loaded;
+        });
         setIsLoadingProjects(false);
       }
     }).catch((reason: unknown) => {
@@ -223,9 +257,14 @@ export const useTicketFormCatalog = ({
     };
   }, [activeCustomerId, catalogAdapter, mode, reloadToken, supportProjects.length]);
 
-  // Reset project-scoped device options; the picker loads detail pages on demand.
+  // Keep a device resolved by SN when the lookup activates its Project; discard only
+  // options that belong to a different Project.
   React.useEffect(() => {
-    if (supportDevices.length === 0) setDevices([]);
+    if (supportDevices.length === 0) {
+      setDevices((current) => activeProjectId === undefined
+        ? []
+        : current.filter((device) => device.supportProjectId === undefined || device.supportProjectId === activeProjectId));
+    }
   }, [activeProjectId, supportDevices.length]);
 
   const loadDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
@@ -267,6 +306,31 @@ export const useTicketFormCatalog = ({
     }
   }, [activeProjectId, catalogAdapter, mode, supportDevices]);
 
+  const resolveSerial = React.useCallback(async (serialNumber: string): Promise<ITicketSerialResolution | undefined> => {
+    if (!catalogAdapter || mode !== "create") return undefined;
+    const resolved = await catalogAdapter.resolveSerial(serialNumber);
+    if (resolved) {
+      setSerialProjects(resolved.projects);
+      setDevices((current) => {
+        const byId = new Map<number, ITicketDeviceOption>();
+        current.forEach((device) => byId.set(device.id, device));
+        byId.set(resolved.device.id, resolved.device);
+        return Array.from(byId.values());
+      });
+    } else setSerialProjects([]);
+    return resolved;
+  }, [catalogAdapter, mode]);
+
+  const searchSerialOptions = React.useCallback(async (keyword: string): Promise<readonly ITicketDeviceOption[]> => {
+    if (!catalogAdapter || mode !== "create") return [];
+    try {
+      return await catalogAdapter.searchSerialOptions(keyword);
+    } catch (reason) {
+      setError(toTicketUserMessage(reason, "Không thể lọc danh sách số sê-ri từ SharePoint."));
+      throw reason;
+    }
+  }, [catalogAdapter, mode]);
+
   React.useEffect(() => {
     if (mode !== "create" || !activeProjectId || supportDevices.length > 0 || devices.length > 0) return;
     void loadDeviceOptions("").catch(() => undefined);
@@ -274,7 +338,7 @@ export const useTicketFormCatalog = ({
 
   return {
     customers,
-    projects,
+    projects: availableProjects,
     devices,
     severities,
     priorities,
@@ -287,6 +351,8 @@ export const useTicketFormCatalog = ({
     preferredSeverityId,
     severityConfigurationMessage,
     loadDeviceOptions,
+    searchSerialOptions: catalogAdapter ? searchSerialOptions : undefined,
+    resolveSerial: catalogAdapter ? resolveSerial : undefined,
     error,
     retry: () => {
       setError(undefined);

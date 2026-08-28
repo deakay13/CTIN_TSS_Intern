@@ -27,6 +27,8 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   domainKey: readModel.domainKey,
   specializationKey: readModel.specializationKey,
   serialNumber: readModel.serialNumber,
+  scopeStatus: readModel.scopeStatus,
+  scopeResolutionState: readModel.scopeResolutionState,
   severityLevel: readModel.severityLevel,
   rootCause: readModel.rootCause,
   workaround: readModel.workaround,

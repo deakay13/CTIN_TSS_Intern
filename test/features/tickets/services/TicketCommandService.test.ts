@@ -135,6 +135,291 @@ describe("TicketCommandService", () => {
     expect(sla.calls).not.toContain("start:1");
   });
 
+  it("creates an OutOfScope Ticket from the serial and starts the code-based SLA without master-data lookups", async () => {
+    const { service, sla, masterData, store, access } = createService();
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({
+      scopeStatus: "OutOfScope",
+      serialNumber: "UNKNOWN-SN",
+      severityId: 15,
+      slaSnapshot: expect.objectContaining({ policyCode: "Out of scope" }),
+    }));
+    expect(result.value).not.toEqual(expect.objectContaining({ customerId: expect.anything(), projectId: expect.anything(), deviceId: expect.anything() }));
+    expect(validateAndSnapshot).not.toHaveBeenCalled();
+    expect(sla.calls).toEqual(expect.arrayContaining([
+      "resolveOutOfScope:Out of scope",
+      `startOutOfScope:${result.value!.id}:Out of scope`,
+    ]));
+    expect((await store.list()).every((ticket) => ticket.scopeStatus === "OutOfScope")).toBe(true);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
+    expect(access.actionCalls).toContain("ticket.create");
+    expect(access.actionCalls).not.toContain("ticket.out_of_scope.create");
+  });
+
+  it("does not create a Corrected Ticket directly; scope supplementation uses Ticket detail", async () => {
+    const { service, store } = createService();
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-corrected-create-rejected",
+      subject: "Corrected scope must use detail",
+      description: "The canonical scope is added after creation.",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECTED-CREATE",
+      scopeResolutionState: "Corrected",
+      customerId: 1,
+      projectId: 2,
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "ValidationFailed" }));
+    expect(result.message).toContain("màn hình chi tiết");
+    expect(await store.list()).toHaveLength(0);
+  });
+
+  it("gates OutOfScope creation with the existing ticket.create permission", async () => {
+    const { service, access, store } = createService();
+    const actionCalls: string[] = [];
+    jest.spyOn(access, "canPerform").mockImplementation(async (_actor, _ticket, action) => {
+      actionCalls.push(action);
+      return action !== "ticket.create";
+    });
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-denied-by-create",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-DENIED",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "Forbidden" }));
+    expect(actionCalls).toEqual(["ticket.create"]);
+    expect(await store.list()).toHaveLength(0);
+  });
+
+  it("does not duplicate an OutOfScope Ticket when SLA relation creation fails and is retried", async () => {
+    const { service, sla, store } = createService();
+    sla.startOutOfScope = async () => { throw new Error("TSS_TicketSLA write failed."); };
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-retry",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-RETRY",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true, code: "CreatedWithWarnings" }));
+    expect(result.warning).toContain("đồng bộ SLA Ngoài phạm vi");
+    expect(await store.list()).toHaveLength(1);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(true);
+
+    sla.startOutOfScope = async (ticket, slaCode = "Out of scope") => {
+      sla.calls.push(`startOutOfScope:${ticket.id}:${slaCode}`);
+      sla.states.set(ticket.id, "OnTrack");
+      return { policyCode: slaCode, state: "OnTrack" };
+    };
+    const reconciled = await service.reconcilePendingSla({
+      actor,
+      occurredAt: new Date("2026-08-01T00:05:00.000Z"),
+      correlationId: "corr-out-of-scope-reconcile",
+      ticketId: result.value!.id,
+      mode: "UserConfirmed",
+    });
+
+    expect(reconciled.ok).toBe(true);
+    expect(await store.list()).toHaveLength(1);
+    expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
+  });
+
+  it("fills canonical scope during correction without replacing the OutOfScope SLA", async () => {
+    const { service, sla, store, access } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECT",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+
+    const corrected = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-fail",
+      expectedVersion: created.value!.version,
+      ticketId: created.value!.id,
+      customerId: 1,
+      projectId: 2,
+      reason: "Khach hang da xac nhan du an.",
+    });
+
+    expect(corrected).toEqual(expect.objectContaining({ ok: true }));
+    expect((await store.getById(created.value!.id))).toEqual(expect.objectContaining({
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
+      customerId: 1,
+      projectId: 2,
+    }));
+    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(0);
+    expect(sla.calls).not.toContain(`startCorrected:${created.value!.id}:2:15`);
+    expect(sla.calls).toContain(`startOutOfScope:${created.value!.id}:Out of scope`);
+    expect(await store.list()).toHaveLength(1);
+    expect(access.actionCalls).toContain("ticket.status.update");
+    expect(access.actionCalls).not.toContain("ticket.scope.correct");
+  });
+
+  it("requires the current ticket version and preserves the customer-provided serial during correction", async () => {
+    const { service, store, sla } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-version-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "TOC-P2-VERSION-001",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+
+    const missingVersion = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-version-missing",
+      ticketId: created.value!.id,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+
+    expect(missingVersion).toEqual(expect.objectContaining({ ok: false, code: "ConcurrencyConflict" }));
+    expect((await store.getById(created.value!.id))?.serialNumber).toBe("TOC-P2-VERSION-001");
+    expect(sla.calls.filter((call) => call.startsWith("startOutOfScope:")).length).toBe(1);
+  });
+
+  it("does not create a second correction when the submitted ETag is stale", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "TOC-P2-IDEMPOTENT-001",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    const expectedVersion = created.value!.version;
+    const first = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-first",
+      ticketId: created.value!.id,
+      expectedVersion,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+    const second = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:01:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-retry",
+      ticketId: created.value!.id,
+      expectedVersion,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+
+    expect(first.ok).toBe(true);
+    expect(second).toEqual(expect.objectContaining({ ok: false, code: "ConcurrencyConflict" }));
+    expect((await store.listActivities(created.value!.id)).filter((activity) => activity.type === "ScopeCorrection")).toHaveLength(1);
+  });
+
+  it("gates scope correction with the existing ticket.status.update permission", async () => {
+    const { service, sla, store, access } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-denied-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECT-DENIED",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+    const actionCalls: string[] = [];
+    jest.spyOn(access, "canPerform").mockImplementation(async (_actor, _ticket, action) => {
+      actionCalls.push(action);
+      return action !== "ticket.status.update";
+    });
+
+    const result = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-denied",
+      expectedVersion: created.value!.version,
+      ticketId: created.value!.id,
+      customerId: 1,
+      projectId: 2,
+      reason: "Khach hang da xac nhan du an.",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "Forbidden" }));
+    expect(actionCalls).toEqual(["ticket.status.update"]);
+    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("OutOfScope");
+    expect(sla.calls).not.toContain(`startCorrected:${created.value!.id}:2:15`);
+  });
+
   it("also keeps an Email Ticket unclassified in New", async () => {
     const { service, sla } = createService();
     const result = await service.create({
