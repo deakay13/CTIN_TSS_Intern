@@ -14,10 +14,12 @@ import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
 import type { EmployeeCapabilityService } from '../../services/EmployeeCapabilityService';
 import type { IEmployeeCapabilitySnapshot } from '../../domain/models/EmployeeCapability';
+import type { ITeamRoutingCoverage } from '../../domain/models/TeamRoutingProfile';
 import {
   TeamMemberEligibilityPolicy,
   ITeamMemberEligibilityFilter,
 } from '../../domain/policies/TeamMemberEligibilityPolicy';
+import { TeamRoutingCoveragePolicy } from '../../domain/policies/TeamRoutingCoveragePolicy';
 
 export interface ISupportTeamFormData {
   teamCode: string;
@@ -135,7 +137,22 @@ export class SupportTeamViewModel {
     return TeamMemberEligibilityPolicy.filterEmployees(
       this.availableEmployees,
       this.capabilitySnapshot,
-      { region: this.formData.region, ...filter },
+      {
+        region: this.formData.region,
+        requireCapability: Boolean(this.capabilityService),
+        ...filter,
+      },
+    );
+  }
+
+  /** Read-only effective coverage used by the Team Scope tab and routing UI. */
+  public getEffectiveRoutingCoverage(): ITeamRoutingCoverage | undefined {
+    if (!this.selectedTeam) return undefined;
+    return TeamRoutingCoveragePolicy.build(
+      this.selectedTeam,
+      this.teamMembers,
+      this.availableEmployees,
+      this.capabilitySnapshot,
     );
   }
 
@@ -244,6 +261,7 @@ export class SupportTeamViewModel {
     this.selectedTeamId = null;
     this.selectedTeam = null;
     this.teamMembers = [];
+    this.currentTeamScopes = [];
     this.isEditing = true;
     this.errorMessage = undefined;
     this.successMessage = undefined;
@@ -276,6 +294,17 @@ export class SupportTeamViewModel {
     if (patch.teamCode !== undefined) this.teamCodeError = undefined;
     if (patch.teamName !== undefined) this.teamNameError = undefined;
     if (patch.primaryLeaderId !== undefined) this.primaryLeaderError = undefined;
+
+    if (patch.region !== undefined && this.capabilitySnapshot) {
+      const eligibleIds = new Set(this.getEligibleEmployees().map((employee) => employee.employeeId));
+      const isEligible = (employeeId: string): boolean => eligibleIds.has(employeeId);
+      const memberIds = this.formData.memberIds.filter(isEligible);
+      const backupIds = this.formData.backupIds.filter(isEligible);
+      const primaryLeaderId = this.formData.primaryLeaderId && isEligible(this.formData.primaryLeaderId)
+        ? this.formData.primaryLeaderId
+        : '';
+      this.formData = { ...this.formData, primaryLeaderId, memberIds, backupIds };
+    }
   }
 
   public setSearchQuery(query: string): void {
@@ -312,6 +341,24 @@ export class SupportTeamViewModel {
       hasValidationError = true;
     }
 
+    if (this.capabilityService && !this.capabilitySnapshot) {
+      this.errorMessage = 'Chưa tải được ma trận năng lực nhân sự. Vui lòng tải lại trước khi lưu nhóm.';
+      hasValidationError = true;
+    } else if (this.capabilitySnapshot) {
+      const eligibleIds = new Set(this.getEligibleEmployees()
+        .map((employee) => employee.employeeId));
+      const assignedIds = [
+        this.formData.primaryLeaderId,
+        ...this.formData.memberIds,
+        ...this.formData.backupIds,
+      ].filter(Boolean);
+      const invalidAssignedIds = assignedIds.filter((id) => !eligibleIds.has(id));
+      if (invalidAssignedIds.length > 0) {
+        this.errorMessage = 'Mọi nhân sự trong nhóm phải có ít nhất một Chuyên môn đang hiệu lực khớp Khu vực của nhóm.';
+        hasValidationError = true;
+      }
+    }
+
     if (this.formData.teamCode.trim()) {
       const normalizedNewCode = this.formData.teamCode.trim().toLowerCase();
       const isDuplicateCode = this.teams.some(team => 
@@ -322,10 +369,6 @@ export class SupportTeamViewModel {
         this.teamCodeError = `Mã nhóm "${this.formData.teamCode.trim()}" đã tồn tại.`;
         hasValidationError = true;
       }
-    }
-
-    if (hasValidationError) {
-      return false;
     }
 
     const allAssignedIds: string[] = [];
@@ -342,6 +385,10 @@ export class SupportTeamViewModel {
     const uniqueIds = new Set(allAssignedIds);
     if (uniqueIds.size < allAssignedIds.length) {
       this.errorMessage = 'Thành viên không được gán trùng lặp ở nhiều vai trò khác nhau trong cùng một nhóm.';
+      hasValidationError = true;
+    }
+
+    if (hasValidationError) {
       return false;
     }
 
@@ -383,6 +430,7 @@ export class SupportTeamViewModel {
     });
 
     try {
+      this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
       console.log(
         '[TSS_SAVE_TEAM_START]',
         JSON.stringify(
@@ -408,12 +456,14 @@ export class SupportTeamViewModel {
             teamCode: this.formData.teamCode,
             teamName: this.formData.teamName,
             region: this.formData.region,
-            description: this.formData.description,
-            status: this.formData.status,
-          },
+          description: this.formData.description,
+          status: 'Inactive',
+        },
           members
         );
-        createdResult = updated;
+        createdResult = this.formData.status === 'Active'
+          ? await this.service.updateSupportTeam(updated.id, { status: 'Active' })
+          : updated;
         msg = 'Cập nhật nhóm hỗ trợ thành công.';
       } else {
         const created = await this.service.createSupportTeam(
@@ -422,12 +472,15 @@ export class SupportTeamViewModel {
             teamName: this.formData.teamName,
             region: this.formData.region,
             description: this.formData.description,
-            status: this.formData.status,
+            status: 'Inactive',
           },
           members
         );
         createdResult = created;
         this.selectedTeamId = created.id;
+        if (this.formData.status === 'Active') {
+          createdResult = await this.service.updateSupportTeam(created.id, { status: 'Active' });
+        }
         msg = 'Tạo mới nhóm hỗ trợ thành công.';
       }
 
@@ -559,6 +612,9 @@ export class SupportTeamViewModel {
     this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     this.scopeErrorMessage = undefined;
     try {
+      if (scope.scopeType === 'Domain') {
+        throw new Error('Không thể tạo hoặc cập nhật phạm vi Lĩnh vực. Lĩnh vực của Ticket được đối chiếu từ Chuyên môn trong ma trận năng lực thành viên.');
+      }
       let resultScope: ITeamScope;
       if (scope.id) {
         resultScope = await this.routingService.updateTeamScope(scope.id, scope);
@@ -591,6 +647,10 @@ export class SupportTeamViewModel {
     this.authorizer?.require(PERMISSION_ACTION_CODES.ADM_ROUTING_MANAGE);
     this.scopeErrorMessage = undefined;
     try {
+      const scope = this.currentTeamScopes.find((item) => item.id === scopeId);
+      if (scope?.scopeType === 'Domain' && scope.isActive && this.selectedTeam?.status === 'Active') {
+        throw new Error('Không thể xóa dữ liệu Lĩnh vực cũ khi nhóm đang hoạt động. Phạm vi hiện tại được suy ra từ ma trận năng lực thành viên.');
+      }
       const result = await this.routingService.deleteTeamScope(scopeId);
       this.currentTeamScopes = this.currentTeamScopes.filter((s) => s.id !== scopeId);
       if (this.selectedTeamId) {
@@ -603,4 +663,5 @@ export class SupportTeamViewModel {
       throw error;
     }
   }
+
 }

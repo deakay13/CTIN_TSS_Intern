@@ -80,4 +80,116 @@ describe("useTicketAssignmentVM", () => {
 
     expect(vm?.values.collaboratorIds).toEqual(["support2@ctin.vn"]);
   });
+
+  it("auto-fills a new ADM recommendation when no assignment override exists", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
+    const unassignedTicket: ITicket = { ...ticket, assignedTeamId: undefined, assigneeEmail: undefined, participants: undefined };
+    const Harness: React.FC<{ proposedTeamId?: number; proposedAssigneeId?: string }> = (props) => {
+      vm = useTicketAssignmentVM({
+        ticket: unassignedTicket,
+        availableTeams: [
+          { value: "7", label: "Team 7" },
+          { value: "8", label: "Team 8" },
+        ],
+        teamMembers: [],
+        proposedTeamId: props.proposedTeamId,
+        proposedAssigneeId: props.proposedAssigneeId,
+        onSubmitAssignment: jest.fn(),
+      });
+      return null;
+    };
+
+    let renderer: ReturnType<typeof create>;
+    act(() => { renderer = create(<Harness />); });
+    expect(vm?.values.assignedTeamId).toBe("");
+
+    act(() => { renderer.update(<Harness proposedTeamId={8} proposedAssigneeId="specialist@ctin.vn" />); });
+
+    expect(vm?.values.assignedTeamId).toBe(8);
+    expect(vm?.values.primaryAssigneeId).toBe("specialist@ctin.vn");
+  });
+
+  it("preserves the manager's manual team and assignee override when a recommendation changes", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
+    const unassignedTicket: ITicket = { ...ticket, assignedTeamId: undefined, assigneeEmail: undefined, participants: undefined };
+    const Harness: React.FC<{ proposedTeamId?: number; proposedAssigneeId?: string }> = (props) => {
+      vm = useTicketAssignmentVM({
+        ticket: unassignedTicket,
+        availableTeams: [
+          { value: "7", label: "Team 7" },
+          { value: "8", label: "Team 8" },
+          { value: "9", label: "Team 9" },
+        ],
+        teamMembers: [],
+        proposedTeamId: props.proposedTeamId,
+        proposedAssigneeId: props.proposedAssigneeId,
+        onSubmitAssignment: jest.fn(),
+      });
+      return null;
+    };
+
+    let renderer: ReturnType<typeof create>;
+    act(() => { renderer = create(<Harness proposedTeamId={7} proposedAssigneeId="recommended@ctin.vn" />); });
+    act(() => {
+      vm?.updateField("assignedTeamId", 9);
+      vm?.updateField("primaryAssigneeId", "manager-choice@ctin.vn");
+    });
+    act(() => { renderer.update(<Harness proposedTeamId={8} proposedAssigneeId="new-recommendation@ctin.vn" />); });
+
+    expect(vm?.values.assignedTeamId).toBe(9);
+    expect(vm?.values.primaryAssigneeId).toBe("manager-choice@ctin.vn");
+  });
+
+  it("accepts the assignee email when the member identity is a numeric id", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
+    const Harness: React.FC = () => {
+      vm = useTicketAssignmentVM({
+        ticket,
+        availableTeams: [{ value: "7", label: "Team 7" }],
+        teamMembers: [
+          { userId: 501, userName: "Agent", userEmail: "agent@ctin.vn", teamId: 7, activeTicketCount: 0 },
+          { userId: 502, userName: "Support", userEmail: "support@ctin.vn", teamId: 7, activeTicketCount: 0 },
+        ],
+        onSubmitAssignment: jest.fn(),
+      });
+      return null;
+    };
+
+    act(() => { create(<Harness />); });
+
+    expect(vm?.isValidToSubmit).toBe(true);
+    expect(vm?.availableCollaborators.map((member) => member.userEmail)).toEqual(["support@ctin.vn"]);
+  });
+
+  it("keeps other active Team members available as collaborators when they are not routing-eligible", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
+    const Harness: React.FC = () => {
+      vm = useTicketAssignmentVM({
+        ticket,
+        availableTeams: [{ value: "7", label: "Team 7" }],
+        teamMembers: [
+          { userId: "agent@ctin.vn", userName: "Agent", teamId: 7, activeTicketCount: 0 },
+          { userId: "specialist@ctin.vn", userName: "Specialist", teamId: 7, activeTicketCount: 0 },
+          { userId: "helper@ctin.vn", userName: "Helper", teamId: 7, activeTicketCount: 0 },
+        ],
+        routingEligibleMemberIdsByTeam: {
+          "7": ["agent@ctin.vn", "specialist@ctin.vn"],
+        },
+        enforceRoutingEligibility: true,
+        onSubmitAssignment: jest.fn(),
+      });
+      return null;
+    };
+
+    act(() => { create(<Harness />); });
+
+    expect(vm?.filteredTeamMembers.map((member) => member.userId)).toEqual([
+      "agent@ctin.vn",
+      "specialist@ctin.vn",
+    ]);
+    expect(vm?.availableCollaborators.map((member) => member.userId)).toEqual([
+      "specialist@ctin.vn",
+      "helper@ctin.vn",
+    ]);
+  });
 });

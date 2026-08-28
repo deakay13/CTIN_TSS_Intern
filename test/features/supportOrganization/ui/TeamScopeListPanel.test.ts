@@ -94,6 +94,7 @@ jest.mock('@core/ui', () => ({
   Modal: ({ children }: any) => React.createElement(React.Fragment, undefined, children),
   ModalPrimaryButton: ({ children }: any) => React.createElement('button', undefined, children),
   ModalSecondaryButton: ({ children }: any) => React.createElement('button', undefined, children),
+  useToast: () => ({ error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() }),
 }));
 
 jest.mock('@core/ui/AuditHistoryPanel', () => ({
@@ -177,6 +178,32 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
     const detailsList = root.findByType(DetailsList);
     expect(detailsList.props.items).toHaveLength(2);
+  });
+
+  it('hides the team Domain profile from supplemental scope rules', () => {
+    const component = create(
+      React.createElement(TeamScopeListPanel, {
+        teamId: 'team-1',
+        teamCode: 'L1-NORTH',
+        scopes: [
+          ...sampleScopes,
+          {
+            id: 'domain-1',
+            teamId: 'team-1',
+            teamCode: 'L1-NORTH',
+            scopeType: 'Domain',
+            scopeValueKey: 'INFRA',
+            priority: 1,
+            isActive: true,
+          },
+        ],
+        onAddScope: jest.fn(),
+        onDeleteScope: jest.fn(),
+      })
+    );
+
+    const detailsList = component.root.findByType(DetailsList);
+    expect(detailsList.props.items.map((item: ITeamScope) => item.id)).not.toContain('domain-1');
   });
 
   it('explains that a smaller priority number has higher precedence', () => {
@@ -292,12 +319,16 @@ describe('TeamScopeListPanel', () => {
   it('displays conflict warning message when onAddScope rejects', async () => {
     const onAddScope = jest.fn().mockRejectedValue(new Error('Phát hiện xung đột scope: Đội L2 đã có scope này.'));
     const onDeleteScope = jest.fn();
+    const referenceService = {
+      loadOptions: jest.fn().mockResolvedValue([]),
+    };
 
     const component = create(
       React.createElement(TeamScopeListPanel, {
         teamId: 'team-1',
         teamCode: 'L1-NORTH',
         scopes: sampleScopes,
+        referenceService: referenceService as any,
         onAddScope,
         onDeleteScope,
       })

@@ -241,6 +241,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     region: routingRegion,
     slaKey: triageRoutingContext?.slaKey || ticket.slaSnapshot?.policyCode,
     severity: triageRoutingContext?.severity || ticket.severityCode || ticket.severity,
+    domainKey: ticket.domainKey,
+    specializationKey: ticket.specializationKey,
   });
 
   const availability = getTicketActionAvailability({

@@ -93,6 +93,8 @@ import { RoutingService } from '../../../../src/features/supportOrganization/ser
 import { setResponsiveMode, ResponsiveMode } from '@fluentui/react';
 import { RoutingSimulatorPanel } from '../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel';
 import { ToastProvider } from '../../../../src/core/ui/Toast';
+import { TeamScopeReferenceService } from '../../../../src/features/supportOrganization/services/TeamScopeReferenceService';
+import { MockTeamScopeReferenceRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeReferenceRepository';
 
 describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
   beforeAll(() => {
@@ -130,4 +132,43 @@ describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
     const syncPanelAfter = root.findByType(RoutingSimulatorPanel);
     expect(syncPanelAfter.props.isOpen).toBe(true);
   });
+
+  it.each([
+    ['mobile', ResponsiveMode.small],
+    ['tablet', ResponsiveMode.medium],
+    ['desktop', ResponsiveMode.large],
+  ])('renders the region field and does not render a team Domain field at the %s checkpoint', async (_label, mode) => {
+    setResponsiveMode(mode);
+    const employeeRepo = new TssEmployeeRepositoryMock();
+    const teamRepo = new SupportTeamRepositoryMock();
+    const service = new SupportOrganizationService(employeeRepo, teamRepo, new HrmReadRepositoryMock());
+    const scopeRepo = new MockTeamScopeRepository();
+    const referenceService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+    const vm = new SupportTeamViewModel(
+      service,
+      new RoutingService(scopeRepo, teamRepo, referenceService),
+      scopeRepo,
+    );
+    vm.createNewTeam();
+
+    let component: any;
+    await act(async () => {
+      component = create(React.createElement(
+        ToastProvider,
+        null,
+        React.createElement(SupportTeamMasterDetailPanel, {
+          viewModel: vm,
+          scopeReferenceService: referenceService,
+          canManageRouting: true,
+        }),
+      ));
+    });
+
+    const labeledFields = component.root.findAll((node: any) =>
+      node.props?.label === 'Khu vực' || node.props?.label === 'Lĩnh vực hỗ trợ' || node.props?.label === 'Chuyên môn hỗ trợ');
+    expect(labeledFields.some((node: any) => node.props.label === 'Khu vực' && node.props.required)).toBe(true);
+    expect(labeledFields.some((node: any) => node.props.label === 'Lĩnh vực hỗ trợ')).toBe(false);
+    expect(labeledFields.some((node: any) => node.props.label === 'Chuyên môn hỗ trợ')).toBe(false);
+  });
+
 });

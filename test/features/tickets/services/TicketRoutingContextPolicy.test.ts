@@ -1,19 +1,27 @@
-import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "@features/tickets/services/policies/TicketRoutingContextPolicy";
+import {
+  buildTicketRoutingContext,
+  resolveTicketRoutingDomainKey,
+  resolveTicketRoutingRegion,
+} from "@features/tickets/services/policies/TicketRoutingContextPolicy";
 
 describe("TicketRoutingContextPolicy", () => {
-  it("keeps the canonical Customer, Project, Region, SLA and Severity routing inputs", () => {
+  it("keeps the canonical routing inputs including Domain and Specialization", () => {
     expect(buildTicketRoutingContext({
       customerKey: " MBF ",
       projectKey: " PRJ-001 ",
       region: " Bắc ",
       slaKey: " SLA-GOLD ",
       severity: " S2 ",
+      domainKey: " INFRA ",
+      specializationKey: " SYS-SRV-OS ",
     })).toEqual({
       customerKey: "MBF",
       projectKey: "PRJ-001",
       region: "Bắc",
       slaKey: "SLA-GOLD",
       severity: "S2",
+      domainKey: "INFRA",
+      specializationKey: "SYS-SRV-OS",
     });
   });
 
@@ -24,6 +32,8 @@ describe("TicketRoutingContextPolicy", () => {
       region: undefined,
       slaKey: undefined,
       severity: undefined,
+      domainKey: undefined,
+      specializationKey: undefined,
     });
   });
 
@@ -31,5 +41,18 @@ describe("TicketRoutingContextPolicy", () => {
     expect(resolveTicketRoutingRegion(" Miền Bắc ", "Miền Nam")).toBe("Miền Bắc");
     expect(resolveTicketRoutingRegion(" ", " Miền Nam ")).toBe("Miền Nam");
     expect(resolveTicketRoutingRegion(undefined, undefined)).toBeUndefined();
+  });
+
+  it("resolves the hidden Domain from the selected Specialization", () => {
+    expect(resolveTicketRoutingDomainKey(" sys-srv-os ", {
+      specializations: [{
+        id: 11,
+        value: "SYS-SRV-OS",
+        label: "Hệ điều hành máy chủ",
+        domainValue: "INFRA",
+        domainLabel: "Hạ tầng",
+      }],
+    })).toBe("INFRA");
+    expect(resolveTicketRoutingDomainKey("UNKNOWN", { specializations: [] })).toBeUndefined();
   });
 });

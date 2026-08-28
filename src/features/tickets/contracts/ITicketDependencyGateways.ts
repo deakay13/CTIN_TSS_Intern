@@ -34,6 +34,8 @@ export interface ITicketTeamMemberOption {
   readonly userId: string;
   readonly userName: string;
   readonly userEmail: string;
+  /** Team role used only to prioritize a valid leader as ADM's primary suggestion. */
+  readonly roleInTeam?: string;
   readonly activeTicketCount: number;
   readonly waitingTicketCount: number;
   readonly slaRiskCount: number;
@@ -73,6 +75,11 @@ export interface ITicketAssignmentEligibilityGateway {
     readonly teamId: number;
     readonly assigneeId: string;
     readonly collaboratorIds: readonly string[];
+    /** Optional routing context; when present, capability eligibility is checked too. */
+    readonly routingRegion?: string;
+    readonly routingProjectKey?: string;
+    readonly routingDomainKey?: string;
+    readonly routingSpecializationKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision>;
 }
 
@@ -141,7 +148,7 @@ export interface ITicketSlaReadGateway {
   getMany?(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult>;
 }
 
-export type TicketRoutingScopeType = "Project" | "Customer" | "Region" | "SLA" | "Severity";
+export type TicketRoutingScopeType = "Project" | "Customer" | "Domain" | "Region" | "SLA" | "Severity";
 
 export interface ITicketRoutingScopeOption {
   readonly type: TicketRoutingScopeType;
@@ -150,12 +157,44 @@ export interface ITicketRoutingScopeOption {
   readonly priority: number;
 }
 
+/**
+ * Read-only ADM taxonomy DTO exposed to TKT for the assignment cascade.
+ * TKT receives labels and stable business keys, but does not depend on ADM
+ * repositories or SharePoint field names.
+ */
+export interface ITicketRoutingDomainOption {
+  readonly id: number;
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface ITicketRoutingRegionOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface ITicketRoutingSpecializationOption {
+  readonly id: number;
+  readonly value: string;
+  readonly label: string;
+  readonly domainValue: string;
+  readonly domainLabel: string;
+}
+
+export interface ITicketRoutingTaxonomy {
+  readonly regions: readonly ITicketRoutingRegionOption[];
+  readonly domains: readonly ITicketRoutingDomainOption[];
+  readonly specializations: readonly ITicketRoutingSpecializationOption[];
+}
+
 export interface ITicketRoutingContext {
   readonly customerKey?: string;
   readonly projectKey?: string;
   readonly region?: string;
   readonly slaKey?: string;
   readonly severity?: string;
+  readonly domainKey?: string;
+  readonly specializationKey?: string;
 }
 
 export interface ITicketRoutingTeamMatch {
@@ -165,6 +204,9 @@ export interface ITicketRoutingTeamMatch {
   readonly totalScore: number;
   readonly highestPriority: number;
   readonly matchReasons: readonly string[];
+  /** Identity aliases of members matching Ticket Domain + Specialization + Project. */
+  readonly eligibleMemberIds?: readonly string[];
+  readonly eligibleMemberCount?: number;
 }
 
 export interface ITicketRoutingRecommendation {
@@ -227,6 +269,8 @@ export interface ITicketAccessGateway {
 
 export interface ITicketRoutingGateway {
   listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]>;
+  /** Optional read-only taxonomy used by the Ticket assignment cascade. */
+  getRoutingTaxonomy?(): Promise<ITicketRoutingTaxonomy>;
   suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
 }
 

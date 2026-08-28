@@ -1,0 +1,130 @@
+import { TeamMemberRoutingPolicy } from '../../../../../src/features/supportOrganization/domain/policies/TeamMemberRoutingPolicy';
+import type { IEmployeeCapabilitySnapshot } from '../../../../../src/features/supportOrganization/domain/models/EmployeeCapability';
+import type { ISupportTeam } from '../../../../../src/features/supportOrganization/domain/models/SupportTeam';
+import type { ITeamMember } from '../../../../../src/features/supportOrganization/domain/models/TeamMember';
+import type { ITssEmployee } from '../../../../../src/features/supportOrganization/domain/models/TssEmployee';
+import type { IResolvedTeamRoutingContext } from '../../../../../src/features/supportOrganization/domain/policies/TeamRoutingProfilePolicy';
+import { TEAM_REGIONS, TEAM_MEMBER_ROLES, TSS_ROLES } from '../../../../../src/features/supportOrganization/constants';
+
+const team: ISupportTeam = {
+  id: 'team-south',
+  teamCode: 'TEAM_SOUTH',
+  teamName: 'Nhóm Miền Nam',
+  region: TEAM_REGIONS.SOUTH,
+  status: 'Active',
+  createdDate: '2026-01-01T00:00:00Z',
+  modifiedDate: '2026-01-01T00:00:00Z',
+};
+
+const employees: ITssEmployee[] = [
+  {
+    id: '101', employeeId: 'NV-101', upn: 'minh@example.com', email: 'minh@example.com',
+    displayName: 'Nguyễn Văn Minh', jobTitle: 'Engineer', departmentId: '1', departmentName: 'IT',
+    isTssAllocated: true, tssRole: TSS_ROLES.SUPPORT_AGENT, status: 'Active', region: TEAM_REGIONS.SOUTH,
+    createdDate: '2026-01-01', modifiedDate: '2026-01-01',
+  },
+  {
+    id: '102', employeeId: 'NV-102', upn: 'an@example.com', email: 'an@example.com',
+    displayName: 'Trần Văn An', jobTitle: 'Engineer', departmentId: '1', departmentName: 'IT',
+    isTssAllocated: true, tssRole: TSS_ROLES.SUPPORT_AGENT, status: 'Active', region: TEAM_REGIONS.SOUTH,
+    createdDate: '2026-01-01', modifiedDate: '2026-01-01',
+  },
+];
+
+const members: ITeamMember[] = [
+  { id: 'member-101', teamId: team.id, employeeId: 'NV-101', roleInTeam: TEAM_MEMBER_ROLES.MEMBER, status: 'Active', joinedDate: '2026-01-01' },
+  { id: 'member-102', teamId: team.id, employeeId: 'NV-102', roleInTeam: TEAM_MEMBER_ROLES.MEMBER, status: 'Active', joinedDate: '2026-01-01' },
+];
+
+const snapshot: IEmployeeCapabilitySnapshot = {
+  employees: [
+    { id: 101, title: 'Nguyễn Văn Minh', employeeCode: 'NV-101', isActive: true },
+    { id: 102, title: 'Trần Văn An', employeeCode: 'NV-102', isActive: true },
+  ],
+  domains: [{ id: 1, title: 'Hạ tầng', isActive: true }],
+  specializations: [
+    { id: 11, code: 'NET-DCN', title: 'Data Center Network', domainId: 1, isActive: true },
+    { id: 12, code: 'SYS-OS', title: 'System/Server/OS', domainId: 1, isActive: true },
+  ],
+  projects: [],
+  capabilities: [
+    {
+      id: 201, capabilityKey: 'EMP:101|SP:NET-DCN', employeeId: 101, employeeTitle: 'Nguyễn Văn Minh',
+      specializationId: 11, specializationTitle: 'Data Center Network', specializationCode: 'NET-DCN',
+      domainId: 1, domainTitle: 'Hạ tầng', region: TEAM_REGIONS.SOUTH, maxSupportLevel: 'L2',
+      capabilityRole: 'Engineer', effectiveFrom: '2026-01-01', isActive: true,
+    },
+    {
+      id: 202, capabilityKey: 'EMP:102|SP:SYS-OS', employeeId: 102, employeeTitle: 'Trần Văn An',
+      specializationId: 12, specializationTitle: 'System/Server/OS', specializationCode: 'SYS-OS',
+      domainId: 1, domainTitle: 'Hạ tầng', region: TEAM_REGIONS.SOUTH, maxSupportLevel: 'L2',
+      capabilityRole: 'Engineer', effectiveFrom: '2026-01-01', isActive: true,
+    },
+  ],
+};
+
+const context: IResolvedTeamRoutingContext = {
+  region: TEAM_REGIONS.SOUTH,
+  domainId: 1,
+  domainCode: 'INFRA',
+  domainName: 'Hạ tầng',
+  specializationId: 11,
+  specializationCode: 'NET-DCN',
+  specializationName: 'Data Center Network',
+};
+
+describe('TeamMemberRoutingPolicy', () => {
+  it('returns only members with the exact Ticket specialization', () => {
+    const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, snapshot, context);
+
+    expect(result.eligible).toBe(true);
+    expect(result.eligibleMemberCount).toBe(1);
+    expect(result.eligibleMemberIds).toEqual(expect.arrayContaining(['nv-101', 'minh@example.com']));
+    expect(result.eligibleMemberIds).not.toContain('an@example.com');
+  });
+
+  it('rejects inactive or expired capabilities', () => {
+    const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, {
+      ...snapshot,
+      capabilities: snapshot.capabilities.map((capability) => ({ ...capability, isActive: false })),
+    }, context);
+
+    expect(result.eligible).toBe(false);
+    expect(result.eligibleMemberCount).toBe(0);
+  });
+
+  it('matches a project-specific capability only for that Project and keeps a general capability reusable', () => {
+    const projectSpecificSnapshot: IEmployeeCapabilitySnapshot = {
+      ...snapshot,
+      projects: [{ id: 401, code: 'PRJ-CRM', title: 'CRM', isActive: true }],
+      capabilities: [
+        {
+          ...snapshot.capabilities[0],
+          projectId: 401,
+          projectCode: 'PRJ-CRM',
+          projectTitle: 'CRM',
+        },
+        {
+          ...snapshot.capabilities[1],
+          specializationId: 11,
+          specializationTitle: 'Data Center Network',
+          specializationCode: 'NET-DCN',
+          domainId: 1,
+          domainTitle: 'Hạ tầng',
+        },
+      ],
+    };
+
+    const crmResult = TeamMemberRoutingPolicy.evaluate(team, members, employees, projectSpecificSnapshot, {
+      ...context,
+      projectKey: 'PRJ-CRM',
+    });
+    expect(crmResult.eligibleMemberCount).toBe(2);
+
+    const otherProjectResult = TeamMemberRoutingPolicy.evaluate(team, members, employees, projectSpecificSnapshot, {
+      ...context,
+      projectKey: 'PRJ-OTHER',
+    });
+    expect(otherProjectResult.eligibleMemberCount).toBe(1);
+  });
+});

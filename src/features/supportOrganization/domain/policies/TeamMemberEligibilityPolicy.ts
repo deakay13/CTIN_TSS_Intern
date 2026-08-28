@@ -4,19 +4,22 @@ import type {
   IEmployeeCapabilitySnapshot,
 } from '../models/EmployeeCapability';
 import { isRegionMatch } from '@features/supportCore';
+import { TEAM_REGIONS, normalizeTeamRegionKey } from '../../constants';
 
 export interface ITeamMemberEligibilityFilter {
   readonly region?: string;
   readonly domainId?: number;
   readonly specializationId?: number;
+  /** Fail closed while the capability matrix is required but unavailable. */
+  readonly requireCapability?: boolean;
 }
 
 /**
  * Resolves the employees that can be suggested while a support team is being
- * configured. The policy deliberately uses the capability contract that is
- * available today: Domain/Specialization/Region. Technology is kept in the
- * taxonomy selector and is represented by its parent Specialization until the
- * employee capability contract has a technology relation.
+ * configured. A team has no Domain field of its own; when the capability
+ * matrix is available, any active capability matching the team's Region makes
+ * an employee eligible. This allows one team to contain members from several
+ * Domains and Specializations.
  */
 export class TeamMemberEligibilityPolicy {
   public static filterEmployees(
@@ -38,23 +41,34 @@ export class TeamMemberEligibilityPolicy {
 
     const hasTaxonomyFilter = filter.domainId !== undefined || filter.specializationId !== undefined;
     const employeeCapabilities = snapshot
-      ? this.getEmployeeCapabilities(employee, snapshot).filter((capability) => this.isCurrentlyEffective(capability))
+      ? this.getEmployeeCapabilities(employee, snapshot)
+        .filter((capability) => this.isActiveTaxonomyCapability(capability, snapshot))
+        .filter((capability) => this.isCurrentlyEffective(capability))
       : [];
 
     if (!hasTaxonomyFilter) {
-      if (!filter.region || filter.region === 'ALL') return true;
+      if (filter.requireCapability && !snapshot) return false;
+      if (snapshot) {
+        return employeeCapabilities.some((capability) => this.matchesTeamRegion(capability.region, filter.region));
+      }
+      if (!filter.region || filter.region === 'ALL' || normalizeTeamRegionKey(filter.region) === TEAM_REGIONS.ALL) return true;
       if (isRegionMatch(employee.region, filter.region)) return true;
-      return employeeCapabilities.some((capability) => isRegionMatch(capability.region, filter.region));
+      return false;
     }
 
     if (!snapshot) return false;
 
     return employeeCapabilities.some((capability) => {
-      if (!isRegionMatch(capability.region, filter.region)) return false;
+      if (!this.matchesTeamRegion(capability.region, filter.region)) return false;
       if (filter.domainId !== undefined && capability.domainId !== filter.domainId) return false;
       if (filter.specializationId !== undefined && capability.specializationId !== filter.specializationId) return false;
       return true;
     });
+  }
+
+  private static matchesTeamRegion(capabilityRegion?: string, teamRegion?: string): boolean {
+    if (normalizeTeamRegionKey(teamRegion) === TEAM_REGIONS.ALL) return true;
+    return isRegionMatch(capabilityRegion, teamRegion);
   }
 
   private static getEmployeeCapabilities(
@@ -89,5 +103,15 @@ export class TeamMemberEligibilityPolicy {
 
     return true;
   }
-}
 
+  private static isActiveTaxonomyCapability(
+    capability: IEmployeeCapability,
+    snapshot: IEmployeeCapabilitySnapshot,
+  ): boolean {
+    const specialization = snapshot.specializations.find((item) => item.id === capability.specializationId);
+    const domain = snapshot.domains.find((item) => item.id === capability.domainId);
+    const projectIsActive = capability.projectId === undefined
+      || snapshot.projects.some((item) => item.id === capability.projectId && item.isActive);
+    return Boolean(specialization?.isActive && domain?.isActive && projectIsActive);
+  }
+}

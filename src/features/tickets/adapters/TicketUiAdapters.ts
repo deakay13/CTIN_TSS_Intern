@@ -558,6 +558,7 @@ export class TicketCatalogAdapter {
     userId: string;
     userName: string;
     userEmail: string;
+    roleInTeam?: string;
     activeTicketCount: number;
     waitingTicketCount: number;
     slaRiskCount: number;
@@ -570,6 +571,7 @@ export class TicketCatalogAdapter {
         userId: string;
         userName: string;
         userEmail: string;
+        roleInTeam?: string;
         activeTicketCount: number;
         waitingTicketCount: number;
         slaRiskCount: number;

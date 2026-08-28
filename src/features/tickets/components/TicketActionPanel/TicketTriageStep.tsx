@@ -81,6 +81,8 @@ export const TicketTriageStep: React.FC<ITicketTriageStepProps> = ({
       severity: severities.find((severity) => severity.id === vm.values.severityId)?.code
         || ticket.severityCode
         || ticket.severity,
+      domainKey: ticket.domainKey,
+      specializationKey: ticket.specializationKey,
     }),
     isRoutingContextReady,
   });

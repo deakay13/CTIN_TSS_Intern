@@ -4,8 +4,10 @@ import type {
   ITicketRoutingRecommendation,
   ITicketRoutingTeamMatch,
   ITicketRoutingScopeOption,
+  ITicketRoutingTaxonomy,
 } from "@features/tickets/contracts/ITicketDependencyGateways";
 import type { ITeamMatchScore } from "@features/supportOrganization/domain/models/RoutingContext";
+import { TEAM_REGIONS } from "@features/supportOrganization/constants";
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
 
 /** Maps the ADM-owned routing engine to the TKT consumer contract. */
@@ -34,6 +36,30 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
       left.type.localeCompare(right.type) || left.priority - right.priority || left.label.localeCompare(right.label));
   }
 
+  public async getRoutingTaxonomy(): Promise<ITicketRoutingTaxonomy> {
+    const taxonomy = await this.routingService.getActiveRoutingTaxonomy();
+    const domains = taxonomy.domains.map((domain) => ({
+      id: domain.id,
+      value: domain.key,
+      label: domain.text,
+    }));
+    const domainLabels = new Map(domains.map((domain) => [domain.value.toUpperCase(), domain.label]));
+    return {
+      regions: [TEAM_REGIONS.NORTH, TEAM_REGIONS.CENTRAL, TEAM_REGIONS.SOUTH, TEAM_REGIONS.ALL]
+        .map((region) => ({ value: region, label: region })),
+      domains,
+      specializations: taxonomy.specializations
+        .filter((specialization) => domainLabels.has(specialization.domainCode.toUpperCase()))
+        .map((specialization) => ({
+          id: specialization.id,
+          value: specialization.key,
+          label: specialization.text,
+          domainValue: specialization.domainCode,
+          domainLabel: domainLabels.get(specialization.domainCode.toUpperCase()) || specialization.domainCode,
+        })),
+    };
+  }
+
   public async suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation> {
     const result = await this.routingService.suggestTeamForTicket({
       customerKey: normalize(context.customerKey),
@@ -41,6 +67,8 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
       region: normalize(context.region),
       slaKey: normalize(context.slaKey),
       severity: normalize(context.severity),
+      domainKey: normalize(context.domainKey),
+      specializationKey: normalize(context.specializationKey),
     });
     const rankedTeams = result.rankedTeams.map(mapTeamMatch);
     const suggestedTeam = result.suggestedTeam
@@ -68,6 +96,8 @@ function mapTeamMatch(match: ITeamMatchScore): ITicketRoutingTeamMatch {
     totalScore: match.totalScore,
     highestPriority: match.highestPriority,
     matchReasons: [...match.matchReasons],
+    eligibleMemberIds: match.eligibleMemberIds ? [...match.eligibleMemberIds] : undefined,
+    eligibleMemberCount: match.eligibleMemberCount,
   };
 }
 

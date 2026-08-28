@@ -28,10 +28,11 @@ import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
 import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
 import { TeamScopeListPanel } from './TeamScopeListPanel';
+import { TeamRoutingCoveragePanel } from './TeamRoutingCoveragePanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
-import { ROUTING_PRIORITY_SUGGESTIONS, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
+import { TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { SearchableDropdown, SearchableOption } from '@core/ui/SearchableDropdown';
 import { MembersPicker } from '@core/ui/fields';
@@ -43,6 +44,7 @@ import { AuditService } from '../../../../core/audit/services/AuditService';
 import { MockAuditRepository } from '../../../../core/audit/repositories/mock/MockAuditRepository';
 import { SharePointAuditRepository } from '../../../../core/audit/repositories/sharepoint/SharePointAuditRepository';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
+import type { IEmployeeCapabilitySnapshot } from '../../domain/models/EmployeeCapability';
 import type { ITeamScopeTaxonomySnapshot } from '../../domain/models/TeamScopeReference';
 import type { ITeamMemberEligibilityFilter } from '../../domain/policies/TeamMemberEligibilityPolicy';
 
@@ -89,6 +91,39 @@ const EMPTY_TEAM_SCOPE_TAXONOMY: ITeamScopeTaxonomySnapshot = {
 
 interface ISupportTeamMemberFilter extends ITeamMemberEligibilityFilter {
   technologyKey?: string;
+}
+
+function getActiveSpecializations(
+  employee: { id: string; employeeId: string; displayName: string },
+  snapshot: IEmployeeCapabilitySnapshot | undefined,
+): string[] {
+  if (!snapshot) return [];
+
+  const employeeId = Number(employee.id);
+  let capabilities = snapshot.capabilities.filter((capability) => capability.employeeId === employeeId);
+  if (capabilities.length === 0) {
+    const reference = snapshot.employees.find((item) =>
+      item.id === employeeId
+      || Boolean(item.employeeCode && item.employeeCode.toLocaleLowerCase() === employee.employeeId.toLocaleLowerCase())
+      || item.title.toLocaleLowerCase() === employee.displayName.toLocaleLowerCase(),
+    );
+    if (reference) capabilities = snapshot.capabilities.filter((capability) => capability.employeeId === reference.id);
+  }
+
+  const now = Date.now();
+  return Array.from(new Set(capabilities
+    .filter((capability) => {
+      if (!capability.isActive) return false;
+      const from = Date.parse(capability.effectiveFrom);
+      if (!Number.isNaN(from) && from > now) return false;
+      if (capability.effectiveTo) {
+        const to = Date.parse(capability.effectiveTo);
+        if (!Number.isNaN(to) && to < now) return false;
+      }
+      return true;
+    })
+    .map((capability) => `${capability.specializationCode} · ${capability.specializationTitle}`)
+    .filter(Boolean)));
 }
 
 const pickerSuggestionsProps: IBasePickerSuggestionsProps = {
@@ -534,60 +569,11 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   };
 
   const handleSave = async () => {
-    const wasCreating = !viewModel.selectedTeamId;
-    const scopeSelection = {
-      specializationKey: selectedSpecialization?.key,
-      technologyKey: selectedTechnology?.key,
-    };
     const savePromise = viewModel.saveTeam();
     forceUpdate();
     const success = await savePromise;
 
-    if (!success) {
-      forceUpdate();
-      return;
-    }
-
-    const scopeErrors: string[] = [];
-    if (wasCreating && viewModel.selectedTeamId && (scopeSelection.specializationKey || scopeSelection.technologyKey)) {
-      if (canManageRouting) {
-        if (scopeSelection.specializationKey) {
-          try {
-            await viewModel.saveTeamScope({
-              teamId: viewModel.selectedTeamId,
-              teamCode: viewModel.formData.teamCode,
-              scopeType: 'Specialization',
-              scopeValueKey: scopeSelection.specializationKey,
-              priority: ROUTING_PRIORITY_SUGGESTIONS.Specialization,
-              isActive: true,
-            });
-          } catch (error) {
-            scopeErrors.push(error instanceof Error ? error.message : String(error));
-          }
-        }
-
-        if (scopeSelection.technologyKey) {
-          try {
-            await viewModel.saveTeamScope({
-              teamId: viewModel.selectedTeamId,
-              teamCode: viewModel.formData.teamCode,
-              scopeType: 'Technology',
-              scopeValueKey: scopeSelection.technologyKey,
-              priority: ROUTING_PRIORITY_SUGGESTIONS.Technology,
-              isActive: true,
-            });
-          } catch (error) {
-            scopeErrors.push(error instanceof Error ? error.message : String(error));
-          }
-        }
-      } else {
-        scopeErrors.push('Bạn chưa có quyền lưu Phạm vi nhận Ticket; các lựa chọn taxonomy chỉ được dùng để lọc thành viên.');
-      }
-    }
-
-    if (scopeErrors.length > 0) {
-      toast.warning(`Nhóm đã được lưu nhưng phạm vi chưa hoàn tất: ${scopeErrors.join(' ')}`, { title: 'Cần kiểm tra lại' });
-    } else if (viewModel.successMessage) {
+    if (success && viewModel.successMessage) {
       toast.success(viewModel.successMessage, { title: 'Thành công' });
     }
     forceUpdate();
@@ -688,67 +674,88 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     selectedTechnology ? `Công nghệ: ${selectedTechnology.text}` : undefined,
   ].filter((item): item is string => Boolean(item));
 
-  const leaderOptions: SearchableOption[] = eligibleEmployees
-    .map((e) => ({
+  const leaderOptions: SearchableOption[] = eligibleEmployees.map((e) => {
+    const specializations = getActiveSpecializations(e, viewModel.capabilitySnapshot);
+    return {
       value: e.employeeId,
       label: `${e.displayName} (${e.employeeId})`,
-      subtitle: e.jobTitle || 'TSS',
+      subtitle: [
+        e.jobTitle || 'TSS',
+        specializations.length > 0 ? `Chuyên môn: ${specializations.join(', ')}` : undefined,
+      ].filter(Boolean).join(' · '),
       email: e.email,
-    }));
+    };
+  });
 
   const memberSuggestions: IUserInfo[] = React.useMemo(() => {
     const leaderId = viewModel.formData.primaryLeaderId;
     const backupIds = new Set(viewModel.formData.backupIds || []);
     return eligibleEmployees
       .filter((e) => e.employeeId !== leaderId && !backupIds.has(e.employeeId))
-      .map((e) => ({
-        id: e.employeeId,
-        title: `${e.displayName} (${e.employeeId})`,
-        displayName: e.displayName,
-        email: e.email,
-        loginName: e.upn || e.email || e.employeeId,
-      }));
-  }, [eligibleEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.backupIds]);
+      .map((e) => {
+        const specializations = getActiveSpecializations(e, viewModel.capabilitySnapshot);
+        return {
+          id: e.employeeId,
+          title: `${e.displayName} (${e.employeeId})${specializations.length > 0 ? ` · ${specializations.join(', ')}` : ''}`,
+          displayName: e.displayName,
+          email: e.email,
+          loginName: e.upn || e.email || e.employeeId,
+        };
+      });
+  }, [eligibleEmployees, viewModel.capabilitySnapshot, viewModel.formData.primaryLeaderId, viewModel.formData.backupIds]);
 
   const backupSuggestions: IUserInfo[] = React.useMemo(() => {
     const leaderId = viewModel.formData.primaryLeaderId;
     const memberIds = new Set(viewModel.formData.memberIds || []);
     return eligibleEmployees
       .filter((e) => e.employeeId !== leaderId && !memberIds.has(e.employeeId))
-      .map((e) => ({
-        id: e.employeeId,
-        title: `${e.displayName} (${e.employeeId})`,
-        displayName: e.displayName,
-        email: e.email,
-        loginName: e.upn || e.email || e.employeeId,
-      }));
-  }, [eligibleEmployees, viewModel.formData.primaryLeaderId, viewModel.formData.memberIds]);
+      .map((e) => {
+        const specializations = getActiveSpecializations(e, viewModel.capabilitySnapshot);
+        return {
+          id: e.employeeId,
+          title: `${e.displayName} (${e.employeeId})${specializations.length > 0 ? ` · ${specializations.join(', ')}` : ''}`,
+          displayName: e.displayName,
+          email: e.email,
+          loginName: e.upn || e.email || e.employeeId,
+        };
+      });
+  }, [eligibleEmployees, viewModel.capabilitySnapshot, viewModel.formData.primaryLeaderId, viewModel.formData.memberIds]);
 
   const selectedMembersInfo: IUserInfo[] = React.useMemo(() => {
     return (viewModel.formData.memberIds || []).map((id) => {
       const emp = viewModel.availableEmployees.find((e) => e.employeeId === id || e.id === id);
+      const specializations = emp
+        ? getActiveSpecializations(emp, viewModel.capabilitySnapshot)
+        : [];
       return {
         id: emp ? emp.employeeId : id,
-        title: emp ? `${emp.displayName} (${emp.employeeId})` : id,
+        title: emp
+          ? `${emp.displayName} (${emp.employeeId})${specializations.length > 0 ? ` · ${specializations.join(', ')}` : ''}`
+          : id,
         displayName: emp ? emp.displayName : id,
         email: emp ? emp.email : undefined,
         loginName: emp ? emp.upn || emp.email || emp.employeeId : id,
       };
     });
-  }, [viewModel.formData.memberIds, viewModel.availableEmployees]);
+  }, [viewModel.capabilitySnapshot, viewModel.formData.memberIds, viewModel.availableEmployees]);
 
   const selectedBackupsInfo: IUserInfo[] = React.useMemo(() => {
     return (viewModel.formData.backupIds || []).map((id) => {
       const emp = viewModel.availableEmployees.find((e) => e.employeeId === id || e.id === id);
+      const specializations = emp
+        ? getActiveSpecializations(emp, viewModel.capabilitySnapshot)
+        : [];
       return {
         id: emp ? emp.employeeId : id,
-        title: emp ? `${emp.displayName} (${emp.employeeId})` : id,
+        title: emp
+          ? `${emp.displayName} (${emp.employeeId})${specializations.length > 0 ? ` · ${specializations.join(', ')}` : ''}`
+          : id,
         displayName: emp ? emp.displayName : id,
         email: emp ? emp.email : undefined,
         loginName: emp ? emp.upn || emp.email || emp.employeeId : id,
       };
     });
-  }, [viewModel.formData.backupIds, viewModel.availableEmployees]);
+  }, [viewModel.capabilitySnapshot, viewModel.formData.backupIds, viewModel.availableEmployees]);
 
   return (
     <div
@@ -1401,20 +1408,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         </span>
                       </Stack>
 
-                      {taxonomyError && (
-                        <MessageBar messageBarType={MessageBarType.error}>
-                          <Stack horizontal verticalAlign="center" horizontalAlign="space-between" wrap tokens={{ childrenGap: 8 }}>
-                            <span>Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ: {taxonomyError}</span>
-                            <DefaultButton
-                              text="Thử lại"
-                              onClick={() => setTaxonomyReloadVersion((version) => version + 1)}
-                              disabled={isTaxonomyLoading}
-                              styles={{ root: { minHeight: '44px' } }}
-                            />
-                          </Stack>
-                        </MessageBar>
-                      )}
-
                       <div className="support-team-member-filter-grid">
                         <Dropdown
                           label="Lĩnh vực"
@@ -1477,6 +1470,20 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         ))}
                       </div>
 
+                      {taxonomyError && (
+                        <MessageBar messageBarType={MessageBarType.error}>
+                          <Stack horizontal verticalAlign="center" horizontalAlign="space-between" wrap tokens={{ childrenGap: 8 }}>
+                            <span>Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ: {taxonomyError}</span>
+                            <DefaultButton
+                              text="Thử lại"
+                              onClick={() => setTaxonomyReloadVersion((version) => version + 1)}
+                              disabled={isTaxonomyLoading}
+                              styles={{ root: { minHeight: '44px' } }}
+                            />
+                          </Stack>
+                        </MessageBar>
+                      )}
+
                       {viewModel.capabilityErrorMessage && (
                         <MessageBar messageBarType={MessageBarType.warning}>
                           Chưa tải được ma trận năng lực nhân sự. Hệ thống chỉ cho phép chọn nhân sự khi đã xác định được năng lực phù hợp.
@@ -1488,10 +1495,10 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         </MessageBar>
                       )}
                       {!viewModel.isCapabilityLoading
-                        && (memberFilter.domainId !== undefined || memberFilter.specializationId !== undefined)
+                        && viewModel.capabilitySnapshot
                         && eligibleEmployees.length === 0 && (
                           <MessageBar messageBarType={MessageBarType.warning}>
-                            Không tìm thấy nhân sự đang hoạt động có năng lực phù hợp với phạm vi đã chọn.
+                            Không tìm thấy nhân sự đang hoạt động có Chuyên môn phù hợp với Khu vực đã chọn.
                           </MessageBar>
                         )}
                     </Stack>
@@ -1539,7 +1546,12 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
               {viewModel.selectedTeam && (
                 <PivotItem headerText="Phạm vi nhận Ticket" itemIcon="BranchMerge">
-                  <div style={{ paddingTop: '12px' }}>
+                  <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                    <TeamRoutingCoveragePanel
+                      coverage={viewModel.getEffectiveRoutingCoverage()}
+                      isLoading={viewModel.isCapabilityLoading}
+                      errorMessage={viewModel.capabilityErrorMessage}
+                    />
                     <TeamScopeListPanel
                       context={context}
                       referenceService={scopeReferenceService}
@@ -1555,7 +1567,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         forceUpdate();
                       }}
                     />
-                  </div>
+                  </Stack>
                 </PivotItem>
               )}
             </Pivot>

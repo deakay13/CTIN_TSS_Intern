@@ -24,6 +24,8 @@ export const mapReadModelToTicket = (readModel: ITicketReadModel): ITicket => ({
   severity: readModel.severityCode as ITicket["severity"],
   priority: readModel.priority,
   ticketType: readModel.ticketType,
+  domainKey: readModel.domainKey,
+  specializationKey: readModel.specializationKey,
   serialNumber: readModel.serialNumber,
   severityLevel: readModel.severityLevel,
   rootCause: readModel.rootCause,

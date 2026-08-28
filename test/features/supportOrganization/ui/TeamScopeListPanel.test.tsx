@@ -2,8 +2,16 @@ import * as React from 'react';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { TeamScopeListPanel } from '../../../../src/features/supportOrganization/ui/components/TeamScopeListPanel';
 import { TeamScopeFormDialog } from '../../../../src/features/supportOrganization/ui/components/TeamScopeFormDialog';
+import { ConfirmDialog } from '../../../../src/core/ui/fields';
 import { ITeamScope } from '../../../../src/features/supportOrganization/domain/models/TeamScope';
 import { DetailsList, PrimaryButton, IconButton, MessageBar } from '@fluentui/react';
+
+jest.mock('@core/ui', () => ({
+  Modal: ({ children }: any) => React.createElement(React.Fragment, undefined, children),
+  ModalPrimaryButton: ({ children }: any) => React.createElement('button', undefined, children),
+  ModalSecondaryButton: ({ children }: any) => React.createElement('button', undefined, children),
+  useToast: () => ({ error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() }),
+}));
 
 describe('TeamScopeListPanel', () => {
   const sampleScopes: ITeamScope[] = [
@@ -60,7 +68,7 @@ describe('TeamScopeListPanel', () => {
     );
 
     const root = component.root;
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
 
     await act(async () => {
       addButton.props.onClick();
@@ -87,7 +95,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
     await act(async () => {
       addButton.props.onClick();
     });
@@ -131,18 +139,27 @@ describe('TeamScopeListPanel', () => {
       deleteButtons[0].props.onClick();
     });
 
+    const confirmation = root.findByType(ConfirmDialog);
+    await act(async () => {
+      await confirmation.props.onConfirm();
+    });
+
     expect(onDeleteScope).toHaveBeenCalledWith('scope-1');
   });
 
   it('displays conflict warning message when onAddScope rejects', async () => {
     const onAddScope = jest.fn().mockRejectedValue(new Error('Phát hiện xung đột scope: Đội L2 đã có scope này.'));
     const onDeleteScope = jest.fn();
+    const referenceService = {
+      loadOptions: jest.fn().mockResolvedValue([]),
+    };
 
     const component = create(
       <TeamScopeListPanel
         teamId="team-1"
         teamCode="L1-NORTH"
         scopes={sampleScopes}
+        referenceService={referenceService as any}
         onAddScope={onAddScope}
         onDeleteScope={onDeleteScope}
       />
@@ -151,7 +168,7 @@ describe('TeamScopeListPanel', () => {
     const root = component.root;
 
     // Open dialog
-    const addButton = root.findByProps({ text: 'Thêm quy tắc Scope' });
+    const addButton = root.findByProps({ text: 'Thêm phạm vi nhận Ticket' });
     await act(async () => {
       addButton.props.onClick();
     });
@@ -172,7 +189,7 @@ describe('TeamScopeListPanel', () => {
       }
     });
 
-    const messageBar = root.findByType(MessageBar);
-    expect(messageBar.props.children).toContain('Phát hiện xung đột scope');
+    const messageBars = root.findAllByType(MessageBar);
+    expect(messageBars.some((messageBar) => String(messageBar.props.children).includes('Phát hiện xung đột scope'))).toBe(true);
   });
 });

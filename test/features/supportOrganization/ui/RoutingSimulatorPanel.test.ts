@@ -293,12 +293,15 @@ describe('RoutingSimulatorViewModel', () => {
     expect(viewModel.context).toEqual({ region: 'Central' });
   });
 
-  it('preserves one-field context when moving to full mode and clears it when returning', () => {
+  it('requires Region, Domain and Specialization in full mode and clears context when returning', () => {
     viewModel.applyPreset('preset-manual');
     viewModel.setManualScopeValue('PRJ01');
 
     viewModel.setSimulationMode('fullContext');
     expect(viewModel.context).toEqual({ projectKey: 'PRJ01' });
+    expect(viewModel.canRunSimulation).toBe(false);
+
+    viewModel.setContext({ region: 'Miền Nam', domainKey: 'INFRA', specializationKey: 'SYS-SRV-OS' });
     expect(viewModel.canRunSimulation).toBe(true);
 
     viewModel.setContext({ customerKey: 'CUST-EVN' });
@@ -478,7 +481,7 @@ describe('RoutingSimulatorPanel', () => {
     );
 
     expect(component.root.findAllByType(ChoiceGroup)).toHaveLength(1);
-    expect(JSON.stringify(component.toJSON())).toContain('Kiểm tra một quy tắc');
+    expect(JSON.stringify(component.toJSON())).toContain('Kiểm tra theo quy tắc đã cấu hình');
     expect(JSON.stringify(component.toJSON())).not.toContain('Mã khách hàng');
     component.unmount();
   });
@@ -506,7 +509,7 @@ describe('RoutingSimulatorPanel', () => {
       'Mức độ sự cố',
     ]));
     expect(JSON.stringify(component.toJSON())).toContain(
-      'Có thể nhập nhiều thuộc tính; để trống trường không cần kiểm tra.'
+      'Khu vực, Lĩnh vực và Chuyên môn là bắt buộc; các thuộc tính còn lại dùng để xếp hạng bổ sung.'
     );
     component.unmount();
   });
@@ -540,7 +543,6 @@ describe('RoutingSimulatorPanel', () => {
   });
 
   it('renders a safe preset-load error', () => {
-    viewModel.presetErrorMessage = 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
     jest.spyOn(viewModel, 'loadPresets').mockResolvedValue(undefined);
     const component = create(
       React.createElement(RoutingSimulatorPanel, {
@@ -549,10 +551,18 @@ describe('RoutingSimulatorPanel', () => {
         viewModel,
       })
     );
-
-    expect(JSON.stringify(component.toJSON())).toContain(
-      'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.'
+    viewModel.presetErrorMessage = 'Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.';
+    component.update(
+      React.createElement(RoutingSimulatorPanel, {
+        isOpen: true,
+        onDismiss: jest.fn(),
+        viewModel,
+      })
     );
+
+    expect(component.root.findAllByType(MessageBar).some((item) =>
+      JSON.stringify(item.props.children).includes('Không thể tải mẫu kiểm tra từ phạm vi nhận Ticket.')
+    )).toBe(true);
   });
 
   it('only shows the selected manual scope input and maps it to context', async () => {
@@ -700,12 +710,11 @@ describe('RoutingSimulatorPanel', () => {
     const root = component.root;
     const detailsList = root.findByProps({ 'aria-label': 'details-list-mock' });
     expect(detailsList.props.items).toHaveLength(2);
-    expect(JSON.stringify(component.toJSON())).toContain(
-      'Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.'
-    );
-    expect(JSON.stringify(component.toJSON())).not.toContain(
-      'Kết quả này cần điều phối và xác nhận thủ công.'
-    );
+    const fallbackMessage = root.findAllByType(MessageBar)
+      .find((item) => item.props.children === 'Không có quy tắc cụ thể phù hợp; hệ thống đang đề xuất Nhóm dự phòng và yêu cầu xác nhận thủ công.');
+    expect(fallbackMessage).toBeDefined();
+    expect(root.findAllByType(MessageBar)
+      .some((item) => item.props.children === 'Kết quả này cần điều phối và xác nhận thủ công.')).toBe(false);
     expect(JSON.stringify(component.toJSON())).toContain('Độ ưu tiên hiệu lực');
   });
 });

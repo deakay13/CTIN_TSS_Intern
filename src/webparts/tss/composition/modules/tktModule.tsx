@@ -224,6 +224,10 @@ export const useTktPageModule = (
                     assigneeId: String(values.primaryAssigneeId),
                     collaboratorIds: values.collaboratorIds.map(String),
                     reason: values.teamChangeReason || undefined,
+                    routingRegion: values.routingRegion,
+                    routingProjectKey: values.routingProjectKey,
+                    routingDomainKey: values.routingDomainKey,
+                    routingSpecializationKey: values.routingSpecializationKey,
                   });
                 },
                 onChangeStatus: async (ticketId, status, note, waitingReason, expectedVersion) => {
@@ -373,6 +377,10 @@ export const useTktPageModule = (
                 assigneeId: String(values.primaryAssigneeId),
                 collaboratorIds: values.collaboratorIds.map(String),
                 reason: values.teamChangeReason || undefined,
+                routingRegion: values.routingRegion,
+                routingProjectKey: values.routingProjectKey,
+                routingDomainKey: values.routingDomainKey,
+                routingSpecializationKey: values.routingSpecializationKey,
               }),
               onChangeStatus: async (status, note, waitingReason, expectedVersion) => ticketCommands.changeStatus({
                 ticketId,

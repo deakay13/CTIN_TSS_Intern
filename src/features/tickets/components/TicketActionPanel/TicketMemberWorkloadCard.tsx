@@ -6,6 +6,8 @@ export interface ITeamMemberWorkload {
   userId: number | string;
   userName: string;
   userEmail?: string;
+  /** Raw team role from ADM, e.g. PrimaryLeader or Member. */
+  roleInTeam?: string;
   activeTicketCount: number;
   waitingTicketCount?: number;
   slaRiskCount?: number;
@@ -21,6 +23,14 @@ export interface ITicketMemberWorkloadCardProps {
   onSelectMember?(userId: number | string): void;
 }
 
+const matchesMemberIdentity = (member: ITeamMemberWorkload, identity: number | string | undefined): boolean => {
+  const normalizedIdentity = String(identity ?? "").trim().toLocaleLowerCase();
+  if (!normalizedIdentity) return false;
+  return [String(member.userId), member.userEmail || ""]
+    .map((value) => value.trim().toLocaleLowerCase())
+    .some((value) => value === normalizedIdentity);
+};
+
 export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> = ({
   members,
   selectedPrimaryAssigneeId,
@@ -29,7 +39,7 @@ export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> 
   const activeMembers = React.useMemo(() => members.filter((m) => m.isActive !== false), [members]);
 
   const selectedMember = React.useMemo(
-    () => activeMembers.find((m) => String(m.userId) === String(selectedPrimaryAssigneeId)),
+    () => activeMembers.find((member) => matchesMemberIdentity(member, selectedPrimaryAssigneeId)),
     [activeMembers, selectedPrimaryAssigneeId]
   );
 
@@ -40,7 +50,7 @@ export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> 
       <label className={styles.fieldLabel}>Tải công việc của chuyên viên</label>
       <div className={styles.workloadGrid}>
         {activeMembers.map((member) => {
-          const isSelected = String(member.userId) === String(selectedPrimaryAssigneeId);
+          const isSelected = matchesMemberIdentity(member, selectedPrimaryAssigneeId);
           return (
             <div
               key={member.userId}

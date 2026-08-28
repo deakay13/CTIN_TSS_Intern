@@ -11,6 +11,7 @@ jest.mock('@core/ui', () => {
     Modal: (props: any) => React.createElement('modal', props, props.children, props.footer),
     ModalPrimaryButton: (props: any) => React.createElement('modal-primary-button', props, props.children),
     ModalSecondaryButton: (props: any) => React.createElement('modal-secondary-button', props, props.children),
+    useToast: () => ({ error: jest.fn(), success: jest.fn(), warning: jest.fn(), info: jest.fn() }),
   };
 });
 
@@ -58,9 +59,9 @@ describe('TeamScopeFormDialog', () => {
     ['Project', '10'],
     ['Customer', '20'],
     ['Technology', '30'],
-    ['Region', '40'],
-    ['SLA', '50'],
-    ['Severity', '50'],
+    ['Region', '50'],
+    ['SLA', '60'],
+    ['Severity', '60'],
     ['Default', '999'],
   ])('suggests %s priority for untouched new form', (scopeType, expected) => {
     const renderer = renderDialog();
@@ -77,6 +78,14 @@ describe('TeamScopeFormDialog', () => {
     selectScopeType(renderer, 'Customer');
 
     expect(renderer.root.findByProps({ 'aria-label': 'Độ ưu tiên' }).props.value).toBe('87');
+  });
+
+  it('keeps Domain out of the supplemental scope options while retaining Specialization', () => {
+    const renderer = renderDialog();
+    const scopeTypeOptions = renderer.root.findByType(Dropdown).props.options;
+
+    expect(scopeTypeOptions.map((option: any) => option.key)).not.toContain('Domain');
+    expect(scopeTypeOptions.map((option: any) => option.key)).toContain('Specialization');
   });
 
   it('preserves an existing priority when editing and scope type changes', () => {

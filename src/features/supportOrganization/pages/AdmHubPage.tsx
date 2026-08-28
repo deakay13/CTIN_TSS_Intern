@@ -43,6 +43,7 @@ import { EmployeeCapabilityManagementPanel } from "../ui/components/EmployeeCapa
 import { SharePointEmployeeCapabilityRepository } from "../repositories/SharePointEmployeeCapabilityRepository";
 import { EmployeeCapabilityRepositoryMock } from "../repositories/mocks/EmployeeCapabilityRepositoryMock";
 import { EmployeeCapabilityService } from "../services/EmployeeCapabilityService";
+import { TeamRoutingCapabilityGateway } from "../services/TeamRoutingCapabilityGateway";
 
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
@@ -112,12 +113,17 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
-  const employeeCapabilityService = React.useMemo(() => {
-    const repository = isSharePointLive && context
+  const employeeCapabilityRepository = React.useMemo(
+    () => isSharePointLive && context
       ? new SharePointEmployeeCapabilityRepository(context)
-      : new EmployeeCapabilityRepositoryMock();
-    return new EmployeeCapabilityService(repository, access);
-  }, [access, context, isSharePointLive]);
+      : new EmployeeCapabilityRepositoryMock(),
+    [context, isSharePointLive],
+  );
+
+  const employeeCapabilityService = React.useMemo(
+    () => new EmployeeCapabilityService(employeeCapabilityRepository, access),
+    [access, employeeCapabilityRepository],
+  );
 
   const { teamVM, employeeVM, service, scopeReferenceService } = React.useMemo(() => {
     const employeeRepo = isSharePointLive && context
@@ -138,11 +144,16 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       ? new SharePointTeamScopeReferenceRepository(context)
       : new MockTeamScopeReferenceRepository();
     const scopeReferenceService = new TeamScopeReferenceService(referenceRepo);
-    const routingService = new RoutingService(scopeRepo, teamRepo, scopeReferenceService);
+    const routingCapabilityGateway = new TeamRoutingCapabilityGateway(
+      teamRepo,
+      employeeRepo,
+      employeeCapabilityRepository,
+    );
+    const routingService = new RoutingService(scopeRepo, teamRepo, scopeReferenceService, routingCapabilityGateway);
     const tVM = new SupportTeamViewModel(service, routingService, scopeRepo, access, employeeCapabilityService);
     const eVM = new TssEmployeeViewModel(service);
     return { teamVM: tVM, employeeVM: eVM, service, scopeReferenceService };
-  }, [access, context, employeeCapabilityService, isSharePointLive]);
+  }, [access, context, employeeCapabilityRepository, employeeCapabilityService, isSharePointLive]);
 
   const routingVM = React.useMemo(() => {
     const teamRepo = isSharePointLive && context
@@ -155,10 +166,18 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       ? new SharePointTeamScopeReferenceRepository(context)
       : new MockTeamScopeReferenceRepository();
     const scopeReferenceService = new TeamScopeReferenceService(referenceRepo);
+    const employeeRepo = isSharePointLive && context
+      ? new SharePointTssEmployeeRepository(context)
+      : new TssEmployeeRepositoryMock();
+    const capabilityRepo = isSharePointLive && context
+      ? new SharePointEmployeeCapabilityRepository(context)
+      : new EmployeeCapabilityRepositoryMock();
+    const routingCapabilityGateway = new TeamRoutingCapabilityGateway(teamRepo, employeeRepo, capabilityRepo);
     const routingService = new RoutingService(
       scopeRepo,
       teamRepo,
       scopeReferenceService,
+      routingCapabilityGateway,
     );
     return new RoutingSimulatorViewModel(routingService, access, scopeReferenceService);
   }, [access, context, isSharePointLive]);
@@ -252,8 +271,11 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
 
 
   const handleOpenDataScopePreview = React.useCallback((assignment?: PermissionAssignment): void => {
-    dataScopePreviewFocusTarget.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-      ? document.activeElement
+    const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
+    dataScopePreviewFocusTarget.current = activeElement
+      && typeof HTMLElement !== 'undefined'
+      && activeElement instanceof HTMLElement
+      ? activeElement
       : null;
     setInitialDataScopeAssignmentId(assignment?.id);
     setIsDataScopePanelOpen(true);

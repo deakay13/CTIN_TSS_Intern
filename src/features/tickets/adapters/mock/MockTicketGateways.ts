@@ -14,6 +14,7 @@ import type {
   ITicketSlaReadGateway,
   ITicketNotificationReadModel,
   ITicketWorkflowCapabilities,
+  ITicketRoutingTaxonomy,
 } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 
@@ -162,15 +163,32 @@ export class MockTicketRoutingGateway implements ITicketRoutingGateway {
     return [];
   }
 
+  public async getRoutingTaxonomy(): Promise<ITicketRoutingTaxonomy> {
+    return {
+      regions: ["Miền Bắc", "Miền Trung", "Miền Nam", "Toàn quốc"].map((region) => ({ value: region, label: region })),
+      domains: [{ id: 1, value: "INFRA", label: "Hạ tầng" }],
+      specializations: [{
+        id: 11,
+        value: "SYS-SRV-OS",
+        label: "Hệ điều hành máy chủ",
+        domainValue: "INFRA",
+        domainLabel: "Hạ tầng",
+      }],
+    };
+  }
+
   public async suggestTeam(input: import("../../contracts/ITicketDependencyGateways").ITicketRoutingContext): Promise<import("../../contracts/ITicketDependencyGateways").ITicketRoutingRecommendation> {
     const hasContext = Boolean(input.projectKey || input.customerKey || input.severity || input.slaKey || input.region);
     const suggestedTeam = hasContext ? {
-      teamId: 1,
-      teamCode: "TEAM-1",
-      teamName: "Support Team 1",
+      teamId: 7,
+      teamCode: "TEAM-7",
+      teamName: "Support Team 7",
       totalScore: 100,
       highestPriority: 10,
       matchReasons: ["Khớp Dự án: PRJ-2"],
+      ...(input.domainKey && input.specializationKey
+        ? { eligibleMemberIds: ["agent@example.com"], eligibleMemberCount: 1, matchReasons: ["Khớp Lĩnh vực và Chuyên môn mẫu"] }
+        : {}),
     } : undefined;
     return {
       suggestedTeam,

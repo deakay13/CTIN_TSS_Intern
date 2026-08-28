@@ -39,6 +39,9 @@ export class MockTeamScopeReferenceRepository implements ITeamScopeReferenceRepo
   ): Promise<TeamScopeTaxonomyOption | null> {
     const snapshot = await this.getActiveTaxonomy();
     const normalizedCode = code.trim().toUpperCase();
+    if (scopeType === 'Domain') {
+      return snapshot.domains.find((item) => item.key === normalizedCode) || null;
+    }
     if (scopeType === 'Specialization') {
       return snapshot.specializations.find((item) => item.key === normalizedCode) || null;
     }

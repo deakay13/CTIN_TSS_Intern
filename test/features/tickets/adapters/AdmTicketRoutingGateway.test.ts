@@ -3,6 +3,39 @@ import type { ITeamRoutingResult } from "@features/supportOrganization/domain/mo
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
 
 describe("AdmTicketRoutingGateway", () => {
+  it("exposes active ADM domains and specializations for the TKT assignment cascade", async () => {
+    const routingService = {
+      getActiveRoutingTaxonomy: jest.fn().mockResolvedValue({
+        domains: [
+          { id: 1, key: "INFRA", text: "Hạ tầng" },
+          { id: 2, key: "APP", text: "Ứng dụng" },
+        ],
+        specializations: [
+          { id: 11, key: "NET-DCN", text: "Data Center Network", domainId: 1, domainCode: "INFRA" },
+          { id: 12, key: "APP-ERP", text: "ERP", domainId: 2, domainCode: "APP" },
+        ],
+        technologies: [],
+      }),
+    } as unknown as RoutingService;
+
+    await expect(new AdmTicketRoutingGateway(routingService).getRoutingTaxonomy()).resolves.toEqual({
+      regions: [
+        { value: "Miền Bắc", label: "Miền Bắc" },
+        { value: "Miền Trung", label: "Miền Trung" },
+        { value: "Miền Nam", label: "Miền Nam" },
+        { value: "Toàn quốc", label: "Toàn quốc" },
+      ],
+      domains: [
+        { id: 1, value: "INFRA", label: "Hạ tầng" },
+        { id: 2, value: "APP", label: "Ứng dụng" },
+      ],
+      specializations: [
+        { id: 11, value: "NET-DCN", label: "Data Center Network", domainValue: "INFRA", domainLabel: "Hạ tầng" },
+        { id: 12, value: "APP-ERP", label: "ERP", domainValue: "APP", domainLabel: "Ứng dụng" },
+      ],
+    });
+  });
+
   it("keeps parity with the ADM RoutingService for the same context", async () => {
     const scopeRepository = {
       getActiveTeamScopes: jest.fn().mockResolvedValue([{

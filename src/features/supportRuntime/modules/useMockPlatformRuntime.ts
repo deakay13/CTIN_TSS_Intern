@@ -102,7 +102,7 @@ export const useMockPlatformRuntime = (
       undefined,
       undefined,
       undefined,
-      new TicketAssignmentEligibilityGateway(catalogGateway),
+      new TicketAssignmentEligibilityGateway(catalogGateway, routingGateway),
     );
   }, [ticketStore, catalogGateway, routingGateway]);
 

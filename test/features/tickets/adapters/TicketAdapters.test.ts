@@ -123,6 +123,56 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       })).resolves.toEqual({ allowed: true });
     });
 
+    it("requires only the primary assignee to match the Ticket specialization when routing context is supplied", async () => {
+      const routingGateway = {
+        suggestTeam: jest.fn().mockResolvedValue({
+          suggestedTeam: { teamId: 7 },
+          rankedTeams: [{ teamId: 7, eligibleMemberIds: ["agent@example.com"] }],
+          isConflict: false,
+          requiresManualDispatch: false,
+        }),
+      } as any;
+      const gateway = new TicketAssignmentEligibilityGateway(
+        catalog([member("agent@example.com"), member("collaborator@example.com")]),
+        routingGateway,
+      );
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "agent@example.com",
+        collaboratorIds: [],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toEqual({ allowed: true });
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "agent@example.com",
+        collaboratorIds: ["collaborator@example.com"],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toEqual({ allowed: true });
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "collaborator@example.com",
+        collaboratorIds: [],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toMatchObject({
+        allowed: false,
+        reason: expect.stringContaining("không có đúng Chuyên môn"),
+      });
+      expect(routingGateway.suggestTeam).toHaveBeenCalledWith(expect.objectContaining({
+        region: "Miền Nam",
+        domainKey: "INFRA",
+        specializationKey: "NET-DCN",
+      }));
+    });
+
     it.each([
       { teams: [] as { value: string; label: string }[], members: [member("agent@example.com")], expected: "Assigned Team is inactive" },
       { teams: [{ value: "7", label: "Team 7" }], members: [member("agent@example.com", 7, false)], expected: "Primary assignee" },

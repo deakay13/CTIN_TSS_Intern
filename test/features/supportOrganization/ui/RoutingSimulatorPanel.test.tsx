@@ -85,7 +85,7 @@ import { act, create } from 'react-test-renderer';
 import { RoutingSimulatorPanel } from '../../../../src/features/supportOrganization/ui/components/RoutingSimulatorPanel';
 import { RoutingSimulatorViewModel } from '../../../../src/features/supportOrganization/ui/viewModels/RoutingSimulatorViewModel';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
-import { MessageBar, TextField, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
+import { Dropdown, MessageBar, TextField, setResponsiveMode, ResponsiveMode } from '@fluentui/react';
 import { ITeamRoutingResult } from '../../../../src/features/supportOrganization/domain/models/RoutingContext';
 
 jest.mock('@fluentui/react', () => {
@@ -94,9 +94,13 @@ jest.mock('@fluentui/react', () => {
     ...original,
     Panel: (props: any) => {
       if (!props.isOpen) return null;
+      const renderedHeader = props.onRenderHeader
+        ? props.onRenderHeader()
+        : null;
       return React.createElement(
         'div',
         { 'aria-label': 'panel-mock', isOpen: props.isOpen, headerText: props.headerText },
+        renderedHeader,
         props.children
       );
     },
@@ -129,6 +133,7 @@ describe('RoutingSimulatorViewModel', () => {
   beforeEach(() => {
     mockRoutingService = {
       suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([]),
       getTeamScopes: jest.fn(),
       addTeamScope: jest.fn(),
       updateTeamScope: jest.fn(),
@@ -232,6 +237,7 @@ describe('RoutingSimulatorPanel', () => {
   beforeEach(() => {
     mockRoutingService = {
       suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([]),
       getTeamScopes: jest.fn(),
       addTeamScope: jest.fn(),
       updateTeamScope: jest.fn(),
@@ -251,7 +257,7 @@ describe('RoutingSimulatorPanel', () => {
     const root = component.root;
     const panelMock = root.findByProps({ 'aria-label': 'panel-mock' });
     expect(panelMock.props.isOpen).toBe(true);
-    expect(panelMock.props.headerText).toBe('⚡ Mô phỏng Gợi ý Team');
+    expect(JSON.stringify(component.toJSON())).toContain('Mô phỏng Gợi ý Nhóm');
   });
 
   it('updates viewModel context when input fields change', async () => {
@@ -260,8 +266,13 @@ describe('RoutingSimulatorPanel', () => {
     );
 
     const root = component.root;
+    const presetDropdown = root.findAllByType(Dropdown)
+      .find((dropdown) => dropdown.props.label === 'Mẫu kiểm tra nhanh');
+    act(() => {
+      presetDropdown?.props.onChange(undefined, { key: 'preset-manual' });
+    });
     const textFields = root.findAllByType(TextField);
-    const projectKeyInput = textFields.find((f) => f.props.label?.includes('Project Key'));
+    const projectKeyInput = textFields.find((f) => f.props.label === 'Giá trị phạm vi');
     expect(projectKeyInput).toBeDefined();
 
     await act(async () => {
@@ -271,7 +282,7 @@ describe('RoutingSimulatorPanel', () => {
     expect(viewModel.context.projectKey).toBe('PROJ-123');
   });
 
-  it('runs simulation when "Chạy mô phỏng Routing" button is clicked', async () => {
+  it('runs simulation when "Chạy mô phỏng" button is clicked', async () => {
     const expectedResult: ITeamRoutingResult = {
       suggestedTeam: {
         teamId: 'team-1',
@@ -294,7 +305,17 @@ describe('RoutingSimulatorPanel', () => {
     );
 
     const root = component.root;
-    const runButton = root.findByProps({ text: 'Chạy mô phỏng Routing' });
+    const presetDropdown = root.findAllByType(Dropdown)
+      .find((dropdown) => dropdown.props.label === 'Mẫu kiểm tra nhanh');
+    act(() => {
+      presetDropdown?.props.onChange(undefined, { key: 'preset-manual' });
+    });
+    const scopeInput = root.findAllByType(TextField)
+      .find((field) => field.props.label === 'Giá trị phạm vi');
+    act(() => {
+      scopeInput?.props.onChange(undefined, 'PROJ-123');
+    });
+    const runButton = root.findByProps({ text: 'Chạy mô phỏng' });
 
     await act(async () => {
       runButton.props.onClick();
@@ -305,6 +326,9 @@ describe('RoutingSimulatorPanel', () => {
   });
 
   it('displays conflict warning MessageBar when isConflict or requiresManualDispatch is true', async () => {
+    const component = create(
+      <RoutingSimulatorPanel isOpen={true} onDismiss={jest.fn()} viewModel={viewModel} />
+    );
     viewModel.result = {
       suggestedTeam: undefined,
       rankedTeams: [],
@@ -312,18 +336,20 @@ describe('RoutingSimulatorPanel', () => {
       requiresManualDispatch: true,
       conflictReason: 'Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.',
     };
-
-    const component = create(
-      <RoutingSimulatorPanel isOpen={true} onDismiss={jest.fn()} viewModel={viewModel} />
-    );
+    act(() => {
+      component.update(
+        <RoutingSimulatorPanel isOpen={true} onDismiss={jest.fn()} viewModel={viewModel} />
+      );
+    });
 
     const root = component.root;
-    const messageBar = root.findByType(MessageBar);
-    expect(messageBar.props.children).toContain('Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.');
+    expect(root.findAllByType(MessageBar).some((messageBar) =>
+      JSON.stringify(messageBar.props.children).includes('Phát hiện 2 đội có cùng điểm ưu tiên cao nhất.')
+    )).toBe(true);
   });
 
   it('displays suggested team details and ranked teams list', () => {
-    viewModel.result = {
+    const result: ITeamRoutingResult = {
       suggestedTeam: {
         teamId: 'team-1',
         teamCode: 'L1-NORTH',
@@ -360,6 +386,12 @@ describe('RoutingSimulatorPanel', () => {
     const component = create(
       <RoutingSimulatorPanel isOpen={true} onDismiss={jest.fn()} viewModel={viewModel} />
     );
+    viewModel.result = result;
+    act(() => {
+      component.update(
+        <RoutingSimulatorPanel isOpen={true} onDismiss={jest.fn()} viewModel={viewModel} />
+      );
+    });
 
     const root = component.root;
     const detailsList = root.findByProps({ 'aria-label': 'details-list-mock' });
