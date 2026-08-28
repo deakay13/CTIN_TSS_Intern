@@ -287,7 +287,6 @@ describe("TicketCommandService", () => {
       correlationId: "corr-scope-correction-fail",
       expectedVersion: created.value!.version,
       ticketId: created.value!.id,
-      scopeResolutionState: "Corrected",
       customerId: 1,
       projectId: 2,
       reason: "Khach hang da xac nhan du an.",
@@ -306,6 +305,80 @@ describe("TicketCommandService", () => {
     expect(await store.list()).toHaveLength(1);
     expect(access.actionCalls).toContain("ticket.status.update");
     expect(access.actionCalls).not.toContain("ticket.scope.correct");
+  });
+
+  it("requires the current ticket version and preserves the customer-provided serial during correction", async () => {
+    const { service, store, sla } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-version-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "TOC-P2-VERSION-001",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+
+    const missingVersion = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-version-missing",
+      ticketId: created.value!.id,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+
+    expect(missingVersion).toEqual(expect.objectContaining({ ok: false, code: "ConcurrencyConflict" }));
+    expect((await store.getById(created.value!.id))?.serialNumber).toBe("TOC-P2-VERSION-001");
+    expect(sla.calls.filter((call) => call.startsWith("startOutOfScope:")).length).toBe(1);
+  });
+
+  it("does not create a second correction when the submitted ETag is stale", async () => {
+    const { service, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "TOC-P2-IDEMPOTENT-001",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    const expectedVersion = created.value!.version;
+    const first = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-first",
+      ticketId: created.value!.id,
+      expectedVersion,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+    const second = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:01:00.000Z"),
+      correlationId: "corr-scope-correction-idempotent-retry",
+      ticketId: created.value!.id,
+      expectedVersion,
+      customerId: 1,
+      projectId: 2,
+      reason: "Đã đối chiếu lại hồ sơ hỗ trợ.",
+    });
+
+    expect(first.ok).toBe(true);
+    expect(second).toEqual(expect.objectContaining({ ok: false, code: "ConcurrencyConflict" }));
+    expect((await store.listActivities(created.value!.id)).filter((activity) => activity.type === "ScopeCorrection")).toHaveLength(1);
   });
 
   it("gates scope correction with the existing ticket.status.update permission", async () => {
@@ -336,7 +409,6 @@ describe("TicketCommandService", () => {
       correlationId: "corr-scope-correction-denied",
       expectedVersion: created.value!.version,
       ticketId: created.value!.id,
-      scopeResolutionState: "Corrected",
       customerId: 1,
       projectId: 2,
       reason: "Khach hang da xac nhan du an.",

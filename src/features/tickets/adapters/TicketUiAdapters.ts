@@ -942,7 +942,6 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     return this.runtime.commandService.correctScope({
       ticketId,
       ...input,
-      scopeResolutionState: "Corrected",
       actor: this.runtime.actor,
       occurredAt: new Date(),
       expectedVersion,

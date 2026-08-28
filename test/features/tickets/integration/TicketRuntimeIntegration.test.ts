@@ -377,6 +377,44 @@ describe("TicketRuntimeIntegration Suite", () => {
       expect(getItemsSpy).toHaveBeenCalledWith("TSS_Tickets", expect.objectContaining({ filter: "TicketCode eq 'TKT-2026-00999'" }));
       expect(fetchSpy.mock.calls[0]?.[4]).toEqual({ maxRetries: 0 });
     });
+
+    it("retries a scope update without ScopeResolutionState when TestSite reports the legacy schema", async () => {
+      const mockContext: any = {
+        spHttpClient: {},
+        pageContext: {
+          web: {
+            absoluteUrl: "https://ctinhn.sharepoint.com/sites/TestSite",
+          },
+        },
+      };
+      const store = new SharePointTicketStore(mockContext);
+      jest.spyOn(store, "ensureListItemEntityType").mockResolvedValue("SP.Data.TSS_x005f_TicketsListItem");
+      jest.spyOn(store, "getById").mockResolvedValue({ ...mockReadModel, id: 502 });
+      const fetchSpy = jest.spyOn(httpHelper, "fetchWithRetryAndTimeout")
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 400,
+          text: async () => '{"error":{"message":"The field or property \'ScopeResolutionState\' does not exist."}}',
+        } as any)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 204,
+          text: async () => "",
+        } as any);
+      fetchSpy.mockClear();
+
+      await expect(store.update(502, {
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+      }, '"1"')).resolves.toEqual(expect.objectContaining({ id: 502 }));
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const firstPayload = JSON.parse(fetchSpy.mock.calls[0][3]?.body as string);
+      const legacyPayload = JSON.parse(fetchSpy.mock.calls[1][3]?.body as string);
+      expect(firstPayload.ScopeResolutionState).toBe("OutOfScope");
+      expect(legacyPayload).not.toHaveProperty("ScopeResolutionState");
+      expect(legacyPayload.ScopeStatus).toBe("OutOfScope");
+    });
   });
 
   describe("8. Pure Production SharePoint Runtime Wiring Test", () => {

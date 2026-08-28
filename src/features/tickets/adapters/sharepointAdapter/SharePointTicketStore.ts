@@ -398,8 +398,15 @@ export default class SharePointTicketStore extends ListRepository implements ITi
         body: JSON.stringify({ __metadata: { type: entityType }, ...payload }),
       },
     );
+    // Keep SharePoint's response body so callers can distinguish a missing
+    // compatibility field (for example ScopeResolutionState on an older
+    // TestSite) from another 400-level payload/schema error and retry with a
+    // safe legacy projection when supported.
+    const responseText = await response.text();
     if (response.status === 412) throw new Error("ConcurrencyConflict: ticket has changed.");
-    if (!response.ok) throw new Error(`Ticket update failed with status ${response.status}.`);
+    if (!response.ok) {
+      throw new Error(`Ticket update failed with status ${response.status}.${responseText ? ` ${responseText}` : ""}`);
+    }
   }
 
   private async updateActivityWithEtag(id: number, payload: Record<string, unknown>, etag: string): Promise<void> {

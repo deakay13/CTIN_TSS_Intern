@@ -111,7 +111,12 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
 
 export interface ICorrectTicketScopeCommand extends ITicketCommandMeta {
   readonly ticketId: number;
-  readonly scopeResolutionState: "Corrected";
+  /**
+   * Legacy request hint retained for source compatibility. Phase 2 keeps the
+   * persisted scope/SLA as OutOfScope after canonical fields are filled, so
+   * callers should omit this property and the service never persists it.
+   */
+  readonly scopeResolutionState?: "Corrected";
   readonly projectId: number;
   readonly customerId: number;
   readonly deviceId?: number;

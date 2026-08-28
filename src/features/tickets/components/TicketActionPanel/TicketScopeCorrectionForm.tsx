@@ -52,6 +52,8 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const projectRequestVersionRef = React.useRef(0);
   const deviceRequestVersionRef = React.useRef(0);
+  const customerEffectInitializedRef = React.useRef(false);
+  const projectEffectInitializedRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!catalogAdapter) {
@@ -73,10 +75,17 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
   React.useEffect(() => {
     const requestVersion = projectRequestVersionRef.current + 1;
     projectRequestVersionRef.current = requestVersion;
+    const preserveInitialSelection = !customerEffectInitializedRef.current;
+    customerEffectInitializedRef.current = true;
     setProjects([]);
     setDevices([]);
-    setProjectId(undefined);
-    setDeviceId(undefined);
+    // Keep the ticket's existing canonical Project/Device on the initial
+    // render. Subsequent Customer changes intentionally clear dependent
+    // selections so a stale relationship cannot be submitted.
+    if (!preserveInitialSelection || !customerId) {
+      setProjectId(undefined);
+      setDeviceId(undefined);
+    }
     if (!catalogAdapter || !customerId) {
       setIsLoadingProjects(false);
       return () => undefined;
@@ -96,8 +105,12 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
   React.useEffect(() => {
     const requestVersion = deviceRequestVersionRef.current + 1;
     deviceRequestVersionRef.current = requestVersion;
+    const preserveInitialSelection = !projectEffectInitializedRef.current;
+    projectEffectInitializedRef.current = true;
     setDevices([]);
-    setDeviceId(undefined);
+    // Preserve an existing Device while its initial Project catalog loads;
+    // reset it only after the user changes Project.
+    if (!preserveInitialSelection || !projectId) setDeviceId(undefined);
     if (!catalogAdapter || !projectId) {
       setIsLoadingDevices(false);
       return () => undefined;

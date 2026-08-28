@@ -13,6 +13,10 @@ jest.mock("@core/ui/fields", () => {
   };
 });
 jest.mock("@core/ui/InlineAlert", () => ({ InlineAlert: () => null }));
+jest.mock("@core/ui/fields/CustomTextField", () => {
+  const ReactRenderer = require("react");
+  return (props: any) => ReactRenderer.createElement("input", props);
+});
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRenderer = require("react");
   return { SidePanel: (props: any) => props.isOpen ? ReactRenderer.createElement("side-panel", props, props.children) : null };
@@ -180,5 +184,24 @@ describe("TicketWorkflowActions", () => {
     }));
 
     expect(renderer.root.findAllByType("button").some((button) => button.props.label === "Bắt đầu xử lý")).toBe(false);
+  });
+
+  it("exposes scope correction only for an OutOfScope ticket with the existing update permission", () => {
+    const onCorrectScope = jest.fn();
+    const inScope = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, scopeStatus: "InScope", scopeResolutionState: "Matched" },
+      availableStatuses: [],
+      capabilities: { canCorrectScope: true },
+      onCorrectScope,
+    }));
+    expect(inScope.root.findAllByType("button").some((button) => button.props.label === "Hiệu chỉnh phạm vi")).toBe(false);
+
+    const outOfScope = create(React.createElement(TicketWorkflowActions, {
+      ticket: { ...ticket, scopeStatus: "OutOfScope", scopeResolutionState: "OutOfScope", version: '"3"' },
+      availableStatuses: [],
+      capabilities: { canCorrectScope: true },
+      onCorrectScope,
+    }));
+    expect(outOfScope.root.findAllByType("button").some((button) => button.props.label === "Hiệu chỉnh phạm vi")).toBe(true);
   });
 });

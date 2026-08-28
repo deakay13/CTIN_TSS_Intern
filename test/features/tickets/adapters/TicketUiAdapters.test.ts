@@ -786,6 +786,32 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketDetailAdapter Activity Query", () => {
+    it("forwards canonical correction input without a synthetic Corrected state", async () => {
+      const correctScope = jest.fn().mockResolvedValue({ ok: true });
+      const runtime: ITicketUiRuntime = {
+        commandService: { correctScope } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      await new TicketDetailAdapter(runtime).correctScope!(
+        100,
+        { customerId: 10, projectId: 20, deviceId: 30, reason: "Đã đối chiếu hồ sơ hỗ trợ." },
+        "7",
+      );
+
+      expect(correctScope).toHaveBeenCalledWith(expect.objectContaining({
+        ticketId: 100,
+        customerId: 10,
+        projectId: 20,
+        deviceId: 30,
+        reason: "Đã đối chiếu hồ sơ hỗ trợ.",
+        expectedVersion: "7",
+      }));
+      expect(correctScope.mock.calls[0][0]).not.toHaveProperty("scopeResolutionState");
+    });
+
     it("uses the same operational SLA precedence as the queue", async () => {
       const runtime: ITicketUiRuntime = {
         commandService: {} as any,
