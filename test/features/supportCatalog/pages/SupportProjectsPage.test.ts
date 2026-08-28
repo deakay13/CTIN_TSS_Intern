@@ -220,6 +220,42 @@ describe("SupportProjectsPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).toContain("Đã chọn 1 thiết bị");
   });
 
+  it("opens a Project form with the Device locked and Customer selectable when resuming from a Device row", async () => {
+    catalog.listCategories.mockResolvedValueOnce([
+      { id: 10, code: "KH-010", name: "Khách hàng Mười", isActive: true },
+    ]);
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(
+        React.createElement(
+          MemoryRouter,
+          {
+            initialEntries: [{
+              pathname: "/support-projects",
+              state: {
+                mdmGuidedCreationIntent: {
+                  kind: "createProjectForDevice",
+                  deviceId: 42,
+                },
+              },
+            }],
+            future: { v7_startTransition: true, v7_relativeSplatPath: true },
+          },
+          React.createElement(SupportProjectsPage, { catalog }),
+        ),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const rendered = JSON.stringify(renderer!.toJSON());
+    expect(rendered).toContain("Chọn khách hàng...");
+    expect(rendered).toContain("Thiết bị đã chọn sẽ luôn thuộc Dự án này");
+    expect(rendered).toContain("Đã chọn 1 thiết bị");
+    expect(rendered).not.toContain("Được chọn từ bước trước");
+  });
+
   it("does not open a Project form when the intent and URL Customer differ", async () => {
     catalog.listCategories.mockResolvedValueOnce([
       { id: 10, code: "KH-010", name: "Khách hàng Mười", isActive: true },

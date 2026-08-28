@@ -45,28 +45,46 @@ export function useAssetCatalogManager(
   }>();
   const addToast = React.useCallback((type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]), []);
   const removeToast = React.useCallback((id: string) => setToasts(prev => prev.filter(t => t.id !== id)), []);
+  const clearNextProjectCreation = React.useCallback(() => {
+    setNextProjectCreation(undefined);
+  }, []);
+  const dismissNextProjectCreation = React.useCallback(() => {
+    clearNextProjectCreation();
+    addToast(
+      "info",
+      "Đã lưu Thiết bị",
+      "Bạn có thể tiếp tục thêm Dự án từ menu Thao tác của Thiết bị.",
+    );
+  }, [addToast, clearNextProjectCreation]);
 
   const listFilters = useAssetListFilters(contextFilter);
 
   const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
+  const assetPageReader = React.useMemo(() => createAssetPageReader(catalog), [catalog]);
   const hasSearchTerm = listFilters.debouncedSearchTerm.trim().length > 0;
   // A keyword must be matched against the complete device dataset. The paged
   // endpoint only returns the current SharePoint page, so using it for search
   // can hide a valid device that is outside the first page.
-  const usePagedList = !contextFilter.projectId && !hasSearchTerm && typeof catalog.listAssetsPage === "function";
+  const usePagedList = !contextFilter.projectId && !hasSearchTerm && Boolean(assetPageReader);
   const pagedStatus = usePagedList ? listFilters.pageRequest.status : undefined;
   const editor = React.useMemo(() => ({
     list: () => contextFilter.projectId && catalog.listAssetsByProject
       ? catalog.listAssetsByProject(contextFilter.projectId)
       : catalog.listAssets(),
-    listPage: usePagedList
-      ? (req: any) => catalog.listAssetsPage({ ...req, status: pagedStatus })
+    listPage: usePagedList && assetPageReader
+      ? (req: any) => assetPageReader({ ...req, status: pagedStatus })
       : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [catalog, contextFilter.projectId, pagedStatus, service, usePagedList]);
+  }), [assetPageReader, catalog, contextFilter.projectId, pagedStatus, service, usePagedList]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
-    loadAllInitially: Boolean(contextFilter.projectId),
+    loadAllInitially: Boolean(
+      contextFilter.projectId ||
+      listFilters.selectedVendor !== "all" ||
+      listFilters.selectedVendorSupportStatus !== "all" ||
+      listFilters.startDate ||
+      listFilters.endDate
+    ),
   });
 
   const {
@@ -96,6 +114,7 @@ export function useAssetCatalogManager(
     assetTotalCount,
     allAssetsForSummary,
     isSummaryLoaded,
+    isMetricsLoading,
   } = useAssetSummary(catalog, contextFilter.projectId);
 
   const [dynamicStatuses] = React.useState<readonly string[]>(ASSET_STATUSES);
@@ -175,7 +194,7 @@ export function useAssetCatalogManager(
     formVM.openEditModal({ ...asset, vendorName: matchedVendor });
   }, [dynamicVendorOptions, formVM]);
 
-  const summaryLoading = vm.isLoading;
+  const summaryLoading = vm.isLoading || isMetricsLoading;
   const metricSource = listVM.filteredAssets;
 
   const isFiltered = listVM.requiresCompleteDataset;
@@ -223,7 +242,8 @@ export function useAssetCatalogManager(
     canReplaceSerial,
     toasts,
     nextProjectCreation,
-    dismissNextProjectCreation: () => setNextProjectCreation(undefined),
+    clearNextProjectCreation,
+    dismissNextProjectCreation,
     removeToast,
     vm,
     listVM,

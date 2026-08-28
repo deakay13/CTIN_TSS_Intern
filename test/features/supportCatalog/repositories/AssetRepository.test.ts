@@ -1,4 +1,5 @@
 import AssetRepository from "../../../../src/features/supportCatalog/repositories/AssetRepository";
+import AssetSerialRepository from "../../../../src/features/supportCatalog/repositories/AssetSerialRepository";
 
 const deviceRow = {
   Id: 1,
@@ -65,5 +66,32 @@ describe("AssetRepository.getPage", () => {
 
     const query = getItems.mock.calls[0][1];
     expect(query?.filter).toBeUndefined();
+  });
+
+  it("checks an exact indexed DeviceCode without loading the full device list", async () => {
+    const repository = new AssetRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({
+      items: [{ Id: 5 }],
+    });
+
+    await expect(repository.checkAssetCodeExists("TB-001", 7)).resolves.toBe(true);
+    expect(getItems).toHaveBeenCalledWith("TSS_Devices", {
+      select: ["Id"],
+      filter: "DeviceCode eq 'TB-001'",
+      top: 2,
+    });
+  });
+});
+
+describe("AssetSerialRepository.checkSerialExists", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("fails closed when SharePoint cannot verify serial uniqueness", async () => {
+    const repository = new AssetSerialRepository({} as never);
+    jest.spyOn(repository, "getItems").mockRejectedValue(new Error("SharePoint unavailable"));
+
+    await expect(repository.checkSerialExists("SN-001")).rejects.toThrow("SharePoint unavailable");
   });
 });

@@ -106,7 +106,7 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
 
       {contextFilter && <MdmContextFilter {...contextFilter} />}
 
-      {(!!searchTerm.trim() || (selectedVendor && selectedVendor !== "all") || selectedStatus !== "all" || !!startDate || !!endDate || (selectedVendorSupportStatus && selectedVendorSupportStatus !== "all")) && (
+      {hasActiveFilters && (
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "16px", padding: "8px 12px", backgroundColor: "#faf9f8", borderRadius: "8px", border: "1px solid #f3f2f1", fontSize: "13px" }}>
           <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>Đang lọc theo:</span>
 

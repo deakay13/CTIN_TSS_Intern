@@ -32,6 +32,7 @@ export const ReadOnlyProjects: React.FC<
     [
       contextFilter.customerCode,
       contextFilter.projectId,
+      contextFilter.deviceId,
       contextFilter.invalid,
     ],
   );
@@ -39,7 +40,9 @@ export const ReadOnlyProjects: React.FC<
   const contextProjectLabel =
     listVM.contextProjectCode || `#${contextFilter.projectId || ""}`;
   const contextMessage =
-    contextFilter.customerCode && contextFilter.projectId
+    contextFilter.deviceId
+      ? `Thiết bị #${contextFilter.deviceId}`
+      : contextFilter.customerCode && contextFilter.projectId
       ? `Dự án ${contextProjectLabel} (KH: ${contextFilter.customerCode})`
       : contextFilter.customerCode
       ? `Khách hàng ${contextFilter.customerCode}`
@@ -52,10 +55,11 @@ export const ReadOnlyProjects: React.FC<
     return "active";
   };
 
-  const totalCount = projects.length;
-  const activeCount = projects.filter(p => getProjectStatus(p) === "active").length;
-  const inactiveCount = projects.filter(p => getProjectStatus(p) === "inactive").length;
-  const expiredCount = projects.filter(p => getProjectStatus(p) === "expired").length;
+  const metricSource = listVM.filteredProjects;
+  const totalCount = metricSource.length;
+  const activeCount = metricSource.filter(p => getProjectStatus(p) === "active").length;
+  const inactiveCount = metricSource.filter(p => getProjectStatus(p) === "inactive").length;
+  const expiredCount = metricSource.filter(p => getProjectStatus(p) === "expired").length;
 
   const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
 

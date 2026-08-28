@@ -27,6 +27,9 @@ export class SupportProjectCommandRepository {
       SlaDefinitionIdId: draft.slaDefinitionId || null,
     };
 
+    const sharePointRegion = SupportProjectMapper.formatRegionForSharePoint(draft.owningRegion);
+    if (sharePointRegion) payload.Region = sharePointRegion;
+
     const customerId = await SupportProjectLookupHelper.resolveCustomerId(this.repo, draft.customerName);
     if (customerId) {
       payload.CustomerIdId = customerId;
@@ -54,8 +57,9 @@ export class SupportProjectCommandRepository {
       payload.DeviceIdId = { results: [] };
     }
 
-    if (draft.poId) {
-      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(draft.poId));
+    const poReference = draft.poId || draft.poCode;
+    if (poReference) {
+      const resolvedPoId = await SupportProjectLookupHelper.resolvePoId(this.repo, String(poReference));
       if (resolvedPoId) payload.POIdId = resolvedPoId;
     }
 

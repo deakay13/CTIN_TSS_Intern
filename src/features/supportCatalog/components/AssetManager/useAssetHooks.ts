@@ -92,7 +92,10 @@ export function useAssetProjectLinks(
     }
     catalog.getProjectsByDeviceIds(deviceIds)
       .then((items) => { if (isMounted) setProjects(items || []); })
-      .catch(() => { if (isMounted) setProjects([]); });
+      .catch(() => {
+        // Keep the last successful reverse-link projection. Clearing it here
+        // would make valid Project hyperlinks disappear on a transient error.
+      });
     return () => { isMounted = false; };
   }, [catalog, deviceIdKey, scopedProjectId]);
 
@@ -110,29 +113,38 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
     supportNotPurchasedCount: number;
   }>();
 
+  const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
+
   React.useEffect(() => {
     let isMounted = true;
     if (contextProjectId) {
       setAssetMetrics(undefined);
+      setIsMetricsLoading(false);
       return () => { isMounted = false; };
     }
+    setIsMetricsLoading(true);
     if (typeof catalog.getAssetMetrics === "function") {
       catalog.getAssetMetrics()
         .then((metrics: any) => { if (isMounted) setAssetMetrics(metrics); })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (isMounted) setIsMetricsLoading(false); });
     } else if (typeof catalog.getAssetTotalCount === "function") {
       catalog.getAssetTotalCount()
         .then((count: number) => { if (isMounted) setAssetMetrics(prev => ({ ...prev, totalCount: count } as any)); })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { if (isMounted) setIsMetricsLoading(false); });
+    } else {
+      setIsMetricsLoading(false);
     }
     return () => { isMounted = false; };
-  }, [catalog]);
+  }, [catalog, contextProjectId]);
 
   return {
     assetMetrics,
     assetTotalCount: assetMetrics?.totalCount,
     allAssetsForSummary: [] as IAsset[],
     isSummaryLoaded: true,
+    isMetricsLoading,
   };
 }
 
@@ -205,6 +217,10 @@ export function useAssetImport(service: import("../../services/AssetService").de
     await reloadAssets();
     if (successCount > 0) {
       addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi thiết bị vào hệ thống!`);
+    }
+    if (errorsList.length > 0) {
+      addToast("error", "Lỗi", `Có ${errorsList.length} thiết bị lỗi: ${errorsList.slice(0, 3).join(", ")}${errorsList.length > 3 ? "..." : ""}`);
+      if (successCount === 0) throw new Error(errorsList[0]);
     }
   }, [service, reloadAssets, addToast]);
 

@@ -1,5 +1,6 @@
 import type { ISupportProject } from "../models/ISupportProject";
 import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
+import { normalizeRegionCode, type SupportRegion } from "@features/supportCore";
 
 export class SupportProjectMapper {
   public static mapProject(item: any, now: Date = new Date()): ISupportProject {
@@ -85,6 +86,7 @@ export class SupportProjectMapper {
       customerServiceStartAt
       && CustomerServiceWarningPolicy.getTodayStart(customerServiceStartAt) > today,
     );
+    const isDraft = customerName === "Chưa chọn Khách hàng" || customerName.startsWith("Khách hàng #");
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
@@ -111,10 +113,35 @@ export class SupportProjectMapper {
       slaDefinitionLabel,
       customerWarning,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
-      owningRegion: typeof item.Region === "string" ? item.Region : undefined,
-      isActive: !isExpired && !isNotStarted,
-      status: isExpired ? "Expired" : isNotStarted ? "Inactive" : "Active",
+      owningRegion: this.getSupportRegion(item.Region),
+      isActive: !isDraft && !isExpired && !isNotStarted,
+      status: isDraft ? "Draft" : isExpired ? "Expired" : isNotStarted ? "Inactive" : "Active",
     };
+  }
+
+  public static getSupportRegion(value: unknown): SupportRegion | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
+
+    const normalized = normalizeRegionCode(value);
+    if (normalized === "ALL" || normalized === "NATIONWIDE") return "All";
+    if (normalized === "NORTH") return "North";
+    if (normalized === "CENTRAL") return "Central";
+    if (normalized === "SOUTH") return "South";
+
+    const lower = value.trim().toLocaleLowerCase("vi-VN");
+    if (lower.includes("hà nội") || lower.includes("ha noi")) return "North";
+    if (lower.includes("đà nẵng") || lower.includes("da nang")) return "Central";
+    if (lower.includes("hcm") || lower.includes("hồ chí minh") || lower.includes("ho chi minh")) return "South";
+    return undefined;
+  }
+
+  public static formatRegionForSharePoint(value: unknown): string | undefined {
+    const region = this.getSupportRegion(value);
+    if (region === "All") return "Toàn quốc";
+    if (region === "North") return "Miền Bắc";
+    if (region === "Central") return "Miền Trung";
+    if (region === "South") return "Miền Nam";
+    return undefined;
   }
 
   public static getOptionalDate(item: any, field: string): Date | undefined {

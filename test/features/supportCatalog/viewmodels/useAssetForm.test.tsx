@@ -39,7 +39,7 @@ describe("useAssetForm - Unit Tests", () => {
       await hook.handleSave();
     });
 
-    expect(hook.formError).toBe("Ngày bảo hành không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
+    expect(hook.formError).toBe("Ngày hỗ trợ không hợp lệ. Vui lòng nhập theo định dạng ngày/tháng/năm.");
     expect(onSaveMock).not.toHaveBeenCalled();
   });
 

@@ -167,6 +167,44 @@ describe("useProjectForm - Unit Tests", () => {
     );
   });
 
+  it("preselects and keeps the Device while allowing Customer selection when resuming from a Device row", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.openAddModalForDevice(42);
+    });
+
+    expect(hook.creationContext).toBeUndefined();
+    expect(hook.requiredDeviceId).toBe(42);
+    expect(hook.draft.customerName).toBe("");
+    expect(hook.draft.deviceIds).toEqual(["42"]);
+
+    act(() => {
+      hook.setDraft((current: any) => ({
+        ...current,
+        code: "PRJ-RESUME",
+        projectName: "Dự án nối lại",
+        customerName: "10",
+        customerServiceStartAt: "01/10/2026",
+        customerServiceEndAt: "31/12/2026",
+        deviceIds: [],
+      }));
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerName: "10",
+        deviceIds: [42],
+      }),
+      undefined,
+    );
+  });
+
   it("loads the existing default SLA when editing a project", async () => {
     let hook: any;
     create(<TestHook callback={(res) => (hook = res)} />);

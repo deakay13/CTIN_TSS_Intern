@@ -1,6 +1,7 @@
 import {
   buildAssetsPath,
   buildProjectsByCustomerPath,
+  buildProjectsPath,
 } from "./mdmNavigation";
 
 export const MDM_GUIDED_CREATION_STATE_KEY =
@@ -17,9 +18,15 @@ export interface ICreateProjectForCustomerAndDeviceIntent {
   readonly deviceId: number;
 }
 
+export interface ICreateProjectForDeviceIntent {
+  readonly kind: "createProjectForDevice";
+  readonly deviceId: number;
+}
+
 export type MdmGuidedCreationIntent =
   | ICreateDeviceForCustomerIntent
-  | ICreateProjectForCustomerAndDeviceIntent;
+  | ICreateProjectForCustomerAndDeviceIntent
+  | ICreateProjectForDeviceIntent;
 
 export interface IMdmGuidedNavigationTarget {
   readonly path: string;
@@ -73,6 +80,22 @@ export const buildCreateProjectForCustomerAndDeviceNavigation = (
   };
 };
 
+export const buildCreateProjectForDeviceNavigation = (
+  deviceId: number,
+): IMdmGuidedNavigationTarget | undefined => {
+  if (!isPositiveId(deviceId)) return undefined;
+
+  return {
+    path: buildProjectsPath(),
+    state: {
+      [MDM_GUIDED_CREATION_STATE_KEY]: {
+        kind: "createProjectForDevice",
+        deviceId,
+      },
+    },
+  };
+};
+
 export const hasMdmGuidedCreationState = (state: unknown): boolean =>
   isRecord(state) && MDM_GUIDED_CREATION_STATE_KEY in state;
 
@@ -101,6 +124,10 @@ export const parseMdmGuidedCreationIntent = (
         deviceId: raw.deviceId,
       };
     }
+  }
+
+  if (raw.kind === "createProjectForDevice" && isPositiveId(raw.deviceId)) {
+    return { kind: "createProjectForDevice", deviceId: raw.deviceId };
   }
 
   return undefined;

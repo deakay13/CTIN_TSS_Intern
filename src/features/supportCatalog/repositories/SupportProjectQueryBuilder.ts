@@ -1,6 +1,7 @@
 import { ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_CUSTOMERS_LIST_TITLE } from "@config/EnvConfig";
 import type { IProjectListPageRequest } from "../models/ISupportCatalogManagement";
 import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
+import { SupportProjectMapper } from "../helpers/SupportProjectMapper";
 
 export class SupportProjectQueryBuilder {
   public static getConfiguredListTitle(): string {
@@ -50,7 +51,8 @@ export class SupportProjectQueryBuilder {
     const filters: string[] = [];
     if (customerId) filters.push(`CustomerIdId eq ${customerId}`);
     if (request.projectId && request.projectId > 0) filters.push(`Id eq ${request.projectId}`);
-    if (request.region?.trim()) filters.push(`Region eq '${this.escapeODataLiteral(request.region.trim())}'`);
+    const sharePointRegion = SupportProjectMapper.formatRegionForSharePoint(request.region);
+    if (sharePointRegion) filters.push(`Region eq '${this.escapeODataLiteral(sharePointRegion)}'`);
     if (request.serviceStartFrom) filters.push(`ServiceStartDate ge datetime'${this.toODataDateTime(request.serviceStartFrom)}'`);
     if (request.serviceStartTo) filters.push(`ServiceStartDate le datetime'${this.toODataDateTime(request.serviceStartTo, true)}'`);
 

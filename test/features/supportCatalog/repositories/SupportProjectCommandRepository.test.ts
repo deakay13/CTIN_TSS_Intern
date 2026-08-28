@@ -106,6 +106,7 @@ describe("SupportProjectCommandRepository", () => {
       expect.objectContaining({
         CustomerIdId: 9,
         DeviceIdId: { results: [21] },
+        Region: "Miền Trung",
         SlaDefinitionIdId: 3,
       }),
     );
@@ -128,6 +129,31 @@ describe("SupportProjectCommandRepository", () => {
     expect(repo.addItem).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ DeviceIdId: { results: [21, 22] } }),
+    );
+  });
+
+  it("resolves an imported PO code to the SharePoint lookup ID", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+    repo.getAllItems.mockImplementation((listTitle: string) => {
+      if (listTitle.includes("Customers")) {
+        return Promise.resolve([{ Id: 9, CustomerCode: "DAT", CustomerName: "Đạt INTERN" }]);
+      }
+      if (listTitle.includes("ProjectPos")) {
+        return Promise.resolve([{ Id: 15, POCode: "PO-015", POName: "PO thiết bị" }]);
+      }
+      return Promise.resolve([]);
+    });
+
+    await commandRepository.create({
+      ...draft,
+      poCode: "PO-015",
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ POIdId: 15 }),
     );
   });
 

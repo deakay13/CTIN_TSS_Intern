@@ -146,6 +146,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       headerIcon="Message"
       width="medium"
       allowFullscreen={true}
+      closeOnOverlayClick={false}
       footer={isLoading ? undefined : footerActions}
     >
       {isLoading ? (

@@ -1,6 +1,6 @@
 import * as React from "react";
 import DataTable, { Column } from "@core/ui/table/DataTable";
-import CatalogOverflowActions from "../CatalogOverflowActions";
+import CatalogOverflowActions, { type ICatalogOverflowAction } from "../CatalogOverflowActions";
 import { type IAsset, type AssetStatus } from "../../models/IAsset";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import tableStyles from "../../styles/MdmTable.module.scss";
@@ -57,9 +57,11 @@ export interface IAssetTableProps {
   dynamicVendorOptions: any[];
   hasManageRole: boolean;
   canReplaceSerial: boolean;
+  canCreateProjects?: boolean;
   onEdit: (asset: IAsset) => void;
   onRma: (asset: IAsset) => void;
   onRmaHistory: (asset: IAsset) => void;
+  onCreateProject?: (asset: IAsset) => void;
   getProjectHref?: (asset: IAsset) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -74,15 +76,32 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   dynamicVendorOptions,
   hasManageRole,
   canReplaceSerial,
+  canCreateProjects = false,
   onEdit,
   onRma,
   onRmaHistory,
+  onCreateProject,
   getProjectHref,
   emptyTitle,
   emptyDescription,
   loading = false,
   isMobile = false,
 }) => {
+  const getActions = (item: IAsset): ICatalogOverflowAction[] => [
+    ...(hasManageRole
+      ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]
+      : []),
+    ...(canCreateProjects && item.status === "Operating" && onCreateProject
+      ? [{ key: "createProject", text: "Thêm Dự án", iconName: "Add", onClick: () => onCreateProject(item) }]
+      : []),
+    ...(canReplaceSerial
+      ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }]
+      : []),
+    ...(hasManageRole || canReplaceSerial
+      ? [{ key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) }]
+      : []),
+  ];
+
   const columns: Column<IAsset>[] = [
     {
       id: "assetCode",
@@ -194,7 +213,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         </div>
       ),
     },
-    ...(hasManageRole || canReplaceSerial ? [{
+    ...(hasManageRole || canReplaceSerial || canCreateProjects ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",
@@ -203,12 +222,8 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       render: (item: IAsset) => (
         <div style={{ display: "flex", justifyContent: "center" }}>
           <CatalogOverflowActions
-            actions={[
-              ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
-              ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
-              { key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) }
-            ]}
-            ariaLabel="Thao tác"
+            actions={getActions(item)}
+            ariaLabel={`Thao tác Thiết bị ${item.assetCode}`}
           />
         </div>
       ),
@@ -226,7 +241,9 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   };
 
 
-  const cards = assets.map((item) => ({
+  const cards = assets.map((item) => {
+    const actions = getActions(item);
+    return {
     key: String(item.id),
     title: (
       <MdmRecordLink
@@ -237,11 +254,9 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       </MdmRecordLink>
     ),
     subtitle: item.assetName || item.serialNumber,
-    actions: (hasManageRole || canReplaceSerial) ? <CatalogOverflowActions actions={[
-      ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : []),
-      ...(canReplaceSerial ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }] : []),
-      { key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) },
-    ]} ariaLabel="Thao tác thiết bị" /> : undefined,
+    actions: actions.length > 0
+      ? <CatalogOverflowActions actions={actions} ariaLabel={`Thao tác Thiết bị ${item.assetCode}`} />
+      : undefined,
     fields: [
       { label: "Hãng", value: getVendorName(item) },
       { label: "Part Number", value: item.partNumber || "—" },
@@ -251,7 +266,8 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
       { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
       { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
     ],
-  }));
+    };
+  });
 
   if (isMobile) {
     return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy thiết bị nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc các điều kiện bộ lọc khác."} />;

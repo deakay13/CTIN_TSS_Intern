@@ -4,7 +4,7 @@ import { resolve } from "path";
 const stylesheet = readFileSync(
   resolve(
     process.cwd(),
-    "src/features/supportCatalog/ui/MdmNavigation.module.scss",
+    "src/features/supportCatalog/styles/MdmNavigation.module.scss",
   ),
   "utf8",
 );

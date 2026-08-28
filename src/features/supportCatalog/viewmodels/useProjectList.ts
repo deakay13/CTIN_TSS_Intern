@@ -42,11 +42,21 @@ export const useProjectListFilters = (
         ) {
           return false;
         }
-        return !context.projectId || project.id === context.projectId;
+        if (context.projectId && project.id !== context.projectId) return false;
+        if (context.deviceId) {
+          const deviceIds = project.deviceIds?.length
+            ? project.deviceIds
+            : project.deviceId
+            ? [project.deviceId]
+            : [];
+          if (!deviceIds.includes(context.deviceId)) return false;
+        }
+        return true;
       }),
     [
       context.invalid,
       context.projectId,
+      context.deviceId,
       dynamicCategories,
       normalizedContextCustomerCode,
     ],

@@ -4,7 +4,7 @@ import { AssetFilterBar } from "./AssetFilterBar";
 import { AssetActionButtons } from "./AssetActionButtons";
 import { AssetCursorPagination } from "./AssetCursorPagination";
 import { PaginationControls } from "@core/ui/pagination";
-import { buildProjectPath } from "../../navigation/mdmNavigation";
+import { buildProjectPath, buildProjectsByDevicePath } from "../../navigation/mdmNavigation";
 import { MdmNextStepPrompt } from "../../ui/MdmNextStepPrompt";
 
 export interface IAssetListSectionProps {
@@ -24,10 +24,12 @@ export interface IAssetListSectionProps {
   canImport: boolean;
   canReplaceSerial: boolean;
   canViewProjects: boolean;
+  canCreateProjects: boolean;
   dynamicVendorOptions: any[];
   nextProjectCreation?: { asset: { assetCode: string }; customerCode: string };
   onContinueToProject: () => void;
   onDismissNextProject: () => void;
+  onCreateProject: (asset: any) => void;
   formVM: any;
   handleEdit: (asset: any) => void;
   openRmaModal: (asset: any) => void;
@@ -52,10 +54,12 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   canImport,
   canReplaceSerial,
   canViewProjects,
+  canCreateProjects,
   dynamicVendorOptions,
   nextProjectCreation,
   onContinueToProject,
   onDismissNextProject,
+  onCreateProject,
   formVM,
   handleEdit,
   openRmaModal,
@@ -108,9 +112,11 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         dynamicVendorOptions={dynamicVendorOptions}
         hasManageRole={hasManageRole}
         canReplaceSerial={canReplaceSerial}
+        canCreateProjects={canCreateProjects}
         onEdit={handleEdit}
         onRma={openRmaModal}
         onRmaHistory={openRmaHistory}
+        onCreateProject={onCreateProject}
         getProjectHref={
           canViewProjects
             ? (asset) => {
@@ -118,8 +124,9 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
                   return buildProjectPath(asset.supportProjectId);
                 }
                 const linkedProjects = listVM.deviceProjectsMap?.get(asset.id) || [];
-                return linkedProjects.length === 1
-                  ? buildProjectPath(linkedProjects[0].id)
+                if (linkedProjects.length === 1) return buildProjectPath(linkedProjects[0].id);
+                return linkedProjects.length > 1
+                  ? buildProjectsByDevicePath(asset.id)
                   : undefined;
               }
             : undefined

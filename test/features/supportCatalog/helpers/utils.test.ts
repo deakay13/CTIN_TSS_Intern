@@ -53,7 +53,7 @@ describe("supportCatalog/helpers/utils - Unit Tests", () => {
     it("formats Date into DD/MM/YYYY display string", () => {
       const d = new Date(2026, 7, 15);
       expect(formatDateDisplay(d)).toBe("15/08/2026");
-      expect(formatDateDisplay(undefined)).toBe("-");
+      expect(formatDateDisplay(undefined)).toBe("—");
     });
   });
 

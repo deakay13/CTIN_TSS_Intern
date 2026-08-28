@@ -86,18 +86,36 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   }
 
   public async linkDevicesToProject(projectId: number, serialNumbers: string[]): Promise<void> {
-    if (!serialNumbers || serialNumbers.length === 0) return;
-    const devices = await this.assetRepo.getAll();
-    const targetSerials = new Set(serialNumbers.map(sn => sn.trim().toLowerCase()).filter(Boolean));
-    if (targetSerials.size === 0) return;
-
-    for (const device of devices) {
-      if (device.serialNumber && targetSerials.has(device.serialNumber.trim().toLowerCase())) {
-        if (device.supportProjectId !== projectId) {
-          await this.assetRepo.update(device.id, { ...device, supportProjectId: projectId });
-        }
-      }
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new Error("Dự án cần liên kết không hợp lệ.");
     }
+    const normalizedSerials = Array.from(new Set(
+      (serialNumbers || []).map((serialNumber) => serialNumber.trim().toLowerCase()).filter(Boolean),
+    ));
+    if (normalizedSerials.length === 0) return;
+
+    const project = await this.projectRepo.getById(projectId);
+    if (!project) throw new Error("Dự án cần liên kết không tồn tại.");
+
+    const matchedDevices = await this.lookupRepo.findDeviceIdsBySerialNumbers(normalizedSerials);
+    const matchedSerials = new Set(
+      matchedDevices.map((device) => device.serialNumber.trim().toLowerCase()).filter(Boolean),
+    );
+    if (normalizedSerials.some((serialNumber) => !matchedSerials.has(serialNumber))) {
+      throw new Error("Có Thiết bị không tồn tại hoặc không thể phân giải theo Số Serial.");
+    }
+
+    const deviceIds = Array.from(new Set([
+      ...(project.deviceIds || (project.deviceId ? [project.deviceId] : [])),
+      ...matchedDevices.map((device) => device.id),
+    ].filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0)));
+
+    await this.projectRepo.update(projectId, {
+      ...project,
+      deviceId: deviceIds[0],
+      deviceIds,
+    });
+    this.lookupRepo.invalidateProjectDeviceContext(projectId);
   }
 
   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
@@ -161,8 +179,12 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.assetRepo.getTotalCount();
   }
 
-  public async checkSerialExists(serialNumber: string): Promise<boolean> {
-    return this.assetRepo.checkSerialExists(serialNumber);
+  public async checkAssetCodeExists(assetCode: string, excludeId?: number): Promise<boolean> {
+    return this.assetRepo.checkAssetCodeExists(assetCode, excludeId);
+  }
+
+  public async checkSerialExists(serialNumber: string, excludeId?: number): Promise<boolean> {
+    return this.assetRepo.checkSerialExists(serialNumber, excludeId);
   }
 
   public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {
@@ -195,6 +217,18 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async getEmployeeOptions(): Promise<{ value: string; label: string; id?: number }[]> {
     return this.lookupRepo.getEmployeeOptions();
+  }
+
+  public async getProjectMetrics() {
+    return this.projectRepo.getProjectMetrics();
+  }
+
+  public async getAssetMetrics() {
+    return this.assetRepo.getAssetMetrics();
+  }
+
+  public async getCategoryMetrics() {
+    return this.categoryRepo.getCategoryMetrics();
   }
 }
 

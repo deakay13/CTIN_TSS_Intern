@@ -59,6 +59,7 @@ describe("IntakeODataMapper", () => {
     const result = IntakeODataMapper.mapODataToIntakeRequests([rawSpItem], {})[0];
 
     expect(result.id).toBe(102);
+    expect(result.status).toBe("InReview");
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
   });
 
