@@ -5,15 +5,17 @@ import styles from "./IntakeStats.module.scss";
 export interface IIntakeStatsProps {
   totalRequests: number;
   newRequests: number;
-  acknowledgedRequests: number;
   criticalRequests: number;
+  needsInfoRequests: number;
+  unrepliedRequests: number;
 }
 
 export const IntakeStats: React.FC<IIntakeStatsProps> = ({
   totalRequests,
   newRequests,
-  acknowledgedRequests,
   criticalRequests,
+  needsInfoRequests,
+  unrepliedRequests,
 }) => {
   return (
     <div className={styles.statsGrid}>
@@ -48,21 +50,6 @@ export const IntakeStats: React.FC<IIntakeStatsProps> = ({
         </div>
       </div>
 
-      {/* Card 3: Acknowledged / Complete */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Đã xử lý & Đối soát</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{acknowledgedRequests}</span>
-              <span className={`${styles.badge} ${styles.greenBadge}`}>Hoàn tất</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.greenIcon}`}>
-            <Icon iconName="CheckMark" />
-          </div>
-        </div>
-      </div>
 
       {/* Card 4: Critical / Action Required */}
       <div className={styles.statCard}>
@@ -76,6 +63,38 @@ export const IntakeStats: React.FC<IIntakeStatsProps> = ({
           </div>
           <div className={`${styles.iconCircle} ${styles.redIcon}`}>
             <Icon iconName="Warning" />
+          </div>
+        </div>
+      </div>
+
+      {/* Card 5: Needs Info */}
+      <div className={styles.statCard}>
+        <div className={styles.cardContent}>
+          <div className={styles.infoGroup}>
+            <span className={styles.cardLabel}>Thiếu thông tin</span>
+            <div className={styles.valueRow}>
+              <span className={styles.cardValue}>{needsInfoRequests}</span>
+              <span className={`${styles.badge} ${styles.purpleBadge}`}>Cần bổ sung</span>
+            </div>
+          </div>
+          <div className={`${styles.iconCircle} ${styles.purpleIcon}`}>
+            <Icon iconName="InfoSolid" />
+          </div>
+        </div>
+      </div>
+
+      {/* Card 6: Unreplied */}
+      <div className={styles.statCard}>
+        <div className={styles.cardContent}>
+          <div className={styles.infoGroup}>
+            <span className={styles.cardLabel}>Chưa phản hồi Email</span>
+            <div className={styles.valueRow}>
+              <span className={styles.cardValue}>{unrepliedRequests}</span>
+              <span className={`${styles.badge} ${styles.grayBadge}`}>Cần gửi mail</span>
+            </div>
+          </div>
+          <div className={`${styles.iconCircle} ${styles.grayIcon}`}>
+            <Icon iconName="Mail" />
           </div>
         </div>
       </div>

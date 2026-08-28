@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 
 import {
   buildCreateDeviceForCustomerNavigation,
+  buildCreateProjectForDeviceNavigation,
   buildCreateProjectForCustomerAndDeviceNavigation,
   parseMdmGuidedCreationIntent,
   removeMdmGuidedCreationState,
@@ -45,8 +46,18 @@ describe("MDM guided creation navigation", () => {
         },
       },
     });
+    expect(buildCreateProjectForDeviceNavigation(42)).toEqual({
+      path: "/support-projects",
+      state: {
+        mdmGuidedCreationIntent: {
+          kind: "createProjectForDevice",
+          deviceId: 42,
+        },
+      },
+    });
     expect(buildCreateDeviceForCustomerNavigation("   ")).toBeUndefined();
     expect(buildCreateProjectForCustomerAndDeviceNavigation("KH-001", 0)).toBeUndefined();
+    expect(buildCreateProjectForDeviceNavigation(0)).toBeUndefined();
   });
 
   it("parses only typed intents and removes only the guided state", () => {
@@ -55,6 +66,11 @@ describe("MDM guided creation navigation", () => {
         mdmGuidedCreationIntent: { kind: "createProjectForCustomerAndDevice", customerCode: "KH-001", deviceId: "42" },
       }),
     ).toBeUndefined();
+    expect(
+      parseMdmGuidedCreationIntent({
+        mdmGuidedCreationIntent: { kind: "createProjectForDevice", deviceId: 42 },
+      }),
+    ).toEqual({ kind: "createProjectForDevice", deviceId: 42 });
     expect(
       removeMdmGuidedCreationState({
         mdmGuidedCreationIntent: { kind: "createProjectForCustomerAndDevice", customerCode: "KH-001", deviceId: 42 },

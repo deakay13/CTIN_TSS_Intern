@@ -122,14 +122,16 @@ describe("MDM Responsive UI & Style Contract - Unit Tests", () => {
       let renderer: any;
       await act(async () => {
         renderer = create(
-          <ExcelImportModal
-            isOpen={true}
-            onClose={jest.fn()}
-            entityType="customers"
-            existingKeys={new Set()}
-            referencedKeys={new Set()}
-            onImportConfirm={jest.fn()}
-          />
+          <MemoryRouter>
+            <ExcelImportModal
+              isOpen={true}
+              onClose={jest.fn()}
+              entityType="customers"
+              existingKeys={new Set()}
+              referencedKeys={new Set()}
+              onImportConfirm={jest.fn()}
+            />
+          </MemoryRouter>
         );
       });
 

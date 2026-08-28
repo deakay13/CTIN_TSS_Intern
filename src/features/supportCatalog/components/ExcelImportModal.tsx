@@ -9,6 +9,7 @@ import type { ICatalogImportRowResult } from "../services/CatalogExcelValidatorS
 import { useExcelImport, type IExcelImportProps } from "../viewmodels/useExcelImport";
 import { ExcelImportDropZone } from "./ExcelImportDropZone";
 import { ExcelImportPreviewTable } from "./ExcelImportPreviewTable";
+import { InlineAlert } from "@core/ui/InlineAlert";
 
 export interface IExcelImportModalProps extends Omit<IExcelImportProps, 'fileInputRef'> {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
     validationSummary,
     isParsing,
     isSubmitting,
+    importResult,
     isDragging,
     resetState,
     handleClose,
@@ -197,6 +199,12 @@ export const ExcelImportModal: React.FC<IExcelImportModalProps> = ({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       />
+
+      {importResult && (
+        <div style={{ marginTop: "12px" }}>
+          <InlineAlert type="error" message={importResult} />
+        </div>
+      )}
 
       {isParsing && (
         <div style={{ padding: "24px", textAlign: "center", color: "#0078d4", fontWeight: 500 }}>

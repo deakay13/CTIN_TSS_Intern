@@ -28,7 +28,7 @@ describe("SupportProjectRepository paging", () => {
     const page = await repository.getPage({
       pageSize: 20,
       customerCode: "CUST-001",
-      region: "Miền Bắc",
+      region: "North",
     });
 
     expect(page.items.map((item) => item.code)).toEqual(["PRJ-2026-TEST"]);
@@ -65,6 +65,20 @@ describe("SupportProjectRepository paging", () => {
     expect(page.items.map((item) => item.code)).toEqual(["PRJ-2026-NEXT"]);
     expect(repository.getItemsByUrl).toHaveBeenCalledWith(
       "https://contoso.sharepoint.com/project-page-2",
+    );
+  });
+
+  it("limits server keyword search to scalar text fields", async () => {
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+
+    await repository.getPage({ pageSize: 10, keyword: "PRJ-001" });
+
+    expect(getItems).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        keyword: "PRJ-001",
+        keywordFields: ["ProjectCode", "ProjectName"],
+      }),
     );
   });
 });

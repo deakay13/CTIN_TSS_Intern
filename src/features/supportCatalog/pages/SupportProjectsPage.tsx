@@ -34,14 +34,17 @@ export const SupportProjectsPage: React.FC<ISupportProjectsPageProps> = ({
     contextFilter: {
       customerCode: query.customerCode,
       projectId: query.projectId,
-      invalid: query.invalidCustomerCode || query.invalidProjectId,
+      deviceId: query.deviceId,
+      invalid: query.invalidCustomerCode || query.invalidProjectId || query.invalidDeviceId,
     },
     hasContext:
       Boolean(query.customerCode) ||
       Boolean(query.projectId) ||
+      Boolean(query.deviceId) ||
       query.invalidCustomerCode ||
-      query.invalidProjectId,
-    onClearContext: () => query.clear("customerCode", "projectId"),
+      query.invalidProjectId ||
+      query.invalidDeviceId,
+    onClearContext: () => query.clear("customerCode", "projectId", "deviceId"),
     canViewAssets: canViewDevices,
     canViewCustomers,
     canCreateProjects,

@@ -148,6 +148,29 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
     }
   });
 
+  it("inherits the indexed project region from the selected customer", async () => {
+    const catalog = mockCatalog();
+    catalog.listCategories.mockResolvedValue([
+      { id: 1, code: "KH-VNPT", name: "VNPT", region: "Miền Bắc", isActive: true },
+    ]);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
+
+    await service.save({
+      code: "DA-VNPT-REGION",
+      projectName: "Dự án theo khu vực Khách hàng",
+      customerName: "1",
+      customerServiceStartAt: validStart,
+      customerServiceEndAt: validEnd,
+      deviceIds: [21],
+      isActive: true,
+    });
+
+    expect(catalog.saveProject).toHaveBeenCalledWith(
+      expect.objectContaining({ owningRegion: "Miền Bắc" }),
+      undefined,
+    );
+  });
+
   it("recalculates the customer warning before saving a project", async () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 7, 26));
     const catalog = mockCatalog();

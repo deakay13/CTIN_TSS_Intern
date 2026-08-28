@@ -6,6 +6,7 @@ import {
 export const MDM_CONTEXT_PARAMS = {
   customerCode: "customerCode",
   projectId: "projectId",
+  deviceId: "deviceId",
 } as const;
 
 export type MdmContextParam =
@@ -14,14 +15,17 @@ export type MdmContextParam =
 export interface IMdmListContextFilter {
   readonly customerCode?: string;
   readonly projectId?: number;
+  readonly deviceId?: number;
   readonly invalid?: boolean;
 }
 
 export interface IParsedMdmContextQuery {
   readonly customerCode?: string;
   readonly projectId?: number;
+  readonly deviceId?: number;
   readonly invalidCustomerCode: boolean;
   readonly invalidProjectId: boolean;
+  readonly invalidDeviceId: boolean;
 }
 
 const getRoutePath = (key: MdmRouteKey): string => {
@@ -75,12 +79,25 @@ export const buildAssetsByProjectPath = (projectId: number): string => {
 
 export const buildAssetsPath = (): string => getRoutePath("assets");
 
+export const buildProjectsPath = (): string => getRoutePath("supportProjects");
+
 export const buildProjectPath = (projectId: number): string => {
   const normalized = normalizeProjectId(projectId);
   return normalized
     ? appendQuery(
         getRoutePath("supportProjects"),
         MDM_CONTEXT_PARAMS.projectId,
+        String(normalized),
+      )
+    : getRoutePath("supportProjects");
+};
+
+export const buildProjectsByDevicePath = (deviceId: number): string => {
+  const normalized = normalizeProjectId(deviceId);
+  return normalized
+    ? appendQuery(
+        getRoutePath("supportProjects"),
+        MDM_CONTEXT_PARAMS.deviceId,
         String(normalized),
       )
     : getRoutePath("supportProjects");
@@ -101,11 +118,20 @@ export const parseMdmContextQuery = (
     : 0;
   const projectId = normalizeProjectId(numericProjectId);
 
+  const hasDeviceId = params.has(MDM_CONTEXT_PARAMS.deviceId);
+  const rawDeviceId = (params.get(MDM_CONTEXT_PARAMS.deviceId) || "").trim();
+  const numericDeviceId = /^[1-9]\d*$/.test(rawDeviceId)
+    ? Number(rawDeviceId)
+    : 0;
+  const deviceId = normalizeProjectId(numericDeviceId);
+
   return {
     customerCode,
     projectId,
+    deviceId,
     invalidCustomerCode: hasCustomerCode && !customerCode,
     invalidProjectId: hasProjectId && !projectId,
+    invalidDeviceId: hasDeviceId && !deviceId,
   };
 };
 

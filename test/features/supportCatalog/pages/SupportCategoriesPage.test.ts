@@ -8,6 +8,11 @@ import type { ISupportCatalogManagement } from "@features/supportCatalog/models/
 
 initializeIcons(undefined, { disableWarnings: true });
 
+jest.mock("@core/hooks", () => ({
+  ...jest.requireActual("@core/hooks"),
+  useIsMobile: () => false,
+}));
+
 const mockAllowedActions = new Set<string>();
 const mockAccess = {
   can: (actionCode: string) => mockAllowedActions.has(actionCode),
@@ -30,12 +35,18 @@ const catalog: jest.Mocked<ISupportCatalogManagement> = {
 };
 
 describe("SupportCategoriesPage", () => {
-  beforeEach(() => mockAllowedActions.clear());
+  beforeEach(() => {
+    mockAllowedActions.clear();
+    jest.clearAllMocks();
+    catalog.listCategories.mockResolvedValue([
+      { id: 1, code: "NETWORK", name: "Hạ tầng mạng", isActive: true },
+    ]);
+  });
 
   it("loads categories and exposes the add action for an authorized user", async () => {
     mockAllowedActions.add("mdm.customer.manage");
     let renderer: ReturnType<typeof create>;
-    act(() => {
+    await act(async () => {
       renderer = create(
         React.createElement(
           MemoryRouter,
@@ -48,17 +59,12 @@ describe("SupportCategoriesPage", () => {
           React.createElement(SupportCategoriesPage, { catalog }),
         ),
       );
-    });
-    await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(
-      renderer!.root
-        .findAllByType("td")
-        .some((cell) => cell.children.includes("Hạ tầng mạng")),
-    ).toBe(true);
+    expect(catalog.listCategories).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(renderer!.toJSON())).toContain("Hạ tầng mạng");
     expect(
       renderer!.root.findByProps({ "aria-label": "Thêm khách hàng mới" }),
     ).toBeDefined();

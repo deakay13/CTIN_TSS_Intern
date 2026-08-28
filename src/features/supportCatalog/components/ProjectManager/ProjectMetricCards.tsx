@@ -40,7 +40,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{totalCount}</span>}
           </div>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#eff6ff", color: "#2563eb" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#eff6ff", color: "#0078d4" }}>
           <Icon iconName="ProjectCollection" />
         </div>
       </div>
@@ -53,7 +53,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{activeCount}</span>}
           </div>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#f0fdf4", color: "#16a34a" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#f0fdf4", color: "#107c41" }}>
           <Icon iconName="Play" />
         </div>
       </div>
@@ -68,7 +68,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{expiredCount}</span>}
           </div>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#fef2f2", color: "#dc2626" }}>
+        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#fef2f2", color: "#a80000" }}>
           <Icon iconName="StopSolid" />
         </div>
       </div>

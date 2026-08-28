@@ -15,6 +15,7 @@ import {
 import type { ISupportProject } from "../../../../src/features/supportCatalog/models/ISupportProject";
 import type { IAsset } from "../../../../src/features/supportCatalog/models/IAsset";
 import type { ISupportCatalogManagement } from "../../../../src/features/supportCatalog/models/ISupportCatalogManagement";
+import { ProjectMetricCards } from "../../../../src/features/supportCatalog/components/ProjectManager/ProjectMetricCards";
 import { flushPromises } from "../../../helpers/renderHook";
 
 initializeIcons(undefined, { disableWarnings: true });
@@ -163,6 +164,7 @@ describe("MDM cross-screen navigation", () => {
     const output = JSON.stringify(renderer.toJSON());
     expect(output).toContain("DA-002");
     expect(output).not.toContain("DA-001");
+    expect(renderer.root.findByType(ProjectMetricCards).props.totalCount).toBe(1);
 
     const clearButton = renderer.root
       .findAllByType("button")

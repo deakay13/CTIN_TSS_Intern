@@ -56,13 +56,17 @@ export const ManagedCategories: React.FC<
     const listFilters = useCategoryListFilters(contextFilter);
     const editor = React.useMemo(() => ({
       list: () => catalog.listCategories(),
-      listPage: (req: any) => catalog.listCategoriesPage({ ...req, ...listFilters.pageRequest }),
+      listPage: catalog.listCategoriesPage
+        ? (req: any) => catalog.listCategoriesPage!({ ...req, ...listFilters.pageRequest })
+        : undefined,
       save: (draft: any, id?: number) => service.save(draft, id),
     }), [catalog, listFilters.pageRequest, service]);
     const vm = useCatalogCursorPagedEditorVM(
       editor,
       "Không thể tải danh sách Khách hàng.",
     );
+
+    const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
 
     React.useEffect(() => {
       let isMounted = true;
@@ -73,10 +77,16 @@ export const ManagedCategories: React.FC<
       if (typeof cat?.getCategoryRegionChoices === "function") {
         cat.getCategoryRegionChoices().then((items: string[]) => { if (isMounted && items?.length) setDynamicRegions(items); }).catch(() => { });
       }
+
+      setIsMetricsLoading(true);
       if (typeof cat?.getCategoryMetrics === "function") {
-        cat.getCategoryMetrics().then((metrics: any) => { if (isMounted) setCategoryMetrics(metrics); }).catch(() => { });
+        cat.getCategoryMetrics().then((metrics: any) => { if (isMounted) setCategoryMetrics(metrics); }).catch(() => { })
+          .finally(() => { if (isMounted) setIsMetricsLoading(false); });
       } else if (typeof cat?.getCategoryTotalCount === "function") {
-        cat.getCategoryTotalCount().then((count: number) => { if (isMounted) setCategoryTotalCount(count); }).catch(() => { });
+        cat.getCategoryTotalCount().then((count: number) => { if (isMounted) setCategoryTotalCount(count); }).catch(() => { })
+          .finally(() => { if (isMounted) setIsMetricsLoading(false); });
+      } else {
+        setIsMetricsLoading(false);
       }
       return () => { isMounted = false; };
     }, [catalog]);
@@ -188,6 +198,11 @@ export const ManagedCategories: React.FC<
       if (target) navigate(target.path, { state: target.state });
     }, [navigate, nextCustomer]);
 
+    const createDeviceForCustomer = React.useCallback((customer: ISupportCategory) => {
+      const target = buildCreateDeviceForCustomerNavigation(customer.code);
+      if (target) navigate(target.path, { state: target.state });
+    }, [navigate]);
+
     useUnsavedChangesGuard(formVM.draft, EMPTY_DRAFT, formVM.isModalOpen);
 
     const totalCount = requiresCompleteDataset ? filteredCategories.length : (categoryMetrics?.totalCount ?? categoryTotalCount ?? vm.records.length);
@@ -218,7 +233,7 @@ export const ManagedCategories: React.FC<
           activeCount={activeCount} 
           inactiveCount={inactiveCount} 
           isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} 
-          isLoading={vm.isLoading} 
+          isLoading={vm.isLoading || isMetricsLoading}
           activeStatus={listFilters.selectedStatus}
           onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
         />
@@ -229,7 +244,14 @@ export const ManagedCategories: React.FC<
               recordLabel={`Khách hàng ${nextCustomer.code} đã được tạo.`}
               actionLabel="Tạo Thiết bị"
               onContinue={continueToDevice}
-              onDismiss={() => setNextCustomer(undefined)}
+              onDismiss={() => {
+                setNextCustomer(undefined);
+                addToast(
+                  "info",
+                  "Đã lưu Khách hàng",
+                  "Bạn có thể tiếp tục thêm Thiết bị từ menu Thao tác của Khách hàng.",
+                );
+              }}
             />
           )}
           <CategoryFilterBar
@@ -269,8 +291,10 @@ export const ManagedCategories: React.FC<
             categories={vm.isCursorPaging ? filteredCategories : pagination.paginatedItems}
             isMobile={isMobile || isTablet}
             hasManageRole={hasManageRole}
+            canCreateDevices={canCreateDevices}
             loading={vm.isLoading}
             onEdit={formVM.openEditModal}
+            onCreateDevice={createDeviceForCustomer}
             getProjectsHref={getProjectsHref}
             emptyTitle={
               hasContext && contextMatchCount === 0

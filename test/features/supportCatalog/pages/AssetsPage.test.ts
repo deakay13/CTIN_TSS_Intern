@@ -62,6 +62,15 @@ describe("AssetsPage", () => {
       listCategories: jest.fn(),
       getTicketOptions: jest.fn(),
       getEmployeeOptions: jest.fn(),
+      getAssetMetrics: jest.fn().mockResolvedValue({
+        totalCount: 1,
+        operatingCount: 1,
+        replacedCount: 0,
+        retiredCount: 0,
+        supportActiveCount: 1,
+        supportExpiredCount: 0,
+        supportNotPurchasedCount: 0,
+      }),
     };
     let renderer: ReturnType<typeof create>;
 
@@ -85,6 +94,7 @@ describe("AssetsPage", () => {
     expect(scopedCatalog.listCategories).not.toHaveBeenCalled();
     expect(scopedCatalog.getTicketOptions).not.toHaveBeenCalled();
     expect(scopedCatalog.getEmployeeOptions).not.toHaveBeenCalled();
+    expect(scopedCatalog.getAssetMetrics).not.toHaveBeenCalled();
     expect(JSON.stringify(renderer!.toJSON())).toContain("TB-077");
     expect(JSON.stringify(renderer!.toJSON())).toContain("/support-projects?projectId=10");
   });

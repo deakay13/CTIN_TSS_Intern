@@ -34,6 +34,7 @@ export interface IProjectFormModalProps {
   onRetrySlaOptions: () => void | Promise<void>;
   loadDeviceOptions?: (keyword: string, selectedIds: readonly string[], nextLink?: string) => Promise<{ options: any[]; nextLink?: string }>;
   creationContext?: IProjectCreationContext;
+  requiredDeviceId?: number;
 }
 
 export const getProjectPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
@@ -51,7 +52,7 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, customerWarning, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions,
-  dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext
+  dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext, requiredDeviceId
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -154,8 +155,12 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             options={deviceOptions}
             value={draft.deviceIds}
             error={fieldErrors.device}
-            lockedValues={creationContext ? [String(creationContext.deviceId)] : undefined}
-            helperText={creationContext ? "Thiết bị được tạo ở bước trước sẽ luôn thuộc Dự án này; bạn có thể chọn thêm thiết bị." : undefined}
+            lockedValues={requiredDeviceId ? [String(requiredDeviceId)] : undefined}
+            helperText={requiredDeviceId
+              ? creationContext
+                ? "Thiết bị được tạo ở bước trước sẽ luôn thuộc Dự án này; bạn có thể chọn thêm thiết bị."
+                : "Thiết bị đã chọn sẽ luôn thuộc Dự án này; bạn có thể chọn thêm thiết bị."
+              : undefined}
             loadOptions={loadDeviceOptions}
             onChange={(val) => setDraft((c) => ({
               ...c,

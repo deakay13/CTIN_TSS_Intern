@@ -158,6 +158,7 @@ export const useExcelImport = ({
   const handleConfirm = React.useCallback(async (): Promise<void> => {
     if (!validationSummary || validationSummary.validRows === 0) return;
     const validData = validationSummary.rows.filter((r) => r.isValid).map((r) => r.data);
+    setImportResult(null);
     setIsSubmitting(true);
     try {
       await onImportConfirm(validData);
@@ -174,7 +175,7 @@ export const useExcelImport = ({
         handleClose();
       }
     } catch (err: any) {
-      console.error("Import error:", err);
+      setImportResult(err instanceof Error ? err.message : "Không thể nhập dữ liệu vào hệ thống.");
     } finally {
       setIsSubmitting(false);
     }

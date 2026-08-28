@@ -8,6 +8,7 @@ import {
   buildCustomerPath,
   buildProjectPath,
   buildProjectsByCustomerPath,
+  buildProjectsByDevicePath,
   parseMdmContextQuery,
   removeMdmContextParams,
 } from "../../../../src/features/supportCatalog/navigation/mdmNavigation";
@@ -25,6 +26,7 @@ describe("MDM navigation URL contracts", () => {
     );
     expect(buildAssetsByProjectPath(42)).toBe("/assets?projectId=42");
     expect(buildProjectPath(42)).toBe("/support-projects?projectId=42");
+    expect(buildProjectsByDevicePath(21)).toBe("/support-projects?deviceId=21");
   });
 
   it("falls back to the target screen instead of creating an invalid link", () => {
@@ -32,25 +34,30 @@ describe("MDM navigation URL contracts", () => {
     expect(buildCustomerPath("   ")).toBe("/support-categories");
     expect(buildAssetsByProjectPath(0)).toBe("/assets");
     expect(buildProjectPath(-1)).toBe("/support-projects");
+    expect(buildProjectsByDevicePath(0)).toBe("/support-projects");
   });
 
   it("parses normalized values and marks malformed owned parameters", () => {
     expect(
-      parseMdmContextQuery("?customerCode=%20KH-001%20&projectId=42"),
+      parseMdmContextQuery("?customerCode=%20KH-001%20&projectId=42&deviceId=21"),
     ).toEqual({
       customerCode: "KH-001",
       projectId: 42,
+      deviceId: 21,
       invalidCustomerCode: false,
       invalidProjectId: false,
+      invalidDeviceId: false,
     });
 
     expect(
-      parseMdmContextQuery("?customerCode=%20&projectId=abc"),
+      parseMdmContextQuery("?customerCode=%20&projectId=abc&deviceId=-1"),
     ).toEqual({
       customerCode: undefined,
       projectId: undefined,
+      deviceId: undefined,
       invalidCustomerCode: true,
       invalidProjectId: true,
+      invalidDeviceId: true,
     });
   });
 
@@ -63,8 +70,8 @@ describe("MDM navigation URL contracts", () => {
     ).toBe("?customerCode=KH-001&view=compact");
     expect(
       removeMdmContextParams(
-        "?customerCode=KH-001&projectId=42&view=compact",
-        ["customerCode", "projectId"],
+        "?customerCode=KH-001&projectId=42&deviceId=21&view=compact",
+        ["customerCode", "projectId", "deviceId"],
       ),
     ).toBe("?view=compact");
   });

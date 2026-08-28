@@ -1,9 +1,12 @@
 import * as React from "react";
+import { initializeIcons } from "@fluentui/react";
 import { create } from "react-test-renderer";
 import { Link, MemoryRouter } from "react-router-dom";
 
 import { AssetTable } from "@features/supportCatalog/components/AssetManager/AssetTable";
 import { CatalogOverflowActions } from "@features/supportCatalog/components/CatalogOverflowActions";
+
+initializeIcons(undefined, { disableWarnings: true });
 
 const asset = {
   id: 1,
@@ -17,7 +20,12 @@ const asset = {
   status: "Operating" as const,
 };
 
-const renderActions = (hasManageRole: boolean, canReplaceSerial: boolean): string[] => {
+const renderActions = (
+  hasManageRole: boolean,
+  canReplaceSerial: boolean,
+  canCreateProjects = false,
+  compactLayout = false,
+): string[] => {
   const renderer = create(
     <AssetTable
       assets={[asset]}
@@ -26,9 +34,12 @@ const renderActions = (hasManageRole: boolean, canReplaceSerial: boolean): strin
       dynamicVendorOptions={[]}
       hasManageRole={hasManageRole}
       canReplaceSerial={canReplaceSerial}
+      canCreateProjects={canCreateProjects}
+      isMobile={compactLayout}
       onEdit={jest.fn()}
       onRma={jest.fn()}
       onRmaHistory={jest.fn()}
+      onCreateProject={jest.fn()}
     />,
   );
   return renderer.root
@@ -46,6 +57,17 @@ describe("AssetTable permission actions", () => {
     expect(renderActions(false, true)).toEqual(["rma", "rmaHistory"]);
   });
 
+  it("exposes project creation without granting device management", () => {
+    expect(renderActions(false, false, true)).toEqual(["createProject"]);
+  });
+
+  it.each([
+    ["tablet", true],
+    ["mobile", true],
+  ])("keeps project creation in %s card layout", (_layout, compactLayout) => {
+    expect(renderActions(false, false, true, compactLayout)).toEqual(["createProject"]);
+  });
+
   it("links a Device code only when its owning Project is resolved", () => {
     const renderer = create(
       <MemoryRouter>
@@ -56,9 +78,11 @@ describe("AssetTable permission actions", () => {
           dynamicVendorOptions={[]}
           hasManageRole={false}
           canReplaceSerial={false}
+          canCreateProjects={false}
           onEdit={jest.fn()}
           onRma={jest.fn()}
           onRmaHistory={jest.fn()}
+          onCreateProject={jest.fn()}
           getProjectHref={() => "/support-projects?projectId=1"}
         />
       </MemoryRouter>,

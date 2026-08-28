@@ -27,16 +27,45 @@ export default class AssetService {
   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
     const asset = this.normalize(draft);
 
+    if (asset.supportProjectId) {
+      const projects = await this.catalog.listProjects();
+      if (!projects.some((p) => p.id === asset.supportProjectId)) {
+        throw new Error("Không tìm thấy Dự án / Hợp đồng liên kết của thiết bị này. Vui lòng chọn Dự án hợp lệ!");
+      }
+      if (!this.catalog.linkDevicesToProject) {
+        throw new Error("Hệ thống chưa hỗ trợ lưu liên kết Dự án cho Thiết bị.");
+      }
+    }
 
-    const assets = await this.catalog.listAssets();
-    if (assets.some((item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase())) {
+    let fallbackAssets: readonly IAsset[] | undefined;
+    const getFallbackAssets = async (): Promise<readonly IAsset[]> => {
+      if (!fallbackAssets) fallbackAssets = await this.catalog.listAssets();
+      return fallbackAssets;
+    };
+    const assetCodeExists = this.catalog.checkAssetCodeExists
+      ? await this.catalog.checkAssetCodeExists(asset.assetCode, id)
+      : (await getFallbackAssets()).some(
+        (item) => item.id !== id && item.assetCode.toLowerCase() === asset.assetCode.toLowerCase(),
+      );
+    if (assetCodeExists) {
       throw new Error(`Mã Thiết bị "${asset.assetCode}" đã tồn tại trên hệ thống. Vui lòng chọn mã khác!`);
     }
-    if (asset.serialNumber && assets.some((item) => item.id !== id && item.serialNumber && item.serialNumber.toLowerCase() === asset.serialNumber.toLowerCase())) {
+
+    const serialExists = asset.serialNumber && (this.catalog.checkSerialExists
+      ? await this.catalog.checkSerialExists(asset.serialNumber, id)
+      : (await getFallbackAssets()).some(
+        (item) => item.id !== id && item.serialNumber?.toLowerCase() === asset.serialNumber?.toLowerCase(),
+      ));
+    if (serialExists) {
       throw new Error(`Số Serial "${asset.serialNumber}" đã tồn tại cho một thiết bị khác trên hệ thống!`);
     }
 
-    return this.catalog.saveAsset(asset, id);
+    const saved = await this.catalog.saveAsset(asset, id);
+    if (asset.supportProjectId) {
+      await this.catalog.linkDevicesToProject!(asset.supportProjectId, [asset.serialNumber || ""]);
+      return { ...saved, supportProjectId: asset.supportProjectId };
+    }
+    return saved;
   }
 
   private normalize(draft: IAssetDraft): IAssetDraft {
