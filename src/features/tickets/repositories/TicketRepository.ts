@@ -32,14 +32,6 @@ type ITicketListItem = Record<
 
 const LEGACY_REPOSITORY_EXCLUDED_FIELDS = new Set<string>([
   TICKET_FIELDS.scopeResolutionState,
-  TICKET_FIELDS.reportedProjectLookup,
-  TICKET_FIELDS.reportedProjectLookupId,
-  TICKET_FIELDS.reportedProjectText,
-  TICKET_FIELDS.reportedCustomerLookup,
-  TICKET_FIELDS.reportedCustomerLookupId,
-  TICKET_FIELDS.serialSource,
-  TICKET_FIELDS.customerProvidedConfirmed,
-  TICKET_FIELDS.scopeVerificationNote,
 ]);
 
 export default class TicketRepository extends ListRepository implements ITicketRepository {

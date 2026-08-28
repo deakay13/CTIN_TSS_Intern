@@ -189,6 +189,7 @@ describe("TicketIntakePage", () => {
       deviceId: 4,
       serial: "SN-0004",
       scopeStatus: "InScope",
+      scopeResolutionState: "Matched",
       severityId: 2,
       severity: "Medium",
       priority: "P2",

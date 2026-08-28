@@ -51,10 +51,6 @@ const TICKET_FORM_ERROR_LABELS: Readonly<Record<string, string>> = {
   severityId: "Mức độ nghiêm trọng",
   priority: "Mức ưu tiên",
   ticketType: "Loại phiếu",
-  serialSource: "Nguồn số sê-ri",
-  customerProvidedConfirmed: "Xác nhận của khách hàng",
-  scopeVerificationNote: "Ghi chú xác minh",
-  scopeCorrectionConfirmed: "Xác nhận hiệu chỉnh phạm vi",
   overrideReason: "Lý do ngoại lệ",
 };
 
@@ -163,12 +159,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     if (field === "customerId") {
       setActiveCustomerId(value as number | undefined);
-      const scopeState = vm.values.scopeResolutionState || vm.values.scopeStatus;
-      const reviewingCorrection = scopeState === "OutOfScope" || scopeState === "Corrected";
-      // During scope correction keep the selected Project in the catalog so a
-      // Customer mismatch stays visible and can be validated server-side.  In
-      // the ordinary cascade, changing Customer still clears Project as before.
-      if (!reviewingCorrection) setActiveProjectId(undefined);
+      setActiveProjectId(undefined);
     } else if (field === "serial") {
       setActiveCustomerId(undefined);
       setActiveProjectId(undefined);
@@ -260,13 +251,6 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
           overrideReason: vm.values.overrideReason,
           scopeStatus: vm.values.scopeStatus,
           scopeResolutionState: vm.values.scopeResolutionState,
-          reportedProjectId: vm.values.reportedProjectId,
-          reportedProjectText: vm.values.reportedProjectText,
-          reportedCustomerId: vm.values.reportedCustomerId,
-          serialSource: vm.values.serialSource,
-          customerProvidedConfirmed: vm.values.customerProvidedConfirmed,
-          scopeVerificationNote: vm.values.scopeVerificationNote,
-          scopeCorrectionConfirmed: vm.values.scopeCorrectionConfirmed,
         }}
       />
 

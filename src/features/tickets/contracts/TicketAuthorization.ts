@@ -4,7 +4,9 @@ import type {
   IEffectivePermissionEvaluation,
 } from "@features/supportAccess/domain/models";
 
-/** Canonical RBAC v2 action catalog owned by TKT. */
+/** Canonical RBAC v2 action catalog owned by TKT. Scope-specific flows reuse
+ * the existing create/status-update actions; no separate scope actions are
+ * registered in the RBAC catalog. */
 export const TICKET_PERMISSION_ACTION_CODES = {
   read: "ticket.read",
   create: "ticket.create",
@@ -22,8 +24,6 @@ export const TICKET_PERMISSION_ACTION_CODES = {
   escalate: "ticket.escalate",
   reopen: "ticket.reopen",
   cancel: "ticket.cancel",
-  outOfScopeCreate: "ticket.out_of_scope.create",
-  scopeCorrect: "ticket.scope.correct",
 } as const;
 
 export type TicketPermissionActionCode =
@@ -46,8 +46,6 @@ export const TICKET_PERMISSION_ACTION_CODE_LIST: readonly TicketPermissionAction
   TICKET_PERMISSION_ACTION_CODES.escalate,
   TICKET_PERMISSION_ACTION_CODES.reopen,
   TICKET_PERMISSION_ACTION_CODES.cancel,
-  TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate,
-  TICKET_PERMISSION_ACTION_CODES.scopeCorrect,
 ]);
 
 /** `Region: All` grants every Ticket region without becoming an unrestricted All grant. */

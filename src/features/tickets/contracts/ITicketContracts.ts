@@ -104,12 +104,6 @@ export interface ICreateTicketCommand extends ITicketCommandMeta {
   readonly scopeResolutionState?: TicketScopeResolutionState;
   /** @deprecated Use scopeResolutionState. */
   readonly scopeStatus?: TicketScopeStatus;
-  readonly reportedProjectId?: number;
-  readonly reportedProjectText?: string;
-  readonly reportedCustomerId?: number;
-  readonly serialSource?: string;
-  readonly customerProvidedConfirmed?: boolean;
-  readonly scopeVerificationNote?: string;
   /** Manual form or Intake conversion; used to avoid breaking legacy callers. */
   readonly creationContext?: "Manual" | "Intake";
   readonly idempotencyKey?: string;
@@ -312,12 +306,6 @@ export interface ITicketReadModel {
   readonly serialNumber?: string;
   readonly scopeResolutionState?: TicketScopeResolutionState;
   readonly scopeStatus?: TicketScopeStatus;
-  readonly reportedProjectId?: number;
-  readonly reportedProjectText?: string;
-  readonly reportedCustomerId?: number;
-  readonly serialSource?: string;
-  readonly customerProvidedConfirmed?: boolean;
-  readonly scopeVerificationNote?: string;
   readonly customerSnapshot?: ITicketCustomerSnapshot;
   readonly projectSnapshot?: ITicketProjectSnapshot;
   readonly deviceSnapshot?: ITicketDeviceSnapshot;

@@ -15,6 +15,7 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import { getProjectDeviceIds } from "./projectDeviceLookup";
+import { isMissingTicketScopeContractFieldError } from "./TicketSharePointMapper";
 
 import type {
   ITicketCatalogGateway,
@@ -25,6 +26,7 @@ import type {
 import {
   isOperatingSupportAssetStatus,
 } from "@features/supportCore";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
@@ -451,7 +453,7 @@ export class SharePointTicketCatalogGateway
     }[];
   } | undefined> {
     const ticketList = this.requiredList(ENV_TSS_TICKETS_LIST_TITLE, "TSS_TICKETS_LIST_TITLE");
-    const result = await this.getItems<ITicketSerialHistoryRow>(ticketList, {
+    const query = {
       select: [
         "Id",
         "SerialNumber",
@@ -469,14 +471,30 @@ export class SharePointTicketCatalogGateway
       filter: `SerialNumber eq '${escapedSerial}'`,
       top: 20,
       orderBy: [{ field: "Created", ascending: false }],
-    });
+    };
+    let result;
+    try {
+      result = await this.getItems<ITicketSerialHistoryRow>(ticketList, query);
+    } catch (error) {
+      if (!isMissingTicketScopeContractFieldError(error)) throw error;
+      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "serial-history" }));
+      result = await this.getItems<ITicketSerialHistoryRow>(ticketList, {
+        ...query,
+        select: query.select.filter((field) => field !== "ScopeResolutionState"),
+      });
+    }
     const row = result.items.find((item) => {
       const scopeStatus = this.optionalText(item.ScopeResolutionState) || this.optionalText(item.ScopeStatus);
-      if (scopeStatus === "OutOfScope" || scopeStatus === "NeedsReview") return false;
-      return this.lookupId(item.CustomerId, item.CustomerIdId) !== undefined
+      const hasCanonicalScope = this.lookupId(item.CustomerId, item.CustomerIdId) !== undefined
         && this.lookupId(item.ProjectId, item.ProjectIdId) !== undefined
         && this.lookupId(item.DeviceId, item.DeviceIdId) !== undefined
         && this.optionalText(item.DeviceCode) !== undefined;
+      // An OutOfScope Ticket may be supplemented later with canonical
+      // lookups. Its SLA state intentionally remains OutOfScope, but the
+      // persisted serial must still be reusable for future lookups. Rows that
+      // are still incomplete (or awaiting Project selection) are ignored.
+      if (!hasCanonicalScope || scopeStatus === "NeedsReview") return false;
+      return true;
     });
     if (!row) return undefined;
 

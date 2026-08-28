@@ -7,7 +7,6 @@ export interface ITicketConfirmSummary {
   summary: string;
   scopeStatus?: TicketScopeStatus;
   scopeResolutionState?: TicketScopeResolutionState;
-  reportedProjectText?: string;
   customerName?: string;
   projectName?: string;
   severityLabel?: string;
@@ -80,12 +79,6 @@ export const TicketConfirmDialog: React.FC<ITicketConfirmDialogProps> = ({
             <th>Dự án</th>
             <td>{summary.projectName || "—"}</td>
           </tr>
-          {summary.reportedProjectText && (
-            <tr>
-              <th>Dự án khách hàng báo</th>
-              <td>{summary.reportedProjectText}</td>
-            </tr>
-          )}
           <tr>
             <th>Mức độ nghiêm trọng</th>
             <td>{summary.severityLabel || "—"}</td>

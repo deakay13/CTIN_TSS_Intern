@@ -39,12 +39,6 @@ export interface ITicket {
   serialNumber?: string;
   scopeStatus?: TicketScopeStatus;
   scopeResolutionState?: TicketScopeResolutionState;
-  reportedProjectId?: number;
-  reportedProjectText?: string;
-  reportedCustomerId?: number;
-  serialSource?: string;
-  customerProvidedConfirmed?: boolean;
-  scopeVerificationNote?: string;
   customerId?: number;
   supportProjectId?: number;
   categoryId?: number;

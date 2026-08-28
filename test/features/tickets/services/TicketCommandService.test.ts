@@ -136,7 +136,7 @@ describe("TicketCommandService", () => {
   });
 
   it("creates an OutOfScope Ticket from the serial and starts the code-based SLA without master-data lookups", async () => {
-    const { service, sla, masterData, store } = createService();
+    const { service, sla, masterData, store, access } = createService();
     const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
 
     const result = await service.create({
@@ -168,6 +168,59 @@ describe("TicketCommandService", () => {
     ]));
     expect((await store.list()).every((ticket) => ticket.scopeStatus === "OutOfScope")).toBe(true);
     expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
+    expect(access.actionCalls).toContain("ticket.create");
+    expect(access.actionCalls).not.toContain("ticket.out_of_scope.create");
+  });
+
+  it("does not create a Corrected Ticket directly; scope supplementation uses Ticket detail", async () => {
+    const { service, store } = createService();
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-corrected-create-rejected",
+      subject: "Corrected scope must use detail",
+      description: "The canonical scope is added after creation.",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECTED-CREATE",
+      scopeResolutionState: "Corrected",
+      customerId: 1,
+      projectId: 2,
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "ValidationFailed" }));
+    expect(result.message).toContain("màn hình chi tiết");
+    expect(await store.list()).toHaveLength(0);
+  });
+
+  it("gates OutOfScope creation with the existing ticket.create permission", async () => {
+    const { service, access, store } = createService();
+    const actionCalls: string[] = [];
+    jest.spyOn(access, "canPerform").mockImplementation(async (_actor, _ticket, action) => {
+      actionCalls.push(action);
+      return action !== "ticket.create";
+    });
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-denied-by-create",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-DENIED",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "Forbidden" }));
+    expect(actionCalls).toEqual(["ticket.create"]);
+    expect(await store.list()).toHaveLength(0);
   });
 
   it("does not duplicate an OutOfScope Ticket when SLA relation creation fails and is retried", async () => {
@@ -211,8 +264,8 @@ describe("TicketCommandService", () => {
     expect(store.activities.some((activity) => activity.persistenceState === "Pending")).toBe(false);
   });
 
-  it("journals scope correction SLA work and reconciles it without duplicating the Ticket", async () => {
-    const { service, sla, store } = createService();
+  it("fills canonical scope during correction without replacing the OutOfScope SLA", async () => {
+    const { service, sla, store, access } = createService();
     const created = await service.create({
       actor,
       occurredAt: new Date("2026-08-01T00:00:00.000Z"),
@@ -228,9 +281,7 @@ describe("TicketCommandService", () => {
     });
     expect(created.ok).toBe(true);
 
-    const originalStartCorrected = sla.startCorrected.bind(sla);
-    sla.startCorrected = async () => { throw new Error("Project SLA write failed."); };
-    const failed = await service.correctScope({
+    const corrected = await service.correctScope({
       actor,
       occurredAt: new Date("2026-08-01T01:00:00.000Z"),
       correlationId: "corr-scope-correction-fail",
@@ -242,24 +293,59 @@ describe("TicketCommandService", () => {
       reason: "Khach hang da xac nhan du an.",
     });
 
-    expect(failed).toEqual(expect.objectContaining({ ok: false, code: "RetryRequired" }));
-    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("OutOfScope");
-    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(1);
+    expect(corrected).toEqual(expect.objectContaining({ ok: true }));
+    expect((await store.getById(created.value!.id))).toEqual(expect.objectContaining({
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
+      customerId: 1,
+      projectId: 2,
+    }));
+    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(0);
+    expect(sla.calls).not.toContain(`startCorrected:${created.value!.id}:2:15`);
+    expect(sla.calls).toContain(`startOutOfScope:${created.value!.id}:Out of scope`);
+    expect(await store.list()).toHaveLength(1);
+    expect(access.actionCalls).toContain("ticket.status.update");
+    expect(access.actionCalls).not.toContain("ticket.scope.correct");
+  });
 
-    sla.startCorrected = originalStartCorrected;
-    const reconciled = await service.reconcilePendingSla({
+  it("gates scope correction with the existing ticket.status.update permission", async () => {
+    const { service, sla, store, access } = createService();
+    const created = await service.create({
       actor,
-      occurredAt: new Date("2026-08-01T01:05:00.000Z"),
-      correlationId: "corr-scope-correction-retry",
-      ticketId: created.value!.id,
-      mode: "UserConfirmed",
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-scope-correction-denied-base",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "UNKNOWN-SN-CORRECT-DENIED",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+    const actionCalls: string[] = [];
+    jest.spyOn(access, "canPerform").mockImplementation(async (_actor, _ticket, action) => {
+      actionCalls.push(action);
+      return action !== "ticket.status.update";
     });
 
-    expect(reconciled.ok).toBe(true);
-    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("Corrected");
-    expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(0);
-    expect(sla.calls).toContain(`startCorrected:${created.value!.id}:2:15`);
-    expect(await store.list()).toHaveLength(1);
+    const result = await service.correctScope({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-scope-correction-denied",
+      expectedVersion: created.value!.version,
+      ticketId: created.value!.id,
+      scopeResolutionState: "Corrected",
+      customerId: 1,
+      projectId: 2,
+      reason: "Khach hang da xac nhan du an.",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "Forbidden" }));
+    expect(actionCalls).toEqual(["ticket.status.update"]);
+    expect((await store.getById(created.value!.id))?.scopeResolutionState).toBe("OutOfScope");
+    expect(sla.calls).not.toContain(`startCorrected:${created.value!.id}:2:15`);
   });
 
   it("also keeps an Email Ticket unclassified in New", async () => {

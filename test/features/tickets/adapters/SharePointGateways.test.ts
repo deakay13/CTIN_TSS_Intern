@@ -463,6 +463,68 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         top: 20,
       }));
     });
+
+    it("reuses a corrected serial even when the Ticket keeps its OutOfScope SLA state", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([]);
+      jest.spyOn(catalog, "getItems").mockResolvedValue({
+        items: [{
+          Id: 703,
+          SerialNumber: "SN-OUT-CORRECTED-703",
+          ScopeStatus: "OutOfScope",
+          ScopeResolutionState: "OutOfScope",
+          CustomerId: { Id: 52 },
+          ProjectId: { Id: 101 },
+          DeviceId: { Id: 901 },
+          CustomerCode: "CUS-52",
+          ProjectCode: "PRJ-101",
+          DeviceCode: "DEV-901",
+          Created: "2026-08-27T08:00:00.000Z",
+        }],
+      });
+
+      await expect(catalog.resolveDeviceBySerial("SN-OUT-CORRECTED-703")).resolves.toEqual(expect.objectContaining({
+        id: 901,
+        projectId: 101,
+        customerId: 52,
+        serialNumber: "SN-OUT-CORRECTED-703",
+      }));
+    });
+
+    it("falls back to ScopeStatus when Ticket history is read before the scope contract migration", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([]);
+      const getItems = jest.spyOn(catalog, "getItems")
+        .mockRejectedValueOnce(new Error("KhÃ´ng thá»ƒ táº£i dá»¯ liá»‡u danh sÃ¡ch. MÃ£ lá»—i 400. {\"error\":{\"message\":\"The field or property 'ScopeResolutionState' does not exist.\"}}"))
+        .mockResolvedValueOnce({
+          items: [{
+            Id: 702,
+            SerialNumber: "SN-LEGACY-702",
+            ScopeStatus: "InScope",
+            CustomerId: { Id: 52 },
+            ProjectId: { Id: 101 },
+            DeviceId: { Id: 901 },
+            CustomerCode: "CUS-52",
+            ProjectCode: "PRJ-101",
+            DeviceCode: "DEV-901",
+            Created: "2026-08-27T08:00:00.000Z",
+          }],
+        });
+
+      await expect(catalog.resolveDeviceBySerial("SN-LEGACY-702")).resolves.toEqual(expect.objectContaining({
+        id: 901,
+        projectId: 101,
+        customerId: 52,
+        serialNumber: "SN-LEGACY-702",
+      }));
+      expect(getItems).toHaveBeenCalledTimes(2);
+      expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
+        select: expect.arrayContaining(["ScopeResolutionState"]),
+      }));
+      expect(getItems.mock.calls[1][1]).toEqual(expect.objectContaining({
+        select: expect.not.arrayContaining(["ScopeResolutionState"]),
+      }));
+    });
   });
 
   describe("SharePointTicketActivityQuery", () => {
@@ -661,6 +723,33 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(result.canResolve).toBe(true);
       expect(result.canClose).toBe(false); // InProgress cannot close until Resolved
       expect(result.canWork).toBe(true);
+    });
+
+    it("uses the existing ticket.status.update capability for OutOfScope correction", async () => {
+      const mockAccess: ITicketAccessGateway = {
+        canPerform: jest.fn().mockResolvedValue(true),
+        canPerformMany: jest.fn().mockResolvedValue([
+          { "ticket.status.update": true },
+        ]),
+      };
+      const outOfScopeTicket: ITicketReadModel = {
+        ...mockTicket,
+        status: "New",
+        customerId: undefined,
+        projectId: undefined,
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+      };
+
+      const capabilities = new SharePointTicketWorkflowCapabilities(mockAccess);
+      const result = await capabilities.get(mockActor, outOfScopeTicket);
+
+      expect(result.canCorrectScope).toBe(true);
+      expect(mockAccess.canPerformMany).toHaveBeenCalledWith(
+        mockActor,
+        [outOfScopeTicket],
+        expect.arrayContaining(["ticket.status.update"]),
+      );
     });
 
     it("returns all false capabilities when no access gateway is provided", async () => {

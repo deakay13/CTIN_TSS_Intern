@@ -135,7 +135,7 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
     setIsSubmitting(true);
     try {
       await onSubmit({ customerId, projectId, deviceId, reason: reason.trim() }, ticket.version);
-      onSuccess("Đã hiệu chỉnh phạm vi Ticket và bắt đầu SLA theo Dự án.");
+      onSuccess("Đã bổ sung phạm vi cho Ticket. SLA Out of scope được giữ nguyên theo nghiệp vụ.");
     } catch (submitError) {
       const message = toTicketUserMessage(submitError, "Không thể hiệu chỉnh phạm vi Ticket.");
       setError(message);

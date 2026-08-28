@@ -58,12 +58,6 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.serialNumber,
   TICKET_FIELDS.scopeStatus,
   TICKET_FIELDS.scopeResolutionState,
-  TICKET_FIELDS.reportedProjectLookupId,
-  TICKET_FIELDS.reportedProjectText,
-  TICKET_FIELDS.reportedCustomerLookupId,
-  TICKET_FIELDS.serialSource,
-  TICKET_FIELDS.customerProvidedConfirmed,
-  TICKET_FIELDS.scopeVerificationNote,
   TICKET_FIELDS.priority,
   TICKET_FIELDS.ticketType,
   TICKET_FIELDS.approvalStatus,
@@ -108,6 +102,26 @@ export const TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.deviceSnapshotJson,
   TICKET_FIELDS.slaSnapshotJson,
 ] as const;
+
+/**
+ * ScopeResolutionState was introduced after the first TestSite schema. Keep a
+ * read projection without it so existing Tickets remain readable while a site
+ * is being migrated. No reported/duplicate scope fields are part of the active
+ * contract.
+ */
+const SCOPE_CONTRACT_FIELD_NAMES = new Set<string>([
+  TICKET_FIELDS.scopeResolutionState,
+]);
+
+export const LEGACY_TICKET_SELECT_FIELDS = TICKET_SELECT_FIELDS.filter(
+  (field) => !SCOPE_CONTRACT_FIELD_NAMES.has(field),
+);
+
+export const isMissingTicketScopeContractFieldError = (error: unknown): boolean => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!/does not exist/i.test(message)) return false;
+  return Array.from(SCOPE_CONTRACT_FIELD_NAMES).some((field) => message.includes(field));
+};
 
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const id = requiredNumber(item[TICKET_FIELDS.id], "Ticket Id");
@@ -177,12 +191,6 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     serialNumber,
     scopeResolutionState,
     scopeStatus,
-    reportedProjectId: optionalLookupId(item[TICKET_FIELDS.reportedProjectLookup], item[TICKET_FIELDS.reportedProjectLookupId]),
-    reportedProjectText: optionalText(item[TICKET_FIELDS.reportedProjectText]),
-    reportedCustomerId: optionalLookupId(item[TICKET_FIELDS.reportedCustomerLookup], item[TICKET_FIELDS.reportedCustomerLookupId]),
-    serialSource: optionalText(item[TICKET_FIELDS.serialSource]),
-    customerProvidedConfirmed: item[TICKET_FIELDS.customerProvidedConfirmed] === true,
-    scopeVerificationNote: optionalText(item[TICKET_FIELDS.scopeVerificationNote]),
     assignedTeamId,
     assignedTeamKey: optionalText(assignedTeamLookup?.TeamCode),
     createdByEmail: personEmail(item.Author),

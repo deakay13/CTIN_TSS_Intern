@@ -209,7 +209,7 @@ describe("useTicketFormVM create classification", () => {
     expect(vm.isConfirmDialogOpen).toBe(true);
   });
 
-  it("marks an unknown serial OutOfScope, requires evidence, and resolves the OutOfScope SLA", async () => {
+  it("marks an unknown serial OutOfScope and resolves the OutOfScope SLA without extra scope fields", async () => {
     const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
       policyCode: "Out of scope",
       responseMinutes: 500,
@@ -227,9 +227,6 @@ describe("useTicketFormVM create classification", () => {
           deviceId: undefined,
           severityId: undefined,
           serial: "UNKNOWN-SN",
-          serialSource: "Customer",
-          customerProvidedConfirmed: true,
-          scopeVerificationNote: "SN do khach hang cung cap",
         },
         resolveSerial: jest.fn().mockResolvedValue(undefined),
         resolveOutOfScopeSla,
@@ -253,11 +250,6 @@ describe("useTicketFormVM create classification", () => {
       severityId: 15,
     }));
     expect(resolveOutOfScopeSla).toHaveBeenCalled();
-    act(() => {
-      vm.handleScopeChange("serialSource", "Customer");
-      vm.handleScopeChange("scopeVerificationNote", "SN do khach hang cung cap");
-      vm.handleScopeChange("customerProvidedConfirmed", true);
-    });
     act(() => vm.initiateSubmit());
     expect(vm.isConfirmDialogOpen).toBe(true);
   });

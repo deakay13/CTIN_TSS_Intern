@@ -73,6 +73,7 @@ describe("mapSharePointTicket", () => {
     });
 
     expect(payload).toMatchObject({
+      Title: "Unknown serial",
       SerialNumber: "UNKNOWN-SN",
       ScopeStatus: "OutOfScope",
       SeverityIdId: 15,
@@ -83,6 +84,28 @@ describe("mapSharePointTicket", () => {
     expect(payload).not.toHaveProperty("DeviceIdId");
     expect(payload).not.toHaveProperty("CustomerCode");
     expect(payload).not.toHaveProperty("ProjectCode");
+  });
+
+  it("writes canonical code snapshots when scope is supplemented later", () => {
+    expect(serializeTicketUpdate({
+      customerId: 52,
+      projectId: 101,
+      deviceId: 901,
+      customerSnapshot: { id: 52, code: "CUS-52" },
+      projectSnapshot: { id: 101, code: "PRJ-101" },
+      deviceSnapshot: { id: 901, code: "DEV-901" },
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
+    })).toMatchObject({
+      CustomerIdId: 52,
+      CustomerCode: "CUS-52",
+      ProjectIdId: 101,
+      ProjectCode: "PRJ-101",
+      DeviceIdId: 901,
+      DeviceCode: "DEV-901",
+      ScopeResolutionState: "OutOfScope",
+      ScopeStatus: "OutOfScope",
+    });
   });
 
   it("maps ScopeStatus and leaves OutOfScope lookup snapshots empty", () => {

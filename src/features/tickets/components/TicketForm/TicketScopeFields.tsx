@@ -1,6 +1,4 @@
 import * as React from "react";
-import { Checkbox, TextField } from "@fluentui/react";
-
 import { DropdownField } from "@core/ui/fields";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { ITicketCommandErrorContext, TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
@@ -36,13 +34,6 @@ export interface ITicketScopeValues {
   overrideReason?: string;
   scopeStatus?: TicketScopeStatus;
   scopeResolutionState?: TicketScopeResolutionState;
-  reportedProjectId?: number;
-  reportedProjectText?: string;
-  reportedCustomerId?: number;
-  serialSource?: string;
-  customerProvidedConfirmed?: boolean;
-  scopeVerificationNote?: string;
-  scopeCorrectionConfirmed?: boolean;
 }
 
 export interface ITicketScopeError {
@@ -103,9 +94,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
       : values.customerId === undefined
         || project.customerId === undefined
         || project.customerId === values.customerId
-        // Keep a selected Project visible while the user reviews a Customer
-        // mismatch during scope correction.  The server-side master-data
-        // policy remains authoritative and will reject an invalid pair.
+        // Keep a selected Project visible while the catalog refreshes.
         || project.id === (values.supportProjectId ?? values.projectId)),
     [projects, serialProjectIds, values.customerId, values.projectId, values.supportProjectId],
   );
@@ -122,7 +111,6 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   const selectedProjectId = values.supportProjectId ?? values.projectId;
   const resolvedScopeState = scopeResolutionState || (scopeStatus === "InScope" ? "Matched" : scopeStatus);
   const isOutOfScope = resolvedScopeState === "OutOfScope";
-  const isCorrected = resolvedScopeState === "Corrected";
   const isProjectSelected = selectedProjectId !== undefined;
   const isProjectUnavailable = isProjectSelected && !isLoadingProjects && !selectedProject;
   const isProjectActive = Boolean(selectedProject && selectedProject.isActive !== false);
@@ -150,7 +138,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket được đánh dấu Ngoài phạm vi và có thể bổ sung Dự án/Khách hàng sau khi xác nhận.
+        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket.
       </p>
 
       <div className={styles.grid}>
@@ -210,7 +198,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled}
+          disabled={disabled || isOutOfScope}
           error={errors.customerId}
           label="Khách hàng"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
@@ -222,7 +210,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || (values.customerId === undefined && serialProjectIds.length === 0 && !isOutOfScope) || isLoadingProjects}
+          disabled={disabled || isOutOfScope || (values.customerId === undefined && serialProjectIds.length === 0) || isLoadingProjects}
           error={errors.supportProjectId}
           label={isLoadingProjects ? "Dự án (Đang tải...)" : "Dự án"}
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
@@ -230,7 +218,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             value: String(project.id),
             label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
           }))}
-          placeholder={values.customerId === undefined && serialProjectIds.length === 0 && !isOutOfScope ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           searchable
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />
@@ -242,52 +230,6 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             type={serialLookupStatus === "found" ? "success" : serialLookupStatus === "notFound" ? "warning" : serialLookupStatus === "error" ? "error" : "info"}
             message={serialLookupMessage}
           />
-        </div>
-      )}
-
-      {isOutOfScope && (
-        <div className={styles.noticeMargin}>
-          <TextField
-            label="Tên Dự án khách hàng cung cấp (nếu chưa có trong danh mục)"
-            value={values.reportedProjectText || ""}
-            onChange={(_, value) => onChange("reportedProjectText", value || undefined)}
-            errorMessage={errors.reportedProjectText}
-            disabled={disabled}
-          />
-          <TextField
-            label="Nguồn số sê-ri"
-            value={values.serialSource || ""}
-            onChange={(_, value) => onChange("serialSource", value || undefined)}
-            errorMessage={errors.serialSource}
-            disabled={disabled}
-          />
-          <TextField
-            label="Ghi chú xác minh"
-            value={values.scopeVerificationNote || ""}
-            onChange={(_, value) => onChange("scopeVerificationNote", value || undefined)}
-            multiline
-            rows={2}
-            errorMessage={errors.scopeVerificationNote}
-            disabled={disabled}
-          />
-          <Checkbox
-            label="Tôi xác nhận số sê-ri do khách hàng cung cấp"
-            checked={values.customerProvidedConfirmed === true}
-            onChange={(_, checked) => onChange("customerProvidedConfirmed", checked === true)}
-            disabled={disabled}
-          />
-          {selectedProject && values.customerId !== undefined && selectedProject.customerId !== undefined && selectedProject.customerId !== values.customerId && (
-            <InlineAlert type="warning" message="Khách hàng đang chọn không khớp với Khách hàng của Dự án. Vui lòng kiểm tra lại và ghi rõ lý do xác minh." />
-          )}
-          {selectedProjectId !== undefined && (
-            <Checkbox
-              label="Xác nhận hiệu chỉnh phạm vi và áp dụng SLA của Dự án"
-              checked={isCorrected || values.scopeCorrectionConfirmed === true}
-              onChange={(_, checked) => onChange("scopeCorrectionConfirmed", checked === true)}
-              disabled={disabled}
-            />
-          )}
-          {errors.scopeCorrectionConfirmed && <span className={styles.fieldError} role="alert">{errors.scopeCorrectionConfirmed}</span>}
         </div>
       )}
 

@@ -150,6 +150,9 @@ export class TicketCommandService implements ITicketCommandService {
     if (scopeResolutionState === "NeedsReview") {
       return this.failure("ValidationFailed", "Thiết bị thuộc nhiều Dự án; cần chọn Dự án trước khi tạo Ticket.");
     }
+    if (isCorrected) {
+      return this.failure("ValidationFailed", "Ticket đã bổ sung phạm vi phải được cập nhật tại màn hình chi tiết, không tạo mới từ form.");
+    }
     if (isOutOfScope && (command.customerId !== undefined || command.projectId !== undefined || command.deviceId !== undefined)) {
       return this.failure("ValidationFailed", "Ticket Ngoài phạm vi không được gắn Customer, Project hoặc Device.");
     }
@@ -159,12 +162,10 @@ export class TicketCommandService implements ITicketCommandService {
     if (!isOutOfScope && !isCorrected && (command.customerId === undefined || command.projectId === undefined)) {
       return this.failure("ValidationFailed", "Customer và Project phải được xác định từ số sê-ri trước khi tạo Ticket.");
     }
-    if (isOutOfScope && (command.creationContext === "Manual" || command.scopeResolutionState !== undefined)) {
-      if (!command.customerProvidedConfirmed) return this.failure("ValidationFailed", "Cần xác nhận số sê-ri do khách hàng cung cấp.");
-      if (!command.serialSource?.trim()) return this.failure("ValidationFailed", "Cần ghi nhận nguồn số sê-ri.");
-      if (!command.scopeVerificationNote?.trim()) return this.failure("ValidationFailed", "Cần ghi nhận lý do hoặc ghi chú xác minh số sê-ri.");
-      if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate))) return this.failure("Forbidden", "Bạn không có quyền tạo Ticket ngoài phạm vi.");
-    }
+    // OutOfScope creation intentionally reuses the canonical Ticket create
+    // permission. It stores only the customer-provided serial, the OutOfScope
+    // state and the resolved OutOfScope SLA; canonical scope fields are added
+    // later through the Ticket-detail correction flow.
     if (this.intake && !(await this.intake.isConfirmed(command.source))) return this.failure("ValidationFailed", "Intake source is not confirmed.");
     if (!(await this.isActionAllowed(command.actor, undefined, TICKET_PERMISSION_ACTION_CODES.create))) return this.failure("Forbidden", "Actor cannot create a ticket.");
 
@@ -249,20 +250,13 @@ export class TicketCommandService implements ITicketCommandService {
       projectId: snapshot?.projectId,
       deviceId: snapshot?.deviceId,
       severityId: outOfScopeSla?.severityId,
-      // Out-of-scope tickets skip the normal Project triage, while corrected
-      // tickets still carry the classification supplied by the create form so
-      // a failed follow-up triage cannot leave an otherwise valid ticket blank.
+      // Out-of-scope tickets skip the normal Project triage and keep the
+      // classification supplied by the create form.
       priority: (isOutOfScope || isCorrected) ? command.priority : undefined,
       ticketType: (isOutOfScope || isCorrected) ? command.ticketType : undefined,
       serialNumber: command.serialNumber?.trim() || snapshot?.serialNumber,
-       scopeResolutionState: scopeResolutionState || (snapshot ? "Matched" : undefined),
-       scopeStatus: String(scopeResolutionState) === "Matched" ? "InScope" : String(scopeResolutionState) === "NeedsReview" ? "NeedsReview" : String(scopeResolutionState) === "OutOfScope" ? "OutOfScope" : command.scopeStatus,
-       reportedProjectId: command.reportedProjectId,
-       reportedProjectText: command.reportedProjectText?.trim() || undefined,
-       reportedCustomerId: command.reportedCustomerId,
-       serialSource: command.serialSource?.trim() || undefined,
-       customerProvidedConfirmed: command.customerProvidedConfirmed,
-       scopeVerificationNote: command.scopeVerificationNote?.trim() || undefined,
+      scopeResolutionState: scopeResolutionState || (snapshot ? "Matched" : undefined),
+      scopeStatus: String(scopeResolutionState) === "Matched" ? "InScope" : String(scopeResolutionState) === "NeedsReview" ? "NeedsReview" : String(scopeResolutionState) === "OutOfScope" ? "OutOfScope" : command.scopeStatus,
       customerSnapshot: snapshot ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName } : undefined,
       projectSnapshot: snapshot ? { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName } : undefined,
       deviceSnapshot: snapshot?.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber } : undefined,
@@ -325,8 +319,10 @@ export class TicketCommandService implements ITicketCommandService {
     if (currentState !== "OutOfScope") return this.failure("ValidationFailed", "Chỉ Ticket ngoài phạm vi mới được hiệu chỉnh phạm vi.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket đã thay đổi; vui lòng tải lại trước khi hiệu chỉnh.");
     if (!command.reason.trim()) return this.failure("ValidationFailed", "Lý do hiệu chỉnh phạm vi là bắt buộc.");
-    if (!(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate)) ||
-      !(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.scopeCorrect))) {
+    // Scope correction is an edit/update of an existing Ticket. Per the
+    // business override, reuse the existing status-update permission instead
+    // of introducing a new RBAC action.
+    if (!(await this.isActionAllowed(command.actor, current, TICKET_PERMISSION_ACTION_CODES.statusUpdate))) {
       return this.failure("Forbidden", "Bạn không có quyền hiệu chỉnh phạm vi Ticket.");
     }
 
@@ -342,44 +338,28 @@ export class TicketCommandService implements ITicketCommandService {
       return this.failure(classification.code, error instanceof Error ? error.message : "Không thể xác minh quan hệ Customer–Project–Device.", classification.context);
     }
 
-    const slaValidator = this.sla as ITicketSlaGateway & {
-      validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
-      startCorrected?(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketSlaSnapshot | void>;
-    };
-    if (!slaValidator.validateConfiguration || !slaValidator.startCorrected) {
-      return this.failure("NotConfigured", "Luồng SLA hiệu chỉnh phạm vi chưa được cấu hình.");
-    }
-    const severityId = current.severityId;
-    if (!severityId) return this.failure("SeverityNotFound", "Ticket cần có mức độ nghiêm trọng trước khi hiệu chỉnh phạm vi.");
+    // Filling canonical Customer/Project/Device later is a data correction,
+    // not a new SLA decision. The Ticket keeps the OutOfScope SLA that was
+    // started at creation even when the selected Project has its own SLA.
     const candidate: ITicketReadModel = {
       ...current,
       customerId: snapshot.customerId,
       projectId: snapshot.projectId,
       deviceId: snapshot.deviceId,
-      scopeResolutionState: "Corrected",
-      scopeStatus: "InScope",
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
       customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
       projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
       deviceSnapshot: snapshot.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber || current.serialNumber } : undefined,
-      scopeVerificationNote: command.reason.trim(),
       version: nextTicketVersion(current),
     };
-    let preparedSla: ITicketSlaSnapshot;
-    try {
-      preparedSla = await slaValidator.validateConfiguration(candidate);
-    } catch (error) {
-      return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Không thể xác định SLA theo Dự án.", { scope: "SLA" });
-    }
-    if (preparedSla.state === "NotConfigured" || !preparedSla.policyCode) {
-      return this.failure("SlaNotConfigured", "Dự án chưa có SLA đã phát hành hợp lệ; không thể hiệu chỉnh Ticket.", { scope: "SLA" });
-    }
     const warnings: string[] = [];
     const transitionResult = await this.slaTransitionCoordinator.execute({
       ticket: current,
       command,
       operationType: "ScopeCorrection",
       activityType: "Status",
-      actionCode: TICKET_PERMISSION_ACTION_CODES.scopeCorrect,
+      actionCode: TICKET_PERMISSION_ACTION_CODES.statusUpdate,
       changes: {
         customerId: candidate.customerId,
         projectId: candidate.projectId,
@@ -389,15 +369,7 @@ export class TicketCommandService implements ITicketCommandService {
         customerSnapshot: candidate.customerSnapshot,
         projectSnapshot: candidate.projectSnapshot,
         deviceSnapshot: candidate.deviceSnapshot,
-        scopeVerificationNote: candidate.scopeVerificationNote,
-        slaSnapshot: preparedSla,
         version: nextTicketVersion(current),
-      },
-      slaStep: {
-        kind: "startCorrected",
-        projectId: command.projectId,
-        severityId,
-        occurredAt: command.occurredAt.toISOString(),
       },
     });
     if (!transitionResult.ok || !transitionResult.value) return transitionResult;

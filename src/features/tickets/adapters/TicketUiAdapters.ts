@@ -193,25 +193,16 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     const explicitScopeResolutionState = values.scopeResolutionState;
     const scopeResolutionState = explicitScopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
     const isOutOfScope = scopeResolutionState === "OutOfScope";
-    const isCorrected = scopeResolutionState === "Corrected";
-    const requiresScopeEvidence = explicitScopeResolutionState !== undefined;
     // Legacy callers can still create historical/manual tickets without a
     // scope status; the create form always sets the status after SN lookup and
     // therefore enforces the mandatory serial at its boundary.
-    if (requiresScopeEvidence && (!values.serial?.trim() || ["N/A", "NA", "UNKNOWN", "TEST"].includes(values.serial.trim().toUpperCase()))) {
+    if (explicitScopeResolutionState !== undefined && (!values.serial?.trim() || ["N/A", "NA", "UNKNOWN", "TEST"].includes(values.serial.trim().toUpperCase()))) {
       throw new Error("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
     }
     if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
-    if (isOutOfScope && values.deviceId !== undefined) {
-      throw new Error("Số sê-ri ngoài phạm vi không được gắn Thiết bị chuẩn.");
-    }
-    if (isOutOfScope && requiresScopeEvidence) {
-      if (!values.customerProvidedConfirmed) throw new Error("Vui lòng xác nhận số sê-ri do khách hàng cung cấp.");
-      if (!values.serialSource?.trim()) throw new Error("Vui lòng nhập nguồn số sê-ri.");
-      if (!values.scopeVerificationNote?.trim()) throw new Error("Vui lòng nhập ghi chú xác minh số sê-ri.");
-      if (this.runtime.access && !this.runtime.access.canAction(TICKET_PERMISSION_ACTION_CODES.outOfScopeCreate)) {
-        throw new Error("Bạn không có quyền tạo Ticket ngoài phạm vi.");
-      }
+    const projectId = values.supportProjectId ?? values.projectId;
+    if (isOutOfScope && (values.customerId !== undefined || projectId !== undefined || values.deviceId !== undefined)) {
+      throw new Error("Ticket ngoài phạm vi chỉ được lưu số sê-ri; Khách hàng, Dự án và Thiết bị phải để trống.");
     }
     if (!isOutOfScope && scopeResolutionState === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
       throw new Error("Vui lòng chọn Project liên kết trước khi tạo Ticket.");
@@ -219,12 +210,11 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (!isOutOfScope && values.customerId === undefined) {
       throw new Error("Vui lòng chọn Customer hoặc hoàn tất tra cứu số sê-ri.");
     }
-    const projectId = values.supportProjectId ?? values.projectId;
     if (!isOutOfScope && (projectId === undefined || projectId === null)) {
       throw new Error("Vui lòng chọn Project hoặc hoàn tất tra cứu số sê-ri.");
     }
-    if (isCorrected && (!values.customerId || !projectId || !values.scopeCorrectionConfirmed)) {
-      throw new Error("Ticket hiệu chỉnh phải có Customer, Project và xác nhận hiệu chỉnh hợp lệ.");
+    if (scopeResolutionState === "Corrected") {
+      throw new Error("Ticket đã bổ sung phạm vi phải được cập nhật tại màn hình chi tiết, không tạo lại từ form mới.");
     }
     if (!isOutOfScope && (values.severityId === undefined || values.severityId === null)) {
       throw new Error("Vui lòng chọn Severity.");
@@ -261,12 +251,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       serialNumber: values.serial?.trim() || "",
       scopeStatus: values.scopeStatus,
       scopeResolutionState: explicitScopeResolutionState,
-      reportedProjectId: values.reportedProjectId,
-      reportedProjectText: values.reportedProjectText,
-      reportedCustomerId: values.reportedCustomerId,
-      serialSource: values.serialSource,
-      customerProvidedConfirmed: values.customerProvidedConfirmed,
-      scopeVerificationNote: values.scopeVerificationNote,
       creationContext: explicitScopeResolutionState ? "Manual" : undefined,
       severityId: values.severityId,
       priority: values.priority,
@@ -327,12 +311,6 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       serialNumber: values.serial,
       scopeStatus: values.scopeStatus,
       scopeResolutionState,
-      reportedProjectId: values.reportedProjectId,
-      reportedProjectText: values.reportedProjectText,
-      reportedCustomerId: values.reportedCustomerId,
-      serialSource: values.serialSource,
-      customerProvidedConfirmed: values.customerProvidedConfirmed,
-      scopeVerificationNote: values.scopeVerificationNote,
       creationContext: "Manual",
     };
 

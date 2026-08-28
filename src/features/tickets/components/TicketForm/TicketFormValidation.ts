@@ -27,17 +27,20 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   // Customer/Project/Device are optional by the create contract. Canonical
   // lookup consistency is checked again by the command service.
   if (state === "OutOfScope") {
-    if (values.deviceId !== undefined) errors.deviceId = "Số sê-ri ngoài phạm vi không được gắn Thiết bị.";
-    if (!values.customerProvidedConfirmed) errors.customerProvidedConfirmed = "Vui lòng xác nhận số sê-ri do khách hàng cung cấp.";
-    if (!values.serialSource?.trim()) errors.serialSource = "Vui lòng nhập nguồn số sê-ri.";
-    if (!values.scopeVerificationNote?.trim()) errors.scopeVerificationNote = "Vui lòng nhập ghi chú xác minh số sê-ri.";
+    // An OutOfScope Ticket is intentionally created with only its SN.  The
+    // canonical Customer/Project/Device values are filled later by the
+    // detail correction flow, never through reported/duplicate fields here.
+    if (values.customerId !== undefined) errors.customerId = "Ticket ngoài phạm vi phải để trống Khách hàng ở bước tạo.";
+    if (values.supportProjectId !== undefined || values.projectId !== undefined) {
+      errors.supportProjectId = "Ticket ngoài phạm vi phải để trống Dự án ở bước tạo.";
+    }
+    if (values.deviceId !== undefined) errors.deviceId = "Ticket ngoài phạm vi phải để trống Thiết bị ở bước tạo.";
   } else if (state === "NeedsReview" && values.supportProjectId === undefined && values.projectId === undefined) {
     errors.supportProjectId = "Vui lòng chọn Dự án liên kết với thiết bị.";
   } else if (state === "Corrected") {
     if (values.supportProjectId === undefined && values.projectId === undefined) errors.supportProjectId = "Vui lòng chọn Dự án để hiệu chỉnh phạm vi.";
     if (values.customerId === undefined) errors.customerId = "Vui lòng chọn Khách hàng phù hợp với Dự án.";
-    if (!values.scopeCorrectionConfirmed) errors.scopeCorrectionConfirmed = "Vui lòng xác nhận hiệu chỉnh phạm vi.";
-    if (!values.scopeVerificationNote?.trim()) errors.scopeVerificationNote = "Vui lòng nhập lý do hiệu chỉnh phạm vi.";
+    errors.scopeResolutionState = "Ticket đã hiệu chỉnh chỉ được cập nhật tại màn hình chi tiết.";
   }
   // OutOfScope severity is derived from the published SLA definition.
   if (state !== "OutOfScope" && values.severityId === undefined) {
