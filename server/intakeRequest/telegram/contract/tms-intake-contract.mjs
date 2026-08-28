@@ -173,7 +173,7 @@ export function mapTmsPayloadToSharePoint(payload, { sourceType = "Chat" } = {})
       ...(payload.analysis?.deviceId ? { SuggestedDeviceIdId: payload.analysis.deviceId } : {}),
       ...(payload.analysis?.severityId ? { SeverityIdId: payload.analysis.severityId } : {}),
       ReceivedAt: payload.occurredAt,
-      Status: "New",
+      Status: "Confirmed",
       Note: JSON.stringify(metadata),
     },
   };

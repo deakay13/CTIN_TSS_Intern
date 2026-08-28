@@ -72,6 +72,28 @@ describe("useIntakeEditForm", () => {
     ]);
   });
 
+  it("resolves display-formatted lookup values from the saved raw lookup IDs", async () => {
+    const { getResult } = await renderHook(useIntakeEditForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onUpdate: mockOnUpdate,
+      item: {
+        ...mockItem,
+        suggestedCustomerId: "CUST1 - Customer 1",
+        suggestedCustomerRawId: 12,
+        suggestedProjectId: "PROJ1 - Project 1",
+        suggestedProjectRawId: 34,
+      } as any,
+    });
+    await flushPromises();
+
+    expect(getResult().selectedCustomerKey).toBe("CUST1");
+    expect(getResult().selectedProjectKey).toBe("PROJ1");
+    expect(getResult().projectOptions).toEqual([
+      expect.objectContaining({ value: "PROJ1", customerId: 12 }),
+    ]);
+  });
+
   it("loads only the selected project's device options on demand", async () => {
     getProjectDeviceOptions.mockResolvedValue({
       options: [{ value: "56", label: "MTC-BTNPTT21", serial: "FOX2422PBJ8" }],

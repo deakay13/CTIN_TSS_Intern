@@ -12,7 +12,6 @@ export interface IIntakeListProps {
   items: readonly IIntakeRequest[];
   isMobile?: boolean;
   onOpenDetail(item: IIntakeRequest): void;
-  onAcknowledge?(id: number): void;
 }
 
 export const IntakeList: React.FC<IIntakeListProps> = ({

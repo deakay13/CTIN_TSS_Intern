@@ -30,7 +30,7 @@ describe("IntakeODataMapper", () => {
     expect(result.id).toBe(101);
     expect(result.subject).toBe("Sự cố đường truyền");
     expect(result.source).toBe("Hotline");
-    expect(result.status).toBe("New");
+    expect(result.status).toBe("Confirmed");
     expect(result.senderName).toBe("Nguyen Van B");
     expect(result.senderEmail).toBe("b@ctin.vn");
     expect(result.senderPhone).toBe("0901234567");
@@ -59,7 +59,7 @@ describe("IntakeODataMapper", () => {
     const result = IntakeODataMapper.mapODataToIntakeRequests([rawSpItem], {})[0];
 
     expect(result.id).toBe(102);
-    expect(result.status).toBe("InReview");
+    expect(result.status).toBe("Confirmed");
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
   });
 

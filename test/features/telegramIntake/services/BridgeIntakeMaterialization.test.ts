@@ -24,7 +24,7 @@ describe("Bridge Intake materialization", () => {
     await service.acknowledgeRequest(-7);
 
     expect(commandRepo.ensureSharePointIntake).toHaveBeenCalledWith(bridgeItem);
-    expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "InReview" });
+    expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "Confirmed" });
     expect(commandRepo.updateIntake).not.toHaveBeenCalledWith(7, expect.anything());
     expect(commandRepo.updateIntake).not.toHaveBeenCalledWith(-7, expect.anything());
   });

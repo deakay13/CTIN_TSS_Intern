@@ -1,10 +1,11 @@
 import * as React from "react";
 import { useDebounce } from "@core/hooks/useDebounce";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
-import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeRequestStatus } from "../models/IIntakeRequest";
+import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeRequestFilterStatus } from "../models/IIntakeRequest";
 import type IntakeService from "../services/IntakeService";
 import type { IIntakeNotificationSummary } from "../services/IntakeService";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
+import { hasCreatedTicket, isActionableIntake } from "../helpers/intakeStatus";
 
 export function useIntakeList(service: IntakeService) {
   const [isLoading, setIsLoading] = React.useState(true);
@@ -13,14 +14,14 @@ export function useIntakeList(service: IntakeService) {
   const [allRawRequests, setAllRawRequests] = React.useState<readonly IIntakeRequest[]>([]);
   const [integrationLogs, setIntegrationLogs] = React.useState<readonly IIntakeIntegrationLog[]>([]);
   const [summary, setSummary] = React.useState<IIntakeNotificationSummary>({
-    totalNew: 0,
+    totalPending: 0,
     criticalCount: 0,
     activeAlerts: [],
     activeNotifications: [],
     unrepliedNotifications: [],
   });
 
-  const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestStatus | "All">("All");
+  const [selectedStatus, setSelectedStatus] = React.useState<IntakeRequestFilterStatus>("All");
   const [selectedSource, setSelectedSource] = React.useState<TicketSource | "All">("All");
   const [selectedLevel, setSelectedLevel] = React.useState<string | "All">("All");
   const [dateRange, setDateRange] = React.useState<[Date | null, Date | null]>([null, null]);
@@ -97,28 +98,26 @@ export function useIntakeList(service: IntakeService) {
 
   const statusCounts = React.useMemo(() => {
     const all = allRawRequests.length;
-    const newCount = allRawRequests.filter((r) => /new|mới/i.test(r.status)).length;
-    const inReviewCount = allRawRequests.filter((r) => /inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(r.status)).length;
-    const confirmedCount = allRawRequests.filter((r) => /confirmed|confirm|converted|ticket|completed/i.test(r.status)).length;
-    const rejectedCount = allRawRequests.filter((r) => /reject|từ chối/i.test(r.status)).length;
-    const duplicateCount = allRawRequests.filter((r) => /duplicate|trùng lặp/i.test(r.status)).length;
+    const confirmedPendingCount = allRawRequests.filter((r) => isActionableIntake(r)).length;
+    const ticketCreatedCount = allRawRequests.filter((r) => hasCreatedTicket(r)).length;
+    const rejectedCount = allRawRequests.filter((r) => r.status === "Rejected").length;
+    const duplicateCount = allRawRequests.filter((r) => r.status === "Duplicate").length;
 
     // Cần bổ sung thông tin (Thiếu khách hàng, dự án, thiết bị, serial)
     const needsInfoCount = allRawRequests.filter((r) => {
-      if (/confirmed|confirm|converted|ticket|completed|reject|từ chối|duplicate|trùng lặp|archived/i.test(r.status)) return false;
+      if (!isActionableIntake(r)) return false;
       return !r.suggestedCustomerId || !r.suggestedProjectId || !r.suggestedDeviceId || !r.suggestedSerial;
     }).length;
 
     // Chưa phản hồi Email (Đã tạo ticket nhưng chưa gửi mail)
     const unrepliedCount = allRawRequests.filter((r) =>
-      /confirmed|confirm|converted|ticket|completed/i.test(r.status) && !r.isReplied
+      hasCreatedTicket(r) && !r.isReplied
     ).length;
 
     return {
       all,
-      new: newCount,
-      inReview: inReviewCount,
-      confirmed: confirmedCount,
+      confirmedPending: confirmedPendingCount,
+      ticketCreated: ticketCreatedCount,
       rejected: rejectedCount,
       duplicate: duplicateCount,
       needsInfo: needsInfoCount,

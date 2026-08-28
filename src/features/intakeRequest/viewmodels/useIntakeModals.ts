@@ -11,8 +11,6 @@ export function useIntakeModals(service: IntakeService) {
   const [targetEditItem, setTargetEditItem] = React.useState<IIntakeRequest | undefined>();
 
   const [isSubmissionOpen, setIsSubmissionOpen] = React.useState(false);
-  const [isConvertOpen, setIsConvertOpen] = React.useState(false);
-  const [targetConvertItem, setTargetConvertItem] = React.useState<IIntakeRequest | undefined>(undefined);
   
   const [isRejectOpen, setIsRejectOpen] = React.useState(false);
   const [targetRejectItem, setTargetRejectItem] = React.useState<IIntakeRequest | undefined>(undefined);
@@ -44,16 +42,6 @@ export function useIntakeModals(service: IntakeService) {
     setIsDetailOpen(false);
     setSelectedItem(undefined);
     setIsDetailLoading(false);
-  };
-
-  const openConvertModal = (item: IIntakeRequest) => {
-    setTargetConvertItem(item);
-    setIsConvertOpen(true);
-  };
-
-  const closeConvertModal = () => {
-    setIsConvertOpen(false);
-    setTargetConvertItem(undefined);
   };
 
   const openEditModal = (item: IIntakeRequest) => {
@@ -96,11 +84,6 @@ export function useIntakeModals(service: IntakeService) {
     
     isSubmissionOpen,
     setIsSubmissionOpen,
-    
-    isConvertOpen,
-    targetConvertItem,
-    openConvertModal,
-    closeConvertModal,
     
     isEditOpen,
     targetEditItem,

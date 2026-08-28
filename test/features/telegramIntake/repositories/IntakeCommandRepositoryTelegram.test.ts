@@ -29,7 +29,7 @@ describe("IntakeCommandRepository Telegram mapping", () => {
         SourceMessageId: "TGREQ-2026-000152",
         ContentHash: "sha256:test-content",
         ReceivedAt: "2026-08-12T07:30:00.000Z",
-        Status: "New",
+        Status: "Confirmed",
       }),
     );
     expect(listRepository.updateItem).toHaveBeenCalledWith(

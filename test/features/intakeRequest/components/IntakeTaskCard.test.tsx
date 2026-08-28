@@ -27,7 +27,7 @@ describe("IntakeTaskCard", () => {
     subject: "Lỗi kết nối trạm BTS",
     receivedAt: "2026-08-24T00:00:00Z",
     type: "urgent",
-    description: "Cần phân loại và tiếp nhận ngay",
+    description: "Yêu cầu đã xác nhận tự động, cần xử lý khẩn cấp.",
     rawItem: { id: 1, intakeCode: "TEST0005", status: "New" } as any,
   };
 
@@ -37,7 +37,7 @@ describe("IntakeTaskCard", () => {
     const allText = spans.map((s) => getChildrenText(s.props.children)).join(" ");
 
     expect(allText).toContain("TEST0005");
-    expect(allText).toContain("Cần phân loại và tiếp nhận ngay");
+    expect(allText).toContain("Yêu cầu đã xác nhận tự động, cần xử lý khẩn cấp.");
   });
 
   it("calls onOpenDetail when clicking detail action button", () => {

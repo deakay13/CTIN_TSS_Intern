@@ -176,7 +176,7 @@ export const useTktPageModule = (
         return {
           id: sharePointIntakeId,
           status: intake.status,
-          confirmedTicketId: intake.confirmedTicketId,
+          confirmedTicketId: intake.confirmedTicketId || intake.convertedTicketId,
           initialValues,
         };
       },

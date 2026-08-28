@@ -8,14 +8,13 @@ export interface IProjectMetricCardsProps {
   activeCount: number;
   inactiveCount: number;
   expiredCount: number;
-  isCursorPaging?: boolean;
   isLoading?: boolean;
   activeStatus?: string;
   onStatusClick?: (status: string) => void;
 }
 
 export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({ 
-  totalCount, activeCount, inactiveCount, expiredCount, isCursorPaging, isLoading,
+  totalCount, activeCount, inactiveCount, expiredCount, isLoading,
   activeStatus, onStatusClick 
 }) => {
   const isMobile = useIsMobile(1024);
@@ -35,7 +34,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
       {/* TỔNG SỐ */}
       <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "SỐ DỰ ÁN TRÊN TRANG" : "TỔNG SỐ DỰ ÁN"}</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>TỔNG SỐ DỰ ÁN</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{totalCount}</span>}
           </div>
@@ -48,7 +47,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
       {/* ĐANG HOẠT ĐỘNG */}
       <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "ĐANG HĐ (TRÊN TRANG)" : "ĐANG HOẠT ĐỘNG"}</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>ĐANG HOẠT ĐỘNG</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{activeCount}</span>}
           </div>
@@ -63,7 +62,7 @@ export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({
       {/* ĐÃ HẾT HẠN */}
       <div style={cardStyle}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>{isCursorPaging ? "ĐÃ HẾT HẠN (TRÊN TRANG)" : "ĐÃ HẾT HẠN"}</span>
+          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>ĐÃ HẾT HẠN</span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{expiredCount}</span>}
           </div>
