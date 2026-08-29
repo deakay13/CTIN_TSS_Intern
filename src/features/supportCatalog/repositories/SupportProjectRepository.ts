@@ -27,61 +27,19 @@ export default class SupportProjectRepository extends ListRepository {
 
   public async getAll(): Promise<ISupportProject[]> {
     let items: any[] = [];
+    const queryOptions = SupportProjectQueryBuilder.getProjectQueryOptions();
     try {
-      items = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
-        select: [
-          "Id",
-          "Title",
-          "ProjectCode",
-          "ProjectName",
-          "ServiceStartDate",
-          "ServiceEndDate",
-          "SupStartDate",
-          "SupEndDate",
-          "CustomerWarning",
-          "VendorWarning",
-          "CustomerId/Id",
-          "CustomerId/CustomerCode",
-          "DeviceId/Id",
-          "DeviceId/DeviceCode",
-          "POId/Id",
-          "POId/POCode",
-          "VendorId/VendorID",
-          "SlaDefinitionId/Id",
-          "SlaDefinitionId/Title",
-          "SlaDefinitionId/SlaCode",
-        ],
-        expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
-        orderBy: [{ field: "ProjectCode", ascending: true }],
-      });
+      items = await this.getAllItems<any>(
+        SupportProjectQueryBuilder.getConfiguredListTitle(),
+        queryOptions,
+      );
     } catch (err) {
       console.warn("[SupportProjectRepository] Failed to fetch projects with full select. Retrying without orderBy.", err);
       try {
-        items = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
-          select: [
-            "Id",
-            "Title",
-            "ProjectCode",
-            "ProjectName",
-            "ServiceStartDate",
-            "ServiceEndDate",
-            "SupStartDate",
-            "SupEndDate",
-            "CustomerWarning",
-            "VendorWarning",
-            "CustomerId/Id",
-            "CustomerId/CustomerCode",
-            "DeviceId/Id",
-            "DeviceId/DeviceCode",
-            "POId/Id",
-            "POId/Title",
-            "VendorId/VendorID",
-            "SlaDefinitionId/Id",
-            "SlaDefinitionId/Title",
-            "SlaDefinitionId/SlaCode",
-          ],
-          expand: ["CustomerId", "DeviceId", "POId", "VendorId", "SlaDefinitionId"],
-        });
+        items = await this.getAllItems<any>(
+          SupportProjectQueryBuilder.getConfiguredListTitle(),
+          { select: queryOptions.select, expand: queryOptions.expand },
+        );
       } catch (err2) {
         console.warn("[SupportProjectRepository] Fallback also failed.", err2);
         throw err2;
@@ -188,8 +146,14 @@ export default class SupportProjectRepository extends ListRepository {
   }
 
   public async getById(id: number): Promise<ISupportProject | undefined> {
-    const all = await this.getAll();
-    return all.find((p) => p.id === id);
+    if (!Number.isInteger(id) || id <= 0) return undefined;
+    const queryOptions = SupportProjectQueryBuilder.getProjectQueryOptions();
+    const item = await this.getItemById<any>(
+      SupportProjectQueryBuilder.getConfiguredListTitle(),
+      id,
+      { select: queryOptions.select, expand: queryOptions.expand },
+    );
+    return item ? SupportProjectMapper.mapProject(item) : undefined;
   }
 
   private async getFirstPage(request: IProjectListPageRequest, pageSize: number) {
@@ -202,7 +166,7 @@ export default class SupportProjectRepository extends ListRepository {
       ...SupportProjectQueryBuilder.getProjectQueryOptions(),
       filter: SupportProjectQueryBuilder.buildPageFilter(request, customerId),
       keyword: request.keyword,
-      keywordFields: ["ProjectCode", "CustomerId/CustomerCode", "DeviceId/DeviceCode", "POId/POCode", "VendorId/VendorID"],
+      keywordFields: ["ProjectCode", "ProjectName"],
       top: pageSize,
     });
   }

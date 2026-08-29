@@ -8,11 +8,10 @@ describe("SupportProjectMapper - Unit Tests", () => {
         ProjectCode: "PRJ-2026-001",
         ProjectName: "Dự án Nâng cấp Hệ thống VNPT",
         CustomerId: { Title: "Tập đoàn VNPT" },
-        Region: "Bắc",
+        Region: "Miền Bắc",
         ServiceStartDate: "2026-01-01T00:00:00Z",
         ServiceEndDate: "2026-12-31T23:59:59Z",
-        SlaDefinitionId: { Title: "SLA Vàng - 4h Response" },
-        SupportTeamId: { TeamName: "Đội Vận hành Miền Bắc" },
+        SlaDefinitionId: { Id: 5, SlaCode: "SLA-GOLD", Title: "SLA Vàng - 4h Response" },
         Status: "Active",
       };
 
@@ -23,33 +22,29 @@ describe("SupportProjectMapper - Unit Tests", () => {
       expect(result.projectName).toBe("Dự án Nâng cấp Hệ thống VNPT");
       expect(result.customerName).toBe("Tập đoàn VNPT");
       expect(result.owningRegion).toBe("North");
-      expect(result.slaPolicy).toBe("SLA Vàng - 4h Response");
-      expect(result.supportTeam).toBe("Đội Vận hành Miền Bắc");
+      expect(result.slaDefinitionId).toBe(5);
+      expect(result.slaDefinitionLabel).toBe("SLA-GOLD");
       expect(result.isActive).toBe(true);
       expect(result.status).toBe("Active");
     });
 
-    it("handles dictionary fallback for numerical SLA and Team IDs", () => {
+    it("keeps numerical SLA IDs when the expanded lookup is unavailable", () => {
       const mockItem = {
         Id: 102,
         ProjectCode: "PRJ-2026-002",
         ProjectName: "Dự án Hạ tầng Viettel",
         CustomerId: "Viettel Telecom",
-        Region: "Nam",
+        Region: "Miền Nam",
         SlaDefinitionIdId: 5,
-        SupportTeamIdId: 12,
         Status: "Active",
       };
 
-      const slaDict = { "5": "SLA Bạch Kim" };
-      const teamDict = { "12": "NOC Miền Nam" };
-
-      const result = SupportProjectMapper.mapProject(mockItem, slaDict, teamDict);
+      const result = SupportProjectMapper.mapProject(mockItem);
 
       expect(result.customerName).toBe("Viettel Telecom");
       expect(result.owningRegion).toBe("South");
-      expect(result.slaPolicy).toBe("SLA Bạch Kim");
-      expect(result.supportTeam).toBe("NOC Miền Nam");
+      expect(result.slaDefinitionId).toBe(5);
+      expect(result.slaDefinitionLabel).toBeUndefined();
     });
 
     it("maps the first item from a SharePoint LookupMulti DeviceId value", () => {
@@ -70,7 +65,12 @@ describe("SupportProjectMapper - Unit Tests", () => {
       });
 
       expect(result.deviceId).toBe(21);
-      expect(result.deviceName).toBe("Asset 21");
+      expect(result.deviceName).toBe("Asset 21; Asset 22");
+      expect(result.deviceIds).toEqual([21, 22]);
+      expect(result.fullDevices).toEqual([
+        { id: 21, name: "Asset 21" },
+        { id: 22, name: "Asset 22" },
+      ]);
       expect(result.devicePartNumber).toBe("PN-21");
       expect(result.deviceSerialNumber).toBe("SN-21");
     });
@@ -120,10 +120,10 @@ describe("SupportProjectMapper - Unit Tests", () => {
 
   describe("formatRegionForSharePoint", () => {
     it("formats SupportRegion enum values into SharePoint lookup display titles", () => {
-      expect(SupportProjectMapper.formatRegionForSharePoint("All")).toBe("Toàn Quốc");
-      expect(SupportProjectMapper.formatRegionForSharePoint("North")).toBe("Bắc");
-      expect(SupportProjectMapper.formatRegionForSharePoint("Central")).toBe("Trung");
-      expect(SupportProjectMapper.formatRegionForSharePoint("South")).toBe("Nam");
+      expect(SupportProjectMapper.formatRegionForSharePoint("All")).toBe("Toàn quốc");
+      expect(SupportProjectMapper.formatRegionForSharePoint("North")).toBe("Miền Bắc");
+      expect(SupportProjectMapper.formatRegionForSharePoint("Central")).toBe("Miền Trung");
+      expect(SupportProjectMapper.formatRegionForSharePoint("South")).toBe("Miền Nam");
     });
   });
 });

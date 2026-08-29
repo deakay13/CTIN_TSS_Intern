@@ -66,7 +66,7 @@ describe("IntakeService", () => {
       const summary = await service.getNotificationSummary();
 
       expect(summary.totalNew).toBe(2);
-      expect(summary.criticalCount).toBe(0);
+      expect(summary.criticalCount).toBe(1);
       expect(summary.activeAlerts.length).toBe(2);
     });
   });

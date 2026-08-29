@@ -68,9 +68,11 @@ export const ManagedProjects: React.FC<
   const hasScopedContext = Boolean(
     contextFilter.customerCode ||
     contextFilter.projectId ||
+    contextFilter.deviceId ||
     contextFilter.invalid,
   );
   const requiresCompleteDataset = Boolean(
+    contextFilter.deviceId ||
     listFilters.searchTerm ||
     listFilters.selectedRegion ||
     listFilters.selectedStatus !== "all" ||
@@ -120,6 +122,7 @@ export const ManagedProjects: React.FC<
   }, [catalog]);
 
   const [projectMetrics, setProjectMetrics] = React.useState<{ totalCount: number; activeCount: number; inactiveCount: number; expiredCount: number }>();
+  const [isMetricsLoading, setIsMetricsLoading] = React.useState(true);
 
   React.useEffect(() => {
     let mounted = true;
@@ -129,15 +132,21 @@ export const ManagedProjects: React.FC<
     if (hasScopedContext) {
       setProjectMetrics(undefined);
       setProjectTotalCount(undefined);
+      setIsMetricsLoading(false);
     } else if (catalog.getProjectMetrics) {
+      setIsMetricsLoading(true);
       catalog.getProjectMetrics().then((metrics: any) => {
         if (mounted) {
           setProjectMetrics(metrics);
           setProjectTotalCount(metrics.totalCount);
         }
-      }).catch(() => {});
+      }).catch(() => {})
+        .finally(() => { if (mounted) setIsMetricsLoading(false); });
     } else if (catalog.getProjectTotalCount) {
-      catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {});
+      catalog.getProjectTotalCount().then((count: number) => { if (mounted) setProjectTotalCount(count); }).catch(() => {})
+        .finally(() => { if (mounted) setIsMetricsLoading(false); });
+    } else {
+      setIsMetricsLoading(false);
     }
     return () => { mounted = false; };
   }, [catalog, hasScopedContext, loadSlaOptions]);
@@ -160,6 +169,7 @@ export const ManagedProjects: React.FC<
     [
       contextFilter.customerCode,
       contextFilter.projectId,
+      contextFilter.deviceId,
       contextFilter.invalid,
       requiresCompleteDataset
     ],
@@ -168,7 +178,9 @@ export const ManagedProjects: React.FC<
   const contextProjectLabel =
     contextProjectCode || (contextFilter.projectId ? (vm.isLoading || isCategoriesLoading ? "..." : `#${contextFilter.projectId}`) : "");
   const contextMessage =
-    contextFilter.customerCode && contextFilter.projectId
+    contextFilter.deviceId
+      ? `Thiết bị #${contextFilter.deviceId}`
+      : contextFilter.customerCode && contextFilter.projectId
       ? `Dự án ${contextProjectLabel} | KH: ${contextFilter.customerCode}`
       : contextFilter.customerCode
       ? `KH: ${contextFilter.customerCode}`
@@ -239,7 +251,11 @@ export const ManagedProjects: React.FC<
   useRegisterMobileActions("support-projects", mobileActions);
 
   React.useEffect(() => {
-    if (!guidedIntent || guidedIntent.kind !== "createProjectForCustomerAndDevice") return;
+    if (
+      !guidedIntent ||
+      (guidedIntent.kind !== "createProjectForCustomerAndDevice" &&
+        guidedIntent.kind !== "createProjectForDevice")
+    ) return;
     if (!canCreateProjects) {
       clearGuidedIntent();
       return;
@@ -247,6 +263,11 @@ export const ManagedProjects: React.FC<
     if (isCategoriesLoading || categoriesError) return;
     if (dynamicCategories.length === 0) {
       void loadCategories();
+      return;
+    }
+    if (guidedIntent.kind === "createProjectForDevice") {
+      formVM.openAddModalForDevice(guidedIntent.deviceId);
+      clearGuidedIntent();
       return;
     }
     const normalizedCode = guidedIntent.customerCode.trim().toLowerCase();
@@ -276,6 +297,7 @@ export const ManagedProjects: React.FC<
     contextFilter.invalid,
     dynamicCategories,
     formVM.openAddModalForCustomerAndDevice,
+    formVM.openAddModalForDevice,
     guidedIntent,
     isCategoriesLoading,
     loadCategories,
@@ -390,6 +412,7 @@ export const ManagedProjects: React.FC<
     }
     if (errorsList.length > 0) {
       addToast("error", "Lỗi", `Có ${errorsList.length} dự án lỗi: ${errorsList.slice(0, 3).join(", ")}${errorsList.length > 3 ? "..." : ""}`);
+      if (successCount === 0) throw new Error(errorsList[0]);
     }
   };
 
@@ -410,12 +433,15 @@ export const ManagedProjects: React.FC<
         inactiveCount={inactiveCount}
         expiredCount={expiredCount}
         isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
-        isLoading={vm.isLoading || isCategoriesLoading}
+        isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
         activeStatus={listFilters.selectedStatus}
         onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
       />
       <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
-        {categoriesError && guidedIntent?.kind === "createProjectForCustomerAndDevice" && (
+        {categoriesError && (
+          guidedIntent?.kind === "createProjectForCustomerAndDevice" ||
+          guidedIntent?.kind === "createProjectForDevice"
+        ) && (
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <InlineAlert type="error" message={categoriesError} />
             <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={() => { void loadCategories(); }} />
@@ -560,6 +586,7 @@ export const ManagedProjects: React.FC<
           ? (keyword: string, selectedIds: readonly string[], nextLink?: string) => (catalog as any).searchDeviceOptions(keyword, selectedIds, nextLink)
           : undefined}
         creationContext={formVM.creationContext}
+        requiredDeviceId={formVM.requiredDeviceId}
       />
       <ExcelImportModal
         isOpen={formVM.isImportModalOpen}

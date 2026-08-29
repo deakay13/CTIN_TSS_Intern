@@ -7,12 +7,17 @@ const mockCatalog = (existingProjects: any[] = [], existingAssets: any[] = [], e
   listProjects: jest.fn().mockResolvedValue(existingProjects),
   saveProject: jest.fn(),
   listAssets: jest.fn().mockResolvedValue(existingAssets),
+  checkAssetCodeExists: jest.fn().mockImplementation(async (assetCode, excludeId) =>
+    existingAssets.some((asset) => asset.id !== excludeId && asset.assetCode?.toLowerCase() === assetCode.toLowerCase())),
+  checkSerialExists: jest.fn().mockImplementation(async (serialNumber, excludeId) =>
+    existingAssets.some((asset) => asset.id !== excludeId && asset.serialNumber?.toLowerCase() === serialNumber.toLowerCase())),
   saveAsset: jest.fn().mockImplementation(async (draft, id) => ({ ...draft, id: id ?? 300 })),
+  linkDevicesToProject: jest.fn().mockResolvedValue(undefined),
   listCategories: jest.fn().mockResolvedValue([]),
   saveCategory: jest.fn(),
   listDeviceReplacements: jest.fn().mockResolvedValue(existingReplacements),
   saveDeviceReplacement: jest.fn().mockImplementation(async (draft) => ({ ...draft, id: 99 })),
-});
+} as unknown as jest.Mocked<ISupportCatalogManagement>);
 
 describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () => {
   const defaultProjects = [{ id: 10, code: "DA-2026-01", customerName: "VNPT" }];
@@ -120,6 +125,8 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
       });
 
       expect(catalog.saveAsset).toHaveBeenCalled();
+      expect(catalog.linkDevicesToProject).toHaveBeenCalledWith(10, ["SN-C9300-888"]);
+      expect(catalog.listAssets).not.toHaveBeenCalled();
       expect(result).toEqual({
         id: 300,
         assetCode: "TB-C9300-01",
@@ -177,8 +184,8 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
         note: "Đổi thiết bị lỗi chip nguồn",
       };
 
-      const result = await catalog.saveDeviceReplacement!(replacementDraft);
-      expect(catalog.saveDeviceReplacement).toHaveBeenCalledWith(replacementDraft);
+      const result = await (catalog as any).saveDeviceReplacement(replacementDraft);
+      expect((catalog as any).saveDeviceReplacement).toHaveBeenCalledWith(replacementDraft);
       expect(result).toEqual({
         ...replacementDraft,
         id: 99,

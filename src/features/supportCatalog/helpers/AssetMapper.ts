@@ -33,6 +33,7 @@ export class AssetMapper {
       vendorId = vendorObj.Id;
     } else {
       vendorId = typeof item.VendorIdId === "number" ? item.VendorIdId : undefined;
+      vendorName = typeof item.Vendor_x0020_Name === "string" ? item.Vendor_x0020_Name : "";
     }
 
     const warrantyStartAt = this.getOptionalDate(item, "SupportStartAt");
@@ -50,6 +51,8 @@ export class AssetMapper {
       vendorName,
       vendorId,
       partNumber: typeof item.PartNumber === "string" ? item.PartNumber : "PN-GENERIC",
+      assetType: typeof item.DeviceType === "string" ? item.DeviceType : undefined,
+      techGroup: typeof item.TechnologyGroup === "string" ? item.TechnologyGroup : undefined,
       installationLocation: typeof item.InstallationLocation === "string" ? item.InstallationLocation : undefined,
       warrantyStartAt,
       warrantyEndAt,

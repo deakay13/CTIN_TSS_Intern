@@ -40,7 +40,7 @@ const parseDeviceList = (project: ISupportProject) => {
   }
 
   // Fallback to deviceName
-  const names = (project.deviceName || "").split(";").map(s => s.trim());
+  const names = (String(project.deviceName || "")).split(";").map(s => s.trim());
   const list = [];
   for (let i = 0; i < names.length; i++) {
     if (names[i]) {
@@ -172,7 +172,7 @@ export const ProjectDetailPanel: React.FC<IProjectDetailPanelProps> = ({
       <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: 0 }}>
         
         {!isLoading && project.customerWarning && (() => {
-          const warningStr = project.customerWarning.trim().toUpperCase();
+          const warningStr = String(project.customerWarning).trim().toUpperCase();
           const isActive = warningStr === "ACTIVE";
           const bgColor = isActive ? "#dff6dd" : "#fdf2f2";
           const borderColor = isActive ? "#107c41" : "#a80000";

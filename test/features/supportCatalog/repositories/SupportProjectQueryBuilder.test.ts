@@ -11,4 +11,10 @@ describe("SupportProjectQueryBuilder", () => {
   ] as const)("filters %s projects from Service dates", (status, expected) => {
     expect(SupportProjectQueryBuilder.buildPageFilter({ pageSize: 20, status }, undefined, now)).toBe(expected);
   });
+
+  it("translates the UI region code to the indexed SharePoint Choice value", () => {
+    expect(SupportProjectQueryBuilder.buildPageFilter({ pageSize: 20, region: "North" })).toBe(
+      "Region eq 'Miền Bắc'",
+    );
+  });
 });

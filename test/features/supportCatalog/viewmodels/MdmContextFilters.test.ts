@@ -83,6 +83,41 @@ describe("MDM contextual list filters", () => {
     filtered.unmount();
   });
 
+  it("filters Projects by a Device linked from the Project lookup side", async () => {
+    const projects: ISupportProject[] = [
+      {
+        id: 101,
+        code: "DA-001",
+        customerName: "KH-001",
+        owningRegion: "North" as ISupportProject["owningRegion"],
+        customerServiceStartAt: new Date("2026-01-01"),
+        customerServiceEndAt: new Date("2026-12-31"),
+        isActive: true,
+        deviceIds: [21, 22],
+      },
+      {
+        id: 102,
+        code: "DA-002",
+        customerName: "KH-002",
+        owningRegion: "North" as ISupportProject["owningRegion"],
+        customerServiceStartAt: new Date("2026-01-01"),
+        customerServiceEndAt: new Date("2026-12-31"),
+        isActive: true,
+        deviceId: 23,
+      },
+    ];
+
+    const filtered = await renderHook(
+      (context: { deviceId?: number; invalid?: boolean }) =>
+        useProjectList({ records: projects }, [], context),
+      { deviceId: 21 },
+    );
+
+    expect(filtered.getResult().filteredProjects.map((item) => item.id)).toEqual([101]);
+    expect(filtered.getResult().contextMatchCount).toBe(1);
+    filtered.unmount();
+  });
+
   it("filters Devices by an exact Project ID and rejects invalid context", async () => {
     // TSS_Devices has no ProjectId field; the Project -> Device relationship is
     // owned by TSS_Projects.DeviceId, so the association is set on the project

@@ -13,7 +13,7 @@ import styles from "./IntakeFilter.module.scss";
 export interface IIntakeFilterProps {
   selectedStatus: IntakeRequestStatus | "All";
   onSelectStatus(status: IntakeRequestStatus | "All"): void;
-  statusCounts: { all: number; new: number; inReview: number; confirmed: number; rejected: number; duplicate: number };
+  statusCounts: { all: number; new: number; inReview: number; confirmed: number; rejected: number; duplicate: number; needsInfo?: number; unreplied?: number; };
   selectedSource: TicketSource | "All";
   onSelectSource(source: TicketSource | "All"): void;
   selectedLevel: string | "All";

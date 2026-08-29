@@ -186,8 +186,9 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
       <IntakeStats
         totalRequests={vm.statusCounts.all}
         newRequests={vm.statusCounts.new}
-        acknowledgedRequests={vm.statusCounts.inReview}
         criticalRequests={vm.summary.criticalCount}
+        needsInfoRequests={vm.statusCounts.needsInfo || 0}
+        unrepliedRequests={vm.statusCounts.unreplied || 0}
       />
 
       <div className={styles.dashboardGrid}>

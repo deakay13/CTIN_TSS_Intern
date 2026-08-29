@@ -1,5 +1,6 @@
 import type { ISupportCatalogManagement, ISupportProjectDraft } from "../models/ISupportCatalogManagement";
 import type { ISupportProject } from "../models/ISupportProject";
+import type { ISupportCategory } from "../models/ISupportCategory";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
 import type { IMdmActionAuthorizer } from "./MdmAccessService";
 import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
@@ -23,15 +24,40 @@ export default class SupportProjectService {
   private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 
-    const duplicate = this.catalog.findProjectByCode
-      ? await this.catalog.findProjectByCode(project.code)
-      : (await this.catalog.listProjects()).find(
-        (item) => item.code.toLowerCase() === project.code.toLowerCase(),
-      );
+    const [duplicate, customer] = await Promise.all([
+      this.catalog.findProjectByCode
+        ? this.catalog.findProjectByCode(project.code)
+        : this.catalog.listProjects().then((items) => items.find(
+          (item) => item.code.toLowerCase() === project.code.toLowerCase(),
+        )),
+      this.resolveCustomer(project.customerName),
+    ]);
     if (duplicate && duplicate.id !== id) {
       throw new Error(`Mã Dự án "${project.code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
-    return this.catalog.saveProject(project, id);
+    if (project.isActive !== false && customer?.isActive === false) {
+      throw new Error(`Không thể kích hoạt Dự án vì Khách hàng "${customer.name}" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!`);
+    }
+
+    const normalizedProject = !project.owningRegion && customer?.region
+      ? { ...project, owningRegion: customer.region }
+      : project;
+    return this.catalog.saveProject(normalizedProject, id);
+  }
+
+  private async resolveCustomer(reference: string): Promise<ISupportCategory | undefined> {
+    const normalizedReference = reference.trim().toLowerCase();
+    if (!/^\d+$/.test(normalizedReference) && this.catalog.findCategoryByCode) {
+      const category = await this.catalog.findCategoryByCode(reference);
+      if (category) return category;
+    }
+
+    const categories = await this.catalog.listCategories();
+    return categories.find((category) =>
+      String(category.id) === normalizedReference
+      || category.code.trim().toLowerCase() === normalizedReference
+      || category.name.trim().toLowerCase() === normalizedReference,
+    );
   }
 
   private normalize(draft: ISupportProjectDraft, id?: number): ISupportProjectDraft {

@@ -19,6 +19,7 @@ import AssetSerialRepository from "./AssetSerialRepository";
 import { normalizeSupportAssetStatus } from "@features/supportCore";
 
 export default class AssetRepository extends ListRepository {
+  private static readonly ASSET_METRICS_CACHE_KEY = "asset-metrics";
   private commandRepo: AssetCommandRepository;
   private serialRepo: AssetSerialRepository;
 
@@ -84,8 +85,18 @@ export default class AssetRepository extends ListRepository {
     };
   }
 
-  public async checkSerialExists(serialNumber: string): Promise<boolean> {
-    return this.serialRepo.checkSerialExists(serialNumber);
+  public async checkAssetCodeExists(assetCode: string, excludeId?: number): Promise<boolean> {
+    if (!assetCode.trim()) return false;
+    const result = await this.getItems<any>(this.getConfiguredListTitle(), {
+      select: ["Id"],
+      filter: `DeviceCode eq '${this.escapeODataLiteral(assetCode.trim())}'`,
+      top: 2,
+    });
+    return result.items.some((item) => Number(item.Id) !== excludeId);
+  }
+
+  public async checkSerialExists(serialNumber: string, excludeId?: number): Promise<boolean> {
+    return this.serialRepo.checkSerialExists(serialNumber, excludeId);
   }
 
   public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {
@@ -121,6 +132,9 @@ export default class AssetRepository extends ListRepository {
     supportExpiredCount: number;
     supportNotPurchasedCount: number;
   }> {
+    const cached = this.cache.get(AssetRepository.ASSET_METRICS_CACHE_KEY);
+    if (cached) return cached;
+
     const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
     let totalCount = 0;
     try {
@@ -139,31 +153,39 @@ export default class AssetRepository extends ListRepository {
     let operatingCount = 0, replacedCount = 0, retiredCount = 0;
     let supportActiveCount = 0, supportExpiredCount = 0, supportNotPurchasedCount = 0;
 
-    try {
-      const result = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-        select: ["Id", "Status", "SupportEndAt"],
-        top: 4999
-      });
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+    const result = await this.getAllItems<any>(this.getConfiguredListTitle(), {
+      select: ["Id", "Status", "SupportEndAt"],
+      top: 4999
+    });
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-      result.forEach((item) => {
-        const status = normalizeSupportAssetStatus(item.Status);
-        if (status === "Operating") operatingCount++;
-        else if (status === "Replaced" || status === "Returned") replacedCount++;
-        else if (status === "Retired") retiredCount++;
+    result.forEach((item) => {
+      const status = normalizeSupportAssetStatus(item.Status);
+      if (status === "Operating") operatingCount++;
+      else if (status === "Replaced" || status === "Returned") replacedCount++;
+      else if (status === "Retired") retiredCount++;
 
-        if (item.SupportEndAt) {
-          const endAt = new Date(item.SupportEndAt);
-          if (endAt >= today) supportActiveCount++;
-          else supportExpiredCount++;
-        } else {
-          supportNotPurchasedCount++;
-        }
-      });
-    } catch {}
+      if (item.SupportEndAt) {
+        const endAt = new Date(item.SupportEndAt);
+        if (endAt >= today) supportActiveCount++;
+        else supportExpiredCount++;
+      } else {
+        supportNotPurchasedCount++;
+      }
+    });
 
-    return { totalCount, operatingCount, replacedCount, retiredCount, supportActiveCount, supportExpiredCount, supportNotPurchasedCount };
+    const metrics = {
+      totalCount: totalCount || result.length,
+      operatingCount,
+      replacedCount,
+      retiredCount,
+      supportActiveCount,
+      supportExpiredCount,
+      supportNotPurchasedCount,
+    };
+    this.cache.set(AssetRepository.ASSET_METRICS_CACHE_KEY, metrics);
+    return metrics;
   }
 
   public async getAll(): Promise<IAsset[]> {
@@ -228,10 +250,14 @@ export default class AssetRepository extends ListRepository {
   }
 
   public async create(draft: IAssetDraft): Promise<IAsset> {
-    return this.commandRepo.create(draft);
+    const created = await this.commandRepo.create(draft);
+    this.cache.delete(AssetRepository.ASSET_METRICS_CACHE_KEY);
+    return created;
   }
 
   public async update(id: number, draft: IAssetDraft): Promise<IAsset> {
-    return this.commandRepo.update(id, draft);
+    const updated = await this.commandRepo.update(id, draft);
+    this.cache.delete(AssetRepository.ASSET_METRICS_CACHE_KEY);
+    return updated;
   }
 }

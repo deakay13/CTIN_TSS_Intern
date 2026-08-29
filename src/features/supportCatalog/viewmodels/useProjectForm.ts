@@ -50,10 +50,12 @@ export const useProjectForm = (
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
   const [creationContext, setCreationContext] = React.useState<IProjectCreationContext>();
+  const [requiredDeviceId, setRequiredDeviceId] = React.useState<number>();
 
   const closeModal = () => {
     setIsModalOpen(false);
     setCreationContext(undefined);
+    setRequiredDeviceId(undefined);
     setDraft(EMPTY_DRAFT);
     setFormError(undefined);
   };
@@ -63,6 +65,7 @@ export const useProjectForm = (
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext(undefined);
+    setRequiredDeviceId(undefined);
     setIsModalOpen(true);
   }, []);
 
@@ -85,6 +88,22 @@ export const useProjectForm = (
       customerName: customer.name,
       deviceId,
     });
+    setRequiredDeviceId(deviceId);
+    setIsModalOpen(true);
+  };
+
+  const openAddModalForDevice = (deviceId: number) => {
+    if (!Number.isInteger(deviceId) || deviceId <= 0) return;
+    const selectedDeviceId = String(deviceId);
+    setDraft({
+      ...EMPTY_DRAFT,
+      deviceId: selectedDeviceId,
+      deviceIds: [selectedDeviceId],
+    });
+    setEditingId(undefined);
+    setFormError(undefined);
+    setCreationContext(undefined);
+    setRequiredDeviceId(deviceId);
     setIsModalOpen(true);
   };
 
@@ -119,6 +138,7 @@ export const useProjectForm = (
     setEditingId(project.id);
     setFormError(undefined);
     setCreationContext(undefined);
+    setRequiredDeviceId(undefined);
     setIsModalOpen(true);
   };
 
@@ -130,7 +150,7 @@ export const useProjectForm = (
     if (!draft.customerName.trim()) { setFormError("Vui lòng chọn Khách hàng."); return; }
     const selectedDeviceIds = Array.from(new Set([
       ...(Array.isArray(draft.deviceIds) ? draft.deviceIds : []),
-      ...(creationContext ? [String(creationContext.deviceId)] : []),
+      ...(requiredDeviceId ? [String(requiredDeviceId)] : []),
     ].map((deviceId) => Number(deviceId)).filter(
       (deviceId) => Number.isInteger(deviceId) && deviceId > 0,
     )));
@@ -169,5 +189,5 @@ export const useProjectForm = (
     parseDateFilter(draft.customerServiceEndAt) || undefined,
   );
 
-  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, closeModal, openAddModal, openAddModalForCustomerAndDevice, openEditModal, handleSave };
+  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, requiredDeviceId, closeModal, openAddModal, openAddModalForCustomerAndDevice, openAddModalForDevice, openEditModal, handleSave };
 };

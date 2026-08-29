@@ -19,12 +19,15 @@ import { AssetListSection } from "./AssetManager/AssetListSection";
 import { useAssetCatalogManager } from "./AssetManager/useAssetCatalogManager";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import {
+  buildCreateProjectForDeviceNavigation,
   buildCreateProjectForCustomerAndDeviceNavigation,
   type MdmGuidedCreationIntent,
 } from "../navigation/mdmGuidedCreation";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
+
+export { createAssetPageReader, normalizeVendorOptions } from "./AssetManager/helpers";
 
 const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
 
@@ -72,6 +75,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     canReplaceSerial,
     toasts,
     nextProjectCreation,
+    clearNextProjectCreation,
     dismissNextProjectCreation,
     removeToast,
     vm,
@@ -117,9 +121,14 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
       nextProjectCreation.customerCode,
       nextProjectCreation.asset.id,
     );
-    dismissNextProjectCreation();
+    clearNextProjectCreation();
     if (target) navigate(target.path, { state: target.state });
-  }, [dismissNextProjectCreation, navigate, nextProjectCreation]);
+  }, [clearNextProjectCreation, navigate, nextProjectCreation]);
+
+  const createProjectForDevice = React.useCallback((asset: { id: number }) => {
+    const target = buildCreateProjectForDeviceNavigation(asset.id);
+    if (target) navigate(target.path, { state: target.state });
+  }, [navigate]);
 
   return (
     <>
@@ -158,10 +167,12 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         canImport={canImport}
         canReplaceSerial={canReplaceSerial}
         canViewProjects={canViewProjects}
+        canCreateProjects={canCreateProjects}
         dynamicVendorOptions={dynamicVendorOptions}
         nextProjectCreation={nextProjectCreation}
         onContinueToProject={continueToProject}
         onDismissNextProject={dismissNextProjectCreation}
+        onCreateProject={createProjectForDevice}
         formVM={formVM}
         handleEdit={handleEdit}
         openRmaModal={openRmaModal}

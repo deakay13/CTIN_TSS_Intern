@@ -75,6 +75,7 @@ export default class IntakeService {
     const activeAlerts: IIntakeNotificationItem[] = [];
     const activeNotifications: IIntakeNotificationItem[] = [];
     const unrepliedNotifications: IIntakeNotificationItem[] = [];
+    let criticalCount = 0;
 
     all.forEach((item) => {
       const code = item.intakeCode || item.requestNumber || `INT-${item.id}`;
@@ -125,11 +126,14 @@ export default class IntakeService {
           rawItem: item,
         });
       }
+      if (item.level === "S1" || item.level === "S2" || item.level === "Urgent" || item.level === "Critical") {
+        criticalCount++;
+      }
     });
 
     return {
       totalNew: newItems.length,
-      criticalCount: 0,
+      criticalCount,
       activeAlerts,
       activeNotifications,
       unrepliedNotifications,

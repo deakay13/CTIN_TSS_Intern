@@ -36,4 +36,8 @@ describe("normalizeVendorOptions", () => {
       nextLink: "catalog-instance",
     });
   });
+
+  it("disables cursor paging when the catalog has no paged reader", () => {
+    expect(createAssetPageReader({} as any)).toBeUndefined();
+  });
 });

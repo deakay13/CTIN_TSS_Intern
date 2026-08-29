@@ -18,18 +18,15 @@ export default class AssetSerialRepository extends ListRepository {
     return value.replace(/'/g, "''");
   }
 
-  public async checkSerialExists(serialNumber: string): Promise<boolean> {
+  public async checkSerialExists(serialNumber: string, excludeId?: number): Promise<boolean> {
     if (!serialNumber || !serialNumber.trim()) return false;
     const normalized = serialNumber.trim();
-    try {
-      const items = await this.getAllItems<any>(this.getConfiguredListTitle(), {
-        select: ["Id", "SerialNumberNormalized"],
-        filter: `SerialNumberNormalized eq '${this.escapeODataLiteral(normalized)}'`,
-      });
-      return items && items.length > 0;
-    } catch {
-      return false;
-    }
+    const result = await this.getItems<any>(this.getConfiguredListTitle(), {
+      select: ["Id", "SerialNumberNormalized"],
+      filter: `SerialNumberNormalized eq '${this.escapeODataLiteral(normalized)}'`,
+      top: 2,
+    });
+    return result.items.some((item) => Number(item.Id) !== excludeId);
   }
 
   public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {

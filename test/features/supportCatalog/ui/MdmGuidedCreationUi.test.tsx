@@ -30,8 +30,8 @@ describe("MDM guided creation UI", () => {
     expect(JSON.stringify(renderer.toJSON())).toContain("Được chọn từ bước trước");
     const buttons = renderer.root.findAllByType("button");
     expect(buttons.map((button) => button.props["aria-label"])).toEqual([
-      "Tạo Dự án",
       "Bỏ qua",
+      "Tạo Dự án",
     ]);
     await act(async () => {
       await buttons[0].props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() });

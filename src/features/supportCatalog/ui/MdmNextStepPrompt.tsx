@@ -26,7 +26,7 @@ export const MdmNextStepPrompt: React.FC<IMdmNextStepPromptProps> = ({
     size="small"
     closeOnOverlayClick={true}
     closeOnEscape={true}
-    showCloseButton={true}
+    showCloseButton={false}
     footer={
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
         <ActionButton

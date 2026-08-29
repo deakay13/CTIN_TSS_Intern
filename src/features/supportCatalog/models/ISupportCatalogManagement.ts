@@ -84,7 +84,8 @@ export interface ISupportCatalogManagement {
     supportExpiredCount: number;
     supportNotPurchasedCount: number;
   }>;
-  checkSerialExists?(serialNumber: string): Promise<boolean>;
+  checkAssetCodeExists?(assetCode: string, excludeId?: number): Promise<boolean>;
+  checkSerialExists?(serialNumber: string, excludeId?: number): Promise<boolean>;
   findDuplicateSerials?(serials: string[]): Promise<Set<string>>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;

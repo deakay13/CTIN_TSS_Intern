@@ -1,6 +1,6 @@
 import * as React from "react";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
-import CatalogOverflowActions from "../CatalogOverflowActions";
+import CatalogOverflowActions, { type ICatalogOverflowAction } from "../CatalogOverflowActions";
 import { type ISupportCategory } from "../../models/ISupportCategory";
 import { formatRegionDisplay } from "@features/supportCore";
 import { MdmRecordLink } from "../../ui/MdmRecordLink";
@@ -29,7 +29,9 @@ const renderTwoLines = (text?: string) => {
 export interface ICategoryTableProps {
   categories: readonly ISupportCategory[];
   hasManageRole: boolean;
+  canCreateDevices?: boolean;
   onEdit: (category: ISupportCategory) => void;
+  onCreateDevice?: (category: ISupportCategory) => void;
   getProjectsHref?: (category: ISupportCategory) => string | undefined;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -40,13 +42,24 @@ export interface ICategoryTableProps {
 export const CategoryTable: React.FC<ICategoryTableProps> = ({
   categories,
   hasManageRole,
+  canCreateDevices = false,
   onEdit,
+  onCreateDevice,
   getProjectsHref,
   emptyTitle,
   emptyDescription,
   loading = false,
   isMobile = false,
 }) => {
+  const getActions = (item: ISupportCategory): ICatalogOverflowAction[] => [
+    ...(hasManageRole
+      ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]
+      : []),
+    ...(canCreateDevices && item.isActive && onCreateDevice
+      ? [{ key: "createDevice", text: "Thêm Thiết bị", iconName: "Add", onClick: () => onCreateDevice(item) }]
+      : []),
+  ];
+
   const columns: Column<ISupportCategory>[] = [
     {
       id: "code", title: "Mã Khách hàng", width: "150px", sortAccessor: (item) => item.code,
@@ -93,24 +106,28 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
     }
   ];
 
-  if (hasManageRole) {
+  if (hasManageRole || canCreateDevices) {
     columns.push({
       id: "actions", title: "Thao tác", width: "100px", align: "center", sticky: "right",
       render: (item) => (
         <div style={{ display: "flex", justifyContent: "center" }} onClick={(e) => e.stopPropagation()}>
-          <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác khách hàng" />
+          <CatalogOverflowActions actions={getActions(item)} ariaLabel={`Thao tác Khách hàng ${item.code}`} />
         </div>
       ),
     });
   }
 
-  const cards = categories.map((item) => ({
+  const cards = categories.map((item) => {
+    const actions = getActions(item);
+    return {
     key: String(item.id),
     title: <div style={{ textAlign: "center" }}>
           <MdmRecordLink to={getProjectsHref?.(item)} ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}>{item.code || "—"}</MdmRecordLink>
         </div>,
     subtitle: item.name,
-    actions: hasManageRole ? <CatalogOverflowActions actions={[{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }]} ariaLabel="Thao tác khách hàng" /> : undefined,
+    actions: actions.length > 0
+      ? <CatalogOverflowActions actions={actions} ariaLabel={`Thao tác Khách hàng ${item.code}`} />
+      : undefined,
     fields: [
       { label: "Số điện thoại", value: item.phone || "—" },
       { label: "Email", value: item.email || "—" },
@@ -118,7 +135,8 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
       { label: "Nhóm dịch vụ", value: item.serviceGroup || "Bảo hành" },
       { label: "Trạng thái", value: item.isActive ? "Hoạt động" : "Không hoạt động" },
     ],
-  }));
+    };
+  });
 
   if (isMobile) {
     return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc."} />;

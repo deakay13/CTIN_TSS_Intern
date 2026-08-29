@@ -20,8 +20,8 @@ describe("CatalogExcelValidatorService (Excel Import Validation)", () => {
   it("validates valid customer excel file successfully (100% valid)", async () => {
     const headers = ["Mã Khách hàng (*)", "Tên Khách hàng (*)", "Khu vực", "Nhóm dịch vụ", "Trạng thái"];
     const rows = [
-      ["KH-VNPT", "Tập đoàn VNPT", "Toàn quốc", "Warranty", "Đang áp dụng"],
-      ["KH-MOBIFONE", "Tổng công ty Mobifone", "Miền Nam", "Hỗ trợ Kỹ thuật HTKT", "Đang áp dụng"],
+      ["KH-VNPT", "Tập đoàn VNPT", "Toàn quốc", "Bảo hành", "Hoạt động"],
+      ["KH-MOBIFONE", "Tổng công ty Mobifone", "Miền Nam", "Hỗ trợ", "Hoạt động"],
     ];
 
     const file = await createMockExcelFile("KhachHang.xlsx", headers, rows);
@@ -97,11 +97,17 @@ describe("CatalogExcelValidatorService (Excel Import Validation)", () => {
   });
 
   it("detects intra-file duplicate codes and existing system duplicates", async () => {
-    const headers = ["Mã Khách hàng (*)", "Tên Khách hàng (*)"];
+    const headers = [
+      "Mã Khách hàng (*)",
+      "Tên Khách hàng (*)",
+      "Khu vực (*)",
+      "Nhóm dịch vụ (*)",
+      "Trạng thái (*)",
+    ];
     const rows = [
-      ["KH-EXISTING", "Khách hàng Đã Có Trúng Hệ Thống"],
-      ["KH-NEW", "Khách hàng Mới Dòng 1"],
-      ["KH-NEW", "Khách hàng Trùng Với Dòng Trên"],
+      ["KH-EXISTING", "Khách hàng Đã Có Trúng Hệ Thống", "Toàn quốc", "Bảo hành", "Hoạt động"],
+      ["KH-NEW", "Khách hàng Mới Dòng 1", "Miền Bắc", "Hỗ trợ", "Hoạt động"],
+      ["KH-NEW", "Khách hàng Trùng Với Dòng Trên", "Miền Bắc", "Hỗ trợ", "Hoạt động"],
     ];
 
     const existingKeys = new Set(["kh-existing"]);
@@ -114,28 +120,25 @@ describe("CatalogExcelValidatorService (Excel Import Validation)", () => {
     expect(summary.rows[2].errors).toContain("Mã/S/N 'KH-NEW' bị trùng lặp trong chính file import này.");
   });
 
-  it("validates assets excel file with serial numbers and lookup validation", async () => {
+  it("validates the current asset template and rejects an existing serial number", async () => {
     const headers = [
       "Mã Thiết bị (*)",
-      "Dự án / Hợp đồng (*)",
-      "Khách hàng (*)",
       "Tên Thiết bị (*)",
-      "Loại (*)",
-      "Serial Number",
+      "Serial Number (*)",
       "Hãng (*)",
       "Part Number (*)",
       "Trạng thái (*)",
     ];
     const rows = [
-      ["ASSET-001", "DA-NONEXISTENT", "KH-VNPT", "Switch Cisco 9300", "Switch", "SN123456", "Cisco", "C9300-48U", "Operating"],
+      ["ASSET-001", "Switch Cisco 9300", "SN123456", "Cisco", "C9300-48U", "Operating"],
     ];
 
-    const existingProjects = new Set(["da-2026-001", "da-2026-002"]);
+    const existingSerials = new Set(["sn123456"]);
 
     const file = await createMockExcelFile("ThietBi.xlsx", headers, rows);
-    const summary = await CatalogExcelValidatorService.validateFile("assets", file, new Set(), existingProjects);
+    const summary = await CatalogExcelValidatorService.validateFile("assets", file, existingSerials);
 
     expect(summary.invalidRows).toBe(1);
-    expect(summary.rows[0].errors).toContain('Cột \'Dự án / Hợp đồng\': Mã/Tên Dự án "DA-NONEXISTENT" không tồn tại dữ liệu trên hệ thống.');
+    expect(summary.rows[0].errors).toContain("Mã/S/N 'SN123456' đã tồn tại sẵn trong hệ thống.");
   });
 });

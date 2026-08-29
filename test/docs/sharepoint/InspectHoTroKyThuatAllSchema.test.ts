@@ -5,6 +5,7 @@ const helperPath = path.join(
   ".docs",
   "knowledge",
   "sharepoint",
+  "full-schema",
   "inspect-ho-tro-ky-thuat-all-schema.js"
 );
 

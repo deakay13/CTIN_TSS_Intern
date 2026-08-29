@@ -69,14 +69,23 @@ describe("SupportProjectRepository - Unit Tests", () => {
   });
 
   it("finds project by ID", async () => {
-    jest.spyOn(repository, "getAllItems").mockResolvedValue([
-      { Id: 10, ProjectCode: "P-10", Status: "Active" },
+    const getItemById = jest.spyOn(repository, "getItemById").mockResolvedValue(
       { Id: 20, ProjectCode: "P-20", Status: "Active" },
-    ]);
+    );
+    const getAllItems = jest.spyOn(repository, "getAllItems");
 
     const project = await repository.getById(20);
     expect(project).toBeDefined();
     expect(project?.id).toBe(20);
+    expect(getItemById).toHaveBeenCalledWith(
+      expect.any(String),
+      20,
+      expect.objectContaining({
+        select: expect.arrayContaining(["Id", "ProjectCode", "DeviceId/Id"]),
+        expand: expect.arrayContaining(["CustomerId", "DeviceId"]),
+      }),
+    );
+    expect(getAllItems).not.toHaveBeenCalled();
   });
 
 });
