@@ -575,6 +575,7 @@ export class SharePointTicketCatalogGateway
     userId: string;
     userName: string;
     userEmail: string;
+    roleInTeam?: string;
     activeTicketCount: number;
     waitingTicketCount: number;
     slaRiskCount: number;
@@ -630,6 +631,7 @@ export class SharePointTicketCatalogGateway
         userId: memberEmail,
         userName: this.requiredText(employee.Title || employee.FullName || item.EmployeeId?.Title, "TSS_Employees.Title"),
         userEmail: memberEmail,
+        roleInTeam: this.optionalText(item.MemberRole),
         activeTicketCount: assignedTickets.length,
         waitingTicketCount: assignedTickets.filter((ticket) => ticket.Status === "Waiting").length,
         slaRiskCount: assignedTickets.filter((ticket) => {

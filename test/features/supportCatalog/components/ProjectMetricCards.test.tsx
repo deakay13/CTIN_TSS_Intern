@@ -1,0 +1,27 @@
+import * as React from "react";
+import { initializeIcons } from "@fluentui/react";
+import { create } from "react-test-renderer";
+
+import { ProjectMetricCards } from "@features/supportCatalog/components/ProjectManager/ProjectMetricCards";
+
+initializeIcons(undefined, { disableWarnings: true });
+
+describe("ProjectMetricCards", () => {
+  it("labels metrics as totals when the project list uses cursor paging", () => {
+    const renderer = create(
+      React.createElement(ProjectMetricCards, {
+        totalCount: 42,
+        activeCount: 38,
+        inactiveCount: 0,
+        expiredCount: 4,
+        isLoading: false,
+      }),
+    );
+    const rendered = JSON.stringify(renderer.toJSON());
+
+    expect(rendered).toContain("TỔNG SỐ DỰ ÁN");
+    expect(rendered).toContain("ĐANG HOẠT ĐỘNG");
+    expect(rendered).toContain("ĐÃ HẾT HẠN");
+    expect(rendered).not.toContain("TRÊN TRANG");
+  });
+});

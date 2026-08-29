@@ -1,0 +1,36 @@
+import type { TeamRegion } from '../../constants';
+
+/**
+ * A team's routing coverage is derived from the active capability matrix of
+ * its active members. The Domain relationship is retained on each
+ * specialization for internal taxonomy validation, but is deliberately not
+ * a team-level constraint or a displayed Team Scope.
+ */
+export interface ITeamRoutingCoverageSpecialization {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  /** Internal lineage used by routing; do not render as a team scope. */
+  readonly domainId: number;
+  readonly memberCount: number;
+  readonly projects: readonly ITeamRoutingCoverageProject[];
+  readonly appliesToAllProjects: boolean;
+}
+
+export interface ITeamRoutingCoverageProject {
+  readonly id?: number;
+  readonly code: string;
+  readonly name?: string;
+}
+
+export interface ITeamRoutingCoverage {
+  readonly teamId: string;
+  readonly teamCode: string;
+  readonly region: TeamRegion;
+  readonly activeMemberCount: number;
+  readonly activeCapabilityCount: number;
+  readonly specializations: readonly ITeamRoutingCoverageSpecialization[];
+  readonly projects: readonly ITeamRoutingCoverageProject[];
+  /** True when at least one active capability has no project restriction. */
+  readonly appliesToAllProjects: boolean;
+}

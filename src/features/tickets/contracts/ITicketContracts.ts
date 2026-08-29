@@ -151,6 +151,11 @@ export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly assigneeId: string;
   readonly collaboratorIds?: readonly string[];
   readonly reason?: string;
+  /** Transient routing context used to validate a manual assignment override. */
+  readonly routingRegion?: string;
+  readonly routingProjectKey?: string;
+  readonly routingDomainKey?: string;
+  readonly routingSpecializationKey?: string;
 }
 
 export interface ITicketResolutionContent {
@@ -308,6 +313,9 @@ export interface ITicketReadModel {
   readonly severityLevel?: string;
   readonly priority?: TicketPriority;
   readonly ticketType?: string;
+  /** Optional until the approved TSS_Tickets taxonomy migration is available. */
+  readonly domainKey?: string;
+  readonly specializationKey?: string;
   readonly serialNumber?: string;
   readonly scopeResolutionState?: TicketScopeResolutionState;
   readonly scopeStatus?: TicketScopeStatus;

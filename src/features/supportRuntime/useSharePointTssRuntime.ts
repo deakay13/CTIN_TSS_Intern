@@ -26,8 +26,13 @@ import {
 import {
   SharePointSupportTeamRepository,
   SharePointTeamScopeRepository,
+  SharePointTeamScopeReferenceRepository,
+  SharePointTssEmployeeRepository,
+  SharePointEmployeeCapabilityRepository,
 } from "@features/supportOrganization/repositories";
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
+import { TeamScopeReferenceService } from "@features/supportOrganization/services/TeamScopeReferenceService";
+import { TeamRoutingCapabilityGateway } from "@features/supportOrganization/services/TeamRoutingCapabilityGateway";
 import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
@@ -94,10 +99,24 @@ export const useSharePointTssRuntime = (
     [context],
   );
   const ticketRoutingGateway = React.useMemo(
-    () => new AdmTicketRoutingGateway(new RoutingService(
-      new SharePointTeamScopeRepository(context),
-      new SharePointSupportTeamRepository(context),
-    )),
+    () => {
+      const teamRepository = new SharePointSupportTeamRepository(context);
+      const employeeRepository = new SharePointTssEmployeeRepository(context);
+      const scopeRepository = new SharePointTeamScopeRepository(context);
+      const capabilityRepository = new SharePointEmployeeCapabilityRepository(context);
+      const referenceService = new TeamScopeReferenceService(new SharePointTeamScopeReferenceRepository(context));
+      const capabilityGateway = new TeamRoutingCapabilityGateway(
+        teamRepository,
+        employeeRepository,
+        capabilityRepository,
+      );
+      return new AdmTicketRoutingGateway(new RoutingService(
+        scopeRepository,
+        teamRepository,
+        referenceService,
+        capabilityGateway,
+      ));
+    },
     [context],
   );
 
@@ -316,7 +335,7 @@ export const useSharePointTssRuntime = (
       undefined,
       new TicketNumberService(sharePointTicketStore),
       activityAttachmentGateway,
-      new SharePointTicketAssignmentEligibilityGateway(context),
+      new SharePointTicketAssignmentEligibilityGateway(context, ticketRoutingGateway),
     );
   }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
 

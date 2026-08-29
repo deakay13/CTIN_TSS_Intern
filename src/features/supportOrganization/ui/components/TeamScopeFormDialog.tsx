@@ -164,6 +164,7 @@ const SCOPE_ICON_MAP: Record<ScopeType, string> = {
   Customer: 'Contact',
   Technology: 'Code',
   Specialization: 'DependencyAdd',
+  Domain: 'BulletedList',
   Region: 'Globe',
   SLA: 'Clock',
   Severity: 'Warning',
@@ -241,6 +242,7 @@ const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
   Customer: 'Ví dụ: CUST-VNPT, CUST-MB...',
   Technology: 'Chọn công nghệ từ danh mục ADM',
   Specialization: 'Chọn chuyên môn từ danh mục ADM',
+  Domain: 'Chọn lĩnh vực từ danh mục ADM',
   Region: 'Ví dụ: NORTH, CENTRAL, SOUTH, ALL...',
   SLA: 'Ví dụ: SLA-247, SLA-BASIC...',
   Severity: 'Ví dụ: SEV1, SEV2, CRITICAL...',
@@ -269,7 +271,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const toast = useToast();
 
   const { options, isLoading, error: fetchError, reload } = useTeamScopeReferenceData(scopeType, referenceService);
-  const isTaxonomyScope = scopeType === 'Technology' || scopeType === 'Specialization';
+  const isTaxonomyScope = scopeType === 'Domain' || scopeType === 'Technology' || scopeType === 'Specialization';
 
   React.useEffect(() => {
     if (isOpen) {

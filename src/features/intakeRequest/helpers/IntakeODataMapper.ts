@@ -21,15 +21,16 @@ export class IntakeODataMapper {
   }
 
   public static normalizeStatus(raw?: unknown): IntakeRequestStatus {
-    if (!raw) return "New";
+    if (!raw) return "Confirmed";
     const str = String(raw).trim();
-    if (/confirmed|confirm|converted|ticket|confirmticket/i.test(str)) return "Confirmed";
-    if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "InReview";
     if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
     if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
     if (/completed|hoàn tất/i.test(str)) return "Completed";
     if (/archived|lưu trữ/i.test(str)) return "Archived";
-    return "New";
+    // Intake is confirmed automatically when it is received. Keep legacy
+    // New/InReview and other non-terminal values readable as the new
+    // actionable Confirmed state.
+    return "Confirmed";
   }
 
   public static getSeverityVal(rawItem: Record<string, unknown>): TicketSeverity {

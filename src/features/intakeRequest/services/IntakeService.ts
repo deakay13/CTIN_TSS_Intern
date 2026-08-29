@@ -9,6 +9,7 @@ import type {
   IQuickIntakePayload,
   IIntakeUpdatePayload,
 } from "../models/IIntakeRequest";
+import { hasCreatedTicket, isActionableIntake } from "../helpers/intakeStatus";
 import type {
   IIntakeQueryRepository,
   IIntakeCommandRepository,
@@ -63,7 +64,7 @@ export default class IntakeService {
   public async getIntakeForConversion(id: number): Promise<IIntakeRequest> {
     const item = await this.getIntakeById(id);
     if (!item) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
-    if (item.status === "Confirmed" || item.status === "Rejected" || item.status === "Duplicate") {
+    if (!isActionableIntake(item)) {
       throw new Error(`Yêu cầu tiếp nhận ở trạng thái ${item.status} không thể chuyển đổi.`);
     }
     return item;
@@ -71,7 +72,7 @@ export default class IntakeService {
 
   public async getNotificationSummary(preloadedRequests?: readonly IIntakeRequest[]): Promise<IIntakeNotificationSummary> {
     const all = preloadedRequests ?? (await this.queryRepo.getIntakeRequests());
-    const newItems = all.filter((item) => item.status === "New");
+    const pendingItems = all.filter((item) => isActionableIntake(item));
     const activeAlerts: IIntakeNotificationItem[] = [];
     const activeNotifications: IIntakeNotificationItem[] = [];
     const unrepliedNotifications: IIntakeNotificationItem[] = [];
@@ -79,7 +80,7 @@ export default class IntakeService {
 
     all.forEach((item) => {
       const code = item.intakeCode || item.requestNumber || `INT-${item.id}`;
-      if (item.status === "New") {
+      if (isActionableIntake(item) && /critical|high|s1|s2|urgent|svrt-03|svrt-04/i.test(String(item.level || item.severityCode || ""))) {
         activeAlerts.push({
           id: `urgent-${item.id}`,
           intakeId: item.id,
@@ -88,11 +89,11 @@ export default class IntakeService {
           subject: item.subject,
           receivedAt: item.receivedAt,
           type: "urgent",
-          description: `Phiếu mới từ kênh ${item.source}. Cần phân loại và tiếp nhận ngay.`,
+          description: `Yêu cầu đã xác nhận tự động từ kênh ${item.source}. Cần xử lý khẩn cấp.`,
           rawItem: item,
         });
       }
-      if (item.status !== "Rejected" && item.status !== "Duplicate" && item.status !== "Confirmed") {
+      if (isActionableIntake(item)) {
         const missing: string[] = [];
         if (!item.suggestedCustomerId) missing.push("Khách hàng");
         if (!item.suggestedProjectId) missing.push("Dự án");
@@ -113,7 +114,7 @@ export default class IntakeService {
           });
         }
       }
-      if (item.status === "Confirmed" && !item.isReplied) {
+      if (hasCreatedTicket(item) && !item.isReplied) {
         unrepliedNotifications.push({
           id: `unreplied-${item.id}`,
           intakeId: item.id,
@@ -132,7 +133,7 @@ export default class IntakeService {
     });
 
     return {
-      totalNew: newItems.length,
+      totalPending: pendingItems.length,
       criticalCount,
       activeAlerts,
       activeNotifications,
@@ -145,7 +146,7 @@ export default class IntakeService {
       const intake = await this.queryRepo.getIntakeById(id);
       if (!intake) throw new Error("Yêu cầu tiếp nhận không tồn tại.");
       const sharePointId = await this.resolveSharePointIntakeId(id, intake);
-      await this.commandRepo.updateIntake(sharePointId, { Status: "InReview" });
+      await this.commandRepo.updateIntake(sharePointId, { Status: "Confirmed" });
       await this.cleanupBridgeIntake(intake);
       this.logRepo.addNotificationLog({
         status: "Success",

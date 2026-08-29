@@ -1,13 +1,17 @@
 import { ITeamScopeRepository } from '../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../repositories/ISupportTeamRepository';
 import { ITeamScope, SCOPE_TYPE_LABELS } from '../domain/models/TeamScope';
-import { ITicketRoutingContext, ITeamRoutingResult } from '../domain/models/RoutingContext';
+import { ITicketRoutingContext, ITeamMatchScore, ITeamRoutingResult } from '../domain/models/RoutingContext';
 import { TeamScopeMatcher, ISupportTeamSimple } from '../domain/policies/TeamScopeMatcher';
 import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetector';
 import { RoutingPriorityPolicy } from '../domain/policies/RoutingPriorityPolicy';
-import { normalizeTeamRegionKey } from '../constants';
+import { normalizeTeamRegionKey, TEAM_REGIONS } from '../constants';
 import type { IRoutingSuggestionProvider } from './IRoutingSuggestionProvider';
 import { TeamScopeReferenceService } from './TeamScopeReferenceService';
+import { TeamRoutingProfilePolicy } from '../domain/policies/TeamRoutingProfilePolicy';
+import { TeamMemberRoutingPolicy } from '../domain/policies/TeamMemberRoutingPolicy';
+import type { ITeamRoutingCapabilityGateway } from './TeamRoutingCapabilityGateway';
+import type { ITeamScopeTaxonomySnapshot } from '../domain/models/TeamScopeReference';
 
 type ITeamScopeConflictCandidate = Omit<ITeamScope, 'id' | 'priority'> & {
   priority?: number;
@@ -18,24 +22,159 @@ export class RoutingService implements IRoutingSuggestionProvider {
     private scopeRepo: ITeamScopeRepository,
     private teamRepo: ISupportTeamRepository,
     private readonly referenceService?: TeamScopeReferenceService,
+    private readonly capabilityGateway?: ITeamRoutingCapabilityGateway,
   ) {}
 
   public async suggestTeamForTicket(context: ITicketRoutingContext): Promise<ITeamRoutingResult> {
-    const teams = await this.teamRepo.getAllTeams();
+    const [teams, scopes] = await Promise.all([
+      this.teamRepo.getAllTeams(),
+      this.scopeRepo.getActiveTeamScopes(),
+    ]);
+    // Domain scopes are legacy group-profile data. Team coverage is now
+    // derived from active member capabilities, so they must not influence
+    // current ranking even if old records still exist in SharePoint.
+    const routingScopes = scopes.filter((scope) => scope.scopeType !== 'Domain');
+
+    const usesCapabilityRouting = Boolean(context.domainKey || context.specializationKey);
+    let eligibleTeamIds: Set<string> | undefined;
+    const capabilityReasons = new Map<string, readonly string[]>();
+
+    if (usesCapabilityRouting) {
+      if (!this.referenceService) {
+        return this.manualResult('Chưa cấu hình danh mục ADM để kiểm tra Lĩnh vực và Chuyên môn.');
+      }
+
+      const taxonomy = await this.referenceService.loadTaxonomy();
+      const resolvedContext = TeamRoutingProfilePolicy.resolveContext(context, taxonomy);
+      if (!resolvedContext.value) {
+        return this.manualResult(resolvedContext.error || 'Ngữ cảnh định tuyến chưa hợp lệ.');
+      }
+
+      eligibleTeamIds = new Set<string>();
+      if (!this.capabilityGateway) {
+        return this.manualResult('Chưa cấu hình nguồn năng lực nhân sự để kiểm tra Chuyên môn Ticket.');
+      }
+      const capabilityData = await this.capabilityGateway.getSnapshot();
+      teams.forEach((team) => {
+        const decision = TeamRoutingProfilePolicy.evaluate(
+          team,
+          routingScopes,
+          taxonomy,
+          resolvedContext.value!,
+        );
+        if (decision.eligible) {
+          const memberDecision = TeamMemberRoutingPolicy.evaluate(
+            team,
+            capabilityData.members,
+            capabilityData.employees,
+            capabilityData.capabilitySnapshot,
+            resolvedContext.value!,
+          );
+          if (memberDecision.eligible) {
+            eligibleTeamIds!.add(team.id);
+            capabilityReasons.set(team.id, [
+              ...decision.matchReasons,
+              `Có ${memberDecision.eligibleMemberCount} nhân sự đúng Chuyên môn Ticket.`,
+            ]);
+          }
+        }
+      });
+
+      if (eligibleTeamIds.size === 0) {
+        return this.manualResult('Không tìm thấy Nhóm active có cùng Khu vực và ít nhất một nhân sự đúng Chuyên môn Ticket trong ma trận năng lực.');
+      }
+
+      const eligibleMemberIdsByTeam = new Map<string, readonly string[]>();
+      const eligibleMemberCountsByTeam = new Map<string, number>();
+      for (const team of teams) {
+        if (!eligibleTeamIds.has(team.id)) continue;
+        const decision = TeamRoutingProfilePolicy.evaluate(
+          team,
+          routingScopes,
+          taxonomy,
+          resolvedContext.value!,
+        );
+        if (!decision.eligible) continue;
+        const memberDecision = TeamMemberRoutingPolicy.evaluate(
+          team,
+          capabilityData.members,
+          capabilityData.employees,
+          capabilityData.capabilitySnapshot,
+          resolvedContext.value!,
+        );
+        eligibleMemberIdsByTeam.set(team.id, memberDecision.eligibleMemberIds);
+        eligibleMemberCountsByTeam.set(team.id, memberDecision.eligibleMemberCount);
+      }
+
+      const rankedTeams = TeamScopeMatcher.matchAndRankTeams(
+        teams.map(t => ({
+          id: t.id,
+          teamCode: t.teamCode,
+          teamName: t.teamName,
+          isActive: t.status === 'Active' && eligibleTeamIds!.has(t.id),
+        })),
+        routingScopes,
+        context,
+      );
+
+      const rankedTeamIds = new Set(rankedTeams.map((team) => team.teamId));
+      const capabilityOnlyTeams: ITeamMatchScore[] = teams
+        .filter((team) => eligibleTeamIds!.has(team.id) && !rankedTeamIds.has(team.id))
+        .map((team) => ({
+          teamId: team.id,
+          teamCode: team.teamCode,
+          teamName: team.teamName,
+          totalScore: 0,
+          highestPriority: Number.MAX_SAFE_INTEGER,
+          precedenceRank: Number.MAX_SAFE_INTEGER,
+          matchedScopes: [],
+          matchReasons: ['Phạm vi hiệu lực từ ma trận năng lực thành viên.'],
+        }));
+      const rankedWithCapabilityFallbacks = [...rankedTeams, ...capabilityOnlyTeams]
+        .sort((left, right) => this.compareRoutingMatches(left, right));
+      rankedWithCapabilityFallbacks.forEach((team) => {
+        team.eligibleMemberIds = [...(eligibleMemberIdsByTeam.get(team.teamId) || [])];
+        team.eligibleMemberCount = eligibleMemberCountsByTeam.get(team.teamId) || 0;
+        const reasons = capabilityReasons.get(team.teamId) || [];
+        team.matchReasons = [
+          ...reasons,
+          ...team.matchReasons.filter((reason) => !reason.startsWith('Khớp Chuyên môn:')),
+        ];
+      });
+      return RoutingConflictDetector.evaluateRoutingResult(rankedWithCapabilityFallbacks);
+    }
+
     const simpleTeams: ISupportTeamSimple[] = teams.map(t => ({
       id: t.id,
       teamCode: t.teamCode,
       teamName: t.teamName,
-      isActive: t.status === 'Active'
+      isActive: t.status === 'Active' && (!eligibleTeamIds || eligibleTeamIds.has(t.id))
     }));
 
-    const scopes = await this.scopeRepo.getActiveTeamScopes();
-    const rankedTeams = TeamScopeMatcher.matchAndRankTeams(simpleTeams, scopes, context);
+    const rankedTeams = TeamScopeMatcher.matchAndRankTeams(simpleTeams, routingScopes, context);
     return RoutingConflictDetector.evaluateRoutingResult(rankedTeams);
+  }
+
+  private compareRoutingMatches(left: ITeamMatchScore, right: ITeamMatchScore): number {
+    if (left.highestPriority !== right.highestPriority) {
+      return left.highestPriority - right.highestPriority;
+    }
+    if ((left.precedenceRank ?? Number.MAX_SAFE_INTEGER) !== (right.precedenceRank ?? Number.MAX_SAFE_INTEGER)) {
+      return (left.precedenceRank ?? Number.MAX_SAFE_INTEGER) - (right.precedenceRank ?? Number.MAX_SAFE_INTEGER);
+    }
+    return left.teamCode.localeCompare(right.teamCode);
   }
 
   public async getActiveTeamScopes(): Promise<ITeamScope[]> {
     return this.scopeRepo.getActiveTeamScopes();
+  }
+
+  /** Read-only taxonomy boundary for consumers such as the TKT assignment UI. */
+  public async getActiveRoutingTaxonomy(): Promise<ITeamScopeTaxonomySnapshot> {
+    if (!this.referenceService) {
+      throw new Error('Chưa cấu hình danh mục ADM để tải Lĩnh vực và Chuyên môn.');
+    }
+    return this.referenceService.loadTaxonomy();
   }
 
   public async getTeamScopes(teamId: string): Promise<ITeamScope[]> {
@@ -43,6 +182,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
   }
 
   public async addTeamScope(scope: Omit<ITeamScope, 'id'>): Promise<ITeamScope> {
+    this.assertSupplementalScopeType(scope.scopeType);
     const normalizedScope = await this.normalizeScope(scope);
     RoutingPriorityPolicy.assertValid(normalizedScope.priority);
     const conflictResult = await this.validateScopeConflict(normalizedScope);
@@ -57,6 +197,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
     if (!existingScope) {
       throw new Error(`Không tìm thấy Team Scope id=${id}.`);
     }
+    this.assertSupplementalScopeType(scope.scopeType || existingScope.scopeType);
     const normalizedScope = await this.normalizeScope(
       { ...existingScope, ...scope },
       scope.scopeType !== undefined || scope.scopeValueKey !== undefined,
@@ -120,6 +261,10 @@ export class RoutingService implements IRoutingSuggestionProvider {
       return { hasConflict: false };
     }
 
+    const teamsById = scope.scopeType === 'Specialization'
+      ? new Map((await this.teamRepo.getAllTeams()).map((team) => [team.id, team]))
+      : undefined;
+
     const crossTeamConflict = activeScopes.find(s => {
       if (currentScopeId && s.id === currentScopeId) {
         return false;
@@ -130,7 +275,30 @@ export class RoutingService implements IRoutingSuggestionProvider {
       if (s.scopeType !== scope.scopeType) {
         return false;
       }
-      return this.scopeValuesEqual(s.scopeType, s.scopeValueKey, scope.scopeValueKey);
+      // Domain is a team profile and can legitimately be shared by teams in
+      // the same region; ranking rules decide between those teams later.
+      if (scope.scopeType === 'Domain') {
+        return false;
+      }
+      if (!this.scopeValuesEqual(s.scopeType, s.scopeValueKey, scope.scopeValueKey)) {
+        return false;
+      }
+
+      if (scope.scopeType === 'Specialization' && teamsById) {
+        const existingTeam = teamsById.get(s.teamId);
+        const candidateTeam = teamsById.get(scope.teamId);
+        if (existingTeam && candidateTeam) {
+          const existingRegion = normalizeTeamRegionKey(existingTeam.region);
+          const candidateRegion = normalizeTeamRegionKey(candidateTeam.region);
+          const regionsOverlap = existingRegion === candidateRegion
+            || existingRegion === TEAM_REGIONS.ALL
+            || candidateRegion === TEAM_REGIONS.ALL;
+          if (!regionsOverlap) return false;
+          if (scope.priority !== undefined && s.priority !== scope.priority) return false;
+        }
+      }
+
+      return true;
     });
 
     if (crossTeamConflict) {
@@ -152,12 +320,12 @@ export class RoutingService implements IRoutingSuggestionProvider {
       return scope;
     }
 
-    if (scope.scopeType === 'Specialization' || scope.scopeType === 'Technology') {
+    if (scope.scopeType === 'Domain' || scope.scopeType === 'Specialization' || scope.scopeType === 'Technology') {
       if (!shouldValidateTaxonomy) {
         return scope;
       }
       if (!this.referenceService) {
-        throw new Error('Chưa cấu hình danh mục ADM để kiểm tra Chuyên môn/Công nghệ.');
+        throw new Error('Chưa cấu hình danh mục ADM để kiểm tra Lĩnh vực/Chuyên môn/Công nghệ.');
       }
       const scopeValueKey = await this.referenceService.canonicalizeScopeValue(
         scope.scopeType,
@@ -180,6 +348,12 @@ export class RoutingService implements IRoutingSuggestionProvider {
     return scope;
   }
 
+  private assertSupplementalScopeType(scopeType?: ITeamScope['scopeType']): void {
+    if (scopeType === 'Domain') {
+      throw new Error('Không thể tạo hoặc cập nhật phạm vi Lĩnh vực. Lĩnh vực được đối chiếu từ Chuyên môn trong ma trận năng lực thành viên.');
+    }
+  }
+
   private scopeValuesEqual(
     scopeType: ITeamScope['scopeType'],
     first?: string,
@@ -191,4 +365,14 @@ export class RoutingService implements IRoutingSuggestionProvider {
     }
     return first.toLowerCase() === second.toLowerCase();
   }
+
+  private manualResult(reason: string): ITeamRoutingResult {
+    return {
+      rankedTeams: [],
+      isConflict: false,
+      requiresManualDispatch: true,
+      conflictReason: reason,
+    };
+  }
+
 }

@@ -11,6 +11,7 @@ import ListRepository from "@core/repositories/ListRepository";
 import type {
   ITicketAssignmentEligibilityDecision,
   ITicketAssignmentEligibilityGateway,
+  ITicketRoutingGateway,
 } from "../../contracts/ITicketDependencyGateways";
 
 interface ITeamRow { Id?: unknown; IsActive?: unknown; }
@@ -21,12 +22,19 @@ interface IEmployeeRow { Email?: unknown; IsTssActive?: unknown; }
 export class SharePointTicketAssignmentEligibilityGateway
 extends ListRepository
 implements ITicketAssignmentEligibilityGateway {
-  public constructor(context: WebPartContext) { super(context, ENV_TSS_TARGET_SITE_URL); }
+  public constructor(
+    context: WebPartContext,
+    private readonly routingGateway?: ITicketRoutingGateway,
+  ) { super(context, ENV_TSS_TARGET_SITE_URL); }
 
   public async validate(input: {
     readonly teamId: number;
     readonly assigneeId: string;
     readonly collaboratorIds: readonly string[];
+    readonly routingRegion?: string;
+    readonly routingProjectKey?: string;
+    readonly routingDomainKey?: string;
+    readonly routingSpecializationKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision> {
     const teams = await this.getItems<ITeamRow>(this.list(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE, "TSS_SUPPORT_TEAMS_LIST_TITLE"), {
       select: ["Id", "IsActive"], filter: `Id eq ${input.teamId} and IsActive eq 1`, top: 2,
@@ -49,9 +57,31 @@ implements ITicketAssignmentEligibilityGateway {
     const requested = [input.assigneeId, ...input.collaboratorIds]
       .map((value) => this.email(value)).filter(Boolean);
     const invalid = requested.find((email) => !eligible.has(email));
-    return invalid
-      ? { allowed: false, reason: `Assignment user '${invalid}' is not an active member of the selected Team.` }
-      : { allowed: true };
+    if (invalid) return { allowed: false, reason: `Assignment user '${invalid}' is not an active member of the selected Team.` };
+
+    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey && input.routingSpecializationKey);
+    if (hasRoutingContext) {
+      if (!this.routingGateway) {
+        return { allowed: false, reason: "Nguồn định tuyến để kiểm tra Chuyên môn Ticket chưa được cấu hình." };
+      }
+      const recommendation = await this.routingGateway.suggestTeam({
+        region: input.routingRegion,
+        projectKey: input.routingProjectKey,
+        domainKey: input.routingDomainKey,
+        specializationKey: input.routingSpecializationKey,
+      });
+      const match = recommendation.rankedTeams.find((team) => team.teamId === input.teamId);
+      if (!match || !match.eligibleMemberIds?.length) {
+        return { allowed: false, reason: "Nhóm được chọn không có nhân sự đúng Lĩnh vực và Chuyên môn của Ticket." };
+      }
+      const eligibleIdentities = new Set(match.eligibleMemberIds.map((value) => this.email(value)));
+      const assigneeIdentity = this.email(input.assigneeId);
+      if (!eligibleIdentities.has(assigneeIdentity)) {
+        return { allowed: false, reason: `Nhân sự '${assigneeIdentity}' không có đúng Chuyên môn của Ticket trong nhóm được chọn.` };
+      }
+    }
+
+    return { allowed: true };
   }
 
   private list(value: string | undefined, name: string): string {

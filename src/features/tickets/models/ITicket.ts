@@ -42,6 +42,9 @@ export interface ITicket {
   customerId?: number;
   supportProjectId?: number;
   categoryId?: number;
+  /** Optional until the approved TSS_Tickets taxonomy migration is available. */
+  domainKey?: string;
+  specializationKey?: string;
   assetId?: number;
   slaPolicyId?: number;
   sla?: ITicketSla;

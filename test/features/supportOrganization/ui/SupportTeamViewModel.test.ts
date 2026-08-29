@@ -4,17 +4,21 @@ import { TssEmployeeRepositoryMock } from '../../../../src/features/supportOrgan
 import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
 import { HrmReadRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/HrmReadRepositoryMock';
 import { TEAM_REGIONS, TEAM_MEMBER_ROLES } from '../../../../src/features/supportOrganization/constants';
+import { MockTeamScopeRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeRepository';
+import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
 
 describe('SupportTeamViewModel', () => {
   let service: SupportOrganizationService;
   let vm: SupportTeamViewModel;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const tssEmpRepo = new TssEmployeeRepositoryMock();
     const teamRepo = new SupportTeamRepositoryMock();
     const hrmRepo = new HrmReadRepositoryMock();
     service = new SupportOrganizationService(tssEmpRepo as any, teamRepo as any, hrmRepo as any);
-    vm = new SupportTeamViewModel(service);
+    const scopeRepo = new MockTeamScopeRepository();
+    const routingService = new RoutingService(scopeRepo, teamRepo as any);
+    vm = new SupportTeamViewModel(service, routingService, scopeRepo);
   });
 
   it('should load teams and available employees', async () => {

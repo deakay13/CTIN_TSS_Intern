@@ -92,6 +92,9 @@ export class SharePointTeamScopeReferenceRepository extends ListRepository imple
     const normalizedCode = this.normalizeCode(code);
     if (!normalizedCode) return null;
     const snapshot = await this.getActiveTaxonomy();
+    if (scopeType === 'Domain') {
+      return snapshot.domains.find((item) => item.key === normalizedCode) || null;
+    }
     if (scopeType === 'Specialization') {
       return snapshot.specializations.find((item) => item.key === normalizedCode) || null;
     }

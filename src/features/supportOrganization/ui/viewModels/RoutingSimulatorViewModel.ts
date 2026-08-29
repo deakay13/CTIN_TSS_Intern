@@ -5,7 +5,11 @@ import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeReposit
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
-import type { ITeamScopeReferenceOption } from '../../domain/models/TeamScopeReference';
+import type {
+  ITeamScopeDomainOption,
+  ITeamScopeReferenceOption,
+  ITeamScopeSpecializationOption,
+} from '../../domain/models/TeamScopeReference';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 const NO_MATCH_PROJECT_KEY = 'ADM_SIMULATOR_NO_MATCH';
@@ -40,6 +44,7 @@ const CONTEXT_KEY_BY_SCOPE_TYPE: Record<ManualRoutingScopeType, keyof ITicketRou
   Severity: 'severity',
   Technology: 'technologyKey',
   Specialization: 'specializationKey',
+  Domain: 'domainKey',
 };
 
 export class RoutingSimulatorViewModel {
@@ -55,6 +60,8 @@ export class RoutingSimulatorViewModel {
   public manualScopeType: ManualRoutingScopeType = 'Project';
   public manualScopeValue: string = '';
   public specializationOptions: ReadonlyArray<ITeamScopeReferenceOption> = [];
+  public domainOptions: ReadonlyArray<ITeamScopeDomainOption> = [];
+  public specializationTaxonomy: ReadonlyArray<ITeamScopeSpecializationOption> = [];
   public technologyOptions: ReadonlyArray<ITeamScopeReferenceOption> = [];
   public isReferenceLoading: boolean = false;
   public referenceErrorMessage: string | undefined = undefined;
@@ -91,7 +98,11 @@ export class RoutingSimulatorViewModel {
 
   public get canRunSimulation(): boolean {
     if (this.simulationMode === 'fullContext') {
-      return true;
+      return Boolean(
+        this.context.region?.trim()
+        && this.context.domainKey?.trim()
+        && this.context.specializationKey?.trim(),
+      );
     }
 
     if (!this.selectedPresetKey) {
@@ -120,7 +131,15 @@ export class RoutingSimulatorViewModel {
   }
 
   public setContext(patch: Partial<ITicketRoutingContext>): void {
-    this.context = { ...this.context, ...patch };
+    const nextContext = { ...this.context, ...patch };
+    if (
+      patch.domainKey !== undefined
+      && patch.domainKey !== this.context.domainKey
+      && patch.specializationKey === undefined
+    ) {
+      nextContext.specializationKey = undefined;
+    }
+    this.context = nextContext;
     this.clearSimulationResult();
   }
 
@@ -171,6 +190,7 @@ export class RoutingSimulatorViewModel {
   }
 
   public getOptionsForManualScope(scopeType: ManualRoutingScopeType): ReadonlyArray<ITeamScopeReferenceOption> {
+    if (scopeType === 'Domain') return this.domainOptions;
     if (scopeType === 'Specialization') return this.specializationOptions;
     if (scopeType === 'Technology') return this.technologyOptions;
     return [];
@@ -184,16 +204,17 @@ export class RoutingSimulatorViewModel {
     this.isReferenceLoading = true;
     this.referenceErrorMessage = undefined;
     try {
-      const [specializations, technologies] = await Promise.all([
-        this.referenceService.loadOptions('Specialization'),
-        this.referenceService.loadOptions('Technology'),
-      ]);
-      this.specializationOptions = specializations;
-      this.technologyOptions = technologies;
+      const taxonomy = await this.referenceService.loadTaxonomy();
+      this.domainOptions = taxonomy.domains;
+      this.specializationTaxonomy = taxonomy.specializations;
+      this.specializationOptions = taxonomy.specializations;
+      this.technologyOptions = taxonomy.technologies;
     } catch (_error) {
       this.specializationOptions = [];
+      this.domainOptions = [];
+      this.specializationTaxonomy = [];
       this.technologyOptions = [];
-      this.referenceErrorMessage = 'Không thể tải danh mục Chuyên môn/Công nghệ đang hoạt động.';
+      this.referenceErrorMessage = 'Không thể tải danh mục Lĩnh vực/Chuyên môn/Công nghệ đang hoạt động.';
     } finally {
       this.isReferenceLoading = false;
     }

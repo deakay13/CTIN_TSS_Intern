@@ -76,7 +76,7 @@ describe("IntakeConversionService", () => {
   });
 
   describe("autoConvertIntake", () => {
-    it("updates status to InReview if intake is incomplete", async () => {
+    it("keeps incomplete intake in Confirmed status", async () => {
       const mockIntake = {
         id: 15,
         requestNumber: "INT-2026-015",
@@ -94,7 +94,7 @@ describe("IntakeConversionService", () => {
       await service.autoConvertIntake({ intakeId: 15 } as any);
 
       expect(commandRepo.updateIntake).toHaveBeenCalledWith(15, {
-        Status: "InReview",
+        Status: "Confirmed",
       });
     });
   });

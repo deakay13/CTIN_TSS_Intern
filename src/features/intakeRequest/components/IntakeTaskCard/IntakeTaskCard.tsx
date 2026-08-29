@@ -112,7 +112,7 @@ export const IntakeTaskCard: React.FC<IIntakeTaskCardProps> = ({
             onClick={() => onOpenDetail(rawItem)}
           >
             <Icon iconName="LightningBolt" />
-            Tiếp nhận ngay
+            Xử lý ngay
           </button>
         )}
         {onOpenDetail && (

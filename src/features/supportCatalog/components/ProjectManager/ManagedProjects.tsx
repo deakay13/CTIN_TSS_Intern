@@ -432,7 +432,6 @@ export const ManagedProjects: React.FC<
         activeCount={activeCount}
         inactiveCount={inactiveCount}
         expiredCount={expiredCount}
-        isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset}
         isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
         activeStatus={listFilters.selectedStatus}
         onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}

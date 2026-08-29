@@ -3,6 +3,7 @@ import { Icon } from "@fluentui/react";
 import ViewButton from "@core/ui/buttons/ViewButton";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
+import { getIntakeStatusLabel, hasCreatedTicket, isActionableIntake } from "../../helpers/intakeStatus";
 import styles from "./IntakeList.module.scss";
 
 export interface IIntakeCardItemProps {
@@ -25,6 +26,8 @@ export const SEVERITY_CONFIG: Record<string, { label: string; bg: string; color:
 export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDetail }) => {
   const iconName = SOURCE_ICON_MAP[item.source] || "Message";
   const displayNote = getIntakeNoteDisplay(item.note);
+  const ticketCreated = hasCreatedTicket(item);
+  const actionable = isActionableIntake(item);
   const val = String(item.level || item.severityCode || "").trim();
   let severityInfo = SEVERITY_CONFIG.Medium;
   if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
@@ -40,22 +43,19 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             <Icon iconName={iconName} className={styles.sourceIcon} />
             <span>{item.source}</span>
           </div>
-          {item.status === "New" && (
-            <span style={{ padding: "2px 8px", background: "#fdf6e3", color: "#8a6d3b", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #faebcc", whiteSpace: "nowrap" }}>Mới</span>
+          {actionable && (
+            <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>{getIntakeStatusLabel(item)}</span>
           )}
-          {item.status === "InReview" && (
-            <span style={{ padding: "2px 8px", background: "#e1f0fe", color: "#005a9e", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c7e0f4", whiteSpace: "nowrap" }}>Chờ xử lý</span>
-          )}
-          {item.status === "Confirmed" && (
+          {ticketCreated && (
             <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã tạo</span>
           )}
-          {item.status === "Confirmed" && !item.isReplied && (
+          {ticketCreated && !item.isReplied && (
             <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6", whiteSpace: "nowrap" }} title="Cần gửi Email phản hồi cho khách hàng">Chưa phản hồi</span>
           )}
           {(item.status === "Rejected" || item.status === "Duplicate") && (
             <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6", whiteSpace: "nowrap" }}>{item.status === "Duplicate" ? "Trùng lặp" : "Từ chối"}</span>
           )}
-          {item.status !== "Rejected" && item.status !== "Duplicate" && item.status !== "Confirmed" && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (
+          {actionable && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (
             <span style={{ padding: "2px 8px", background: "#fff4ce", color: "#d29200", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }} title="Cần bổ sung Khách hàng, Dự án, Thiết bị hoặc Số Serial">Thiếu thông tin</span>
           )}
         </div>
@@ -79,11 +79,11 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
             <span>{new Date(item.receivedAt).toLocaleString("vi-VN")}</span>
           </div>
 
-          {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || item.confirmedTicketId || item.sourceMessageId) && (
+          {(item.suggestedCustomerId || item.suggestedProjectId || item.suggestedDeviceId || item.suggestedSerial || ticketCreated || item.sourceMessageId) && (
             <div className={styles.metaChipsRow}>
-              {item.confirmedTicketId && (
+              {ticketCreated && (
                 <span className={`${styles.chip} ${styles.chipTicket}`} title="Mã Ticket chuyển đổi">
-                  <Icon iconName="Ticket" /> {item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}
+                  <Icon iconName="Ticket" /> {item.convertedTicketId || (item.confirmedTicketId ? `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}` : "Đã tạo Ticket")}
                 </span>
               )}
               {item.suggestedCustomerId && (

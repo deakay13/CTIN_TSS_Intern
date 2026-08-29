@@ -22,7 +22,7 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       Subject: payload.subject.trim(),
       BodyOriginal: payload.content.trim(),
       ReceivedAt: payload.receivedAt || new Date().toISOString(),
-      Status: "New",
+      Status: "Confirmed",
       IsReply: false,
     };
     
@@ -89,7 +89,9 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
       Subject: String(intake.subject || "").trim(),
       BodyOriginal: String(intake.bodyOriginal || intake.content || "").trim(),
       ReceivedAt: intake.receivedAt || new Date().toISOString(),
-      Status: intake.status || "New",
+      Status: intake.status === "New" || intake.status === "InReview"
+        ? "Confirmed"
+        : intake.status || "Confirmed",
     };
     if (sourceMessageId) fields.SourceMessageId = sourceMessageId;
     if (intake.contentHash) fields.ContentHash = intake.contentHash;

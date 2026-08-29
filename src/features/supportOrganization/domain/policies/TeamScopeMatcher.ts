@@ -128,6 +128,10 @@ export class TeamScopeMatcher {
         return context.specializationKey && scope.scopeValueKey === context.specializationKey
           ? `Khớp Chuyên môn: ${scope.scopeValueKey}`
           : undefined;
+      case 'Domain':
+        return context.domainKey && scope.scopeValueKey?.toLowerCase() === context.domainKey.toLowerCase()
+          ? `Khớp Lĩnh vực: ${scope.scopeValueKey}`
+          : undefined;
       case 'Region':
         return context.region &&
           normalizeTeamRegionKey(scope.scopeValueKey) === normalizeTeamRegionKey(context.region)

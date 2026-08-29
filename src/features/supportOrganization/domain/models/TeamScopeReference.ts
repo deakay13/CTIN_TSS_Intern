@@ -28,6 +28,9 @@ export interface ITeamScopeTaxonomySnapshot {
   technologies: ReadonlyArray<ITeamScopeTechnologyOption>;
 }
 
-export type TeamScopeTaxonomyType = Extract<ScopeType, 'Specialization' | 'Technology'>;
+export type TeamScopeTaxonomyType = Extract<ScopeType, 'Domain' | 'Specialization' | 'Technology'>;
 export type TeamScopeLegacyType = Exclude<ScopeType, 'Default' | TeamScopeTaxonomyType>;
-export type TeamScopeTaxonomyOption = ITeamScopeSpecializationOption | ITeamScopeTechnologyOption;
+export type TeamScopeTaxonomyOption =
+  | ITeamScopeDomainOption
+  | ITeamScopeSpecializationOption
+  | ITeamScopeTechnologyOption;

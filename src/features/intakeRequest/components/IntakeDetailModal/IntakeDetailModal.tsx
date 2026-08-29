@@ -7,6 +7,7 @@ import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
+import { getIntakeStatusLabel, hasCreatedTicket, isActionableIntake } from "../../helpers/intakeStatus";
 import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import { IntakeDetailSkeleton } from "./IntakeDetailSkeleton";
@@ -21,11 +22,9 @@ export interface IIntakeDetailModalProps {
   context?: WebPartContext;
   item?: IIntakeRequest;
   onCreateTicket?(item: IIntakeRequest): void;
-  onOpenConvert?(item: IIntakeRequest): void;
   onOpenReject?(item: IIntakeRequest): void;
   onOpenEdit?(item: IIntakeRequest): void;
   onOpenReply?(item: IIntakeRequest): void;
-  onAcknowledge?(id: number): void;
   isLoading?: boolean;
 }
 
@@ -35,11 +34,9 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   context,
   item,
   onCreateTicket,
-  onOpenConvert,
   onOpenReject,
   onOpenEdit,
   onOpenReply,
-  onAcknowledge,
   isLoading,
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
@@ -63,14 +60,14 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
 
   const detailContent = formatSupportText(item.content || item.bodyOriginal);
 
-  const hasConvertBtn = access.can('intake.convert') && !!onCreateTicket && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected";
-  const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && item.status !== "New" && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate";
-  const hasEditBtn = access.can('intake.review') && !!onOpenEdit && item.status === "InReview";
-  const hasAcknowledgeBtn = access.can('intake.confirm') && item.status === "New" && !!onAcknowledge;
-  const hasReplyBtn = !!onOpenReply && item.status === "Confirmed" && !item.isReplied;
+  const canProcessIntake = isActionableIntake(item);
+  const hasCreateTicketBtn = access.can('intake.convert') && !!onCreateTicket && canProcessIntake;
+  const hasRejectBtn = access.can('intake.reject') && !!onOpenReject && canProcessIntake;
+  const hasEditBtn = access.can('intake.review') && !!onOpenEdit && canProcessIntake;
+  const hasReplyBtn = !!onOpenReply && hasCreatedTicket(item) && !item.isReplied;
   const displayNote = getIntakeNoteDisplay(item.note);
 
-  const hasAnyFooterAction = hasConvertBtn || hasRejectBtn || hasEditBtn || hasAcknowledgeBtn || hasReplyBtn;
+  const hasAnyFooterAction = hasCreateTicketBtn || hasRejectBtn || hasEditBtn || hasReplyBtn;
 
   const footerActions = hasAnyFooterAction ? (
     <div className={styles.footerButtons}>
@@ -86,7 +83,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         />
       )}
 
-      {hasConvertBtn && (
+      {hasCreateTicketBtn && (
         <ActionButton
           iconName={isLoading ? "Sync" : "Ticket"}
           label={isLoading ? "Đang tải..." : "Tạo Ticket"}
@@ -106,19 +103,6 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           variant="ghost"
           onClick={() => {
             if (onOpenReject) onOpenReject(item);
-            onClose();
-          }}
-        />
-      )}
-
-      {hasAcknowledgeBtn && (
-        <ActionButton
-          iconName="CheckMark"
-          label="Xác nhận"
-          variant="ghost"
-          className={styles.acknowledgeBtn}
-          onClick={() => {
-            if (onAcknowledge) onAcknowledge(item.id);
             onClose();
           }}
         />
@@ -188,7 +172,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           </div>
         )}
 
-        {(!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedSerial) && item.status !== "Confirmed" && item.status !== "Rejected" && item.status !== "Duplicate" && (
+        {(!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedSerial) && canProcessIntake && (
           <div className={styles.alertSection} style={{ marginTop: "12px" }}>
             <InlineAlert 
               type="warning" 
@@ -214,7 +198,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Icon iconName="SkypeCircleCheck" style={{ fontSize: 14, color: "#0078d4" }} /> TRẠNG THÁI:
             </span>
-            <span className={styles.metaValue}>{item.status}</span>
+            <span className={styles.metaValue}>{getIntakeStatusLabel(item)}</span>
           </div>
           <div className={`${styles.metaItem} ${styles.metaItemFull}`}>
             <span className={styles.metaLabel} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -227,7 +211,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
               <Icon iconName="Ticket" style={{ fontSize: 14, color: "#0078d4" }} /> MÃ TICKET ĐÃ CHUYỂN ĐỔI:
             </span>
             <span className={styles.metaValue}>
-              {item.confirmedTicketId ? <strong>{item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}</strong> : <em style={{ color: "#a19f9d" }}>Chưa chuyển đổi</em>}
+              {hasCreatedTicket(item) ? <strong>{item.convertedTicketId || `TK-2026-${String(item.confirmedTicketId).padStart(3, "0")}`}</strong> : <em style={{ color: "#a19f9d" }}>Chưa chuyển đổi</em>}
             </span>
           </div>
         </div>

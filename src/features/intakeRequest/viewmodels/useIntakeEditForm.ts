@@ -49,19 +49,23 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     return String(a).toLowerCase().trim() === String(b).toLowerCase().trim();
   };
 
+  const matchesLookupReference = (
+    option: { value?: string | number; label?: string; code?: string; name?: string; id?: string | number },
+    reference?: string | number,
+  ): boolean => [option.id, option.value, option.code, option.name, option.label]
+    .some((candidate) => isMatch(candidate, reference));
+
   const isProjectForCustomer = (
     project: { customerId?: string | number; customerCode?: string; customerName?: string },
-    customer?: { id?: string | number; code?: string; name?: string },
+    customer?: { id?: string | number; value?: string | number; label?: string; code?: string; name?: string },
   ): boolean => Boolean(customer) && (
-    isMatch(project.customerId, customer?.id)
-    || isMatch(project.customerCode, customer?.code)
-    || isMatch(project.customerName, customer?.name)
+    [project.customerId, project.customerCode, project.customerName].some((projectReference) =>
+      [customer?.id, customer?.value, customer?.code, customer?.name, customer?.label]
+        .some((customerReference) => isMatch(projectReference, customerReference)))
   );
 
   const selectedCustomerOption = React.useMemo(
-    () => customerOptions.find(
-      (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
-    ),
+    () => customerOptions.find((customer) => matchesLookupReference(customer, selectedCustomerKey)),
     [customerOptions, selectedCustomerKey],
   );
 
@@ -133,16 +137,22 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     if (isOpen && item && !initialMappingDone && customerOptions.length > 0 && allProjectOptions.length > 0) {
       setInitialMappingDone(true);
       
-      let custKey = item.suggestedCustomerId ? String(item.suggestedCustomerId) : "";
+      const customerReference = item.suggestedCustomerRawId && item.suggestedCustomerRawId > 0
+        ? item.suggestedCustomerRawId
+        : item.suggestedCustomerId;
+      let custKey = customerReference !== undefined && customerReference !== null ? String(customerReference) : "";
       let foundCust: typeof customerOptions[number] | undefined;
       if (custKey) {
-        foundCust = customerOptions.find((c) => isMatch(c.id, custKey) || isMatch(c.value, custKey));
+        foundCust = customerOptions.find((c) => matchesLookupReference(c, customerReference));
         if (foundCust) custKey = foundCust.value;
       }
 
-      let projKey = item.suggestedProjectId ? String(item.suggestedProjectId) : "";
+      const projectReference = item.suggestedProjectRawId && item.suggestedProjectRawId > 0
+        ? item.suggestedProjectRawId
+        : item.suggestedProjectId;
+      let projKey = projectReference !== undefined && projectReference !== null ? String(projectReference) : "";
       if (projKey) {
-        const foundProj = allProjectOptions.find((p) => isMatch(p.id, projKey) || isMatch(p.value, projKey));
+        const foundProj = allProjectOptions.find((p) => matchesLookupReference(p, projectReference));
         if (foundProj && foundCust && isProjectForCustomer(foundProj, foundCust)) {
           projKey = foundProj.value;
         } else {
@@ -154,7 +164,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
       setSelectedProjectKey(projKey);
 
       if (custKey && (!item.senderPhone || !item.senderPhone.trim())) {
-        const foundCust = customerOptions.find((c) => isMatch(c.id, custKey) || isMatch(c.value, custKey) || isMatch(c.code, custKey) || isMatch(c.name, custKey));
+        const foundCust = customerOptions.find((c) => matchesLookupReference(c, custKey));
         if (foundCust && foundCust.phone) {
           setSenderPhone(foundCust.phone);
         }
@@ -170,7 +180,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     setAssetOptions([]);
     if (!custKey) return;
 
-    const foundCust = customerOptions.find((c) => c.value === custKey || c.code === custKey || isMatch(c.id, custKey));
+    const foundCust = customerOptions.find((c) => matchesLookupReference(c, custKey));
     if (foundCust) {
       if (foundCust.email && (!senderEmail || !senderEmail.includes("@"))) {
         setSenderEmail(foundCust.email);
@@ -196,7 +206,7 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
   const loadProjectDeviceOptions = React.useCallback(async (keyword: string, nextLink?: string) => {
     const requestedProjectKey = selectedProjectKey;
     const selectedProject = projectOptions.find(
-      (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+      (project) => matchesLookupReference(project, selectedProjectKey),
     );
     const projectId = Number(selectedProject?.id);
     const catalogRepo = catalogRepoRef.current;
@@ -370,10 +380,10 @@ export function useIntakeEditForm({ isOpen, onClose, context, item, onUpdate }: 
     setIsSubmitting(true);
     try {
       const selectedCustomerOption = customerOptions.find(
-        (customer) => customer.value === selectedCustomerKey || isMatch(customer.id, selectedCustomerKey),
+        (customer) => matchesLookupReference(customer, selectedCustomerKey),
       );
       const selectedProjectOption = projectOptions.find(
-        (project) => project.value === selectedProjectKey || isMatch(project.id, selectedProjectKey),
+        (project) => matchesLookupReference(project, selectedProjectKey),
       );
       if (selectedProjectKey && !selectedProjectOption) {
         console.warn(JSON.stringify({ event: "TSS_INTAKE_SUPPLEMENT_VALIDATION_FAILED", intakeId: item.id, reason: "project_not_in_selected_customer" }));
