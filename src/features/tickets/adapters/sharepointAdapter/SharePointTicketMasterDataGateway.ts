@@ -165,6 +165,7 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
       projectCode: this.requiredText(project.ProjectCode, "ProjectCode"),
       projectName: this.requiredText(project.ProjectName, "ProjectName"),
       deviceCode: device ? this.requiredText(device.DeviceCode, "DeviceCode") : undefined,
+      deviceName: device ? this.optionalText(device.DeviceName) : undefined,
       serialNumber: device ? this.optionalText(device.SerialNumberNormalized) : undefined,
     };
   }

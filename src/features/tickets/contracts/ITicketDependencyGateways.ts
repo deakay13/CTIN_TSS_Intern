@@ -260,6 +260,8 @@ export interface IMasterDataSnapshot {
   readonly projectCode?: string;
   readonly projectName?: string;
   readonly deviceCode?: string;
+  /** Canonical device name captured with the Ticket scope snapshot. */
+  readonly deviceName?: string;
   readonly serialNumber?: string;
 }
 

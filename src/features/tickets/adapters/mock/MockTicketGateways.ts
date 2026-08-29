@@ -148,6 +148,7 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
       projectName: `Project ${input.projectId}`,
       customerName: `Customer ${input.customerId}`,
       deviceCode: input.deviceId ? `DEV-${input.deviceId}` : undefined,
+      deviceName: input.deviceId ? `Device ${input.deviceId}` : undefined,
       serialNumber: input.deviceId ? `SN-${input.deviceId}` : undefined,
     };
   }

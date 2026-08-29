@@ -373,6 +373,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       })).resolves.toMatchObject({
         deviceId: 100,
         deviceCode: "DEV-100",
+        deviceName: "Second Device",
       });
     });
 

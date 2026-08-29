@@ -54,6 +54,52 @@ describe("mapSharePointTicket", () => {
     expect(ticket.customerSnapshot).toMatchObject({ id: 52, code: "CTIN-HN" });
   });
 
+  it("fills the device name from the expanded Device lookup when a legacy snapshot has no name", () => {
+    const ticket = mapSharePointTicket({
+      Id: 94,
+      TicketCode: "TSS-2026-0094",
+      Subject: "Legacy device snapshot",
+      Status: "New",
+      Channel: "Manual",
+      DeviceIdId: 901,
+      DeviceCode: "DEV-901",
+      DeviceId: { Id: 901, DeviceCode: "DEV-901", DeviceName: "Core Router" },
+      DeviceSnapshotJson: JSON.stringify({ id: 901, code: "DEV-901", serialNumber: "SN-901" }),
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+    });
+
+    expect(ticket.deviceSnapshot).toEqual({
+      id: 901,
+      code: "DEV-901",
+      name: "Core Router",
+      serialNumber: "SN-901",
+    });
+    expect(STANDARD_TICKET_SELECT_FIELDS).toContain("DeviceId/DeviceName");
+  });
+
+  it("preserves a persisted device name while filling only missing snapshot fields", () => {
+    const ticket = mapSharePointTicket({
+      Id: 95,
+      TicketCode: "TSS-2026-0095",
+      Subject: "Persisted device snapshot",
+      Status: "New",
+      Channel: "Manual",
+      DeviceIdId: 902,
+      DeviceCode: "DEV-902",
+      DeviceId: { Id: 902, DeviceCode: "DEV-902", DeviceName: "Current Router Name" },
+      DeviceSnapshotJson: JSON.stringify({ id: 902, code: "DEV-902", name: "Historical Router Name" }),
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+    });
+
+    expect(ticket.deviceSnapshot).toMatchObject({
+      id: 902,
+      code: "DEV-902",
+      name: "Historical Router Name",
+    });
+  });
+
   it("persists an OutOfScope Ticket without fabricated scope lookups", () => {
     const payload = serializeTicketCreate({
       id: 0,

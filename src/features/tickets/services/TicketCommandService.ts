@@ -178,6 +178,7 @@ export class TicketCommandService implements ITicketCommandService {
       projectCode?: string;
       projectName?: string;
       deviceCode?: string;
+      deviceName?: string;
       serialNumber?: string;
     } | undefined;
     let outOfScopeSla: { severityId: number; snapshot: ITicketSlaSnapshot } | undefined;
@@ -259,7 +260,14 @@ export class TicketCommandService implements ITicketCommandService {
       scopeStatus: String(scopeResolutionState) === "Matched" ? "InScope" : String(scopeResolutionState) === "NeedsReview" ? "NeedsReview" : String(scopeResolutionState) === "OutOfScope" ? "OutOfScope" : command.scopeStatus,
       customerSnapshot: snapshot ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName } : undefined,
       projectSnapshot: snapshot ? { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName } : undefined,
-      deviceSnapshot: snapshot?.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber } : undefined,
+      deviceSnapshot: snapshot?.deviceId
+        ? {
+          id: snapshot.deviceId,
+          code: snapshot.deviceCode,
+          name: snapshot.deviceName,
+          serialNumber: snapshot.serialNumber,
+        }
+        : undefined,
       slaSnapshot: outOfScopeSla?.snapshot,
       createdAt,
       version: "1",
@@ -350,7 +358,14 @@ export class TicketCommandService implements ITicketCommandService {
       scopeStatus: "OutOfScope",
       customerSnapshot: { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName },
       projectSnapshot: { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName },
-      deviceSnapshot: snapshot.deviceId ? { id: snapshot.deviceId, code: snapshot.deviceCode, serialNumber: snapshot.serialNumber || current.serialNumber } : undefined,
+      deviceSnapshot: snapshot.deviceId
+        ? {
+          id: snapshot.deviceId,
+          code: snapshot.deviceCode,
+          name: snapshot.deviceName,
+          serialNumber: snapshot.serialNumber || current.serialNumber,
+        }
+        : undefined,
       version: nextTicketVersion(current),
     };
     const warnings: string[] = [];

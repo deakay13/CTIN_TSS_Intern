@@ -135,6 +135,33 @@ describe("TicketCommandService", () => {
     expect(sla.calls).not.toContain("start:1");
   });
 
+  it("captures the canonical device name in the Ticket snapshot", async () => {
+    const { service, masterData } = createService();
+    masterData.deviceProjects.set(3, 2);
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-device-name-snapshot",
+      subject: "Device snapshot",
+      description: "The device name must remain visible after reload.",
+      source: "Manual",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+      deviceId: 3,
+      serialNumber: "SN-3",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value?.deviceSnapshot).toEqual(expect.objectContaining({
+      id: 3,
+      code: "DEV-3",
+      name: "Device 3",
+      serialNumber: "SN-3",
+    }));
+  });
+
   it("creates an OutOfScope Ticket from the serial and starts the code-based SLA without master-data lookups", async () => {
     const { service, sla, masterData, store, access } = createService();
     const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
@@ -313,7 +340,7 @@ describe("TicketCommandService", () => {
   });
 
   it("fills canonical scope during correction without replacing the OutOfScope SLA", async () => {
-    const { service, sla, store, access } = createService();
+    const { service, sla, store, access, masterData } = createService();
     const created = await service.create({
       actor,
       occurredAt: new Date("2026-08-01T00:00:00.000Z"),
@@ -328,6 +355,7 @@ describe("TicketCommandService", () => {
       ticketType: "Incident",
     });
     expect(created.ok).toBe(true);
+    masterData.deviceProjects.set(3, 2);
 
     const corrected = await service.correctScope({
       actor,
@@ -337,6 +365,7 @@ describe("TicketCommandService", () => {
       ticketId: created.value!.id,
       customerId: 1,
       projectId: 2,
+      deviceId: 3,
       reason: "Khach hang da xac nhan du an.",
     });
 
@@ -346,6 +375,10 @@ describe("TicketCommandService", () => {
       scopeStatus: "OutOfScope",
       customerId: 1,
       projectId: 2,
+      deviceSnapshot: expect.objectContaining({
+        id: 3,
+        name: "Device 3",
+      }),
     }));
     expect(store.activities.filter((activity) => activity.persistenceState === "Pending")).toHaveLength(0);
     expect(sla.calls).not.toContain(`startCorrected:${created.value!.id}:2:15`);

@@ -6,6 +6,7 @@ import {
   TICKET_SCOPE_STATUSES,
   TICKET_SCOPE_RESOLUTION_STATES,
   normalizeTicketScopeResolutionState,
+  type ITicketDeviceSnapshot,
   type ITicketReadModel,
   type ITicketSlaSnapshot,
   type TktStatus,
@@ -81,6 +82,7 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   `${TICKET_FIELDS.projectLookup}/ProjectCode`,
   `${TICKET_FIELDS.deviceLookup}/Id`,
   `${TICKET_FIELDS.deviceLookup}/DeviceCode`,
+  `${TICKET_FIELDS.deviceLookup}/DeviceName`,
   `${TICKET_FIELDS.severityLookup}/Id`,
   `${TICKET_FIELDS.severityLookup}/SeverityCode`,
   `${TICKET_FIELDS.severityLookup}/Level`,
@@ -167,6 +169,15 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const customerLookup = lookupObject(item[TICKET_FIELDS.customerLookup]);
   const projectLookup = lookupObject(item[TICKET_FIELDS.projectLookup]);
   const deviceLookup = lookupObject(item[TICKET_FIELDS.deviceLookup]);
+  const persistedDeviceSnapshot = deviceId
+    ? parseSnapshot<ITicketDeviceSnapshot>(item[TICKET_FIELDS.deviceSnapshotJson], TICKET_FIELDS.deviceSnapshotJson)
+    : undefined;
+  const resolvedDeviceCode = persistedDeviceSnapshot?.code
+    || deviceCode
+    || optionalText(deviceLookup?.DeviceCode);
+  const resolvedDeviceName = persistedDeviceSnapshot?.name
+    || optionalText(deviceLookup?.DeviceName)
+    || resolvedDeviceCode;
   const assignedTeamLookup = lookupObject(item[TICKET_FIELDS.assignedTeamLookup]);
 
   return {
@@ -215,11 +226,12 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
         }
       : undefined,
     deviceSnapshot: deviceId
-      ? parseSnapshot(item[TICKET_FIELDS.deviceSnapshotJson], TICKET_FIELDS.deviceSnapshotJson) || {
-          id: deviceId,
-          code: deviceCode || optionalText(deviceLookup?.DeviceCode),
-          serialNumber,
-          name: optionalText(deviceLookup?.DeviceCode),
+      ? {
+          ...persistedDeviceSnapshot,
+          id: persistedDeviceSnapshot?.id || deviceId,
+          code: resolvedDeviceCode,
+          name: resolvedDeviceName,
+          serialNumber: persistedDeviceSnapshot?.serialNumber || serialNumber,
         }
       : undefined,
     slaSnapshot: parseSlaSnapshot(item[TICKET_FIELDS.slaSnapshotJson]),
@@ -268,7 +280,17 @@ export function mapSharePointTicketsPartially(items: readonly TicketListItem[]):
   return { items: tickets, failures };
 }
 
-function lookupObject(value: unknown): { Id?: number; Title?: string; CustomerCode?: string; ProjectCode?: string; DeviceCode?: string; SeverityCode?: string; Level?: string; TeamCode?: string } | undefined {
+function lookupObject(value: unknown): {
+  Id?: number;
+  Title?: string;
+  CustomerCode?: string;
+  ProjectCode?: string;
+  DeviceCode?: string;
+  DeviceName?: string;
+  SeverityCode?: string;
+  Level?: string;
+  TeamCode?: string;
+} | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
 }
 
