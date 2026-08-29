@@ -388,13 +388,90 @@ export class TicketCommandService implements ITicketCommandService {
   public async triage(command: ITriageTicketCommand): Promise<ITicketCommandResult<ITicketReadModel>> {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
-    if ((current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus)) === "OutOfScope") return this.failure("ValidationFailed", "Ticket Ngoài phạm vi đã có SLA; không cần phân loại lại theo Project.");
+    const currentScopeState = current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus);
+    const isOutOfScope = currentScopeState === "OutOfScope";
     if (!(await this.isActionAllowed(command.actor, current, "ticket.triage"))) return this.failure("Forbidden", "Actor cannot triage this ticket.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
     const priority = command.priority || current.priority;
     if (!priority?.trim()) return this.failure("ValidationFailed", "Priority is required for triage.");
+
+    if (isOutOfScope) {
+      const outOfScopeGateway = this.sla as ITicketSlaGateway & {
+        resolveOutOfScope?(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
+      };
+      let effectiveSeverityId = current.severityId;
+      let effectiveSlaSnapshot = current.slaSnapshot;
+
+      // A Ticket created through the SN-first flow already carries the
+      // published OutOfScope snapshot. Resolve it only for legacy/incomplete
+      // rows so triage never falls back to a Project mapping.
+      if (!effectiveSeverityId || !effectiveSlaSnapshot?.policyCode) {
+        if (!outOfScopeGateway.resolveOutOfScope) {
+          return this.failure("NotConfigured", "SLA Ngoài phạm vi chưa được cấu hình cho Ticket.");
+        }
+        try {
+          const resolved = await outOfScopeGateway.resolveOutOfScope({
+            slaCode: "Out of scope",
+            occurredAt: command.occurredAt,
+          });
+          effectiveSeverityId = resolved.severityId;
+          effectiveSlaSnapshot = resolved.snapshot;
+        } catch (error) {
+          return this.failure("SlaNotConfigured", error instanceof Error ? error.message : "Không thể xác định SLA Ngoài phạm vi.");
+        }
+      }
+
+      if (!effectiveSeverityId || command.severityId !== effectiveSeverityId) {
+        return this.failure("ValidationFailed", "Mức độ nghiêm trọng phải khớp với SLA Ngoài phạm vi đã được cấu hình.", {
+          scope: "Severity",
+          severityId: effectiveSeverityId,
+        });
+      }
+
+      const updated = await this.store.update(command.ticketId, {
+        status: "Triage",
+        severityId: effectiveSeverityId,
+        ticketType: command.ticketType.trim(),
+        priority,
+        ...(effectiveSlaSnapshot && !current.slaSnapshot ? { slaSnapshot: effectiveSlaSnapshot } : {}),
+        version: nextTicketVersion(current),
+      }, command.expectedVersion);
+
+      let finalTicket = effectiveSlaSnapshot && !updated.slaSnapshot
+        ? { ...updated, slaSnapshot: effectiveSlaSnapshot }
+        : updated;
+      let slaWarning: string | undefined;
+      if (this.sla.startOutOfScope) {
+        try {
+          const started = await this.sla.startOutOfScope(updated, "Out of scope");
+          if (started) {
+            // Keep any historical deadline/state fields when an idempotent
+            // gateway returns only the relation identity.
+            finalTicket = {
+              ...finalTicket,
+              slaSnapshot: { ...(finalTicket.slaSnapshot || {}), ...started },
+            };
+          }
+        } catch (error) {
+          slaWarning = `Ticket ${updated.ticketCode} đã phân loại nhưng chưa đồng bộ được SLA Ngoài phạm vi.`;
+          ticketDiagnosticWarn("[TKT_TRIAGE_OUT_OF_SCOPE_SLA_FAILED]", {
+            ticketId: updated.id,
+            ticketCode: updated.ticketCode,
+            error,
+          });
+        }
+      }
+
+      await this.appendActivity(finalTicket.id, "Triage", command, current, finalTicket, `Triaged OutOfScope: Severity ${effectiveSeverityId}, Type ${command.ticketType}`);
+      await this.notify(finalTicket.id, "Triaged", command.actor.userId);
+
+      return slaWarning
+        ? { ok: true, value: finalTicket, code: "CompletedWithWarnings", warning: slaWarning }
+        : { ok: true, value: finalTicket };
+    }
+
     try {
       await this.masterData.validateAndSnapshot({
         customerId: current.customerId,

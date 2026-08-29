@@ -40,4 +40,50 @@ describe("useTicketTriageVM SLA fallback", () => {
     expect(resolveSlaConfiguration).toHaveBeenCalledWith(44, 3);
     expect(vm.slaResolution?.policyCode).toBe("SLA-DEFAULT");
   });
+
+  it("resolves the OutOfScope SLA without a Project and supplies its Severity", async () => {
+    const resolveSlaConfiguration = jest.fn();
+    const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
+      severityId: 15,
+      policyCode: "Out of scope",
+      policyRevisionLabel: "1.0",
+      state: "OnTrack",
+      responseMinutes: 60,
+    });
+    let vm!: ReturnType<typeof useTicketTriageVM>;
+    const ticket = {
+      id: 20,
+      status: "New",
+      scopeResolutionState: "OutOfScope",
+      scopeStatus: "OutOfScope",
+      severityId: undefined,
+      ticketType: "Incident",
+      priority: "P2",
+    } as ITicket;
+    const severities = [{ id: 15, code: "SVRT-15", label: "Mức độ 15" }];
+    const Harness: React.FC = () => {
+      vm = useTicketTriageVM({
+        ticket,
+        severities,
+        resolveSlaConfiguration,
+        resolveOutOfScopeSla,
+        onSubmitTriage: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(resolveOutOfScopeSla).toHaveBeenCalledTimes(1);
+    expect(resolveSlaConfiguration).not.toHaveBeenCalled();
+    expect(vm.values.severityId).toBe(15);
+    expect(vm.values.severity).toBe("SVRT-15");
+    expect(vm.slaResolution?.policyCode).toBe("Out of scope");
+    expect(vm.slaCheckStatus).toBe("valid");
+  });
 });

@@ -172,6 +172,54 @@ describe("TicketCommandService", () => {
     expect(access.actionCalls).not.toContain("ticket.out_of_scope.create");
   });
 
+  it("triages an OutOfScope Ticket with the existing SLA and without Project validation", async () => {
+    const { service, sla, masterData, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-triage-create",
+      subject: "Unknown device",
+      description: "Serial is not in the support catalogue",
+      source: "Manual",
+      requesterEmail: actor.email,
+      serialNumber: "TOC-OOS-TRIAGE-001",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+    expect(created.ok).toBe(true);
+
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+    const validateSla = jest.spyOn(sla, "validateConfiguration");
+    validateAndSnapshot.mockClear();
+    validateSla.mockClear();
+    sla.calls.length = 0;
+
+    const result = await service.triage({
+      actor,
+      occurredAt: new Date("2026-08-01T00:10:00.000Z"),
+      correlationId: "corr-out-of-scope-triage",
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      severityId: 15,
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({
+      status: "Triage",
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+      severityId: 15,
+      slaSnapshot: expect.objectContaining({ policyCode: "Out of scope" }),
+    }));
+    expect(validateAndSnapshot).not.toHaveBeenCalled();
+    expect(validateSla).not.toHaveBeenCalled();
+    expect(sla.calls).toContain(`startOutOfScope:${created.value!.id}:Out of scope`);
+    expect((await store.listActivities(created.value!.id)).some((activity) => activity.type === "Triage")).toBe(true);
+  });
+
   it("does not create a Corrected Ticket directly; scope supplementation uses Ticket detail", async () => {
     const { service, store } = createService();
 

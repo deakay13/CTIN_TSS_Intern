@@ -15,6 +15,8 @@ export interface IUseTicketFormCatalogOptions {
   ticketTypeOptions?: readonly ITicketTypeOption[];
   activeCustomerId?: number;
   activeProjectId?: number;
+  /** Triage of an OutOfScope ticket uses the published global SLA severity catalog. */
+  isOutOfScope?: boolean;
   includeTeamMembers?: boolean;
   mode?: "create" | "triage" | "assignment" | "idle";
 }
@@ -39,6 +41,7 @@ export const useTicketFormCatalog = ({
   ticketTypeOptions,
   activeCustomerId,
   activeProjectId,
+  isOutOfScope = false,
   includeTeamMembers = false,
   mode = "create",
 }: IUseTicketFormCatalogOptions) => {
@@ -69,7 +72,7 @@ export const useTicketFormCatalog = ({
 
   const [isLoadingProjects, setIsLoadingProjects] = React.useState(Boolean(catalogAdapter && activeCustomerId));
   const [isLoadingSeverities, setIsLoadingSeverities] = React.useState(
-    Boolean(catalogAdapter && activeProjectId && (mode === "create" || mode === "triage")),
+    Boolean(catalogAdapter && (activeProjectId || (mode === "triage" && isOutOfScope)) && (mode === "create" || mode === "triage")),
   );
   const [preferredSeverityId, setPreferredSeverityId] = React.useState<number | undefined>();
   const [severityConfigurationMessage, setSeverityConfigurationMessage] = React.useState<string | undefined>();
@@ -154,9 +157,9 @@ export const useTicketFormCatalog = ({
     };
   }, [catalogAdapter, includeTeamMembers, mode, reloadToken]);
 
-  // Create and Triage may only select severities covered by an effective SLA mapping of
-  // the ticket's current Project. The SLA gateway resolves duplicate mappings
-  // using their configured Priority before returning this coverage.
+  // Create and in-scope Triage may only select severities covered by an effective
+  // SLA mapping of the ticket's current Project. OutOfScope Triage deliberately
+  // uses the global catalog because it has no Project mapping to inspect.
   React.useEffect(() => {
     if (!catalogAdapter || (mode !== "create" && mode !== "triage")) return;
     let isMounted = true;
@@ -164,6 +167,21 @@ export const useTicketFormCatalog = ({
     setSeverities([]);
     setPreferredSeverityId(undefined);
     setSeverityConfigurationMessage(undefined);
+
+    if (mode === "triage" && isOutOfScope) {
+      setIsLoadingSeverities(true);
+      void catalogAdapter.loadSeverities().then((loaded) => {
+        if (!isMounted) return;
+        setSeverities(loaded);
+      }).catch((reason: unknown) => {
+        if (!isMounted) return;
+        setError(toTicketUserMessage(reason, "Không thể tải danh mục mức độ nghiêm trọng cho SLA Ngoài phạm vi."));
+      }).finally(() => {
+        if (isMounted) setIsLoadingSeverities(false);
+      });
+      return () => { isMounted = false; };
+    }
+
     if (!activeProjectId) {
       setIsLoadingSeverities(false);
       return () => { isMounted = false; };
@@ -196,7 +214,7 @@ export const useTicketFormCatalog = ({
     });
 
     return () => { isMounted = false; };
-  }, [activeProjectId, catalogAdapter, mode, reloadToken]);
+  }, [activeProjectId, catalogAdapter, isOutOfScope, mode, reloadToken]);
 
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.

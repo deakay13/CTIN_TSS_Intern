@@ -144,6 +144,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const [triageRoutingContext, setTriageRoutingContext] = React.useState<Pick<ITicketRoutingContext, "severity" | "slaKey">>();
   const statusSubmissionRef = React.useRef(false);
   const effectiveCapabilities = capabilities || ticket?.workflowCapabilities;
+  const isOutOfScope = Boolean(ticket && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope"));
   const hasCapability = React.useCallback(
     (action: TicketActionType): boolean => hasTicketActionCapability(action, ticket, effectiveCapabilities),
     [effectiveCapabilities, ticket],
@@ -158,10 +159,27 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     priorityOptions,
     activeCustomerId: ticket?.customerId,
     activeProjectId: ticket?.supportProjectId,
+    isOutOfScope,
     mode: catalogMode,
   });
 
-  // Effective severities come only from the current Project SLA coverage.
+  const resolveSlaConfiguration = React.useCallback(
+    (projectId: number, severityId: number) => {
+      if (!catalogAdapter) return Promise.reject(new Error("SLA configuration gateway is not configured for Ticket triage."));
+      return catalogAdapter.resolveSlaConfiguration(projectId, severityId);
+    },
+    [catalogAdapter],
+  );
+  const resolveOutOfScopeSla = React.useCallback(
+    () => {
+      if (!catalogAdapter) return Promise.reject(new Error("SLA Ngoài phạm vi chưa được cấu hình cho Ticket."));
+      return catalogAdapter.resolveOutOfScopeSla();
+    },
+    [catalogAdapter],
+  );
+
+  // Effective severities come from Project coverage for normal Tickets and
+  // from the global catalog for OutOfScope triage.
   const effectiveSeverities = React.useMemo(() => {
     return catalog.severities;
   }, [catalog.severities]);
@@ -458,9 +476,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           onSubmitTriage={handleTriageSubmit}
           onTriageSaved={setTriageRoutingContext}
           priorityOptions={effectivePriorityOptions}
-          resolveSlaConfiguration={catalogAdapter
-            ? (projectId, severityId) => catalogAdapter.resolveSlaConfiguration(projectId, severityId)
-            : undefined}
+          resolveSlaConfiguration={catalogAdapter ? resolveSlaConfiguration : undefined}
+          resolveOutOfScopeSla={isOutOfScope ? resolveOutOfScopeSla : undefined}
           isLoadingSeverities={catalog.isLoadingSeverities}
           severities={effectiveSeverities}
           routingAdapter={routingAdapter}

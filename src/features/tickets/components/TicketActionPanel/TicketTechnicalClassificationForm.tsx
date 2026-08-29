@@ -26,6 +26,8 @@ export interface ITicketTechnicalClassificationFormProps {
   priorityOptions?: readonly { value: string; label: string }[];
   isLoadingSeverities?: boolean;
   severityConfigurationMessage?: string;
+  /** OutOfScope severity is supplied by the published OutOfScope SLA. */
+  severityDisabled?: boolean;
   disabled?: boolean;
   errors?: Partial<Record<keyof ITicketTechnicalClassificationValues, string>>;
   onChange<K extends keyof ITicketTechnicalClassificationValues>(
@@ -43,6 +45,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   priorityOptions = [],
   isLoadingSeverities = false,
   severityConfigurationMessage,
+  severityDisabled = false,
   disabled = false,
   errors = {},
   onChange,
@@ -105,7 +108,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
 
       <div className={styles.formGrid}>
         <DropdownField
-          disabled={disabled || isLoadingSeverities || severityDropdownOptions.length === 0}
+          disabled={disabled || severityDisabled || isLoadingSeverities || severityDropdownOptions.length === 0}
           error={errors.severityId}
           label="Mức độ nghiêm trọng"
           onChange={(val) => {
