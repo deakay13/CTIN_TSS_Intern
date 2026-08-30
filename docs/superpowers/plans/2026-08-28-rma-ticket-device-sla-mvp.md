@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Do not run `git add`, `git commit`, `git push`, merge, rebase, or create a PR unless the user gives a separate explicit Git instruction.
 
-**Goal:** Xây dựng RMA nội bộ liên kết Ticket, Device và lịch sử thay thế thiết bị; hỗ trợ cả nhánh sửa và đổi thiết bị; giữ vòng đời Ticket/SLA độc lập với vòng đời RMA; cung cấp menu RMA riêng, phân quyền RBAC, audit, retry và giao diện responsive.
+**Goal:** Xây dựng RMA nội bộ liên kết Ticket, Device, lịch sử thay thế và Vendor Communication; hỗ trợ cả nhánh sửa và đổi thiết bị; giữ vòng đời Ticket/SLA/Communication độc lập với vòng đời RMA; cung cấp menu RMA riêng, phân quyền RBAC, audit, retry và giao diện responsive.
 
-**Architecture:** Feature mới tuân theo `Page/Component → ViewModel → Service → Repository`. RMA sở hữu state machine, dữ liệu `TSS_RMACases`/`TSS_RMAEvents` và các port trung lập. Adapter tại composition root đọc Ticket, ghi Ticket Activity, thao tác MDM, kiểm tra RBAC và tạo notification; RMA không import Service/Repository nội bộ của Ticket, SLA hoặc MDM. Replacement dùng operation log idempotent vì SharePoint không có transaction nhiều list.
+**Architecture:** Feature mới tuân theo `Page/Component → ViewModel → Service → Repository`. RMA sở hữu state machine, dữ liệu `TSS_RMACases`/`TSS_RMAEvents` và các port trung lập. Adapter tại composition root đọc Ticket/Communication, ghi Ticket Activity, thao tác MDM, kiểm tra RBAC và tạo notification; RMA không import Service/Repository nội bộ của Ticket, SLA, MDM hoặc TKT Communication. `TSS_TicketCommunicationThreads.RmaCaseId` là liên kết vật lý duy nhất; RMA chỉ đọc summary/evidence reference qua port. Replacement dùng operation log idempotent vì SharePoint không có transaction nhiều list.
 
 **Tech Stack:** SPFx 1.20, React 17, TypeScript 4.7, Fluent UI v8, React Router 6, SharePoint REST/OData, Jest 29, `ts-jest`, `react-test-renderer`, Power Automate email gateway hiện hữu.
 
@@ -15,7 +15,7 @@
 - Nguồn schema đầu tiên và bắt buộc là `.docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json`; không suy đoán list title, internal field name, kiểu cột hoặc lookup target từ nhãn UI.
 - RMA là hồ sơ nội bộ CTIN. Vendor/Cisco không đăng nhập hệ thống và không có Permission Assignment.
 - Ticket và RMA có hai vòng đời độc lập. Ticket được Resolve/Close khi dịch vụ đã phục hồi; Replacement RMA chỉ Closed khi có `DefectiveDeviceReturnedAt` (Ngày trả Cisco). RMA không tự Resolve, Close, Cancel, Waiting hoặc InProgress Ticket.
-- RMA không có port ghi SLA. `WaitingReason = Vendor`, pause/resume và phê duyệt SLA tiếp tục dùng workflow Ticket/SLA hiện hữu. Mở RMA hoặc nhận phản hồi vendor không tự pause SLA.
+- RMA không có port ghi SLA. Policy hiện hành chỉ tạo pause request cho `Customer` hoặc `ApprovedHold`; `WaitingReason = Vendor` không pause SLA. Nếu BA muốn cho phép pause Vendor thì phải mở change Ticket/SLA riêng, không triển khai lẫn trong RMA MVP.
 - Ticket giữ nguyên `DeviceId`, `DeviceCode`, `SerialNumber` và `DeviceSnapshotJson` ban đầu. Không được cập nhật các field này từ RMA.
 - Repair giữ nguyên Device và serial cũ, không tạo Device mới, không tạo `TSS_DeviceReplacements`, và Closed ngay trong operation xác nhận lắp đặt/kiểm tra đạt.
 - Replacement chỉ tạo Device mới sau khi lắp đặt/kiểm tra đạt. Device mới được append vào `TSS_Projects.DeviceId`; Device cũ vẫn thuộc Project nhưng chuyển SharePoint Choice `Thay thế`; tạo đúng một lineage theo `ReplacementKey = RMA:{RmaCaseId}`.
@@ -25,6 +25,9 @@
 - Mọi update case/event dùng ETag/`IF-MATCH`; không dùng `ListRepository.updateItem` với wildcard cho RMA mutation có concurrency requirement.
 - Mọi operation mutation có key ổn định; retry không tạo trùng case, event, Device, Project link, lineage, Ticket Activity hoặc Notification Log.
 - `TSS_RMAEvents` là timeline nghiệp vụ chính. SharePoint Version History chỉ là lớp kiểm toán kỹ thuật dự phòng.
+- TKT Communication sở hữu Vendor thread, message, `.eml`, body HTML/text đã sanitize và attachment. RMA không lưu bản sao binary/body và không thêm `CommunicationThreadId` vào `TSS_RMACases`; lookup duy nhất là `TSS_TicketCommunicationThreads.RmaCaseId`.
+- Nhận email hãng chỉ tạo Communication message/archive và notification. Không tự đổi RMA/Ticket/SLA hoặc tạo RMA Event; actor phải xác minh rồi gọi action RMA có permission. Evidence trong RMA chỉ là reference đã được Communication port xác minh.
+- Quyền `rma.*` và `ticket.communication.*` độc lập. RMA Detail không được lộ subject, recipient, message count, URL `.eml` hoặc attachment khi Communication port trả `Forbidden`.
 - Lookup read phải `$select` child field và `$expand`; lookup write dùng `FieldNameId` với ID số. `OwnerId` và `ActorId` là Lookup `TSS_Employees`, không phải Person, nên không gọi `ensureUser` cho hai field này.
 - Date milestone dùng SharePoint Date Only và helper date hiện hữu; không tạo helper trùng trong `src/core`. UI hiển thị theo `Asia/Ho_Chi_Minh`, không lệch ngày do UTC.
 - Không query không giới hạn, không dùng `$top >= 5000`, không dùng OData `ne` trên list lớn; paging theo opaque `nextLink`.
@@ -34,7 +37,7 @@
 - Responsive bắt buộc tại 375, 768, 1024 và 1440 px; mobile `<=768`, tablet `769–1024`, desktop `>=1025`.
 - Không xóa legacy `src/features/assets` trong task này. Chỉ ngắt mọi consumer runtime để không còn hai nguồn RMA hoạt động; cleanup vật lý là task riêng sau khi có yêu cầu xóa.
 - Không sửa thuật toán của task mapping SN trong `SharePointTicketCatalogGateway`, `TicketCatalogValidationService`, `AssetSerialRepository` hoặc `DeviceLookupRepository`. `RmaMdmAdapter` phải gọi các public resolver/check hiện hữu tại composition; nếu task SN thay đổi contract sau khi conflict được giải quyết, chỉ cập nhật adapter call site, không sao chép hoặc fork thuật toán normalize/SN→Device→Project.
-- Worktree hiện có thay đổi không liên quan và ba file conflict `UU`: `src/features/supportCatalog/components/AssetManager/useAssetHooks.ts`, `src/features/supportCatalog/components/ProjectManager/ManagedProjects.tsx`, `src/features/supportCatalog/viewmodels/useAssetList.ts`. Executor phải dừng trước Task 1 nếu còn bất kỳ `UU`; không tự resolve, reset hoặc ghi đè conflict.
+- Baseline kiểm tra ngày 2026-08-28 cho thấy worktree không còn conflict `UU`. Executor vẫn phải chạy lại `git status --short`; nếu phát sinh `UU` hoặc thay đổi chồng lấn thì dừng, không tự resolve/reset/ghi đè.
 - Không sửa trực tiếp `src/config/EnvConfig.ts`; cập nhật `.env` và `.env.staging`, sau đó để Gulp sinh file cấu hình.
 - Mọi command commit trong plan chỉ là nhãn checkpoint. Executor phải bỏ qua nếu người dùng chưa cấp quyền Git rõ ràng trong turn hiện tại.
 
@@ -52,9 +55,10 @@
 8. Access/runtime composition.
 9. ViewModel/UI.
 10. Ticket, route/sidebar và MDM cutover.
-11. Regression, build, runbook và UAT evidence.
+11. TKT Communication runtime/schema/permission dependency và RMA card/evidence integration.
+12. Regression, build, runbook và UAT evidence.
 
-Không bắt đầu UI trước khi Tasks 1–9 pass. Không chạy SharePoint migration apply trong implementation local.
+Không bắt đầu UI trước khi Tasks 1–9 pass. Không bật Communication card/evidence picker trước khi task TKT Communication đã provision list/runtime/public read API và permission. RMA core vẫn phải chạy khi port trả `Unavailable`; Definition of Done cho tích hợp chỉ đạt khi dependency TKT sẵn sàng. Không chạy SharePoint migration apply trong implementation local.
 
 ---
 
@@ -78,7 +82,7 @@ Không bắt đầu UI trước khi Tasks 1–9 pass. Không chạy SharePoint m
 - `src/features/rma/policies/RmaEligibilityPolicy.ts` — Ticket/Project/Device eligibility, active case và scope snapshot.
 - `src/features/rma/policies/RmaPermissionPolicy.ts` — permission theo action/resource, deny-by-default.
 - `src/features/rma/contracts/IRmaRepositories.ts` — case/event repository và ETag/idempotency contracts.
-- `src/features/rma/contracts/IRmaIntegrationPorts.ts` — Ticket, MDM, authorization, employee, recipient và notification ports.
+- `src/features/rma/contracts/IRmaIntegrationPorts.ts` — Ticket, MDM, authorization, employee, recipient, notification và read-only Vendor Communication ports.
 - `src/features/rma/services/RmaCaseService.ts` — prepare/create/update/assign và read facade.
 - `src/features/rma/services/RmaWorkflowService.ts` — simple transitions, repair close, reject/cancel/reopen/correction/retry dispatch.
 - `src/features/rma/services/RmaReplacementCoordinator.ts` — idempotent multi-list replacement operation.
@@ -101,12 +105,12 @@ Không bắt đầu UI trước khi Tasks 1–9 pass. Không chạy SharePoint m
 - `src/features/rma/access/RmaAccessContext.tsx` — loading/error/reload provider và hook.
 - `src/features/rma/viewmodels/useRmaCreateVM.ts` — eligibility, prefill, form state, validation, submit/retry.
 - `src/features/rma/viewmodels/useRmaListVM.ts` — search/filter/cursor paging.
-- `src/features/rma/viewmodels/useRmaDetailVM.ts` — case/timeline/actions/mutation/retry.
+- `src/features/rma/viewmodels/useRmaDetailVM.ts` — case/timeline/actions/mutation/retry và Communication summary/evidence states.
 - `src/features/rma/components/TicketRmaExtension.tsx` — action trung lập gắn vào Ticket detail extension slot.
 - `src/features/rma/components/RmaCreatePanel.tsx` — Fluent UI v8 panel khởi tạo/backfill.
 - `src/features/rma/components/RmaStatusBar.tsx` — status/milestone accessible.
 - `src/features/rma/components/RmaListPageContent.tsx` — filters, desktop table, mobile cards.
-- `src/features/rma/components/RmaDetailPageContent.tsx` — header, Ticket/SLA, Device, dates, timeline, actions.
+- `src/features/rma/components/RmaDetailPageContent.tsx` — header, Ticket/SLA, Device, dates, timeline, actions và card `Trao đổi với hãng`.
 - `src/features/rma/components/RmaActionDialogs.tsx` — action forms/confirm/validation summary.
 - `src/features/rma/pages/RmaRoutePage.tsx` — chọn list/detail theo query.
 - `src/features/rma/styles/Rma.module.scss` — responsive/focus/status styles.
@@ -120,6 +124,7 @@ Không bắt đầu UI trước khi Tasks 1–9 pass. Không chạy SharePoint m
 - `src/webparts/tss/composition/rma/RmaMdmAdapter.ts` — Device/Project/SN/replacement operations.
 - `src/webparts/tss/composition/rma/RmaDirectoryAdapter.ts` — Owner/vendor options và actor Employee lookup.
 - `src/webparts/tss/composition/rma/RmaNotificationAdapter.ts` — recipients, NotificationLog outbox và Power Automate dispatch/retry.
+- `src/webparts/tss/composition/rma/RmaVendorCommunicationAdapter.ts` — anti-corruption adapter từ TKT Communication public read API sang RMA summary/evidence port; không gửi email hoặc mutation TKT.
 - `src/webparts/tss/composition/rma/RmaAssetsRoute.tsx` — query-aware `/assets` switch và RMA route guard.
 - `src/webparts/tss/composition/rma/RmaAwareLayout.tsx` — query-aware title/breadcrumb và menu visibility.
 
@@ -145,6 +150,7 @@ Không bắt đầu UI trước khi Tasks 1–9 pass. Không chạy SharePoint m
 - `test/webparts/tss/composition/rma/RmaAdapters.test.ts`
 - `test/webparts/tss/composition/rma/RmaComposition.test.tsx`
 - `test/features/rma/integration/RmaTicketMdmIsolation.test.ts`
+- `test/features/rma/integration/RmaCommunicationIsolation.test.ts`
 
 ### Modify
 
@@ -190,13 +196,7 @@ Run:
 git status --short
 ```
 
-If any line begins with `UU`, stop implementation and report the exact files. Do not run checkout/reset/merge tools and do not edit the conflicted files. At the time this plan was written, the expected blockers were:
-
-```text
-UU src/features/supportCatalog/components/AssetManager/useAssetHooks.ts
-UU src/features/supportCatalog/components/ProjectManager/ManagedProjects.tsx
-UU src/features/supportCatalog/viewmodels/useAssetList.ts
-```
+If any line begins with `UU`, stop implementation and report the exact files. Do not run checkout/reset/merge tools and do not edit the conflicted files. Baseline ngày 2026-08-28 không còn `UU`; không được dùng danh sách conflict lịch sử làm lý do bỏ qua kiểm tra thực tế.
 
 - [ ] **Step 2: Re-read the authoritative inputs**
 
@@ -204,6 +204,7 @@ Read completely:
 
 ```text
 docs/superpowers/specs/2026-08-28-rma-ticket-device-sla-mvp-design.md
+.docs/analysis/2026-08-28-int-email-intake-and-tkt-communication-analysis.md
 .docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json
 .docs/knowledge/sharepoint/ADM/permission/tss-permission-audit-20260827170627Z.json
 ```
@@ -216,9 +217,17 @@ Run without changing code:
 
 ```powershell
 .\node_modules\.bin\jest test/config/envParity.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts test/features/tickets/pages/TicketDetailExtension.test.tsx test/features/supportCatalog/pages/AssetsPage.test.ts --runInBand
+.\node_modules\.bin\jest test/features/assets test/features/supportCatalog/services/AssetService.test.ts test/features/tickets/services/TicketPolicies.test.ts --runInBand
 ```
 
-Record every pre-existing failure. In particular, `TssPermissionMigration.test.ts` currently points at the obsolete path `.docs/knowledge/sharepoint/migrate-tss-permissions.js`; the implementation must correct it to `.docs/knowledge/sharepoint/ADM/permission/migrate-tss-permissions.js` in Task 2.
+Record every pre-existing failure. Baseline đã quan sát ngày 2026-08-28:
+
+- `RmaWorkflowService.test.ts` và `RmaWorkflowTimeline.test.ts` không compile vì fake repository thiếu `getAllCases`.
+- `RmaCasePanel.test.ts` không compile vì component `RmaCasePanel` không tồn tại.
+- `envParity.test.ts` có một failure ngoài phạm vi RMA vì assertion yêu cầu `SupportProjectRepository.ts` import trực tiếp `ENV_TSS_PROJECTS_LIST_TITLE` trong khi code dùng `SupportProjectQueryBuilder`.
+- `TssPermissionMigration.test.ts` đang trỏ path obsolete `.docs/knowledge/sharepoint/migrate-tss-permissions.js`; Task 2 phải sửa thành `.docs/knowledge/sharepoint/ADM/permission/migrate-tss-permissions.js`.
+
+Không gọi các lỗi trên là pre-existing nếu baseline thực tế đã thay đổi. Không sửa failure ngoài phạm vi RMA chỉ để làm xanh; báo rõ blocker nếu nó còn ảnh hưởng full-suite Definition of Done.
 
 - [ ] **Step 4: Prepare a review boundary**
 
@@ -902,7 +911,52 @@ export interface IRmaNotificationPort {
 
 Recipient resolution may be a separate `IRmaRecipientPort`; it must support Owner, old Owner, actor and eligible Team Leads.
 
-- [ ] **Step 5: Run the boundary test**
+- [ ] **Step 5: Define the read-only Vendor Communication port**
+
+Add these exact neutral types to `IRmaIntegrationPorts.ts`:
+
+```ts
+export interface IRmaVendorCommunicationSummary {
+  readonly threadKey: string;
+  readonly ticketId: number;
+  readonly rmaCaseId: number;
+  readonly vendorId?: number;
+  readonly status: "Draft" | "Active" | "Closed" | "Error";
+  readonly lastMessageAt?: string;
+  readonly lastInboundAt?: string;
+  readonly lastOutboundAt?: string;
+  readonly hasNewInbound: boolean;
+  readonly openThreadUrl: string;
+}
+
+export interface IRmaCommunicationEvidenceReference {
+  readonly referenceKey: string;
+  readonly source: "TicketCommunication";
+  readonly threadKey: string;
+  readonly messageKey: string;
+  readonly attachmentKey?: string;
+  readonly label: string;
+  readonly occurredAt: string;
+}
+
+export interface IRmaCommunicationEvidenceCandidate extends IRmaCommunicationEvidenceReference {
+  readonly url: string;
+}
+
+export type IRmaCommunicationAccessResult =
+  | { readonly state: "Available"; readonly summary?: IRmaVendorCommunicationSummary }
+  | { readonly state: "Forbidden" | "Unavailable" };
+
+export interface IRmaVendorCommunicationPort {
+  getLinkedThread(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<IRmaCommunicationAccessResult>;
+  listEvidenceCandidates(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<readonly IRmaCommunicationEvidenceCandidate[]>;
+  resolveEvidence(input: { rmaCaseId: number; ticketId: number; actorEmail: string; referenceKeys: readonly string[] }): Promise<readonly IRmaCommunicationEvidenceReference[]>;
+}
+```
+
+The port has no send/reply/archive/delete method and no RMA/Ticket/SLA mutation. Add compile-time test doubles for `Available`, `Forbidden` and `Unavailable`; assert RMA domain/service source contains no import from the TKT Communication implementation.
+
+- [ ] **Step 6: Run the boundary test**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaPortBoundaries.test.ts --runInBand
@@ -910,7 +964,7 @@ Recipient resolution may be a separate `IRmaRecipientPort`; it must support Owne
 
 Expected: PASS.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [ ] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): define integration ports`.
 
@@ -1031,6 +1085,8 @@ Cover:
 
 For every action test permission, invalid source state, missing required data, future/out-of-order date, stale ETag and retry idempotency.
 
+For `communicationReferenceKeys`, use an `IRmaVendorCommunicationPort` fake and assert the service re-resolves references immediately before `begin` event. Authorized descriptors without file URL are serialized into `EvidenceJson`; unknown/cross-RMA/forbidden references fail with `RMA_COMMUNICATION_REFERENCE_INVALID` before case/event mutation. Email arrival alone never invokes this service or creates an event.
+
 - [ ] **Step 2: Write Ticket/SLA isolation tests**
 
 Use a Ticket port exposing only `getById` and `appendActivity`. Assert each RMA action leaves the Ticket snapshot untouched. There must be no SLA mock or SLA invocation in the test fixture.
@@ -1048,14 +1104,15 @@ The wrapper must:
 1. Reload case and require expectedVersion.
 2. Re-evaluate permission/resource scope.
 3. Validate transition and milestone policy.
-4. Ensure optional evidence attachments by stable operation-prefixed filename and collect safe metadata.
-5. `begin` event by unique operation key with `EvidenceJson` metadata.
-6. If Completed, return current case without a second mutation.
-7. If Pending/Failed, execute idempotent mutation.
-8. Update case with ETag.
-9. Mark event Completed.
-10. Run post-commit effects.
-11. On failure, mark event/case Failed with safe code and rethrow domain error.
+4. Resolve optional Communication `referenceKey` values through `IRmaVendorCommunicationPort.resolveEvidence`; accept only returned descriptors, never persist a Communication file URL and never trust client URL/label.
+5. Ensure optional RMA-local evidence attachments by stable operation-prefixed filename and collect safe metadata; do not copy Communication `.eml`/body/binary.
+6. `begin` event by unique operation key with combined `EvidenceJson` descriptors/metadata.
+7. If Completed, return current case without a second mutation.
+8. If Pending/Failed, execute idempotent mutation.
+9. Update case with ETag.
+10. Mark event Completed.
+11. Run post-commit effects.
+12. On failure, mark event/case Failed with safe code and rethrow domain error.
 
 - [ ] **Step 5: Implement simple transitions**
 
@@ -1313,19 +1370,21 @@ Suggested commit message only: `feat(rma): link ticket activity and notification
 
 ---
 
-### Task 11: Implement MDM and authorization adapters plus runtime composition
+### Task 11: Implement MDM, authorization and Vendor Communication adapters plus runtime composition
 
 **Files:**
 
 - Create: `src/webparts/tss/composition/rma/RmaAuthorizationAdapter.ts`
 - Create: `src/webparts/tss/composition/rma/RmaMdmAdapter.ts`
+- Create: `src/webparts/tss/composition/rma/RmaVendorCommunicationAdapter.ts`
 - Create: `src/webparts/tss/composition/rma/RmaRuntime.ts`
 - Create: `src/features/rma/access/RmaAccessService.ts`
 - Create: `src/features/rma/access/RmaAccessContext.tsx`
 - Create: `test/features/rma/access/RmaAccessService.test.ts`
+- Create: `test/features/rma/integration/RmaCommunicationIsolation.test.ts`
 - Modify: `src/features/rma/index.ts`
 
-**Interfaces:** Produces real SharePoint runtime and deterministic mock runtime; production RMA never uses `operationsRuntime.openRma`.
+**Interfaces:** Produces real SharePoint runtime and deterministic mock runtime; production RMA never uses `operationsRuntime.openRma`. Communication is exposed only through `IRmaVendorCommunicationPort`; the adapter consumes the TKT public read API and never imports its Repository or mutates email/thread state.
 
 - [ ] **Step 1: Write authorization tests**
 
@@ -1344,43 +1403,70 @@ Assert exact SharePoint fields from current schema:
 
 Assert `ensureProjectContainsDevice` preserves all existing Device IDs and appends once.
 
-- [ ] **Step 3: Run tests and verify red**
+- [ ] **Step 3: Write Vendor Communication adapter/isolation tests**
 
-```powershell
-.\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts --runInBand
+Use a structural composition dependency with these required methods from the TKT public read API:
+
+```ts
+interface ITicketCommunicationReadApi {
+  getVendorThreadByRmaCaseId(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<
+    | { state: "Available"; thread?: { threadKey: string; ticketId: number; rmaCaseId: number; vendorId?: number; status: "Draft" | "Active" | "Closed" | "Error"; lastMessageAt?: string; lastInboundAt?: string; lastOutboundAt?: string; hasNewInbound: boolean; openThreadUrl: string } }
+    | { state: "Forbidden" | "Unavailable" }
+  >;
+  listVendorEvidence(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<readonly { threadKey: string; messageKey: string; attachmentKey?: string; label: string; occurredAt: string; url: string }[]>;
+}
 ```
 
-- [ ] **Step 4: Implement authorization adapter**
+Assert:
+
+- missing API returns `Unavailable` and an empty evidence list without failing RMA case/timeline load;
+- `Forbidden` returns no subject, recipient, message count, `.eml` URL or attachment URL;
+- the adapter queries by both `rmaCaseId` and `ticketId` and rejects mismatched results;
+- evidence keys are deterministic: `COMM:{threadKey}:{messageKey}` or `COMM:{threadKey}:{messageKey}:ATT:{attachmentKey}`;
+- `resolveEvidence` intersects requested keys with the current authorized candidate set and rejects unknown, cross-RMA or arbitrary URL input with `RMA_COMMUNICATION_REFERENCE_INVALID`;
+- the RMA feature tree has no import from TKT Communication implementation and the adapter has no send/reply/archive/delete method.
+
+- [ ] **Step 4: Run tests and verify red**
+
+```powershell
+.\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
+```
+
+- [ ] **Step 5: Implement authorization adapter**
 
 Use the RBAC v2 repositories and `AuthorizationService`, not `ISupportAccess`/`SupportAction`. Evaluate resource fields with Project/Customer codes and actor ownership/assignment snapshots. Cache only within a short-lived access snapshot; service mutations reevaluate immediately before write.
 
-- [ ] **Step 5: Implement MDM adapter with ETag-safe writes**
+- [ ] **Step 6: Implement MDM adapter with ETag-safe writes**
 
 Read Device/Project with child lookups and ETag. Delegate duplicate checking to the current public Asset serial contract and reverse verification to `SharePointTicketCatalogGateway.resolveDeviceBySerial`; do not implement a second normalizer/resolver. Create Device by deterministic DeviceCode, reconcile ambiguous create, then update Project and old Device with their ETags. Do not call current `AssetService.replaceSerial`, because it updates one existing Device instead of preserving old/new records.
 
-- [ ] **Step 6: Implement access service/provider**
+- [ ] **Step 7: Implement Vendor Communication anti-corruption adapter**
+
+The adapter receives `ITicketCommunicationReadApi | undefined` from composition. When undefined, return `Unavailable`; do not query SharePoint with guessed list/internal field names. Delegate permission/Data Scope enforcement to the TKT public API and pass the normalized current actor email on every call. Validate returned `ticketId`/`rmaCaseId`, map only the neutral fields from Task 6, create deterministic reference keys and resolve evidence by re-reading the authorized candidate list. `listEvidenceCandidates` may return the current authorized URL for UI use; `resolveEvidence` strips URL before returning descriptors for `EvidenceJson`. Never return raw body/binary or copy `.eml`/attachment into RMA storage.
+
+- [ ] **Step 8: Implement access service/provider**
 
 Provider state is `{ isLoading, error, access, reload }`. Access snapshot has `can(action)` and `hasAnyAccess`. On failure it denies all actions and logs only normalized user email plus safe message.
 
-- [ ] **Step 7: Compose `RmaRuntime`**
+- [ ] **Step 9: Compose `RmaRuntime`**
 
-`createRmaRuntime(context, currentUser, isSharePointLive)` returns repositories, adapters, access service, case service, workflow service and replacement coordinator. SharePoint mode constructs real dependencies. Mock mode uses in-memory RMA repositories and deterministic neutral ports. Never select mock mode merely because a SharePoint list call failed.
+`createRmaRuntime(context, currentUser, isSharePointLive, ticketCommunicationReadApi?)` returns repositories, adapters, access service, case service, workflow service and replacement coordinator. SharePoint mode constructs real dependencies. Mock mode uses in-memory RMA repositories and deterministic neutral ports. Missing Communication API creates an explicit unavailable read adapter; it does not switch RMA to mock or create a local conversation fallback. Never select mock mode merely because a SharePoint list call failed.
 
-- [ ] **Step 8: Export only public contracts/UI**
+- [ ] **Step 10: Export only public contracts/UI**
 
 `src/features/rma/index.ts` exports types, runtime-facing service interfaces, provider/hook and components/pages. Do not export raw SharePoint row interfaces or internal field constants.
 
-- [ ] **Step 9: Rerun tests**
+- [ ] **Step 11: Rerun tests**
 
 ```powershell
-.\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts --runInBand
+.\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
 ```
 
 Expected: PASS.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [ ] **Step 12: Prepare a review boundary**
 
-Suggested commit message only: `feat(rma): compose authorization and MDM adapters`.
+Suggested commit message only: `feat(rma): compose authorization MDM and communication adapters`.
 
 ---
 
@@ -1405,9 +1491,18 @@ Cover loading, retryable error, eligible/disabled state, prefill, device change 
 
 Cover debounced search input, explicit Apply filters, cursor next/previous stack, reset filters, stale request cancellation, empty page and safe retry. Search term and filters must not mutate the opaque nextLink.
 
-- [ ] **Step 3: Write detail VM tests**
+- [ ] **Step 3: Write detail VM and Communication state tests**
 
 Cover case/timeline parallel load, action capabilities from service, dialog draft, mutation loading, stale ETag conflict preserving input, consistency alert, same-key retry and navigation link models.
+
+Also cover `communicationState` as `loading | available | empty | forbidden | unavailable`:
+
+- case/timeline still render for `forbidden` and `unavailable`;
+- `forbidden` exposes no summary, subject, recipient or file URL;
+- `available` exposes only Task 6 summary and safe `openThreadUrl`;
+- retry reloads only the Communication read without discarding RMA action drafts;
+- evidence candidates load lazily when an action dialog opens, and selected `referenceKey` values remain stable across validation/network retry;
+- closing/reloading the Communication card never changes RMA/Ticket/SLA state.
 
 - [ ] **Step 4: Run tests and verify red**
 
@@ -1426,6 +1521,8 @@ Use page size 50 desktop and 20 mobile only if UI requests it; never fetch all. 
 - [ ] **Step 7: Implement detail VM**
 
 Expose action descriptors with key, Vietnamese label, icon, disabled reason, confirmation requirement and submit handler. Component receives only valid actions for current permission/state. Reload after mutation to get new ETag; do not synthesize version client-side.
+
+Load Communication summary after the RMA case passes `rma.read`, using the current actor email and the case `id`/`ticketId`. Map `Forbidden` and `Unavailable` to non-leaking UI states. Evidence picker submits only selected `referenceKey` values; the Service calls `resolveEvidence` immediately before mutation and serializes descriptors without URL into `EvidenceJson`. Timeline links are recreated from current authorized candidates, never from stored client URL. Do not accept client-provided URL/label as authoritative and do not block unrelated RMA actions when Communication is unavailable.
 
 - [ ] **Step 8: Rerun ViewModel tests**
 
@@ -1540,7 +1637,15 @@ Suggested commit message only: `feat(rma): open RMA from ticket detail`.
 
 List desktop columns: RMA code, SR/vendor RMA, Ticket, Customer/Project, Owner, old SN, new SN, outcome, status, next step, open days, Modified. Mobile cards show the same critical identity/status. Filters match spec section 14.3.
 
-Detail sections: header/actions, status bar, vendor, Ticket/SLA read-only card, devices, milestones, notes/evidence, timeline, consistency/retry alert.
+Detail sections: header/actions, status bar, vendor, Ticket/SLA read-only card, devices, milestones, notes/evidence, timeline, consistency/retry alert and card `Trao đổi với hãng`.
+
+Communication card assertions:
+
+- loading uses the existing data-state pattern;
+- empty states that no Vendor thread is linked;
+- forbidden states that the actor cannot view communication without exposing metadata;
+- unavailable provides a retry action and does not replace the RMA page error state;
+- available shows thread status, last inbound/outbound time, new-response indicator and safe link; it does not render raw `.eml` or unsanitized HTML.
 
 - [ ] **Step 2: Write status bar accessibility tests**
 
@@ -1548,7 +1653,7 @@ Every step has text and icon plus `aria-current="step"` for current step. Reject
 
 - [ ] **Step 3: Write action-dialog tests**
 
-Each consequential action has confirmation and required reason/evidence/date fields according to policy. There is no status dropdown. Date forms show chronology error before submit. Stale ETag message offers Reload while preserving draft.
+Each consequential action has confirmation and required reason/evidence/date fields according to policy. There is no status dropdown. Date forms show chronology error before submit. Stale ETag message offers Reload while preserving draft. Evidence picker shows only authorized candidates from the VM, submits `referenceKey` values rather than URLs and preserves selection across retry.
 
 - [ ] **Step 4: Run tests and verify red**
 
@@ -1562,11 +1667,11 @@ Use existing `PageState`, `DataTable`/card conventions and Fluent UI v8 controls
 
 - [ ] **Step 6: Implement detail and action dialogs**
 
-Render only action descriptors supplied by VM. Ticket/SLA card includes link to Ticket and status/waiting reason/deadline, never a pause/resume button. Device card keeps old and replacement devices separate.
+Render only action descriptors supplied by VM. Ticket/SLA card includes link to Ticket and status/waiting reason/deadline, never a pause/resume button. Device card keeps old and replacement devices separate. Communication card consumes only VM states/summary and opens the TKT-provided safe URL; it never constructs SharePoint field names, queries TKT repositories or exposes a send/reply action from RMA.
 
 - [ ] **Step 7: Implement responsive styles**
 
-At 375/768: one-column form/detail, cards, wrapping actions, vertical or horizontally scrollable labeled status bar. At 1024: compact table/two-column sections. At 1440: full table/multi-column detail. Use visible `:focus-visible` outlines.
+At 375/768: one-column form/detail, cards, wrapping actions, vertical or horizontally scrollable labeled status bar; Communication card link/evidence rows wrap without horizontal page overflow. At 1024: compact table/two-column sections. At 1440: full table/multi-column detail. Use visible `:focus-visible` outlines.
 
 - [ ] **Step 8: Generate/verify SCSS bridge**
 
@@ -1679,6 +1784,9 @@ Suggested commit message only: `feat(rma): add separate menu and query route`.
 - Modify: `test/features/supportCatalog/components/AssetCatalogManager.test.ts`
 - Modify: `test/features/supportCatalog/components/AssetTablePermissions.test.tsx`
 - Modify: `test/features/supportCatalog/pages/AssetsPage.test.ts`
+- Modify: `test/features/assets/services/RmaWorkflowService.test.ts`
+- Modify: `test/features/assets/services/RmaWorkflowTimeline.test.ts`
+- Modify: `test/features/assets/components/RmaCasePanel.test.ts`
 - Create: `test/features/rma/integration/RmaTicketMdmIsolation.test.ts`
 
 **Interfaces:** MDM exposes neutral history navigation only; RMA operations remain in RMA workspace/Ticket entry point.
@@ -1746,15 +1854,21 @@ Remove `rmaRepository`, `useRmaLogic`, old form/history state, submit handler an
 
 Do not remove old Device from Project and do not change the SN resolver in this UI task. Replacement coordinator already marks old Device `Thay thế`; default active selection excludes it, while explicit history/status filters can show it.
 
-- [ ] **Step 8: Rerun MDM/isolation tests**
+- [ ] **Step 8: Repair stale legacy RMA test contracts**
+
+- Add `getAllCases` to fake repositories in the two workflow tests so they satisfy the current interface.
+- Replace the stale `RmaCasePanel` import/assertion with a read-only rendering test for the existing `RmaSidePanel`, or another existing legacy component with equivalent retained responsibility. Do not recreate a deleted/missing production component only to satisfy the stale test.
+- These tests protect the retained legacy source only; they must not re-enable any production consumer.
+
+- [ ] **Step 9: Rerun MDM/isolation and retained legacy tests**
 
 ```powershell
-.\node_modules\.bin\jest test/features/supportCatalog/components/AssetCatalogManager.test.ts test/features/supportCatalog/components/AssetTablePermissions.test.tsx test/features/supportCatalog/pages/AssetsPage.test.ts test/features/rma/integration/RmaTicketMdmIsolation.test.ts --runInBand
+.\node_modules\.bin\jest test/features/supportCatalog/components/AssetCatalogManager.test.ts test/features/supportCatalog/components/AssetTablePermissions.test.tsx test/features/supportCatalog/pages/AssetsPage.test.ts test/features/rma/integration/RmaTicketMdmIsolation.test.ts test/features/assets --runInBand
 ```
 
 Expected: PASS.
 
-- [ ] **Step 9: Verify no runtime legacy consumers**
+- [ ] **Step 10: Verify no runtime legacy consumers**
 
 ```powershell
 rg -n "@features/assets|\.\./\.\./assets|operationsRuntime\.openRma|AssetRmaRepository|RmaCaseOpenForm|RmaReplacementModal" src/features/tickets src/features/supportCatalog src/webparts/tss/composition
@@ -1762,7 +1876,7 @@ rg -n "@features/assets|\.\./\.\./assets|operationsRuntime\.openRma|AssetRmaRepo
 
 Expected: no active RMA consumer matches. Do not delete `src/features/assets`.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [ ] **Step 11: Prepare a review boundary**
 
 Suggested commit message only: `refactor(rma): cut MDM and Ticket over to canonical workflow`.
 
@@ -1789,7 +1903,7 @@ Expected: PASS.
 - [ ] **Step 2: Run affected regression suites**
 
 ```powershell
-.\node_modules\.bin\jest test/features/tickets test/features/supportCatalog test/features/layout test/config/envParity.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
+.\node_modules\.bin\jest test/features/tickets test/features/supportCatalog test/features/assets test/features/layout test/config/envParity.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
 ```
 
 Expected: PASS, excluding only failures proven and recorded as pre-existing in Task 0. Do not label a new failure pre-existing without Task 0 evidence.
@@ -1800,7 +1914,7 @@ Expected: PASS, excluding only failures proven and recorded as pre-existing in T
 npm test -- --runInBand
 ```
 
-Expected: PASS.
+Expected: PASS. Nếu còn failure ngoài phạm vi đã chứng minh tại Task 0, RMA focused/affected suites vẫn phải PASS và handoff phải ghi failure ngoài phạm vi như một blocker của full-green; không được âm thầm sửa hoặc bỏ test.
 
 - [ ] **Step 4: Run production build**
 
@@ -1832,11 +1946,16 @@ Check:
 - all side effects use operation/idempotency keys;
 - no production `operationsRuntime.openRma` consumer;
 - no active legacy `AssetRmaRepository` consumer;
+- no RMA domain/service/repository import from TKT Communication implementation;
+- no `CommunicationThreadId` field or payload on `TSS_RMACases`/`TSS_RMAEvents`;
+- no email-arrival path that calls RMA/Ticket/SLA mutation or appends RMA Event;
+- no raw body, `.eml` binary or attachment binary persisted in RMA lists;
+- Communication `Forbidden` state exposes no message metadata/file URL, and evidence resolution rejects arbitrary/cross-RMA references;
 - `src/core` unchanged by this feature.
 
 - [ ] **Step 7: Create UAT checklist mapped to acceptance criteria**
 
-Include AC-01 through AC-18 from the spec with columns for environment, actor/Permission Set, test data IDs, expected, actual, evidence link and result. Required scenario data:
+Include AC-01 through AC-21 from the spec with columns for environment, actor/Permission Set, test data IDs, expected, actual, evidence link and result. Required scenario data:
 
 1. One Repair case.
 2. One Replacement case.
@@ -1846,26 +1965,32 @@ Include AC-01 through AC-18 from the spec with columns for environment, actor/Pe
 6. VendorRejected and Cancelled.
 7. Ticket resolved before defective return.
 8. Waiting Vendor with SLA not paused.
-9. Waiting Vendor with separately approved SLA pause/resume.
+9. Waiting Customer hoặc ApprovedHold với pause/resume được phê duyệt vẫn hoạt động độc lập; RMA không gọi SLA. Không tạo scenario pause Vendor nếu chưa có change Ticket/SLA riêng được BA phê duyệt.
 10. Fault/retry verification without duplicate rows.
+11. Vendor thread linked by `RmaCaseId`, actor has both permissions and RMA Detail opens the correct thread.
+12. Same RMA with actor lacking Communication permission: RMA remains usable and no email metadata/URL is exposed.
+13. New vendor email arrives: message/notification exists but RMA/Ticket/SLA/Event remain unchanged until an authorized actor submits an RMA action.
+14. Authorized message/attachment evidence stores only a resolved descriptor without file URL in `EvidenceJson`; URL is resolved again under current permission, arbitrary or cross-RMA reference is rejected and `.eml`/binary remains in Communication storage.
 
 - [ ] **Step 8: Document deployment order**
 
 Runbook order:
 
 1. Back up/export current permission/schema audit.
-2. Deploy app package containing backward-compatible code.
-3. Dry-run RMA schema migration.
-4. Authorized apply and empty verification plan.
-5. Dry-run permission migration.
-6. Authorized apply and full permission audit.
-7. Assign existing Permission Sets to UAT users; never assign SYS_ADMIN merely for RMA.
-8. Run smoke/UAT.
-9. Enable wider access only after evidence passes.
+2. Deploy app package containing backward-compatible code with Communication integration disabled/unavailable by default.
+3. Complete the separately approved TKT Communication schema/library/runtime/public read API and permission migration; verify `RmaCaseId` is optional/indexed on Vendor thread and no reverse RMA lookup was added.
+4. Dry-run RMA schema migration.
+5. Authorized RMA apply and empty verification plan.
+6. Dry-run RMA permission migration.
+7. Authorized apply and full permission audit.
+8. Assign existing Permission Sets to UAT users; never assign SYS_ADMIN merely for RMA and do not infer Communication permission from `rma.*`.
+9. Enable the RMA Communication adapter/card only after the TKT public read API and permissions pass smoke tests.
+10. Run AC-01 through AC-21 smoke/UAT.
+11. Enable wider access only after evidence passes.
 
 - [ ] **Step 9: Document recovery behavior**
 
-There is no destructive rollback. If a multi-list operation fails, leave case/event/Device/lineage for retry/correction. Disable access by Permission Assignment or pause deployment; do not delete audit rows. Schema additions remain additive.
+There is no destructive rollback. If a multi-list operation fails, leave case/event/Device/lineage for retry/correction. If Communication integration fails, disable/unwire the adapter/card and keep RMA core available; do not create a local email fallback, delete Communication archive or edit Completed RMA Events. Disable access by Permission Assignment or pause deployment; do not delete audit rows. Schema additions remain additive.
 
 - [ ] **Step 10: Final handoff**
 
@@ -1887,6 +2012,9 @@ Suggested commit message only: `feat(rma): deliver ticket device and SLA-isolate
 - AC-16: Tasks 2 and 11.
 - AC-17: Tasks 15 and 16.
 - AC-18: Task 14 and UAT checkpoints.
+- AC-19: Tasks 6, 11, 12 and 14.
+- AC-20: Tasks 6, 11, 12, 14 and regression/UAT in Task 17.
+- AC-21: Tasks 6, 8, 11, 12, 14 and 17.
 
 ## Definition of Done
 
@@ -1897,6 +2025,7 @@ Suggested commit message only: `feat(rma): deliver ticket device and SLA-isolate
 - New replacement SN resolves to new Device, same Project and Customer; old Device remains in Project as Replaced.
 - Ticket retains original Device/SN; Ticket Close and SLA workflow remain independent.
 - Menu, list, detail, status bar, Ticket create panel and MDM history link pass responsive/accessibility tests.
+- Vendor Communication card/evidence integration passes AC-19 to AC-21: lookup remains TKT-owned, permissions are isolated, email cannot mutate RMA/Ticket/SLA automatically and RMA stores only resolved evidence descriptors.
 - Production composition has one canonical RMA source and no legacy/mock RMA consumer.
 - Focused tests, affected regressions, full Jest and production build pass.
 - Worktree preserves unrelated changes and contains no new conflict marker or unauthorized Git mutation.

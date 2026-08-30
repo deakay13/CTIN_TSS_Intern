@@ -1,8 +1,9 @@
 # Thiết kế RMA MVP liên kết Ticket, Device và SLA
 
 **Ngày:** 2026-08-28  
+**Cập nhật:** 2026-08-30 — tích hợp TKT Customer & Vendor Communication<br>
 **Trạng thái:** Đã duyệt thiết kế trong trao đổi, chờ người dùng rà soát bản spec  
-**Phạm vi:** RMA nội bộ CTIN; liên kết Ticket, Device, Project, Vendor và SLA; không thay thế hệ thống RMA của vendor
+**Phạm vi:** RMA nội bộ CTIN; liên kết Ticket, Device, Project, Vendor, SLA và Vendor Communication; không thay thế hệ thống RMA của vendor
 
 ## 1. Bối cảnh
 
@@ -31,6 +32,7 @@ MVP phải đạt các kết quả sau:
 7. Không tự động pause, resume, resolve, close hoặc cancel Ticket/SLA từ một thay đổi RMA.
 8. Mọi thao tác quan trọng có lịch sử nghiệp vụ, actor, thời gian, lý do khi cần và khả năng retry không tạo dữ liệu trùng.
 9. Tái sử dụng RBAC và Data Scope hiện có, không tạo một vai trò tổ chức mới chỉ dành cho RMA.
+10. Hiển thị liên kết trao đổi với hãng và cho phép tham chiếu email/attachment làm evidence mà không biến email thành lệnh tự động đổi RMA, Ticket hoặc SLA.
 
 ## 3. Ngoài phạm vi MVP
 
@@ -40,6 +42,8 @@ MVP phải đạt các kết quả sau:
 - Tự đọc email vendor rồi tự đổi trạng thái RMA.
 - SLA riêng có cam kết pháp lý với vendor.
 - Tự động thay đổi trạng thái Ticket chỉ vì nhận email hoặc cập nhật RMA.
+- Dùng RMA làm kho email, sao chép hội thoại/`.eml`/body/attachment vào `TSS_RMACases` hoặc `TSS_RMAEvents`.
+- Cấp quyền Communication chỉ từ `rma.*`, hoặc cấp quyền đổi RMA chỉ từ quyền xem/gửi email.
 - Xóa Device cũ khỏi Project.
 - Ghi đè DeviceId hoặc SerialNumber ban đầu trên Ticket.
 - Tạo một luồng tra cứu SN mới cạnh tranh với contract SN của MDM/Ticket.
@@ -79,6 +83,17 @@ Khi vendor đổi thiết bị:
 - Device mới là một item TSS_Devices riêng, được thêm vào cùng Project và có status Operating, tương ứng Choice Đang hoạt động.
 - Customer của Device mới được phân giải qua Project.CustomerId; không tạo một CustomerId giả trên Device.
 
+### 4.5. Communication và RMA liên kết nhưng độc lập
+
+- TKT Communication sở hữu Customer/Vendor thread, email message, `.eml`, body HTML/text đã sanitize và attachment trong Document Library.
+- `TSS_TicketCommunicationThreads.RmaCaseId` là lookup optional từ Vendor thread tới `TSS_RMACases`; không thêm `CommunicationThreadId` vào `TSS_RMACases`.
+- Một Vendor thread liên kết tối đa một RMA. Một Ticket có thể có nhiều Vendor thread và nhiều RMA; thread trao đổi kỹ thuật có thể tồn tại trước khi phát sinh RMA.
+- Khi đã liên kết, `TSS_RMACases.VendorSrNumber` và `VendorRmaNumber` là source of truth của giá trị đã xác minh. Communication UI không sửa độc lập hai giá trị này.
+- Email hãng chỉ tạo message/archive và thông báo trong TKT Communication. Support Engineer/RMA Owner phải đọc, xác minh rồi thực hiện action RMA; nhận email không tự tạo RMA Event hoặc đổi RMA/Ticket/SLA.
+- RMA Event chỉ lưu stable evidence reference/descriptor tới Communication message/attachment, không lưu Communication URL. Không lưu binary, raw body hoặc `.eml` trong RMA list; URL chỉ được resolve lại lúc xem sau khi kiểm tra quyền hiện tại.
+- Đóng Vendor thread, RMA hoặc Ticket không tự đóng hai đối tượng còn lại.
+- Quyền Communication và `rma.*` được đánh giá riêng theo cùng Ticket/Data Scope.
+
 ## 5. Nguồn hiện trạng
 
 Nguồn schema SharePoint ưu tiên là:
@@ -89,7 +104,7 @@ Snapshot được kiểm tra ngày 2026-08-28, complete, không có lỗi đọc
 
 Các điểm hiện trạng ảnh hưởng trực tiếp đến thiết kế:
 
-- TSS_Devices có SerialNumberNormalized được index nhưng snapshot chưa thể hiện unique constraint.
+- TSS_Devices có `SerialNumberNormalized` kiểu Text, indexed và `unique = true`; RMA vẫn phải dùng contract normalize/check/resolve SN hiện hữu, không tự tạo thuật toán cạnh tranh.
 - TSS_Devices.Status dùng Choice tiếng Việt: Đang hoạt động, Thay thế, Trả lại, Ngưng sử dụng.
 - TSS_Projects.DeviceId là LookupMulti required tới TSS_Devices.DeviceCode.
 - TSS_Vendor là tên list chính xác; không dùng tên suy đoán TSS_Vendors.
@@ -98,6 +113,21 @@ Các điểm hiện trạng ảnh hưởng trực tiếp đến thiết kế:
 - TSS_TicketActivities đã có IdempotencyKey và PersistenceState Pending/Completed.
 - TSS_TicketSLA và TSS_TicketSLAEvents đã tồn tại; RMA không tạo một SLA Ticket thứ hai.
 - Audit permission ngày 2026-08-27 có 73 action và 11 Permission Set nhưng chưa có action rma.*.
+- Full schema hiện chưa có `TSS_TicketCommunicationThreads`/`TSS_TicketCommunicationMessages`; đây là dependency TO-BE của task TKT Communication. RMA core phải hoạt động độc lập và chỉ bật card tích hợp khi Communication contract/runtime đã được provision.
+
+### 5.1. Baseline implementation AS-IS
+
+Các thành phần có tên RMA trong source là legacy/prototype, không phải implementation của spec này:
+
+- `src/features/assets/models/IAssetRmaCase.ts` chỉ có `Opened`, `VendorAuthorized`, `ReplacementReceived`, `Closed`, `Cancelled`.
+- `AssetRmaMapper` ánh xạ vào `TSS_DeviceReplacements`; `OriginalSerialNumber` và `Status` không tồn tại trong list thật nên code fallback thành `N/A` và `Closed`.
+- `AssetRmaCommandRepository.create` bắt buộc serial mới, ngày thay thế, Owner và ngày nhận thiết bị; contract này không tạo được Draft, Repair, rejection hoặc cancellation.
+- Ticket Detail gọi `platform.operationsRuntime.openRma`, nhưng SharePoint runtime hiện vẫn dùng `useMockOperationsRuntime` và `MockAssetRmaRepository` lưu local storage.
+- MDM dựng `AssetRmaRepository` thật và ghi trực tiếp `TSS_DeviceReplacements`. Ticket và MDM hiện là hai nguồn RMA không đồng bộ.
+- Chưa có menu/route RMA riêng, `rma.*` Permission Action, status bar hoặc coordinator tạo Device mới/Project membership/lineage theo spec.
+- Focused baseline ngày 2026-08-28 có 3 suite pass với 47 test pass và 3 suite legacy RMA không compile: hai fake repository thiếu `getAllCases`, một test tham chiếu `RmaCasePanel` không tồn tại.
+
+Implementation phải coi toàn bộ `src/features/rma`, `TSS_RMACases`, `TSS_RMAEvents`, RBAC `rma.*`, menu/list/detail và state machine bên dưới là **TO-BE cần tạo mới**. Legacy chỉ được dùng làm bằng chứng migration/cutover; không được nối chắp vá thành runtime production.
 
 ## 6. Kiến trúc được chọn
 
@@ -141,8 +171,11 @@ RMA Service dùng các port được inject tại composition root:
 - AuthorizationPort: kiểm tra Permission Action và Data Scope.
 - EmployeeDirectoryPort: phân giải Owner tới TSS_Employees.
 - NotificationOutboxPort: tạo notification intent idempotent bằng hạ tầng notification hiện hữu.
+- VendorCommunicationPort: đọc thread/message summary có kiểm tra quyền và phân giải evidence reference; không có method gửi email hoặc mutation Communication.
 
 RMA không import trực tiếp Service hoặc Repository nội bộ của feature Ticket, SLA hay MDM. Adapter được lắp tại src/webparts/tss/composition.
+
+RMA cũng không import trực tiếp TKT Communication Service/Repository. `IRmaVendorCommunicationPort` là read-only boundary được inject tại composition root và chỉ trả projection trung lập. Adapter TKT chịu trách nhiệm query `RmaCaseId`, permission Communication, Data Scope và tạo link an toàn.
 
 RMA không có port ghi SLA. Mọi pause/resume tiếp tục đi qua workflow Ticket/SLA hiện hữu.
 
@@ -209,7 +242,7 @@ List bật version history. Nội dung sự kiện đã Completed là append-onl
 | OccurredAt | DateTime | Có | Indexed | Thời điểm nghiệp vụ |
 | Reason | Note | Không | Không | Bắt buộc theo từng action |
 | ChangesJson | Note, plain text | Không | Không | Before/after các field thay đổi |
-| EvidenceJson | Note, plain text | Không | Không | Tên attachment/link; không lưu binary |
+| EvidenceJson | Note, plain text | Không | Không | Metadata attachment RMA-local; với Communication chỉ lưu stable reference/descriptor không có URL; không lưu binary |
 | OperationKey | Text | Có | Indexed, unique | Chống chạy sự kiện trùng |
 | PersistenceState | Choice | Có | Indexed | Pending, Completed, Failed |
 | AttemptCount | Number | Có | Không | Bắt đầu từ 1 |
@@ -283,6 +316,58 @@ Bổ sung đồng bộ vào .env và .env.staging:
 Tiếp tục dùng TSS_DEVICE_REPLACEMENTS_LIST_TITLE hiện có.
 
 Không sửa trực tiếp src/config/EnvConfig.ts. File đó phải được Gulp sinh lại từ environment.
+
+### 7.5. Contract tham chiếu Communication
+
+Không bổ sung field Communication vào `TSS_RMACases` hoặc `TSS_RMAEvents`. Quan hệ vật lý chỉ nằm tại `TSS_TicketCommunicationThreads.RmaCaseId`; RMA đọc theo lookup đó.
+
+Projection trung lập:
+
+```ts
+export interface IRmaVendorCommunicationSummary {
+  readonly threadKey: string;
+  readonly ticketId: number;
+  readonly rmaCaseId: number;
+  readonly vendorId?: number;
+  readonly status: "Draft" | "Active" | "Closed" | "Error";
+  readonly lastMessageAt?: string;
+  readonly lastInboundAt?: string;
+  readonly lastOutboundAt?: string;
+  readonly hasNewInbound: boolean;
+  readonly openThreadUrl: string;
+}
+
+export interface IRmaCommunicationEvidenceReference {
+  readonly referenceKey: string;
+  readonly source: "TicketCommunication";
+  readonly threadKey: string;
+  readonly messageKey: string;
+  readonly attachmentKey?: string;
+  readonly label: string;
+  readonly occurredAt: string;
+}
+
+export interface IRmaCommunicationEvidenceCandidate extends IRmaCommunicationEvidenceReference {
+  readonly url: string;
+}
+
+export type IRmaCommunicationAccessResult =
+  | { readonly state: "Available"; readonly summary?: IRmaVendorCommunicationSummary }
+  | { readonly state: "Forbidden" | "Unavailable" };
+
+export interface IRmaVendorCommunicationPort {
+  getLinkedThread(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<IRmaCommunicationAccessResult>;
+  listEvidenceCandidates(input: { rmaCaseId: number; ticketId: number; actorEmail: string }): Promise<readonly IRmaCommunicationEvidenceCandidate[]>;
+  resolveEvidence(input: { rmaCaseId: number; ticketId: number; actorEmail: string; referenceKeys: readonly string[] }): Promise<readonly IRmaCommunicationEvidenceReference[]>;
+}
+```
+
+Quy tắc:
+
+- Port không trả raw email body, `.eml` binary hoặc attachment binary.
+- `resolveEvidence` chỉ chấp nhận message/attachment thuộc Vendor thread đã liên kết đúng `RmaCaseId` và actor có quyền Communication/Data Scope; không nhận URL tùy ý từ client.
+- `EvidenceJson` serialize reference descriptor đã resolve nhưng loại bỏ URL. Khi timeline cần mở evidence, UI gọi lại `listEvidenceCandidates`, khớp theo `referenceKey` và chỉ nhận URL sau khi Communication permission/Data Scope được đánh giá lại. File gốc tiếp tục nằm trong Communication Document Library và giữ immutable/read-only theo contract TKT.
+- `Forbidden` không làm lỗi toàn bộ RMA Detail và không lộ subject, recipient, message count hay file URL. `Unavailable` hiển thị lỗi tích hợp có retry nhưng không chặn action RMA không phụ thuộc evidence.
 
 ## 8. State machine RMA
 
@@ -483,13 +568,9 @@ RMA Detail chỉ hiển thị trạng thái Ticket/SLA và liên kết mở Tick
 
 WaitingReason Vendor không tự pause SLA.
 
-Pause chỉ xảy ra khi:
+Policy/gateway hiện hành chỉ nhận pause reason `Customer` hoặc `ApprovedHold`; reason `Vendor` trả về mà không tạo pause request. Vì vậy trong phạm vi MVP này, Ticket `Waiting/Vendor` vẫn tiếp tục tính SLA.
 
-- Chính sách SLA cho phép.
-- Actor gửi yêu cầu theo workflow hiện có.
-- Người có sla.ticket.pause.approve phê duyệt nếu policy yêu cầu.
-
-Nếu không được duyệt, SLA tiếp tục chạy dù Ticket đang Waiting.
+Nếu BA phê duyệt cho phép pause Vendor trong tương lai, phải tạo change riêng cho Ticket/SLA policy, action/approval, event và test. RMA không có port ghi SLA và không được tự gửi pause request để vượt policy hiện hành.
 
 Khi CTIN có công việc tiếp theo, người dùng chuyển Ticket về InProgress. SLA đang pause được resume bằng workflow SLA hiện hữu và deadline được cộng bù theo Business Calendar.
 
@@ -507,6 +588,23 @@ Các event RMA quan trọng tạo TSS_TicketActivities với:
 - PersistenceState theo contract hiện hữu.
 
 Không thêm Choice ActivityType mới trong MVP.
+
+### 11.4. Vendor Communication
+
+Luồng inbound:
+
+```text
+Power Automate/Graph -> TKT Communication message/archive
+                    -> thông báo người phụ trách
+                    -> người dùng xác minh
+                    -> RMA action/service/policy
+                    -> RMA Event + optional Ticket Activity
+```
+
+- RMA không subscribe email để tự mutation và không có method xử lý raw message.
+- Trạng thái `Có phản hồi mới` là presentation state của Communication, không phải RMA status.
+- Chỉ action RMA được actor gửi sau khi review mới thay đổi `TSS_RMACases`/`TSS_RMAEvents`.
+- Việc Ticket cần về `InProgress` hoặc tiếp tục `Waiting` vẫn là action Ticket riêng theo mục 11.1/11.2.
 
 ## 12. Lịch sử và audit
 
@@ -527,6 +625,8 @@ Mọi thay đổi quan trọng ghi:
 - Reason khi bắt buộc.
 - OperationKey.
 - Bằng chứng hoặc link nếu có.
+
+Với evidence từ Communication, `EvidenceJson` chỉ giữ descriptor không có URL đã được `IRmaVendorCommunicationPort.resolveEvidence` xác minh. Không copy `.eml`, body hoặc attachment binary vào RMA Event; URL được resolve lại lúc xem theo permission hiện tại và không sửa event Completed khi file Communication thay đổi trạng thái archive.
 
 ## 13. RBAC
 
@@ -576,6 +676,8 @@ Người quản lý dữ liệu chỉ tham gia khi serial trùng, Project/Device
 System Admin quản lý permission/configuration và xử lý sự cố đặc biệt; không phải actor thường xuyên và không bypass Data Scope/business rule.
 
 Vendor không có quyền đăng nhập.
+
+Quyền `rma.read` không tự cấp `ticket.communication.view`; quyền `ticket.communication.view` hoặc `ticket.communication.vendor.send` không tự cấp `rma.update`/`rma.transition`. RMA Detail chỉ gọi Communication port sau khi RMA access đã hợp lệ; adapter tiếp tục đánh giá quyền Communication và Data Scope trước khi trả summary/link/evidence.
 
 ### 13.4. Lưu ý từ audit hiện trạng
 
@@ -686,8 +788,11 @@ Các khu vực:
 7. Notes và evidence.
 8. Timeline TSS_RMAEvents.
 9. Consistency/retry alert khi operation Pending hoặc Failed.
+10. Card `Trao đổi với hãng`: loading, error/retry, empty hoặc permission state; khi được phép hiển thị trạng thái thread, thời điểm inbound/outbound gần nhất, dấu hiệu phản hồi mới và link mở đúng Vendor thread.
 
 Action được ViewModel cung cấp theo permission và state; Component không tự ghép action.
+
+Card Communication không render raw `.eml` hoặc HTML chưa sanitize. SR/mã RMA hiển thị từ `TSS_RMACases`, không lấy một bản editable khác từ thread. Dialog action RMA có thể mở picker evidence chỉ khi port trả candidate hợp lệ; lưu action vẫn qua RMA Service/Policy.
 
 ### 14.5. Thanh trạng thái
 
@@ -738,6 +843,8 @@ MVP tạo notification nội bộ cho các sự kiện:
 - Operation Failed: gửi Owner và người thực hiện để retry.
 
 Không tự gửi email cho vendor từ RMA MVP.
+
+Thông báo có email hãng mới do TKT Communication tạo. RMA không enqueue notification thứ hai cho cùng inbound message và không coi notification đó là bằng chứng action đã xảy ra.
 
 Notification chỉ được enqueue sau khi dữ liệu nghiệp vụ bắt buộc của action đã lưu thành công. Notification dùng idempotency key:
 
@@ -832,6 +939,9 @@ Service trả mã lỗi nghiệp vụ ổn định để ViewModel ánh xạ th�
 - RMA_REOPEN_DEVICE_BUSY.
 - RMA_OPERATION_PENDING.
 - RMA_OPERATION_FAILED.
+- RMA_COMMUNICATION_UNAVAILABLE.
+- RMA_COMMUNICATION_PERMISSION_DENIED.
+- RMA_COMMUNICATION_REFERENCE_INVALID.
 
 UI không hiển thị raw SharePoint response, token, request digest hoặc stack trace. Log kỹ thuật được giới hạn và không chứa secret.
 
@@ -861,6 +971,7 @@ UI không hiển thị raw SharePoint response, token, request digest hoặc sta
 - Reopen target và ActiveDeviceKey conflict.
 - Mapping Permission Action/Data Scope.
 - Status bar model cho Pending, Repair, Replacement, Rejected và Cancelled.
+- Email inbound không phải transition trigger và không tạo RMA Event nếu chưa có action người dùng.
 
 ### 19.2. Repository test
 
@@ -886,6 +997,8 @@ UI không hiển thị raw SharePoint response, token, request digest hoặc sta
 - RMA status update không gọi SLA mutation.
 - Ticket giữ DeviceId/SerialNumber ban đầu.
 - SN mới resolve đúng Device → Project → Customer.
+- Communication adapter chỉ đọc thread theo `RmaCaseId`, deny-by-default, không lộ metadata khi thiếu quyền và không có method mutation.
+- Evidence reference chỉ resolve khi message/attachment thuộc linked Vendor thread và actor có quyền; URL tùy ý hoặc reference khác RMA bị từ chối.
 
 ### 19.4. ViewModel/UI test
 
@@ -899,6 +1012,7 @@ UI không hiển thị raw SharePoint response, token, request digest hoặc sta
 - Status bar đủ label/icon/date.
 - Keyboard, focus và accessible name.
 - Layout 375, 768, 1024 và 1440px.
+- Communication card có loading, retryable error, empty, forbidden và available state; forbidden không lộ subject/recipient/file URL.
 
 ### 19.5. Regression test
 
@@ -949,7 +1063,7 @@ Given dịch vụ khách hàng đã khôi phục nhưng RMA Replacement chưa tr
 
 ### AC-10 — Waiting/SLA
 
-Given Ticket phải chờ vendor, when actor chuyển Ticket sang Waiting/Vendor, then SLA chỉ pause khi workflow/chính sách phê duyệt; RMA không tự pause.
+Given Ticket phải chờ vendor, when actor chuyển Ticket sang Waiting/Vendor theo policy hiện hành, then SLA tiếp tục chạy và RMA không gọi pause/resume. Chỉ thay đổi kết quả này khi có change Ticket/SLA riêng được BA phê duyệt.
 
 ### AC-11 — Vendor từ chối
 
@@ -983,6 +1097,18 @@ Given actor có rma.read, when mở sidebar, then thấy menu RMA riêng và tru
 
 Given mỗi breakpoint bắt buộc, when dùng danh sách/form/detail/status bar bằng chuột và bàn phím, then nội dung không mất, action không tràn, focus rõ và status không chỉ dựa vào màu.
 
+### AC-19 — Liên kết Vendor thread
+
+Given Vendor thread có `RmaCaseId` đúng và actor có `rma.read` cùng permission Communication trong Data Scope, when mở RMA Detail, then card Hãng hiển thị summary và link đúng thread; `TSS_RMACases` không có lookup ngược và RMA core không import TKT implementation.
+
+### AC-20 — Email không tự đổi nghiệp vụ
+
+Given email hãng mới được lưu vào Vendor thread, when chưa có actor xác minh/thực hiện action RMA, then RMA status, RMA Events, Ticket status và SLA không thay đổi. Khi actor thực hiện action hợp lệ, mutation mới đi qua RMA Service/Policy và audit hiện hữu.
+
+### AC-21 — Evidence và phân quyền
+
+Given actor chọn email/attachment làm evidence, when reference thuộc đúng linked thread và actor có quyền, then `EvidenceJson` lưu descriptor không chứa file URL còn `.eml`/body/binary ở Communication library; URL chỉ được resolve khi xem và permission vẫn hợp lệ. Reference sai RMA hoặc thiếu permission bị từ chối mà không lộ metadata; RMA action không phụ thuộc evidence vẫn hoạt động khi Communication unavailable nếu policy không bắt buộc evidence.
+
 ## 21. Triển khai theo phase
 
 Implementation plan phải chia thành các phase có thể kiểm thử độc lập:
@@ -997,14 +1123,15 @@ Implementation plan phải chia thành các phase có thể kiểm thử độc 
 8. Replacement/MDM integration.
 9. Ticket activity và SLA read-only integration.
 10. Permission migration/audit, regression, responsive và accessibility.
+11. TKT Communication read port, RMA Detail card, evidence reference, permission isolation và email-no-mutation regression; chỉ bật sau khi Communication contract/runtime đã được provision.
 
 Mỗi phase phải có focused test. Apply schema hoặc permission lên SharePoint là thao tác vận hành riêng, dry-run trước và không tự chạy trong task code nếu người dùng chưa yêu cầu.
 
 ## 22. Rủi ro và biện pháp
 
-### 22.1. Serial hiện chưa có unique constraint vật lý rõ ràng
+### 22.1. Serial đã có unique constraint nhưng vẫn phải dùng contract MDM
 
-RMA phải gọi contract MDM hiện hữu, query trước create và dùng operation/device code xác định để retry. Không tự thêm unique constraint vào TSS_Devices trong task này vì có thể ảnh hưởng dữ liệu legacy và task mapping SN.
+Snapshot hiện hành xác nhận `TSS_Devices.SerialNumberNormalized` là indexed và unique. RMA vẫn phải gọi contract MDM hiện hữu để normalize, kiểm tra trùng, tạo Device bằng operation/device code xác định và xác minh SN → Device → Project → Customer. Không sửa constraint hoặc fork thuật toán mapping SN trong task này.
 
 ### 22.2. SharePoint không có transaction nhiều list
 
@@ -1016,16 +1143,25 @@ Implementation phải tránh ghi đè thay đổi hiện có, đặc biệt các
 
 ### 22.4. Code RMA cũ đang tồn tại một phần
 
-Existing assets RMA model/repository/UI chỉ hỗ trợ một state model hẹp và production open flow đang có dấu hiệu dùng mock runtime. Implementation plan phải chỉ rõ phần tái sử dụng, thay thế hoặc retire; không để hai nguồn dữ liệu RMA cùng hoạt động.
+Existing assets RMA model/repository/UI chỉ hỗ trợ state model hẹp. Đã xác minh production SharePoint composition vẫn dùng mock runtime cho Ticket RMA, còn MDM dùng repository thật trên `TSS_DeviceReplacements`. Implementation plan phải cut over cả hai consumer về một RMA runtime duy nhất và sửa baseline test legacy; không để hai nguồn dữ liệu cùng hoạt động.
 
 ### 22.5. Permission Assignment hiện trạng quá rộng
 
 Không dùng ADM_SYS_ADMIN như workaround. Trước UAT phải gán Permission Set nghiệp vụ và chạy lại audit.
 
+### 22.6. TKT Communication là dependency TO-BE
+
+Không provision `TSS_TicketCommunicationThreads` hoặc Document Library Communication trong RMA schema migration. RMA core hoạt động khi integration chưa bật; deployment chỉ bật card sau khi TKT Communication migration/runtime và permission đã sẵn sàng. Không tạo RMA-local conversation store làm fallback.
+
+### 22.7. Evidence link và archive có vòng đời riêng
+
+`.eml`, body và attachment do Communication sở hữu, có thể có trạng thái archive/retry riêng. RMA lưu stable reference đã xác minh và hiển thị unavailable khi file chưa sẵn sàng; không sửa/xóa RMA Event Completed để đồng bộ trạng thái file, không copy binary để che lỗi link.
+
 ## 23. Nguồn tham chiếu
 
 - .docs/documents/tss-srs-v2-ai-context.md.
 - .docs/analysis/2026-08-27-rma-ticket-sla-mvp-analysis.md.
+- .docs/analysis/2026-08-28-int-email-intake-and-tkt-communication-analysis.md.
 - .docs/analysis/2026-08-27-ticket-serial-first-and-scope-correction-analysis.md.
 - .docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json.
 - .docs/knowledge/sharepoint/ADM/permission/tss-permission-audit-20260827170627Z.json.
