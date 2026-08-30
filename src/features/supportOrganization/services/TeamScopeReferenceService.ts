@@ -15,6 +15,10 @@ export class TeamScopeReferenceService {
     switch (scopeType) {
       case 'Default':
         return [];
+      case 'Domain': {
+        const taxonomy = await this.loadTaxonomy();
+        return taxonomy.domains.map(({ key, text }) => ({ key, text }));
+      }
       case 'Specialization': {
         const taxonomy = await this.loadTaxonomy();
         return taxonomy.specializations.map(({ key, text }) => ({ key, text }));
@@ -42,7 +46,7 @@ export class TeamScopeReferenceService {
     }
 
     const trimmedValue = value?.trim();
-    if (scopeType !== 'Specialization' && scopeType !== 'Technology') {
+    if (scopeType !== 'Domain' && scopeType !== 'Specialization' && scopeType !== 'Technology') {
       return trimmedValue;
     }
 
@@ -55,9 +59,11 @@ export class TeamScopeReferenceService {
     }
 
     throw new Error(
-      scopeType === 'Specialization'
-        ? 'Chuyên môn không tồn tại hoặc đã ngừng hoạt động.'
-        : 'Công nghệ không tồn tại hoặc đã ngừng hoạt động.',
+      scopeType === 'Domain'
+        ? 'Lĩnh vực không tồn tại hoặc đã ngừng hoạt động.'
+        : scopeType === 'Specialization'
+          ? 'Chuyên môn không tồn tại hoặc đã ngừng hoạt động.'
+          : 'Công nghệ không tồn tại hoặc đã ngừng hoạt động.',
     );
   }
 }

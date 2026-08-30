@@ -6,6 +6,33 @@ import { ITicketRoutingContext } from '../../../../src/features/supportOrganizat
 import type { IRoutingSuggestionProvider } from '../../../../src/features/supportOrganization/services/IRoutingSuggestionProvider';
 import { TeamScopeReferenceService } from '../../../../src/features/supportOrganization/services/TeamScopeReferenceService';
 import { MockTeamScopeReferenceRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeReferenceRepository';
+import type { ITeamRoutingCapabilityGateway } from '../../../../src/features/supportOrganization/services/TeamRoutingCapabilityGateway';
+
+const createCapabilityGateway = (teamRepo: SupportTeamRepositoryMock): ITeamRoutingCapabilityGateway => ({
+  getSnapshot: async () => ({
+    members: await teamRepo.getAllMembers(),
+    employees: [{
+      id: '2', employeeId: 'NV002', upn: 'lead.hn@ctin.vn', displayName: 'Trưởng nhóm Hà Nội',
+      email: 'lead.hn@ctin.vn', jobTitle: 'Team Leader', departmentId: 'NET', departmentName: 'NET',
+      isTssAllocated: true, tssRole: 'Manager' as any, status: 'Active', region: 'Miền Bắc',
+      createdDate: '2026-01-01', modifiedDate: '2026-01-01',
+    }],
+    capabilitySnapshot: {
+      employees: [{ id: 2, title: 'Trưởng nhóm Hà Nội', employeeCode: 'NV002', isActive: true }],
+      domains: [{ id: 1, title: 'Hạ tầng', isActive: true }],
+      specializations: [{ id: 11, code: 'SYS-SRV-OS', title: 'Hệ điều hành máy chủ', domainId: 1, isActive: true }],
+      technologies: [],
+      projects: [],
+      capabilities: [{
+        id: 1, capabilityKey: 'EMP:2|SP:SYS-SRV-OS', employeeId: 2,
+        employeeTitle: 'Trưởng nhóm Hà Nội', specializationId: 11,
+        specializationTitle: 'Hệ điều hành máy chủ', specializationCode: 'SYS-SRV-OS',
+        domainId: 1, domainTitle: 'Hạ tầng', region: 'Miền Bắc', maxSupportLevel: 'L2',
+        capabilityRole: 'Engineer', effectiveFrom: '2026-01-01', isActive: true,
+      }],
+    },
+  }),
+});
 
 describe('RoutingService', () => {
   let scopeRepo: MockTeamScopeRepository;
@@ -75,6 +102,57 @@ describe('RoutingService', () => {
       expect(result.suggestedTeam).toBeDefined();
       expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
       expect(result.suggestedTeam?.totalScore).toBe(50); // Region score = 50
+    });
+
+    it('requires Ticket taxonomy and uses the team Region plus member capability in strict mode', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService, createCapabilityGateway(teamRepo));
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Specialization',
+        scopeValueKey: 'SYS-SRV-OS',
+        priority: 40,
+        isActive: true,
+      });
+
+      const result = await strictService.suggestTeamForTicket({
+        region: 'Miền Bắc',
+        domainKey: 'INFRA',
+        specializationKey: 'SYS-SRV-OS',
+      });
+
+      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
+      expect(result.suggestedTeam?.matchReasons).toEqual(expect.arrayContaining([
+        expect.stringContaining('Khớp Khu vực'),
+        expect.stringContaining('ma trận năng lực'),
+        expect.stringContaining('Cần thành viên có Chuyên môn: SYS-SRV-OS'),
+      ]));
+    });
+
+    it('can suggest a team without a Domain scope when its members cover the Ticket', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService, createCapabilityGateway(teamRepo));
+
+      const result = await strictService.suggestTeamForTicket({
+        region: 'Miền Bắc',
+        domainKey: 'INFRA',
+        specializationKey: 'SYS-SRV-OS',
+      });
+
+      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
+      expect(result.suggestedTeam?.matchedScopes.some((scope) => scope.scopeType === 'Domain')).toBe(false);
+    });
+
+    it('requires manual dispatch for an incomplete strict profile context', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService);
+
+      const result = await strictService.suggestTeamForTicket({ specializationKey: 'SYS-SRV-OS' });
+
+      expect(result.suggestedTeam).toBeUndefined();
+      expect(result.requiresManualDispatch).toBe(true);
+      expect(result.conflictReason).toContain('Khu vực, Lĩnh vực và Chuyên môn');
     });
 
     it('should handle conflict detection when two active teams have identical match scores and priorities', async () => {
@@ -450,6 +528,30 @@ describe('RoutingService', () => {
         teamCode: 'TEAM_NET_HN',
         scopeType: 'Default',
         priority: 100,
+        isActive: true,
+      });
+
+      expect(check.hasConflict).toBe(false);
+    });
+
+    it('allows the same Specialization for teams in different Regions', async () => {
+      const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService);
+      await scopeRepo.addScope({
+        teamId: 'team-net-hn',
+        teamCode: 'TEAM_NET_HN',
+        scopeType: 'Specialization',
+        scopeValueKey: 'SYS-SRV-OS',
+        priority: 40,
+        isActive: true,
+      });
+
+      const check = await strictService.validateScopeConflict({
+        teamId: 'team-erp-hcm',
+        teamCode: 'TEAM_ERP_HCM',
+        scopeType: 'Specialization',
+        scopeValueKey: 'SYS-SRV-OS',
+        priority: 40,
         isActive: true,
       });
 

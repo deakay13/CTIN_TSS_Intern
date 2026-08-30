@@ -70,8 +70,11 @@ test("bridge preflight lookup TSS và tạo Intake idempotent", async () => with
   assert.equal(first.status, 201);
   assert.equal(replay.status, 200);
   assert.equal(replay.body.intakeId, first.body.intakeId);
+  assert.equal(replay.body.status, "Confirmed");
   assert.equal(repository.items.length, 1);
   const item = repository.items[0];
+  assert.equal(first.body.status, "Confirmed");
+  assert.equal(item.Status, "Confirmed");
   assert.equal(item.SuggestedCustomerIdId, 10);
   assert.equal(item.SuggestedProjectIdId, 20);
   assert.equal(item.SuggestedDeviceIdId, 30);

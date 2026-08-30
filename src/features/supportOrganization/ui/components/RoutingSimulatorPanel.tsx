@@ -51,6 +51,7 @@ const MANUAL_SCOPE_OPTIONS: IDropdownOption[] = [
   { key: 'Customer', text: 'Khách hàng' },
   { key: 'Technology', text: 'Công nghệ' },
   { key: 'Specialization', text: 'Chuyên môn' },
+  { key: 'Domain', text: 'Lĩnh vực' },
   { key: 'Region', text: 'Khu vực' },
   { key: 'SLA', text: 'Cam kết dịch vụ' },
   { key: 'Severity', text: 'Mức độ sự cố' },
@@ -73,6 +74,7 @@ const CONTEXT_LABELS: Array<{ key: keyof ITicketRoutingContext; label: string }>
   { key: 'projectKey', label: 'Mã dự án' },
   { key: 'customerKey', label: 'Mã khách hàng' },
   { key: 'technologyKey', label: 'Công nghệ' },
+  { key: 'domainKey', label: 'Lĩnh vực' },
   { key: 'specializationKey', label: 'Chuyên môn' },
   { key: 'region', label: 'Khu vực' },
   { key: 'slaKey', label: 'Mức cam kết dịch vụ' },
@@ -140,6 +142,7 @@ const scopeValuePlaceholderByType: Record<ManualRoutingScopeType, string> = {
   Customer: 'Ví dụ: CUST-EVN',
   Technology: 'Chọn công nghệ đang hoạt động',
   Specialization: 'Chọn chuyên môn đang hoạt động',
+  Domain: 'Chọn lĩnh vực đang hoạt động',
   Region: 'Chọn khu vực',
   SLA: 'Ví dụ: SLA-24H',
   Severity: 'Ví dụ: High',
@@ -187,11 +190,21 @@ const formatMatchedScope = (scope: ITeamScope): string => {
 };
 
 const renderMatchExplanation = (item: ITeamMatchScore): React.ReactNode => {
+  const capabilityReasons = item.matchReasons.filter((reason) =>
+    reason.startsWith('Cần thành viên') || reason.startsWith('Có '),
+  );
   if (item.matchedScopes.length) {
     return (
-      <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px' }}>
-        {item.matchedScopes.map((scope, index) => <li key={`${scope.id}-${index}`}>{formatMatchedScope(scope)}</li>)}
-      </ul>
+      <div>
+        <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px' }}>
+          {item.matchedScopes.map((scope, index) => <li key={`${scope.id}-${index}`}>{formatMatchedScope(scope)}</li>)}
+        </ul>
+        {capabilityReasons.length > 0 && (
+          <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '12px', color: '#075985' }}>
+            {capabilityReasons.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+        )}
+      </div>
     );
   }
 
@@ -277,7 +290,7 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
       );
     }
 
-    if (viewModel.manualScopeType === 'Technology' || viewModel.manualScopeType === 'Specialization') {
+    if (viewModel.manualScopeType === 'Domain' || viewModel.manualScopeType === 'Technology' || viewModel.manualScopeType === 'Specialization') {
       return (
         <Dropdown
           label="Giá trị phạm vi"
@@ -313,13 +326,18 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
   const renderFullContextFields = (): React.ReactNode => (
     <Stack tokens={{ childrenGap: 10 }}>
       <span style={{ color: '#64748b', fontSize: '12px' }}>
-        Có thể nhập nhiều thuộc tính; để trống trường không cần kiểm tra.
+        Khu vực, Lĩnh vực và Chuyên môn là bắt buộc; các thuộc tính còn lại dùng để xếp hạng bổ sung.
       </span>
       <TextField label="Mã dự án" placeholder="Ví dụ: PRJ01" value={viewModel.context.projectKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ projectKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mã khách hàng" placeholder="Ví dụ: CUST-EVN" value={viewModel.context.customerKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ customerKey: value || undefined }); forceUpdate(); }} />
-      <Dropdown label="Công nghệ" placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : 'Chọn công nghệ đang hoạt động'} selectedKey={viewModel.context.technologyKey || undefined} options={viewModel.technologyOptions.map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ technologyKey: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
-      <Dropdown label="Chuyên môn" placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : 'Chọn chuyên môn đang hoạt động'} selectedKey={viewModel.context.specializationKey || undefined} options={viewModel.specializationOptions.map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ specializationKey: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
-      <Dropdown label="Khu vực" selectedKey={viewModel.context.region || ''} options={REGION_OPTIONS} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ region: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
+      <Dropdown label="Khu vực" required selectedKey={viewModel.context.region || ''} options={REGION_OPTIONS} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ region: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
+      <Dropdown label="Lĩnh vực" required placeholder={viewModel.isReferenceLoading ? 'Đang tải danh mục...' : 'Chọn lĩnh vực đang hoạt động'} selectedKey={viewModel.context.domainKey || undefined} options={viewModel.domainOptions.map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage)} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ domainKey: option?.key ? String(option.key) : undefined, specializationKey: undefined }); forceUpdate(); }} />
+      <Dropdown label="Chuyên môn" required placeholder={viewModel.context.domainKey ? 'Chọn chuyên môn đang hoạt động' : 'Chọn Lĩnh vực trước'} selectedKey={viewModel.context.specializationKey || undefined} options={viewModel.specializationTaxonomy.filter((option) => option.domainCode.toLocaleLowerCase() === (viewModel.context.domainKey || '').toLocaleLowerCase()).map((option) => ({ key: option.key, text: `${option.key} · ${option.text}` }))} disabled={viewModel.isReferenceLoading || Boolean(viewModel.referenceErrorMessage) || !viewModel.context.domainKey} styles={FORM_DROPDOWN_STYLES} onChange={(_event, option) => { viewModel.setContext({ specializationKey: option?.key ? String(option.key) : undefined }); forceUpdate(); }} />
+      {!viewModel.canRunSimulation && (
+        <MessageBar messageBarType={MessageBarType.info}>
+          Chọn đủ Khu vực, Lĩnh vực và Chuyên môn để chạy mô phỏng định tuyến.
+        </MessageBar>
+      )}
       <TextField label="Mức cam kết dịch vụ" placeholder="Ví dụ: SLA-24H" value={viewModel.context.slaKey || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ slaKey: value || undefined }); forceUpdate(); }} />
       <TextField label="Mức độ sự cố" placeholder="Ví dụ: High" value={viewModel.context.severity || ''} styles={FORM_TEXT_FIELD_STYLES} onChange={(_event, value) => { viewModel.setContext({ severity: value || undefined }); forceUpdate(); }} />
     </Stack>
@@ -489,6 +507,9 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                   <Stack horizontal wrap tokens={{ childrenGap: 6 }}>
                     <span style={BADGE_STYLE}>Độ ưu tiên hiệu lực: {suggestedTeam.highestPriority}</span>
                     <span style={BADGE_STYLE}>Tổng điểm: {suggestedTeam.totalScore}</span>
+                    {suggestedTeam.eligibleMemberCount !== undefined && (
+                      <span style={BADGE_STYLE}>Nhân sự đúng Chuyên môn: {suggestedTeam.eligibleMemberCount}</span>
+                    )}
                   </Stack>
                   <div><strong>Lý do khớp:</strong> {renderMatchExplanation(suggestedTeam)}</div>
                 </Stack>
@@ -507,6 +528,9 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
                         <Stack horizontal wrap tokens={{ childrenGap: 6 }} style={{ marginTop: 6 }}>
                           <span style={BADGE_STYLE}>Tổng điểm: {team.totalScore}</span>
                           <span style={BADGE_STYLE}>Độ ưu tiên hiệu lực: {team.highestPriority}</span>
+                          {team.eligibleMemberCount !== undefined && (
+                            <span style={BADGE_STYLE}>Đúng Chuyên môn: {team.eligibleMemberCount}</span>
+                          )}
                         </Stack>
                         <div style={{ marginTop: 6 }}><strong>Lý do khớp:</strong> {renderMatchExplanation(team)}</div>
                       </div>

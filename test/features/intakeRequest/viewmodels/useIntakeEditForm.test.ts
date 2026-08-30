@@ -36,11 +36,62 @@ describe("useIntakeEditForm", () => {
     getAssetOptions = jest.fn().mockResolvedValue([{ value: "ASSET1", label: "Asset 1" }]);
     getProjectDeviceOptions = jest.fn().mockResolvedValue({ options: [] });
     (CatalogLookupRepository as jest.Mock).mockImplementation(() => ({
-      getCustomerOptions: jest.fn().mockResolvedValue([{ value: "CUST1", label: "Customer 1", id: 12 }]),
-      getProjectOptions: jest.fn().mockResolvedValue([{ value: "PROJ1", label: "Project 1", id: 34 }]),
+      getCustomerOptions: jest.fn().mockResolvedValue([
+        { value: "CUST1", label: "Customer 1", code: "CUST1", name: "Customer 1", id: 12 },
+        { value: "CUST2", label: "Customer 2", code: "CUST2", name: "Customer 2", id: 13 },
+      ]),
+      getProjectOptions: jest.fn().mockResolvedValue([
+        { value: "PROJ1", label: "Project 1", id: 34, customerId: 12 },
+        { value: "PROJ2", label: "Project 2", id: 35, customerId: 13 },
+      ]),
       getAssetOptions,
       getProjectDeviceOptions,
     }));
+  });
+
+  it("filters projects by the selected customer", async () => {
+    const { getResult } = await renderHook(useIntakeEditForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onUpdate: mockOnUpdate,
+      item: mockItem as any,
+    });
+    await flushPromises();
+
+    expect(getResult().projectOptions).toEqual([
+      expect.objectContaining({ value: "PROJ1", customerId: 12 }),
+    ]);
+
+    await act(async () => {
+      getResult().setSelectedCustomerKey("CUST2");
+    });
+
+    expect(getResult().selectedProjectKey).toBe("");
+    expect(getResult().projectOptions).toEqual([
+      expect.objectContaining({ value: "PROJ2", customerId: 13 }),
+    ]);
+  });
+
+  it("resolves display-formatted lookup values from the saved raw lookup IDs", async () => {
+    const { getResult } = await renderHook(useIntakeEditForm, {
+      isOpen: true,
+      onClose: mockOnClose,
+      onUpdate: mockOnUpdate,
+      item: {
+        ...mockItem,
+        suggestedCustomerId: "CUST1 - Customer 1",
+        suggestedCustomerRawId: 12,
+        suggestedProjectId: "PROJ1 - Project 1",
+        suggestedProjectRawId: 34,
+      } as any,
+    });
+    await flushPromises();
+
+    expect(getResult().selectedCustomerKey).toBe("CUST1");
+    expect(getResult().selectedProjectKey).toBe("PROJ1");
+    expect(getResult().projectOptions).toEqual([
+      expect.objectContaining({ value: "PROJ1", customerId: 12 }),
+    ]);
   });
 
   it("loads only the selected project's device options on demand", async () => {

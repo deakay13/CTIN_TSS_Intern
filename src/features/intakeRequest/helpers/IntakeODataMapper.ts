@@ -1,5 +1,7 @@
+import { formatSupportText } from "@features/supportCore";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
+import { formatCurrentIntakeEmailBody } from "./intakeEmailBodyPresentation";
 
 export class IntakeODataMapper {
   public static sanitizeText(raw?: unknown): string {
@@ -19,15 +21,16 @@ export class IntakeODataMapper {
   }
 
   public static normalizeStatus(raw?: unknown): IntakeRequestStatus {
-    if (!raw) return "New";
+    if (!raw) return "Confirmed";
     const str = String(raw).trim();
-    if (/confirmed|confirm|converted|ticket|confirmticket/i.test(str)) return "Confirmed";
-    if (/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(str)) return "InReview";
     if (/reject|rejected|từ chối/i.test(str)) return "Rejected";
     if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
     if (/completed|hoàn tất/i.test(str)) return "Completed";
     if (/archived|lưu trữ/i.test(str)) return "Archived";
-    return "New";
+    // Intake is confirmed automatically when it is received. Keep legacy
+    // New/InReview and other non-terminal values readable as the new
+    // actionable Confirmed state.
+    return "Confirmed";
   }
 
   public static getSeverityVal(rawItem: Record<string, unknown>): TicketSeverity {
@@ -103,7 +106,9 @@ export class IntakeODataMapper {
       const subjectVal = this.sanitizeText(rawSubject);
 
       const rawBody = String(item.BodyOriginal || item.Content || "").trim();
-      const cleanBody = this.sanitizeText(rawBody) || "Chưa có nội dung ghi nhận.";
+      const cleanBody = (sourceVal.toLowerCase() === "email"
+        ? formatCurrentIntakeEmailBody(rawBody, subjectVal)
+        : formatSupportText(rawBody)) || "Chưa có nội dung ghi nhận.";
 
       const rawSenderName = this.sanitizeText(item.SenderName);
       const senderEmailVal = String(item.SenderEmail || "").trim();
@@ -111,16 +116,7 @@ export class IntakeODataMapper {
 
       let resolvedSenderName = rawSenderName;
 
-      // 1. Ưu tiên Tên Khách hàng nếu đã có gợi ý/liên kết Khách hàng trong DB
-      if (typeof item.SuggestedCustomerId === "object" && item.SuggestedCustomerId) {
-        const custObj = item.SuggestedCustomerId as any;
-        const custName = String(custObj.CustomerName || custObj.Title || "").trim();
-        if (custName) {
-          resolvedSenderName = custName;
-        }
-      }
-
-      // 2. Nếu chưa có Khách hàng trong DB hoặc tên đang là địa chỉ Email, cắt lấy phần tên trước chữ @
+      // Giữ đúng danh tính người gửi; thông tin khách hàng gợi ý chỉ dùng cho liên kết riêng.
       if (!resolvedSenderName || resolvedSenderName.includes("@") || resolvedSenderName.toLowerCase() === senderEmailVal.toLowerCase()) {
         const targetEmail = senderEmailVal || (rawSenderName.includes("@") ? rawSenderName : "");
         if (targetEmail.includes("@")) {

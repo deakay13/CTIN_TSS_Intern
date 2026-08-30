@@ -179,14 +179,16 @@ export function createBridgeServer({ config, repository, catalogRepository = nul
       if (existing) return response(res, 200, {
         intakeId: Number(existing.Id || existing.ID),
         intakeCode: existing.IntakeCode,
-        status: existing.Status || "New",
+        status: existing.Status === "New" || existing.Status === "InReview"
+          ? "Confirmed"
+          : existing.Status || "Confirmed",
         replay: true,
       }, corsHeaders);
       const created = await repository.create(mapped.fields);
       return response(res, 201, {
         intakeId: Number(created.Id || created.ID),
         intakeCode: created.IntakeCode,
-        status: created.Status || "New",
+        status: created.Status || "Confirmed",
         replay: false,
       }, corsHeaders);
     } catch (error) {

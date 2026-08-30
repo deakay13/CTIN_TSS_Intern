@@ -30,7 +30,15 @@ export class TicketAssignmentCoordinator {
     if (!command.expectedVersion || command.expectedVersion !== current.version) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!this.eligibility) return this.failure("NotConfigured", "Ticket assignment eligibility is not configured.");
     try {
-      const decision = await this.eligibility.validate({ teamId: command.teamId, assigneeId: command.assigneeId, collaboratorIds: command.collaboratorIds || [] });
+      const decision = await this.eligibility.validate({
+        teamId: command.teamId,
+        assigneeId: command.assigneeId,
+        collaboratorIds: command.collaboratorIds || [],
+        routingRegion: command.routingRegion || current.regionKey,
+        routingProjectKey: command.routingProjectKey || current.projectSnapshot?.code || String(current.projectId),
+        routingDomainKey: command.routingDomainKey || current.domainKey,
+        routingSpecializationKey: command.routingSpecializationKey || current.specializationKey,
+      });
       if (!decision.allowed) return this.failure("ValidationFailed", decision.reason || "Ticket assignment is not eligible.");
     } catch (error) {
       return this.failure("DependencyUnavailable", error instanceof Error ? error.message : "Ticket assignment eligibility validation failed.");

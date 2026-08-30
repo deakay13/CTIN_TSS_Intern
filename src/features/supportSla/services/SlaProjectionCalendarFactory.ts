@@ -3,6 +3,10 @@ import type {
   IBusinessWorkingPeriod,
 } from "../models/IBusinessCalendar";
 import type { ISlaProjectionCalendar } from "../models/ITicketSla";
+import {
+  businessCalendarRangeEndDate,
+  expandBusinessCalendarDateRange,
+} from "../policies/BusinessCalendarDateRangePolicy";
 
 const WEEKDAY_INDEX: Readonly<Record<string, number>> = {
   Sunday: 0,
@@ -55,10 +59,21 @@ export const createSlaProjectionCalendar = (
   return new PersistedBusinessHoursCalendar(
     periodsByWeekday,
     defaultPeriods,
-    calendar.holidays.map((holiday) => holiday.date),
-    (calendar.specialWorkdays || []).map((holiday) => holiday.date),
+    expandCalendarExceptionDates(calendar.holidays),
+    expandCalendarExceptionDates(calendar.specialWorkdays || []),
   );
 };
+
+const expandCalendarExceptionDates = (
+  days: IBusinessCalendar["holidays"],
+): string[] => days.reduce<string[]>((dates, day) => [
+  ...dates,
+  ...expandBusinessCalendarDateRange(
+    day.date,
+    businessCalendarRangeEndDate(day.date, day.endDate),
+    day.name,
+  ).map((entry) => entry.date),
+], []);
 
 const dateKey = (value: Date): string => [
   value.getFullYear(),

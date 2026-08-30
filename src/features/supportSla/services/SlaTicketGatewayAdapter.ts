@@ -4,7 +4,10 @@ import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/
 import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 import SlaControlWorkflowService from "./SlaControlWorkflowService";
 import SlaTicketIntegrationService from "./SlaTicketIntegrationService";
-import SlaTicketResolutionFacade, { type IResolveAndStartTicketSlaInput } from "./SlaTicketResolutionFacade";
+import SlaTicketResolutionFacade, {
+  type IResolveAndStartTicketSlaInput,
+  type ISlaProjectServiceResolution,
+} from "./SlaTicketResolutionFacade";
 import TicketSlaLifecycleService from "./TicketSlaLifecycleService";
 import createSlaProjectionCalendar from "./SlaProjectionCalendarFactory";
 
@@ -81,6 +84,17 @@ export default class SlaTicketGatewayAdapter {
     if (!ticket.severityId) throw new Error("SLA start requires ticket severityId.");
     const aggregate = await this.facade.resolveAndStart(this.input(ticket));
     return this.toGatewaySnapshot(aggregate.snapshot);
+  }
+
+  /** Contract status used by the Ticket form before it lists severities. */
+  public async getProjectServiceResolution(input: {
+    projectId: number;
+    occurredAt?: Date;
+  }): Promise<ISlaProjectServiceResolution> {
+    return this.facade.resolveProjectServiceResolution(
+      input.projectId,
+      input.occurredAt || new Date(),
+    );
   }
 
   public async get(ticketId: number): Promise<ISlaGatewaySnapshot | undefined> {

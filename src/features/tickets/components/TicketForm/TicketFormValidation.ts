@@ -10,11 +10,8 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   const errors: TicketFormErrors = {};
   if (!values.summary.trim()) errors.summary = "Vui lòng nhập tiêu đề yêu cầu.";
   if (!values.description?.trim()) errors.description = "Vui lòng nhập mô tả yêu cầu.";
-  // The current live snapshot still marks TSS_Tickets.RequesterEmail as
-  // required. Keep the domain type permissive, but do not allow a create
-  // request that SharePoint cannot persist without migration.
   if (!values.requesterEmail.trim() && !values.requesterName?.trim()) {
-    errors.requesterEmail = "Theo cấu hình SharePoint hiện tại, cần nhập email người yêu cầu.";
+    errors.requesterEmail = "Vui lòng nhập email hoặc tên người yêu cầu.";
   } else if (values.requesterEmail.trim() && !REQUESTER_EMAIL_PATTERN.test(values.requesterEmail.trim())) {
     errors.requesterEmail = "Email người yêu cầu không đúng định dạng.";
   }
@@ -22,9 +19,33 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
     errors.requesterEmail = "Kênh Email yêu cầu phải có email người yêu cầu.";
   }
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
-  if (values.customerId === undefined) errors.customerId = "Vui lòng chọn khách hàng.";
-  if (values.supportProjectId === undefined) errors.supportProjectId = "Vui lòng chọn dự án.";
-  if (values.severityId === undefined) errors.severityId = "Vui lòng chọn mức độ nghiêm trọng từ danh sách cấu hình.";
+
+  const serial = values.serial.trim();
+  if (!serial) errors.serial = "Vui lòng nhập số sê-ri thiết bị.";
+  else if (["N/A", "NA", "UNKNOWN", "TEST"].includes(serial.toUpperCase())) errors.serial = "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.";
+  const state = values.scopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+  // Customer/Project/Device are optional by the create contract. Canonical
+  // lookup consistency is checked again by the command service.
+  if (state === "OutOfScope") {
+    // An OutOfScope Ticket is intentionally created with only its SN.  The
+    // canonical Customer/Project/Device values are filled later by the
+    // detail correction flow, never through reported/duplicate fields here.
+    if (values.customerId !== undefined) errors.customerId = "Ticket ngoài phạm vi phải để trống Khách hàng ở bước tạo.";
+    if (values.supportProjectId !== undefined || values.projectId !== undefined) {
+      errors.supportProjectId = "Ticket ngoài phạm vi phải để trống Dự án ở bước tạo.";
+    }
+    if (values.deviceId !== undefined) errors.deviceId = "Ticket ngoài phạm vi phải để trống Thiết bị ở bước tạo.";
+  } else if (state === "NeedsReview" && values.supportProjectId === undefined && values.projectId === undefined) {
+    errors.supportProjectId = "Vui lòng chọn Dự án liên kết với thiết bị.";
+  } else if (state === "Corrected") {
+    if (values.supportProjectId === undefined && values.projectId === undefined) errors.supportProjectId = "Vui lòng chọn Dự án để hiệu chỉnh phạm vi.";
+    if (values.customerId === undefined) errors.customerId = "Vui lòng chọn Khách hàng phù hợp với Dự án.";
+    errors.scopeResolutionState = "Ticket đã hiệu chỉnh chỉ được cập nhật tại màn hình chi tiết.";
+  }
+  // OutOfScope severity is derived from the published SLA definition.
+  if (state !== "OutOfScope" && values.severityId === undefined) {
+    errors.severityId = "Vui lòng chọn mức độ nghiêm trọng từ danh sách cấu hình.";
+  }
   if (!values.priority) errors.priority = "Vui lòng chọn mức ưu tiên.";
   if (!values.ticketType) errors.ticketType = "Vui lòng chọn loại phiếu.";
   return errors;

@@ -49,4 +49,15 @@ describe("SlaProjectionCalendarFactory", () => {
     expect(projection.addWorkingMinutes(new Date(2026, 6, 25, 9, 0), 60))
       .toEqual(new Date(2026, 6, 25, 10, 0));
   });
+
+  it("skips every date in a persisted holiday range", () => {
+    const projection = createSlaProjectionCalendar({
+      ...calendar,
+      holidays: [{ date: "2026-07-20", endDate: "2026-07-21", name: "Holiday range" }],
+    });
+    if (!projection || projection.kind !== "BusinessHours") throw new Error("Expected BusinessHours calendar.");
+
+    expect(projection.addWorkingMinutes(new Date(2026, 6, 20, 11, 30), 60))
+      .toEqual(new Date(2026, 6, 22, 9, 0));
+  });
 });

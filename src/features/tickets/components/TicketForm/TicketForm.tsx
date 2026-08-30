@@ -38,6 +38,21 @@ export type { ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 export type ITicketSupportProjectOption = ITicketScopeProjectOption;
 
 const EMPTY_TICKET_DEVICE_OPTIONS: readonly ITicketDeviceOption[] = [];
+const TICKET_FORM_ERROR_LABELS: Readonly<Record<string, string>> = {
+  summary: "Tiêu đề",
+  description: "Mô tả",
+  requesterEmail: "Người yêu cầu",
+  source: "Kênh tiếp nhận",
+  serial: "Số sê-ri",
+  deviceId: "Thiết bị",
+  customerId: "Khách hàng",
+  supportProjectId: "Dự án",
+  projectId: "Dự án",
+  severityId: "Mức độ nghiêm trọng",
+  priority: "Mức ưu tiên",
+  ticketType: "Loại phiếu",
+  overrideReason: "Lý do ngoại lệ",
+};
 
 export interface ITicketFormProps {
   initialValues: ITicketFormValues;
@@ -97,6 +112,14 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     [catalogAdapter],
   );
 
+  const resolveOutOfScopeSla = React.useCallback(
+    () => {
+      if (!catalogAdapter) return Promise.reject(new Error("Kết nối cấu hình SLA Ngoài phạm vi chưa được thiết lập."));
+      return catalogAdapter.resolveOutOfScopeSla();
+    },
+    [catalogAdapter],
+  );
+
   const resolveRoutingRecommendation = React.useMemo(
     () => routingAdapter
       ? (context: ITicketRoutingContext) => routingAdapter.suggestTeam(context)
@@ -116,19 +139,35 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     severityConfigurationMessage: catalog.severityConfigurationMessage,
     isLoadingSeverityCoverage: catalog.isLoadingSeverities,
     resolveSlaConfiguration,
+    resolveOutOfScopeSla,
     resolveRoutingRecommendation,
+    resolveSerial: catalog.resolveSerial,
+    onSerialResolved: (resolution) => {
+      setActiveCustomerId(resolution?.customerId);
+      setActiveProjectId(resolution && resolution.projects.length === 1 ? resolution.projectId : undefined);
+    },
     onSubmit,
     onCancel,
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+  const validationSummary = Object.entries(vm.errors)
+    .filter(([, message]) => Boolean(message))
+    .map(([field, message]) => `${TICKET_FORM_ERROR_LABELS[field] || field}: ${message}`)
+    .join("; ");
 
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     if (field === "customerId") {
       setActiveCustomerId(value as number | undefined);
       setActiveProjectId(undefined);
+    } else if (field === "serial") {
+      setActiveCustomerId(undefined);
+      setActiveProjectId(undefined);
     } else if (field === "supportProjectId" || field === "projectId") {
-      setActiveProjectId(value as number | undefined);
+      const projectId = value as number | undefined;
+      const project = catalog.projects.find((candidate) => candidate.id === projectId);
+      if (project?.customerId !== undefined) setActiveCustomerId(project.customerId);
+      setActiveProjectId(projectId);
     }
     vm.handleScopeChange(field, value);
   };
@@ -145,6 +184,15 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
       {vm.submitError && (
         <InlineAlert type="error" message={vm.submitError} />
+      )}
+
+      {validationSummary && (
+        <div className={styles.noticeMargin}>
+          <InlineAlert
+            type="error"
+            message={`Vui lòng kiểm tra các trường: ${validationSummary}`}
+          />
+        </div>
       )}
 
       {catalog.error && (
@@ -182,10 +230,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         isLoadingProjects={catalog.isLoadingProjects}
         isLoadingDevices={catalog.isLoadingDevices}
         canOverrideScope={canOverrideScope}
+        loadSerialOptions={catalog.searchSerialOptions}
         loadDeviceOptions={catalog.loadDeviceOptions}
+        onCheckSerial={(serialNumber) => void vm.checkSerial(serialNumber)}
+        onDeviceSelected={vm.handleDeviceSelected}
         onChange={handleScopeChange}
         projects={catalog.projects}
         scopeError={scopeError || vm.submitScopeError}
+        serialLookupMessage={vm.serialLookupMessage}
+        serialLookupStatus={vm.serialLookupStatus}
+        serialProjectIds={vm.serialProjectIds}
+        scopeResolutionState={vm.values.scopeResolutionState}
+        scopeStatus={vm.values.scopeStatus}
         values={{
           customerId: vm.values.customerId,
           supportProjectId: vm.values.supportProjectId ?? vm.values.projectId,
@@ -193,6 +249,8 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
           serial: vm.values.serial || "",
           isOverride: vm.values.isOverride,
           overrideReason: vm.values.overrideReason,
+          scopeStatus: vm.values.scopeStatus,
+          scopeResolutionState: vm.values.scopeResolutionState,
         }}
       />
 
@@ -205,6 +263,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         severities={catalog.severities}
         severityLoading={catalog.isLoadingSeverities}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
+        severityRequired={vm.values.scopeResolutionState !== "OutOfScope" && vm.values.scopeStatus !== "OutOfScope"}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />

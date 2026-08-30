@@ -190,6 +190,14 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   const [currentPage, setCurrentPage] = React.useState<number>(1);
   const [pageSize, setPageSize] = React.useState<number>(10);
 
+  // Domain scopes are legacy group-profile data. Keep them in the model for
+  // backward compatibility, but never expose them as editable supplemental
+  // rules because current coverage comes from the capability matrix.
+  const supplementaryScopes = React.useMemo(
+    () => scopes.filter((scope) => scope.scopeType !== 'Domain'),
+    [scopes],
+  );
+
   // Reset pagination to page 1 on filter changes
   React.useEffect(() => {
     setCurrentPage(1);
@@ -388,6 +396,8 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       setIsDialogOpen(false);
       setEditingScope(undefined);
     } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      setConflictWarning(msg);
       throw error;
     }
   };
@@ -408,17 +418,17 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
   };
 
   const sortedScopes = React.useMemo(() => {
-    const list = [...scopes].sort((a, b) => {
+    const list = [...supplementaryScopes].sort((a, b) => {
       const timeA = a.modifiedDate ? new Date(a.modifiedDate).getTime() : 0;
       const timeB = b.modifiedDate ? new Date(b.modifiedDate).getTime() : 0;
       return timeB - timeA;
     });
     return list;
-  }, [scopes]);
+  }, [supplementaryScopes]);
 
   // Unique Scope Types for Filter Dropdown with Vietnamese labels
   const scopeTypeOptions: IDropdownOption[] = React.useMemo(() => {
-    const types = Array.from(new Set(scopes.map((s) => s.scopeType).filter(Boolean)));
+    const types = Array.from(new Set(supplementaryScopes.map((s) => s.scopeType).filter(Boolean)));
     return [
       { key: 'ALL', text: 'Tất cả loại' },
       ...types.map((type) => ({
@@ -426,7 +436,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         text: SCOPE_TYPE_LABELS[type] || type,
       })),
     ];
-  }, [scopes]);
+  }, [supplementaryScopes]);
 
   const statusOptions: IDropdownOption[] = [
     { key: 'ALL', text: 'Tất cả trạng thái' },
@@ -474,9 +484,9 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       <Stack tokens={{ childrenGap: 12 }}>
         <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap tokens={{ childrenGap: 8 }}>
           <Text styles={{ root: { fontSize: '13px', color: '#605e5c' } }}>
-            Đang áp dụng <b>{filteredScopes.length}</b> quy tắc nhận Ticket cho nhóm này.
+            Đang áp dụng <b>{filteredScopes.length}</b> quy tắc bổ sung cho nhóm này.
           </Text>
-          {scopes.length > 0 && (
+          {supplementaryScopes.length > 0 && (
             <PrimaryButton
               aria-label="Thêm phạm vi nhận Ticket"
               text="Thêm phạm vi nhận Ticket"
@@ -491,7 +501,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
         </Stack>
 
         {/* CommandBar Toolbar (SearchBox & Filters with responsive flex) */}
-        {scopes.length > 0 && (
+        {supplementaryScopes.length > 0 && (
           <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
             <div style={{ flex: '1 1 180px', minWidth: '150px' }}>
               <SearchBox
@@ -532,7 +542,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
       )}
 
       {/* Empty State vs DetailsList */}
-      {scopes.length === 0 ? (
+      {supplementaryScopes.length === 0 ? (
         <Stack
           horizontalAlign="center"
           verticalAlign="center"
@@ -559,7 +569,7 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
             <Icon iconName="BranchMerge" style={{ fontSize: '20px', color: '#0078d4' }} />
           </div>
           <Text variant="mediumPlus" styles={{ root: { fontWeight: 600, color: '#323130' } }}>
-            Chưa có quy tắc nhận Ticket nào cho nhóm này
+            Chưa có quy tắc bổ sung nào cho nhóm này
           </Text>
           <Text
             styles={{
@@ -571,10 +581,10 @@ export const TeamScopeListPanel: React.FC<ITeamScopeListPanelProps> = ({
               },
             }}
           >
-            Phạm vi nhận Ticket giúp tự động điều hướng Yêu cầu/Ticket tới nhóm hỗ trợ này dựa trên Dự án, Khách hàng, Công nghệ, Khu vực hoặc SLA.
+            Có thể thêm Chuyên môn hoặc các tiêu chí bổ sung như Dự án, Khách hàng, Công nghệ, Khu vực, SLA và Mức độ sự cố để xếp hạng đề xuất nhóm.
           </Text>
           <PrimaryButton
-            text="Tạo quy tắc nhận Ticket đầu tiên"
+            text="Tạo quy tắc bổ sung đầu tiên"
             iconProps={{ iconName: 'Add' }}
             onClick={() => {
               setEditingScope(undefined);

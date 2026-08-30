@@ -384,6 +384,22 @@
   gap: 10px;
 }
 
+.routingScopeHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #1e3a8a;
+  font-size: 13px;
+
+  span { color: #64748b; font-size: 12px; }
+}
+
+.routingScopeHint {
+  color: #1e40af;
+  font-size: 12px;
+}
+
 /* Success View */
 .successViewBox {
   display: flex;

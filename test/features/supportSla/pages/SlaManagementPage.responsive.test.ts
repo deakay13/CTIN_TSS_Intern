@@ -37,6 +37,34 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const calendarsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaCalendarsSection.tsx",
+    ),
+    "utf8",
+  );
+  const calendarExceptionsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/CalendarExceptionsSection.tsx",
+    ),
+    "utf8",
+  );
+  const mappingsSection = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/sections/SlaMappingsSection.tsx",
+    ),
+    "utf8",
+  );
+  const managementPage = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/pages/SlaManagementPage.tsx",
+    ),
+    "utf8",
+  );
 
   it("uses a full-width workspace with the required checkpoints", () => {
     expect(stylesheet).toContain(".workspace");
@@ -68,6 +96,15 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(stylesheet).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
+  it("keeps the catalog page-size selector inside its pagination surface", () => {
+    expect(stylesheet).toMatch(
+      /\.catalogPagination\s*\{[\s\S]*?position:\s*relative;/,
+    );
+    expect(stylesheet).toMatch(
+      /\.catalogPagination > div:last-child\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?right:\s*16px;/,
+    );
+  });
+
   it("places notification evaluation and its log page with SLA events", () => {
     expect(eventsSection).toContain('id: "sla-events:evaluate-notifications"');
     expect(eventsSection).toContain('id: "sla-events:notification-log"');
@@ -90,5 +127,43 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
     expect(eventsSection).not.toContain('id: "sla-events:controls"');
+  });
+
+  it("keeps the shared exception catalog available at desktop, tablet and mobile checkpoints", () => {
+    expect(calendarsSection).toContain('useIsMobile(1024)');
+    expect(calendarsSection).toContain('useIsMobile(768)');
+    expect(calendarsSection).toContain('label="Danh sách ngày nghỉ"');
+    expect(calendarsSection).toContain('!isMobile && (');
+    expect(calendarsSection).toMatch(
+      /<ActionButton\s+iconName="Calendar"\s+label="Danh sách ngày nghỉ"\s+onClick=\{openExceptionCatalog\}\s+variant="full"\s*\/>/,
+    );
+    expect(calendarsSection).toContain('exceptions={vm.calendarExceptions}');
+    expect(calendarExceptionsSection).toContain('useIsMobile(1024)');
+    expect(calendarExceptionsSection).toContain('useIsMobile(768)');
+    expect(calendarExceptionsSection).toContain("!isCompactViewport");
+    expect(calendarExceptionsSection).toContain("isCompactViewport");
+    expect(calendarExceptionsSection).toContain("SlaMobileCardList");
+    expect(calendarExceptionsSection).toContain('id: "sla-calendar-exceptions:back"');
+    expect(calendarExceptionsSection).toContain('label: "Quay lại lịch chính sách"');
+    expect(calendarExceptionsSection).toContain('label="Quay lại lịch chính sách"');
+    expect(calendarExceptionsSection).toContain('intent: "primary"');
+    expect(calendarExceptionsSection).toContain('!isMobile && (');
+    expect(managementPage).not.toContain('label="Quay lại lịch chính sách"');
+  });
+
+  it("keeps project-link synchronization accessible at desktop, tablet and mobile checkpoints", () => {
+    expect(mappingsSection).toContain("useIsMobile(1024)");
+    expect(mappingsSection).toContain("useIsMobile(768)");
+    expect(mappingsSection).toContain('id: "sla-mappings:synchronize"');
+    expect(mappingsSection).toContain('label="Đồng bộ liên kết dự án"');
+    expect(mappingsSection).toMatch(
+      /id: "sla-mappings:synchronize"[\s\S]*?intent: "primary"[\s\S]*?id: "sla-mappings:create"/,
+    );
+    expect(mappingsSection).toMatch(
+      /iconName="Sync"[\s\S]*?variant="full"[\s\S]*?iconName="Add"/,
+    );
+    expect(mappingsSection).toContain("loading={vm.isSynchronizingMappings}");
+    expect(mappingsSection).toContain('title="Đồng bộ liên kết dự án?"');
+    expect(mappingsSection).toContain("<ConfirmDialog");
   });
 });

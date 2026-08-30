@@ -1,7 +1,13 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 
-import { formatSlaStateDisplay, formatTicketTypeDisplay } from "@features/supportCore";
+import {
+  formatSlaStateDisplay,
+  formatSupportContact,
+  formatSupportText,
+  formatTicketSeverityDisplay,
+  formatTicketTypeDisplay,
+} from "@features/supportCore";
 import { getTicketStatusPresentation } from "../ticketStatusPresentation";
 import type { ITicket } from "../../models/ITicket";
 import styles from "../../styles/TicketDetailSummary.module.scss";
@@ -42,35 +48,17 @@ const getDeviceDisplay = (ticket: ITicket): string => {
 };
 
 const getRequesterDisplay = (ticket: ITicket): string => {
-  if (ticket.requesterName && ticket.requesterEmail) {
-    return `${ticket.requesterName} (${ticket.requesterEmail})`;
-  }
-  return ticket.requesterEmail || ticket.requesterName || "Chưa xác định";
+  return formatSupportContact(ticket.requesterName, ticket.requesterEmail);
 };
 
-const cleanHtmlText = (html?: string): string => {
-  if (!html) return "";
-  if (!/<[a-z][\s\S]*>/i.test(html)) return html.trim();
-  const withNewlines = html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<\/div>/gi, "\n")
-    .replace(/<\/li>/gi, "\n");
-  const stripped = withNewlines.replace(/<[^>]+>/g, "");
-  return stripped
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\n\s*\n/g, "\n")
-    .trim();
+const getSeverityDisplay = (ticket: ITicket): string => {
+  const severity = ticket.severity || ticket.severityCode || ticket.severityLevel;
+  return formatTicketSeverityDisplay(severity) || "Chưa phân loại";
 };
 
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket }) => {
-  const descriptionText = cleanHtmlText(ticket.description);
-  const summaryText = cleanHtmlText(ticket.summary);
+  const descriptionText = formatSupportText(ticket.description);
+  const summaryText = formatSupportText(ticket.summary);
   const collaboratorEmails = (ticket.participants || [])
     .filter((participant) => participant.isActive && participant.role === "Collaborator")
     .map((participant) => participant.email);
@@ -92,7 +80,7 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
         <SummaryItem icon="DeviceRun" label="Thiết bị / Seri" value={getDeviceDisplay(ticket)} />
         <SummaryItem icon="Tag" label="Loại yêu cầu" value={formatTicketTypeDisplay(ticket.ticketType) || "Chưa phân loại"} />
         <SummaryItem icon="RampUp" label="Độ ưu tiên" value={ticket.priority || "Chưa thiết lập"} />
-        <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={ticket.severity || (ticket.severityId ? `Mức ${ticket.severityId}` : "Chưa phân loại")} />
+        <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={getSeverityDisplay(ticket)} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
         <SummaryItem icon="UserFollowed" label="Người xử lý" value={ticket.assigneeEmail || "Chưa gán chuyên viên"} />
         <SummaryItem
@@ -172,7 +160,7 @@ const SlaMilestoneSummary: React.FC<{ ticket: ITicket }> = ({ ticket }) => {
           <thead>
             <tr>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Mốc SLA</th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Hạn xử lý</th>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Mốc thời gian</th>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Thực tế</th>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid #e2e8f0" }}>Trạng thái</th>
             </tr>

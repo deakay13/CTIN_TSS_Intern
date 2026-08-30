@@ -96,7 +96,9 @@ const messageForCommandError = (
         ? `Mức độ nghiêm trọng #${context.severityId} đã chọn không còn hợp lệ.`
         : "Mức độ nghiêm trọng đã chọn không còn hợp lệ.";
     case "SlaNotConfigured":
-      return "Dự án chưa có cấu hình SLA phù hợp với mức độ nghiêm trọng đã chọn.";
+      return context?.scope === "SLA"
+        ? "Chưa tìm thấy SLA Ngoài phạm vi đã phát hành và còn hiệu lực. Vui lòng liên hệ quản trị viên kiểm tra mã SLA 'Out of scope'."
+        : "Dự án chưa có cấu hình SLA phù hợp với mức độ nghiêm trọng đã chọn.";
     default:
       return undefined;
   }

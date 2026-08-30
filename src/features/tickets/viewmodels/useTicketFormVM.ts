@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
+import { toTicketSerialLookupMessage } from "./ticketSerialLookupMessage";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
@@ -9,7 +10,20 @@ import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfi
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
 import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
-import type { ITicketCommandErrorContext } from "../contracts/ITicketContracts";
+import type { ITicketCommandErrorContext, TicketScopeResolutionState, TicketScopeStatus } from "../contracts/ITicketContracts";
+import type { ITicketSerialResolution } from "../adapters/TicketUiAdapters";
+
+const effectiveScopeState = (values: Pick<ITicketFormValues, "scopeResolutionState" | "scopeStatus">): TicketScopeResolutionState | undefined => {
+  if (values.scopeResolutionState) return values.scopeResolutionState;
+  if (values.scopeStatus === "InScope") return "Matched";
+  return values.scopeStatus;
+};
+
+const legacyScopeStatus = (state: TicketScopeResolutionState | undefined): TicketScopeStatus | undefined =>
+  state === "Matched" ? "InScope" : state === "NeedsReview" || state === "OutOfScope" ? state : undefined;
+
+const isInvalidSerialPlaceholder = (value: string): boolean =>
+  ["N/A", "NA", "UNKNOWN", "TEST"].includes(value.trim().toUpperCase());
 
 export interface ITicketFormValues {
   summary: string;
@@ -29,6 +43,8 @@ export interface ITicketFormValues {
   priority?: string;
   isOverride?: boolean;
   overrideReason?: string;
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
   attachments?: readonly IAttachmentItem[];
 }
 
@@ -52,7 +68,19 @@ export interface IUseTicketFormVMOptions {
     responseDueAt?: Date;
     resolutionDueAt?: Date;
   }>;
+  resolveOutOfScopeSla?(): Promise<{
+    policyCode?: string;
+    policyRevisionLabel?: string;
+    state?: string;
+    responseMinutes?: number;
+    resolutionMinutes?: number;
+    responseDueAt?: Date;
+    resolutionDueAt?: Date;
+    severityId?: number;
+  }>;
   resolveRoutingRecommendation?(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
+  resolveSerial?(serialNumber: string): Promise<ITicketSerialResolution | undefined>;
+  onSerialResolved?(resolution: ITicketSerialResolution | undefined): void;
   onSubmit(values: ITicketFormValues): Promise<void> | void;
   onCancel?(): void;
 }
@@ -69,7 +97,10 @@ export const useTicketFormVM = ({
   severityConfigurationMessage,
   isLoadingSeverityCoverage = false,
   resolveSlaConfiguration,
+  resolveOutOfScopeSla,
   resolveRoutingRecommendation,
+  resolveSerial,
+  onSerialResolved,
   onSubmit,
   onCancel,
 }: IUseTicketFormVMOptions) => {
@@ -82,6 +113,7 @@ export const useTicketFormVM = ({
     supportProjectId: initialValues.supportProjectId ?? initialValues.projectId,
     projectId: initialValues.projectId ?? initialValues.supportProjectId,
     attachments: initialValues.attachments || [],
+    scopeResolutionState: initialValues.scopeResolutionState || (initialValues.scopeStatus === "InScope" ? "Matched" : initialValues.scopeStatus),
   }));
 
   const [errors, setErrors] = React.useState<TicketFormErrors>({});
@@ -107,6 +139,10 @@ export const useTicketFormVM = ({
   const [routingError, setRoutingError] = React.useState<string | undefined>();
   const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
   const routingRequestRef = React.useRef(0);
+  const serialLookupRequestRef = React.useRef(0);
+  const [serialLookupStatus, setSerialLookupStatus] = React.useState<"idle" | "checking" | "found" | "notFound" | "error">("idle");
+  const [serialLookupMessage, setSerialLookupMessage] = React.useState<string | undefined>();
+  const [serialProjectIds, setSerialProjectIds] = React.useState<readonly number[]>([]);
 
   React.useEffect(() => {
     if (severityConfigurationMessage) {
@@ -125,14 +161,41 @@ export const useTicketFormVM = ({
       delete next.severityId;
       return next;
     });
-  }, [preferredSeverityId, severityConfigurationMessage]);
+  }, [preferredSeverityId, severityConfigurationMessage, values.severityId]);
 
   const selectedProjectId = values.supportProjectId ?? values.projectId;
+  const currentScopeState = effectiveScopeState(values);
   React.useEffect(() => {
     let disposed = false;
     setSlaResolution(undefined);
     setSlaResolutionError(undefined);
     setIsResolvingSla(false);
+    if (currentScopeState === "OutOfScope") {
+      if (!resolveOutOfScopeSla) {
+        setSlaResolutionError("Chưa cấu hình tra cứu SLA Ngoài phạm vi.");
+        return () => { disposed = true; };
+      }
+      setIsResolvingSla(true);
+      void resolveOutOfScopeSla()
+        .then((resolved) => {
+          if (resolved.state !== "NotConfigured" && !resolved.policyCode) {
+            throw new Error("SLA Ngoài phạm vi không trả về cấu hình đã phát hành hợp lệ.");
+          }
+          if (!disposed) {
+            setSlaResolution(resolved);
+            if (resolved.severityId !== undefined) {
+              setValues((current) => current.severityId === resolved.severityId ? current : { ...current, severityId: resolved.severityId });
+            }
+          }
+        })
+        .catch((error) => {
+          if (!disposed) setSlaResolutionError(toTicketUserMessage(error, "Không thể xác định SLA Ngoài phạm vi."));
+        })
+        .finally(() => {
+          if (!disposed) setIsResolvingSla(false);
+        });
+      return () => { disposed = true; };
+    }
     if (isLoadingSeverityCoverage || severityConfigurationMessage) return () => { disposed = true; };
     if (!selectedProjectId || !values.severityId) return () => { disposed = true; };
     if (!resolveSlaConfiguration) {
@@ -154,7 +217,7 @@ export const useTicketFormVM = ({
         if (!disposed) setIsResolvingSla(false);
       });
     return () => { disposed = true; };
-  }, [isLoadingSeverityCoverage, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.severityId]);
+  }, [currentScopeState, isLoadingSeverityCoverage, resolveOutOfScopeSla, resolveSlaConfiguration, selectedProjectId, severityConfigurationMessage, values.severityId]);
 
   React.useEffect(() => {
     const requestId = routingRequestRef.current + 1;
@@ -201,7 +264,15 @@ export const useTicketFormVM = ({
 
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
+    const scopeState = effectiveScopeState(values);
+    if (scopeState === "OutOfScope" && (field === "customerId" || field === "supportProjectId" || field === "projectId" || field === "deviceId")) {
+      // OutOfScope creation deliberately keeps all canonical scope lookups
+      // empty. They are populated only by the later Ticket-detail correction
+      // flow, so a stale event cannot reintroduce a partial mapping here.
+      return;
+    }
     if (field === "customerId") {
+      serialLookupRequestRef.current += 1;
       const custId = value as number | undefined;
       setValues((prev) => ({
         ...prev,
@@ -211,22 +282,31 @@ export const useTicketFormVM = ({
         deviceId: undefined,
         serial: "",
         severityId: undefined,
+        scopeStatus: undefined,
+        scopeResolutionState: undefined,
       }));
+      setSerialLookupStatus("idle");
+      setSerialLookupMessage(undefined);
+      setSerialProjectIds([]);
       return;
     }
     if (field === "supportProjectId" || field === "projectId") {
       const projId = value as number | undefined;
       const foundProj = supportProjects.find((p) => p.id === projId);
       const autoCustId = foundProj?.customerId;
+      const keepSerialResolution = projId !== undefined && serialProjectIds.includes(projId);
       setValues((prev) => ({
         ...prev,
         supportProjectId: projId,
         projectId: projId,
         ...(autoCustId ? { customerId: autoCustId } : {}),
-        deviceId: undefined,
-        serial: "",
+        deviceId: keepSerialResolution ? prev.deviceId : undefined,
+        serial: keepSerialResolution ? prev.serial : "",
         severityId: undefined,
+        scopeStatus: keepSerialResolution ? "InScope" : undefined,
+        scopeResolutionState: keepSerialResolution ? "Matched" : undefined,
       }));
+      if (!keepSerialResolution) setSerialProjectIds([]);
       return;
     }
     if (field === "deviceId") {
@@ -239,29 +319,172 @@ export const useTicketFormVM = ({
         deviceId: devId,
         ...(devSerial ? { serial: devSerial } : {}),
         ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
+        scopeStatus: undefined,
+        scopeResolutionState: devSerial && prev.customerId !== undefined && (autoProjId ?? prev.supportProjectId ?? prev.projectId) !== undefined ? "Matched" : undefined,
       }));
       return;
     }
     if (field === "serial") {
       const serialVal = (value as string) || "";
-      const foundDev = supportDevices.find(
-        (d) => (d.serial || d.serialNumber || "").trim().toLowerCase() === serialVal.trim().toLowerCase(),
-      );
-      const autoDevId = foundDev?.id;
-      const autoProjId = foundDev?.supportProjectId;
-      const foundProj = autoProjId ? supportProjects.find((p) => p.id === autoProjId) : undefined;
-      const autoCustId = foundProj?.customerId;
+      serialLookupRequestRef.current += 1;
+      setSerialLookupStatus("idle");
+      setSerialLookupMessage(undefined);
+      setSerialProjectIds([]);
       setValues((prev) => ({
         ...prev,
         serial: serialVal,
-        ...(autoDevId ? { deviceId: autoDevId } : {}),
-        ...(autoProjId ? { supportProjectId: autoProjId, projectId: autoProjId } : {}),
-        ...(autoCustId ? { customerId: autoCustId } : {}),
+        customerId: undefined,
+        supportProjectId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        severityId: undefined,
+        scopeStatus: undefined,
+        scopeResolutionState: undefined,
       }));
       return;
     }
     setValues((prev) => ({ ...prev, [field]: value }));
   };
+
+  /**
+   * Apply a catalog device selection atomically.  A device option already
+   * carries its serial and project, so routing it through the generic serial
+   * change handler would incorrectly clear the Customer/Project cascade and
+   * leave the form in an idle lookup state.  The manual Customer -> Project ->
+   * Device flow is therefore treated as a confirmed in-scope selection.
+   */
+  const handleDeviceSelected = React.useCallback((option: ITicketDeviceOption): void => {
+    const serial = (option.serial || option.serialNumber || "").trim();
+    const optionProjectId = option.supportProjectId;
+    serialLookupRequestRef.current += 1;
+    setSerialProjectIds(optionProjectId === undefined ? [] : [optionProjectId]);
+    setSerialLookupStatus(serial ? "found" : "idle");
+    setSerialLookupMessage(serial
+      ? "Đã chọn thiết bị trong danh mục và ghi nhận số sê-ri."
+      : undefined);
+    setValues((current) => {
+      const projectId = optionProjectId ?? current.supportProjectId ?? current.projectId;
+      return {
+        ...current,
+        deviceId: option.id,
+        serial,
+        supportProjectId: projectId,
+        projectId,
+        scopeStatus: serial && current.customerId !== undefined && projectId !== undefined ? "InScope" : undefined,
+        scopeResolutionState: serial && current.customerId !== undefined && projectId !== undefined ? "Matched" : undefined,
+      };
+    });
+    setErrors((current) => {
+      const next = { ...current };
+      delete next.serial;
+      delete next.deviceId;
+      return next;
+    });
+  }, []);
+
+  const checkSerial = React.useCallback(async (serialOverride?: string): Promise<void> => {
+    const serialNumber = (serialOverride || values.serial).trim();
+    if (!serialNumber) {
+      setSerialLookupStatus("error");
+      setSerialLookupMessage("Vui lòng nhập số sê-ri trước khi kiểm tra.");
+      return;
+    }
+    if (isInvalidSerialPlaceholder(serialNumber)) {
+      setSerialLookupStatus("error");
+      setSerialLookupMessage("Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.");
+      setValues((current) => ({
+        ...current,
+        serial: serialNumber,
+        customerId: undefined,
+        supportProjectId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        scopeResolutionState: undefined,
+        scopeStatus: undefined,
+      }));
+      return;
+    }
+    if (!resolveSerial) {
+      setSerialLookupStatus("error");
+      setSerialLookupMessage("Kết nối tra cứu số sê-ri chưa được thiết lập.");
+      return;
+    }
+
+    const requestId = serialLookupRequestRef.current + 1;
+    serialLookupRequestRef.current = requestId;
+    // A new lookup invalidates every previous mapping. This also prevents a
+    // slow response for an older SN from repopulating the form.
+    setValues((current) => ({
+      ...current,
+      serial: serialNumber,
+      customerId: undefined,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+      severityId: undefined,
+      scopeStatus: undefined,
+    }));
+    setSerialProjectIds([]);
+    onSerialResolved?.(undefined);
+    setSerialLookupStatus("checking");
+    setSerialLookupMessage("Đang kiểm tra số sê-ri trong danh mục thiết bị...");
+    try {
+      const resolved = await resolveSerial(serialNumber);
+      if (serialLookupRequestRef.current !== requestId) return;
+      if (!resolved) {
+        setValues((current) => ({
+          ...current,
+          serial: serialNumber,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+          scopeStatus: "OutOfScope",
+          scopeResolutionState: "OutOfScope",
+        }));
+        setSerialProjectIds([]);
+        setSerialLookupStatus("notFound");
+        setSerialLookupMessage("Không tìm thấy số sê-ri trong danh mục. Ticket sẽ được tạo Ngoài phạm vi; Khách hàng, Dự án và Thiết bị chưa thể bổ sung ở bước này.");
+        return;
+      }
+
+      const resolvedProjects = resolved.projects || [];
+      const hasMultipleProjects = resolvedProjects.length > 1;
+      setValues((current) => ({
+        ...current,
+        serial: resolved.serialNumber,
+        customerId: resolved.customerId,
+        supportProjectId: hasMultipleProjects ? undefined : resolved.projectId,
+        projectId: hasMultipleProjects ? undefined : resolved.projectId,
+        deviceId: resolved.device.id,
+        severityId: undefined,
+        scopeStatus: hasMultipleProjects ? "NeedsReview" : "InScope",
+        scopeResolutionState: hasMultipleProjects ? "NeedsReview" : "Matched",
+      }));
+      setErrors((current) => {
+        const next = { ...current };
+        delete next.serial;
+        delete next.customerId;
+        delete next.supportProjectId;
+        delete next.projectId;
+        delete next.deviceId;
+        return next;
+      });
+      onSerialResolved?.(resolved);
+      setSerialProjectIds(resolvedProjects.map((project) => project.id));
+      setSerialLookupStatus("found");
+      setSerialLookupMessage(resolvedProjects.length > 1
+        ? `Đã tìm thấy thiết bị và ${resolvedProjects.length} dự án liên kết. Vui lòng chọn đúng Dự án trước khi tạo Ticket.`
+        : "Đã tìm thấy thiết bị và tự động điền Khách hàng, Dự án, Thiết bị liên quan.");
+    } catch (error) {
+      if (serialLookupRequestRef.current !== requestId) return;
+      console.error("[TKT_SERIAL_LOOKUP_FAILED]", { serialNumber, error });
+      setValues((current) => ({ ...current, serial: serialNumber, scopeStatus: undefined }));
+      setSerialLookupStatus("error");
+      setSerialLookupMessage(toTicketSerialLookupMessage(error));
+    }
+  }, [onSerialResolved, resolveSerial, values.serial]);
 
   const updateField = <K extends TicketFormField>(field: K, value: ITicketFormValues[K]): void => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -284,6 +507,8 @@ export const useTicketFormVM = ({
       return minutes % 60 === 0 ? `${minutes / 60} giờ` : `${minutes} phút`;
     };
     return {
+      scopeStatus: values.scopeStatus,
+      scopeResolutionState: currentScopeState,
       customerName: cust?.label,
       projectName: proj?.label,
       deviceName: dev?.label,
@@ -296,8 +521,11 @@ export const useTicketFormVM = ({
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
       routingRecommendation,
-      isProjectActive: Boolean(proj && proj.isActive !== false),
-      hasEnoughData: Boolean(cust && proj && values.severityId && values.ticketType),
+      isProjectActive: currentScopeState === "OutOfScope" ? true : Boolean(proj && proj.isActive !== false),
+      hasEnoughData: currentScopeState === "OutOfScope"
+        ? Boolean(values.serial.trim() && slaResolution?.policyCode && values.priority && values.ticketType
+          && values.customerId === undefined && selectedProjectId === undefined && values.deviceId === undefined)
+        : Boolean(cust && proj && values.severityId && values.ticketType && slaResolution?.policyCode),
       isResolvingSla,
       slaResolutionError,
       isResolvingRouting,
@@ -313,6 +541,8 @@ export const useTicketFormVM = ({
 
     return {
       summary: values.summary,
+      scopeStatus: values.scopeStatus,
+      scopeResolutionState: currentScopeState,
       customerName: cust?.label,
       projectName: proj?.label,
       severityLabel: sev?.label || sev?.code,
@@ -328,18 +558,36 @@ export const useTicketFormVM = ({
   const initiateSubmit = (): void => {
     if (submitLockRef.current) return;
     const nextErrors = validateTicketForm(values);
-    if (severityConfigurationMessage) nextErrors.severityId = severityConfigurationMessage;
+    if (severityConfigurationMessage && currentScopeState !== "OutOfScope") nextErrors.severityId = severityConfigurationMessage;
     if (values.isOverride && !values.overrideReason?.trim()) {
       nextErrors.overrideReason = "Vui lòng nhập lý do tạo ngoại lệ.";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+    if (serialLookupStatus === "idle") {
+      setSubmitError("Vui lòng kiểm tra số sê-ri trước khi tạo Ticket.");
+      return;
+    }
+    if (serialLookupStatus === "checking") {
+      setSubmitError("Đang kiểm tra số sê-ri. Vui lòng chờ kết quả.");
+      return;
+    }
+    if (serialLookupStatus === "error") {
+      setSubmitError("Chưa thể xác nhận số sê-ri. Vui lòng thử lại.");
+      return;
+    }
+    if (serialLookupStatus === "found" && currentScopeState === "NeedsReview" && selectedProjectId === undefined) {
+      setSubmitError("Thiết bị thuộc nhiều Dự án. Vui lòng chọn một Dự án trước khi tạo Ticket.");
+      return;
+    }
     if (isResolvingSla) {
       setSubmitError("Đang kiểm tra cấu hình SLA thật. Vui lòng chờ.");
       return;
     }
     if (!slaResolution || slaResolution.state === "NotConfigured" || slaResolutionError) {
-      setSubmitError(slaResolutionError || "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn.");
+      setSubmitError(slaResolutionError || (currentScopeState === "OutOfScope"
+        ? "Không thể xác định SLA Ngoài phạm vi đã phát hành."
+        : "Không thể xác định SLA đã phát hành cho dự án và mức độ nghiêm trọng đã chọn."));
       return;
     }
     setIsConfirmDialogOpen(true);
@@ -377,7 +625,12 @@ export const useTicketFormVM = ({
     createdTicketCode,
     resolution,
     confirmSummary,
+    serialLookupStatus,
+    serialLookupMessage,
+    serialProjectIds,
     handleScopeChange,
+    handleDeviceSelected,
+    checkSerial,
     updateField,
     initiateSubmit,
     confirmAndSubmit,

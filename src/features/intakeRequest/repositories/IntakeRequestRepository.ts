@@ -188,9 +188,17 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
       const intakeCode = String(item.intakeCode || "").trim();
       if (intakeCode) return `code:${String(item.source || "")}:${intakeCode}`;
 
-      return [item.source, item.subject, item.senderName, item.receivedAt]
-        .map((value) => String(value || "").trim().toLowerCase())
-        .join("|");
+      // A sender/subject/time combination is not an email identity: the same
+      // person can send multiple requests with the same subject. Keep records
+      // distinct when the upstream message ID is unavailable.
+      if (item.recordOrigin === "bridge") {
+        return `bridge:${item.bridgeIntakeId || Math.abs(item.id)}`;
+      }
+      if (item.recordOrigin === "sharepoint") {
+        return `sharepoint:${item.id}`;
+      }
+
+      return `record:${item.id}`;
     };
 
     // SharePoint is the operational source of truth when the same request is
@@ -268,10 +276,25 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           filter: msgIdFilter,
           top: 1,
         });
-        if (msgIdResult.items && msgIdResult.items.length > 0) {
-          return true;
-        }
+        // Once the source provides a message ID, it is the identity of this
+        // email. Do not fall back to subject/customer matching: the same
+        // sender can send a new email with the same subject.
+        return Boolean(msgIdResult.items && msgIdResult.items.length > 0);
       }
+
+      if (payload.contentHash && payload.contentHash.trim()) {
+        const escapedHash = payload.contentHash.trim().replace(/'/g, "''");
+        const hashResult = await this.getItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, {
+          filter: `ContentHash eq '${escapedHash}'`,
+          top: 1,
+        });
+        return Boolean(hashResult.items && hashResult.items.length > 0);
+      }
+
+      // Without either stable email identity, subject matching can reject a
+      // legitimate later email from the same sender. Let the email become a
+      // separate Intake instead of guessing that it is a duplicate.
+      if (String(payload.source || "").trim().toLowerCase() === "email") return false;
 
       // 2. Kiểm tra theo SourceType + Subject + Các trường liên kết
       const escapedSource = (payload.source || "").replace(/'/g, "''");

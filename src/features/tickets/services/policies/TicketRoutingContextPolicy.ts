@@ -1,4 +1,7 @@
-import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
+import type {
+  ITicketRoutingContext,
+  ITicketRoutingTaxonomy,
+} from "../../contracts/ITicketDependencyGateways";
 
 export interface ITicketRoutingContextInput {
   readonly customerKey?: string;
@@ -6,6 +9,8 @@ export interface ITicketRoutingContextInput {
   readonly region?: string;
   readonly slaKey?: string;
   readonly severity?: string;
+  readonly domainKey?: string;
+  readonly specializationKey?: string;
 }
 
 /**
@@ -32,7 +37,27 @@ export function buildTicketRoutingContext(input: ITicketRoutingContextInput): IT
     region: normalize(input.region),
     slaKey: normalize(input.slaKey),
     severity: normalize(input.severity),
+    domainKey: normalize(input.domainKey),
+    specializationKey: normalize(input.specializationKey),
   };
+}
+
+/**
+ * Resolves the hidden Domain parent from the selected ADM Specialization.
+ * The assignment form exposes only Specialization, but ADM still receives
+ * the canonical Domain key so its parent-child validation remains intact.
+ */
+export function resolveTicketRoutingDomainKey(
+  specializationKey: string | undefined,
+  taxonomy?: Pick<ITicketRoutingTaxonomy, "specializations">,
+): string | undefined {
+  const normalizedSpecializationKey = normalize(specializationKey)?.toLocaleLowerCase();
+  if (!normalizedSpecializationKey || !taxonomy) return undefined;
+
+  const specialization = taxonomy.specializations.find(
+    (item) => item.value.trim().toLocaleLowerCase() === normalizedSpecializationKey,
+  );
+  return normalize(specialization?.domainValue);
 }
 
 function normalize(value: string | undefined): string | undefined {

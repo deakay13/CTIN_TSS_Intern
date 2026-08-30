@@ -65,7 +65,7 @@ describe("IntakeService", () => {
 
       const summary = await service.getNotificationSummary();
 
-      expect(summary.totalNew).toBe(2);
+      expect(summary.totalPending).toBe(3);
       expect(summary.criticalCount).toBe(1);
       expect(summary.activeAlerts.length).toBe(2);
     });
@@ -141,20 +141,20 @@ describe("IntakeService", () => {
       await service.acknowledgeRequest(7);
 
       expect(commandRepo.ensureSharePointIntake).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
-      expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "InReview" });
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(742, { Status: "Confirmed" });
       expect(commandRepo.updateIntake).not.toHaveBeenCalledWith(7, expect.anything());
     });
   });
 
   describe("autoConvertIntake", () => {
-    it("marks as InReview if fields are missing", async () => {
+    it("keeps incomplete intake actionable in Confirmed status", async () => {
       queryRepo.getIntakeById.mockResolvedValue({ id: 1, subject: "" } as unknown as IIntakeRequest);
       commandRepo.updateIntake.mockResolvedValue();
 
       await service.autoConvertIntake({ intakeId: 1 } as IIntakeConvertPayload);
 
-      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, { Status: "InReview" });
-      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({ actionType: "AutoConvertInReview" }));
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, { Status: "Confirmed" });
+      expect(logRepo.addNotificationLog).toHaveBeenCalledWith(expect.objectContaining({ actionType: "AutoConfirm" }));
     });
   });
 

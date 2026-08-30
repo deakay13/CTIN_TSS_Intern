@@ -26,7 +26,8 @@ describe("Tickets - Adapters & Gateways Suite", () => {
     it("preserves canonical ticket data without presentation fallbacks", () => {
       const model = {
         id: 7, ticketCode: "TSS-7", source: "Manual", status: "InProgress", subject: "Network", description: "Down",
-        requesterEmail: "requester@ctin.vn", severityId: 2, projectId: 3, customerId: 4, priority: "P1", ticketType: "Incident",
+        requesterEmail: "requester@ctin.vn", severityId: 2, severityCode: "SVRT-04", severityLevel: "Critical",
+        projectId: 3, customerId: 4, priority: "P1", ticketType: "Incident",
         primaryAssigneeName: "Nguyễn Văn Kỹ Sư",
         slaSnapshot: { state: "AtRisk" }, version: "9",
       } as any;
@@ -36,6 +37,8 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         status: "InProgress",
         requesterEmail: "requester@ctin.vn",
         assigneeName: "Nguyễn Văn Kỹ Sư",
+        severity: "SVRT-04",
+        severityLevel: "Critical",
       });
       expect(mapReadModelToQueueItem(model)).toMatchObject({ ticketNumber: "TSS-7", slaState: "AtRisk", slaElapsedPercent: undefined });
     });
@@ -118,6 +121,56 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         assigneeId: "AGENT@example.com",
         collaboratorIds: ["collaborator@example.com"],
       })).resolves.toEqual({ allowed: true });
+    });
+
+    it("requires only the primary assignee to match the Ticket specialization when routing context is supplied", async () => {
+      const routingGateway = {
+        suggestTeam: jest.fn().mockResolvedValue({
+          suggestedTeam: { teamId: 7 },
+          rankedTeams: [{ teamId: 7, eligibleMemberIds: ["agent@example.com"] }],
+          isConflict: false,
+          requiresManualDispatch: false,
+        }),
+      } as any;
+      const gateway = new TicketAssignmentEligibilityGateway(
+        catalog([member("agent@example.com"), member("collaborator@example.com")]),
+        routingGateway,
+      );
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "agent@example.com",
+        collaboratorIds: [],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toEqual({ allowed: true });
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "agent@example.com",
+        collaboratorIds: ["collaborator@example.com"],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toEqual({ allowed: true });
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "collaborator@example.com",
+        collaboratorIds: [],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toMatchObject({
+        allowed: false,
+        reason: expect.stringContaining("không có đúng Chuyên môn"),
+      });
+      expect(routingGateway.suggestTeam).toHaveBeenCalledWith(expect.objectContaining({
+        region: "Miền Nam",
+        domainKey: "INFRA",
+        specializationKey: "NET-DCN",
+      }));
     });
 
     it.each([

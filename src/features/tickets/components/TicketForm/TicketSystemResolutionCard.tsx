@@ -2,9 +2,12 @@ import * as React from "react";
 import { Icon } from "@fluentui/react";
 import { ActionButton } from "@core/ui/buttons";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
+import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
+  scopeStatus?: TicketScopeStatus;
+  scopeResolutionState?: TicketScopeResolutionState;
   customerName?: string;
   projectName?: string;
   deviceName?: string;
@@ -32,13 +35,17 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
   resolution,
   onRetryRouting,
 }) => {
+  const scopeState = resolution.scopeResolutionState || (resolution.scopeStatus === "InScope" ? "Matched" : resolution.scopeStatus);
   if (!resolution.hasEnoughData) {
+    const isOutOfScope = scopeState === "OutOfScope";
     return (
       <section className={styles.resolutionCardPlaceholder} aria-label="Thông tin kết quả đề xuất">
         <Icon iconName="Info" className={styles.placeholderIcon} />
         <div>
           <strong>Thông tin dịch vụ và điều phối đề xuất</strong>
-          <p>Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu.</p>
+          <p>{isOutOfScope
+            ? "Số sê-ri ngoài phạm vi. SLA Out of scope sẽ được áp dụng sau khi hoàn tất các thông tin phân loại bắt buộc."
+            : "Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn số sê-ri, Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu."}</p>
         </div>
       </section>
     );
@@ -79,7 +86,9 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           data-testid="service-status-pill"
         >
           <span className={styles.statusDot} aria-hidden="true" />
-          <span>{resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}</span>
+          <span>{scopeState === "OutOfScope"
+            ? "Ngoài phạm vi"
+            : resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}</span>
         </div>
       </div>
 
@@ -90,6 +99,14 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           <div className={styles.resolutionPanelTitle}>
             <Icon iconName="Org" />
             <span>Phạm vi & Thiết bị</span>
+          </div>
+          <div className={styles.resolutionItem}>
+            <span className={styles.itemLabel}>Trạng thái phạm vi</span>
+            <strong className={styles.itemValue} data-testid="scope-status-value">
+              {scopeState === "OutOfScope"
+                ? "Ngoài phạm vi"
+                : scopeState === "NeedsReview" ? "Cần chọn lại Dự án" : scopeState === "Corrected" ? "Đã hiệu chỉnh" : "Trong phạm vi"}
+            </strong>
           </div>
           <div className={styles.resolutionItem}>
             <span className={styles.itemLabel}>Khách hàng</span>
@@ -192,7 +209,14 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
       </div>
 
       {/* Unified Notice Bar */}
-      {resolution.routingError ? (
+      {scopeState === "OutOfScope" ? (
+        <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
+          <div className={styles.noticeContent}>
+            <Icon iconName="Info" className={styles.noticeIcon} />
+            <span>Số sê-ri không có trong danh mục. Ticket sẽ dùng SLA Out of scope; Khách hàng, Dự án và Thiết bị để trống ở bước tạo và có thể bổ sung sau.</span>
+          </div>
+        </div>
+      ) : resolution.routingError ? (
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeError}`} role="alert">
           <div className={styles.noticeContent}>
             <Icon iconName="Warning" className={styles.noticeIcon} />

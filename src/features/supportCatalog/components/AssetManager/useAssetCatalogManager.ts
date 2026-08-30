@@ -61,15 +61,21 @@ export function useAssetCatalogManager(
 
   const service = React.useMemo(() => new AssetService(catalog, authorizer), [catalog, authorizer]);
   const assetPageReader = React.useMemo(() => createAssetPageReader(catalog), [catalog]);
+  const hasSearchTerm = listFilters.debouncedSearchTerm.trim().length > 0;
+  // A keyword must be matched against the complete device dataset. The paged
+  // endpoint only returns the current SharePoint page, so using it for search
+  // can hide a valid device that is outside the first page.
+  const usePagedList = !contextFilter.projectId && !hasSearchTerm && Boolean(assetPageReader);
+  const pagedStatus = usePagedList ? listFilters.pageRequest.status : undefined;
   const editor = React.useMemo(() => ({
     list: () => contextFilter.projectId && catalog.listAssetsByProject
       ? catalog.listAssetsByProject(contextFilter.projectId)
       : catalog.listAssets(),
-    listPage: assetPageReader
-      ? (req: any) => assetPageReader({ ...req, ...listFilters.pageRequest })
+    listPage: usePagedList && assetPageReader
+      ? (req: any) => assetPageReader({ ...req, status: pagedStatus })
       : undefined,
     save: (draft: any, id?: number) => service.save(draft, id),
-  }), [assetPageReader, catalog, contextFilter.projectId, listFilters.pageRequest, service]);
+  }), [assetPageReader, catalog, contextFilter.projectId, pagedStatus, service, usePagedList]);
   const vm = useAssetPagedEditorVM(editor, {
     initialPageSize: isMobile ? 5 : 10,
     loadAllInitially: Boolean(

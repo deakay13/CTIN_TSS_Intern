@@ -3,7 +3,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import { useIsMobile } from "@core/hooks/useIsMobile";
 import type {
-  IIntakeConvertPayload,
   IIntakeRejectPayload,
   IQuickIntakePayload,
 } from "../models/IIntakeRequest";
@@ -69,11 +68,6 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     void list.loadData();
   };
 
-  const convertIntake = async (payload: IIntakeConvertPayload) => {
-    await service.convertIntakeToTicket(payload);
-    void list.loadData();
-  };
-
   const rejectIntake = async (payload: IIntakeRejectPayload) => {
     await service.rejectIntakeRequest(payload);
     void list.loadData();
@@ -82,15 +76,6 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
   const retrySync = async (channelId: number) => {
     await service.retryIntegrationSync(channelId);
     void list.loadData();
-  };
-
-  const acknowledge = async (id: number) => {
-    try {
-      await service.acknowledgeRequest(id);
-      void list.loadData();
-    } catch (err) {
-      list.setError(err instanceof Error ? err.message : "Lỗi xác nhận.");
-    }
   };
 
   const markAsReplied = async (id: number) => {
@@ -143,11 +128,6 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     isSubmissionOpen: modals.isSubmissionOpen,
     setIsSubmissionOpen: modals.setIsSubmissionOpen,
     
-    isConvertOpen: modals.isConvertOpen,
-    targetConvertItem: modals.targetConvertItem,
-    openConvertModal: modals.openConvertModal,
-    closeConvertModal: modals.closeConvertModal,
-    
     isEditOpen: modals.isEditOpen,
     targetEditItem: modals.targetEditItem,
     openEditModal: modals.openEditModal,
@@ -172,10 +152,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
       return service.checkDuplicateQuickIntake(payload);
     },
     submitQuickIntake,
-    convertIntake,
     rejectIntake,
     retrySync,
-    acknowledge,
     markAsReplied,
     refresh: list.loadData,
   };

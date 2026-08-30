@@ -143,7 +143,7 @@ describe("useIntakeList", () => {
 
     mockService.fetchIntakeRequests.mockResolvedValue([missingDevice]);
     mockService.getNotificationSummary.mockImplementation(async (items: readonly IIntakeRequest[]) => ({
-      totalNew: 0,
+      totalPending: 0,
       criticalCount: 0,
       activeAlerts: [] as string[],
       activeNotifications: items.some((item) => !item.suggestedDeviceId || !item.suggestedSerial)

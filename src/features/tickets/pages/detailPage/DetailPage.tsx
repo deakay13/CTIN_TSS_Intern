@@ -11,6 +11,7 @@ import { TicketDetailSummary } from "../../components/TicketDetailSummary/Ticket
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
 import { TicketWorkflowActions, type ITicketWorkflowActionsProps } from "../../components/TicketWorkflowActions/TicketWorkflowActions";
 import type { TicketManualMilestone } from "../../components/TicketActionPanel/TicketMilestoneForm";
+import type { ITicketScopeCorrectionValues } from "../../components/TicketActionPanel/TicketScopeCorrectionForm";
 import type { ITicket } from "../../models/ITicket";
 import { useTicketDetailVM, type ITicketDetailDataSource } from "../../viewmodels/useTicketDetailVM";
 
@@ -44,6 +45,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   const rmaOriginalSerialNumber = rmaOpenActions && rmaAssetId !== undefined
     ? rmaOpenActions.getOriginalSerialNumber(rmaAssetId)
     : undefined;
+  const hasScopeCorrectionHandler = Boolean(workflowActions?.onCorrectScope || dataSource.correctScope);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -74,6 +76,15 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
         onWorklog={workflowActions.onWorklog && ((input: ITicketWorklogInput, expectedVersion) => vm.runCommand(async () => workflowActions.onWorklog!(input, expectedVersion || vm.ticket?.version)))}
         onUpdateResolutionContent={workflowActions.onUpdateResolutionContent && ((content, expectedVersion) => vm.runCommand(async () => { await workflowActions.onUpdateResolutionContent!(content, expectedVersion || vm.ticket?.version); }))}
         onMilestone={workflowActions.onMilestone && ((milestone: TicketManualMilestone, expectedVersion) => vm.runCommand(async () => { await workflowActions.onMilestone!(milestone, expectedVersion || vm.ticket?.version); }))}
+        onCorrectScope={hasScopeCorrectionHandler ? ((values: ITicketScopeCorrectionValues, expectedVersion?: string) => vm.runCommand(async () => {
+          if (workflowActions.onCorrectScope) {
+            await workflowActions.onCorrectScope(values, expectedVersion || vm.ticket?.version);
+            return;
+          }
+          if (!dataSource.correctScope) throw new Error("Luồng hiệu chỉnh phạm vi chưa được cấu hình.");
+          const result = await dataSource.correctScope(vm.ticket!.id, values, expectedVersion || vm.ticket?.version);
+          if (!result.ok) throw new Error(result.message || "Không thể hiệu chỉnh phạm vi Ticket.");
+        })) : undefined}
         onResolve={workflowActions.onResolve && ((content, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
         onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
         onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}

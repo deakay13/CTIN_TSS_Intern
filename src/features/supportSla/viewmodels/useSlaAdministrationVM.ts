@@ -4,11 +4,13 @@ import type { IAuditHistoryState } from "@core/ui/AuditHistoryPanel";
 import type { TicketSeverity } from "@features/supportCore";
 
 import type { IBusinessCalendar } from "../models/IBusinessCalendar";
+import type { ICalendarException } from "../models/ICalendarException";
 import type { ISlaAdministrationDataSource } from "../models/ISlaAdministrationDataSource";
 import type { ISlaRuntimeAccess } from "../models/ISlaRuntimeAccess";
 import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
 import type { ISlaProjectSlaMapping } from "../models/ISlaMapping";
 import type { ISlaProjectOption } from "../models/ISlaProjectCatalog";
+import type { ISlaProjectMappingSynchronizationResult } from "../models/ISlaProjectMappingSynchronization";
 import type {
   ISlaPolicyAdministrationRecord,
   ISlaPublishCommand,
@@ -35,6 +37,7 @@ import type {
 import type { ISlaExcelInspection, SlaExcelImportMode } from "../services/SlaExcelImportSchema";
 import SlaNotificationAutomationService from "../services/SlaNotificationAutomationService";
 import SlaPolicyAdministrationService from "../services/SlaPolicyAdministrationService";
+import ProjectSlaMappingSynchronizationService from "../services/ProjectSlaMappingSynchronizationService";
 import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFactory";
 import SlaResolverService from "../services/SlaResolverService";
 import TicketSlaLifecycleService from "../services/TicketSlaLifecycleService";
@@ -78,6 +81,8 @@ export const useSlaAdministrationVM = (
   const controlRef = React.useRef<SlaControlWorkflowService>();
   const notificationRef = React.useRef<SlaNotificationAutomationService>();
   const databaseImportRef = React.useRef<SlaDatabaseImportService>();
+  const mappingSynchronizationRef =
+    React.useRef<ProjectSlaMappingSynchronizationService>();
   if (!serviceRef.current) serviceRef.current = new SlaPolicyAdministrationService();
   if (!resolverRef.current) resolverRef.current = new SlaResolverService();
   if (!lifecycleRef.current) lifecycleRef.current = new TicketSlaLifecycleService();
@@ -87,6 +92,10 @@ export const useSlaAdministrationVM = (
   }
   if (!databaseImportRef.current) {
     databaseImportRef.current = new SlaDatabaseImportService(dataSource);
+  }
+  if (!mappingSynchronizationRef.current) {
+    mappingSynchronizationRef.current =
+      new ProjectSlaMappingSynchronizationService();
   }
 
   const actorAccess = React.useMemo(() => resolveSlaActorAccess(access), [access]);
@@ -101,6 +110,8 @@ export const useSlaAdministrationVM = (
     React.useState<readonly ISlaWarningPolicyDefinition[]>([]);
   const [calendars, setCalendars] =
     React.useState<readonly IBusinessCalendar[]>([]);
+  const [calendarExceptions, setCalendarExceptions] =
+    React.useState<readonly ICalendarException[]>([]);
   const [mappings, setMappings] =
     React.useState<readonly ISlaProjectSlaMapping[]>([]);
   const [projects, setProjects] =
@@ -118,6 +129,10 @@ export const useSlaAdministrationVM = (
   const [notificationEvaluationSummary, setNotificationEvaluationSummary] =
     React.useState<ISlaQueueEvaluationSummary>();
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isSynchronizingMappings, setIsSynchronizingMappings] =
+    React.useState(false);
+  const [lastMappingSynchronization, setLastMappingSynchronization] =
+    React.useState<ISlaProjectMappingSynchronizationResult>();
   const [error, setError] = React.useState<string>();
   const [policyHistory, setPolicyHistory] =
     React.useState<IAuditHistoryState>(() => ({
@@ -162,6 +177,7 @@ export const useSlaAdministrationVM = (
         setPolicies(snapshot.policies);
         setWarnings(snapshot.warnings);
         setCalendars(snapshot.calendars);
+        setCalendarExceptions(snapshot.calendarExceptions);
         const visibleMappings = snapshot.mappings.filter((mapping) => isResourceAllowed(
           mappingReadActionCode,
           { id: mapping.id, projectKey: mapping.projectCode || String(mapping.projectId) },
@@ -238,6 +254,16 @@ export const useSlaAdministrationVM = (
       throw new Error("SLA mapping is outside the assigned data scope.");
     }
   }, [access, canManageMapping]);
+
+  const mappingLinkProjections = React.useMemo(() =>
+    mappingSynchronizationRef.current!.projectAll(
+      mappings,
+      projects,
+      policies,
+      calendars,
+      new Date(),
+    ),
+  [calendars, mappings, policies, projects]);
 
   const publish = React.useCallback(async (
     command: ISlaPublishCommand,
@@ -434,6 +460,26 @@ export const useSlaAdministrationVM = (
     }
   }, [canManageCalendar, dataSource]);
 
+  const saveCalendarException = React.useCallback(async (
+    exception: ICalendarException,
+  ): Promise<boolean> => {
+    try {
+      if (!canManageCalendar) {
+        throw new Error("SLA calendar permission is required.");
+      }
+      const saved = await dataSource.saveCalendarException(exception);
+      setCalendarExceptions((current) => [
+        ...current.filter((item) => item.id !== saved.id),
+        saved,
+      ].sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name)));
+      setError(undefined);
+      return true;
+    } catch (caught) {
+      setError(thisError(caught, "Không thể lưu ngày nghỉ/ngày làm bù."));
+      return false;
+    }
+  }, [canManageCalendar, dataSource]);
+
   const saveMapping = React.useCallback(async (
     mapping: ISlaProjectSlaMapping,
   ): Promise<boolean> => {
@@ -461,6 +507,44 @@ export const useSlaAdministrationVM = (
       return false;
     }
   }, [dataSource, mappings, policies, projects, requireMappingManager]);
+
+  const synchronizeMappings = React.useCallback(async ():
+  Promise<ISlaProjectMappingSynchronizationResult | undefined> => {
+    try {
+      requireMappingManager();
+      mappings.forEach((mapping) => requireMappingManager(mapping));
+      if (!dataSource.synchronizeProjectMappings) {
+        throw new Error("Đồng bộ liên kết dự án chưa được cấu hình.");
+      }
+      setIsSynchronizingMappings(true);
+      const result = await dataSource.synchronizeProjectMappings(
+        mappings.map((mapping) => mapping.id),
+      );
+      const synchronizedById = new Map(
+        result.mappings.map((mapping) => [mapping.id, mapping]),
+      );
+      setMappings((current) => current.map((mapping) =>
+        synchronizedById.get(mapping.id) || mapping));
+      setProjects(result.projects.filter((project) => isResourceAllowed(
+        mappingReadActionCode,
+        { id: project.id, projectKey: project.code },
+      )));
+      setLastMappingSynchronization(result);
+      setError(undefined);
+      return result;
+    } catch (caught) {
+      setError(thisError(caught, "Không thể đồng bộ liên kết dự án."));
+      return undefined;
+    } finally {
+      setIsSynchronizingMappings(false);
+    }
+  }, [
+    dataSource,
+    isResourceAllowed,
+    mappingReadActionCode,
+    mappings,
+    requireMappingManager,
+  ]);
 
   const preview = React.useCallback((
     projectId: number,
@@ -856,6 +940,7 @@ export const useSlaAdministrationVM = (
     policies,
     warnings,
     calendars,
+    calendarExceptions,
     mappings,
     projects,
     severityOptions,
@@ -879,7 +964,10 @@ export const useSlaAdministrationVM = (
     canRecalculateSla,
     canManageNotifications,
     isLoading,
+    isSynchronizingMappings,
     error,
+    lastMappingSynchronization,
+    mappingLinkProjections,
     policyHistory,
     publish,
     refreshDefinitions,
@@ -895,7 +983,9 @@ export const useSlaAdministrationVM = (
     archive,
     saveWarning,
     saveCalendar,
+    saveCalendarException,
     saveMapping,
+    synchronizeMappings,
     preview,
     monitorTicket,
     recordFirstResponse,

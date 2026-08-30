@@ -9,6 +9,12 @@ export type IntakeRequestStatus =
   | "Completed"
   | "Archived";
 
+export type IntakeRequestFilterStatus =
+  | IntakeRequestStatus
+  | "All"
+  | "ConfirmedPending"
+  | "TicketCreated";
+
 export type IntakeNotificationType = "urgent" | "incomplete" | "unreplied";
 
 export interface IIntakeNotificationItem {
@@ -25,7 +31,7 @@ export interface IIntakeNotificationItem {
 }
 
 export interface IIntakeNotificationSummary {
-  totalNew: number;
+  totalPending: number;
   criticalCount: number;
   activeAlerts: readonly IIntakeNotificationItem[];
   activeNotifications: readonly IIntakeNotificationItem[];
@@ -102,7 +108,7 @@ export interface IIntakeRequest {
  */
 export interface IIntakeFilter {
   id?: number;
-  status?: IntakeRequestStatus | "All";
+  status?: IntakeRequestFilterStatus;
   level?: string | "All"; // Filter theo level thay vì severity
   source?: string | "All";
   fromDate?: string; // Chuẩn ISO

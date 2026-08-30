@@ -25,7 +25,6 @@ import { slaCatalogStatusLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const NOW = (): string => new Date().toISOString();
-const DISPLAY_TIME_ZONE = getSlaDisplayTimeZone();
 const STATUS_OPTIONS = SLA_POLICY_LIFECYCLE_STATUSES
   .map((value) => ({ value, label: slaCatalogStatusLabel(value) }));
 
@@ -39,6 +38,48 @@ const defaultDraft = (): ISlaPolicyDraftInput => ({
   effectiveFrom: NOW(),
   status: "Draft",
 });
+
+type ResolutionInputUnit = "minutes" | "hours" | "days";
+
+interface IResolutionInput {
+  unit: ResolutionInputUnit;
+  label: string;
+  value: string;
+}
+
+const formatInputNumber = (value: number): string =>
+  String(Math.round(value * 100) / 100);
+
+const resolutionInput = (minutes?: number): IResolutionInput => {
+  if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes < 0) {
+    return { unit: "days", label: "ngày", value: "" };
+  }
+  const totalMinutes = Math.round(minutes);
+  if (totalMinutes < 60) {
+    return { unit: "minutes", label: "phút", value: formatInputNumber(totalMinutes) };
+  }
+  if (totalMinutes < 24 * 60) {
+    return { unit: "hours", label: "giờ", value: formatInputNumber(totalMinutes / 60) };
+  }
+  return { unit: "days", label: "ngày", value: formatInputNumber(totalMinutes / (24 * 60)) };
+};
+
+const resolutionMinutesFromInput = (
+  value: string,
+  unit: ResolutionInputUnit,
+): number | undefined => {
+  if (!value.trim()) return undefined;
+  const numeric = Number(value.replace(",", "."));
+  if (!Number.isFinite(numeric)) return undefined;
+  const minutes = unit === "minutes"
+    ? numeric
+    : unit === "hours"
+      ? hoursToMinutes(numeric)
+      : daysToMinutes(numeric);
+  return typeof minutes === "number" && Number.isFinite(minutes)
+    ? Math.round(minutes)
+    : undefined;
+};
 
 const toDraft = (
   seed?: ISlaPolicyAdministrationRecord,
@@ -77,6 +118,16 @@ export const SlaDefinitionFlow: React.FC<{
     setIsDirty(false);
     setValidationAttempted(false);
   }, [open, seed]);
+
+  const selectedCalendar = React.useMemo(
+    () => calendars.find((calendar) => calendar.id === draft.businessCalendarId),
+    [calendars, draft.businessCalendarId],
+  );
+  const displayTimeZone = selectedCalendar?.timeZone || getSlaDisplayTimeZone();
+  const displayTimeZoneLabel = selectedCalendar
+    ? `múi giờ lịch: ${displayTimeZone}`
+    : `múi giờ hiện tại: ${displayTimeZone}`;
+  const resolutionField = resolutionInput(draft.resolutionMinutes);
 
   const updateDraft = (patch: Partial<ISlaPolicyDraftInput>): void => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -184,22 +235,22 @@ export const SlaDefinitionFlow: React.FC<{
               onChange={(value) => updateDraft({ description: value || undefined })}
             />
             <CustomTextField
-              label={`Bắt đầu hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
+              label={`Bắt đầu hiệu lực (${displayTimeZoneLabel})`}
               required
               error={validationAttempted ? validationErrors.effectiveFrom : undefined}
               type="datetime-local"
-              value={toDateTimeLocalInput(draft.effectiveFrom)}
+              value={toDateTimeLocalInput(draft.effectiveFrom, displayTimeZone)}
               onChange={(value) => updateDraft({
-                effectiveFrom: fromDateTimeLocalInput(value),
+                effectiveFrom: fromDateTimeLocalInput(value, displayTimeZone),
               })}
             />
             <CustomTextField
               error={validationAttempted ? validationErrors.effectiveTo : undefined}
-              label={`Kết thúc hiệu lực (giờ địa phương: ${DISPLAY_TIME_ZONE})`}
+              label={`Kết thúc hiệu lực (${displayTimeZoneLabel})`}
               type="datetime-local"
-              value={toDateTimeLocalInput(draft.effectiveTo)}
+              value={toDateTimeLocalInput(draft.effectiveTo, displayTimeZone)}
               onChange={(value) => updateDraft({
-                effectiveTo: value ? fromDateTimeLocalInput(value) : undefined,
+                effectiveTo: value ? fromDateTimeLocalInput(value, displayTimeZone) : undefined,
               })}
             />
             <DropdownField
@@ -230,7 +281,7 @@ export const SlaDefinitionFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Mục tiêu thời gian</h3>
-            <p>Nhập đúng đơn vị nghiệp vụ: phản hồi theo phút, xử lý trực tiếp và xử lý tạm thời theo giờ, xử lý triệt để theo ngày.</p>
+            <p>Nhập đúng đơn vị nghiệp vụ: phản hồi theo phút, xử lý trực tiếp và xử lý tạm thời theo giờ; xử lý triệt để sẽ hiển thị theo phút, giờ hoặc ngày tùy thời lượng.</p>
           </div>
           <div className={styles.formGrid}>
             <CustomTextField
@@ -242,12 +293,14 @@ export const SlaDefinitionFlow: React.FC<{
               onChange={(value) => updateDraft({ responseMinutes: Number(value) })}
             />
             <CustomTextField
-              label="Xử lý triệt để (ngày)"
+              label={`Xử lý triệt để (${resolutionField.label})`}
               required
               type="number"
               error={validationAttempted ? validationErrors.resolutionMinutes : undefined}
-              value={String(minutesToDays(draft.resolutionMinutes) || "")}
-              onChange={(value) => updateDraft({ resolutionMinutes: daysToMinutes(value ? Number(value) : undefined) })}
+              value={resolutionField.value}
+              onChange={(value) => updateDraft({
+                resolutionMinutes: resolutionMinutesFromInput(value, resolutionField.unit),
+              })}
             />
             <CustomTextField
               label="Xử lý trực tiếp (giờ)"

@@ -9,6 +9,10 @@ describe('TeamScopeReferenceService', () => {
   });
 
   it('loads active Specialization and Technology options from the canonical ADM taxonomy', async () => {
+    await expect(service.loadOptions('Domain')).resolves.toEqual([
+      { key: 'INFRA', text: 'Hạ tầng' },
+      { key: 'APPLICATION', text: 'Ứng dụng' },
+    ]);
     await expect(service.loadOptions('Specialization')).resolves.toEqual([
       { key: 'SYS-SRV-OS', text: 'Hệ điều hành máy chủ' },
       { key: 'APP-ERP', text: 'Ứng dụng ERP' },
@@ -20,6 +24,8 @@ describe('TeamScopeReferenceService', () => {
   });
 
   it('returns the canonical taxonomy code before a routing scope is saved', async () => {
+    await expect(service.canonicalizeScopeValue('Domain', ' infra '))
+      .resolves.toBe('INFRA');
     await expect(service.canonicalizeScopeValue('Specialization', ' sys-srv-os '))
       .resolves.toBe('SYS-SRV-OS');
     await expect(service.canonicalizeScopeValue('Technology', 'app-erp-sap'))
@@ -27,6 +33,8 @@ describe('TeamScopeReferenceService', () => {
   });
 
   it('rejects an inactive or unknown taxonomy value with a domain-specific message', async () => {
+    await expect(service.canonicalizeScopeValue('Domain', 'unknown'))
+      .rejects.toThrow('Lĩnh vực không tồn tại hoặc đã ngừng hoạt động.');
     await expect(service.canonicalizeScopeValue('Specialization', 'unknown'))
       .rejects.toThrow('Chuyên môn không tồn tại hoặc đã ngừng hoạt động.');
     await expect(service.canonicalizeScopeValue('Technology', 'unknown'))

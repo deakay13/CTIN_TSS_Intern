@@ -1,4 +1,5 @@
 import type { IIntakeFilter, IIntakeRequest } from "../models/IIntakeRequest";
+import { hasCreatedTicket, isActionableIntake } from "./intakeStatus";
 
 export class IntakeFilterHelper {
   public static filterList(list: readonly IIntakeRequest[], filter?: IIntakeFilter): readonly IIntakeRequest[] {
@@ -15,7 +16,11 @@ export class IntakeFilterHelper {
       }
       if (filter.status && filter.status !== "All") {
         const itemStatus = String(item.status || "").trim();
-        if (filter.status === "InReview") {
+        if (filter.status === "ConfirmedPending") {
+          if (!isActionableIntake(item)) return false;
+        } else if (filter.status === "TicketCreated") {
+          if (!hasCreatedTicket(item)) return false;
+        } else if (filter.status === "InReview") {
           if (!/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(itemStatus)) return false;
         } else if (filter.status === "Confirmed") {
           if (!/confirmed|confirm|converted|ticket|confirmticket/i.test(itemStatus)) return false;

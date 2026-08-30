@@ -34,6 +34,8 @@ export interface ITicketTeamMemberOption {
   readonly userId: string;
   readonly userName: string;
   readonly userEmail: string;
+  /** Team role used only to prioritize a valid leader as ADM's primary suggestion. */
+  readonly roleInTeam?: string;
   readonly activeTicketCount: number;
   readonly waitingTicketCount: number;
   readonly slaRiskCount: number;
@@ -45,6 +47,7 @@ export interface ITicketTeamMemberOption {
 export interface ITicketCatalogGateway {
   getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
+  getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;
   getDevicePage?(
     projectId: number,
@@ -54,7 +57,28 @@ export interface ITicketCatalogGateway {
     items: readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[];
     nextLink?: string;
   }>;
-  resolveDeviceBySerial(serialNumber: string): Promise<{ id: number; projectId: number; serialNumber: string } | undefined>;
+  searchDevicesBySerial?(serialPrefix: string): Promise<readonly {
+    id: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    isActive: boolean;
+  }[]>;
+  resolveDeviceBySerial(serialNumber: string): Promise<{
+    id: number;
+    projectId: number;
+    customerId: number;
+    code: string;
+    name?: string;
+    serialNumber: string;
+    projects?: readonly {
+      id: number;
+      customerId: number;
+      code: string;
+      name?: string;
+      serviceStartDate?: string;
+    }[];
+  } | undefined>;
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;
   getPriorities(): Promise<readonly ITicketPriorityOption[]>;
   getTicketTypes(): Promise<readonly ITicketTypeOption[]>;
@@ -73,6 +97,11 @@ export interface ITicketAssignmentEligibilityGateway {
     readonly teamId: number;
     readonly assigneeId: string;
     readonly collaboratorIds: readonly string[];
+    /** Optional routing context; when present, capability eligibility is checked too. */
+    readonly routingRegion?: string;
+    readonly routingProjectKey?: string;
+    readonly routingDomainKey?: string;
+    readonly routingSpecializationKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision>;
 }
 
@@ -141,7 +170,7 @@ export interface ITicketSlaReadGateway {
   getMany?(ticketIds: readonly number[]): Promise<ITicketSlaBatchReadResult>;
 }
 
-export type TicketRoutingScopeType = "Project" | "Customer" | "Region" | "SLA" | "Severity";
+export type TicketRoutingScopeType = "Project" | "Customer" | "Domain" | "Region" | "SLA" | "Severity";
 
 export interface ITicketRoutingScopeOption {
   readonly type: TicketRoutingScopeType;
@@ -150,12 +179,44 @@ export interface ITicketRoutingScopeOption {
   readonly priority: number;
 }
 
+/**
+ * Read-only ADM taxonomy DTO exposed to TKT for the assignment cascade.
+ * TKT receives labels and stable business keys, but does not depend on ADM
+ * repositories or SharePoint field names.
+ */
+export interface ITicketRoutingDomainOption {
+  readonly id: number;
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface ITicketRoutingRegionOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface ITicketRoutingSpecializationOption {
+  readonly id: number;
+  readonly value: string;
+  readonly label: string;
+  readonly domainValue: string;
+  readonly domainLabel: string;
+}
+
+export interface ITicketRoutingTaxonomy {
+  readonly regions: readonly ITicketRoutingRegionOption[];
+  readonly domains: readonly ITicketRoutingDomainOption[];
+  readonly specializations: readonly ITicketRoutingSpecializationOption[];
+}
+
 export interface ITicketRoutingContext {
   readonly customerKey?: string;
   readonly projectKey?: string;
   readonly region?: string;
   readonly slaKey?: string;
   readonly severity?: string;
+  readonly domainKey?: string;
+  readonly specializationKey?: string;
 }
 
 export interface ITicketRoutingTeamMatch {
@@ -165,6 +226,9 @@ export interface ITicketRoutingTeamMatch {
   readonly totalScore: number;
   readonly highestPriority: number;
   readonly matchReasons: readonly string[];
+  /** Identity aliases of members matching Ticket Domain + Specialization + Project. */
+  readonly eligibleMemberIds?: readonly string[];
+  readonly eligibleMemberCount?: number;
 }
 
 export interface ITicketRoutingRecommendation {
@@ -227,6 +291,8 @@ export interface ITicketAccessGateway {
 
 export interface ITicketRoutingGateway {
   listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]>;
+  /** Optional read-only taxonomy used by the Ticket assignment cascade. */
+  getRoutingTaxonomy?(): Promise<ITicketRoutingTaxonomy>;
   suggestTeam(context: ITicketRoutingContext): Promise<ITicketRoutingRecommendation>;
 }
 
@@ -237,6 +303,21 @@ export interface ITicketTeamVisibilityGateway {
 
 export interface ITicketSlaGateway {
   start(ticket: ITicketReadModel): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Resolves and validates a published SLA by business code without a Project. */
+  resolveOutOfScope?(input: {
+    slaCode: string;
+    occurredAt?: Date;
+  }): Promise<{
+    severityId: number;
+    snapshot: NonNullable<ITicketReadModel["slaSnapshot"]>;
+  }>;
+  /** Creates the durable Ticket-SLA relation for an OutOfScope Ticket. */
+  startOutOfScope?(
+    ticket: ITicketReadModel,
+    slaCode?: string,
+  ): Promise<ITicketReadModel["slaSnapshot"] | void>;
+  /** Starts a new Project SLA after an explicit OutOfScope -> Corrected transition. */
+  startCorrected?(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketReadModel["slaSnapshot"] | void>;
   get?(ticketId: number): Promise<ITicketReadModel["slaSnapshot"]>;
   signalMilestone(ticketId: number, milestone: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;
   pause(ticketId: number, reason: string, occurredAt: Date, operationKey?: string, correlationId?: string): Promise<void>;

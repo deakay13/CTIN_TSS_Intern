@@ -8,6 +8,11 @@ export interface IAssignmentFormValues {
   collaboratorIds: readonly (number | string)[];
   proposedTeamId?: number | string;
   teamChangeReason?: string;
+  /** Transient routing selection; persistence awaits the approved Ticket schema. */
+  routingRegion?: string;
+  routingProjectKey?: string;
+  routingDomainKey?: string;
+  routingSpecializationKey?: string;
 }
 
 export interface IUseTicketAssignmentVMOptions {
@@ -15,6 +20,9 @@ export interface IUseTicketAssignmentVMOptions {
   availableTeams: readonly { value: string; label: string }[];
   teamMembers?: readonly ITeamMemberWorkload[];
   proposedTeamId?: number | string;
+  proposedAssigneeId?: number | string;
+  routingEligibleMemberIdsByTeam?: Readonly<Record<string, readonly string[]>>;
+  enforceRoutingEligibility?: boolean;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
 }
 
@@ -22,35 +30,91 @@ const getActiveCollaboratorIds = (ticket: ITicket): readonly string[] => (ticket
   .filter((participant) => participant.isActive && participant.role === "Collaborator")
   .map((participant) => participant.email);
 
+const normalizeMemberIdentity = (value: unknown): string => String(value ?? "").trim().toLocaleLowerCase();
+
+const memberMatchesIdentity = (member: ITeamMemberWorkload, identity: unknown): boolean => {
+  const normalizedIdentity = normalizeMemberIdentity(identity);
+  if (!normalizedIdentity) return false;
+  return [member.userId, member.userEmail]
+    .map(normalizeMemberIdentity)
+    .some((candidate) => candidate === normalizedIdentity);
+};
+
+const memberIdentitySet = (member: ITeamMemberWorkload | undefined, identity: unknown): ReadonlySet<string> => new Set(
+  [identity, member?.userId, member?.userEmail]
+    .map(normalizeMemberIdentity)
+    .filter(Boolean),
+);
+
 export const useTicketAssignmentVM = ({
   ticket,
   availableTeams = [],
   teamMembers = [],
   proposedTeamId,
+  proposedAssigneeId,
+  routingEligibleMemberIdsByTeam,
+  enforceRoutingEligibility = false,
   onSubmitAssignment,
 }: IUseTicketAssignmentVMOptions) => {
-  const initialProposedTeamId = proposedTeamId;
+  const manualTeamOverrideRef = React.useRef(false);
+  const manualAssigneeOverrideRef = React.useRef(false);
+  const previousTicketIdRef = React.useRef(ticket.id);
+  const previousProposedTeamIdRef = React.useRef<number | string | undefined>(proposedTeamId);
+  const previousProposedAssigneeIdRef = React.useRef<number | string | undefined>(proposedAssigneeId);
 
   const [values, setValues] = React.useState<IAssignmentFormValues>(() => ({
-    assignedTeamId: ticket.assignedTeamId || initialProposedTeamId || "",
-    primaryAssigneeId: ticket.assigneeEmail || "",
+    assignedTeamId: ticket.assignedTeamId || proposedTeamId || "",
+    primaryAssigneeId: ticket.assigneeEmail || proposedAssigneeId || "",
     collaboratorIds: getActiveCollaboratorIds(ticket),
-    proposedTeamId: initialProposedTeamId,
+    proposedTeamId,
     teamChangeReason: "",
   }));
 
   const [errors, setErrors] = React.useState<Partial<Record<keyof IAssignmentFormValues, string>>>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  // Sync a fresh ADM recommendation only while the manager has not made an
+  // explicit override. Persisted assignment values remain authoritative when
+  // the panel is opened for an already assigned Ticket.
   React.useEffect(() => {
-    const effectiveProposed = proposedTeamId;
-    setValues((prev) => ({
-      ...prev,
-      assignedTeamId: prev.assignedTeamId || ticket.assignedTeamId || effectiveProposed || "",
-      primaryAssigneeId: ticket.assigneeEmail || prev.primaryAssigneeId,
-      proposedTeamId: effectiveProposed,
-    }));
-  }, [ticket, proposedTeamId]);
+    const ticketChanged = previousTicketIdRef.current !== ticket.id;
+    if (ticketChanged) {
+      previousTicketIdRef.current = ticket.id;
+      manualTeamOverrideRef.current = false;
+      manualAssigneeOverrideRef.current = false;
+      previousProposedTeamIdRef.current = undefined;
+      previousProposedAssigneeIdRef.current = undefined;
+    }
+
+    const previousProposedTeamId = previousProposedTeamIdRef.current;
+    const previousProposedAssigneeId = previousProposedAssigneeIdRef.current;
+    setValues((prev) => {
+      if (ticketChanged) {
+        return {
+          ...prev,
+          assignedTeamId: ticket.assignedTeamId || proposedTeamId || "",
+          primaryAssigneeId: ticket.assigneeEmail || proposedAssigneeId || "",
+          collaboratorIds: getActiveCollaboratorIds(ticket),
+          proposedTeamId,
+          teamChangeReason: "",
+        };
+      }
+
+      const next = { ...prev, proposedTeamId };
+      const canSyncTeam = !manualTeamOverrideRef.current
+        && !ticket.assignedTeamId
+        && (!prev.assignedTeamId || String(prev.assignedTeamId) === String(previousProposedTeamId));
+      if (canSyncTeam) next.assignedTeamId = proposedTeamId || "";
+
+      const canSyncAssignee = !manualAssigneeOverrideRef.current
+        && !ticket.assigneeEmail
+        && (!prev.primaryAssigneeId || String(prev.primaryAssigneeId) === String(previousProposedAssigneeId));
+      if (canSyncAssignee) next.primaryAssigneeId = proposedAssigneeId || "";
+      return next;
+    });
+    previousProposedTeamIdRef.current = proposedTeamId;
+    previousProposedAssigneeIdRef.current = proposedAssigneeId;
+  }, [proposedAssigneeId, proposedTeamId, ticket.assignedTeamId, ticket.assigneeEmail, ticket.id]);
 
   React.useEffect(() => {
     setValues((prev) => ({
@@ -65,40 +129,72 @@ export const useTicketAssignmentVM = ({
     return String(values.assignedTeamId) !== String(values.proposedTeamId);
   }, [values.assignedTeamId, values.proposedTeamId]);
 
-  // Lọc danh sách chuyên viên theo Team được chọn
-  const filteredTeamMembers = React.useMemo(() => {
+  // Thành viên active còn lại của Team là nguồn cho Người phối hợp.
+  // Danh sách này không bị giới hạn bởi Chuyên môn của Ticket.
+  const activeTeamMembers = React.useMemo(() => {
     const activeMembers = teamMembers.filter((m) => m.isActive !== false);
     if (!values.assignedTeamId) return [];
 
-    // Nếu dữ liệu member có thông tin teamId/supportTeamId -> lọc theo teamId. Nếu không có -> hiển thị toàn bộ active members
-    const membersInTeam = activeMembers.filter(
+    return activeMembers.filter(
       (m) => String(m.teamId || m.supportTeamId) === String(values.assignedTeamId)
     );
-
-    return membersInTeam;
   }, [teamMembers, values.assignedTeamId]);
 
-  // Danh sách gợi ý Collaborators (loại trừ Primary Assignee đã chọn)
+  // Lọc danh sách chuyên viên đủ năng lực để làm Người xử lý chính.
+  const filteredTeamMembers = React.useMemo(() => {
+    if (!values.assignedTeamId) return [];
+
+    if (!enforceRoutingEligibility) return activeTeamMembers;
+
+    const allowedIds = routingEligibleMemberIdsByTeam?.[String(values.assignedTeamId)] || [];
+    const normalizedAllowedIds = new Set(allowedIds.map((id) => String(id).trim().toLocaleLowerCase()));
+    return activeTeamMembers.filter((member) => [member.userId, member.userEmail]
+      .map((id) => String(id).trim().toLocaleLowerCase())
+      .some((id) => normalizedAllowedIds.has(id)));
+  }, [activeTeamMembers, enforceRoutingEligibility, routingEligibleMemberIdsByTeam, values.assignedTeamId]);
+
+  // Người phối hợp là các thành viên active còn lại trong Team, không yêu cầu
+  // phải có cùng Chuyên môn với người xử lý chính/Ticket.
   const availableCollaborators = React.useMemo(() => {
-    return filteredTeamMembers.filter((m) => String(m.userId) !== String(values.primaryAssigneeId));
-  }, [filteredTeamMembers, values.primaryAssigneeId]);
+    return activeTeamMembers.filter((member) => !memberMatchesIdentity(member, values.primaryAssigneeId));
+  }, [activeTeamMembers, values.primaryAssigneeId]);
 
   const updateField = <K extends keyof IAssignmentFormValues>(field: K, val: IAssignmentFormValues[K]): void => {
+    if (field === "assignedTeamId") {
+      manualTeamOverrideRef.current = true;
+      // A manual Team choice intentionally requires a fresh manual assignee
+      // choice; do not silently insert the previous ADM recommendation.
+      manualAssigneeOverrideRef.current = true;
+    } else if (field === "primaryAssigneeId") {
+      manualAssigneeOverrideRef.current = true;
+    }
+
     setValues((prev) => {
       const next = { ...prev, [field]: val };
       // Nếu đổi team -> reset primaryAssigneeId nếu assignee đó không nằm trong team mới
       if (field === "assignedTeamId") {
         next.collaboratorIds = [];
+        const allowedIds = enforceRoutingEligibility
+          ? routingEligibleMemberIdsByTeam?.[String(val)] || []
+          : undefined;
+        const normalizedAllowedIds = allowedIds
+          ? new Set(allowedIds.map((id) => String(id).trim().toLocaleLowerCase()))
+          : undefined;
         const selectedAssigneeInNewTeam = teamMembers.find(
-          (m) => String(m.userId) === String(prev.primaryAssigneeId) &&
+          (m) => memberMatchesIdentity(m, prev.primaryAssigneeId) &&
             String(m.teamId || m.supportTeamId) === String(val)
+            && (!normalizedAllowedIds || [m.userId, m.userEmail]
+              .map((id) => String(id).trim().toLocaleLowerCase())
+              .some((id) => normalizedAllowedIds.has(id)))
         );
         if (!selectedAssigneeInNewTeam) {
           next.primaryAssigneeId = "";
         }
       } else if (field === "primaryAssigneeId") {
+        const selectedMember = teamMembers.find((member) => memberMatchesIdentity(member, val));
+        const selectedIdentities = memberIdentitySet(selectedMember, val);
         next.collaboratorIds = prev.collaboratorIds.filter(
-          (id) => String(id).toLowerCase() !== String(val).toLowerCase(),
+          (id) => !selectedIdentities.has(normalizeMemberIdentity(id)),
         );
       }
       return next;
@@ -121,8 +217,10 @@ export const useTicketAssignmentVM = ({
     }
     if (!values.primaryAssigneeId) {
       nextErrors.primaryAssigneeId = "Vui lòng chọn người xử lý chính.";
-    } else if (!filteredTeamMembers.some((member) => String(member.userId) === String(values.primaryAssigneeId))) {
-      nextErrors.primaryAssigneeId = "Người xử lý chính phải là thành viên đang hoạt động của nhóm đã chọn.";
+    } else if (!filteredTeamMembers.some((member) => memberMatchesIdentity(member, values.primaryAssigneeId))) {
+      nextErrors.primaryAssigneeId = enforceRoutingEligibility
+        ? "Người xử lý chính phải thuộc nhóm và có đúng Chuyên môn của Ticket."
+        : "Người xử lý chính phải là thành viên đang hoạt động của nhóm đã chọn.";
     }
     if (isTeamChanged && (!values.teamChangeReason || !values.teamChangeReason.trim())) {
       nextErrors.teamChangeReason = "Vui lòng nhập lý do thay đổi nhóm xử lý.";
@@ -135,7 +233,7 @@ export const useTicketAssignmentVM = ({
   const isValidToSubmit = React.useMemo(() => {
     if (!values.assignedTeamId || !values.primaryAssigneeId) return false;
     if (!availableTeams.some((team) => String(team.value) === String(values.assignedTeamId))) return false;
-    if (!filteredTeamMembers.some((member) => String(member.userId) === String(values.primaryAssigneeId))) return false;
+    if (!filteredTeamMembers.some((member) => memberMatchesIdentity(member, values.primaryAssigneeId))) return false;
     if (isTeamChanged && (!values.teamChangeReason || !values.teamChangeReason.trim())) return false;
     return true;
   }, [availableTeams, filteredTeamMembers, values.assignedTeamId, values.primaryAssigneeId, isTeamChanged, values.teamChangeReason]);

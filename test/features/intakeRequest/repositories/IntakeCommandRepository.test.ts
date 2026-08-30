@@ -51,7 +51,8 @@ describe("IntakeCommandRepository", () => {
         SourceType: "Hotline",
         SenderName: "Nguyen A",
         Subject: "Test Intake",
-        BodyOriginal: "Test Content"
+        BodyOriginal: "Test Content",
+        Status: "Confirmed",
       })
     );
   });

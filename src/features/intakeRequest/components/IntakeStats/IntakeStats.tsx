@@ -4,7 +4,7 @@ import styles from "./IntakeStats.module.scss";
 
 export interface IIntakeStatsProps {
   totalRequests: number;
-  newRequests: number;
+  pendingRequests: number;
   criticalRequests: number;
   needsInfoRequests: number;
   unrepliedRequests: number;
@@ -12,7 +12,7 @@ export interface IIntakeStatsProps {
 
 export const IntakeStats: React.FC<IIntakeStatsProps> = ({
   totalRequests,
-  newRequests,
+  pendingRequests,
   criticalRequests,
   needsInfoRequests,
   unrepliedRequests,
@@ -34,14 +34,14 @@ export const IntakeStats: React.FC<IIntakeStatsProps> = ({
         </div>
       </div>
 
-      {/* Card 2: New / Pending */}
+      {/* Card 2: Confirmed / Pending */}
       <div className={styles.statCard}>
         <div className={styles.cardContent}>
           <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Yêu cầu mới tiếp nhận</span>
+            <span className={styles.cardLabel}>Đã xác nhận chờ xử lý</span>
             <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{newRequests}</span>
-              <span className={`${styles.badge} ${styles.yellowBadge}`}>Chờ xử lý</span>
+              <span className={styles.cardValue}>{pendingRequests}</span>
+              <span className={`${styles.badge} ${styles.yellowBadge}`}>Cần xử lý</span>
             </div>
           </div>
           <div className={`${styles.iconCircle} ${styles.yellowIcon}`}>

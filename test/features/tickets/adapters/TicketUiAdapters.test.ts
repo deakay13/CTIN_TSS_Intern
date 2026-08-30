@@ -169,7 +169,7 @@ describe("TicketUiAdapters", () => {
           priority: "P2",
           ticketType: "Incident",
         }),
-      ).rejects.toThrow("Vui lòng chọn Customer.");
+      ).rejects.toThrow("Vui lòng chọn Customer hoặc hoàn tất tra cứu số sê-ri.");
     });
 
     it("rejects an invalid attachment before persistence", async () => {
@@ -295,6 +295,51 @@ describe("TicketUiAdapters", () => {
       }));
       expect(result.status).toBe("Triage");
       expect(result.slaSnapshot?.policyCode).toBe("SLA-01");
+    });
+
+    it("creates OutOfScope without Project triage and still uploads attachments", async () => {
+      const created: ITicketReadModel = {
+        ...sampleReadModel,
+        customerId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        severityId: 15,
+        priority: "P2",
+        ticketType: "Incident",
+        serialNumber: "UNKNOWN-SN",
+        scopeStatus: "OutOfScope",
+        slaSnapshot: { policyCode: "Out of scope", state: "OnTrack" },
+        status: "New",
+        version: "1",
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn();
+      const upload = jest.fn().mockResolvedValue({ id: "attachment-1", fileName: "evidence.txt" });
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        attachmentGateway: { list: jest.fn(), upload } as any,
+      });
+      const file = { name: "evidence.txt", size: 8, type: "text/plain" } as File;
+
+      const result = await adapter.createTicket({
+        summary: "Unknown serial",
+        description: "Serial is not in the support catalogue",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        serial: "UNKNOWN-SN",
+        scopeStatus: "OutOfScope",
+        priority: "P2",
+        ticketType: "Incident",
+        attachments: [{ id: "evidence", name: "evidence.txt", size: file.size, file, status: "ready" }],
+      });
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ scopeStatus: "OutOfScope", serialNumber: "UNKNOWN-SN" }));
+      expect(triage).not.toHaveBeenCalled();
+      expect(upload).toHaveBeenCalledWith(created.id, "evidence.txt", file);
+      expect(result.attachments).toEqual([{ id: "attachment-1", fileName: "evidence.txt" }]);
     });
 
     it("keeps the created Ticket in New with a warning when automatic triage fails", async () => {
@@ -464,7 +509,18 @@ describe("TicketUiAdapters", () => {
         getDevicePage: jest.fn().mockResolvedValue({
           items: [{ id: 100, projectId: 10, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true }],
         }),
-        resolveDeviceBySerial: jest.fn().mockResolvedValue({ id: 100, projectId: 10, serialNumber: "SN100" }),
+        searchDevicesBySerial: jest.fn().mockResolvedValue([{
+          id: 100, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true,
+        }]),
+        resolveDeviceBySerial: jest.fn().mockResolvedValue({
+          id: 100,
+          projectId: 10,
+          customerId: 1,
+          code: "D100",
+          name: "ASR 9010",
+          serialNumber: "SN100",
+          projects: [{ id: 10, customerId: 1, code: "P10", name: "Proj 10" }],
+        }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
         getPriorities: jest.fn().mockResolvedValue([{ code: "P1", name: "Urgent", sortOrder: 1, isActive: true }]),
         getTicketTypes: jest.fn().mockResolvedValue([{ code: "Incident", name: "Sự cố", sortOrder: 1, isActive: true }]),
@@ -494,11 +550,22 @@ describe("TicketUiAdapters", () => {
       expect(devicePage.options).toEqual([expect.objectContaining({ id: 100, serial: "SN100" })]);
       expect(mockCatalogGateway.getDevicePage).toHaveBeenCalledWith(10, "asr", undefined);
 
+      await expect(adapter.searchSerialOptions("SN1")).resolves.toEqual([
+        expect.objectContaining({ id: 100, serial: "SN100" }),
+      ]);
+      expect(mockCatalogGateway.searchDevicesBySerial).toHaveBeenCalledWith("SN1");
+
       const severities = await adapter.loadSeverities();
       expect(severities).toEqual([{ id: 1, code: "S1", label: "Nghiêm trọng" }]);
 
       const resolved = await adapter.resolveSerial("SN100");
-      expect(resolved?.id).toBe(100);
+      expect(resolved).toEqual({
+        customerId: 1,
+        projectId: 10,
+        serialNumber: "SN100",
+        device: expect.objectContaining({ id: 100, label: "ASR 9010", serial: "SN100" }),
+        projects: [{ id: 10, code: "P10", label: "P10 - Proj 10", customerId: 1, isActive: true }],
+      });
     });
 
     it("filters customer and project options through the ticket.create data scope", async () => {
@@ -719,6 +786,32 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketDetailAdapter Activity Query", () => {
+    it("forwards canonical correction input without a synthetic Corrected state", async () => {
+      const correctScope = jest.fn().mockResolvedValue({ ok: true });
+      const runtime: ITicketUiRuntime = {
+        commandService: { correctScope } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      };
+
+      await new TicketDetailAdapter(runtime).correctScope!(
+        100,
+        { customerId: 10, projectId: 20, deviceId: 30, reason: "Đã đối chiếu hồ sơ hỗ trợ." },
+        "7",
+      );
+
+      expect(correctScope).toHaveBeenCalledWith(expect.objectContaining({
+        ticketId: 100,
+        customerId: 10,
+        projectId: 20,
+        deviceId: 30,
+        reason: "Đã đối chiếu hồ sơ hỗ trợ.",
+        expectedVersion: "7",
+      }));
+      expect(correctScope.mock.calls[0][0]).not.toHaveProperty("scopeResolutionState");
+    });
+
     it("uses the same operational SLA precedence as the queue", async () => {
       const runtime: ITicketUiRuntime = {
         commandService: {} as any,

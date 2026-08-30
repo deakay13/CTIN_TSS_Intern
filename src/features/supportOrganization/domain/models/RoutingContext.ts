@@ -2,6 +2,7 @@ import { ITeamScope, ScopeType } from './TeamScope';
 
 export interface ITicketRoutingContext {
   region?: string;
+  domainKey?: string;
   customerKey?: string;
   projectKey?: string;
   technologyKey?: string;
@@ -20,6 +21,10 @@ export interface ITeamMatchScore {
   effectiveScopeType?: ScopeType;
   /** Present for results calculated by the ADM routing matcher. */
   precedenceRank?: number;
+  /** Identity aliases of members whose capability exactly matches the Ticket. */
+  eligibleMemberIds?: string[];
+  /** Number of distinct team members represented by eligibleMemberIds. */
+  eligibleMemberCount?: number;
   matchedScopes: ITeamScope[];
   matchReasons: string[];
 }

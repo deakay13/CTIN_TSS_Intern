@@ -1,5 +1,6 @@
 import * as React from "react";
 import { DropdownField } from "@core/ui/fields";
+import { formatTicketSeverityDisplay } from "@features/supportCore";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import type { TicketSeverity } from "@features/supportCore";
 import type {
@@ -58,7 +59,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   const severityDropdownOptions = React.useMemo(() => {
     return severities.map((sev) => ({
       value: String(sev.id),
-      label: sev.label || `Mức ${sev.id} (${sev.code})`,
+      label: formatTicketSeverityDisplay(sev.code) || sev.label || sev.code || "Chưa xác định",
     }));
   }, [severities]);
 
@@ -119,9 +120,9 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
 
         {hasSeverityChanged && (
           <div className={styles.changeNotice}>
-            <span>Giá trị ban đầu: <strong>{originalSeverityLabel || `Mức ${originalSeverityId}`}</strong></span>
+            <span>Giá trị ban đầu: <strong>{formatTicketSeverityDisplay(originalSeverityLabel) || originalSeverityLabel || "Chưa xác định"}</strong></span>
             <span className={styles.arrowIcon}>→</span>
-            <span>Giá trị mới: <strong>{selectedSeverity?.label || selectedSeverity?.code || `Mức ${values.severityId}`}</strong></span>
+            <span>Giá trị mới: <strong>{formatTicketSeverityDisplay(selectedSeverity?.code) || selectedSeverity?.label || selectedSeverity?.code || "Chưa xác định"}</strong></span>
           </div>
         )}
 

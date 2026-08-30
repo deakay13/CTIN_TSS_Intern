@@ -13,7 +13,7 @@ const mapping: ISlaProjectSlaMapping = {
 };
 
 describe("ProjectSlaMappingRepository", () => {
-  it("loads only active projects for the SLA mapping selector", async () => {
+  it("loads contract dates for active and expired project links", async () => {
     const repository = new ProjectSlaMappingRepository({} as never);
     jest.spyOn(repository, "getAllItems").mockResolvedValue([
       { Id: 8, ProjectCode: "PRJ-08", ProjectName: "Triển khai A", ServiceStartDate: "2026-01-01", ServiceEndDate: "2027-01-01" },
@@ -21,7 +21,20 @@ describe("ProjectSlaMappingRepository", () => {
     ]);
 
     await expect(repository.getProjectOptions()).resolves.toEqual([
-      { id: 8, code: "PRJ-08", name: "Triển khai A" },
+      {
+        id: 8,
+        code: "PRJ-08",
+        name: "Triển khai A",
+        serviceStartDate: "2026-01-01",
+        serviceEndDate: "2027-01-01",
+      },
+      {
+        id: 9,
+        code: "PRJ-09",
+        name: "Ngừng",
+        serviceStartDate: "2025-01-01",
+        serviceEndDate: "2025-12-31",
+      },
     ]);
   });
 
@@ -69,6 +82,25 @@ describe("ProjectSlaMappingRepository", () => {
         select: ["Id", "SlaDefinitionId/Id"],
         expand: ["SlaDefinitionId"],
       }),
+    );
+  });
+
+  it("reads project service dates for ticket SLA resolution", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    const getItemById = jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 8,
+      ServiceStartDate: "2026-01-01T00:00:00Z",
+      ServiceEndDate: "2026-08-24T00:00:00Z",
+    });
+
+    await expect(repository.getProjectServicePeriod(8)).resolves.toEqual({
+      serviceStartDate: "2026-01-01",
+      serviceEndDate: "2026-08-24",
+    });
+    expect(getItemById).toHaveBeenCalledWith(
+      "TSS_Projects",
+      8,
+      { select: ["Id", "ServiceStartDate", "ServiceEndDate"] },
     );
   });
 
@@ -135,4 +167,5 @@ describe("ProjectSlaMappingRepository", () => {
     );
     expect(result.id).toBe(6);
   });
+
 });

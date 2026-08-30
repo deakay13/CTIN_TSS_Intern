@@ -16,7 +16,7 @@ describe("useIntakeVM", () => {
       rejectIntakeRequest: jest.fn().mockResolvedValue(undefined),
       acknowledge: jest.fn().mockResolvedValue(undefined),
       getNotificationSummary: jest.fn().mockResolvedValue({
-        totalNew: 1,
+        totalPending: 1,
         unrepliedNotifications: 0,
         activeAlerts: [],
         activeNotifications: [],

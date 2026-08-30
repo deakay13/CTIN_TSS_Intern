@@ -55,6 +55,7 @@ describe("IntakeService.getNotificationSummary", () => {
       senderName: "Le Van C",
       senderEmail: "c@example.com",
       status: "Confirmed",
+      confirmedTicketId: 3,
       isReplied: false,
       receivedAt: "2026-08-24T09:00:00Z",
     },
@@ -63,10 +64,8 @@ describe("IntakeService.getNotificationSummary", () => {
   it("should categorize requests into structured notification items", async () => {
     const summary = await service.getNotificationSummary(sampleRequests);
 
-    expect(summary.totalNew).toBe(1);
-    expect(summary.activeAlerts.length).toBe(1);
-    expect(summary.activeAlerts[0].intakeCode).toBe("INT-001");
-    expect(summary.activeAlerts[0].type).toBe("urgent");
+    expect(summary.totalPending).toBe(2);
+    expect(summary.activeAlerts.length).toBe(0);
 
     expect(summary.activeNotifications.length).toBe(1);
     expect(summary.activeNotifications[0].intakeCode).toBe("INT-002");

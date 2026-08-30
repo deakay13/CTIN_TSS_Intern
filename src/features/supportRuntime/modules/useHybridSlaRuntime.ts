@@ -10,6 +10,7 @@ import {
 } from "@features/supportMock";
 import {
   BusinessCalendarRepository,
+  CalendarExceptionRepository,
   ProjectSlaMappingRepository,
   SharePointSlaAdministrationDataSource,
   SlaPolicyAdministrationRepository,
@@ -77,6 +78,10 @@ export const useHybridSlaRuntime = (
     () => new BusinessCalendarRepository(context),
     [context],
   );
+  const calendarExceptionRepository = React.useMemo(
+    () => new CalendarExceptionRepository(context),
+    [context],
+  );
   const ticketSlaRepository = React.useMemo(
     () => new TicketSlaRepository(context),
     [context],
@@ -117,6 +122,7 @@ export const useHybridSlaRuntime = (
         getPolicies: () => policyRepository.getAll(),
         getMappings: () => mappingRepository.getAll(),
         getProjectDefaultSlaDefinitionId: (projectId) => mappingRepository.getProjectDefaultSlaDefinitionId(projectId),
+        getProjectServicePeriod: (projectId) => mappingRepository.getProjectServicePeriod(projectId),
         calendars: calendarRepository,
       },
     );
@@ -141,13 +147,14 @@ export const useHybridSlaRuntime = (
       policies: policyRepository,
       warnings: new SlaWarningPolicyRepository(context),
       calendars: calendarRepository,
+      calendarExceptions: calendarExceptionRepository,
       mappings: mappingRepository,
       ticketWorkspace: ticketSlaWorkspace,
       notifications: new SharePointSlaNotificationRepository(context),
       policyHistory,
       severities: new SeverityRepository(context),
     });
-  }, [calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
+  }, [calendarExceptionRepository, calendarRepository, context, mappingRepository, policyRepository, ticketSlaWorkspace]);
 
   return {
     slaCalendarProvider,

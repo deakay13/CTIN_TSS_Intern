@@ -22,6 +22,34 @@ describe("Sidebar", () => {
     expect(projectPosition).toBeGreaterThan(devicePosition);
   });
 
+  it("keeps the shared holiday catalog inside the policy calendar flow", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/sla-policies?section=calendars"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    const renderedMenu = JSON.stringify(renderer.toJSON());
+
+    expect(renderedMenu).toContain("Lịch chính sách");
+    expect(renderedMenu).not.toContain("Danh sách ngày nghỉ");
+  });
+
+  it("keeps SLA navigation active for the internal holiday catalog route", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/sla-policies?section=calendarExceptions"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    const activeButtons = renderer.root.findAll(
+      (node) => node.type === "button" && node.props["aria-current"] === "page",
+    );
+
+    expect(activeButtons).toHaveLength(1);
+    expect(activeButtons[0].props["aria-label"]).toBe("Quản lý SLA");
+  });
+
   it("shows the capability matrix in System administration", () => {
     const renderer = create(
       <MemoryRouter initialEntries={["/adm?tab=capabilities"]}>

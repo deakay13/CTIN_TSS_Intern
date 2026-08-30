@@ -7,13 +7,13 @@ import SearchBox from "@core/ui/SearchBox/SearchBox";
 import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
 import type { IDropdownOption } from "@core/models";
 import type { TicketSource } from "@features/supportCore";
-import type { IntakeRequestStatus } from "../../models/IIntakeRequest";
+import type { IntakeRequestFilterStatus } from "../../models/IIntakeRequest";
 import styles from "./IntakeFilter.module.scss";
 
 export interface IIntakeFilterProps {
-  selectedStatus: IntakeRequestStatus | "All";
-  onSelectStatus(status: IntakeRequestStatus | "All"): void;
-  statusCounts: { all: number; new: number; inReview: number; confirmed: number; rejected: number; duplicate: number; needsInfo?: number; unreplied?: number; };
+  selectedStatus: IntakeRequestFilterStatus;
+  onSelectStatus(status: IntakeRequestFilterStatus): void;
+  statusCounts: { all: number; confirmedPending: number; ticketCreated: number; rejected: number; duplicate: number; needsInfo?: number; unreplied?: number; };
   selectedSource: TicketSource | "All";
   onSelectSource(source: TicketSource | "All"): void;
   selectedLevel: string | "All";
@@ -65,9 +65,8 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
 }) => {
   const statusTabs: TabItem[] = React.useMemo(() => [
     { id: "All", label: `Tất cả (${statusCounts.all})` },
-    { id: "New", label: `Yêu cầu mới (${statusCounts.new})` },
-    { id: "InReview", label: `Đang xem xét (${statusCounts.inReview})` },
-    { id: "Confirmed", label: `Đã tạo Ticket (${statusCounts.confirmed})` },
+    { id: "ConfirmedPending", label: `Đã xác nhận (${statusCounts.confirmedPending})` },
+    { id: "TicketCreated", label: `Đã tạo Ticket (${statusCounts.ticketCreated})` },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
   ], [statusCounts]);
@@ -77,7 +76,7 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   return (
     <div className={`${styles.filterCard} ${isMobile ? styles.mobile : ""}`}>
       <div className={styles.tabHeaderRow}>
-        <TabBar activeId={selectedStatus} tabs={statusTabs} onChange={(tabId: string) => onSelectStatus(tabId as any)} />
+        <TabBar activeId={selectedStatus} tabs={statusTabs} onChange={(tabId: string) => onSelectStatus(tabId as IntakeRequestFilterStatus)} />
       </div>
 
       <div className={styles.filterToolbar}>

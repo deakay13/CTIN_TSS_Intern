@@ -1,4 +1,5 @@
 import type { IBusinessCalendar } from "./IBusinessCalendar";
+import type { ICalendarException } from "./ICalendarException";
 import type { ISlaProjectSlaMapping } from "./ISlaMapping";
 import type { ISlaProjectOption } from "./ISlaProjectCatalog";
 import type {
@@ -14,11 +15,13 @@ import type {
 } from "./ISlaNotification";
 import type { ITicketSlaAggregate } from "./ITicketSlaLifecycle";
 import type { IAuditVersionViewModel } from "@core/audit/models/IAuditVersion";
+import type { ISlaProjectMappingSynchronizationResult } from "./ISlaProjectMappingSynchronization";
 
 export interface ISlaAdministrationSnapshot {
   policies: readonly ISlaPolicyAdministrationRecord[];
   warnings: readonly ISlaWarningPolicyDefinition[];
   calendars: readonly IBusinessCalendar[];
+  calendarExceptions: readonly ICalendarException[];
   mappings: readonly ISlaProjectSlaMapping[];
   ticketSla: ITicketSlaAggregate;
   ticketSlas?: readonly ITicketSlaAggregate[];
@@ -59,10 +62,14 @@ export interface ISlaAdministrationDataSource {
     warning: ISlaWarningPolicyDefinition,
   ): Promise<ISlaWarningPolicyDefinition>;
   saveCalendar(calendar: IBusinessCalendar): Promise<IBusinessCalendar>;
+  saveCalendarException(exception: ICalendarException): Promise<ICalendarException>;
   saveMapping(
     mapping: ISlaProjectSlaMapping,
   ): Promise<ISlaProjectSlaMapping>;
   getProjectOptions?(): Promise<readonly ISlaProjectOption[]>;
+  synchronizeProjectMappings?(
+    mappingIds: readonly number[],
+  ): Promise<ISlaProjectMappingSynchronizationResult>;
   saveTicketSla(aggregate: ITicketSlaAggregate): Promise<ITicketSlaAggregate>;
   /** Optional maintenance command for terminal Tickets with missing SLA side effects. */
   recoverClosedTicketSla?(ticketId: number, actor?: string): Promise<ITicketSlaAggregate>;

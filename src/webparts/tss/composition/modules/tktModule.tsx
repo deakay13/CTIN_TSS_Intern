@@ -126,6 +126,9 @@ export const useTktPageModule = (
     updateResolutionContent: async (input: Parameters<ITicketCommandService["updateResolutionContent"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.updateResolutionContent(input));
     },
+    correctScope: async (input: Parameters<ITicketCommandService["correctScope"]>[0]): Promise<void> => {
+      assertTicketCommand(await rawTicketCommands.correctScope(input));
+    },
     recordMilestone: async (input: Parameters<ITicketCommandService["recordMilestone"]>[0]): Promise<void> => {
       assertTicketCommand(await rawTicketCommands.recordMilestone(input));
     },
@@ -176,7 +179,7 @@ export const useTktPageModule = (
         return {
           id: sharePointIntakeId,
           status: intake.status,
-          confirmedTicketId: intake.confirmedTicketId,
+          confirmedTicketId: intake.confirmedTicketId || intake.convertedTicketId,
           initialValues,
         };
       },
@@ -224,6 +227,10 @@ export const useTktPageModule = (
                     assigneeId: String(values.primaryAssigneeId),
                     collaboratorIds: values.collaboratorIds.map(String),
                     reason: values.teamChangeReason || undefined,
+                    routingRegion: values.routingRegion,
+                    routingProjectKey: values.routingProjectKey,
+                    routingDomainKey: values.routingDomainKey,
+                    routingSpecializationKey: values.routingSpecializationKey,
                   });
                 },
                 onChangeStatus: async (ticketId, status, note, waitingReason, expectedVersion) => {
@@ -373,6 +380,10 @@ export const useTktPageModule = (
                 assigneeId: String(values.primaryAssigneeId),
                 collaboratorIds: values.collaboratorIds.map(String),
                 reason: values.teamChangeReason || undefined,
+                routingRegion: values.routingRegion,
+                routingProjectKey: values.routingProjectKey,
+                routingDomainKey: values.routingDomainKey,
+                routingSpecializationKey: values.routingSpecializationKey,
               }),
               onChangeStatus: async (status, note, waitingReason, expectedVersion) => ticketCommands.changeStatus({
                 ticketId,
@@ -393,6 +404,11 @@ export const useTktPageModule = (
                 ticketId,
                 ...commandMeta(`tkt-resolution-content-${ticketId}-${Date.now()}`, expectedVersion),
                 ...content,
+              }),
+              onCorrectScope: async (values, expectedVersion) => ticketCommands.correctScope({
+                ticketId,
+                ...commandMeta(`tkt-scope-correction-${ticketId}-${Date.now()}`, expectedVersion),
+                ...values,
               }),
               onClose: async (closureNote, content, expectedVersion, formResponseId) => ticketCommands.close({
                 ticketId,

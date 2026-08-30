@@ -2,12 +2,15 @@ import type { ITicketReadModel } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 
 export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, unknown> {
-  const customerId = requiredLookupId(ticket.customerId, "CustomerId");
-  if (ticket.customerSnapshot && ticket.customerSnapshot.id !== customerId) {
+  const customerId = optionalLookupId(ticket.customerId);
+  if (customerId !== undefined && ticket.customerSnapshot && ticket.customerSnapshot.id !== customerId) {
     throw new Error("Ticket CustomerCode snapshot does not belong to the selected CustomerId.");
   }
   const payload: Record<string, unknown> = {
     [TICKET_FIELDS.ticketNumber]: ticket.ticketCode,
+    // TestSite's built-in Title column is required even though TKT renders
+    // Subject as the user-facing title.
+    [TICKET_FIELDS.title]: ticket.subject,
     [TICKET_FIELDS.subject]: ticket.subject,
     [TICKET_FIELDS.description]: ticket.description || "",
     [TICKET_FIELDS.source]: ticket.source || "Manual",
@@ -18,13 +21,28 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     [TICKET_FIELDS.priority]: ticket.priority || "",
     [TICKET_FIELDS.ticketType]: ticket.ticketType || "",
     [TICKET_FIELDS.serialNumber]: ticket.serialNumber || "",
-    // SharePoint lookup writes use the numeric target item Id. CustomerCode is
-    // persisted separately below as a historical snapshot/business key.
-    [TICKET_FIELDS.customerLookupId]: customerId,
   };
 
-  if (ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
-  if (ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
+  // SharePoint lookup writes use the numeric target item Id. Scope lookups
+  // are optional for OutOfScope tickets and must be omitted rather than sent
+  // as 0 or a fabricated placeholder.
+  if (customerId !== undefined) payload[TICKET_FIELDS.customerLookupId] = customerId;
+  const scopeResolutionState = ticket.scopeResolutionState || (ticket.scopeStatus === "InScope"
+    ? "Matched"
+    : ticket.scopeStatus);
+  if (scopeResolutionState) {
+    payload[TICKET_FIELDS.scopeResolutionState] = scopeResolutionState;
+    // Keep the retired column populated during the TestSite transition.
+    // ScopeStatus predates the canonical state and does not have a Corrected
+    // choice on the live list.  Preserve the closest legacy projection while
+    // ScopeResolutionState carries the authoritative value.
+    payload[TICKET_FIELDS.scopeStatus] = scopeResolutionState === "Matched" || scopeResolutionState === "Corrected"
+      ? "InScope"
+      : scopeResolutionState;
+  }
+
+  if (customerId !== undefined && ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
+  if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot?.code) payload[TICKET_FIELDS.projectCode] = ticket.projectSnapshot.code;
   if (ticket.deviceSnapshot?.code) payload[TICKET_FIELDS.deviceCode] = ticket.deviceSnapshot.code;
 
   if (ticket.rootCause) payload[TICKET_FIELDS.rootCause] = ticket.rootCause;
@@ -51,8 +69,8 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     payload[TICKET_FIELDS.severityLookupId] = ticket.severityId;
   }
 
-  if (ticket.customerSnapshot) payload[TICKET_FIELDS.customerSnapshotJson] = JSON.stringify(ticket.customerSnapshot);
-  if (ticket.projectSnapshot) payload[TICKET_FIELDS.projectSnapshotJson] = JSON.stringify(ticket.projectSnapshot);
+  if (customerId !== undefined && ticket.customerSnapshot) payload[TICKET_FIELDS.customerSnapshotJson] = JSON.stringify(ticket.customerSnapshot);
+  if (ticket.projectId !== undefined && ticket.projectId > 0 && ticket.projectSnapshot) payload[TICKET_FIELDS.projectSnapshotJson] = JSON.stringify(ticket.projectSnapshot);
   if (ticket.deviceSnapshot) payload[TICKET_FIELDS.deviceSnapshotJson] = JSON.stringify(ticket.deviceSnapshot);
   if (ticket.slaSnapshot) payload[TICKET_FIELDS.slaSnapshotJson] = JSON.stringify(ticket.slaSnapshot);
   if (ticket.assignedTeamId !== undefined && ticket.assignedTeamId > 0) {
@@ -102,10 +120,27 @@ export function serializeTicketUpdate(
   if (changes.projectId !== undefined) result[TICKET_FIELDS.projectLookupId] = changes.projectId > 0 ? changes.projectId : null;
   if (changes.deviceId !== undefined) result[TICKET_FIELDS.deviceLookupId] = changes.deviceId && changes.deviceId > 0 ? changes.deviceId : null;
   if (changes.severityId !== undefined) result[TICKET_FIELDS.severityLookupId] = changes.severityId && changes.severityId > 0 ? changes.severityId : null;
-  if (changes.customerSnapshot !== undefined) result[TICKET_FIELDS.customerSnapshotJson] = changes.customerSnapshot ? JSON.stringify(changes.customerSnapshot) : null;
-  if (changes.projectSnapshot !== undefined) result[TICKET_FIELDS.projectSnapshotJson] = changes.projectSnapshot ? JSON.stringify(changes.projectSnapshot) : null;
-  if (changes.deviceSnapshot !== undefined) result[TICKET_FIELDS.deviceSnapshotJson] = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
+  if (changes.customerSnapshot !== undefined) {
+    result[TICKET_FIELDS.customerSnapshotJson] = changes.customerSnapshot ? JSON.stringify(changes.customerSnapshot) : null;
+    if (changes.customerSnapshot?.code) result[TICKET_FIELDS.customerCode] = changes.customerSnapshot.code;
+  }
+  if (changes.projectSnapshot !== undefined) {
+    result[TICKET_FIELDS.projectSnapshotJson] = changes.projectSnapshot ? JSON.stringify(changes.projectSnapshot) : null;
+    if (changes.projectSnapshot?.code) result[TICKET_FIELDS.projectCode] = changes.projectSnapshot.code;
+  }
+  if (changes.deviceSnapshot !== undefined) {
+    result[TICKET_FIELDS.deviceSnapshotJson] = changes.deviceSnapshot ? JSON.stringify(changes.deviceSnapshot) : null;
+    if (changes.deviceSnapshot?.code) result[TICKET_FIELDS.deviceCode] = changes.deviceSnapshot.code;
+  }
   if (changes.slaSnapshot !== undefined) result[TICKET_FIELDS.slaSnapshotJson] = changes.slaSnapshot ? JSON.stringify(changes.slaSnapshot) : null;
+  if (changes.serialNumber !== undefined) result[TICKET_FIELDS.serialNumber] = changes.serialNumber || null;
+  if (changes.scopeResolutionState !== undefined || changes.scopeStatus !== undefined) {
+    const nextState = changes.scopeResolutionState || (changes.scopeStatus === "InScope" ? "Matched" : changes.scopeStatus);
+    result[TICKET_FIELDS.scopeResolutionState] = nextState || null;
+    result[TICKET_FIELDS.scopeStatus] = nextState
+      ? (nextState === "Matched" || nextState === "Corrected" ? "InScope" : nextState)
+      : null;
+  }
   return result;
 }
 
@@ -113,10 +148,7 @@ function toIso(value: Date | undefined): string | undefined {
   return value ? value.toISOString() : undefined;
 }
 
-function requiredLookupId(value: number, field: string): number {
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`Ticket ${field} must be a positive SharePoint item Id.`);
-  }
-  return value;
+function optionalLookupId(value: number | undefined): number | undefined {
+  return Number.isInteger(value) && (value as number) > 0 ? value : undefined;
 }
 

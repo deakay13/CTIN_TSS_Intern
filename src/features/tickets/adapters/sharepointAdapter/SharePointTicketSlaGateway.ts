@@ -29,6 +29,10 @@ import {
   toWorkingPeriod,
 } from "./TicketBusinessCalendarCalculator";
 import { resolveTicketLookupInternalName } from "./TicketLookupFieldResolver";
+import {
+  businessCalendarRangeEndDate,
+  expandBusinessCalendarDateRange,
+} from "@features/supportSla/policies/BusinessCalendarDateRangePolicy";
 
 interface ILookup { Id?: number; }
 interface ISlaMappingRow {
@@ -51,6 +55,8 @@ interface ISlaDefinitionRow {
   SlaCode?: unknown;
   OData__UIVersionString?: unknown;
   Status?: unknown;
+  EffectiveFrom?: unknown;
+  EffectiveTo?: unknown;
   ResponseMinutes?: unknown;
   OnsiteHours?: unknown;
   WorkaroundHours?: unknown;
@@ -93,11 +99,12 @@ interface ISlaEventRow {
 }
 interface ISlaEventIdentityRow { Id?: number; }
 interface ICalendarRow { Id: number; Title?: string; CalendarCode?: unknown; CalendarName?: unknown; TimeZoneId?: unknown; Status?: unknown; }
-interface ICalendarDayRow { Id?: number; CalendarId?: ILookup; CalendarIdId?: unknown; Date?: unknown; DayType?: unknown; }
+interface ICalendarDayRow { Id?: number; CalendarId?: ILookup; CalendarIdId?: unknown; Date?: unknown; EndDate?: unknown; DayType?: unknown; }
 interface ICalendarPeriodRow { Id?: number; Weekday?: unknown; StartMinuteOfDay?: unknown; EndMinuteOfDay?: unknown; PeriodOrder?: unknown; }
 interface ITicketCreatedRow { Id: number; Created?: unknown; }
 
 export interface ITicketSlaConfigurationPreview {
+  readonly severityId?: number;
   readonly state?: "OnTrack" | "NotConfigured";
   readonly policyCode?: string;
   readonly policyRevisionLabel?: string;
@@ -127,10 +134,15 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   public async start(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot> {
+    const projectId = ticket.projectId;
+    const severityId = ticket.severityId;
+    if (!projectId || !severityId) {
+      throw new Error("SLA start requires ProjectId and SeverityId for an in-scope Ticket.");
+    }
     const existing = await this.getTicketSla(ticket.id);
     if (existing) return this.snapshotFromRow(existing.row, existing.definition);
 
-    const prepared = await this.prepareConfiguration(ticket);
+    const prepared = await this.prepareConfiguration({ projectId, severityId, createdAt: ticket.createdAt });
     const resolved = prepared.resolved;
     const snapshot = prepared.snapshot;
     const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
@@ -157,12 +169,131 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
   }
 
   public async validateConfiguration(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot> {
+    const projectId = ticket.projectId;
+    const severityId = ticket.severityId;
+    if (!projectId || !severityId) return { state: "NotConfigured" };
     try {
-      return (await this.prepareConfiguration(ticket)).snapshot;
+      return (await this.prepareConfiguration({ projectId, severityId, createdAt: ticket.createdAt })).snapshot;
     } catch (error) {
       if (this.isMissingConfiguration(error)) return { state: "NotConfigured" };
       throw error;
     }
+  }
+
+  /**
+   * Resolves the published Out-of-scope definition by SlaCode. No Project
+   * lookup or synthetic Project id is involved in this path.
+   */
+  public async resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }> {
+    const slaCode = this.requiredText(input.slaCode, "SlaCode");
+    const occurredAt = input.occurredAt || new Date();
+    const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
+    const escaped = slaCode.replace(/'/g, "''");
+    const rows = await this.getAllItems<ISlaDefinitionRow>(definitionList, {
+      select: this.definitionSelectFields(),
+      expand: ["SeverityId", "CalendarId"],
+      filter: `SlaCode eq '${escaped}'`,
+      orderBy: [{ field: "EffectiveFrom", ascending: false }],
+      top: 20,
+    });
+    const published = rows.filter((row) => row.Status === "Published").filter((row) => this.isDefinitionEffective(row, occurredAt));
+    if (published.length === 0) throw new Error(`Không tìm thấy SLA đã phát hành còn hiệu lực với mã '${slaCode}'.`);
+    if (published.length > 1) throw new Error(`Có nhiều SLA '${slaCode}' đang đồng thời hiệu lực; cần cấu hình lại trước khi tạo Ticket.`);
+    const definition = published[0];
+    this.validateDefinitionMetadata(definition);
+    const severityId = this.lookupId(definition.SeverityId, definition.SeverityIdId);
+    if (!severityId) throw new Error(`SLA '${slaCode}' chưa cấu hình mức độ nghiêm trọng.`);
+    const calendarId = this.requiredLookupId(definition.CalendarId, definition.CalendarIdId, "SLADefinition.CalendarId");
+    const calendar = await this.getCalendar(calendarId);
+    const onsiteMinutes = this.resolveDurationMinutes(definition.OnsiteHours, definition.OnsiteMinutes, 60);
+    const workaroundMinutes = this.resolveDurationMinutes(definition.WorkaroundHours, definition.WorkaroundMinutes, 60);
+    const resolutionMinutes = this.resolveDurationMinutes(definition.ResolutionDays, definition.ResolutionMinutes, 24 * 60);
+    const policyRevisionLabel = this.definitionRevisionLabel(definition);
+    return {
+      severityId,
+      snapshot: {
+        policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
+        policyRevisionLabel,
+        policyVersion: this.compatibilityVersion(policyRevisionLabel),
+        state: "OnTrack",
+        responseDueAt: addBusinessMinutes(occurredAt, this.requiredNumber(definition.ResponseMinutes, "SLADefinition.ResponseMinutes"), calendar),
+        onsiteDueAt: onsiteMinutes !== undefined ? addBusinessMinutes(occurredAt, onsiteMinutes, calendar) : undefined,
+        workaroundDueAt: workaroundMinutes !== undefined ? addBusinessMinutes(occurredAt, workaroundMinutes, calendar) : undefined,
+        resolutionDueAt: resolutionMinutes !== undefined ? addBusinessMinutes(occurredAt, resolutionMinutes, calendar) : undefined,
+      },
+    };
+  }
+
+  /** Creates the durable TSS_TicketSLA relation for an Out-of-scope Ticket. */
+  public async startOutOfScope(ticket: ITicketReadModel, slaCode = "Out of scope"): Promise<ITicketSlaSnapshot> {
+    const existing = await this.getTicketSla(ticket.id);
+    if (existing) return this.snapshotFromRow(existing.row, existing.definition);
+    const prepared = await this.resolveOutOfScope({ slaCode, occurredAt: ticket.createdAt });
+    const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
+    const rows = await this.getAllItems<ISlaDefinitionRow>(definitionList, {
+      select: ["Id", "SlaCode", "OData__UIVersionString", "Status", "EffectiveFrom", "EffectiveTo", "CalendarId/Id"],
+      expand: ["CalendarId"],
+      filter: `SlaCode eq '${slaCode.replace(/'/g, "''")}'`,
+      top: 20,
+    });
+    const definition = rows.find((row) => row.Status === "Published" && this.isDefinitionEffective(row, ticket.createdAt));
+    if (!definition) throw new Error(`Không tìm thấy SLA '${slaCode}' để tạo quan hệ SLA.`);
+    const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
+    const created = await this.addItem<ISlaCreatedRow>(slaList, {
+      TicketIdId: ticket.id,
+      SLADefinitionIdId: definition.Id,
+      PolicyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      ResponseDueAt: prepared.snapshot.responseDueAt?.toISOString(),
+      OnsiteDueAt: prepared.snapshot.onsiteDueAt?.toISOString(),
+      WorkaroundDueAt: prepared.snapshot.workaroundDueAt?.toISOString(),
+      ResolutionDueAt: prepared.snapshot.resolutionDueAt?.toISOString(),
+      SlaStatus: "On Track",
+    });
+    const slaId = this.requiredNumber(created.Id, "TSS_TicketSLA.Id");
+    await this.addEvent(ticket.id, slaId, "START", `${ticket.id}:START`, undefined, {
+      policyCode: prepared.snapshot.policyCode,
+      policyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      responseDueAt: prepared.snapshot.responseDueAt,
+      onsiteDueAt: prepared.snapshot.onsiteDueAt,
+      workaroundDueAt: prepared.snapshot.workaroundDueAt,
+      resolutionDueAt: prepared.snapshot.resolutionDueAt,
+    }, ticket.createdAt);
+    return prepared.snapshot;
+  }
+
+  /** Starts the Project SLA introduced by an explicit scope correction. */
+  public async startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt = new Date()): Promise<ITicketSlaSnapshot> {
+    if (!projectId || !severityId) throw new Error("Corrected SLA requires ProjectId and SeverityId.");
+    const prepared = await this.prepareConfiguration({ projectId, severityId, createdAt: occurredAt });
+    // A correction retry may reach this method after the relation POST has
+    // succeeded but before its START event was written.  Reuse the latest
+    // relation when it already points to the same Project SLA definition so a
+    // retry cannot create a second active relation.
+    const existing = await this.getTicketSla(ticket.id);
+    if (existing && existing.definition.Id === prepared.resolved.definition.Id) {
+      return this.snapshotFromRow(existing.row, existing.definition);
+    }
+    const slaList = this.requiredList(ENV_TSS_TICKET_SLA_LIST_TITLE, "TSS_TICKET_SLA_LIST_TITLE");
+    const created = await this.addItem<ISlaCreatedRow>(slaList, {
+      TicketIdId: ticket.id,
+      SLADefinitionIdId: prepared.resolved.definition.Id,
+      PolicyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      ResponseDueAt: prepared.snapshot.responseDueAt?.toISOString(),
+      OnsiteDueAt: prepared.snapshot.onsiteDueAt?.toISOString(),
+      WorkaroundDueAt: prepared.snapshot.workaroundDueAt?.toISOString(),
+      ResolutionDueAt: prepared.snapshot.resolutionDueAt?.toISOString(),
+      SlaStatus: "On Track",
+    });
+    const slaId = this.requiredNumber(created.Id, "TSS_TicketSLA.Id");
+    await this.addEvent(ticket.id, slaId, "START", `${ticket.id}:CORRECTED:${projectId}:${severityId}`, undefined, {
+      policyCode: prepared.snapshot.policyCode,
+      policyRevisionLabel: prepared.snapshot.policyRevisionLabel,
+      responseDueAt: prepared.snapshot.responseDueAt,
+      onsiteDueAt: prepared.snapshot.onsiteDueAt,
+      workaroundDueAt: prepared.snapshot.workaroundDueAt,
+      resolutionDueAt: prepared.snapshot.resolutionDueAt,
+    }, occurredAt);
+    return prepared.snapshot;
   }
 
   public async preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview> {
@@ -183,6 +314,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const resolutionMinutes = this.resolveDurationMinutes(definition.ResolutionDays, definition.ResolutionMinutes, 24 * 60);
 
     return {
+      severityId: this.lookupId(definition.SeverityId, definition.SeverityIdId),
       policyCode: this.requiredText(definition.SlaCode, "SLADefinition.SlaCode"),
       policyRevisionLabel: this.definitionRevisionLabel(definition),
       policyVersion: this.compatibilityVersion(
@@ -566,9 +698,9 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       select: ["Id", "TicketId/Id", "SLADefinitionId/Id", "PolicyRevisionLabel", "ResponseDueAt", "OnsiteDueAt", "WorkaroundDueAt", "ResolutionDueAt", "SlaStatus", "ResponseMinutesActual", "ResolutionMinutesActual"],
       expand: ["TicketId", "SLADefinitionId"],
       filter: `TicketIdId eq ${ticketId}`,
-      top: 2,
+      top: 1,
+      orderBy: [{ field: "Id", ascending: false }],
     });
-    if (items.length > 1) throw new Error(`Ticket #${ticketId} has more than one TSS_TicketSLA row.`);
     const row = items[0];
     if (!row) return undefined;
     const definitionId = this.lookupId(row.SLADefinitionId, row.SLADefinitionIdId);
@@ -623,7 +755,7 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
         select: ["Id", "CalendarCode", "CalendarName", "TimeZoneId", "Status"],
       }),
       this.getAllItems<ICalendarDayRow>(daysList, {
-        select: ["Id", "CalendarId/Id", "Date", "DayType"],
+        select: ["Id", "CalendarId/Id", "Date", "EndDate", "DayType"],
         expand: ["CalendarId"],
         filter: `CalendarIdId eq ${calendarId}`,
         top: 1000,
@@ -653,8 +785,18 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     days.forEach((day) => {
       if (typeof day.Date !== "string") throw new Error(`Business Calendar #${calendarId} has a day without Date.`);
       const date = day.Date.slice(0, 10);
-      if (day.DayType === "Holiday") holidays.add(date);
-      if (day.DayType === "SpecialWorkday") specialWorkdays.add(date);
+      const endDate = typeof day.EndDate === "string" && day.EndDate.trim()
+        ? day.EndDate.slice(0, 10)
+        : date;
+      const dates = expandBusinessCalendarDateRange(
+        date,
+        businessCalendarRangeEndDate(date, endDate),
+        typeof day.DayType === "string" ? day.DayType : "",
+      ).map((entry) => entry.date);
+      dates.forEach((value) => {
+        if (day.DayType === "Holiday") holidays.add(value);
+        if (day.DayType === "SpecialWorkday") specialWorkdays.add(value);
+      });
     });
     const defaultWeekday = periods.some((period) => period.weekday === 1)
       ? 1
@@ -697,6 +839,8 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       "SlaCode",
       "OData__UIVersionString",
       "Status",
+      "EffectiveFrom",
+      "EffectiveTo",
       "ResponseMinutes",
       "OnsiteHours",
       "WorkaroundHours",
@@ -802,6 +946,14 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     const date = mapping.EffectiveTo ? new Date(String(mapping.EffectiveTo)) : undefined;
     if (!date || Number.isNaN(date.getTime())) return new Date("9999-12-31T23:59:59.999Z");
     return date;
+  }
+
+  private isDefinitionEffective(definition: ISlaDefinitionRow, at: Date): boolean {
+    const from = definition.EffectiveFrom ? new Date(String(definition.EffectiveFrom)) : undefined;
+    const to = definition.EffectiveTo ? new Date(String(definition.EffectiveTo)) : undefined;
+    if (from && Number.isNaN(from.getTime())) return false;
+    if (to && Number.isNaN(to.getTime())) return false;
+    return (!from || from.getTime() <= at.getTime()) && (!to || at.getTime() < to.getTime());
   }
 
   private lookupId(value: unknown, valueId?: unknown): number | undefined {

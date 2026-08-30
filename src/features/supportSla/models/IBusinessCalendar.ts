@@ -1,3 +1,5 @@
+import type { ICalendarException } from "./ICalendarException";
+
 export const BUSINESS_WEEKDAYS = [
   "Monday",
   "Tuesday",
@@ -27,7 +29,10 @@ export interface IBusinessWorkingPeriod {
 }
 
 export interface IBusinessCalendarHoliday {
+  /** Inclusive start date persisted in the SharePoint Date column. */
   date: string;
+  /** Inclusive end date persisted in the SharePoint EndDate column. */
+  endDate?: string;
   name: string;
 }
 
@@ -38,6 +43,8 @@ export interface IBusinessCalendar {
   timeZone: string;
   workingPeriods: readonly IBusinessWorkingPeriod[];
   holidays: readonly IBusinessCalendarHoliday[];
+  /** Reusable exceptions selected from TSS_CalendarExceptions. */
+  exceptions?: readonly ICalendarException[];
   /** Dates marked SpecialWorkday in TSS_BusinessCalendarDays. */
   specialWorkdays?: readonly IBusinessCalendarHoliday[];
   /** Draft/Published/Archived from TSS_BusinessCalendars.Status. */

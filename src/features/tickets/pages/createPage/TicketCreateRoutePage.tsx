@@ -343,7 +343,7 @@ export const TicketCreateRoutePage: React.FC<
   if (isFetchingIntake || Boolean(intakeIdParam && (!requestedIntakeId || intakeContext?.id !== requestedIntakeId))) {
     return <PageState kind="loading" message="Đang tải dữ liệu yêu cầu tiếp nhận..." />;
   }
-  if (intakeContext && (intakeContext.status === "Confirmed" || intakeContext.confirmedTicketId)) {
+  if (intakeContext && intakeContext.confirmedTicketId) {
     return <PageState kind="empty" message="Yêu cầu tiếp nhận này đã được chuyển thành phiếu hỗ trợ." />;
   }
   if (intakeContext && (recoveryState.key !== initializationKey || recoveryState.status === "loading")) {

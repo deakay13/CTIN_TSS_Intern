@@ -4,6 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { PowerAutomateEmailService } from "@core/services";
 import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
+import { SharePointTicketSlaGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketSlaGateway";
 import {
   TicketCreateAdapter,
   TicketQueueAdapter,
@@ -25,8 +26,13 @@ import {
 import {
   SharePointSupportTeamRepository,
   SharePointTeamScopeRepository,
+  SharePointTeamScopeReferenceRepository,
+  SharePointTssEmployeeRepository,
+  SharePointEmployeeCapabilityRepository,
 } from "@features/supportOrganization/repositories";
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
+import { TeamScopeReferenceService } from "@features/supportOrganization/services/TeamScopeReferenceService";
+import { TeamRoutingCapabilityGateway } from "@features/supportOrganization/services/TeamRoutingCapabilityGateway";
 import { SharePointTicketActivityQuery } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketActivityQuery";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
 import { SharePointTicketWorkflowCapabilities } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketWorkflowCapabilities";
@@ -51,6 +57,7 @@ import { useFrmRuntime } from "./modules/useFrmRuntime";
 import { useHybridSlaRuntime } from "./modules/useHybridSlaRuntime";
 import { useSharePointMdmRuntime } from "./modules/useSharePointMdmRuntime";
 import { AdmTicketRoutingGateway } from "./modules/AdmTicketRoutingGateway";
+import { PlainTextPowerAutomateEmailSender } from "./modules/PlainTextPowerAutomateEmailSender";
 import type { IHybridTssRuntimeOptions } from "./useHybridTssRuntime";
 
 /**
@@ -92,10 +99,24 @@ export const useSharePointTssRuntime = (
     [context],
   );
   const ticketRoutingGateway = React.useMemo(
-    () => new AdmTicketRoutingGateway(new RoutingService(
-      new SharePointTeamScopeRepository(context),
-      new SharePointSupportTeamRepository(context),
-    )),
+    () => {
+      const teamRepository = new SharePointSupportTeamRepository(context);
+      const employeeRepository = new SharePointTssEmployeeRepository(context);
+      const scopeRepository = new SharePointTeamScopeRepository(context);
+      const capabilityRepository = new SharePointEmployeeCapabilityRepository(context);
+      const referenceService = new TeamScopeReferenceService(new SharePointTeamScopeReferenceRepository(context));
+      const capabilityGateway = new TeamRoutingCapabilityGateway(
+        teamRepository,
+        employeeRepository,
+        capabilityRepository,
+      );
+      return new AdmTicketRoutingGateway(new RoutingService(
+        scopeRepository,
+        teamRepository,
+        referenceService,
+        capabilityGateway,
+      ));
+    },
     [context],
   );
 
@@ -134,12 +155,16 @@ export const useSharePointTssRuntime = (
   const ticketSlaGateway = React.useMemo<ITicketSlaGateway & {
     validateConfiguration?(ticket: ITicketReadModel): Promise<ITicketSlaSnapshot>;
     get(ticketId: number): Promise<ITicketSlaSnapshot | undefined>;
+    resolveOutOfScope(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
+    startOutOfScope(ticket: ITicketReadModel, slaCode?: string): Promise<ITicketSlaSnapshot | void>;
+    startCorrected(ticket: ITicketReadModel, projectId: number, severityId: number, occurredAt?: Date): Promise<ITicketSlaSnapshot | void>;
   }>(() => {
     const gateway = sla.slaTicketGateway;
     if (!gateway) {
       throw new Error("SLA ticket gateway is not configured for the SharePoint runtime.");
     }
 
+    const outOfScopeGateway = new SharePointTicketSlaGateway(context);
     return {
       validateConfiguration: (ticket) => gateway.validateConfiguration({
         id: ticket.id,
@@ -159,6 +184,9 @@ export const useSharePointTssRuntime = (
         ticketType: ticket.ticketType,
         createdAt: ticket.createdAt,
       }),
+      resolveOutOfScope: (input) => outOfScopeGateway.resolveOutOfScope(input),
+      startOutOfScope: (ticket, slaCode) => outOfScopeGateway.startOutOfScope(ticket, slaCode),
+      startCorrected: (ticket, projectId, severityId, occurredAt) => outOfScopeGateway.startCorrected(ticket, projectId, severityId, occurredAt),
       get: (ticketId) => gateway.get(ticketId) as Promise<ITicketSlaSnapshot | undefined>,
       signalMilestone: (ticketId, milestone, occurredAt) =>
         gateway.signalMilestone(ticketId, milestone, occurredAt),
@@ -167,7 +195,7 @@ export const useSharePointTssRuntime = (
       resume: (ticketId, occurredAt) =>
         gateway.resume(ticketId, occurredAt),
     };
-  }, [sla.slaTicketGateway]);
+  }, [context, sla.slaTicketGateway]);
 
   const ticketSlaConfigurationGateway = React.useMemo<ITicketSlaConfigurationGateway | undefined>(() => {
     const gateway = sla.slaTicketGateway;
@@ -193,8 +221,46 @@ export const useSharePointTssRuntime = (
           resolutionDueAt: validated.resolutionDueAt,
         };
       },
+      resolveOutOfScope: async ({ occurredAt } = {}) => {
+        const resolved = await ticketSlaGateway.resolveOutOfScope({ slaCode: "Out of scope", occurredAt });
+        return {
+          severityId: resolved.severityId,
+          ...resolved.snapshot,
+        };
+      },
       getProjectCoverage: async ({ projectId, occurredAt }) => {
+        const coverageAt = occurredAt || new Date();
         const severities = await catalogGateway.getSeverities();
+        const serviceResolution = gateway.getProjectServiceResolution
+          ? await gateway.getProjectServiceResolution({ projectId, occurredAt: coverageAt })
+          : undefined;
+        if (serviceResolution?.status === "Expired") {
+          const outOfScopeSeverity = serviceResolution.severityId
+            ? severities.find((severity) => severity.id === serviceResolution.severityId)
+            : undefined;
+          if (!outOfScopeSeverity) {
+            return {
+              projectId,
+              severities: [],
+              issues: [{
+                severityId: serviceResolution.severityId,
+                code: serviceResolution.severityId ? "SeverityMismatch" : "NoMapping",
+                message: serviceResolution.message ||
+                  `Project #${projectId} has expired and no valid Out of scope SLA severity is available.`,
+              }],
+            };
+          }
+          return {
+            projectId,
+            preferredSeverityId: outOfScopeSeverity.id,
+            severities: [{
+              id: outOfScopeSeverity.id,
+              code: outOfScopeSeverity.code,
+              level: outOfScopeSeverity.level,
+            }],
+            issues: [],
+          };
+        }
         const validSeverities: { id: number; code: string; level: string }[] = [];
         const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
         await Promise.all(severities.map(async (sev) => {
@@ -204,7 +270,7 @@ export const useSharePointTssRuntime = (
               ticketCode: "VALIDATE",
               projectId,
               severityId: sev.id,
-              createdAt: occurredAt || new Date(),
+              createdAt: coverageAt,
             });
             if (validation.state === "NotConfigured") {
               issues.push({
@@ -236,7 +302,7 @@ export const useSharePointTssRuntime = (
         };
       },
     };
-  }, [sla.slaTicketGateway, catalogGateway]);
+  }, [catalogGateway, sla.slaTicketGateway, ticketSlaGateway]);
 
   const closureFormGateway = React.useMemo<ITicketClosureFormGateway | undefined>(() => {
     if (frm.status !== "ready" || !frm.services) return undefined;
@@ -253,7 +319,9 @@ export const useSharePointTssRuntime = (
       frm.status === "ready" && frm.services
         ? new FrmTicketEmailTemplateRenderer(frm.services.runtimeEmailService)
         : undefined,
-      new PowerAutomateEmailService(context),
+      new PlainTextPowerAutomateEmailSender(
+        new PowerAutomateEmailService(context),
+      ),
     );
     return new TicketCommandService(
       sharePointTicketStore,
@@ -267,7 +335,7 @@ export const useSharePointTssRuntime = (
       undefined,
       new TicketNumberService(sharePointTicketStore),
       activityAttachmentGateway,
-      new SharePointTicketAssignmentEligibilityGateway(context),
+      new SharePointTicketAssignmentEligibilityGateway(context, ticketRoutingGateway),
     );
   }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
 

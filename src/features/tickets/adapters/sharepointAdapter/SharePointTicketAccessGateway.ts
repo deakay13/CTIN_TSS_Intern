@@ -196,7 +196,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     const needsParticipants = grantedActions.some((action) => access.snapshot.decisions[action].effectiveScope.dynamicScopes.includes("Participating"));
     const tickets = ticketOrResources.filter((resource): resource is ITicketReadModel => Boolean(resource && "ticketCode" in resource));
     const regions = needsRegion
-      ? await this.scopeResourceResolver.regionsForCustomers(tickets.map((ticket) => ticket.customerId))
+      ? await this.scopeResourceResolver.regionsForCustomers(tickets.map((ticket) => ticket.customerId).filter((id): id is number => Number.isInteger(id) && id > 0))
       : new Map<number, string | undefined>();
     const participants = needsParticipants
       ? await this.participantRepository.listEmailsByTicketIds(tickets.map((ticket) => ticket.id))
@@ -209,7 +209,7 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
       : new Set<number>();
     const resources = await Promise.all(ticketOrResources.map(async (resource) => {
       if (!resource) return undefined;
-      if ("ticketCode" in resource) return this.resourceForTicket(resource, regions.get(resource.customerId), pendingAssignments.has(resource.id) ? undefined : participants.get(resource.id));
+      if ("ticketCode" in resource) return this.resourceForTicket(resource, resource.customerId ? regions.get(resource.customerId) : undefined, pendingAssignments.has(resource.id) ? undefined : participants.get(resource.id));
       if (!needsRegion || !resource.customerId || resource.regionKey) return resource;
       return { ...resource, regionKey: await this.scopeResourceResolver.regionForCustomer(resource.customerId) };
     }));
@@ -284,7 +284,9 @@ export class SharePointTicketAccessGateway implements ITicketAccessGateway {
     ticketOrResource: ITicketReadModel | ITicketAuthorizationResource,
   ): Promise<IDataScopeResourceSnapshot> {
     if ("ticketCode" in ticketOrResource) {
-      const regionKey = await this.scopeResourceResolver.regionForCustomer(ticketOrResource.customerId);
+      const regionKey = ticketOrResource.customerId
+        ? await this.scopeResourceResolver.regionForCustomer(ticketOrResource.customerId)
+        : undefined;
       const participants = await this.participantRepository.listEmailsByTicketIds([ticketOrResource.id]);
       const pendingAssignments = await this.pendingAssignmentResolver.ticketIds([ticketOrResource.id]);
       return this.resourceForTicket(ticketOrResource, regionKey, pendingAssignments.has(ticketOrResource.id) ? undefined : participants.get(ticketOrResource.id));

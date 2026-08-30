@@ -3,6 +3,7 @@ import type {
   ITicketQueryService,
   ITicketActor,
   ITicketReadModel,
+  ITicketScopeCorrectionInput,
   ITicketWorkflowCapabilities,
   ICreateTicketCommand,
   ITriageTicketCommand,
@@ -58,6 +59,7 @@ import {
   mapReadModelToTicket,
 } from "./TicketUiReadModelMapper";
 import { getTicketAdapterErrorMessage, loadOperationalSla, relationFromSlaError } from "./TicketOperationalSlaLoader";
+import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 
@@ -67,6 +69,7 @@ export interface ITicketWorkflowCapabilitiesGateway {
 }
 
 export interface ITicketSlaConfigurationPreview {
+  readonly severityId?: number;
   readonly policyCode?: string;
   readonly policyRevisionLabel?: string;
   readonly state?: string;
@@ -95,7 +98,7 @@ export type TicketSlaConfigurationIssueCode =
 
 export interface ITicketProjectSlaCoverage {
   readonly projectId: number;
-  /** Severity selected automatically from the highest-priority Project mapping, or the Project default SLA. */
+  /** Severity selected automatically from the active mapping, project default, or expired-project Out of scope policy. */
   readonly preferredSeverityId?: number;
   /** Severity inherited from the Project default SLA when no effective mapping exists. */
   readonly defaultSeverityId?: number;
@@ -113,6 +116,7 @@ export interface ITicketProjectSlaCoverage {
 
 export interface ITicketSlaConfigurationGateway {
   preview(input: { projectId: number; severityId: number; occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview>;
+  resolveOutOfScope?(input?: { occurredAt?: Date }): Promise<ITicketSlaConfigurationPreview>;
   getProjectCoverage(input: { projectId: number; occurredAt?: Date }): Promise<ITicketProjectSlaCoverage>;
 }
 
@@ -186,14 +190,33 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (values.isOverride) {
       throw new Error("TKT_SCOPE_OVERRIDE_NOT_CONFIGURED");
     }
-    if (values.customerId === undefined || values.customerId === null) {
-      throw new Error("Vui lòng chọn Customer.");
+    const explicitScopeResolutionState = values.scopeResolutionState;
+    const scopeResolutionState = explicitScopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+    const isOutOfScope = scopeResolutionState === "OutOfScope";
+    // Legacy callers can still create historical/manual tickets without a
+    // scope status; the create form always sets the status after SN lookup and
+    // therefore enforces the mandatory serial at its boundary.
+    if (explicitScopeResolutionState !== undefined && (!values.serial?.trim() || ["N/A", "NA", "UNKNOWN", "TEST"].includes(values.serial.trim().toUpperCase()))) {
+      throw new Error("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
     }
+    if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
     const projectId = values.supportProjectId ?? values.projectId;
-    if (projectId === undefined || projectId === null) {
-      throw new Error("Vui lòng chọn Project.");
+    if (isOutOfScope && (values.customerId !== undefined || projectId !== undefined || values.deviceId !== undefined)) {
+      throw new Error("Ticket ngoài phạm vi chỉ được lưu số sê-ri; Khách hàng, Dự án và Thiết bị phải để trống.");
     }
-    if (values.severityId === undefined || values.severityId === null) {
+    if (!isOutOfScope && scopeResolutionState === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
+      throw new Error("Vui lòng chọn Project liên kết trước khi tạo Ticket.");
+    }
+    if (!isOutOfScope && values.customerId === undefined) {
+      throw new Error("Vui lòng chọn Customer hoặc hoàn tất tra cứu số sê-ri.");
+    }
+    if (!isOutOfScope && (projectId === undefined || projectId === null)) {
+      throw new Error("Vui lòng chọn Project hoặc hoàn tất tra cứu số sê-ri.");
+    }
+    if (scopeResolutionState === "Corrected") {
+      throw new Error("Ticket đã bổ sung phạm vi phải được cập nhật tại màn hình chi tiết, không tạo lại từ form mới.");
+    }
+    if (!isOutOfScope && (values.severityId === undefined || values.severityId === null)) {
       throw new Error("Vui lòng chọn Severity.");
     }
     if (!values.priority) {
@@ -226,6 +249,9 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       projectId,
       deviceId: values.deviceId,
       serialNumber: values.serial?.trim() || "",
+      scopeStatus: values.scopeStatus,
+      scopeResolutionState: explicitScopeResolutionState,
+      creationContext: explicitScopeResolutionState ? "Manual" : undefined,
       severityId: values.severityId,
       priority: values.priority,
       ticketType: values.ticketType,
@@ -262,6 +288,8 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     identity: { correlationId: string; idempotencyKey: string },
   ): Promise<ITicket> {
     const projectId = values.supportProjectId ?? values.projectId;
+    const scopeResolutionState = values.scopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+    const isOutOfScope = scopeResolutionState === "OutOfScope";
 
     const occurredAt = new Date();
     const command: ICreateTicketCommand = {
@@ -274,10 +302,16 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       source: values.source || "Portal",
       requesterEmail: values.requesterEmail?.trim() || "",
       requesterName: values.requesterName?.trim() || "",
-      customerId: values.customerId,
-      projectId: projectId,
-      deviceId: values.deviceId,
+      customerId: isOutOfScope ? undefined : values.customerId,
+      projectId: isOutOfScope ? undefined : projectId,
+      deviceId: isOutOfScope ? undefined : values.deviceId,
+      severityId: values.severityId,
+      priority: values.priority,
+      ticketType: values.ticketType,
       serialNumber: values.serial,
+      scopeStatus: values.scopeStatus,
+      scopeResolutionState,
+      creationContext: "Manual",
     };
 
     const result = await this.runtime.commandService.create(command);
@@ -300,44 +334,50 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
 
     let finalReadModel = result.value;
     const warnings = result.warning ? [result.warning] : [];
-    try {
-      const triageResult = await this.runtime.commandService.triage({
-        actor: this.runtime.actor,
-        occurredAt,
-        correlationId: `${identity.correlationId}:triage`,
-        expectedVersion: result.value.version,
-        ticketId: result.value.id,
-        severityId: values.severityId as number,
-        priority: values.priority as ITriageTicketCommand["priority"],
-        ticketType: values.ticketType as string,
-      });
-      if (triageResult.ok && triageResult.value) {
-        finalReadModel = triageResult.value;
-        if (triageResult.warning) warnings.push(triageResult.warning);
-      } else {
-        ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_FAILED]", {
+    // OutOfScope creation starts its SLA inside the command service. The
+    // normal Project-based triage must be skipped because there is no Project
+    // to resolve; attachment upload and the remaining post-create steps still
+    // run for this scope just like an InScope ticket.
+    if (scopeResolutionState !== "OutOfScope") {
+      try {
+        const triageResult = await this.runtime.commandService.triage({
+          actor: this.runtime.actor,
+          occurredAt,
           correlationId: `${identity.correlationId}:triage`,
-          code: triageResult.code,
-          context: triageResult.context,
+          expectedVersion: result.value.version,
+          ticketId: result.value.id,
+          severityId: values.severityId as number,
+          priority: values.priority as ITriageTicketCommand["priority"],
+          ticketType: values.ticketType as string,
         });
-        const triageError = new Error(triageResult.message || "Triage failed.") as Error & {
-          code?: TicketCommandErrorCode;
-          ticketContext?: ITicketCommandErrorContext;
-        };
-        triageError.code = triageResult.code;
-        triageError.ticketContext = triageResult.context;
-        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(triageError, "Không thể tự động phân loại phiếu yêu cầu.")}`);
+        if (triageResult.ok && triageResult.value) {
+          finalReadModel = triageResult.value;
+          if (triageResult.warning) warnings.push(triageResult.warning);
+        } else {
+          ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_FAILED]", {
+            correlationId: `${identity.correlationId}:triage`,
+            code: triageResult.code,
+            context: triageResult.context,
+          });
+          const triageError = new Error(triageResult.message || "Triage failed.") as Error & {
+            code?: TicketCommandErrorCode;
+            ticketContext?: ITicketCommandErrorContext;
+          };
+          triageError.code = triageResult.code;
+          triageError.ticketContext = triageResult.context;
+          warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(triageError, "Không thể tự động phân loại phiếu yêu cầu.")}`);
+        }
+      } catch (error) {
+        const commandError = error && typeof error === "object"
+          ? error as { code?: TicketCommandErrorCode; ticketContext?: ITicketCommandErrorContext }
+          : undefined;
+        ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_THROWN]", {
+          correlationId: `${identity.correlationId}:triage`,
+          code: commandError?.code,
+          context: commandError?.ticketContext,
+        });
+        warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
       }
-    } catch (error) {
-      const commandError = error && typeof error === "object"
-        ? error as { code?: TicketCommandErrorCode; ticketContext?: ITicketCommandErrorContext }
-        : undefined;
-      ticketDiagnosticWarn("[TKT_TRIAGE_COMMAND_THROWN]", {
-        correlationId: `${identity.correlationId}:triage`,
-        code: commandError?.code,
-        context: commandError?.ticketContext,
-      });
-      warnings.push(`Ticket ${result.value.ticketCode} đã được tạo ở trạng thái New nhưng chưa thể tự động phân loại: ${toTicketUserMessage(error, "Không thể tự động phân loại phiếu yêu cầu.")}`);
     }
 
     const ticket = mapReadModelToTicket(finalReadModel);
@@ -407,6 +447,14 @@ export function mapCatalogTicketTypes(options: readonly ITicketTypeOption[]): re
 }
 
 /** Adapter for Ticket Catalog Data Loading */
+export interface ITicketSerialResolution {
+  readonly customerId: number;
+  readonly projectId: number;
+  readonly device: ITicketDeviceOption;
+  readonly serialNumber: string;
+  readonly projects: readonly ITicketSupportProjectOption[];
+}
+
 export class TicketCatalogAdapter {
   private readonly customerKeys = new Map<number, string>();
 
@@ -426,8 +474,10 @@ export class TicketCatalogAdapter {
     }));
   }
 
-  public async loadProjects(customerId: number): Promise<readonly ITicketSupportProjectOption[]> {
-    const projects = await this.runtime.catalogGateway.getProjects(customerId);
+  public async loadProjects(customerId?: number): Promise<readonly ITicketSupportProjectOption[]> {
+    const projects = customerId === undefined && this.runtime.catalogGateway.getAllProjects
+      ? await this.runtime.catalogGateway.getAllProjects()
+      : await this.runtime.catalogGateway.getProjects(customerId || 0);
     const options = projects
       .filter((p) => p.isActive !== false)
       .map((p) => ({
@@ -486,8 +536,55 @@ export class TicketCatalogAdapter {
     return { options, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined };
   }
 
-  public async resolveSerial(serialNumber: string) {
-    return this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
+  public async searchSerialOptions(serialPrefix: string): Promise<readonly ITicketDeviceOption[]> {
+    const normalized = serialPrefix.trim();
+    if (normalized.length < 3) return [];
+    if (!this.runtime.catalogGateway.searchDevicesBySerial) {
+      const exact = await this.runtime.catalogGateway.resolveDeviceBySerial(normalized);
+      return exact ? [{
+        id: exact.id,
+        label: exact.name || exact.code,
+        serial: exact.serialNumber,
+        serialNumber: exact.serialNumber,
+      }] : [];
+    }
+    const devices = await this.runtime.catalogGateway.searchDevicesBySerial(normalized);
+    return devices
+      .filter((device) => device.isActive !== false)
+      .map((device) => ({
+        id: device.id,
+        label: device.name || device.code,
+        serial: device.serialNumber,
+        serialNumber: device.serialNumber,
+      }));
+  }
+
+  public async resolveSerial(serialNumber: string): Promise<ITicketSerialResolution | undefined> {
+    const resolved = await this.runtime.catalogGateway.resolveDeviceBySerial(serialNumber);
+    if (!resolved) return undefined;
+    return {
+      customerId: resolved.customerId,
+      projectId: resolved.projectId,
+      serialNumber: resolved.serialNumber,
+      device: {
+        id: resolved.id,
+        label: resolved.name || resolved.code,
+        serial: resolved.serialNumber,
+        serialNumber: resolved.serialNumber,
+        supportProjectId: resolved.projectId,
+      },
+      projects: (resolved.projects || [{
+        id: resolved.projectId,
+        customerId: resolved.customerId,
+        code: String(resolved.projectId),
+      }]).map((project) => ({
+        id: project.id,
+        code: project.code,
+        label: project.name && project.name !== project.code ? `${project.code} - ${project.name}` : project.code,
+        customerId: project.customerId,
+        isActive: true,
+      })),
+    };
   }
 
   private mapDeviceOptions(
@@ -554,10 +651,18 @@ export class TicketCatalogAdapter {
     return this.runtime.slaConfigurationGateway.preview({ projectId, severityId });
   }
 
+  public async resolveOutOfScopeSla(): Promise<ITicketSlaConfigurationPreview> {
+    if (!this.runtime.slaConfigurationGateway?.resolveOutOfScope) {
+      throw new Error("SLA Ngoài phạm vi chưa được cấu hình cho Ticket.");
+    }
+    return this.runtime.slaConfigurationGateway.resolveOutOfScope({ occurredAt: new Date() });
+  }
+
   public async loadTeamMembers(teamId?: number): Promise<readonly {
     userId: string;
     userName: string;
     userEmail: string;
+    roleInTeam?: string;
     activeTicketCount: number;
     waitingTicketCount: number;
     slaRiskCount: number;
@@ -570,6 +675,7 @@ export class TicketCatalogAdapter {
         userId: string;
         userName: string;
         userEmail: string;
+        roleInTeam?: string;
         activeTicketCount: number;
         waitingTicketCount: number;
         slaRiskCount: number;
@@ -830,6 +936,21 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     });
   }
 
+  public correctScope(
+    ticketId: number,
+    input: ITicketScopeCorrectionInput,
+    expectedVersion?: string,
+  ): Promise<import("../contracts/ITicketContracts").ITicketCommandResult<ITicketReadModel>> {
+    return this.runtime.commandService.correctScope({
+      ticketId,
+      ...input,
+      actor: this.runtime.actor,
+      occurredAt: new Date(),
+      expectedVersion,
+      correlationId: `ticket-scope-correction:${ticketId}:${Date.now()}`,
+    });
+  }
+
   private async loadAllActivityPages(ticketId: number): Promise<readonly ITicketActivityRecord[]> {
     if (!this.runtime.activityQuery?.listPage) return [];
     const records: ITicketActivityRecord[] = [];
@@ -936,6 +1057,7 @@ export async function getWorkflowCapabilities(
     canMilestone: false,
     canUpdateResolutionContent: false,
     canCorrectWorklog: false,
+    canCorrectScope: false,
   };
 
   if (!runtime.capabilitiesGateway || !ticket) {
@@ -959,5 +1081,6 @@ export async function getWorkflowCapabilities(
     canMilestone: Boolean(caps.canMilestone),
     canUpdateResolutionContent: Boolean(caps.canUpdateResolutionContent),
     canCorrectWorklog: Boolean(caps.canCorrectWorklog),
+    canCorrectScope: Boolean(caps.canCorrectScope),
   } as ITicketWorkflowCapabilities;
 }

@@ -3,6 +3,9 @@ export const TICKET_FIELDS = {
   ticketNumber: "TicketCode",
   source: "Channel",
   status: "Status",
+  // SharePoint keeps the built-in Title column required on TSS_Tickets.
+  // Subject remains the application-facing title; write both values on create.
+  title: "Title",
   subject: "Subject",
   description: "Description",
   requesterEmail: "RequesterEmail",
@@ -17,6 +20,8 @@ export const TICKET_FIELDS = {
   deviceLookupId: "DeviceIdId",
   deviceCode: "DeviceCode",
   serialNumber: "SerialNumber",
+  scopeStatus: "ScopeStatus",
+  scopeResolutionState: "ScopeResolutionState",
   severityLookup: "SeverityId",
   severityLookupId: "SeverityIdId",
   priority: "Priority",

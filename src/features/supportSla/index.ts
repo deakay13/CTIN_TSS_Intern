@@ -22,6 +22,8 @@ export { default as SlaPolicyAdministrationRepository } from "./repositories/Sla
 export { default as SlaVersionHistoryReader } from "./integration/SlaVersionHistoryReader";
 export { default as SlaWarningPolicyRepository } from "./repositories/SlaWarningPolicyRepository";
 export { default as BusinessCalendarRepository } from "./repositories/BusinessCalendarRepository";
+export { default as CalendarExceptionRepository } from "./repositories/CalendarExceptionRepository";
+export { default as InMemoryCalendarExceptionRepository } from "./repositories/InMemoryCalendarExceptionRepository";
 export {
   default as BusinessCalendarPeriodRepository,
   type IBusinessCalendarPeriodRecord,
@@ -40,7 +42,14 @@ export { default as TicketSlaProjectionService } from "./services/TicketSlaProje
 export { default as SlaMonitoringService } from "./services/SlaMonitoringService";
 export { default as SlaReportingReadModelService } from "./services/SlaReportingReadModelService";
 export { default as SlaTicketIntegrationService } from "./services/SlaTicketIntegrationService";
-export { default as SlaTicketResolutionFacade } from "./services/SlaTicketResolutionFacade";
+export {
+  default as SlaTicketResolutionFacade,
+  isOutOfScopeSlaPolicy,
+  type ISlaProjectServiceResolution,
+  type ISlaTicketResolutionSource,
+  type IResolveAndStartTicketSlaInput,
+  type SlaProjectServiceResolutionStatus,
+} from "./services/SlaTicketResolutionFacade";
 export { default as SlaTicketGatewayAdapter } from "./services/SlaTicketGatewayAdapter";
 export type {
   ISlaCommandAuthorizationContext,
@@ -77,6 +86,7 @@ export {
   SLA_VERIFIED_SHAREPOINT_FIELDS,
   BUSINESS_CALENDAR_FIELDS,
   BUSINESS_CALENDAR_DAY_FIELDS,
+  CALENDAR_EXCEPTION_FIELDS,
   BUSINESS_CALENDAR_PERIOD_FIELDS,
   BUSINESS_CALENDAR_SCHEMA_CONTRACT,
   type ISlaSchemaColumnChange,
@@ -102,6 +112,14 @@ export {
   type IBusinessCalendarRepository,
   type IBusinessWorkingPeriod,
 } from "./models/IBusinessCalendar";
+export {
+  CALENDAR_EXCEPTION_DAY_TYPES,
+  CALENDAR_EXCEPTION_STATUSES,
+  type CalendarExceptionDayType,
+  type CalendarExceptionStatus,
+  type ICalendarException,
+  type ICalendarExceptionRepository,
+} from "./models/ICalendarException";
 export type {
   INewSlaPolicyVersion,
   IPublishSlaPolicyInput,
@@ -168,7 +186,21 @@ export {
   type TicketSlaLifecycleState,
 } from "./models/ITicketSlaLifecycle";
 export type { ISlaProjectSlaMapping, ISlaResolutionResult } from "./models/ISlaMapping";
-export type { ISlaProjectOption } from "./models/ISlaProjectCatalog";
+export type {
+  ISlaProjectOption,
+  ISlaProjectServicePeriod,
+} from "./models/ISlaProjectCatalog";
+export {
+  SLA_PROJECT_LINK_STATUSES,
+  type ISlaProjectLinkProjection,
+  type ISlaProjectMappingSynchronizationIssue,
+  type ISlaProjectMappingSynchronizationResult,
+  type SlaProjectLinkStatus,
+} from "./models/ISlaProjectMappingSynchronization";
+export {
+  default as ProjectSlaMappingSynchronizationService,
+  type IProjectSlaMappingSynchronizationInput,
+} from "./services/ProjectSlaMappingSynchronizationService";
 export {
   SLA_POLICY_LIFECYCLE_STATUSES,
   SLA_WARNING_ACTIONS,

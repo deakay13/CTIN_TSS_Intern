@@ -45,6 +45,7 @@ const sidebarItems: readonly SidebarItem[] = [
     icon: "Timer",
     iconFilled: "Timer",
     path: "/sla-policies?section=definitions",
+    activePaths: ["/sla-policies"],
     children: [
       { id: "slaDefinitions", title: "Chính sách SLA", icon: "Timer", path: "/sla-policies?section=definitions" },
       { id: "slaMappings", title: "Liên kết dự án", icon: "Link", path: "/sla-policies?section=mappings" },
@@ -319,6 +320,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isItemActive = (item: SidebarItem): boolean => {
     const currentPath = location.pathname;
+    if (item.activePaths?.some((p) => currentPath === p || currentPath.startsWith(p + "/"))) {
+      return true;
+    }
     if (item.children) {
       return item.children.some(
         (child) =>
@@ -329,10 +333,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // For home page, only match exact path "/"
     if (item.path === "/") {
       return currentPath === "/";
-    }
-
-    if (item.activePaths?.some((p) => currentPath === p || currentPath.startsWith(p + "/"))) {
-      return true;
     }
 
     // For other items, match exact or starts with

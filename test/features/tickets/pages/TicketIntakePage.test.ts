@@ -28,6 +28,16 @@ jest.mock("@core/ui/InlineAlert", () => {
       : null,
   };
 });
+jest.mock("@core/ui", () => {
+  const ReactRenderer = require("react");
+  return {
+    Modal: (props: any) => props.isOpen
+      ? ReactRenderer.createElement("modal", props, props.children, props.footer)
+      : null,
+    ModalPrimaryButton: (props: any) => ReactRenderer.createElement("button", { ...props, iconName: "Accept" }, props.children),
+    ModalSecondaryButton: (props: any) => ReactRenderer.createElement("button", props, props.children),
+  };
+});
 
 import type { ITicket } from "@features/tickets";
 import { TicketCreatePage } from "@features/tickets/pages/createPage/TicketCreatePage";
@@ -66,6 +76,13 @@ const catalogProps = {
       responseMinutes: 30,
       resolutionMinutes: 480,
     }),
+    resolveSerial: jest.fn().mockResolvedValue({
+      customerId: 20,
+      projectId: 11,
+      serialNumber: "SN-0004",
+      device: { id: 4, label: "Device 04", serial: "SN-0004", supportProjectId: 11 },
+      projects: [{ id: 11, label: "Project B", customerId: 20, isActive: true }],
+    }),
   } as any,
   supportCustomers: [{ id: 20, label: "Customer A" }],
   supportProjects: [
@@ -78,6 +95,15 @@ const catalogProps = {
 };
 
 describe("TicketIntakePage", () => {
+  const checkSerial = async (renderer: ReturnType<typeof create>): Promise<void> => {
+    await act(async () => {
+      const serialInput = renderer.root.findByProps({ role: "combobox" });
+      serialInput.props.onKeyDown({ key: "Enter", preventDefault: jest.fn() });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+
   it("uses an in-app confirmation before leaving the create page", async () => {
     const onCancel = jest.fn();
     const nativeConfirm = jest.spyOn(window, "confirm");
@@ -142,6 +168,7 @@ describe("TicketIntakePage", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
+    await checkSerial(renderer);
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });
@@ -161,6 +188,8 @@ describe("TicketIntakePage", () => {
       supportProjectId: 11,
       deviceId: 4,
       serial: "SN-0004",
+      scopeStatus: "InScope",
+      scopeResolutionState: "Matched",
       severityId: 2,
       severity: "Medium",
       priority: "P2",
@@ -184,7 +213,7 @@ describe("TicketIntakePage", () => {
           priority: "P2",
           ticketType: "Incident",
           severity: "High",
-          serial: "",
+          serial: "SN-0004",
         },
         ...catalogProps,
         onCreated: jest.fn(),
@@ -195,6 +224,7 @@ describe("TicketIntakePage", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
+    await checkSerial(renderer);
     await act(async () => {
       renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
     });

@@ -7,6 +7,7 @@ import { useToast } from "@core/ui/Toast";
 import { SLA_SECTION_META, type SlaSection } from "../components/layout/SlaSectionNavigation";
 import {
   SlaCalendarsSection,
+  CalendarExceptionsSection,
   SlaDefinitionsSection,
   SlaEventsSection,
   SlaMappingsSection,
@@ -68,6 +69,7 @@ export const SlaManagementPage: React.FC<ISlaManagementPageProps> = ({
           {active === "definitions" && <SlaDefinitionsSection vm={vm} />}
           {active === "mappings" && <SlaMappingsSection vm={vm} />}
           {active === "calendars" && <SlaCalendarsSection vm={vm} />}
+          {active === "calendarExceptions" && <CalendarExceptionsSection vm={vm} />}
           {active === "warnings" && <SlaWarningsSection vm={vm} />}
           {active === "events" && <SlaEventsSection vm={vm} />}
         </main>
