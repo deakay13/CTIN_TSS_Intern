@@ -11,6 +11,7 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import { getProjectDeviceIds } from "./projectDeviceLookup";
+import { getTicketProjectServiceWindowState } from "../../services/policies/TicketProjectServiceWindowPolicy";
 
 import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
 import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contracts/ITicketDependencyGateways";
@@ -100,9 +101,16 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     if (this.lookupId(project.CustomerId, project.CustomerIdId) !== input.customerId) {
       throw this.masterDataError(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`, projectContext);
     }
-    const now = Date.now();
-    if (!this.hasServiceStarted(project.ServiceStartDate, now)) {
+    const serviceWindowState = getTicketProjectServiceWindowState(
+      project.ServiceStartDate,
+      project.ServiceEndDate,
+      Date.now(),
+    );
+    if (serviceWindowState === "NotStarted") {
       throw this.masterDataError(`Project #${input.projectId} has not started its service period.`, projectContext);
+    }
+    if (serviceWindowState !== "Active" && serviceWindowState !== "Expired") {
+      throw this.masterDataError(`Project #${input.projectId} is outside its service period.`, projectContext);
     }
 
     const hasClassification = input.severityId !== undefined || Boolean(input.priority) || Boolean(input.ticketType);
@@ -201,12 +209,4 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     return Number.isInteger(number) && number > 0 ? number : undefined;
   }
 
-  private hasServiceStarted(start: unknown, now: Date | number = new Date()): boolean {
-    if (!start) return false;
-    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
-    const nowDate = typeof now === "number" ? new Date(now) : now;
-    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
-    if (!startStr || !todayStr) return false;
-    return startStr <= todayStr;
-  }
 }

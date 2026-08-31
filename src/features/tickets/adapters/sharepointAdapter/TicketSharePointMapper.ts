@@ -3,9 +3,7 @@ import {
   TKT_APPROVAL_STATUSES,
   TKT_CHANNELS,
   TKT_WAITING_REASONS,
-  TICKET_SCOPE_STATUSES,
   TICKET_SCOPE_RESOLUTION_STATES,
-  normalizeTicketScopeResolutionState,
   type ITicketReadModel,
   type ITicketSlaSnapshot,
   type TktStatus,
@@ -56,7 +54,6 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.projectCode,
   TICKET_FIELDS.deviceCode,
   TICKET_FIELDS.serialNumber,
-  TICKET_FIELDS.scopeStatus,
   TICKET_FIELDS.scopeResolutionState,
   TICKET_FIELDS.priority,
   TICKET_FIELDS.ticketType,
@@ -103,26 +100,6 @@ export const TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.slaSnapshotJson,
 ] as const;
 
-/**
- * ScopeResolutionState was introduced after the first TestSite schema. Keep a
- * read projection without it so existing Tickets remain readable while a site
- * is being migrated. No reported/duplicate scope fields are part of the active
- * contract.
- */
-const SCOPE_CONTRACT_FIELD_NAMES = new Set<string>([
-  TICKET_FIELDS.scopeResolutionState,
-]);
-
-export const LEGACY_TICKET_SELECT_FIELDS = TICKET_SELECT_FIELDS.filter(
-  (field) => !SCOPE_CONTRACT_FIELD_NAMES.has(field),
-);
-
-export const isMissingTicketScopeContractFieldError = (error: unknown): boolean => {
-  const message = error instanceof Error ? error.message : String(error);
-  if (!/does not exist/i.test(message)) return false;
-  return Array.from(SCOPE_CONTRACT_FIELD_NAMES).some((field) => message.includes(field));
-};
-
 export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const id = requiredNumber(item[TICKET_FIELDS.id], "Ticket Id");
   const ticketCode = requiredText(item[TICKET_FIELDS.ticketNumber], "TicketCode");
@@ -158,12 +135,15 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const projectCode = optionalText(item[TICKET_FIELDS.projectCode]);
   const deviceCode = optionalText(item[TICKET_FIELDS.deviceCode]);
   const serialNumber = optionalText(item[TICKET_FIELDS.serialNumber]);
-  const legacyScopeStatus = optionalChoice(item[TICKET_FIELDS.scopeStatus], TICKET_SCOPE_STATUSES, "ScopeStatus");
   const rawScopeResolutionState = optionalText(item[TICKET_FIELDS.scopeResolutionState]);
   const scopeResolutionState = rawScopeResolutionState
     ? optionalChoice(rawScopeResolutionState, TICKET_SCOPE_RESOLUTION_STATES, "ScopeResolutionState")
-    : normalizeTicketScopeResolutionState(legacyScopeStatus);
-  const scopeStatus = legacyScopeStatus;
+    : undefined;
+  // Domain callers still consume scopeStatus while they migrate. It is an
+  // in-memory projection only; SharePoint persists ScopeResolutionState.
+  const scopeStatus = scopeResolutionState === "Matched" || scopeResolutionState === "Corrected"
+    ? "InScope"
+    : scopeResolutionState;
   const customerLookup = lookupObject(item[TICKET_FIELDS.customerLookup]);
   const projectLookup = lookupObject(item[TICKET_FIELDS.projectLookup]);
   const deviceLookup = lookupObject(item[TICKET_FIELDS.deviceLookup]);

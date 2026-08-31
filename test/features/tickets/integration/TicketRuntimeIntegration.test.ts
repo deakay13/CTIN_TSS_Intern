@@ -378,7 +378,7 @@ describe("TicketRuntimeIntegration Suite", () => {
       expect(fetchSpy.mock.calls[0]?.[4]).toEqual({ maxRetries: 0 });
     });
 
-    it("retries a scope update without ScopeResolutionState when TestSite reports the legacy schema", async () => {
+    it("does not silently downgrade a scope update when the canonical field is missing", async () => {
       const mockContext: any = {
         spHttpClient: {},
         pageContext: {
@@ -390,30 +390,22 @@ describe("TicketRuntimeIntegration Suite", () => {
       const store = new SharePointTicketStore(mockContext);
       jest.spyOn(store, "ensureListItemEntityType").mockResolvedValue("SP.Data.TSS_x005f_TicketsListItem");
       jest.spyOn(store, "getById").mockResolvedValue({ ...mockReadModel, id: 502 });
-      const fetchSpy = jest.spyOn(httpHelper, "fetchWithRetryAndTimeout")
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 400,
-          text: async () => '{"error":{"message":"The field or property \'ScopeResolutionState\' does not exist."}}',
-        } as any)
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 204,
-          text: async () => "",
-        } as any);
+      const fetchSpy = jest.spyOn(httpHelper, "fetchWithRetryAndTimeout").mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: async () => '{"error":{"message":"The field or property \'ScopeResolutionState\' does not exist."}}',
+      } as any);
       fetchSpy.mockClear();
 
       await expect(store.update(502, {
         scopeStatus: "OutOfScope",
         scopeResolutionState: "OutOfScope",
-      }, '"1"')).resolves.toEqual(expect.objectContaining({ id: 502 }));
+      }, '"1"')).rejects.toThrow("ScopeResolutionState");
 
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
       const firstPayload = JSON.parse(fetchSpy.mock.calls[0][3]?.body as string);
-      const legacyPayload = JSON.parse(fetchSpy.mock.calls[1][3]?.body as string);
       expect(firstPayload.ScopeResolutionState).toBe("OutOfScope");
-      expect(legacyPayload).not.toHaveProperty("ScopeResolutionState");
-      expect(legacyPayload.ScopeStatus).toBe("OutOfScope");
+      expect(firstPayload).not.toHaveProperty("ScopeStatus");
     });
   });
 

@@ -298,7 +298,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       }));
     });
 
-    it("accepts a project after its service end date", async () => {
+    it("accepts a project after its service end date for the Out of scope SLA fallback", async () => {
       const gateway = arrangeGateway({
         ServiceStartDate: "2020-01-01T00:00:00.000Z",
         ServiceEndDate: "2021-01-01T00:00:00.000Z",
@@ -307,6 +307,8 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       await expect(gateway.validateAndSnapshot(input)).resolves.toEqual(expect.objectContaining({
         customerId: 66,
         projectId: 61,
+        projectCode: "CONMEO",
+        projectName: "conmeo1",
       }));
     });
 

@@ -494,7 +494,7 @@ describe("TicketUiAdapters", () => {
   });
 
   describe("TicketCatalogAdapter Facade", () => {
-    it("loads active options from catalogGateway", async () => {
+    it("loads active and expired Project options from catalogGateway", async () => {
       const mockCatalogGateway = {
         getCustomers: jest.fn().mockResolvedValue([
           { id: 1, code: "C1", name: "Cust 1", isActive: true },
@@ -502,6 +502,7 @@ describe("TicketUiAdapters", () => {
         ]),
         getProjects: jest.fn().mockResolvedValue([
           { id: 10, customerId: 1, code: "P10", name: "Proj 10", isActive: true },
+          { id: 11, customerId: 1, code: "P11", name: "Proj 11", isActive: false },
         ]),
         getDevices: jest.fn().mockResolvedValue([
           { id: 100, projectId: 10, code: "D100", name: "ASR 9010", serialNumber: "SN100", isActive: true },
@@ -519,7 +520,7 @@ describe("TicketUiAdapters", () => {
           code: "D100",
           name: "ASR 9010",
           serialNumber: "SN100",
-          projects: [{ id: 10, customerId: 1, code: "P10", name: "Proj 10" }],
+          projects: [{ id: 10, customerId: 1, code: "P10", name: "Proj 10", isActive: false }],
         }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
         getPriorities: jest.fn().mockResolvedValue([{ code: "P1", name: "Urgent", sortOrder: 1, isActive: true }]),
@@ -539,8 +540,10 @@ describe("TicketUiAdapters", () => {
       expect(customers[0].id).toBe(1);
 
       const projects = await adapter.loadProjects(1);
-      expect(projects).toHaveLength(1);
-      expect(projects[0].label).toBe("P10 - Proj 10");
+      expect(projects).toEqual([
+        { id: 10, code: "P10", label: "P10 - Proj 10", customerId: 1, region: undefined, isActive: true },
+        { id: 11, code: "P11", label: "P11 - Proj 11", customerId: 1, region: undefined, isActive: false },
+      ]);
 
       const devices = await adapter.loadDevices(10);
       expect(devices).toHaveLength(1);
@@ -564,7 +567,7 @@ describe("TicketUiAdapters", () => {
         projectId: 10,
         serialNumber: "SN100",
         device: expect.objectContaining({ id: 100, label: "ASR 9010", serial: "SN100" }),
-        projects: [{ id: 10, code: "P10", label: "P10 - Proj 10", customerId: 1, isActive: true }],
+        projects: [{ id: 10, code: "P10", label: "P10 - Proj 10", customerId: 1, isActive: false }],
       });
     });
 
@@ -594,7 +597,14 @@ describe("TicketUiAdapters", () => {
 
       const adapter = new TicketCatalogAdapter(runtime);
       expect(await adapter.loadCustomers()).toEqual([{ id: 1, code: "CUS-1", label: "Customer 1" }]);
-      expect(await adapter.loadProjects(1)).toEqual([{ id: 1, code: "PRJ-1", label: "PRJ-1 - Project 1", customerId: 1 }]);
+      expect(await adapter.loadProjects(1)).toEqual([{
+        id: 1,
+        code: "PRJ-1",
+        label: "PRJ-1 - Project 1",
+        customerId: 1,
+        region: undefined,
+        isActive: true,
+      }]);
       expect(accessGateway.canPerform).toHaveBeenCalledTimes(4);
     });
   });

@@ -216,7 +216,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           onChange={(value) => onChange("supportProjectId", value ? Number(value) : undefined)}
           options={visibleProjects.map((project) => ({
             value: String(project.id),
-            label: `${project.label}${project.isActive === false ? " (Ngưng hoạt động)" : ""}`,
+            label: `${project.label}${project.isActive === false ? " (Hết hạn)" : ""}`,
           }))}
           placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
           searchable

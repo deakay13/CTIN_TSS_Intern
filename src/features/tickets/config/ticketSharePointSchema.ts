@@ -20,7 +20,6 @@ export const TICKET_FIELDS = {
   deviceLookupId: "DeviceIdId",
   deviceCode: "DeviceCode",
   serialNumber: "SerialNumber",
-  scopeStatus: "ScopeStatus",
   scopeResolutionState: "ScopeResolutionState",
   severityLookup: "SeverityId",
   severityLookupId: "SeverityIdId",

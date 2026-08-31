@@ -64,7 +64,7 @@ describe("mapSharePointTicket", () => {
       status: "New",
       requesterEmail: "requester@ctin.vn",
       serialNumber: "UNKNOWN-SN",
-      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
       priority: "P2",
       ticketType: "Incident",
       severityId: 15,
@@ -75,7 +75,7 @@ describe("mapSharePointTicket", () => {
     expect(payload).toMatchObject({
       Title: "Unknown serial",
       SerialNumber: "UNKNOWN-SN",
-      ScopeStatus: "OutOfScope",
+      ScopeResolutionState: "OutOfScope",
       SeverityIdId: 15,
       SlaSnapshotJson: JSON.stringify({ policyCode: "Out of scope", state: "OnTrack" }),
     });
@@ -104,11 +104,11 @@ describe("mapSharePointTicket", () => {
       DeviceIdId: 901,
       DeviceCode: "DEV-901",
       ScopeResolutionState: "OutOfScope",
-      ScopeStatus: "OutOfScope",
     });
+    expect(serializeTicketUpdate({ scopeStatus: "OutOfScope" })).not.toHaveProperty("ScopeStatus");
   });
 
-  it("maps ScopeStatus and leaves OutOfScope lookup snapshots empty", () => {
+  it("maps canonical ScopeResolutionState and leaves OutOfScope lookup snapshots empty", () => {
     const ticket = mapSharePointTicket({
       Id: 93,
       TicketCode: "TSS-2026-OUT-93",
@@ -116,7 +116,7 @@ describe("mapSharePointTicket", () => {
       Status: "New",
       Channel: "Manual",
       SerialNumber: "UNKNOWN-SN",
-      ScopeStatus: "OutOfScope",
+      ScopeResolutionState: "OutOfScope",
       SeverityIdId: 15,
       Priority: "P2",
       TicketType: "Incident",
@@ -126,6 +126,7 @@ describe("mapSharePointTicket", () => {
     });
 
     expect(ticket).toMatchObject({
+      scopeResolutionState: "OutOfScope",
       scopeStatus: "OutOfScope",
       serialNumber: "UNKNOWN-SN",
       severityId: 15,
@@ -139,7 +140,7 @@ describe("mapSharePointTicket", () => {
     expect(ticket.deviceSnapshot).toBeUndefined();
   });
 
-  it("projects Corrected to the legacy InScope choice while preserving the canonical state", () => {
+  it("persists Corrected only in the canonical scope field", () => {
     const payload = serializeTicketCreate({
       id: 0,
       ticketCode: "TSS-2026-CORRECTED-01",
@@ -155,10 +156,10 @@ describe("mapSharePointTicket", () => {
       createdAt: new Date("2026-08-12T08:00:00.000Z"),
     });
 
-    expect(payload).toMatchObject({
-      ScopeResolutionState: "Corrected",
-      ScopeStatus: "InScope",
-    });
+    expect(payload).toMatchObject({ ScopeResolutionState: "Corrected" });
+    expect(payload).not.toHaveProperty("ScopeStatus");
+    expect(STANDARD_TICKET_SELECT_FIELDS).toContain("ScopeResolutionState");
+    expect(STANDARD_TICKET_SELECT_FIELDS).not.toContain("ScopeStatus");
   });
 
   it("reads severity code and level from the expanded lookup instead of presenting its lookup ID", () => {
@@ -411,10 +412,10 @@ describe("mapSharePointTicket", () => {
         Status: "New",
         Channel: "Portal",
         CustomerIdId: 1,
-        ScopeStatus: "Unknown",
+        ScopeResolutionState: "Unknown",
         ApprovalStatus: "NotRequired",
         Created: "2026-08-05T08:00:00.000Z",
       },
-    ])).toThrow("TSS-REP-QA-TKT-36: Ticket has invalid Status 'Unknown'. | TSS-REP-QA-TKT-37: Ticket has invalid ScopeStatus 'Unknown'.");
+    ])).toThrow("TSS-REP-QA-TKT-36: Ticket has invalid Status 'Unknown'. | TSS-REP-QA-TKT-37: Ticket has invalid ScopeResolutionState 'Unknown'.");
   });
 });

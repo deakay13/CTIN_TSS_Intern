@@ -140,7 +140,7 @@ describe("TicketForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("shows a specific project expiry warning in the support scope", () => {
+  it("shows the expired Project label and Out of scope SLA warning", () => {
     const renderer = create(
       React.createElement(TicketForm, {
         initialValues: {
@@ -161,7 +161,9 @@ describe("TicketForm", () => {
       }),
     );
 
-    expect(JSON.stringify(renderer.toJSON())).toContain("Dự án này hiện không còn hiệu lực");
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(rendered).toContain("Dự án 10 (Hết hạn)");
+    expect(rendered).toContain("Dự án đã hết hạn. Ticket sẽ áp dụng SLA Ngoài phạm vi.");
   });
 
   it("renders a contextual Customer-Project warning inside the support scope", () => {
