@@ -9,6 +9,7 @@ const rmaCase: IAssetRmaCase = { id: 31, ticketId: ticket.id, assetId: 10, origi
 
 class Cases implements IAssetRmaRepository {
   public async getById(): Promise<IAssetRmaCase | undefined> { return rmaCase; }
+  public async getAllCases(): Promise<IAssetRmaCase[]> { return [rmaCase]; }
   public async create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase> { return { ...input, id: 32 }; }
   public async update(_id: number, changes: Partial<IAssetRmaCase>): Promise<IAssetRmaCase> { return { ...rmaCase, ...changes }; }
 }

@@ -10,6 +10,7 @@ import { usePlatformPageModule } from "./modules/platformModule";
 import { useSlaPageModule } from "./modules/slaModule";
 import { useTktPageModule } from "./modules/tktModule";
 import { ROUTES } from "../routing/routes";
+import type { IRmaRuntime } from "@features/rma";
 
 /**
  * Stable composition registry. Feature branches must only edit their owned
@@ -18,13 +19,14 @@ import { ROUTES } from "../routing/routes";
 export const useTssPageModules = (
   context: WebPartContext,
   currentUser: ICurrentUser,
+  rmaRuntime: IRmaRuntime,
 ) => {
   const runtime = useTssRuntime(context, currentUser);
   const modules = [
     usePlatformPageModule(context, currentUser, runtime),
-    useTktPageModule(context, currentUser, runtime),
+    useTktPageModule(context, currentUser, runtime, rmaRuntime),
     useAdmPageModule(runtime, context),
-    useMdmPageModule(runtime, context),
+    useMdmPageModule(runtime, context, rmaRuntime),
     useSlaPageModule(runtime, context, currentUser),
     useFrmPageModule(runtime, context),
   ];

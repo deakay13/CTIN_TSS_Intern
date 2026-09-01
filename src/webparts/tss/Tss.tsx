@@ -10,7 +10,6 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { ListPreferenceProvider } from "@core/context";
 import styles from "./Tss.module.scss";
-import { Layout } from "@features/layout/layout";
 import { buildRoutePath } from "@core/helper/routePathHelper";
 import { useTeamsDeepLink } from "@core/helper/useTeamsDeepLink";
 import { SpotlightSearch, ToastProvider, ErrorBoundary } from "@core/ui";
@@ -60,6 +59,9 @@ import {
   MockUserService,
 } from "@features/mockUser";
 import type { MockModeState } from "@features/mockUser";
+import { RmaAccessProvider } from "@features/rma";
+import { createRmaRuntime } from "./composition/rma/RmaRuntime";
+import { RmaAwareLayout } from "./composition/rma/RmaAwareLayout";
 
 const lightTheme = createTheme({
   palette: {
@@ -277,7 +279,11 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
 
   const effectiveCurrentUser = mockUser || currentUser;
 
-  const routeElements = useTssPageModules(context, effectiveCurrentUser);
+  const rmaRuntime = React.useMemo(
+    () => createRmaRuntime(context, effectiveCurrentUser, isSharePointLive),
+    [context, effectiveCurrentUser.displayName, effectiveCurrentUser.email, isSharePointLive],
+  );
+  const routeElements = useTssPageModules(context, effectiveCurrentUser, rmaRuntime);
   const routeCatalog = routeElements.map(({ route }) => route);
 
   const mdmAccessService = React.useMemo(() => {
@@ -373,6 +379,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
               />
             )}
             <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <RmaAccessProvider service={rmaRuntime.accessService} userEmail={userEmail}>
                 <MdmAccessProvider
                   service={mdmAccessService}
                   userEmail={userEmail}
@@ -393,7 +400,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                             key={route.key}
                             path={buildRoutePath(route)}
                             element={
-                              <Layout route={route} routes={routeCatalog}>
+                              <RmaAwareLayout route={route} routes={routeCatalog}>
                               {route.key === "admHub" ? (
                                 <AdmAccessProvider
                                   service={admAccessService}
@@ -404,7 +411,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                                 </AdmAccessProvider>
                               ) : 
                                route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
-                            </Layout>
+                            </RmaAwareLayout>
                             }
                           />
                         ))}
@@ -418,6 +425,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                     />
                   </IntakeAccessProvider>
                 </MdmAccessProvider>
+              </RmaAccessProvider>
             </HashRouter>
           </ErrorBoundary>
         </ListPreferenceProvider>

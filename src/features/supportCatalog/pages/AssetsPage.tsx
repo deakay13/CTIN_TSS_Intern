@@ -9,20 +9,20 @@ import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
 import { useMdmGuidedCreationIntent } from "../viewmodels/useMdmGuidedCreationIntent";
 import type { IAssetNavigationProps } from "../components/AssetManager/ReadOnlyAssets";
 import type { ISupportAccess } from "@features/supportAccess";
-import type { IAssetRmaRepository } from "../../assets";
+import type { IDeviceRmaHistoryNavigation } from "../models/IDeviceRmaHistoryNavigation";
 
 export interface IAssetsPageProps {
   assets?: readonly IAsset[];
   catalog?: ISupportCatalogManagement;
   access?: ISupportAccess;
-  rmaRepository?: IAssetRmaRepository;
+  rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
 }
 
 export const AssetsPage: React.FC<IAssetsPageProps> = ({
   assets,
   catalog,
   access,
-  rmaRepository,
+  rmaHistoryNavigation,
 }) => {
   const query = useMdmContextQuery();
   const { pendingIntent, clearPendingIntent } = useMdmGuidedCreationIntent();
@@ -59,7 +59,7 @@ export const AssetsPage: React.FC<IAssetsPageProps> = ({
         <AssetCatalogManager
           catalog={catalog}
           access={access}
-          rmaRepository={rmaRepository}
+          rmaHistoryNavigation={rmaHistoryNavigation}
           {...navigationProps}
         />
       ) : (

@@ -6,6 +6,7 @@ import { AssetCursorPagination } from "./AssetCursorPagination";
 import { PaginationControls } from "@core/ui/pagination";
 import { buildProjectPath, buildProjectsByDevicePath } from "../../navigation/mdmNavigation";
 import { MdmNextStepPrompt } from "../../ui/MdmNextStepPrompt";
+import type { IDeviceRmaHistoryNavigation } from "../../models/IDeviceRmaHistoryNavigation";
 
 export interface IAssetListSectionProps {
   isMobile: boolean;
@@ -22,7 +23,6 @@ export interface IAssetListSectionProps {
   STATUS_LABELS: any;
   hasManageRole: boolean;
   canImport: boolean;
-  canReplaceSerial: boolean;
   canViewProjects: boolean;
   canCreateProjects: boolean;
   dynamicVendorOptions: any[];
@@ -32,8 +32,7 @@ export interface IAssetListSectionProps {
   onCreateProject: (asset: any) => void;
   formVM: any;
   handleEdit: (asset: any) => void;
-  openRmaModal: (asset: any) => void;
-  openRmaHistory: (asset: any) => void;
+  rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
   totalCount: number;
 }
 
@@ -52,7 +51,6 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   STATUS_LABELS,
   hasManageRole,
   canImport,
-  canReplaceSerial,
   canViewProjects,
   canCreateProjects,
   dynamicVendorOptions,
@@ -62,8 +60,7 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   onCreateProject,
   formVM,
   handleEdit,
-  openRmaModal,
-  openRmaHistory,
+  rmaHistoryNavigation,
   totalCount,
 }) => {
   return (
@@ -111,11 +108,9 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
         projectNameMap={listVM.projectNameMap}
         dynamicVendorOptions={dynamicVendorOptions}
         hasManageRole={hasManageRole}
-        canReplaceSerial={canReplaceSerial}
         canCreateProjects={canCreateProjects}
         onEdit={handleEdit}
-        onRma={openRmaModal}
-        onRmaHistory={openRmaHistory}
+        rmaHistoryNavigation={rmaHistoryNavigation}
         onCreateProject={onCreateProject}
         getProjectHref={
           canViewProjects

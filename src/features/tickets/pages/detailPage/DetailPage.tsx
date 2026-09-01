@@ -3,7 +3,6 @@ import * as React from "react";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { ActionButton } from "@core/ui/buttons";
 import { PageState } from "@core/ui/page/PageState";
-import { RmaCaseOpenForm } from "@features/assets";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
 import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 
@@ -19,20 +18,13 @@ export interface ITicketDetailPageProps {
   ticketId: number;
   dataSource: ITicketDetailDataSource;
   workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
-  rmaOpenActions?: IRmaOpenActions;
   renderExtension?: (ticket: ITicket) => React.ReactNode;
-}
-
-export interface IRmaOpenActions {
-  getOriginalSerialNumber(assetId: number): string | undefined;
-  onOpen(ticketId: number, assetId: number, originalSerialNumber: string, vendorCaseReference?: string): Promise<void> | void;
 }
 
 export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   ticketId,
   dataSource,
   workflowActions,
-  rmaOpenActions,
   renderExtension,
 }) => {
   const vm = useTicketDetailVM({ ticketId, dataSource });
@@ -41,10 +33,6 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   if (vm.error && !vm.ticket) return <PageState action={{ label: "Thử lại", onClick: () => void vm.reload() }} kind="error" message={vm.error} />;
   if (!vm.ticket) return <PageState kind="empty" message="Không tìm thấy phiếu yêu cầu." />;
 
-  const rmaAssetId = vm.ticket.assetId;
-  const rmaOriginalSerialNumber = rmaOpenActions && rmaAssetId !== undefined
-    ? rmaOpenActions.getOriginalSerialNumber(rmaAssetId)
-    : undefined;
   const hasScopeCorrectionHandler = Boolean(workflowActions?.onCorrectScope || dataSource.correctScope);
 
   return (
@@ -90,14 +78,6 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
         onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}
         onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version)))}
         ticket={vm.ticket}
-      />}
-      {rmaOpenActions && rmaAssetId !== undefined && rmaOriginalSerialNumber && <RmaCaseOpenForm
-        assetId={rmaAssetId}
-        onOpen={(openedTicketId, assetId, serialNumber, vendorCaseReference) => vm.runCommand(async () => {
-          await rmaOpenActions.onOpen(openedTicketId, assetId, serialNumber, vendorCaseReference);
-        })}
-        originalSerialNumber={rmaOriginalSerialNumber}
-        ticketId={vm.ticket.id}
       />}
       <TicketTimeline
         canCorrectWorklog={Boolean(vm.capabilities?.canCorrectWorklog)}

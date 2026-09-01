@@ -14,7 +14,7 @@ import {
   useMdmAccess,
   type MdmPermissionActionCode,
 } from "@features/supportCatalog";
-import { AssetRmaRepository, type IAssetRmaRepository } from "@features/assets";
+import type { IRmaRuntime } from "@features/rma";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
@@ -22,6 +22,7 @@ import { ProjectDeviceAuditRepository } from "@features/supportImport/repositori
 import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
 
 import { ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { RmaAssetsRoute } from "../rma/RmaAssetsRoute";
 
 export interface IMdmRouteGateProps {
   readonly action: MdmPermissionActionCode;
@@ -66,6 +67,7 @@ export const MdmRouteGate: React.FC<IMdmRouteGateProps> = ({
 export const useMdmPageModule = (
   runtime: TssRuntime,
   context?: WebPartContext,
+  rmaRuntime?: IRmaRuntime,
 ): ITssPageModule<MdmRouteKey> => {
   const catalog = React.useMemo(() => {
     if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
@@ -73,13 +75,6 @@ export const useMdmPageModule = (
     }
     return runtime.mdm.supportCatalog;
   }, [context, runtime.mdm.supportCatalog]);
-
-  const rmaRepository = React.useMemo<IAssetRmaRepository | undefined>(() => {
-    if (context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint") {
-      return new AssetRmaRepository(context);
-    }
-    return undefined; // Or mock if available
-  }, [context]);
 
   const projectDeviceAuditService = React.useMemo<ProjectDeviceAuditService | undefined>(() => {
     if (!context) return undefined;
@@ -103,19 +98,26 @@ export const useMdmPageModule = (
           </MdmRouteGate>
         ),
         assets: (
-          <MdmRouteGate
-            action={MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW}
-            resourceCode="MDM_DEVICE"
-            message="Bạn không có quyền xem danh mục Thiết bị."
-          >
-            <MdmPageShell>
-              <AssetsPage
-                catalog={catalog}
-                access={runtime.adm.access}
-                rmaRepository={rmaRepository}
-              />
-            </MdmPageShell>
-          </MdmRouteGate>
+          rmaRuntime ? (
+            <RmaAssetsRoute
+              runtime={rmaRuntime}
+              renderAssets={(rmaHistoryNavigation) => (
+                <MdmRouteGate
+                  action={MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW}
+                  resourceCode="MDM_DEVICE"
+                  message="Bạn không có quyền xem danh mục Thiết bị."
+                >
+                  <MdmPageShell>
+                    <AssetsPage
+                      catalog={catalog}
+                      access={runtime.adm.access}
+                      rmaHistoryNavigation={rmaHistoryNavigation}
+                    />
+                  </MdmPageShell>
+                </MdmRouteGate>
+              )}
+            />
+          ) : null
         ),
         supportCategories: (
           <MdmRouteGate
@@ -151,8 +153,8 @@ export const useMdmPageModule = (
     }),
     [
       catalog,
-      rmaRepository,
       runtime.platform.operationsRuntime,
+      rmaRuntime,
       context,
       projectDeviceAuditService,
       runtime.adm.access,
