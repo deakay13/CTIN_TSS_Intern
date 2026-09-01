@@ -1,0 +1,68 @@
+/** @jest-environment jsdom */
+import * as fs from "fs";
+import * as path from "path";
+import * as React from "react";
+import { create } from "react-test-renderer";
+
+import { RmaCreatePanel } from "@features/rma/components/RmaCreatePanel";
+import { useRmaCreateVM } from "@features/rma/viewmodels/useRmaCreateVM";
+
+jest.mock("@features/rma/viewmodels/useRmaCreateVM");
+jest.mock("@fluentui/react", () => {
+  const ReactRuntime = require("react");
+  const control = (name: string) => (props: any) => ReactRuntime.createElement("div", {
+    ...props, "data-control": name, "data-label": props.label, "data-text": props.text,
+  }, props.children || props.text);
+  return {
+    DatePicker: control("DatePicker"), DefaultButton: control("DefaultButton"),
+    Dialog: control("Dialog"), DialogFooter: control("DialogFooter"), Dropdown: control("Dropdown"),
+    Link: control("Link"), MessageBar: control("MessageBar"), Panel: (props: any) => ReactRuntime.createElement(
+      "section", { "data-control": "Panel", "data-header": props.headerText },
+      props.children, props.onRenderFooterContent?.(),
+    ),
+    PrimaryButton: control("PrimaryButton"), Text: control("Text"), TextField: control("TextField"),
+    DialogType: { normal: 0 }, MessageBarType: { error: 1, warning: 2, success: 3, info: 4 }, PanelType: { medium: 2 },
+  };
+});
+
+const vm = {
+  state: "ready",
+  prepared: {
+    eligible: true,
+    source: { ticketId: 42, ticketCode: "TKT-42", customerId: 2, customerCode: "CUS-2", projectId: 3, projectCode: "PRJ-3" },
+    devices: [{ id: 501, code: "DEV-1", serialNumber: "OLD-1" }],
+    owners: [{ id: 17, displayName: "Owner", email: "owner@ctin.vn" }],
+    vendors: [{ id: 7, code: "V1", name: "Vendor" }], defaults: {},
+  },
+  draft: { oldDeviceId: 501, ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-28", outcomeType: "Pending", vendorSrNumber: "", vendorRmaNumber: "", notes: "", backfillReason: "" },
+  selectedDevice: { serialNumber: "OLD-1" }, fieldErrors: {}, validationSummary: [],
+  isDirty: false, isSubmitting: false, canBackfill: false,
+  setField: jest.fn(), selectDevice: jest.fn(), submit: jest.fn(), retry: jest.fn(),
+} as any;
+
+describe("RmaCreatePanel", () => {
+  beforeEach(() => { (useRmaCreateVM as jest.Mock).mockReturnValue(vm); });
+
+  test("renders visible labels, read-only Ticket scope and required RMA inputs", () => {
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+    const labels = renderer.root.findAll((node) => Boolean(node.props["data-label"]))
+      .map((node) => node.props["data-label"]);
+    expect(labels).toEqual(expect.arrayContaining([
+      "Ticket", "Khách hàng", "Dự án", "Thiết bị cũ", "Serial cũ",
+      "Người phụ trách", "Hãng bảo hành", "Ngày tạo RMA", "Kết quả dự kiến",
+    ]));
+    expect(renderer.root.findByProps({ "data-text": "Tạo RMA" }).props.disabled).toBe(false);
+  });
+
+  test("keeps the explicit Ticket/SLA warning and replacement milestone guidance in source", () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaCreatePanel.tsx"), "utf8");
+    expect(source).toContain("Tạo RMA không tự chuyển Ticket sang Waiting và không tự tạm dừng SLA.");
+    expect(source).toContain("Serial thiết bị mới sẽ bắt buộc tại mốc");
+    expect(source).toContain("Tóm tắt lỗi biểu mẫu");
+    expect(source).toContain("Bỏ nội dung đang nhập?");
+  });
+});
+

@@ -1,0 +1,244 @@
+import type {
+  IRmaAuthorizationPort,
+  IRmaDeviceSnapshot,
+  IRmaEmployeeDirectoryPort,
+  IRmaMdmPort,
+  IRmaProjectSnapshot,
+  IRmaTicketPort,
+  IRmaVendorOption,
+} from "@features/rma/contracts/IRmaIntegrationPorts";
+import type { IRmaCreateCommand } from "@features/rma/domain/RmaCommands";
+import { InMemoryRmaCaseRepository, InMemoryRmaEventRepository } from "@features/rma/repositories/mock/InMemoryRmaRepositories";
+import { RmaCaseService, type IRmaPostCommitEffects } from "@features/rma/services/RmaCaseService";
+
+const ticket = {
+  id: 42,
+  code: "TSS-0042",
+  status: "Assigned",
+  customerId: 2,
+  customerCode: "CUS-02",
+  projectId: 3,
+  projectCode: "PRJ-03",
+  deviceId: 501,
+  serialNumber: "OLD-01",
+  primaryAssigneeEmail: "engineer@ctin.vn",
+  participantEmails: [] as string[],
+};
+
+const devices: IRmaDeviceSnapshot[] = [
+  { id: 501, code: "DEV-501", serialNumber: "OLD-01", normalizedSerial: "OLD-01", status: "Đang hoạt động", vendorId: 7, projectIds: [3] },
+  { id: 502, code: "DEV-502", serialNumber: "OLD-02", normalizedSerial: "OLD-02", status: "Đang hoạt động", vendorId: 8, projectIds: [3] },
+  { id: 503, code: "DEV-503", serialNumber: "OLD-03", normalizedSerial: "OLD-03", status: "Thay thế", vendorId: 7, projectIds: [3] },
+];
+
+const project: IRmaProjectSnapshot = { id: 3, code: "PRJ-03", customerId: 2, deviceIds: [501, 502, 503] };
+const vendors: IRmaVendorOption[] = [
+  { id: 7, code: "VEN-07", name: "Cisco", active: true },
+  { id: 8, code: "VEN-08", name: "Đối tác B", active: true },
+];
+
+class TicketPort implements IRmaTicketPort {
+  public readonly activities: any[] = [];
+  public async getById(): Promise<any> { return { ...ticket }; }
+  public async appendActivity(input: any): Promise<void> { this.activities.push(input); }
+}
+
+class MdmPort implements IRmaMdmPort {
+  public async getDeviceById(id: number): Promise<IRmaDeviceSnapshot | undefined> { return devices.find((item) => item.id === id); }
+  public async getProjectById(): Promise<IRmaProjectSnapshot | undefined> { return project; }
+  public async listEligibleDevices(): Promise<readonly IRmaDeviceSnapshot[]> { return devices; }
+  public async listVendors(): Promise<readonly IRmaVendorOption[]> { return vendors; }
+  public normalizeSerial(value: string): string { return value.trim().toUpperCase(); }
+  public async findByNormalizedSerial(): Promise<IRmaDeviceSnapshot | undefined> { return undefined; }
+  public async ensureReplacementDevice(): Promise<any> { throw new Error("not used"); }
+  public async ensureProjectDeviceMembership(): Promise<any> { throw new Error("not used"); }
+  public async ensureOldDeviceReplaced(): Promise<any> { throw new Error("not used"); }
+  public async ensureReplacementLineage(): Promise<any> { throw new Error("not used"); }
+  public async resolveSerial(): Promise<any> { throw new Error("not used"); }
+}
+
+class Employees implements IRmaEmployeeDirectoryPort {
+  public async findByEmail(email: string): Promise<any> {
+    if (email === "engineer@ctin.vn") return { id: 17, email, displayName: "Kỹ sư A", active: true };
+    if (email === "actor@ctin.vn") return { id: 18, email, displayName: "Kỹ sư B", active: true };
+    return undefined;
+  }
+  public async getById(id: number): Promise<any> { return { id, email: `${id}@ctin.vn`, displayName: `Nhân viên ${id}`, active: true }; }
+  public async listActive(): Promise<any[]> { return [await this.findByEmail("engineer@ctin.vn"), await this.findByEmail("actor@ctin.vn")]; }
+}
+
+class Authorization implements IRmaAuthorizationPort {
+  public denied = new Set<string>();
+  public async evaluate(_email: string, action: string): Promise<boolean> { return !this.denied.has(action); }
+  public async evaluateMany(_email: string, actions: readonly any[]): Promise<any> {
+    return Object.fromEntries(actions.map((action) => [action, !this.denied.has(action)]));
+  }
+}
+
+class Effects implements IRmaPostCommitEffects {
+  public readonly calls: any[] = [];
+  public async run(input: any): Promise<void> { this.calls.push(input); }
+}
+
+const command: IRmaCreateCommand = {
+  actor: { email: "actor@ctin.vn", displayName: "Kỹ sư B" },
+  ticketId: 42,
+  oldDeviceId: 501,
+  ownerId: 17,
+  vendorId: 7,
+  rmaCreatedAt: "2026-08-28",
+  outcomeType: "Pending",
+  openOperationKey: "b8c3b732-e93b-4b06-9f6a-92db150c02c5",
+};
+
+const createFixture = () => {
+  const cases = new InMemoryRmaCaseRepository();
+  const events = new InMemoryRmaEventRepository();
+  const auth = new Authorization();
+  const effects = new Effects();
+  const service = new RmaCaseService(
+    cases,
+    events,
+    new TicketPort(),
+    new MdmPort(),
+    auth,
+    new Employees(),
+    effects,
+    () => new Date("2026-08-28T08:00:00.000Z"),
+  );
+  return { service, cases, events, auth, effects };
+};
+
+describe("RmaCaseService", () => {
+  test("prepares eligible devices and deterministic defaults", async () => {
+    const { service, cases } = createFixture();
+    const occupied = await cases.create({
+      code: "RMA-OLD",
+      ticketId: 40,
+      customerId: 2,
+      projectId: 3,
+      oldDeviceId: 502,
+      oldSerialSnapshot: "OLD-02",
+      ownerId: 17,
+      vendorId: 8,
+      rmaCreatedAt: "2026-08-20",
+      outcomeType: "Pending",
+      status: "Draft",
+      activeDeviceKey: "DEVICE:502",
+      openOperationKey: "existing-operation-key",
+      consistencyState: "Consistent",
+    });
+    expect(occupied.id).toBeGreaterThan(0);
+
+    const context = await service.prepareCreate(42, command.actor);
+    expect(context).toMatchObject({
+      eligible: true,
+      source: { customerId: 2, projectId: 3, ticketCode: "TSS-0042" },
+      defaults: { oldDeviceId: 501, ownerId: 17, vendorId: 7 },
+    });
+    expect(context.devices.map((item) => item.id)).toEqual([501]);
+  });
+
+  test("returns a specific disabled reason for an ineligible Ticket", async () => {
+    const fixture = createFixture();
+    jest.spyOn((fixture.service as any).tickets, "getById").mockResolvedValue({ ...ticket, status: "Closed" });
+    expect(await fixture.service.prepareCreate(42, command.actor)).toMatchObject({
+      eligible: false,
+      disabledReason: "RMA_TICKET_TERMINAL",
+    });
+  });
+
+  test("creates idempotently with one case/event and safely retries idempotent post-commit effects", async () => {
+    const { service, cases, events, effects } = createFixture();
+    const first = await service.create(command);
+    const second = await service.create(command);
+
+    expect(second.id).toBe(first.id);
+    expect((await cases.listPage({})).items).toHaveLength(1);
+    expect((await events.listPage(first.id)).items).toHaveLength(1);
+    expect(effects.calls).toHaveLength(2);
+    expect(new Set(effects.calls.map((call) => call.operationKey))).toEqual(new Set([`RMA:OPEN:${command.openOperationKey}`]));
+    expect(first).toMatchObject({ status: "Draft", consistencyState: "Consistent", oldSerialSnapshot: "OLD-01" });
+  });
+
+  test("rejects concurrent create for the same Device with a safe existing ID", async () => {
+    const { service } = createFixture();
+    const first = await service.create(command);
+    await expect(service.create({
+      ...command,
+      openOperationKey: "cccccccc-0000-0000-0000-000000000000",
+    })).rejects.toMatchObject({
+      code: "RMA_ACTIVE_CASE_EXISTS",
+      context: { existingRmaCaseId: first.id },
+    });
+  });
+
+  test("uses separate update and assign permissions and records events", async () => {
+    const { service, events, auth } = createFixture();
+    const created = await service.create(command);
+    const updated = await service.update({
+      actor: command.actor,
+      rmaCaseId: created.id,
+      expectedVersion: created.version,
+      operationKey: "update-operation",
+      vendorSrNumber: "SR-100",
+      notes: "Đã gửi log",
+    });
+    expect(updated).toMatchObject({ vendorSrNumber: "SR-100", notes: "Đã gửi log" });
+
+    const assigned = await service.assign({
+      actor: command.actor,
+      rmaCaseId: updated.id,
+      ownerId: 18,
+      expectedVersion: updated.version,
+      operationKey: "assign-operation",
+    });
+    expect(assigned.ownerId).toBe(18);
+    expect((await events.listPage(created.id)).items.map((item) => item.eventType))
+      .toEqual(["Created", "Updated", "OwnerChanged"]);
+
+    auth.denied.add("rma.update");
+    await expect(service.update({
+      actor: command.actor,
+      rmaCaseId: assigned.id,
+      expectedVersion: assigned.version,
+      operationKey: "denied-update",
+      notes: "Không được lưu",
+    })).rejects.toMatchObject({ code: "RMA_PERMISSION_DENIED" });
+  });
+
+  test("completes a pending update Event without repeating the Case mutation", async () => {
+    const { service, cases, events, effects } = createFixture();
+    const created = await service.create(command);
+    const originalMarkCompleted = events.markCompleted.bind(events);
+    jest.spyOn(events, "markCompleted")
+      .mockRejectedValueOnce(new Error("event completion interrupted"))
+      .mockImplementation((id, version) => originalMarkCompleted(id, version));
+    const update = {
+      actor: command.actor,
+      rmaCaseId: created.id,
+      expectedVersion: created.version,
+      operationKey: "update-reconcile",
+      vendorSrNumber: " SR-200 ",
+      notes: " Ghi chú đã chuẩn hóa ",
+    };
+    await expect(service.update(update)).rejects.toThrow("event completion interrupted");
+    const updatedOnce = await cases.getById(created.id);
+    expect(updatedOnce).toMatchObject({ vendorSrNumber: "SR-200", notes: "Ghi chú đã chuẩn hóa" });
+
+    const reconciled = await service.update(update);
+    expect(reconciled.version).toBe(updatedOnce?.version);
+    expect((await events.listPage(created.id)).items.filter((event) => event.eventType === "Updated"))
+      .toHaveLength(1);
+    expect(effects.calls.filter((call) => call.event.eventType === "Updated")).toHaveLength(1);
+  });
+
+  test("filters list and detail rows through rma.read", async () => {
+    const { service, auth } = createFixture();
+    const created = await service.create(command);
+    expect((await service.getById(created.id, command.actor)).id).toBe(created.id);
+    auth.denied.add("rma.read");
+    await expect(service.getById(created.id, command.actor)).rejects.toMatchObject({ code: "RMA_PERMISSION_DENIED" });
+    expect((await service.listPage({}, command.actor)).items).toEqual([]);
+  });
+});

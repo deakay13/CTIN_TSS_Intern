@@ -35,8 +35,10 @@ export interface IPermissionCatalogModalProps {
 
 const CATEGORY_OPTIONS: IDropdownOption[] = [
   { key: "TKT", text: "TKT — Quản lý Phiếu Hỗ trợ" },
+  { key: "INT", text: "INT — Tiếp nhận Yêu cầu" },
   { key: "ADM", text: "ADM — Quản trị Hệ thống" },
   { key: "MDM", text: "MDM — Master Data" },
+  { key: "RMA", text: "RMA — Quản lý Bảo hành" },
   { key: "SLA", text: "SLA — Cam kết Chất lượng" },
   { key: "FRM", text: "FRM — Biểu mẫu" },
   { key: "REP", text: "REP — Báo cáo Thống kê" },
@@ -49,8 +51,10 @@ const ACTION_PICKER_CATEGORIES = CATEGORY_OPTIONS.map((option) => ({
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   TKT: { bg: "#eff6ff", text: "#1d4ed8", border: "#bfdbfe" },
+  INT: { bg: "#ecfdf5", text: "#047857", border: "#a7f3d0" },
   ADM: { bg: "#f0fdf4", text: "#15803d", border: "#bbf7d0" },
   MDM: { bg: "#fefce8", text: "#a16207", border: "#fef08a" },
+  RMA: { bg: "#fff1f2", text: "#be123c", border: "#fecdd3" },
   SLA: { bg: "#faf5ff", text: "#7e22ce", border: "#e9d5ff" },
   FRM: { bg: "#fff7ed", text: "#c2410c", border: "#ffedd5" },
   REP: { bg: "#f1f5f9", text: "#475569", border: "#cbd5e1" },

@@ -38,6 +38,8 @@ export const ENV_TSS_PROJECTS_LIST_TITLE = "TSS_Projects";
 export const ENV_TSS_DEVICES_LIST_TITLE = "TSS_Devices";
 export const ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE =
   "TSS_DeviceReplacements";
+export const ENV_TSS_RMA_CASES_LIST_TITLE = "TSS_RMACases";
+export const ENV_TSS_RMA_EVENTS_LIST_TITLE = "TSS_RMAEvents";
 export const ENV_TSS_SLA_DEFINITIONS_LIST_TITLE = "TSS_SLADefinitions";
 export const ENV_TSS_SLA_WARNINGS_LIST_TITLE = "TSS_SLAWarnings";
 export const ENV_TSS_BUSINESS_CALENDARS_LIST_TITLE = "TSS_BusinessCalendars";

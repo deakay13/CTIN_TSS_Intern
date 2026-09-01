@@ -1,0 +1,111 @@
+import { AuthorizationPolicy } from "@features/supportAccess/domain/policies/AuthorizationPolicy";
+import type {
+  IAuthorizationPrincipalContext,
+  IDataScopeResourceSnapshot,
+  IEffectivePermissionEvaluation,
+  IPermissionPreviewUser,
+  ISupportTeamMembershipProvider,
+} from "@features/supportAccess/domain/models";
+import type { AuthorizationService } from "@features/supportAccess/services";
+import type {
+  IRmaAuthorizationPort,
+  IRmaAuthorizationResource,
+} from "@features/rma/contracts/IRmaIntegrationPorts";
+import type { RmaPermissionActionCode } from "@features/rma/domain/RmaPermissions";
+
+type AuthorizationEvaluator = Pick<AuthorizationService, "evaluateActions">;
+
+/** RBAC v2 adapter. Every mutation gets a fresh evaluation. */
+export class RmaAuthorizationAdapter implements IRmaAuthorizationPort {
+  private readonly policy = new AuthorizationPolicy();
+
+  public constructor(
+    private readonly authorization: AuthorizationEvaluator,
+    private readonly teamMemberships: Pick<ISupportTeamMembershipProvider, "getActiveTeamsForUser">,
+    private readonly isSiteAdminFallback: boolean = false,
+  ) {}
+
+  public async evaluate(
+    actorEmail: string,
+    action: RmaPermissionActionCode,
+    resource: IRmaAuthorizationResource,
+  ): Promise<boolean> {
+    const evaluations = await this.evaluateRaw(actorEmail, [action]);
+    return this.isAllowed(evaluations[action], resource, actorEmail);
+  }
+
+  public async evaluateMany(
+    actorEmail: string,
+    actions: readonly RmaPermissionActionCode[],
+    resource: IRmaAuthorizationResource,
+  ): Promise<Readonly<Record<RmaPermissionActionCode, boolean>>> {
+    const evaluations = await this.evaluateRaw(actorEmail, actions);
+    return actions.reduce<Record<RmaPermissionActionCode, boolean>>((result, action) => {
+      result[action] = this.isAllowed(evaluations[action], resource, actorEmail);
+      return result;
+    }, {} as Record<RmaPermissionActionCode, boolean>);
+  }
+
+  public async evaluateSnapshot(
+    actorEmail: string,
+    actions: readonly RmaPermissionActionCode[],
+  ): Promise<Readonly<Record<RmaPermissionActionCode, boolean>>> {
+    const evaluations = await this.evaluateRaw(actorEmail, actions);
+    return actions.reduce<Record<RmaPermissionActionCode, boolean>>((result, action) => {
+      const evaluation = evaluations[action];
+      result[action] = evaluation?.decision === "granted"
+        && evaluation.issues.length === 0
+        && evaluation.effectiveScope.issues.length === 0;
+      return result;
+    }, {} as Record<RmaPermissionActionCode, boolean>);
+  }
+
+  private async evaluateRaw(
+    actorEmail: string,
+    actions: readonly RmaPermissionActionCode[],
+  ): Promise<Record<string, IEffectivePermissionEvaluation>> {
+    const normalizedEmail = actorEmail.trim().toLowerCase();
+    if (!normalizedEmail) return {};
+    const user: IPermissionPreviewUser = {
+      id: normalizedEmail,
+      email: normalizedEmail,
+      displayName: normalizedEmail,
+      status: "active",
+    };
+    const teams = await this.teamMemberships.getActiveTeamsForUser(user);
+    const context: IAuthorizationPrincipalContext = {
+      userEmail: normalizedEmail,
+      m365GroupIds: [],
+      supportTeamKeys: teams
+        .filter((team) => team.status === "active")
+        .map((team) => team.key),
+      // AuthorizationService only permits this fallback for ADM bootstrap actions.
+      isSiteAdminFallback: this.isSiteAdminFallback,
+    };
+    return this.authorization.evaluateActions(context, actions);
+  }
+
+  private isAllowed(
+    evaluation: IEffectivePermissionEvaluation | undefined,
+    resource: IRmaAuthorizationResource,
+    actorEmail: string,
+  ): boolean {
+    if (
+      evaluation?.decision !== "granted"
+      || evaluation.issues.length > 0
+      || evaluation.effectiveScope.issues.length > 0
+    ) return false;
+    const snapshot: IDataScopeResourceSnapshot = {
+      id: resource.ticketId,
+      regionKey: resource.regionKey,
+      assignedTeamKey: resource.assignedTeamKey,
+      projectKey: resource.projectKey || String(resource.projectId),
+      customerKey: resource.customerKey || String(resource.customerId),
+      createdByEmail: resource.createdByEmail,
+      primaryAssigneeEmail: resource.primaryAssigneeEmail || resource.ownerEmail,
+      participantEmails: resource.participantEmails ? [...resource.participantEmails] : undefined,
+    };
+    return this.policy.isResourceAllowed(snapshot, evaluation.effectiveScope, actorEmail.trim().toLowerCase());
+  }
+}
+

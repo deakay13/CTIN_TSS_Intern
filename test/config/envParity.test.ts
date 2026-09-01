@@ -25,6 +25,8 @@ const MODULE_CONFIG_KEYS = {
     "TSS_PROJECTS_LIST_TITLE",
     "TSS_DEVICES_LIST_TITLE",
     "TSS_DEVICE_REPLACEMENTS_LIST_TITLE",
+    "TSS_RMA_CASES_LIST_TITLE",
+    "TSS_RMA_EVENTS_LIST_TITLE",
   ],
   SLA: [
     "TSS_SLA_DEFINITIONS_LIST_TITLE",
@@ -107,7 +109,7 @@ const REPLACED_CONFIG_CONSUMERS = [
 const CANONICAL_CONFIG_CONSUMERS = {
   "src/features/tickets/repositories/TicketEventRepository.ts":
     "ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE",
-  "src/features/supportCatalog/repositories/SupportProjectRepository.ts":
+  "src/features/supportCatalog/repositories/SupportProjectQueryBuilder.ts":
     "ENV_TSS_PROJECTS_LIST_TITLE",
   "src/features/supportCatalog/repositories/AssetRepository.ts":
     "ENV_TSS_DEVICES_LIST_TITLE",
@@ -197,9 +199,18 @@ describe("environment configuration contract", () => {
         TSS_SEVERITY_LIST_TITLE: "TSS_Severity",
         TSS_TICKETS_LIST_TITLE: "TSS_Tickets",
         TSS_TICKET_ACTIVITIES_LIST_TITLE: "TSS_TicketActivities",
+        TSS_RMA_CASES_LIST_TITLE: "TSS_RMACases",
+        TSS_RMA_EVENTS_LIST_TITLE: "TSS_RMAEvents",
       });
     },
   );
+
+  it("generates both RMA List exports", () => {
+    const generatedSource = readProjectFile("src/config/EnvConfig.ts");
+
+    expect(generatedSource).toContain("ENV_TSS_RMA_CASES_LIST_TITLE");
+    expect(generatedSource).toContain("ENV_TSS_RMA_EVENTS_LIST_TITLE");
+  });
 
   it.each(LEGACY_CONFIG_CONSUMERS)(
     "does not consume obsolete global List configuration in %s",

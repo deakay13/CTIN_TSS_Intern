@@ -7,7 +7,7 @@ import type { IMdmActionAuthorizer } from "../../services/MdmAccessService";
 import { useAssetPagedEditorVM } from "../../viewmodels/useAssetPagedEditorVM";
 import { useAssetForm } from "../../viewmodels/useAssetForm";
 import { useAssetList, useAssetListFilters } from "../../viewmodels/useAssetList";
-import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useRmaLogic, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
+import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
 import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
 import type { IToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
@@ -22,15 +22,13 @@ export function useAssetCatalogManager(
   guidedIntent: any,
   clearGuidedIntent: any,
   canCreateDevices: boolean,
-  canCreateProjects: boolean,
-  rmaRepository: any
+  canCreateProjects: boolean
 ) {
   const isMobile = useIsMobile(768);
   const isTablet = useIsMobile(1024) && !isMobile;
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
   const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
-  const canReplaceSerial = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_SERIAL_REPLACE);
 
   const authorizerRef = React.useRef<IMdmActionAuthorizer>(mdmAccess);
   authorizerRef.current = mdmAccess;
@@ -88,26 +86,12 @@ export function useAssetCatalogManager(
   });
 
   const {
-    isRmaFormOpen,
-    setIsRmaFormOpen,
-    isRmaHistoryOpen,
-    setIsRmaHistoryOpen,
-    rmaTargetAsset,
-    rmaCases,
-    openRmaModal,
-    openRmaHistory,
-    handleRmaSubmit,
-  } = useRmaLogic(rmaRepository, vm.reload);
-
-  const {
     projects,
     isProjectsLoading,
     projectsError,
     loadProjects,
     dynamicVendorOptions,
-    ticketOptions,
-    employeeOptions,
-  } = useAssetDependencies(catalog, isRmaFormOpen);
+  } = useAssetDependencies(catalog);
 
   const {
     assetMetrics,
@@ -239,7 +223,6 @@ export function useAssetCatalogManager(
     isTablet,
     hasManageRole,
     canImport,
-    canReplaceSerial,
     toasts,
     nextProjectCreation,
     clearNextProjectCreation,
@@ -252,15 +235,6 @@ export function useAssetCatalogManager(
     projectsError,
     loadProjects,
     contextMessage,
-    isRmaFormOpen,
-    setIsRmaFormOpen,
-    isRmaHistoryOpen,
-    setIsRmaHistoryOpen,
-    rmaTargetAsset,
-    rmaCases,
-    openRmaModal,
-    openRmaHistory,
-    handleRmaSubmit,
     vendorOptions,
     vendorFormOpts,
     STATUS_LABELS,
@@ -278,7 +252,5 @@ export function useAssetCatalogManager(
     vendorSupportActiveCount,
     vendorSupportNotPurchasedCount,
     dynamicVendorOptions,
-    ticketOptions,
-    employeeOptions,
   };
 }

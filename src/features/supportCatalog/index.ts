@@ -6,6 +6,7 @@ export { default as SupportCategoryService } from "./services/SupportCategorySer
 export { ASSET_STATUSES, type AssetStatus, type IAsset } from "./models/IAsset";
 export type { ISupportCatalogRepository } from "./models/ISupportCatalogRepository";
 export type { ISupportProject } from "./models/ISupportProject";
+export type { IDeviceRmaHistoryNavigation } from "./models/IDeviceRmaHistoryNavigation";
 export type { ISeverity, ISeverityRepository } from "./models/ISeverity";
 export type { ISupportCategory, ISupportCategoryRepository } from "./models/ISupportCategory";
 export { SupportProjectsPage } from "./pages/SupportProjectsPage";

@@ -45,6 +45,10 @@ class FakeRmaCases implements IAssetRmaRepository {
     return this.current;
   }
 
+  public async getAllCases(): Promise<IAssetRmaCase[]> {
+    return [this.current];
+  }
+
   public async create(input: Omit<IAssetRmaCase, "id">): Promise<IAssetRmaCase> {
     this.current = { ...input, id: openedCase.id };
     return this.current;

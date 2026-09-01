@@ -188,7 +188,7 @@ Không bắt đầu UI trước khi Tasks 1–9 pass. Không bật Communication
 
 **Interfaces:** Produces a recorded baseline; consumes current worktree, schema snapshot and approved spec.
 
-- [ ] **Step 1: Check repository status without modifying it**
+- [x] **Step 1: Check repository status without modifying it**
 
 Run:
 
@@ -198,7 +198,7 @@ git status --short
 
 If any line begins with `UU`, stop implementation and report the exact files. Do not run checkout/reset/merge tools and do not edit the conflicted files. Baseline ngày 2026-08-28 không còn `UU`; không được dùng danh sách conflict lịch sử làm lý do bỏ qua kiểm tra thực tế.
 
-- [ ] **Step 2: Re-read the authoritative inputs**
+- [x] **Step 2: Re-read the authoritative inputs**
 
 Read completely:
 
@@ -211,7 +211,7 @@ docs/superpowers/specs/2026-08-28-rma-ticket-device-sla-mvp-design.md
 
 Verify schema metadata: `complete = true`, 47 lists, 0 errors; `TSS_Devices` has `SerialNumberNormalized` unique and Device Status choices `Đang hoạt động`, `Thay thế`, `Trả lại`, `Ngưng sử dụng`; vendor list is `TSS_Vendor` singular.
 
-- [ ] **Step 3: Record focused baseline tests**
+- [x] **Step 3: Record focused baseline tests**
 
 Run without changing code:
 
@@ -229,7 +229,7 @@ Record every pre-existing failure. Baseline đã quan sát ngày 2026-08-28:
 
 Không gọi các lỗi trên là pre-existing nếu baseline thực tế đã thay đổi. Không sửa failure ngoài phạm vi RMA chỉ để làm xanh; báo rõ blocker nếu nó còn ảnh hưởng full-suite Definition of Done.
 
-- [ ] **Step 4: Prepare a review boundary**
+- [x] **Step 4: Prepare a review boundary**
 
 Do not edit, stage or commit. Record that Task 0 is complete only if conflicts are gone and the baseline is captured.
 
@@ -245,7 +245,7 @@ Do not edit, stage or commit. Record that Task 0 is complete only if conflicts a
 
 **Interfaces:** Produces `MIGRATION_ID`, `APPLY_CONFIRMATION`, `SCHEMA_CONTRACT`, `buildMigrationPlan`, `inspectSchema`, `applySchemaChanges`, `migrateRmaSchema`. Consumes prerequisite list metadata only; does not create business items.
 
-- [ ] **Step 1: Write the failing migration contract test**
+- [x] **Step 1: Write the failing migration contract test**
 
 Assert the exact boundary and guard:
 
@@ -267,7 +267,7 @@ expect(migration.SCHEMA_CONTRACT.additiveFields.map((item: any) => item.internal
 
 Assert prerequisite lists exactly: `TSS_Tickets`, `TSS_Customers`, `TSS_Projects`, `TSS_Devices`, `TSS_Employees`, `TSS_Vendor`, `TSS_DeviceReplacements`.
 
-- [ ] **Step 2: Run the new test and verify red**
+- [x] **Step 2: Run the new test and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/docs/sharepoint/rma/RmaSchemaMigration.test.ts --runInBand
@@ -275,7 +275,7 @@ Assert prerequisite lists exactly: `TSS_Tickets`, `TSS_Customers`, `TSS_Projects
 
 Expected: FAIL because the migration file does not exist.
 
-- [ ] **Step 3: Define the exact list contract**
+- [x] **Step 3: Define the exact list contract**
 
 Implement the schema constants from section 7 of the spec. Required choice arrays must be exact:
 
@@ -348,7 +348,7 @@ Required case fields are `Title`, `TicketId`, `CustomerId`, `ProjectId`, `OldDev
 
 Add `RmaId`, `NewDeviceId`, `ReplacementKey` to `TSS_DeviceReplacements`. `RmaId` and `NewDeviceId` are required indexed lookups; `ReplacementKey` is required/indexed/unique. If the existing list becomes populated before apply and cannot safely accept required/unique constraints, produce a conflict and stop.
 
-- [ ] **Step 4: Implement pure inspection and planning**
+- [x] **Step 4: Implement pure inspection and planning**
 
 Follow the established ADM migration shape. Compare list template, field type, required, indexed, unique, lookup GUID/ShowField, choice set, Date Only display format, versioning and attachments. A matching schema returns:
 
@@ -365,7 +365,7 @@ Follow the established ADM migration shape. Compare list template, field type, r
 
 Do not plan renames, deletes, type conversions, choice removal, uniqueness removal or destructive data repair.
 
-- [ ] **Step 5: Implement dry-run and guarded apply**
+- [x] **Step 5: Implement dry-run and guarded apply**
 
 Dry-run may issue GET only. Apply order must be:
 
@@ -388,7 +388,7 @@ if (settings.confirm !== APPLY_CONFIRMATION) {
 }
 ```
 
-- [ ] **Step 6: Expand migration safety tests**
+- [x] **Step 6: Expand migration safety tests**
 
 Cover missing prerequisite, wrong lookup target, wrong Choice set, populated replacement list conflict, unique/index mismatch, Date Only mismatch, versioning/attachments disabled, dry-run GET-only, wrong confirmation before POST, ordered lookup creation, final verification and matching-schema no-op.
 
@@ -400,7 +400,7 @@ Run:
 
 Expected: PASS.
 
-- [ ] **Step 7: Write the operator runbook**
+- [x] **Step 7: Write the operator runbook**
 
 Document these exact browser-console operations:
 
@@ -414,7 +414,7 @@ await migrateRmaSchema({
 
 State explicitly that local implementation never runs apply; an authorized operator applies on the target site, saves the report, and reruns dry-run until `verificationPlan` is empty.
 
-- [ ] **Step 8: Prepare a review boundary**
+- [x] **Step 8: Prepare a review boundary**
 
 Inspect only Task 1 files. Suggested commit message only: `feat(rma): add guarded SharePoint schema migration`.
 
@@ -429,7 +429,7 @@ Inspect only Task 1 files. Suggested commit message only: `feat(rma): add guarde
 
 **Interfaces:** Produces eight RBAC action catalog rows and exact Permission Set mappings. Does not create Permission Assignments.
 
-- [ ] **Step 1: Fix the test import and pin the current baseline**
+- [x] **Step 1: Fix the test import and pin the current baseline**
 
 Change the require path to:
 
@@ -439,7 +439,7 @@ const migration = require("../../../.docs/knowledge/sharepoint/ADM/permission/mi
 
 Before adding RMA, verify the runtime manifest has 73 actions, 9 managed sets and 137 managed mappings. Do not preserve the stale test assertion of 68 actions.
 
-- [ ] **Step 2: Write failing tests for the approved RMA matrix**
+- [x] **Step 2: Write failing tests for the approved RMA matrix**
 
 Use the exact action list:
 
@@ -471,7 +471,7 @@ expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(RMA_ACTIONS));
 expect(actionsOf("ADM_COORDINATOR")).not.toEqual(expect.arrayContaining(["rma.read"]));
 ```
 
-- [ ] **Step 3: Run permission tests and verify red**
+- [x] **Step 3: Run permission tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
@@ -479,7 +479,7 @@ expect(actionsOf("ADM_COORDINATOR")).not.toEqual(expect.arrayContaining(["rma.re
 
 Expected: FAIL for absent `rma.*` and absent managed `MDM_Support_Engineer` set.
 
-- [ ] **Step 4: Extend the manifest idempotently**
+- [x] **Step 4: Extend the manifest idempotently**
 
 Add eight action rows with category `RMA`. Add the existing live Permission Set `MDM_Support_Engineer` to the managed manifest using its audited title/description and its current 13 actions plus `rma.read`. Do not add `FRM_SYS_ADM` to the RMA matrix.
 
@@ -493,11 +493,11 @@ expect(mappingCount(migration.MANIFEST)).toBe(175);
 
 The total 175 includes the existing 13 actions of newly managed `MDM_Support_Engineer` plus its one RMA action. Do not remove extra live mappings automatically; report them as current planner behavior does.
 
-- [ ] **Step 5: Test no-op, missing mapping and aliases**
+- [x] **Step 5: Test no-op, missing mapping and aliases**
 
 Update fixtures from the manifest rather than duplicating arrays. Assert matching state plans zero writes, deleting one RMA mapping plans exactly one mapping, duplicate action validation fails, and aliases only receive canonical actions when the alias set already exists.
 
-- [ ] **Step 6: Run permission tests**
+- [x] **Step 6: Run permission tests**
 
 ```powershell
 .\node_modules\.bin\jest test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
@@ -505,11 +505,11 @@ Update fixtures from the manifest rather than duplicating arrays. Assert matchin
 
 Expected: PASS.
 
-- [ ] **Step 7: Do not apply permissions locally**
+- [x] **Step 7: Do not apply permissions locally**
 
 Record that the migration helper changed only. UAT/go-live requires an authorized operator to dry-run, apply and rerun the full permission audit. No Permission Assignment is created by code.
 
-- [ ] **Step 8: Prepare a review boundary**
+- [x] **Step 8: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): add RBAC action catalog and permission mappings`.
 
@@ -526,7 +526,7 @@ Suggested commit message only: `feat(rma): add RBAC action catalog and permissio
 
 **Interfaces:** Produces `ENV_TSS_RMA_CASES_LIST_TITLE` and `ENV_TSS_RMA_EVENTS_LIST_TITLE` through the existing generated config pipeline.
 
-- [ ] **Step 1: Write failing parity assertions**
+- [x] **Step 1: Write failing parity assertions**
 
 Add both keys to required-list arrays and generated export checks:
 
@@ -537,13 +537,13 @@ expect(generatedSource).toContain("ENV_TSS_RMA_CASES_LIST_TITLE");
 expect(generatedSource).toContain("ENV_TSS_RMA_EVENTS_LIST_TITLE");
 ```
 
-- [ ] **Step 2: Run parity test and verify red**
+- [x] **Step 2: Run parity test and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/config/envParity.test.ts --runInBand
 ```
 
-- [ ] **Step 3: Add values to both environments**
+- [x] **Step 3: Add values to both environments**
 
 ```dotenv
 TSS_RMA_CASES_LIST_TITLE=TSS_RMACases
@@ -552,14 +552,14 @@ TSS_RMA_EVENTS_LIST_TITLE=TSS_RMAEvents
 
 Keep `TSS_DEVICE_REPLACEMENTS_LIST_TITLE=TSS_DeviceReplacements`. Keep `TSS_ASSET_RMA_CASES_LIST_TITLE` in the obsolete-key deny list; do not revive it.
 
-- [ ] **Step 4: Update Jest env mock**
+- [x] **Step 4: Update Jest env mock**
 
 ```ts
 export const ENV_TSS_RMA_CASES_LIST_TITLE = "TSS_RMACases";
 export const ENV_TSS_RMA_EVENTS_LIST_TITLE = "TSS_RMAEvents";
 ```
 
-- [ ] **Step 5: Regenerate through the normal Gulp path**
+- [x] **Step 5: Regenerate through the normal Gulp path**
 
 Run the lightest existing Gulp/config generation command used by the repository. Do not hand-edit `src/config/EnvConfig.ts`. Then rerun:
 
@@ -569,7 +569,7 @@ Run the lightest existing Gulp/config generation command used by the repository.
 
 Expected: PASS.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [x] **Step 6: Prepare a review boundary**
 
 Suggested commit message only: `chore(rma): configure SharePoint list titles`.
 
@@ -593,7 +593,7 @@ Suggested commit message only: `chore(rma): configure SharePoint list titles`.
 
 **Interfaces:** Produces all stable domain types/policies; consumes no React, SharePoint, Ticket, SLA or MDM implementation.
 
-- [ ] **Step 1: Write failing tests for constants and transition matrix**
+- [x] **Step 1: Write failing tests for constants and transition matrix**
 
 Pin the domain values:
 
@@ -610,7 +610,7 @@ export const RMA_CONSISTENCY_STATES = ["Consistent", "Pending", "Failed"] as con
 
 Test every allowed edge and at least one rejected edge from every source status. Explicitly reject `Draft → Closed`, `Repair → DefectiveDeviceReceived`, Replacement Closed without return date, and any ordinary transition from a terminal state.
 
-- [ ] **Step 2: Write failing milestone/date tests**
+- [x] **Step 2: Write failing milestone/date tests**
 
 Cover:
 
@@ -624,11 +624,11 @@ Cover:
 - future milestone blank is valid;
 - backfill beyond Draft requires correction permission and reason.
 
-- [ ] **Step 3: Write failing eligibility and active-key tests**
+- [x] **Step 3: Write failing eligibility and active-key tests**
 
 Allowed Ticket statuses are exactly `Assigned`, `InProgress`, `Waiting`, `Resolved`, `PendingApproval`. Reject `New`, `Triage`, `Closed`, `Cancelled`. Require Customer, Project, project membership, serial and no active case. Device preselection may differ from Ticket Device only when the chosen Device still belongs to the same Project; this must not mutate Ticket.
 
-- [ ] **Step 4: Write failing permission tests**
+- [x] **Step 4: Write failing permission tests**
 
 Use exact action codes:
 
@@ -647,13 +647,13 @@ export const RMA_PERMISSION_ACTION_CODES = {
 
 Policy must deny missing/unknown decisions. UI capability flags are derived from policy, never from role names.
 
-- [ ] **Step 5: Run domain tests and verify red**
+- [x] **Step 5: Run domain tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/domain/RmaPolicies.test.ts test/features/rma/domain/RmaStatusBarModel.test.ts --runInBand
 ```
 
-- [ ] **Step 6: Implement the case/event/read contracts**
+- [x] **Step 6: Implement the case/event/read contracts**
 
 `IRmaCase` must contain IDs plus display snapshots, all milestone dates, `version`, `activeDeviceKey`, operation/consistency fields and `modifiedAt`. Keep date-only values as canonical `YYYY-MM-DD` strings in domain; convert to `Date` only at UI formatting boundary.
 
@@ -675,7 +675,7 @@ export class RmaDomainError extends Error {
 
 Include all error codes in spec section 17; never store raw SharePoint body in `context`.
 
-- [ ] **Step 7: Implement deterministic identity helpers**
+- [x] **Step 7: Implement deterministic identity helpers**
 
 ```ts
 export const buildActiveDeviceKey = (deviceId: number): string => `DEVICE:${deviceId}`;
@@ -692,11 +692,11 @@ Reject an operation key that cannot supply eight alphanumeric characters instead
 
 One command may emit multiple domain events, so it must derive a different stable child key per event type. For example Repair completion uses `{root}:InstallationVerified` and `{root}:Closed`; retry reuses both keys.
 
-- [ ] **Step 8: Implement policies and status bar projection**
+- [x] **Step 8: Implement policies and status bar projection**
 
 Status bar outputs `{ key, label, iconName, state, date }`, where state is `completed | current | pending | terminal`. Repair, Replacement and Pending have separate step arrays. Rejected/Cancelled return a terminal branch with reason and do not mark future milestones completed.
 
-- [ ] **Step 9: Rerun domain tests**
+- [x] **Step 9: Rerun domain tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/domain/RmaPolicies.test.ts test/features/rma/domain/RmaStatusBarModel.test.ts --runInBand
@@ -704,7 +704,7 @@ Status bar outputs `{ key, label, iconName, state, date }`, where state is `comp
 
 Expected: PASS.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [x] **Step 10: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): define domain state machine and policies`.
 
@@ -728,7 +728,7 @@ Suggested commit message only: `feat(rma): define domain state machine and polic
 
 **Interfaces:** Produces durable case/event persistence with paging, unique reconciliation, ETag and append-only semantics.
 
-- [ ] **Step 1: Write repository interfaces before adapters**
+- [x] **Step 1: Write repository interfaces before adapters**
 
 Use exact method boundaries:
 
@@ -761,7 +761,7 @@ export interface IRmaAttachmentRepository {
 }
 ```
 
-- [ ] **Step 2: Write failing mapping tests**
+- [x] **Step 2: Write failing mapping tests**
 
 Assert lookup reads include child properties and expands:
 
@@ -782,23 +782,23 @@ expect(RMA_CASE_EXPAND).toEqual([
 
 Assert serializer writes `TicketIdId`, `CustomerIdId`, `ProjectIdId`, `OldDeviceIdId`, `OwnerIdId`, `VendorIdId`, optional `NewDeviceIdId`; it must never write expanded objects.
 
-- [ ] **Step 3: Write failing ETag/idempotency tests**
+- [x] **Step 3: Write failing ETag/idempotency tests**
 
 Cover opaque `__metadata.etag`/`@odata.etag`, required expected version, HTTP 412 mapped to `RMA_CONCURRENT_UPDATE`, create retry reconciliation by `OpenOperationKey`, duplicate `ActiveDeviceKey` mapped to `RMA_ACTIVE_CASE_EXISTS`, and duplicate `OperationKey` reconciliation.
 
-- [ ] **Step 4: Run repository tests and verify red**
+- [x] **Step 4: Run repository tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/repositories --runInBand
 ```
 
-- [ ] **Step 5: Implement mapping and date-only serialization**
+- [x] **Step 5: Implement mapping and date-only serialization**
 
 Reuse `toSharePointDateOnly` and `formatSharePointDateToISO` from `@core/helper/dateHelper`. A value such as `2026-09-11` must round-trip as `2026-09-11` in Asia/Ho_Chi_Minh regardless of browser UTC offset.
 
 Map `OwnerId.FullName || OwnerId.Title`; map Device status separately in the MDM adapter, not in case mapper.
 
-- [ ] **Step 6: Implement SharePoint case reads and paging**
+- [x] **Step 6: Implement SharePoint case reads and paging**
 
 Page size defaults to 50 and caps at 200. First request uses indexed filters; later pages call `getItemsByUrl(nextLink)` without reconstructing the cursor. Search builds an OR across `Title`, `VendorSrNumber`, `VendorRmaNumber`, `OldSerialSnapshot`, `NewSerialCandidate`; exact numeric Ticket filter uses `TicketIdId`.
 
@@ -808,23 +808,23 @@ Never issue `Status ne 'Closed'`. Active lookup must filter exact key:
 filter: `ActiveDeviceKey eq 'DEVICE:${deviceId}'`
 ```
 
-- [ ] **Step 7: Implement create reconciliation and ETag update**
+- [x] **Step 7: Implement create reconciliation and ETag update**
 
 Like `SharePointTicketStore`, create uses a no-retry POST followed by reconciliation; do not let network retry create duplicates. Implement a private ETag merge using `IF-MATCH: expectedVersion`. Map 412 and known unique-value SharePoint failures to domain errors.
 
-- [ ] **Step 8: Implement append-only event repository**
+- [x] **Step 8: Implement append-only event repository**
 
 `begin` finds exact OperationKey first, creates Pending if absent, and reconciles after ambiguous create failure. Once event state is Completed, repository rejects any update except reading. Pending/Failed may only update `PersistenceState`, `AttemptCount`, `LastErrorCode`.
 
-- [ ] **Step 9: Implement idempotent evidence attachments**
+- [x] **Step 9: Implement idempotent evidence attachments**
 
 Store evidence on the `TSS_RMACases` item. Sanitize the visible filename and prefix the stored name with a stable short operation fragment, for example `a1b2c3d4_vendor-response.pdf`. On retry, list current attachments first and reuse an exact stored filename instead of uploading twice. Return only file name, safe absolute URL, size and unique ID; never serialize binary content into `EvidenceJson`. Event `EvidenceJson` records the returned metadata.
 
-- [ ] **Step 10: Implement deterministic in-memory repositories**
+- [x] **Step 10: Implement deterministic in-memory repositories**
 
 Mocks must enforce OpenOperationKey, ActiveDeviceKey and OperationKey uniqueness and a monotonically changing version such as `W/\"1\"`, `W/\"2\"`. This prevents unit tests from passing with weaker semantics than production.
 
-- [ ] **Step 11: Rerun repository tests**
+- [x] **Step 11: Rerun repository tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/repositories --runInBand
@@ -832,7 +832,7 @@ Mocks must enforce OpenOperationKey, ActiveDeviceKey and OperationKey uniqueness
 
 Expected: PASS.
 
-- [ ] **Step 12: Prepare a review boundary**
+- [x] **Step 12: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): add idempotent SharePoint repositories`.
 
@@ -847,11 +847,11 @@ Suggested commit message only: `feat(rma): add idempotent SharePoint repositorie
 
 **Interfaces:** Produces neutral ports. These contracts are the only cross-module knowledge visible to RMA services.
 
-- [ ] **Step 1: Write the port-boundary test**
+- [x] **Step 1: Write the port-boundary test**
 
 Scan `src/features/rma` service/policy/domain files and fail if they import from `@features/tickets`, `@features/supportSla`, `@features/supportCatalog`, `@features/assets`, or `@features/supportAccess`.
 
-- [ ] **Step 2: Define Ticket and activity ports**
+- [x] **Step 2: Define Ticket and activity ports**
 
 ```ts
 export interface IRmaTicketSnapshot {
@@ -883,13 +883,13 @@ export interface IRmaTicketPort {
 
 Do not add `updateStatus`, `pauseSla`, `resumeSla`, `resolve` or `close` methods.
 
-- [ ] **Step 3: Define MDM ports**
+- [x] **Step 3: Define MDM ports**
 
 Include methods to get Device/Project, list active eligible Devices in Project, list Vendor options, normalize/check serial, ensure replacement Device by deterministic code, ensure Project lookup membership, ensure old Device is Replaced, ensure lineage by ReplacementKey, and resolve SN to Device→Project→Customer for verification.
 
 Every `ensure*` method returns `{ value, created | changed }` and must be idempotent. Do not expose `AssetService.replaceSerial`.
 
-- [ ] **Step 4: Define authorization/directory/notification ports**
+- [x] **Step 4: Define authorization/directory/notification ports**
 
 ```ts
 export interface IRmaAuthorizationPort {
@@ -911,7 +911,7 @@ export interface IRmaNotificationPort {
 
 Recipient resolution may be a separate `IRmaRecipientPort`; it must support Owner, old Owner, actor and eligible Team Leads.
 
-- [ ] **Step 5: Define the read-only Vendor Communication port**
+- [x] **Step 5: Define the read-only Vendor Communication port**
 
 Add these exact neutral types to `IRmaIntegrationPorts.ts`:
 
@@ -956,7 +956,7 @@ export interface IRmaVendorCommunicationPort {
 
 The port has no send/reply/archive/delete method and no RMA/Ticket/SLA mutation. Add compile-time test doubles for `Available`, `Forbidden` and `Unavailable`; assert RMA domain/service source contains no import from the TKT Communication implementation.
 
-- [ ] **Step 6: Run the boundary test**
+- [x] **Step 6: Run the boundary test**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaPortBoundaries.test.ts --runInBand
@@ -964,7 +964,7 @@ The port has no send/reply/archive/delete method and no RMA/Ticket/SLA mutation.
 
 Expected: PASS.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): define integration ports`.
 
@@ -979,7 +979,7 @@ Suggested commit message only: `feat(rma): define integration ports`.
 
 **Interfaces:** Consumes repositories, Ticket/MDM/auth/directory ports and policies; produces create context, idempotent case creation, scoped reads and ordinary field updates.
 
-- [ ] **Step 1: Write create-context tests**
+- [x] **Step 1: Write create-context tests**
 
 Test prefill order:
 
@@ -990,7 +990,7 @@ Test prefill order:
 5. Vendor prefills selected Device vendor.
 6. Ineligible Ticket returns specific disabled reason, not a generic error.
 
-- [ ] **Step 2: Write idempotent create tests**
+- [x] **Step 2: Write idempotent create tests**
 
 Use a fixed command:
 
@@ -1009,21 +1009,21 @@ const command: IRmaCreateCommand = {
 
 Calling `create` twice must return the same ID and leave one case, one Created event and one Ticket Activity intent. Concurrent create for the same Device with different operation keys must return `RMA_ACTIVE_CASE_EXISTS` and existing RMA ID in safe context.
 
-- [ ] **Step 3: Write scope and mutation tests**
+- [x] **Step 3: Write scope and mutation tests**
 
 Test `rma.read` on list/detail, `rma.update` for SR/vendor RMA/notes, `rma.assign` for Owner change, and deny-by-default. OwnerChanged must record old/new IDs and later notify both owners. Scope snapshot correction is not accepted by ordinary update.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaCaseService.test.ts --runInBand
 ```
 
-- [ ] **Step 5: Implement `prepareCreate`**
+- [x] **Step 5: Implement `prepareCreate`**
 
 Load Ticket, Project/Device candidates, active RMA keys, owners and vendors. Run authorization against resource keys from Ticket snapshot. Return a structured result with `eligible`, `disabledReason`, read-only source fields, options and defaults. Do not throw for ordinary disabled eligibility; reserve exceptions for unavailable dependencies.
 
-- [ ] **Step 6: Implement idempotent create**
+- [x] **Step 6: Implement idempotent create**
 
 Algorithm:
 
@@ -1036,15 +1036,15 @@ Algorithm:
 7. Update case to `ConsistencyState = Consistent` with current ETag.
 8. Invoke post-commit effects; notification/activity failure becomes warning/retry state, not a second case.
 
-- [ ] **Step 7: Implement ordinary update and assignment**
+- [x] **Step 7: Implement ordinary update and assignment**
 
 Ordinary update whitelist: `VendorSrNumber`, `VendorRmaNumber`, `Notes`. Owner uses a separate command and `rma.assign`. Before every write, reload case, re-evaluate permission/scope, require expectedVersion and write Updated/OwnerChanged event with before/after JSON.
 
-- [ ] **Step 8: Implement scoped reads**
+- [x] **Step 8: Implement scoped reads**
 
 List queries may fetch candidate rows page-by-page, but must filter out rows outside effective scope before exposing them. Do not report `totalCount` as global when rows were scope-filtered client-side; return cursor and visible page semantics explicitly.
 
-- [ ] **Step 9: Rerun tests**
+- [x] **Step 9: Rerun tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaCaseService.test.ts --runInBand
@@ -1052,7 +1052,7 @@ List queries may fetch candidate rows page-by-page, but must filter out rows out
 
 Expected: PASS.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [x] **Step 10: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): implement case creation and scoped updates`.
 
@@ -1067,7 +1067,7 @@ Suggested commit message only: `feat(rma): implement case creation and scoped up
 
 **Interfaces:** Produces action-driven workflow mutations except the replacement finalize saga delegated to Task 9.
 
-- [ ] **Step 1: Write tests for every action**
+- [x] **Step 1: Write tests for every action**
 
 Cover:
 
@@ -1087,17 +1087,17 @@ For every action test permission, invalid source state, missing required data, f
 
 For `communicationReferenceKeys`, use an `IRmaVendorCommunicationPort` fake and assert the service re-resolves references immediately before `begin` event. Authorized descriptors without file URL are serialized into `EvidenceJson`; unknown/cross-RMA/forbidden references fail with `RMA_COMMUNICATION_REFERENCE_INVALID` before case/event mutation. Email arrival alone never invokes this service or creates an event.
 
-- [ ] **Step 2: Write Ticket/SLA isolation tests**
+- [x] **Step 2: Write Ticket/SLA isolation tests**
 
 Use a Ticket port exposing only `getById` and `appendActivity`. Assert each RMA action leaves the Ticket snapshot untouched. There must be no SLA mock or SLA invocation in the test fixture.
 
-- [ ] **Step 3: Run tests and verify red**
+- [x] **Step 3: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaWorkflowService.test.ts --runInBand
 ```
 
-- [ ] **Step 4: Implement common operation wrapper**
+- [x] **Step 4: Implement common operation wrapper**
 
 The wrapper must:
 
@@ -1114,7 +1114,7 @@ The wrapper must:
 11. Run post-commit effects.
 12. On failure, mark event/case Failed with safe code and rethrow domain error.
 
-- [ ] **Step 5: Implement simple transitions**
+- [x] **Step 5: Implement simple transitions**
 
 Use exact mapping:
 
@@ -1129,27 +1129,27 @@ const SIMPLE_TRANSITIONS = {
 
 Submit requires at least SR or vendor RMA number. Start processing requires evidence or note. Receive good device requires outcome; Replacement requires new serial; Repair requires no different serial.
 
-- [ ] **Step 6: Implement Repair completion**
+- [x] **Step 6: Implement Repair completion**
 
 Within one root operation: validate old serial, ensure event `{root}:InstallationVerified`, set `CustomerInstalledAt`, set Status `Closed`, `ClosedAt`, clear ActiveDeviceKey, then ensure event `{root}:Closed`. Both child events are idempotent and carry the same correlation ID but different unique OperationKeys. Do not call MDM replacement methods and do not require defect receive/return dates. If retry observes the case already Closed but one child event/activity is missing, reconcile the missing child effect without applying a second case mutation.
 
-- [ ] **Step 7: Implement reject/cancel**
+- [x] **Step 7: Implement reject/cancel**
 
 VendorRejected requires timestamp, reason and optional evidence; Cancelled requires confirmation reason and `rma.cancel`. Both clear ActiveDeviceKey and never mutate Ticket. Preserve `StatusBefore` so reopen can derive the last non-terminal status.
 
 Replacement return completion follows the same two-child-event rule: ensure `{root}:DefectiveDeviceReturned`, update `DefectiveDeviceReturnedAt`, Status `Closed`, `ClosedAt` and clear ActiveDeviceKey only after NewDevice/lineage/milestones exist, then ensure `{root}:Closed`. Ngày trả Cisco closes the RMA only.
 
-- [ ] **Step 8: Implement reopen and correction**
+- [x] **Step 8: Implement reopen and correction**
 
 Reopen requires `rma.reopen`, reason, allowed target and reclaims `DEVICE:{OldDeviceId}`. If another active RMA owns it, return `RMA_REOPEN_DEVICE_BUSY`.
 
 Correction requires `rma.correct`, reason and before/after JSON. It creates a new Correction event and never edits completed events. If correcting old Device on an active case, check Project membership and active-key uniqueness before changing both snapshot and key. Never silently alter Ticket scope.
 
-- [ ] **Step 9: Implement backfill as sequential actions**
+- [x] **Step 9: Implement backfill as sequential actions**
 
 Backfill command does not write Status directly. It executes the same transition methods in chronology order under one parent correlation ID, with deterministic child operation keys. If a child fails, retain completed prior events and expose the failed child for retry.
 
-- [ ] **Step 10: Rerun workflow tests**
+- [x] **Step 10: Rerun workflow tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaWorkflowService.test.ts --runInBand
@@ -1157,7 +1157,7 @@ Backfill command does not write Status directly. It executes the same transition
 
 Expected: PASS.
 
-- [ ] **Step 11: Prepare a review boundary**
+- [x] **Step 11: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): implement action-driven workflow`.
 
@@ -1172,7 +1172,7 @@ Suggested commit message only: `feat(rma): implement action-driven workflow`.
 
 **Interfaces:** Consumes MDM ensure methods, case/event repositories and policies; produces `InstalledAndVerified` with one canonical Device and lineage.
 
-- [ ] **Step 1: Write the happy-path test**
+- [x] **Step 1: Write the happy-path test**
 
 Given a Replacement case at GoodDeviceReceived, verify exact order and result:
 
@@ -1192,21 +1192,21 @@ append each missing Ticket Activity by its event key
 
 Assert Project retains old ID and appends new ID exactly once. Assert Ticket Device/serial are unchanged.
 
-- [ ] **Step 2: Write fault-injection retry tests**
+- [x] **Step 2: Write fault-injection retry tests**
 
 Inject failure after each side effect: new Device create, Project append, lineage create, old status update, RMA update, event complete and Ticket Activity. Retry with the same operation key must end with one Device, one Project link, one lineage, one completed event and one Ticket Activity.
 
-- [ ] **Step 3: Write duplicate/conflict tests**
+- [x] **Step 3: Write duplicate/conflict tests**
 
 Cover duplicate SN, deterministic DeviceCode occupied by incompatible data, lineage key occupied by different Device, old Device no longer in Project, stale case ETag and retry while another operation key is Pending.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaReplacementCoordinator.test.ts --runInBand
 ```
 
-- [ ] **Step 5: Implement the saga exactly**
+- [x] **Step 5: Implement the saga exactly**
 
 Do not use rollback deletes. Each step reads current state and either reuses an exact compatible artifact or creates/updates it once. Set case `ConsistencyState = Pending` and `PendingOperationKey` before external MDM mutation. If a step fails, set `Failed`, retain key/error and allow retry. `ReplacementFinalized` is the Pending operation-log event; `InstallationVerified` is a second completed timeline event derived from the same root command. Never reuse one unique OperationKey for both event rows.
 
@@ -1228,7 +1228,7 @@ New Device payload must be:
 
 Adapter maps `Operating` to SharePoint `Đang hoạt động`. Do not copy support dates automatically.
 
-- [ ] **Step 6: Enforce lineage mapping**
+- [x] **Step 6: Enforce lineage mapping**
 
 Create `TSS_DeviceReplacements` with:
 
@@ -1250,11 +1250,11 @@ Create `TSS_DeviceReplacements` with:
 
 The actual existing internal field is `Owner`, so SharePoint serializer writes `OwnerId`; do not invent `OwnerIdId`.
 
-- [ ] **Step 7: Verify SN reverse lookup**
+- [x] **Step 7: Verify SN reverse lookup**
 
 After completion, call the shared MDM resolver for the new SN and assert Device ID, Project ID and Customer ID equal the RMA snapshots. Treat mismatch as `RMA_OPERATION_FAILED`; do not report success before this verification.
 
-- [ ] **Step 8: Rerun replacement tests**
+- [x] **Step 8: Rerun replacement tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaReplacementCoordinator.test.ts --runInBand
@@ -1262,7 +1262,7 @@ After completion, call the shared MDM resolver for the new SN and assert Device 
 
 Expected: PASS.
 
-- [ ] **Step 9: Prepare a review boundary**
+- [x] **Step 9: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): finalize replacement idempotently`.
 
@@ -1281,7 +1281,7 @@ Suggested commit message only: `feat(rma): finalize replacement idempotently`.
 
 **Interfaces:** Produces idempotent Worklog activity and recipient-specific NotificationLog rows. Business mutation remains committed if post-commit delivery fails.
 
-- [ ] **Step 1: Write Ticket Activity adapter tests**
+- [x] **Step 1: Write Ticket Activity adapter tests**
 
 Assert it delegates to existing `SharePointTicketStore.appendActivity` using:
 
@@ -1300,7 +1300,7 @@ Assert it delegates to existing `SharePointTicketStore.appendActivity` using:
 
 `appPageUrl` is the absolute current SharePoint page URL with its existing hash removed, so the stored link uses `https:` and survives the Ticket activity URL safety filter. Do not store a relative `#/assets...` link. Do not add a new `ActivityType` Choice.
 
-- [ ] **Step 2: Write notification tests**
+- [x] **Step 2: Write notification tests**
 
 Events/recipients:
 
@@ -1312,21 +1312,21 @@ Events/recipients:
 
 Key is exactly `RMA:{RmaCaseId}:{OperationKey}:NOTIFY:{normalizedRecipientEmail}`.
 
-- [ ] **Step 3: Run tests and verify red**
+- [x] **Step 3: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaPostCommitEffects.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts --runInBand
 ```
 
-- [ ] **Step 4: Implement Ticket adapter**
+- [x] **Step 4: Implement Ticket adapter**
 
 Map `ITicketReadModel` to the neutral snapshot and expose only get/append. Preserve SLA state/deadline as read-only display values. Do not expose Ticket command service.
 
-- [ ] **Step 5: Implement recipient resolution**
+- [x] **Step 5: Implement recipient resolution**
 
 Resolve Owner through `TSS_Employees`. For Team Leads, read active assignments whose Permission Set is `TKT_TEAM_LEAD`; expand direct User principals and active SupportTeam `Leader` members, then re-evaluate `rma.read` against the RMA resource. Ignore M365Group as an email recipient unless a verified mail address exists; record a safe warning rather than guessing an address.
 
-- [ ] **Step 6: Implement NotificationLog outbox**
+- [x] **Step 6: Implement NotificationLog outbox**
 
 Read existing by unique key before add. Required payload:
 
@@ -1348,15 +1348,15 @@ Read existing by unique key before add. Required payload:
 
 Do not write unsupported `ActionType` or `Target` Choice values.
 
-- [ ] **Step 7: Implement dispatch/retry**
+- [x] **Step 7: Implement dispatch/retry**
 
 Use `PowerAutomateEmailService` from composition. Pass idempotencyKey and notificationLogId. Update Sent/SentAt on success; Failed/RetryCount/LastError/NextAttemptAt on failure. Do not store stack traces, webhook URLs or tokens. A sent row is never resent.
 
-- [ ] **Step 8: Implement post-commit behavior**
+- [x] **Step 8: Implement post-commit behavior**
 
 Ticket Activity and notification failures return a warning and keep retry information. They do not rollback case/Device/lineage. If core business event is not Completed, do not enqueue notifications.
 
-- [ ] **Step 9: Rerun tests**
+- [x] **Step 9: Rerun tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/services/RmaPostCommitEffects.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts --runInBand
@@ -1364,7 +1364,7 @@ Ticket Activity and notification failures return a warning and keep retry inform
 
 Expected: PASS.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [x] **Step 10: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): link ticket activity and notifications`.
 
@@ -1386,11 +1386,11 @@ Suggested commit message only: `feat(rma): link ticket activity and notification
 
 **Interfaces:** Produces real SharePoint runtime and deterministic mock runtime; production RMA never uses `operationsRuntime.openRma`. Communication is exposed only through `IRmaVendorCommunicationPort`; the adapter consumes the TKT public read API and never imports its Repository or mutates email/thread state.
 
-- [ ] **Step 1: Write authorization tests**
+- [x] **Step 1: Write authorization tests**
 
 Build `IAuthorizationPrincipalContext` from normalized email and active support-team memberships. `AuthorizationService.evaluateActions` determines grants; `AuthorizationPolicy.isResourceAllowed` evaluates Project/Customer/Region/Own/Assigned/Participating scope. Site admin fallback applies only according to existing RBAC service behavior; it must not bypass RMA business rules.
 
-- [ ] **Step 2: Write MDM adapter tests**
+- [x] **Step 2: Write MDM adapter tests**
 
 Assert exact SharePoint fields from current schema:
 
@@ -1403,7 +1403,7 @@ Assert exact SharePoint fields from current schema:
 
 Assert `ensureProjectContainsDevice` preserves all existing Device IDs and appends once.
 
-- [ ] **Step 3: Write Vendor Communication adapter/isolation tests**
+- [x] **Step 3: Write Vendor Communication adapter/isolation tests**
 
 Use a structural composition dependency with these required methods from the TKT public read API:
 
@@ -1426,37 +1426,37 @@ Assert:
 - `resolveEvidence` intersects requested keys with the current authorized candidate set and rejects unknown, cross-RMA or arbitrary URL input with `RMA_COMMUNICATION_REFERENCE_INVALID`;
 - the RMA feature tree has no import from TKT Communication implementation and the adapter has no send/reply/archive/delete method.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
 ```
 
-- [ ] **Step 5: Implement authorization adapter**
+- [x] **Step 5: Implement authorization adapter**
 
 Use the RBAC v2 repositories and `AuthorizationService`, not `ISupportAccess`/`SupportAction`. Evaluate resource fields with Project/Customer codes and actor ownership/assignment snapshots. Cache only within a short-lived access snapshot; service mutations reevaluate immediately before write.
 
-- [ ] **Step 6: Implement MDM adapter with ETag-safe writes**
+- [x] **Step 6: Implement MDM adapter with ETag-safe writes**
 
 Read Device/Project with child lookups and ETag. Delegate duplicate checking to the current public Asset serial contract and reverse verification to `SharePointTicketCatalogGateway.resolveDeviceBySerial`; do not implement a second normalizer/resolver. Create Device by deterministic DeviceCode, reconcile ambiguous create, then update Project and old Device with their ETags. Do not call current `AssetService.replaceSerial`, because it updates one existing Device instead of preserving old/new records.
 
-- [ ] **Step 7: Implement Vendor Communication anti-corruption adapter**
+- [x] **Step 7: Implement Vendor Communication anti-corruption adapter**
 
 The adapter receives `ITicketCommunicationReadApi | undefined` from composition. When undefined, return `Unavailable`; do not query SharePoint with guessed list/internal field names. Delegate permission/Data Scope enforcement to the TKT public API and pass the normalized current actor email on every call. Validate returned `ticketId`/`rmaCaseId`, map only the neutral fields from Task 6, create deterministic reference keys and resolve evidence by re-reading the authorized candidate list. `listEvidenceCandidates` may return the current authorized URL for UI use; `resolveEvidence` strips URL before returning descriptors for `EvidenceJson`. Never return raw body/binary or copy `.eml`/attachment into RMA storage.
 
-- [ ] **Step 8: Implement access service/provider**
+- [x] **Step 8: Implement access service/provider**
 
 Provider state is `{ isLoading, error, access, reload }`. Access snapshot has `can(action)` and `hasAnyAccess`. On failure it denies all actions and logs only normalized user email plus safe message.
 
-- [ ] **Step 9: Compose `RmaRuntime`**
+- [x] **Step 9: Compose `RmaRuntime`**
 
 `createRmaRuntime(context, currentUser, isSharePointLive, ticketCommunicationReadApi?)` returns repositories, adapters, access service, case service, workflow service and replacement coordinator. SharePoint mode constructs real dependencies. Mock mode uses in-memory RMA repositories and deterministic neutral ports. Missing Communication API creates an explicit unavailable read adapter; it does not switch RMA to mock or create a local conversation fallback. Never select mock mode merely because a SharePoint list call failed.
 
-- [ ] **Step 10: Export only public contracts/UI**
+- [x] **Step 10: Export only public contracts/UI**
 
 `src/features/rma/index.ts` exports types, runtime-facing service interfaces, provider/hook and components/pages. Do not export raw SharePoint row interfaces or internal field constants.
 
-- [ ] **Step 11: Rerun tests**
+- [x] **Step 11: Rerun tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/access/RmaAccessService.test.ts test/webparts/tss/composition/rma/RmaAdapters.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
@@ -1464,7 +1464,7 @@ Provider state is `{ isLoading, error, access, reload }`. Access snapshot has `c
 
 Expected: PASS.
 
-- [ ] **Step 12: Prepare a review boundary**
+- [x] **Step 12: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): compose authorization MDM and communication adapters`.
 
@@ -1483,15 +1483,15 @@ Suggested commit message only: `feat(rma): compose authorization MDM and communi
 
 **Interfaces:** Produces render-ready state/actions; Components do not calculate RBAC/workflow.
 
-- [ ] **Step 1: Write create VM tests**
+- [x] **Step 1: Write create VM tests**
 
 Cover loading, retryable error, eligible/disabled state, prefill, device change updates vendor/serial, field errors, validation summary, submit lock, draft preservation, idempotency key stability across retry and panel reset only after success.
 
-- [ ] **Step 2: Write list VM tests**
+- [x] **Step 2: Write list VM tests**
 
 Cover debounced search input, explicit Apply filters, cursor next/previous stack, reset filters, stale request cancellation, empty page and safe retry. Search term and filters must not mutate the opaque nextLink.
 
-- [ ] **Step 3: Write detail VM and Communication state tests**
+- [x] **Step 3: Write detail VM and Communication state tests**
 
 Cover case/timeline parallel load, action capabilities from service, dialog draft, mutation loading, stale ETag conflict preserving input, consistency alert, same-key retry and navigation link models.
 
@@ -1504,27 +1504,27 @@ Also cover `communicationState` as `loading | available | empty | forbidden | un
 - evidence candidates load lazily when an action dialog opens, and selected `referenceKey` values remain stable across validation/network retry;
 - closing/reloading the Communication card never changes RMA/Ticket/SLA state.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/viewmodels --runInBand
 ```
 
-- [ ] **Step 5: Implement create VM**
+- [x] **Step 5: Implement create VM**
 
 Generate `openOperationKey` once when opening a new form. Do not regenerate on validation failure/network retry. Local validation runs before service; service errors map by stable error code to Vietnamese messages. Backfill mode is visible only with `rma.correct` and requires reason.
 
-- [ ] **Step 6: Implement list VM**
+- [x] **Step 6: Implement list VM**
 
 Use page size 50 desktop and 20 mobile only if UI requests it; never fetch all. Store cursor history rather than numeric page assumptions. Expose `items`, `state`, `hasNext`, `hasPrevious`, `filters`, `apply`, `reset`, `next`, `previous`, `retry`.
 
-- [ ] **Step 7: Implement detail VM**
+- [x] **Step 7: Implement detail VM**
 
 Expose action descriptors with key, Vietnamese label, icon, disabled reason, confirmation requirement and submit handler. Component receives only valid actions for current permission/state. Reload after mutation to get new ETag; do not synthesize version client-side.
 
 Load Communication summary after the RMA case passes `rma.read`, using the current actor email and the case `id`/`ticketId`. Map `Forbidden` and `Unavailable` to non-leaking UI states. Evidence picker submits only selected `referenceKey` values; the Service calls `resolveEvidence` immediately before mutation and serializes descriptors without URL into `EvidenceJson`. Timeline links are recreated from current authorized candidates, never from stored client URL. Do not accept client-provided URL/label as authoritative and do not block unrelated RMA actions when Communication is unavailable.
 
-- [ ] **Step 8: Rerun ViewModel tests**
+- [x] **Step 8: Rerun ViewModel tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/viewmodels --runInBand
@@ -1532,7 +1532,7 @@ Load Communication summary after the RMA case passes `rma.read`, using the curre
 
 Expected: PASS.
 
-- [ ] **Step 9: Prepare a review boundary**
+- [x] **Step 9: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): add create list and detail view models`.
 
@@ -1552,11 +1552,11 @@ Suggested commit message only: `feat(rma): add create list and detail view model
 
 **Interfaces:** Ticket remains feature-neutral; composition injects RMA through existing `renderExtension`.
 
-- [ ] **Step 1: Write neutral Ticket extension regression test**
+- [x] **Step 1: Write neutral Ticket extension regression test**
 
 Assert Ticket Detail renders an arbitrary `renderExtension(ticket)` and source no longer imports `@features/assets`, `RmaCaseOpenForm`, `IRmaOpenActions` or accepts `rmaOpenActionFactory`.
 
-- [ ] **Step 2: Write create panel tests**
+- [x] **Step 2: Write create panel tests**
 
 Fields and behavior:
 
@@ -1570,17 +1570,17 @@ Fields and behavior:
 - submit disabled/loading; close confirmation when dirty.
 - success exposes link to RMA detail.
 
-- [ ] **Step 3: Run tests and verify red**
+- [x] **Step 3: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/components/RmaCreatePanel.test.tsx test/features/tickets/pages/TicketDetailExtension.test.tsx --runInBand
 ```
 
-- [ ] **Step 4: Remove legacy Ticket-specific RMA wiring**
+- [x] **Step 4: Remove legacy Ticket-specific RMA wiring**
 
 Delete the assets import/props from `DetailPage` and `TicketDetailRoutePage`, preserving the generic extension. In `tktModule`, remove `IAsset`, `mdm.assets`, `platform.operationsRuntime.openRma` and `rmaOpenActionFactory` usage.
 
-- [ ] **Step 5: Compose both Ticket extensions**
+- [x] **Step 5: Compose both Ticket extensions**
 
 Use one neutral render slot:
 
@@ -1595,15 +1595,15 @@ renderExtension={(ticket) => (
 
 RMA extension hides the action when no `rma.create`; shows disabled with a specific reason when authorized but ineligible.
 
-- [ ] **Step 6: Implement Fluent UI v8 panel**
+- [x] **Step 6: Implement Fluent UI v8 panel**
 
 Use visible labels, DatePicker/date-only conversion, Dropdown/ComboBox for lookups, MessageBar validation summary, PrimaryButton submit and DefaultButton cancel. Do not define a component inside another component. Keep user values after service error.
 
-- [ ] **Step 7: Add Ticket/SLA explanatory text**
+- [x] **Step 7: Add Ticket/SLA explanatory text**
 
 Panel may state: “Tạo RMA không tự chuyển Ticket sang Waiting và không tự tạm dừng SLA.” Do not add controls that mutate Ticket/SLA.
 
-- [ ] **Step 8: Rerun tests**
+- [x] **Step 8: Rerun tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/components/RmaCreatePanel.test.tsx test/features/tickets/pages/TicketDetailExtension.test.tsx --runInBand
@@ -1611,7 +1611,7 @@ Panel may state: “Tạo RMA không tự chuyển Ticket sang Waiting và khôn
 
 Expected: PASS.
 
-- [ ] **Step 9: Prepare a review boundary**
+- [x] **Step 9: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): open RMA from ticket detail`.
 
@@ -1633,7 +1633,7 @@ Suggested commit message only: `feat(rma): open RMA from ticket detail`.
 
 **Interfaces:** Produces complete RMA workspace using ViewModels only.
 
-- [ ] **Step 1: Write list/detail rendering tests**
+- [x] **Step 1: Write list/detail rendering tests**
 
 List desktop columns: RMA code, SR/vendor RMA, Ticket, Customer/Project, Owner, old SN, new SN, outcome, status, next step, open days, Modified. Mobile cards show the same critical identity/status. Filters match spec section 14.3.
 
@@ -1647,37 +1647,37 @@ Communication card assertions:
 - unavailable provides a retry action and does not replace the RMA page error state;
 - available shows thread status, last inbound/outbound time, new-response indicator and safe link; it does not render raw `.eml` or unsanitized HTML.
 
-- [ ] **Step 2: Write status bar accessibility tests**
+- [x] **Step 2: Write status bar accessibility tests**
 
 Every step has text and icon plus `aria-current="step"` for current step. Rejected/Cancelled display reason. Color is decorative only. Repair displays install verification before Closed even though both occur in one operation.
 
-- [ ] **Step 3: Write action-dialog tests**
+- [x] **Step 3: Write action-dialog tests**
 
 Each consequential action has confirmation and required reason/evidence/date fields according to policy. There is no status dropdown. Date forms show chronology error before submit. Stale ETag message offers Reload while preserving draft. Evidence picker shows only authorized candidates from the VM, submits `referenceKey` values rather than URLs and preserves selection across retry.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/components/RmaListAndDetail.test.tsx test/features/rma/components/RmaResponsiveAndAccessibility.test.tsx --runInBand
 ```
 
-- [ ] **Step 5: Implement list states and filters**
+- [x] **Step 5: Implement list states and filters**
 
 Use existing `PageState`, `DataTable`/card conventions and Fluent UI v8 controls. The list must not infer full total from one cursor page. Search/filter Apply resets cursor stack.
 
-- [ ] **Step 6: Implement detail and action dialogs**
+- [x] **Step 6: Implement detail and action dialogs**
 
 Render only action descriptors supplied by VM. Ticket/SLA card includes link to Ticket and status/waiting reason/deadline, never a pause/resume button. Device card keeps old and replacement devices separate. Communication card consumes only VM states/summary and opens the TKT-provided safe URL; it never constructs SharePoint field names, queries TKT repositories or exposes a send/reply action from RMA.
 
-- [ ] **Step 7: Implement responsive styles**
+- [x] **Step 7: Implement responsive styles**
 
 At 375/768: one-column form/detail, cards, wrapping actions, vertical or horizontally scrollable labeled status bar; Communication card link/evidence rows wrap without horizontal page overflow. At 1024: compact table/two-column sections. At 1440: full table/multi-column detail. Use visible `:focus-visible` outlines.
 
-- [ ] **Step 8: Generate/verify SCSS bridge**
+- [x] **Step 8: Generate/verify SCSS bridge**
 
 Use the repository’s normal SCSS generation/build convention; do not hand-invent a CSS-in-JS system.
 
-- [ ] **Step 9: Rerun UI tests**
+- [x] **Step 9: Rerun UI tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma/components/RmaListAndDetail.test.tsx test/features/rma/components/RmaResponsiveAndAccessibility.test.tsx --runInBand
@@ -1685,7 +1685,7 @@ Use the repository’s normal SCSS generation/build convention; do not hand-inve
 
 Expected: PASS.
 
-- [ ] **Step 10: Prepare a review boundary**
+- [x] **Step 10: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): add operational list and detail UI`.
 
@@ -1706,7 +1706,7 @@ Suggested commit message only: `feat(rma): add operational list and detail UI`.
 
 **Interfaces:** Reuses core `/assets` route while exposing a separate permission-aware RMA menu and detail deep links.
 
-- [ ] **Step 1: Write routing tests**
+- [x] **Step 1: Write routing tests**
 
 Assert:
 
@@ -1717,7 +1717,7 @@ Assert:
 - `deviceId` filters RMA history.
 - actor without `rma.read` receives AccessDenied and does not see menu.
 
-- [ ] **Step 2: Write sidebar active-state tests**
+- [x] **Step 2: Write sidebar active-state tests**
 
 Add item:
 
@@ -1733,29 +1733,29 @@ Add item:
 
 `/assets` activates Thiết bị; `/assets?section=rma` and detail query activate RMA, not Thiết bị.
 
-- [ ] **Step 3: Run tests and verify red**
+- [x] **Step 3: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/webparts/tss/composition/rma/RmaComposition.test.tsx test/features/layout/Sidebar.test.tsx --runInBand
 ```
 
-- [ ] **Step 4: Implement query-aware assets route**
+- [x] **Step 4: Implement query-aware assets route**
 
 `RmaAssetsRoute` reads `useSearchParams`. When `section !== "rma"`, render the original MDM gate/page unchanged. For RMA, use `rma.read` gate and `RmaRoutePage`. Do not edit `src/core/config/tssRoutes`.
 
-- [ ] **Step 5: Thread one runtime through composition**
+- [x] **Step 5: Thread one runtime through composition**
 
 Create `rmaRuntime` once in `Tss.tsx`, pass it to `useTssPageModules`, then into TKT and MDM module hooks. Wrap routed app with `RmaAccessProvider` using that runtime’s access service.
 
-- [ ] **Step 6: Implement query-aware layout/menu visibility**
+- [x] **Step 6: Implement query-aware layout/menu visibility**
 
 `RmaAwareLayout` consumes access context. Before access resolves, hide RMA menu to avoid flashing unauthorized navigation. When query is RMA, clone route presentation only at composition level with title `RMA`; do not mutate route catalog/core. Pass `hiddenSidebarItems={["rma"]}` when no read grant.
 
-- [ ] **Step 7: Fix non-child query matching**
+- [x] **Step 7: Fix non-child query matching**
 
 In Sidebar, compute `currentLocation = pathname + search`. For an item whose path contains `?`, match exact query base and preserve active state when extra query parameters such as `rmaId` or `deviceId` exist with `section=rma`. Parse search params rather than relying on arbitrary parameter order.
 
-- [ ] **Step 8: Rerun route/sidebar tests**
+- [x] **Step 8: Rerun route/sidebar tests**
 
 ```powershell
 .\node_modules\.bin\jest test/webparts/tss/composition/rma/RmaComposition.test.tsx test/features/layout/Sidebar.test.tsx --runInBand
@@ -1763,7 +1763,7 @@ In Sidebar, compute `currentLocation = pathname + search`. For an item whose pat
 
 Expected: PASS.
 
-- [ ] **Step 9: Prepare a review boundary**
+- [x] **Step 9: Prepare a review boundary**
 
 Suggested commit message only: `feat(rma): add separate menu and query route`.
 
@@ -1791,7 +1791,7 @@ Suggested commit message only: `feat(rma): add separate menu and query route`.
 
 **Interfaces:** MDM exposes neutral history navigation only; RMA operations remain in RMA workspace/Ticket entry point.
 
-- [ ] **Step 1: Recheck conflict state before touching MDM**
+- [x] **Step 1: Recheck conflict state before touching MDM**
 
 ```powershell
 git status --short src/features/supportCatalog
@@ -1799,7 +1799,7 @@ git status --short src/features/supportCatalog
 
 If `useAssetHooks.ts` or any target is `UU`, stop. Read the resolved diff before editing so the SN mapping task is preserved.
 
-- [ ] **Step 2: Write MDM behavior tests**
+- [x] **Step 2: Write MDM behavior tests**
 
 Assert:
 
@@ -1810,7 +1810,7 @@ Assert:
 - user may deliberately filter status Replaced for history;
 - asset edit/import/project actions remain unchanged.
 
-- [ ] **Step 3: Write source-isolation regression test**
+- [x] **Step 3: Write source-isolation regression test**
 
 Scan production consumers and reject:
 
@@ -1827,13 +1827,13 @@ const forbidden = [
 
 Scope the scan to Ticket pages/composition, MDM pages/components/composition and new RMA feature. Do not fail on the intentionally retained legacy source directory itself.
 
-- [ ] **Step 4: Run tests and verify red**
+- [x] **Step 4: Run tests and verify red**
 
 ```powershell
 .\node_modules\.bin\jest test/features/supportCatalog/components/AssetCatalogManager.test.ts test/features/supportCatalog/components/AssetTablePermissions.test.tsx test/features/supportCatalog/pages/AssetsPage.test.ts test/features/rma/integration/RmaTicketMdmIsolation.test.ts --runInBand
 ```
 
-- [ ] **Step 5: Replace legacy props with neutral navigation props**
+- [x] **Step 5: Replace legacy props with neutral navigation props**
 
 Use props such as:
 
@@ -1846,21 +1846,21 @@ export interface IDeviceRmaHistoryNavigation {
 
 SupportCatalog must not import RMA models/repositories. Composition builds the callback with React Router navigation and RMA access.
 
-- [ ] **Step 6: Remove legacy modal state from active MDM code**
+- [x] **Step 6: Remove legacy modal state from active MDM code**
 
 Remove `rmaRepository`, `useRmaLogic`, old form/history state, submit handler and legacy RMA sections in `AssetModals`. Keep unrelated import/edit modals and existing worktree changes intact.
 
-- [ ] **Step 7: Preserve old Device visibility semantics**
+- [x] **Step 7: Preserve old Device visibility semantics**
 
 Do not remove old Device from Project and do not change the SN resolver in this UI task. Replacement coordinator already marks old Device `Thay thế`; default active selection excludes it, while explicit history/status filters can show it.
 
-- [ ] **Step 8: Repair stale legacy RMA test contracts**
+- [x] **Step 8: Repair stale legacy RMA test contracts**
 
 - Add `getAllCases` to fake repositories in the two workflow tests so they satisfy the current interface.
 - Replace the stale `RmaCasePanel` import/assertion with a read-only rendering test for the existing `RmaSidePanel`, or another existing legacy component with equivalent retained responsibility. Do not recreate a deleted/missing production component only to satisfy the stale test.
 - These tests protect the retained legacy source only; they must not re-enable any production consumer.
 
-- [ ] **Step 9: Rerun MDM/isolation and retained legacy tests**
+- [x] **Step 9: Rerun MDM/isolation and retained legacy tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/supportCatalog/components/AssetCatalogManager.test.ts test/features/supportCatalog/components/AssetTablePermissions.test.tsx test/features/supportCatalog/pages/AssetsPage.test.ts test/features/rma/integration/RmaTicketMdmIsolation.test.ts test/features/assets --runInBand
@@ -1868,7 +1868,7 @@ Do not remove old Device from Project and do not change the SN resolver in this 
 
 Expected: PASS.
 
-- [ ] **Step 10: Verify no runtime legacy consumers**
+- [x] **Step 10: Verify no runtime legacy consumers**
 
 ```powershell
 rg -n "@features/assets|\.\./\.\./assets|operationsRuntime\.openRma|AssetRmaRepository|RmaCaseOpenForm|RmaReplacementModal" src/features/tickets src/features/supportCatalog src/webparts/tss/composition
@@ -1876,7 +1876,7 @@ rg -n "@features/assets|\.\./\.\./assets|operationsRuntime\.openRma|AssetRmaRepo
 
 Expected: no active RMA consumer matches. Do not delete `src/features/assets`.
 
-- [ ] **Step 11: Prepare a review boundary**
+- [x] **Step 11: Prepare a review boundary**
 
 Suggested commit message only: `refactor(rma): cut MDM and Ticket over to canonical workflow`.
 
@@ -1892,7 +1892,7 @@ Suggested commit message only: `refactor(rma): cut MDM and Ticket over to canoni
 
 **Interfaces:** Produces verified local package and an operator/UAT handoff. Does not apply tenant changes or Git mutations.
 
-- [ ] **Step 1: Run all focused RMA tests**
+- [x] **Step 1: Run all focused RMA tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/rma test/webparts/tss/composition/rma test/docs/sharepoint/rma --runInBand
@@ -1900,7 +1900,9 @@ Suggested commit message only: `refactor(rma): cut MDM and Ticket over to canoni
 
 Expected: PASS.
 
-- [ ] **Step 2: Run affected regression suites**
+Result: PASS — 22 suites, 125 tests.
+
+- [x] **Step 2: Run affected regression suites**
 
 ```powershell
 .\node_modules\.bin\jest test/features/tickets test/features/supportCatalog test/features/assets test/features/layout test/config/envParity.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts test/features/rma/integration/RmaCommunicationIsolation.test.ts --runInBand
@@ -1908,7 +1910,9 @@ Expected: PASS.
 
 Expected: PASS, excluding only failures proven and recorded as pre-existing in Task 0. Do not label a new failure pre-existing without Task 0 evidence.
 
-- [ ] **Step 3: Run full test suite**
+Result: 103/106 suites and 758/762 tests pass. The four remaining assertions are the Task 0 baseline failures in Ticket closure, Ticket Intake (2) and Breadcrumbs; no RMA suite failed.
+
+- [x] **Step 3: Run full test suite**
 
 ```powershell
 npm test -- --runInBand
@@ -1916,7 +1920,9 @@ npm test -- --runInBand
 
 Expected: PASS. Nếu còn failure ngoài phạm vi đã chứng minh tại Task 0, RMA focused/affected suites vẫn phải PASS và handoff phải ghi failure ngoài phạm vi như một blocker của full-green; không được âm thầm sửa hoặc bỏ test.
 
-- [ ] **Step 4: Run production build**
+Result: executed, but the repository is not full-green. Existing out-of-scope failures were observed in Ticket/Breadcrumb, Reporting, SupportOrganization and DynamicForms; Node then terminated with OOM before a complete summary. This remains a release blocker unless waived/fixed separately.
+
+- [x] **Step 4: Run production build**
 
 ```powershell
 npm run build
@@ -1924,7 +1930,9 @@ npm run build
 
 Expected: SPFx bundle/package succeeds with no TypeScript error. Confirm generated config includes both RMA exports and no dependency/lockfile change occurred.
 
-- [ ] **Step 5: Inspect final diff and conflict markers**
+Result: PASS — TypeScript, webpack and `package-solution --ship` completed; no dependency or lockfile changed.
+
+- [x] **Step 5: Inspect final diff and conflict markers**
 
 ```powershell
 git diff --check
@@ -1934,7 +1942,9 @@ git status --short
 
 Expected: no whitespace error/conflict marker; unrelated user changes remain untouched; no staged files.
 
-- [ ] **Step 6: Verify architectural invariants**
+Result: PASS — `git diff --check` and conflict-marker search are clean; no staged file and `src/core` is unchanged.
+
+- [x] **Step 6: Verify architectural invariants**
 
 Check:
 
@@ -1953,7 +1963,9 @@ Check:
 - Communication `Forbidden` state exposes no message metadata/file URL, and evidence resolution rejects arbitrary/cross-RMA references;
 - `src/core` unchanged by this feature.
 
-- [ ] **Step 7: Create UAT checklist mapped to acceptance criteria**
+Result: PASS by focused boundary tests, source searches and final diff inspection.
+
+- [x] **Step 7: Create UAT checklist mapped to acceptance criteria**
 
 Include AC-01 through AC-21 from the spec with columns for environment, actor/Permission Set, test data IDs, expected, actual, evidence link and result. Required scenario data:
 
@@ -1972,7 +1984,7 @@ Include AC-01 through AC-21 from the spec with columns for environment, actor/Pe
 13. New vendor email arrives: message/notification exists but RMA/Ticket/SLA/Event remain unchanged until an authorized actor submits an RMA action.
 14. Authorized message/attachment evidence stores only a resolved descriptor without file URL in `EvidenceJson`; URL is resolved again under current permission, arbitrary or cross-RMA reference is rejected and `.eml`/binary remains in Communication storage.
 
-- [ ] **Step 8: Document deployment order**
+- [x] **Step 8: Document deployment order**
 
 Runbook order:
 
@@ -1988,11 +2000,11 @@ Runbook order:
 10. Run AC-01 through AC-21 smoke/UAT.
 11. Enable wider access only after evidence passes.
 
-- [ ] **Step 9: Document recovery behavior**
+- [x] **Step 9: Document recovery behavior**
 
 There is no destructive rollback. If a multi-list operation fails, leave case/event/Device/lineage for retry/correction. If Communication integration fails, disable/unwire the adapter/card and keep RMA core available; do not create a local email fallback, delete Communication archive or edit Completed RMA Events. Disable access by Permission Assignment or pause deployment; do not delete audit rows. Schema additions remain additive.
 
-- [ ] **Step 10: Final handoff**
+- [x] **Step 10: Final handoff**
 
 Report modified files, test/build results, whether SharePoint migrations were only prepared or actually applied, known warnings from permission audit, unresolved operational assignments and confirmation that nothing was staged/committed/pushed.
 

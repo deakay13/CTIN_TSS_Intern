@@ -64,4 +64,34 @@ describe("Sidebar", () => {
     expect(administrationPosition).toBeGreaterThanOrEqual(0);
     expect(capabilityPosition).toBeGreaterThan(administrationPosition);
   });
+
+  it.each([
+    ["/assets", "Danh mục hỗ trợ"],
+    ["/assets?section=rma", "RMA"],
+    ["/assets?rmaId=12&section=rma", "RMA"],
+    ["/assets?deviceId=501&section=rma&rmaId=12", "RMA"],
+  ])("activates the query-aware destination for %s", (entry, expectedLabel) => {
+    const renderer = create(
+      <MemoryRouter initialEntries={[entry]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+    const activeButtons = renderer.root.findAll(
+      (node) => node.type === "button" && node.props["aria-current"] === "page",
+    );
+
+    expect(activeButtons).toHaveLength(1);
+    expect(activeButtons[0].props["aria-label"]).toBe(expectedLabel);
+  });
+
+  it("hides the RMA destination before or without a read grant", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/assets"]}>
+        <Sidebar hiddenItemIds={["rma"]} />
+      </MemoryRouter>,
+    );
+
+    const labels = renderer.root.findAllByType("button").map((button) => button.props["aria-label"]);
+    expect(labels).not.toContain("RMA");
+  });
 });

@@ -1,7 +1,9 @@
+/** @jest-environment jsdom */
 import * as React from "react";
-import { act, create } from "react-test-renderer";
+import { create } from "react-test-renderer";
 
-import { RmaCasePanel } from "@features/assets/components/RmaCasePanel";
+import { RmaSidePanel } from "@features/assets/components/RmaSidePanel";
+import SidePanel from "@core/ui/SidePanel/SidePanel";
 import type { IAssetRmaCase } from "@features/assets/models/IAssetRmaCase";
 
 const rmaCase: IAssetRmaCase = {
@@ -9,17 +11,18 @@ const rmaCase: IAssetRmaCase = {
   openedAt: new Date("2026-08-01T00:00:00.000Z"),
 };
 
-describe("RmaCasePanel", () => {
-  it("requires a replacement serial before recording the receipt transition", async () => {
-    const onTransition = jest.fn().mockResolvedValue(undefined);
-    const renderer = create(React.createElement(RmaCasePanel, { rmaCase, events: [], onTransition }));
-    const button = renderer.root.findByProps({ "aria-label": "Cập nhật RMA #1" });
-
-    expect(button.props.disabled).toBe(true);
-    await act(async () => renderer.root.findByProps({ "aria-label": "Serial thay thế" }).props.onChange({ target: { value: "NEW" } }));
-    expect(renderer.root.findByProps({ "aria-label": "Cập nhật RMA #1" }).props.disabled).toBeFalsy();
-    await act(async () => renderer.root.findByProps({ "aria-label": "Cập nhật RMA #1" }).props.onClick());
-
-    expect(onTransition).toHaveBeenCalledWith(1, "ReplacementReceived", "NEW");
+describe("legacy RmaSidePanel", () => {
+  it("retains read-only history rendering without a workflow mutation callback", () => {
+    const renderer = create(React.createElement(RmaSidePanel, {
+      isOpen: true,
+      onClose: jest.fn(),
+      assetId: 1001,
+      assetCode: "TB-1001",
+      history: [rmaCase],
+    }));
+    const panel = renderer.root.findByType(SidePanel);
+    expect(panel.props.title).toBe("Lịch sử RMA: TB-1001");
+    expect(panel.props.children).toBeDefined();
+    expect("onTransition" in panel.props).toBe(false);
   });
 });

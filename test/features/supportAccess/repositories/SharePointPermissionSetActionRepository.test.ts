@@ -30,6 +30,16 @@ describe('SharePoint Permission Repositories & Helpers', () => {
       expect(inferCategoryFromActionCode('rep.export_summary')).toBe('REP');
     });
 
+    it('should infer INT for intake action codes', () => {
+      expect(inferCategoryFromActionCode('intake.create')).toBe('INT');
+      expect(inferCategoryFromActionCode('intake.retry')).toBe('INT');
+    });
+
+    it('should infer RMA for rma action codes', () => {
+      expect(inferCategoryFromActionCode('rma.read')).toBe('RMA');
+      expect(inferCategoryFromActionCode('rma.correct')).toBe('RMA');
+    });
+
     it('should fallback to ADM for unknown action codes', () => {
       expect(inferCategoryFromActionCode('custom.unknown')).toBe('ADM');
     });

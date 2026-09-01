@@ -26,6 +26,7 @@ const sidebarItems: readonly SidebarItem[] = [
   { id: "dashboard", title: "Tổng quan & Báo cáo", icon: "ViewDashboard", iconFilled: "ViewDashboard", path: "/" },
   { id: "intakeRequest", title: "Yêu cầu tiếp nhận", icon: "Inbox", iconFilled: "Inbox", path: "/intake" },
   { id: "tickets", title: "Phiếu hỗ trợ kỹ thuật", icon: "Ticket", iconFilled: "Ticket", path: "/tickets" },
+  { id: "rma", title: "RMA", icon: "Repair", iconFilled: "Repair", path: "/assets?section=rma" },
   {
     id: "supportCatalog",
     title: "Danh mục hỗ trợ",
@@ -83,6 +84,36 @@ const sidebarItems: readonly SidebarItem[] = [
   },
 ];
 
+const allSidebarPaths = (items: readonly SidebarItem[]): readonly string[] => items.reduce<string[]>((paths, item) => {
+  paths.push(item.path);
+  item.children?.forEach((child) => paths.push(child.path));
+  return paths;
+}, []);
+
+export const isSidebarPathActive = (
+  targetPath: string,
+  currentPath: string,
+  currentSearch: string,
+  querySpecificPathIsActive = false,
+): boolean => {
+  const separatorIndex = targetPath.indexOf("?");
+  const targetPathname = separatorIndex >= 0 ? targetPath.slice(0, separatorIndex) : targetPath;
+  if (currentPath !== targetPathname && !currentPath.startsWith(`${targetPathname}/`)) return false;
+
+  if (separatorIndex < 0) {
+    return !querySpecificPathIsActive;
+  }
+
+  if (currentPath !== targetPathname) return false;
+  const expected = new URLSearchParams(targetPath.slice(separatorIndex + 1));
+  const actual = new URLSearchParams(currentSearch);
+  let matches = true;
+  expected.forEach((value, key) => {
+    if (actual.get(key) !== value) matches = false;
+  });
+  return matches;
+};
+
 
 export interface SidebarProps {
   open?: boolean;
@@ -139,8 +170,9 @@ const SidebarExpandableMenuItem: React.FC<{
   onNavigate: (path: string) => void;
   currentPath: string;
   currentSearch: string;
+  querySpecificPathIsActive: boolean;
   index: number;
-}> = ({ item, isActive, collapsed, collapsedExpanded, onCollapsedToggle, onNavigate, currentPath, currentSearch, index }) => {
+}> = ({ item, isActive, collapsed, collapsedExpanded, onCollapsedToggle, onNavigate, currentPath, currentSearch, querySpecificPathIsActive, index }) => {
   const [expanded, setExpanded] = React.useState(isActive);
 
   React.useEffect(() => {
@@ -168,37 +200,8 @@ const SidebarExpandableMenuItem: React.FC<{
     onNavigate(firstChildPath);
   };
 
-  const currentLocation = `${currentPath}${currentSearch}`;
-
   const isChildActive = (childPath: string) => {
-    if (currentLocation === childPath) return true;
-    if (childPath.includes("?")) return false;
-    if (currentPath === childPath || currentPath.startsWith(childPath + "/")) return true;
-    // Exact match first
-    if (currentPath === childPath) return true;
-
-    // For paths like /leave, only match exact (not /leave/tracking)
-    // For paths like /leave/tracking, also match sub-paths like /leave/tracking/xxx
-    if (childPath !== item.path && currentPath.startsWith(childPath + "/")) {
-      return true;
-    }
-
-    // For the base path (e.g., /leave), only be active if current path is exactly that
-    // and not any of the other children paths
-    if (childPath === item.path) {
-      const otherChildPaths =
-        item.children?.filter((c) => c.path !== childPath).map((c) => c.path) ||
-        [];
-      const isOnOtherChild = otherChildPaths.some(
-        (p) => currentPath === p || currentPath.startsWith(p + "/"),
-      );
-      return (
-        !isOnOtherChild &&
-        (currentPath === childPath || currentPath.startsWith(childPath + "/"))
-      );
-    }
-
-    return false;
+    return isSidebarPathActive(childPath, currentPath, currentSearch, querySpecificPathIsActive);
   };
 
   const buttonContent = (
@@ -290,6 +293,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const location = useLocation();
   const [collapsed, setCollapsed] = React.useState(false);
   const [collapsedExpandedItemId, setCollapsedExpandedItemId] = React.useState<string>();
+  const querySpecificPathIsActive = allSidebarPaths(sidebarItems).some((path) =>
+    path.indexOf("?") >= 0 && isSidebarPathActive(path, location.pathname, location.search),
+  );
 
   // Filter ra những item không có quyền xem hoặc bị vô hiệu hóa
   const visibleItems = sidebarItems
@@ -325,9 +331,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
     if (item.children) {
       return item.children.some(
-        (child) =>
-          `${currentPath}${location.search}` === child.path ||
-          (!child.path.includes("?") && (currentPath === child.path || currentPath.startsWith(child.path + "/"))),
+        (child) => isSidebarPathActive(
+          child.path,
+          currentPath,
+          location.search,
+          querySpecificPathIsActive,
+        ),
       );
     }
     // For home page, only match exact path "/"
@@ -335,8 +344,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       return currentPath === "/";
     }
 
-    // For other items, match exact or starts with
-    return currentPath === item.path || currentPath.startsWith(item.path + "/");
+    return isSidebarPathActive(item.path, currentPath, location.search, querySpecificPathIsActive);
   };
 
   return (
@@ -374,6 +382,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onNavigate={handleNavigate}
                 currentPath={location.pathname}
                 currentSearch={location.search}
+                querySpecificPathIsActive={querySpecificPathIsActive}
                 index={index}
               />
             ) : (

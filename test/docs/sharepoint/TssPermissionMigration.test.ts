@@ -1,9 +1,59 @@
-const migration = require("../../../.docs/knowledge/sharepoint/migrate-tss-permissions.js");
+const migration = require("../../../.docs/knowledge/sharepoint/ADM/permission/migrate-tss-permissions.js");
+
+const RMA_ACTIONS = [
+  "rma.read",
+  "rma.create",
+  "rma.update",
+  "rma.transition",
+  "rma.assign",
+  "rma.cancel",
+  "rma.reopen",
+  "rma.correct"
+];
 
 type AnyRecord = Record<string, any>;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const noSleep = async (): Promise<void> => undefined;
+
+const makeDownloadWindow = () => {
+  let downloadedBlob: any = null;
+  const anchor = {
+    href: "",
+    download: "",
+    style: {},
+    click: jest.fn(),
+    remove: jest.fn()
+  };
+  class JsonBlob {
+    content: string;
+
+    constructor(parts: any[]) {
+      this.content = parts.join("");
+    }
+  }
+  const urlImpl = {
+    createObjectURL: jest.fn((blob: any) => {
+      downloadedBlob = blob;
+      return "blob:tss-permission-result";
+    }),
+    revokeObjectURL: jest.fn()
+  };
+  return {
+    anchor,
+    urlImpl,
+    getDownloadedBlob: () => downloadedBlob,
+    windowImpl: {
+      document: {
+        body: { appendChild: jest.fn() },
+        createElement: jest.fn(() => anchor)
+      },
+      Blob: JsonBlob,
+      URL: urlImpl,
+      setTimeout: (callback: () => void) => callback()
+    }
+  };
+};
 
 const makeCurrentStateFromManifest = () => {
   const actions = migration.MANIFEST.actions.map((action: any, index: number) => ({
@@ -34,6 +84,24 @@ const makeCurrentStateFromManifest = () => {
   return { actions, permissionSets, mappings };
 };
 
+const makeMigrationClient = (state: AnyRecord) => ({
+  getListFields: jest.fn(async (listTitle: string) => {
+    if (listTitle === "TSS_PermissionActions") {
+      return [{ internalName: "Title" }, { internalName: "ActionCode" }, { internalName: "Description" }, { internalName: "Category" }];
+    }
+    if (listTitle === "TSS_PermissionSets") {
+      return [{ internalName: "Title" }, { internalName: "PermissionSetCode" }, { internalName: "Description" }];
+    }
+    return [{ internalName: "PermissionSetId" }, { internalName: "PermissionActionId" }];
+  }),
+  setSchemaInfo: jest.fn(),
+  readActions: jest.fn(async () => clone(state.actions)),
+  readPermissionSets: jest.fn(async () => clone(state.permissionSets)),
+  readPermissionSetActions: jest.fn(async () => clone(state.mappings)),
+  createItem: jest.fn(),
+  updateItem: jest.fn()
+});
+
 const okJson = (body: any, headers: Record<string, string> = {}) => ({
   ok: true,
   status: 200,
@@ -57,8 +125,8 @@ describe("TSS permission migration manifest", () => {
     const setCodeSet = new Set(setCodes);
     const actionCodeSet = new Set(actionCodes);
 
-    expect(actionCodes).toHaveLength(68);
-    expect(actionCodeSet.size).toBe(68);
+    expect(actionCodes).toHaveLength(81);
+    expect(actionCodeSet.size).toBe(81);
     expect(setCodes).toEqual([
       "ADM_SYS_ADMIN",
       "ADM_COORDINATOR",
@@ -67,10 +135,11 @@ describe("TSS permission migration manifest", () => {
       "TKT_TEAM_LEAD",
       "TKT_SUPPORT_ENGINEER",
       "MDM_PROJECT_OWNER",
+      "MDM_Support_Engineer",
       "INT_PROCESSOR",
       "REP_LEADERSHIP_VIEWER"
     ]);
-    expect(setCodeSet.size).toBe(9);
+    expect(setCodeSet.size).toBe(10);
     expect(migration.MANIFEST.permissionSetAliases.every((alias: any) => setCodeSet.has(alias.canonical))).toBe(true);
     expect(
       migration.MANIFEST.permissionSets.every((set: any) =>
@@ -78,8 +147,24 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      137
+      175
     );
+  });
+
+  test("grants the approved RMA actions to the exact permission sets", () => {
+    const actionsOf = (permissionSetCode: string): string[] =>
+      migration.MANIFEST.permissionSets.find((set: any) => set.code === permissionSetCode)?.actions || [];
+
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).toEqual(expect.arrayContaining([
+      "rma.read", "rma.create", "rma.update", "rma.transition"
+    ]));
+    expect(actionsOf("TKT_TEAM_LEAD")).toEqual(expect.arrayContaining(RMA_ACTIONS));
+    expect(actionsOf("TKT_DISPATCHER")).toEqual(expect.arrayContaining(["rma.read", "rma.assign"]));
+    expect(actionsOf("MDM_PROJECT_OWNER")).toContain("rma.read");
+    expect(actionsOf("MDM_Support_Engineer")).toContain("rma.read");
+    expect(actionsOf("REP_LEADERSHIP_VIEWER")).toContain("rma.read");
+    expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(RMA_ACTIONS));
+    expect(actionsOf("ADM_COORDINATOR")).not.toContain("rma.read");
   });
 
   test("grants exactly the REP actions defined for each actor permission set", () => {
@@ -130,8 +215,8 @@ describe("TSS permission migration planner", () => {
       mappings: []
     });
 
-    expect(plan.summary.actionsToCreate).toBe(68);
-    expect(plan.summary.setsToCreate).toBe(9);
+    expect(plan.summary.actionsToCreate).toBe(81);
+    expect(plan.summary.setsToCreate).toBe(10);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.warnings.some((message: string) => message.includes("Cannot create mapping"))).toBe(true);
   });
@@ -144,7 +229,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(137);
+    expect(plan.summary.mappingsToCreate).toBe(175);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -183,7 +268,11 @@ describe("TSS permission migration planner", () => {
     const plan = migration.buildMigrationPlan(migration.MANIFEST, state);
 
     expect(plan.summary.aliasSetsDetected).toBe(1);
-    expect(plan.mappingsToCreate.filter((mapping: any) => mapping.permissionSetCode === "TL_L2")).toHaveLength(33);
+    const canonicalActionCount = migration.MANIFEST.permissionSets.find(
+      (set: any) => set.code === "TKT_TEAM_LEAD"
+    ).actions.length;
+    expect(plan.mappingsToCreate.filter((mapping: any) => mapping.permissionSetCode === "TL_L2"))
+      .toHaveLength(canonicalActionCount);
   });
 
   test("reports extra mappings without pruning them", () => {
@@ -389,6 +478,8 @@ describe("TSS permission apply and run flow", () => {
   });
 
   test("default migration run performs dry-run without writes", async () => {
+    const download = makeDownloadWindow();
+    const consoleImpl = { log: jest.fn(), warn: jest.fn(), table: jest.fn() };
     const fetchImpl = jest.fn(async (url: string, options: any) => {
       if (url.includes("/fields")) {
         if (url.includes("TSS_PermissionActions")) {
@@ -405,10 +496,70 @@ describe("TSS permission apply and run flow", () => {
       return okJson({ value: [] });
     });
 
-    const result = await migration.migrateTssPermissions({ fetchImpl, consoleImpl: { log: jest.fn(), warn: jest.fn(), table: jest.fn() } });
+    const result = await migration.migrateTssPermissions({
+      fetchImpl,
+      consoleImpl,
+      windowImpl: download.windowImpl,
+      nowImpl: () => new Date("2026-09-01T10:20:30.000Z")
+    });
 
     expect(result.applied).toBe(false);
-    expect(result.plan.summary.actionsToCreate).toBe(68);
+    expect(result.plan.summary.actionsToCreate).toBe(81);
+    expect(download.anchor.download).toBe("tss-permission-migration-dry-run-20260901T102030Z.json");
+    expect(JSON.parse(download.getDownloadedBlob().content)).toEqual(result);
+    expect(download.urlImpl.revokeObjectURL).toHaveBeenCalledWith("blob:tss-permission-result");
+  });
+
+  test("successful apply downloads its verified JSON result", async () => {
+    const state = makeCurrentStateFromManifest();
+    const client = makeMigrationClient(state);
+    const download = makeDownloadWindow();
+
+    const result = await migration.migrateTssPermissions({
+      apply: true,
+      auditRepActors: false,
+      client,
+      consoleImpl: { log: jest.fn(), warn: jest.fn(), table: jest.fn() },
+      locationImpl: { origin: "https://ctinhn.sharepoint.com" },
+      windowImpl: download.windowImpl,
+      nowImpl: () => new Date("2026-09-01T10:20:31.000Z")
+    });
+
+    expect(result).toMatchObject({ applied: true, verificationComplete: true, reconciliationPending: false });
+    expect(download.anchor.download).toBe("tss-permission-migration-apply-20260901T102031Z.json");
+    expect(JSON.parse(download.getDownloadedBlob().content)).toEqual(result);
+    expect(client.createItem).not.toHaveBeenCalled();
+    expect(client.updateItem).not.toHaveBeenCalled();
+  });
+
+  test("can disable the automatic JSON result download", async () => {
+    const download = makeDownloadWindow();
+
+    await migration.migrateTssPermissions({
+      auditRepActors: false,
+      download: false,
+      client: makeMigrationClient(makeCurrentStateFromManifest()),
+      consoleImpl: { log: jest.fn(), warn: jest.fn(), table: jest.fn() },
+      locationImpl: { origin: "https://ctinhn.sharepoint.com" },
+      windowImpl: download.windowImpl
+    });
+
+    expect(download.urlImpl.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  test("keeps the migration result when automatic JSON download fails", async () => {
+    const consoleImpl = { log: jest.fn(), warn: jest.fn(), table: jest.fn() };
+
+    const result = await migration.migrateTssPermissions({
+      auditRepActors: false,
+      client: makeMigrationClient(makeCurrentStateFromManifest()),
+      consoleImpl,
+      locationImpl: { origin: "https://ctinhn.sharepoint.com" },
+      windowImpl: {}
+    });
+
+    expect(result).toMatchObject({ applied: false });
+    expect(consoleImpl.warn).toHaveBeenCalledWith(expect.stringContaining("could not download JSON result automatically"));
   });
 
   test("successful apply verifies to zero intended writes", async () => {

@@ -17,6 +17,16 @@ describe('Domain Models Contract Tests', () => {
     expect(action.actionCode).toBe('ticket.read');
   });
 
+  it('should support the RMA permission action category', () => {
+    const action: PermissionAction = {
+      id: 2,
+      actionCode: 'rma.read',
+      title: 'Xem hồ sơ RMA',
+      category: 'RMA'
+    };
+    expect(action.category).toBe('RMA');
+  });
+
   it('should instantiate valid EffectiveDataScopeExpression with sources', () => {
     const scopeExpr: EffectiveDataScopeExpression = {
       isSystemAdmin: false,
