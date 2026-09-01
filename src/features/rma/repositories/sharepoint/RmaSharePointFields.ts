@@ -18,7 +18,7 @@ export const RMA_CASE_SELECT = [
   "LastErrorCode", "Modified", "OData__UIVersionString",
   "TicketId/Id", "TicketId/TicketCode",
   "CustomerId/Id", "CustomerId/CustomerCode", "CustomerId/CustomerName",
-  "ProjectId/Id", "ProjectId/ProjectCode", "ProjectId/ProjectName",
+  "ProjectId/Id", "ProjectId/ProjectCode",
   "OldDeviceId/Id", "OldDeviceId/DeviceCode",
   "OwnerId/Id", "OwnerId/FullName", "OwnerId/Title", "OwnerId/Email",
   "VendorId/Id", "VendorId/VendorID", "VendorId/VendorName",

@@ -42,6 +42,7 @@ describe("RMA SharePoint mapping", () => {
     expect(RMA_CASE_EXPAND).toEqual([
       "TicketId", "CustomerId", "ProjectId", "OldDeviceId", "OwnerId", "VendorId", "NewDeviceId",
     ]);
+    expect(RMA_CASE_SELECT).not.toContain("ProjectId/ProjectName");
   });
 
   test("prefers the Vietnamese employee FullName and preserves the opaque ETag", () => {

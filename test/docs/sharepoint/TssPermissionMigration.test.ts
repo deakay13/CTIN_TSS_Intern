@@ -119,6 +119,13 @@ const errorJson = (status: number, body: any, headers: Record<string, string> = 
 });
 
 describe("TSS permission migration manifest", () => {
+  test("normalizes a full custom SharePoint site URL and rejects site names", () => {
+    expect(migration.normalizeSiteUrl(" https://ctinhn.sharepoint.com/sites/TestSite/ "))
+      .toBe("https://ctinhn.sharepoint.com/sites/TestSite");
+    expect(() => migration.normalizeSiteUrl("TestSite"))
+      .toThrow("siteUrl must be a full HTTPS SharePoint site URL");
+  });
+
   test("defines the REP action matrix, valid aliases, and canonical mappings", () => {
     const actionCodes = migration.MANIFEST.actions.map((action: any) => action.code);
     const setCodes = migration.MANIFEST.permissionSets.map((set: any) => set.code);
@@ -510,6 +517,36 @@ describe("TSS permission apply and run flow", () => {
     expect(download.urlImpl.revokeObjectURL).toHaveBeenCalledWith("blob:tss-permission-result");
   });
 
+  test("uses the siteUrl option for every relative migration request and result metadata", async () => {
+    const testSiteUrl = "https://ctinhn.sharepoint.com/sites/TestSite";
+    const fetchedUrls: string[] = [];
+    const fetchImpl = jest.fn(async (url: string, options: any) => {
+      fetchedUrls.push(url);
+      if (url.includes("/fields")) {
+        if (url.includes("TSS_PermissionActions")) {
+          return okJson({ value: [{ InternalName: "Title" }, { InternalName: "ActionCode" }, { InternalName: "Description" }, { InternalName: "Category" }] });
+        }
+        if (url.includes("TSS_PermissionSets")) {
+          return okJson({ value: [{ InternalName: "Title" }, { InternalName: "PermissionSetCode" }, { InternalName: "Description" }] });
+        }
+        return okJson({ value: [{ InternalName: "PermissionSetId" }, { InternalName: "PermissionActionId" }] });
+      }
+      if (options?.method === "POST") throw new Error("Dry-run should not write");
+      return okJson({ value: [] });
+    });
+
+    const result = await migration.migrateTssPermissions({
+      siteUrl: `${testSiteUrl}/`,
+      fetchImpl,
+      download: false,
+      consoleImpl: { log: jest.fn(), warn: jest.fn(), table: jest.fn() }
+    });
+
+    expect(result).toMatchObject({ applied: false, siteUrl: testSiteUrl });
+    expect(fetchedUrls.length).toBeGreaterThan(0);
+    expect(fetchedUrls.every((url) => url.startsWith(`${testSiteUrl}/_api/`))).toBe(true);
+  });
+
   test("successful apply downloads its verified JSON result", async () => {
     const state = makeCurrentStateFromManifest();
     const client = makeMigrationClient(state);
@@ -614,16 +651,18 @@ describe("TSS permission apply and run flow", () => {
 
   test("wrong browser origin opens the target site and stops", async () => {
     const openedUrls: string[] = [];
+    const testSiteUrl = "https://ctinhn.sharepoint.com/sites/TestSite";
 
     await expect(
       migration.migrateTssPermissions({
+        siteUrl: testSiteUrl,
         locationImpl: { origin: "https://example.com" },
         windowImpl: { open: (url: string) => openedUrls.push(url) },
         consoleImpl: { log: jest.fn(), warn: jest.fn(), table: jest.fn() }
       })
     ).resolves.toMatchObject({ applied: false, stopped: true, reason: "wrong-origin" });
 
-    expect(openedUrls).toEqual([migration.SITE_URL]);
+    expect(openedUrls).toEqual([testSiteUrl]);
   });
 
   test("reset catalog requires explicit confirmation before any delete", async () => {
