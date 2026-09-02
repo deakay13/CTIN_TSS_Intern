@@ -1,10 +1,12 @@
 .surface {
   background: #fff;
-  border: 1px solid #edebe9;
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
-  padding: 16px;
+  border: 1px solid #e1dfdd;
+  border-radius: 8px;
+  box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.05);
+  padding: 20px;
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .consistencyInfo {
@@ -34,7 +36,14 @@
 }
 
 .mobileCards { display: none; }
-.desktopTable { display: block; }
+.desktopTable {
+  display: block;
+  table {
+    td {
+      vertical-align: middle !important;
+    }
+  }
+}
 
 .mobileCard {
   border: 1px solid #e1dfdd;

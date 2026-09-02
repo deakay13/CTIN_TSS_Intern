@@ -50,10 +50,17 @@ describe("TSS full-site permission audit contract", () => {
   it("normalizes optional emails and defaults download to true", () => {
     expect(audit.normalizeOptions({
       userEmails: [" User@CTIN.vn ", "user@ctin.vn", "", 12],
-    })).toEqual({ userEmails: ["user@ctin.vn"], download: true });
-    expect(audit.normalizeOptions({ download: false })).toEqual({ userEmails: [], download: false });
-    expect(audit.normalizeOptions({ download: "false" })).toEqual({ userEmails: [], download: true });
-    expect(audit.normalizeOptions()).toEqual({ userEmails: [], download: true });
+    })).toEqual({ siteUrl: audit.SITE_URL, userEmails: ["user@ctin.vn"], download: true });
+    expect(audit.normalizeOptions({ download: false })).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: false });
+    expect(audit.normalizeOptions({ download: "false" })).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: true });
+    expect(audit.normalizeOptions()).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: true });
+  });
+
+  it("accepts a full custom SharePoint site URL and removes trailing slashes", () => {
+    expect(audit.normalizeOptions({ siteUrl: " https://ctinhn.sharepoint.com/sites/TestSite/ " }).siteUrl)
+      .toBe("https://ctinhn.sharepoint.com/sites/TestSite");
+    expect(() => audit.normalizeOptions({ siteUrl: "TestSite" }))
+      .toThrow("siteUrl must be a full HTTPS SharePoint site URL");
   });
 });
 
@@ -312,6 +319,35 @@ describe("TSS SharePoint audit transport", () => {
     expect(fetchImpl.mock.calls.some(([url]) => url.includes("contextinfo"))).toBe(false);
     expect(fetchImpl.mock.calls.every(([, init]) => !init || !init.method || init.method === "GET")).toBe(true);
     expect(fetchImpl.mock.calls.some(([url]) => url.includes("continuation-page"))).toBe(true);
+
+    consoleSpies.forEach((spy) => spy.mockRestore());
+    global.fetch = originalFetch;
+  });
+
+  it("uses the siteUrl option for every relative audit request and report metadata", async () => {
+    const originalFetch = global.fetch;
+    const testSiteUrl = "https://ctinhn.sharepoint.com/sites/TestSite";
+    const fetchedUrls: string[] = [];
+    const mappings = baselineMappings();
+    global.fetch = jest.fn(async (url: string) => {
+      fetchedUrls.push(url);
+      const title = listTitleFromUrl(url);
+      if (url.includes("/fields")) {
+        return jsonResponse({ value: ["ID"].concat(requiredFields[title || ""] || []).map((InternalName) => ({ InternalName })) });
+      }
+      if (title === "TSS_PermissionActions") return jsonResponse({ value: baselineActions() });
+      if (title === "TSS_PermissionSets") return jsonResponse({ value: baselinePermissionSets() });
+      if (title === "TSS_PermissionSetActions") return jsonResponse({ value: mappings });
+      return jsonResponse({ value: [] });
+    }) as unknown as typeof global.fetch;
+    const consoleSpies = ["log", "table", "warn", "error"]
+      .map((method) => jest.spyOn(console as any, method).mockImplementation(() => undefined));
+
+    const result = await audit.auditTssPermissions({ siteUrl: `${testSiteUrl}/`, download: false });
+
+    expect(result.metadata.siteUrl).toBe(testSiteUrl);
+    expect(fetchedUrls.length).toBeGreaterThan(0);
+    expect(fetchedUrls.every((url) => url.startsWith(`${testSiteUrl}/_api/web/`))).toBe(true);
 
     consoleSpies.forEach((spy) => spy.mockRestore());
     global.fetch = originalFetch;
