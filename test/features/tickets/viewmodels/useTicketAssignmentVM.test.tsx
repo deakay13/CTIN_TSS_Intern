@@ -109,6 +109,36 @@ describe("useTicketAssignmentVM", () => {
     expect(vm?.values.primaryAssigneeId).toBe("specialist@ctin.vn");
   });
 
+  it("refills a fresh ADM recommendation after the routing scope is reset", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
+    const Harness: React.FC<{ proposedTeamId?: number; proposedAssigneeId?: string }> = (props) => {
+      vm = useTicketAssignmentVM({
+        ticket,
+        availableTeams: [
+          { value: "7", label: "Team 7" },
+          { value: "8", label: "Team 8" },
+        ],
+        teamMembers: [],
+        proposedTeamId: props.proposedTeamId,
+        proposedAssigneeId: props.proposedAssigneeId,
+        onSubmitAssignment: jest.fn(),
+      });
+      return null;
+    };
+
+    let renderer: ReturnType<typeof create>;
+    act(() => { renderer = create(<Harness proposedTeamId={7} proposedAssigneeId="old@ctin.vn" />); });
+    expect(vm?.values.assignedTeamId).toBe(7);
+
+    act(() => {
+      vm?.resetAssignmentForRoutingChange();
+      renderer.update(<Harness proposedTeamId={8} proposedAssigneeId="new@ctin.vn" />);
+    });
+
+    expect(vm?.values.assignedTeamId).toBe(8);
+    expect(vm?.values.primaryAssigneeId).toBe("new@ctin.vn");
+  });
+
   it("preserves the manager's manual team and assignee override when a recommendation changes", () => {
     let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
     const unassignedTicket: ITicket = { ...ticket, assignedTeamId: undefined, assigneeEmail: undefined, participants: undefined };

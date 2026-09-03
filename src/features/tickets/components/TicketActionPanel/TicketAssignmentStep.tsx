@@ -158,15 +158,6 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
     }
   }, [routingSelection.domainKey, routingSelection.specializationKey, routingTaxonomy.taxonomy]);
 
-  const handleSpecializationChange = React.useCallback((value: string) => {
-    const inferredDomainKey = resolveTicketRoutingDomainKey(value, routingTaxonomy.taxonomy);
-    setRoutingSelection((previous) => ({
-      ...previous,
-      domainKey: inferredDomainKey || "",
-      specializationKey: value,
-    }));
-  }, [routingTaxonomy.taxonomy]);
-
   const routing = useTicketScopeRecommendationVM({
     catalogAdapter,
     routingAdapter,
@@ -189,11 +180,20 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
 
   const rankedTeamOrder = React.useMemo(() => {
     const order = new Map<string, number>();
-    (routing.recommendation?.rankedTeams || []).forEach((team, index) => order.set(String(team.teamId), index));
+    let rank = 0;
+    (routing.recommendation?.rankedTeams || []).forEach((team) => {
+      if (team.eligibleMemberIds?.length) order.set(String(team.teamId), rank++);
+    });
     return order;
   }, [routing.recommendation]);
-  const teamOptions = React.useMemo(() => [...availableTeams]
-    .map((team) => {
+  const shouldFilterTeamOptions = enforceRoutingEligibility;
+  const teamOptions = React.useMemo(() => {
+    const teams = shouldFilterTeamOptions
+      ? availableTeams.filter((team) => rankedTeamOrder.has(String(team.value)))
+      : availableTeams;
+
+    return [...teams]
+      .map((team) => {
       const match = routing.recommendation?.rankedTeams.find((candidate) => String(candidate.teamId) === String(team.value));
       const rank = rankedTeamOrder.get(String(team.value));
       return {
@@ -203,9 +203,10 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
           : team.label,
         rank: rank === undefined ? Number.MAX_SAFE_INTEGER : rank,
       };
-    })
-    .sort((left, right) => left.rank - right.rank || left.label.localeCompare(right.label))
-    .map(({ rank: _rank, ...team }) => team), [availableTeams, rankedTeamOrder, routing.recommendation]);
+      })
+      .sort((left, right) => left.rank - right.rank || left.label.localeCompare(right.label))
+      .map(({ rank: _rank, ...team }) => team);
+  }, [availableTeams, rankedTeamOrder, routing.error, routing.recommendation, shouldFilterTeamOptions]);
 
   const suggestedAssignee = React.useMemo(() => {
     if (routing.suggestedMember) return routing.suggestedMember;
@@ -237,6 +238,25 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
       routingSpecializationKey: effectiveRoutingContext.specializationKey,
     }),
   });
+
+  const clearAssignmentForRoutingChange = React.useCallback(() => {
+    vm.resetAssignmentForRoutingChange();
+  }, [vm]);
+
+  const handleRegionChange = React.useCallback((value: string) => {
+    if (!sameKey(value, routingSelection.region)) clearAssignmentForRoutingChange();
+    setRoutingSelection((previous) => ({ ...previous, region: value }));
+  }, [clearAssignmentForRoutingChange, routingSelection.region]);
+
+  const handleSpecializationChange = React.useCallback((value: string) => {
+    const inferredDomainKey = resolveTicketRoutingDomainKey(value, routingTaxonomy.taxonomy);
+    if (!sameKey(value, routingSelection.specializationKey)) clearAssignmentForRoutingChange();
+    setRoutingSelection((previous) => ({
+      ...previous,
+      domainKey: inferredDomainKey || "",
+      specializationKey: value,
+    }));
+  }, [clearAssignmentForRoutingChange, routingSelection.specializationKey, routingTaxonomy.taxonomy]);
 
   React.useEffect(() => {
     const requestId = memberRequestRef.current + 1;
@@ -328,11 +348,11 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
           </div>
           <div className={styles.fieldBlock}>
             <DropdownField
-              disabled={vm.isSubmitting || routingTaxonomy.isLoading || !routingTaxonomy.taxonomy}
+              disabled={vm.isSubmitting}
               label="Khu vực Ticket"
-              onChange={(value) => setRoutingSelection((previous) => ({ ...previous, region: value }))}
+              onChange={handleRegionChange}
               options={[...routingRegionOptions]}
-              placeholder="Chọn khu vực..."
+              placeholder={routingTaxonomy.isLoading ? "Đang tải khu vực..." : "Chọn khu vực..."}
               required
               searchable
               value={routingSelection.region}
@@ -340,11 +360,11 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
           </div>
           <div className={styles.fieldBlock}>
             <DropdownField
-              disabled={vm.isSubmitting || routingTaxonomy.isLoading || !routingTaxonomy.taxonomy}
+              disabled={vm.isSubmitting}
               label="Chuyên môn Ticket"
               onChange={handleSpecializationChange}
               options={[...routingSpecializationOptions]}
-              placeholder="Chọn chuyên môn..."
+              placeholder={routingTaxonomy.isLoading ? "Đang tải chuyên môn..." : "Chọn chuyên môn..."}
               required
               searchable
               value={routingSelection.specializationKey}
