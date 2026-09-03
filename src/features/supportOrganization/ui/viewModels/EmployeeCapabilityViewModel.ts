@@ -1,5 +1,4 @@
 import type {
-  EmployeeCapabilityLevel,
   EmployeeCapabilityRegion,
   EmployeeCapabilityRole,
   IEmployeeCapability,
@@ -31,7 +30,6 @@ export class EmployeeCapabilityViewModel {
   public specializationFilterId?: number;
   public regionFilter?: EmployeeCapabilityRegion;
   public roleFilter?: EmployeeCapabilityRole;
-  public levelFilter?: EmployeeCapabilityLevel;
   public statusFilter: EmployeeCapabilityStatusFilter = "ALL";
 
   public constructor(private readonly service: EmployeeCapabilityService) {}
@@ -74,7 +72,6 @@ export class EmployeeCapabilityViewModel {
 
   public setRegionFilter(value?: EmployeeCapabilityRegion): void { this.regionFilter = value; }
   public setRoleFilter(value?: EmployeeCapabilityRole): void { this.roleFilter = value; }
-  public setLevelFilter(value?: EmployeeCapabilityLevel): void { this.levelFilter = value; }
   public setStatusFilter(value: EmployeeCapabilityStatusFilter): void { this.statusFilter = value; }
 
   public async save(draft: IEmployeeCapabilityDraft, id?: number): Promise<boolean> {
@@ -130,7 +127,6 @@ export class EmployeeCapabilityViewModel {
       if (this.specializationFilterId !== undefined && capability.specializationId !== this.specializationFilterId) return false;
       if (this.regionFilter && capability.region !== this.regionFilter) return false;
       if (this.roleFilter && capability.capabilityRole !== this.roleFilter) return false;
-      if (this.levelFilter && capability.maxSupportLevel !== this.levelFilter) return false;
       if (this.statusFilter !== "ALL" && (capability.isActive ? "Active" : "Inactive") !== this.statusFilter) return false;
       if (!search) return true;
       return [capability.employeeTitle, capability.specializationCode, capability.specializationTitle, capability.projectCode || "", capability.projectTitle || ""]

@@ -15,10 +15,8 @@ import { SidePanel } from "@core/ui/SidePanel";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 
 import {
-  EMPLOYEE_CAPABILITY_LEVELS,
   EMPLOYEE_CAPABILITY_REGIONS,
   EMPLOYEE_CAPABILITY_ROLES,
-  type EmployeeCapabilityLevel,
   type EmployeeCapabilityRegion,
   type EmployeeCapabilityRole,
 } from "../../domain/models/EmployeeCapability";
@@ -170,7 +168,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
   const advancedFilterCount = [
     viewModel.regionFilter,
     viewModel.roleFilter,
-    viewModel.levelFilter,
     viewModel.statusFilter !== "ALL" ? viewModel.statusFilter : undefined,
   ].filter(Boolean).length;
   const mobileFilterCount = advancedFilterCount
@@ -196,9 +193,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
   }
   if (viewModel.roleFilter) {
     activeFilterChips.push({ id: "role", label: `Vai trò: ${roleLabels[viewModel.roleFilter]}`, onRemove: () => { viewModel.setRoleFilter(undefined); onFiltersChanged(); } });
-  }
-  if (viewModel.levelFilter) {
-    activeFilterChips.push({ id: "level", label: `Cấp hỗ trợ: ${viewModel.levelFilter}`, onRemove: () => { viewModel.setLevelFilter(undefined); onFiltersChanged(); } });
   }
   if (viewModel.statusFilter !== "ALL") {
     activeFilterChips.push({ id: "status", label: `Trạng thái: ${viewModel.statusFilter === "Active" ? "Đang hoạt động" : "Đã ngừng"}`, onRemove: () => { viewModel.setStatusFilter("ALL"); onFiltersChanged(); } });
@@ -280,10 +274,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
           <div className={formControlStyles.fieldGroup}>
             <label className={formControlStyles.fieldLabel}>Vai trò</label>
             <Dropdown ariaLabel="Lọc theo vai trò" placeholder="Tất cả vai trò" selectedKey={viewModel.roleFilter} options={[{ key: "", text: "Tất cả vai trò" }].concat(EMPLOYEE_CAPABILITY_ROLES.map((item) => ({ key: item, text: roleLabels[item] })))} styles={dropdownStyles("100%", 220)} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => { viewModel.setRoleFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRole); onFiltersChanged(); }} />
-          </div>
-          <div className={formControlStyles.fieldGroup}>
-            <label className={formControlStyles.fieldLabel}>Cấp hỗ trợ</label>
-            <Dropdown ariaLabel="Lọc theo cấp hỗ trợ" placeholder="Tất cả cấp" selectedKey={viewModel.levelFilter} options={[{ key: "", text: "Tất cả cấp" }].concat(EMPLOYEE_CAPABILITY_LEVELS.map((item) => ({ key: item, text: item })))} styles={dropdownStyles("100%", 180)} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => { viewModel.setLevelFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityLevel); onFiltersChanged(); }} />
           </div>
           <div className={formControlStyles.fieldGroup}>
             <label className={formControlStyles.fieldLabel}>Trạng thái</label>

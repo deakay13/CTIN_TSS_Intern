@@ -149,9 +149,13 @@ export {
   type ISlaNotificationEvaluationInput,
   type ISlaNotificationEvaluationIssue,
   type ISlaNotificationOutboxRecord,
+  type ISlaNotificationPreview,
+  type ISlaNotificationPreviewItem,
   type ISlaNotificationRepository,
+  type ISlaRecipientIdentity,
   type ISlaRecipientContext,
   type ISlaRetryPolicy,
+  type SlaNotificationPreviewItemStatus,
   type SlaNotificationChannel,
   type SlaNotificationStatus,
 } from "./models/ISlaNotification";

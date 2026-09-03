@@ -14,7 +14,6 @@ import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
 import { useIsMobile } from "@core/hooks";
 
 import {
-  EMPLOYEE_CAPABILITY_LEVELS,
   EMPLOYEE_CAPABILITY_REGIONS,
   EMPLOYEE_CAPABILITY_ROLES,
   type EmployeeCapabilityLevel,
@@ -33,11 +32,12 @@ interface ICapabilityFormRow {
   readonly id: number;
   readonly domainId?: number;
   readonly specializationId?: number;
-  readonly maxSupportLevel?: EmployeeCapabilityLevel;
+  /** SharePoint compatibility field; intentionally not exposed in the V1 UI. */
+  readonly maxSupportLevel: EmployeeCapabilityLevel;
   readonly capabilityRole?: EmployeeCapabilityRole;
 }
 
-type ICapabilityRowErrors = Partial<Record<"domain" | "specialization" | "level" | "role", string>>;
+type ICapabilityRowErrors = Partial<Record<"domain" | "specialization" | "role", string>>;
 
 interface IFieldErrors {
   employee?: string;
@@ -51,6 +51,7 @@ interface IFieldErrors {
 const emptyErrors = (): IFieldErrors => ({ rows: {} });
 const dateInputValue = (value?: string): string => value ? value.slice(0, 10) : "";
 const toIsoDate = (value: string): string => `${value}T00:00:00.000Z`;
+const UI_COMPATIBILITY_SUPPORT_LEVEL: EmployeeCapabilityLevel = "L1";
 const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   Engineer: "Kỹ sư",
   SeniorEngineer: "Kỹ sư cao cấp",
@@ -267,7 +268,12 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
         return;
       }
       const specialization = snapshot.specializations.find((item) => item.id === id);
-      if (specialization) nextRows.push({ id, domainId: specialization.domainId, specializationId: id });
+      if (specialization) nextRows.push({
+        id,
+        domainId: specialization.domainId,
+        specializationId: id,
+        maxSupportLevel: UI_COMPATIBILITY_SUPPORT_LEVEL,
+      });
     });
     setRows(nextRows);
     setErrors((current) => ({ ...current, specializationSelection: undefined }));
@@ -294,7 +300,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
 
     rows.forEach((row) => {
       const rowErrors: ICapabilityRowErrors = {};
-      if (!row.maxSupportLevel) rowErrors.level = "Vui lòng chọn Cấp hỗ trợ.";
       if (!row.capabilityRole) rowErrors.role = "Vui lòng chọn Vai trò.";
       if (Object.keys(rowErrors).length > 0) nextErrors.rows[row.id] = rowErrors;
     });
@@ -304,10 +309,9 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     if (nextErrors.employee || nextErrors.specializationSelection || nextErrors.region || nextErrors.effectiveFrom || nextErrors.effectiveTo || hasRowErrors) return;
     if (!canSave || !employeeId || !region || !effectiveFrom) return;
 
-    const validRows = rows.filter((row): row is ICapabilityFormRow & Required<Pick<ICapabilityFormRow, "domainId" | "specializationId" | "maxSupportLevel" | "capabilityRole">> => (
+    const validRows = rows.filter((row): row is ICapabilityFormRow & Required<Pick<ICapabilityFormRow, "domainId" | "specializationId" | "capabilityRole">> => (
       row.domainId !== undefined
       && row.specializationId !== undefined
-      && row.maxSupportLevel !== undefined
       && row.capabilityRole !== undefined
     ));
     if (validRows.length !== rows.length) return;
@@ -379,8 +383,8 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     ? "Lưu thay đổi"
     : selectedSpecializationCount > 0 ? `Thêm ${selectedSpecializationCount} năng lực` : "Thêm năng lực";
   const capabilityRowGridTemplate = isTabletOrSmaller
-    ? isEdit ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr) 44px"
-    : isEdit ? "minmax(220px, 1fr) 125px 170px" : "minmax(220px, 1fr) 125px 170px 44px";
+    ? isEdit ? "minmax(0, 1fr)" : "minmax(0, 1fr) 44px"
+    : isEdit ? "minmax(220px, 1fr) 170px" : "minmax(220px, 1fr) 170px 44px";
 
   return (
     <Modal
@@ -432,7 +436,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
             <Stack tokens={{ childrenGap: 2 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>Chọn chuyên môn</span>
               <span style={{ fontSize: 12, color: "#64748b" }}>
-                Có thể chọn nhiều chuyên môn theo từng Lĩnh vực; Cấp hỗ trợ và Vai trò được cấu hình riêng bên dưới.
+                Có thể chọn nhiều chuyên môn theo từng Lĩnh vực; Vai trò được cấu hình riêng bên dưới.
               </span>
             </Stack>
           </Stack>
@@ -526,17 +530,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
                         {domain?.title || "Lĩnh vực không xác định"}
                       </div>
                     </div>
-                    <Dropdown
-                      label="Cấp hỗ trợ"
-                      required
-                      selectedKey={row.maxSupportLevel}
-                      options={EMPLOYEE_CAPABILITY_LEVELS.map((value) => ({ key: value, text: value }))}
-                      disabled={isSaving}
-                      errorMessage={rowErrors.level}
-                      placeholder="Chọn cấp hỗ trợ"
-                      styles={FORM_DROPDOWN_STYLES}
-                      onChange={(_, option) => updateRow(row.id, { maxSupportLevel: option?.key as EmployeeCapabilityLevel })}
-                    />
                     <Dropdown
                       label="Vai trò"
                       required

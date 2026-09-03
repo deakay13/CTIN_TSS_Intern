@@ -1,0 +1,280 @@
+import * as React from "react";
+import { Icon } from "@fluentui/react";
+
+import { useIsMobile } from "@core/hooks";
+import { ActionButton } from "@core/ui/buttons";
+import { InlineAlert } from "@core/ui/InlineAlert";
+import { Modal } from "@core/ui/Modal";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+
+import type {
+  ISlaNotificationPreview,
+  ISlaNotificationPreviewItem,
+  SlaNotificationPreviewItemStatus,
+} from "../../models/ISlaNotification";
+import {
+  slaNotificationChannelLabel,
+  slaStateLabel,
+  slaWarningActionLabel,
+  slaWarningMilestoneLabel,
+  slaWarningRecipientTargetLabel,
+} from "../SlaUiLabels";
+import { SlaMobileCardList } from "../layout/SlaMobileCardList";
+import styles from "../../styles/SlaManagementPage.module.scss";
+
+const previewStatusLabel = (status: SlaNotificationPreviewItemStatus): string => ({
+  New: "Sẽ tạo và gửi",
+  Existing: "Đã có trong hàng đợi",
+  Blocked: "Chưa thể gửi",
+}[status]);
+
+const previewStatusTone = (status: SlaNotificationPreviewItemStatus): string =>
+  status === "Blocked" ? "Breached" : status === "Existing" ? "OnTrack" : "NotStarted";
+
+const identityLabel = (identity: { email: string; displayName?: string }): string =>
+  identity.displayName ? `${identity.displayName} (${identity.email})` : identity.email;
+
+const assigneeLabel = (item: ISlaNotificationPreviewItem): string =>
+  item.assignees.length
+    ? item.assignees.map(identityLabel).join(", ")
+    : "Chưa phân công";
+
+const recipientLabel = (item: ISlaNotificationPreviewItem): string =>
+  item.recipients.length ? item.recipients.join(", ") : "Chưa có email hợp lệ";
+
+const milestoneLabel = (item: ISlaNotificationPreviewItem): string =>
+  item.target || item.milestone
+    ? slaWarningMilestoneLabel(item.target || item.milestone || "")
+    : "—";
+
+const actionLabel = (item: ISlaNotificationPreviewItem): string =>
+  item.action ? slaWarningActionLabel(item.action) : "—";
+
+const recipientTargetLabel = (item: ISlaNotificationPreviewItem): string =>
+  item.recipientTargets.length
+    ? item.recipientTargets.map(slaWarningRecipientTargetLabel).join(", ")
+    : "—";
+
+const uniqueRecipientCount = (items: readonly ISlaNotificationPreviewItem[]): number => {
+  const recipients = new Set<string>();
+  items.forEach((item) => item.recipients.forEach((email) => recipients.add(email.toLowerCase())));
+  return recipients.size;
+};
+
+const uniqueTicketCount = (items: readonly ISlaNotificationPreviewItem[]): number =>
+  new Set(items.map((item) => item.ticketId)).size;
+
+export interface ISlaNotificationPreviewModalProps {
+  isOpen: boolean;
+  preview?: ISlaNotificationPreview;
+  isLoading: boolean;
+  isSending: boolean;
+  error?: string;
+  onClose: () => void;
+  onRetry: () => void | Promise<void>;
+  onConfirm: () => void | Promise<void>;
+}
+
+export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalProps> = ({
+  isOpen,
+  preview,
+  isLoading,
+  isSending,
+  error,
+  onClose,
+  onRetry,
+  onConfirm,
+}) => {
+  const isCompactViewport = useIsMobile(1024);
+  const sendableItems = preview?.items.filter((item) => item.status !== "Blocked") || [];
+  const blockedCount = preview?.items.filter((item) => item.status === "Blocked").length || 0;
+  const ticketCount = preview ? uniqueTicketCount(preview.items) : 0;
+  const emailCount = uniqueRecipientCount(sendableItems);
+
+  const columns = React.useMemo<Column<ISlaNotificationPreviewItem>[]>(() => [
+    {
+      id: "ticket",
+      title: "Ticket đang cảnh báo",
+      width: "190px",
+      render: (item) => (
+        <div className={styles.cellStack}>
+          <strong>{item.ticketCode}</strong>
+          <small>{item.projectName || item.projectCode || item.projectId}</small>
+        </div>
+      ),
+    },
+    {
+      id: "sla",
+      title: "Mốc / hành động",
+      width: "190px",
+      render: (item) => (
+        <div className={styles.cellStack}>
+          <strong>{milestoneLabel(item)}</strong>
+          <small>{actionLabel(item)} · Rule #{item.warningRuleId}</small>
+        </div>
+      ),
+    },
+    {
+      id: "assignee",
+      title: "Người đang đảm nhận",
+      width: "235px",
+      wrapText: true,
+      render: (item) => assigneeLabel(item),
+    },
+    {
+      id: "recipients",
+      title: "Email sẽ nhận",
+      width: "290px",
+      wrapText: true,
+      render: (item) => (
+        <div className={styles.cellStack}>
+          <strong>{recipientLabel(item)}</strong>
+          <small>{recipientTargetLabel(item)}</small>
+        </div>
+      ),
+    },
+    {
+      id: "state",
+      title: "Trạng thái SLA",
+      width: "135px",
+      render: (item) => (
+        <span className={styles.statusPill} data-status={item.state}>
+          {slaStateLabel(item.state)}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      title: "Tình trạng gửi",
+      width: "170px",
+      render: (item) => (
+        <div className={styles.cellStack}>
+          <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
+            {previewStatusLabel(item.status)}
+          </span>
+          {item.issue && <small>{item.issue}</small>}
+          {item.channel && <small>{slaNotificationChannelLabel(item.channel)}</small>}
+        </div>
+      ),
+    },
+  ], []);
+
+  const cards = React.useMemo(() => (preview?.items || []).map((item) => ({
+    key: item.idempotencyKey,
+    title: item.ticketCode,
+    subtitle: item.projectName || item.projectCode || String(item.projectId),
+    status: (
+      <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
+        {previewStatusLabel(item.status)}
+      </span>
+    ),
+    fields: [
+      { label: "Trạng thái SLA", value: slaStateLabel(item.state) },
+      { label: "Mốc / hành động", value: `${milestoneLabel(item)} · ${actionLabel(item)}` },
+      { label: "Người đang đảm nhận", value: assigneeLabel(item) },
+      { label: "Email sẽ nhận", value: recipientLabel(item) },
+      { label: "Nhóm người nhận", value: recipientTargetLabel(item) },
+      { label: "Kênh gửi", value: item.channel ? slaNotificationChannelLabel(item.channel) : "—" },
+      ...(item.issue ? [{ label: "Lý do chưa gửi", value: item.issue }] : []),
+    ],
+    item,
+  })), [preview]);
+
+  return (
+    <Modal
+      closeOnEscape={!isSending}
+      closeOnOverlayClick={false}
+      footer={(
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", width: "100%" }}>
+          <ActionButton
+            disabled={isSending}
+            iconName="Cancel"
+            label="Hủy"
+            onClick={onClose}
+            variant="ghost"
+          />
+          <ActionButton
+            disabled={isLoading || !!error || !sendableItems.length || isSending}
+            iconName="Send"
+            label={sendableItems.length ? `Xác nhận gửi (${sendableItems.length})` : "Không có cảnh báo để gửi"}
+            loading={isSending}
+            onClick={onConfirm}
+            variant="full"
+          />
+        </div>
+      )}
+      headerIcon="Processing"
+      isOpen={isOpen}
+      onClose={onClose}
+      size={isCompactViewport ? "fullscreen" : "xlarge"}
+      title="Kiểm tra cảnh báo SLA trước khi gửi"
+    >
+      {isLoading && (
+        <div aria-live="polite" role="status" style={{ padding: "40px 16px", textAlign: "center", color: "#0f6cbd" }}>
+          <Icon iconName="Spinner" style={{ fontSize: 22, marginRight: "8px" }} />
+          Đang quét Ticket SLA và xác định người nhận...
+        </div>
+      )}
+
+      {!isLoading && error && (
+        <div>
+          <InlineAlert message={error} type="error" />
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }}>
+            <ActionButton iconName="Refresh" label="Thử lại" onClick={onRetry} variant="full" />
+          </div>
+        </div>
+      )}
+
+      {!isLoading && !error && preview && (
+        <>
+          <div
+            aria-live="polite"
+            role="status"
+            style={{ background: "#f5f9fc", border: "1px solid #cfe0ee", borderRadius: "8px", color: "#334e68", display: "flex", flexWrap: "wrap", gap: "8px 20px", marginBottom: "12px", padding: "12px 14px" }}
+          >
+            <strong>Ảnh chụp lúc {preview.asOf.toLocaleString()}</strong>
+            <span>{ticketCount} Ticket đang có cảnh báo</span>
+            <span>{sendableItems.length} dòng sẽ được xử lý</span>
+            <span>{emailCount} email duy nhất</span>
+            <span>Hệ thống sẽ kiểm tra lại ngay trước khi gửi</span>
+          </div>
+
+          {preview.failedTickets > 0 && (
+            <InlineAlert
+              message={`${preview.failedTickets} Ticket không thể đánh giá; vui lòng kiểm tra dữ liệu SLA trước khi gửi.`}
+              type="warning"
+            />
+          )}
+          {blockedCount > 0 && (
+            <div style={{ marginTop: preview.failedTickets > 0 ? "8px" : undefined }}>
+              <InlineAlert
+                message={`${blockedCount} dòng cảnh báo chưa thể gửi vì thiếu dữ liệu nhận hoặc cấu hình SLA. Các dòng này sẽ không được gửi.`}
+                type="warning"
+              />
+            </div>
+          )}
+
+          {!preview.items.length ? (
+            <div style={{ color: "#526779", padding: "40px 16px", textAlign: "center" }}>
+              Không có Ticket nào đang chạm ngưỡng cảnh báo trong phạm vi của bạn.
+            </div>
+          ) : isCompactViewport ? (
+            <SlaMobileCardList cards={cards} />
+          ) : (
+            <div className={styles.slaDesktopTable}>
+              <DataTable
+                columns={columns}
+                emptyDescription="Không có dòng cảnh báo phù hợp."
+                emptyTitle="Chưa có cảnh báo"
+                items={preview.items.slice()}
+                scrollMode="contained"
+              />
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+};
+
+export default SlaNotificationPreviewModal;

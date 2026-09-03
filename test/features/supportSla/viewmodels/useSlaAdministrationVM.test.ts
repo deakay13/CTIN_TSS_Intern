@@ -233,4 +233,39 @@ describe("useSlaAdministrationVM RBAC and version history", () => {
     }));
     hook.unmount();
   });
+
+  it("previews alerting Tickets and recipients without writing or dispatching", async () => {
+    const dataSource = new MockSlaAdministrationDataSource(
+      undefined,
+      () => new Date("2026-07-30T00:00:00.000Z"),
+    );
+    const append = jest.spyOn(dataSource, "appendNotificationIfAbsent");
+    const saveTicketSla = jest.spyOn(dataSource, "saveTicketSla");
+    const dispatch = jest.spyOn(dataSource, "dispatchNotificationsByIds");
+    const hook = await renderHook(
+      (props: { actor: ISlaRuntimeAccess; dataSource: ISlaAdministrationDataSource }) =>
+        useSlaAdministrationVM(props.actor, props.dataSource),
+      { actor: adminAccess(), dataSource },
+    );
+
+    let preview!: Awaited<ReturnType<ReturnType<typeof hook.getResult>["previewNotifications"]>>;
+    await act(async () => {
+      preview = await hook.getResult().previewNotifications();
+    });
+
+    expect(preview).toEqual(expect.objectContaining({
+      totalTickets: 1,
+      evaluatedTickets: 1,
+    }));
+    expect(preview!.items[0]).toEqual(expect.objectContaining({
+      ticketCode: "TSS-202607-1001",
+      assignees: [{ email: "agent@example.test" }],
+      recipients: ["agent@example.test", "teamlead@example.test"],
+      status: "New",
+    }));
+    expect(append).not.toHaveBeenCalled();
+    expect(saveTicketSla).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+    hook.unmount();
+  });
 });

@@ -3,7 +3,7 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
-import { ConfirmDialog, CustomTextField } from "@core/ui/fields";
+import { CustomTextField } from "@core/ui/fields";
 import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -14,10 +14,12 @@ import type {
   ITicketSlaEvent,
   TicketSlaLifecycleState,
 } from "../../models/ITicketSlaLifecycle";
+import type { ISlaNotificationPreview } from "../../models/ISlaNotification";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { slaEventTypeLabel, slaSeverityLabel, slaStateLabel } from "../SlaUiLabels";
 import { SlaControlPanel } from "../events/SlaControlPanel";
 import { SlaNotificationLogPanel } from "../events/SlaNotificationLogPanel";
+import { SlaNotificationPreviewModal } from "../events/SlaNotificationPreviewModal";
 import { SlaQuickActionPanel, type SlaQuickAction } from "../events/SlaQuickActionPanel";
 import { SlaMobileCardList } from "../layout/SlaMobileCardList";
 import { SlaReviewGrid } from "../flow/SlaReviewGrid";
@@ -107,7 +109,10 @@ export const SlaEventsSection: React.FC<{
   const [quickAction, setQuickAction] = React.useState<SlaQuickAction>();
   const [recalculationReason, setRecalculationReason] = React.useState("");
   const [showNotificationLog, setShowNotificationLog] = React.useState(false);
-  const [isNotificationConfirmationOpen, setIsNotificationConfirmationOpen] = React.useState(false);
+  const [isNotificationPreviewOpen, setIsNotificationPreviewOpen] = React.useState(false);
+  const [isLoadingNotificationPreview, setIsLoadingNotificationPreview] = React.useState(false);
+  const [notificationPreview, setNotificationPreview] = React.useState<ISlaNotificationPreview>();
+  const [notificationPreviewError, setNotificationPreviewError] = React.useState<string>();
   const [isEvaluatingNotifications, setIsEvaluatingNotifications] = React.useState(false);
   const isResolved = !!vm.ticketSla.snapshot.actuals.resolvedAt;
 
@@ -203,11 +208,32 @@ export const SlaEventsSection: React.FC<{
       } else {
         toast.success(message);
       }
-      setIsNotificationConfirmationOpen(false);
+      setIsNotificationPreviewOpen(false);
       setShowNotificationLog(true);
     } finally {
       setIsEvaluatingNotifications(false);
     }
+  };
+
+  const loadNotificationPreview = async (): Promise<void> => {
+    setIsLoadingNotificationPreview(true);
+    setNotificationPreview(undefined);
+    setNotificationPreviewError(undefined);
+    try {
+      const result = await vm.previewNotifications();
+      if (!result) {
+        setNotificationPreviewError(vm.error || "Không thể quét cảnh báo SLA.");
+        return;
+      }
+      setNotificationPreview(result);
+    } finally {
+      setIsLoadingNotificationPreview(false);
+    }
+  };
+
+  const openNotificationPreview = (): void => {
+    setIsNotificationPreviewOpen(true);
+    void loadNotificationPreview();
   };
 
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
@@ -217,9 +243,9 @@ export const SlaEventsSection: React.FC<{
       iconName: "Processing",
       intent: "primary",
       visible: vm.canManageNotifications,
-      disabled: isEvaluatingNotifications,
-      loading: isEvaluatingNotifications,
-      onInvoke: () => setIsNotificationConfirmationOpen(true),
+      disabled: isEvaluatingNotifications || isLoadingNotificationPreview,
+      loading: isEvaluatingNotifications || isLoadingNotificationPreview,
+      onInvoke: openNotificationPreview,
       ariaLabel: "Quét và gửi cảnh báo SLA",
     },
     {
@@ -230,7 +256,7 @@ export const SlaEventsSection: React.FC<{
       onInvoke: () => setShowNotificationLog((current) => !current),
       ariaLabel: showNotificationLog ? "Quay lại danh sách sự kiện SLA" : "Xem nhật ký cảnh báo SLA",
     },
-  ], [isEvaluatingNotifications, showNotificationLog, vm.canManageNotifications]);
+  ], [isEvaluatingNotifications, isLoadingNotificationPreview, openNotificationPreview, showNotificationLog, vm.canManageNotifications]);
   useRegisterMobileActions("sla-events", mobileActions);
 
   const quickActions = (aggregate: typeof ticketItems[number]["aggregate"]) => ([
@@ -313,8 +339,8 @@ export const SlaEventsSection: React.FC<{
                   <ActionButton
                     iconName="Processing"
                     label="Quét và gửi cảnh báo"
-                    loading={isEvaluatingNotifications}
-                    onClick={() => setIsNotificationConfirmationOpen(true)}
+                    loading={isEvaluatingNotifications || isLoadingNotificationPreview}
+                    onClick={openNotificationPreview}
                     variant="full"
                   />
                 )}
@@ -559,16 +585,17 @@ export const SlaEventsSection: React.FC<{
         </div>
       </section>
 
-      <ConfirmDialog
-        cancelDisabled={isEvaluatingNotifications}
-        confirmDisabled={isEvaluatingNotifications}
-        confirmLabel={isEvaluatingNotifications ? "Đang xử lý..." : "Xác nhận"}
-        isConfirmLoading={isEvaluatingNotifications}
-        open={isNotificationConfirmationOpen}
-        subText="Hệ thống sẽ kiểm tra các Ticket SLA trong phạm vi bạn quản lý, tạo thông báo chưa tồn tại và gửi email cho người nhận được cấu hình."
-        title="Quét và gửi cảnh báo SLA?"
-        onCancel={() => setIsNotificationConfirmationOpen(false)}
+      <SlaNotificationPreviewModal
+        error={notificationPreviewError}
+        isLoading={isLoadingNotificationPreview}
+        isOpen={isNotificationPreviewOpen}
+        isSending={isEvaluatingNotifications}
+        onClose={() => {
+          if (!isEvaluatingNotifications) setIsNotificationPreviewOpen(false);
+        }}
         onConfirm={() => { void evaluateNotifications(); }}
+        onRetry={loadNotificationPreview}
+        preview={notificationPreview}
       />
 
       <Modal

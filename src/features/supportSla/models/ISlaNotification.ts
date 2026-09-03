@@ -3,17 +3,31 @@ import type {
   SlaWarningAction,
   SlaWarningRecipientTarget,
 } from "./ISlaPolicyAdministration";
-import type { ITicketSlaAggregate, ITicketSlaReadModel } from "./ITicketSlaLifecycle";
+import type {
+  ITicketSlaAggregate,
+  ITicketSlaReadModel,
+  TicketSlaLifecycleState,
+} from "./ITicketSlaLifecycle";
 import type { ISlaProjectionCalendar, TicketSlaTarget } from "./ITicketSla";
+import type { TicketSeverity } from "@features/supportCore";
 
 export const SLA_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
 export type SlaNotificationChannel = (typeof SLA_NOTIFICATION_CHANNELS)[number];
 export const SLA_NOTIFICATION_STATUSES = ["Pending", "Processing", "Sent", "Failed", "DeadLetter"] as const;
 export type SlaNotificationStatus = (typeof SLA_NOTIFICATION_STATUSES)[number];
 
+export type SlaNotificationPreviewItemStatus = "New" | "Existing" | "Blocked";
+
+export interface ISlaRecipientIdentity {
+  email: string;
+  displayName?: string;
+}
+
 export interface ISlaRecipientContext {
   /** Recipient emails resolved from the current Ticket assignment context. */
   targets: Readonly<Partial<Record<SlaWarningRecipientTarget, readonly string[]>>>;
+  /** Optional display identities for preview screens. Email remains the source of truth for delivery. */
+  identities?: Readonly<Partial<Record<SlaWarningRecipientTarget, readonly ISlaRecipientIdentity[]>>>;
 }
 
 export interface ISlaNotificationOutboxRecord {
@@ -52,6 +66,39 @@ export interface ISlaNotificationEvaluationIssue {
 
 export interface ISlaNotificationEvaluation {
   candidates: readonly ISlaNotificationOutboxRecord[];
+  issues: readonly ISlaNotificationEvaluationIssue[];
+}
+
+export interface ISlaNotificationPreviewItem {
+  idempotencyKey: string;
+  ticketSlaId?: number;
+  ticketId: number;
+  ticketCode: string;
+  projectId: number;
+  projectCode?: string;
+  projectName?: string;
+  severity: TicketSeverity;
+  state: TicketSlaLifecycleState;
+  policyCode?: string;
+  warningRuleId: number;
+  milestone?: string;
+  target?: TicketSlaTarget;
+  action?: SlaWarningAction;
+  channel?: SlaNotificationChannel;
+  recipientTargets: readonly SlaWarningRecipientTarget[];
+  assignees: readonly ISlaRecipientIdentity[];
+  recipients: readonly string[];
+  status: SlaNotificationPreviewItemStatus;
+  issue?: string;
+}
+
+export interface ISlaNotificationPreview {
+  asOf: Date;
+  totalTickets: number;
+  evaluatedTickets: number;
+  skippedTickets: number;
+  failedTickets: number;
+  items: readonly ISlaNotificationPreviewItem[];
   issues: readonly ISlaNotificationEvaluationIssue[];
 }
 
