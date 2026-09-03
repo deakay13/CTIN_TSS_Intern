@@ -72,23 +72,54 @@ const rmaOutcomeLabel = (outcome?: string): string => outcome ? RMA_OUTCOME_LABE
 
 const TimelineItem: React.FC<{ event: IRmaEvent }> = ({ event }) => (
   <li className={styles.timelineItem}>
-    <strong>{RMA_EVENT_LABELS[event.eventType] || event.eventType}</strong>
-    <div className={styles.timelineMeta}>
-      {event.occurredAt.slice(0, 16).replace("T", " ")} · {event.actorDisplayNameSnapshot || event.actorEmailSnapshot}
+    <div className={styles.timelineHeader}>
+      <strong className={styles.timelineActor}>
+        {event.actorDisplayNameSnapshot || event.actorEmailSnapshot || "Hệ thống"}
+      </strong>
+      {event.statusAfter && (
+        <span className={styles.timelineStatusBadge}>
+          {rmaStatusLabel(event.statusAfter)}
+        </span>
+      )}
     </div>
-    {event.reason && <div>Lý do: {event.reason}</div>}
-    {event.statusAfter && <div>Chuyển sang: {rmaStatusLabel(event.statusAfter)}</div>}
-    {event.persistenceState !== "Completed" && <div>Trạng thái lưu: {event.persistenceState}</div>}
+    <div className={styles.timelineEventName}>
+      {RMA_EVENT_LABELS[event.eventType] || event.eventType}
+    </div>
+    <div className={styles.timelineMeta}>
+      {event.occurredAt.slice(0, 16).replace("T", " ")}
+    </div>
+    {event.reason && (
+      <div className={styles.timelineReason}>
+        <strong>Lý do:</strong> {event.reason}
+      </div>
+    )}
+    {event.statusAfter && (
+      <div className={styles.timelineTransition}>
+        Chuyển sang: {rmaStatusLabel(event.statusAfter)}
+      </div>
+    )}
+    {event.persistenceState !== "Completed" && (
+      <div>Trạng thái lưu: {event.persistenceState}</div>
+    )}
   </li>
 );
 
 const CommunicationCard: React.FC<{
   vm: ReturnType<typeof useRmaDetailVM>;
 }> = ({ vm }) => (
-  <section className={`${styles.surface} ${styles.fullWidth}`} aria-labelledby="rma-communication-title">
+  <section className={styles.surface} aria-labelledby="rma-communication-title">
     <div className={styles.communicationHeader}>
-      <h2 id="rma-communication-title" style={{ fontSize: 18, margin: 0 }}>Trao đổi với hãng</h2>
-      {vm.communicationState === "unavailable" && <DefaultButton text="Thử lại" iconProps={{ iconName: "Refresh" }} onClick={() => void vm.retryCommunication()} />}
+      <h2 id="rma-communication-title" className={styles.sectionTitle}>
+        <Icon iconName="Mail" className={styles.sectionIcon} aria-hidden="true" />
+        Trao đổi với hãng
+      </h2>
+      {vm.communicationState === "unavailable" && (
+        <DefaultButton
+          text="Thử lại"
+          iconProps={{ iconName: "Refresh" }}
+          onClick={() => void vm.retryCommunication()}
+        />
+      )}
     </div>
     {vm.communicationState === "loading" && <PageState kind="loading" message="Đang tải trao đổi với hãng..." />}
     {vm.communicationState === "empty" && <PageState kind="empty" message="Chưa liên kết luồng trao đổi với hãng." />}
@@ -158,61 +189,132 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
         <RmaStatusBar source={item} />
       </section>
 
-      <div className={styles.detailSections}>
-        <section className={styles.surface} aria-labelledby="rma-vendor-heading">
-          <h2 id="rma-vendor-heading" style={{ fontSize: 18, marginTop: 0 }}>Thông tin hãng</h2>
-          <div className={styles.detailGrid}>
-            <Field label="Hãng" value={item.vendorName || item.vendorCode || `#${item.vendorId}`} />
-            <Field label="SR hãng" value={item.vendorSrNumber} />
-            <Field label="Mã RMA hãng" value={item.vendorRmaNumber} />
-            <Field label="Kết quả" value={rmaOutcomeLabel(item.outcomeType)} />
-          </div>
-        </section>
-        <section className={styles.surface} aria-labelledby="rma-ticket-heading">
-          <h2 id="rma-ticket-heading" style={{ fontSize: 18, marginTop: 0 }}>Ticket & SLA (chỉ đọc)</h2>
-          <div className={styles.detailGrid}>
-            <Field label="Ticket" value={<Link onClick={() => onOpenTicket?.(item.ticketId)}>{vm.ticket?.code || item.ticketCode || `#${item.ticketId}`}</Link>} />
-            <Field label="Trạng thái Ticket" value={vm.ticket?.status} />
-            <Field label="Lý do chờ" value={vm.ticket?.waitingReason} />
-            <Field label="SLA" value={vm.ticket?.slaState} />
-            <Field label="Hạn SLA" value={vm.ticket?.slaDeadline?.slice(0, 16).replace("T", " ")} />
-          </div>
-        </section>
-        <section className={styles.surface} aria-labelledby="rma-device-heading">
-          <h2 id="rma-device-heading" style={{ fontSize: 18, marginTop: 0 }}>Thiết bị</h2>
-          <div className={styles.detailGrid}>
-            <Field label="Thiết bị cũ" value={item.oldDeviceCode || `#${item.oldDeviceId}`} />
-            <Field label="Serial cũ" value={item.oldSerialSnapshot} />
-            <Field label="Thiết bị thay thế" value={item.newDeviceCode || (item.newDeviceId ? `#${item.newDeviceId}` : undefined)} />
-            <Field label="Serial mới" value={item.newSerialCandidate} />
-          </div>
-        </section>
-        <section className={styles.surface} aria-labelledby="rma-milestone-heading">
-          <h2 id="rma-milestone-heading" style={{ fontSize: 18, marginTop: 0 }}>Các mốc nghiệp vụ</h2>
-          <div className={styles.milestoneGrid}>
-            <Field label="Tạo RMA" value={item.rmaCreatedAt} />
-            <Field label="Gửi hãng" value={item.submittedToVendorAt} />
-            <Field label="Hãng xử lý" value={item.vendorProcessingAt} />
-            <Field label="Nhận thiết bị tốt" value={item.goodDeviceReceivedAt} />
-            <Field label="Lắp đặt/xác minh" value={item.customerInstalledAt} />
-            <Field label="Nhập kho hàng lỗi" value={item.defectiveDeviceReceivedAt} />
-            <Field label="Trả hàng lỗi" value={item.defectiveDeviceReturnedAt} />
-            <Field label="Đóng" value={item.closedAt} />
-          </div>
-        </section>
-        <section className={`${styles.surface} ${styles.fullWidth}`} aria-labelledby="rma-notes-heading">
-          <h2 id="rma-notes-heading" style={{ fontSize: 18, marginTop: 0 }}>Ghi chú & bằng chứng</h2>
-          <p>{item.notes || "Chưa có ghi chú."}</p>
-          <div className={styles.evidenceList}>
-            {vm.attachments.map((attachment) => <Link key={attachment.uniqueId || attachment.url} href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.name}</Link>)}
-            {vm.attachments.length === 0 && <span>Chưa có tệp đính kèm.</span>}
-          </div>
-        </section>
-        <CommunicationCard vm={vm} />
-        <section className={`${styles.surface} ${styles.fullWidth}`} aria-labelledby="rma-timeline-heading">
-          <h2 id="rma-timeline-heading" style={{ fontSize: 18, marginTop: 0 }}>Dòng thời gian</h2>
-          {vm.timeline.length ? <ol className={styles.timeline}>{vm.timeline.map((event) => <TimelineItem key={event.id} event={event} />)}</ol> : <PageState kind="empty" message="Chưa có sự kiện RMA." />}
-        </section>
+      <div className={styles.detailLayout}>
+        <div className={styles.detailMainColumn}>
+          <section className={styles.surface} aria-labelledby="rma-vendor-device-heading">
+            <h2 id="rma-vendor-device-heading" className={styles.sectionTitle}>
+              <Icon iconName="Devices3" className={styles.sectionIcon} aria-hidden="true" />
+              Thông tin Thiết bị & Hãng
+            </h2>
+            <div className={styles.subBlock}>
+              <h3 className={styles.subBlockTitle}>Thông tin hãng</h3>
+              <div className={styles.detailGrid}>
+                <Field label="Hãng" value={item.vendorName || item.vendorCode || `#${item.vendorId}`} />
+                <Field label="SR hãng" value={item.vendorSrNumber} />
+                <Field label="Mã RMA hãng" value={item.vendorRmaNumber} />
+                <Field label="Kết quả" value={rmaOutcomeLabel(item.outcomeType)} />
+              </div>
+            </div>
+            <div className={styles.subBlock}>
+              <h3 className={styles.subBlockTitle}>Thiết bị</h3>
+              <div className={styles.detailGrid}>
+                <Field label="Thiết bị cũ" value={item.oldDeviceCode || `#${item.oldDeviceId}`} />
+                <Field label="Serial cũ" value={item.oldSerialSnapshot} />
+                <Field label="Thiết bị thay thế" value={item.newDeviceCode || (item.newDeviceId ? `#${item.newDeviceId}` : undefined)} />
+                <Field label="Serial mới" value={item.newSerialCandidate} />
+              </div>
+            </div>
+          </section>
+
+          <section className={styles.surface} aria-labelledby="rma-milestone-heading">
+            <h2 id="rma-milestone-heading" className={styles.sectionTitle}>
+              <Icon iconName="Milestone" className={styles.sectionIcon} aria-hidden="true" />
+              Các mốc nghiệp vụ
+            </h2>
+            <div className={styles.milestoneGrid}>
+              <Field label="Tạo RMA" value={item.rmaCreatedAt} />
+              <Field label="Gửi hãng" value={item.submittedToVendorAt} />
+              <Field label="Hãng xử lý" value={item.vendorProcessingAt} />
+              <Field label="Nhận thiết bị tốt" value={item.goodDeviceReceivedAt} />
+              <Field label="Lắp đặt/xác minh" value={item.customerInstalledAt} />
+              <Field label="Nhập kho hàng lỗi" value={item.defectiveDeviceReceivedAt} />
+              <Field label="Trả hàng lỗi" value={item.defectiveDeviceReturnedAt} />
+              <Field label="Đóng" value={item.closedAt} />
+            </div>
+          </section>
+
+          <section className={styles.surface} aria-labelledby="rma-notes-heading">
+            <h2 id="rma-notes-heading" className={styles.sectionTitle}>
+              <Icon iconName="FileComment" className={styles.sectionIcon} aria-hidden="true" />
+              Ghi chú & bằng chứng
+            </h2>
+            <p className={styles.notesText}>{item.notes || "Chưa có ghi chú."}</p>
+            <div className={styles.evidenceList}>
+              {vm.attachments.map((attachment) => (
+                <Link key={attachment.uniqueId || attachment.url} href={attachment.url} target="_blank" rel="noopener noreferrer" className={styles.attachmentChip}>
+                  <Icon iconName="Attach" aria-hidden="true" />
+                  <span>{attachment.name}</span>
+                </Link>
+              ))}
+              {vm.attachments.length === 0 && <span>Chưa có tệp đính kèm.</span>}
+            </div>
+          </section>
+
+          <CommunicationCard vm={vm} />
+        </div>
+
+        <div className={styles.detailSideColumn}>
+          <section className={styles.surface} aria-labelledby="rma-ticket-heading">
+            <h2 id="rma-ticket-heading" className={styles.sectionTitle}>
+              <Icon iconName="Ticket" className={styles.sectionIcon} aria-hidden="true" />
+              Ticket & SLA (chỉ đọc)
+            </h2>
+            <div className={styles.sideFields}>
+              <Field
+                label="Ticket"
+                value={
+                  <Link onClick={() => onOpenTicket?.(item.ticketId)} className={styles.ticketLink}>
+                    <Icon iconName="NavigateExternalInline" aria-hidden="true" />
+                    <strong>{vm.ticket?.code || item.ticketCode || `#${item.ticketId}`}</strong>
+                  </Link>
+                }
+              />
+              <Field
+                label="Trạng thái Ticket"
+                value={
+                  vm.ticket?.status ? (
+                    <span className={styles.ticketStatusBadge}>{vm.ticket.status}</span>
+                  ) : undefined
+                }
+              />
+              {vm.ticket?.waitingReason && (
+                <Field label="Lý do chờ" value={vm.ticket.waitingReason} />
+              )}
+              <Field
+                label="SLA"
+                value={
+                  vm.ticket?.slaState ? (
+                    <span className={styles.slaBadge}>
+                      <Icon iconName="Clock" aria-hidden="true" />
+                      {vm.ticket.slaState}
+                    </span>
+                  ) : undefined
+                }
+              />
+              <Field
+                label="Hạn SLA"
+                value={vm.ticket?.slaDeadline?.slice(0, 16).replace("T", " ")}
+              />
+            </div>
+          </section>
+
+          <section className={styles.surface} aria-labelledby="rma-timeline-heading">
+            <div className={styles.timelineCardHeader}>
+              <h2 id="rma-timeline-heading" className={styles.sectionTitle}>
+                <Icon iconName="History" className={styles.sectionIcon} aria-hidden="true" />
+                Dòng thời gian
+              </h2>
+              <span className={styles.timelineCountBadge}>{vm.timeline.length} sự kiện</span>
+            </div>
+            {vm.timeline.length ? (
+              <ol className={styles.timeline}>
+                {vm.timeline.map((event) => <TimelineItem key={event.id} event={event} />)}
+              </ol>
+            ) : (
+              <PageState kind="empty" message="Chưa có sự kiện RMA." />
+            )}
+          </section>
+        </div>
       </div>
       <RmaActionDialogs
         action={selectedAction}
