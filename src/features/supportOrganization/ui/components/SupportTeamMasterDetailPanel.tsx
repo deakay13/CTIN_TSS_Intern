@@ -28,7 +28,6 @@ import { SupportTeamViewModel } from '../viewModels/SupportTeamViewModel';
 import { TssEmployeeViewModel } from '../viewModels/TssEmployeeViewModel';
 import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewModel';
 import { TeamScopeListPanel } from './TeamScopeListPanel';
-import { TeamRoutingCoveragePanel } from './TeamRoutingCoveragePanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
@@ -1547,11 +1546,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               {viewModel.selectedTeam && (
                 <PivotItem headerText="Phạm vi nhận Ticket" itemIcon="BranchMerge">
                   <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
-                    <TeamRoutingCoveragePanel
-                      coverage={viewModel.getEffectiveRoutingCoverage()}
-                      isLoading={viewModel.isCapabilityLoading}
-                      errorMessage={viewModel.capabilityErrorMessage}
-                    />
                     <TeamScopeListPanel
                       context={context}
                       referenceService={scopeReferenceService}
@@ -1570,6 +1564,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   </Stack>
                 </PivotItem>
               )}
+
             </Pivot>
             </div>
 

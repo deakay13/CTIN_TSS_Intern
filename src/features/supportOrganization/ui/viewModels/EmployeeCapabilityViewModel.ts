@@ -3,6 +3,7 @@ import type {
   EmployeeCapabilityRegion,
   EmployeeCapabilityRole,
   IEmployeeCapability,
+  IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityProjectPage,
   IEmployeeCapabilitySnapshot,
@@ -82,6 +83,21 @@ export class EmployeeCapabilityViewModel {
     try {
       if (id !== undefined) await this.service.update(id, draft);
       else await this.service.create(draft);
+      await this.reloadAfterMutation();
+      return !this.errorMessage;
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể lưu năng lực.");
+      return false;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  public async saveBatch(draft: IEmployeeCapabilityBatchDraft): Promise<boolean> {
+    this.isSaving = true;
+    this.errorMessage = undefined;
+    try {
+      await this.service.createMany(draft);
       await this.reloadAfterMutation();
       return !this.errorMessage;
     } catch (error) {

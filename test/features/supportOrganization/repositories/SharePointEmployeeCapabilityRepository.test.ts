@@ -121,6 +121,63 @@ describe("SharePointEmployeeCapabilityRepository", () => {
     expect(addItem.mock.calls[1][1]).not.toHaveProperty("ProjectIdId");
   });
 
+  it("creates each batch specialization as its own SharePoint item", async () => {
+    const repository = new SharePointEmployeeCapabilityRepository({} as any);
+    const addItem = jest.spyOn(repository as any, "addItem")
+      .mockResolvedValueOnce({ Id: 41 })
+      .mockResolvedValueOnce({ Id: 42 });
+    jest.spyOn(repository, "getSnapshot").mockResolvedValue({
+      capabilities: [],
+      employees: [{ id: 12, title: "Nguyễn Văn An", employeeCode: "EMP-12", isActive: true }],
+      domains: [{ id: 3, title: "Hạ tầng", isActive: true }],
+      specializations: [
+        { id: 22, code: "NETWORK-ROUTING", title: "Định tuyến mạng", domainId: 3, isActive: true },
+        { id: 23, code: "DATABASE", title: "Cơ sở dữ liệu", domainId: 3, isActive: true },
+      ],
+      projects: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
+    });
+
+    await repository.createMany([
+      { draft, capabilityKey: capabilityItem.CapabilityKey },
+      {
+        draft: { ...draft, specializationId: 23, capabilityRole: "Support" },
+        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc|ROLE:Support|PRJ:PRJ-CRM",
+      },
+    ]);
+
+    expect(addItem).toHaveBeenCalledTimes(2);
+    expect(addItem.mock.calls[0][1]).toEqual(expect.objectContaining({ SpecializationIdId: 22 }));
+    expect(addItem.mock.calls[1][1]).toEqual(expect.objectContaining({ SpecializationIdId: 23 }));
+  });
+
+  it("rolls back previously created items when a later batch write fails", async () => {
+    const repository = new SharePointEmployeeCapabilityRepository({} as any);
+    const addItem = jest.spyOn(repository as any, "addItem")
+      .mockResolvedValueOnce({ Id: 41 })
+      .mockRejectedValueOnce(new Error("second item failed"));
+    const deleteItem = jest.spyOn(repository as any, "deleteItem").mockResolvedValue(undefined);
+    jest.spyOn(repository, "getSnapshot").mockResolvedValue({
+      capabilities: [],
+      employees: [{ id: 12, title: "Nguyễn Văn An", employeeCode: "EMP-12", isActive: true }],
+      domains: [{ id: 3, title: "Hạ tầng", isActive: true }],
+      specializations: [
+        { id: 22, code: "NETWORK-ROUTING", title: "Định tuyến mạng", domainId: 3, isActive: true },
+        { id: 23, code: "DATABASE", title: "Cơ sở dữ liệu", domainId: 3, isActive: true },
+      ],
+      projects: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
+    });
+
+    await expect(repository.createMany([
+      { draft, capabilityKey: capabilityItem.CapabilityKey },
+      {
+        draft: { ...draft, specializationId: 23, capabilityRole: "Support" },
+        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc|ROLE:Support|PRJ:PRJ-CRM",
+      },
+    ])).rejects.toThrow("second item failed");
+
+    expect(deleteItem).toHaveBeenCalledWith("TSS_EmployeeCapabilities", 41);
+  });
+
   it("updates only mutable capability fields", async () => {
     const repository = new SharePointEmployeeCapabilityRepository({} as any);
     const updateItem = jest.spyOn(repository as any, "updateItem").mockResolvedValue({ Id: 40 });

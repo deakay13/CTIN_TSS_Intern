@@ -7,6 +7,7 @@ import type {
   EmployeeCapabilityRegion,
   EmployeeCapabilityRole,
   IEmployeeCapability,
+  IEmployeeCapabilityCreateInput,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityEmployeeReference,
   IEmployeeCapabilityMutableFields,
@@ -104,38 +105,95 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
   }
 
   public async create(draft: IEmployeeCapabilityDraft, capabilityKey: string): Promise<IEmployeeCapability> {
-    const snapshot = await this.getSnapshot();
-    const employee = snapshot.employees.find((item) => item.id === draft.employeeId);
-    const specialization = snapshot.specializations.find((item) => item.id === draft.specializationId);
-    const domain = specialization && snapshot.domains.find((item) => item.id === specialization.domainId);
-    const project = draft.projectId === undefined
-      ? undefined
-      : snapshot.projects.find((item) => item.id === draft.projectId) || await this.getProjectById(draft.projectId);
-    if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
-      throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
+    const records = await this.createMany([{ draft, capabilityKey }]);
+    const record = records[0];
+    if (!record) throw new Error("Không thể tạo năng lực.");
+    return record;
+  }
+
+  public async createMany(items: readonly IEmployeeCapabilityCreateInput[]): Promise<readonly IEmployeeCapability[]> {
+    if (items.length === 0) return [];
+
+    let snapshot = await this.getSnapshot();
+    const projectId = items[0].draft.projectId;
+    if (items.some((item) => item.draft.projectId !== projectId)) {
+      throw new Error("Các năng lực trong cùng một lần tạo phải dùng chung Dự án.");
+    }
+    if (projectId !== undefined && !snapshot.projects.some((project) => project.id === projectId)) {
+      const project = await this.getProjectById(projectId);
+      if (project) snapshot = { ...snapshot, projects: [...snapshot.projects, project] };
     }
 
-    const created = await this.addItem<any>(LISTS.capabilities, this.createPayload(draft, capabilityKey, employee, specialization));
-    return {
-      id: this.requiredId(created, "Năng lực"),
-      capabilityKey,
-      employeeId: draft.employeeId,
-      employeeTitle: employee.title,
-      specializationId: draft.specializationId,
-      specializationTitle: specialization.title,
-      specializationCode: specialization.code,
-      domainId: domain.id,
-      domainTitle: domain.title,
-      projectId: draft.projectId,
-      projectTitle: project?.title,
-      projectCode: project?.code,
-      region: draft.region,
-      maxSupportLevel: draft.maxSupportLevel,
-      capabilityRole: draft.capabilityRole,
-      effectiveFrom: draft.effectiveFrom,
-      effectiveTo: draft.effectiveTo,
-      isActive: draft.isActive,
-    };
+    const prepared = items.map(({ draft, capabilityKey }) => {
+      const employee = snapshot.employees.find((item) => item.id === draft.employeeId);
+      const specialization = snapshot.specializations.find((item) => item.id === draft.specializationId);
+      const domain = specialization && snapshot.domains.find((item) => item.id === specialization.domainId);
+      const project = draft.projectId === undefined
+        ? undefined
+        : snapshot.projects.find((item) => item.id === draft.projectId);
+      if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
+        throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
+      }
+      return { draft, capabilityKey, employee, specialization, domain, project };
+    });
+
+    const existingKeys = new Set(snapshot.capabilities.map((item) => item.capabilityKey));
+    const batchKeys = new Set<string>();
+    if (prepared.some(({ capabilityKey }) => {
+      if (existingKeys.has(capabilityKey) || batchKeys.has(capabilityKey)) return true;
+      batchKeys.add(capabilityKey);
+      return false;
+    })) {
+      throw new Error("Capability đã tồn tại.");
+    }
+
+    const createdRecords: IEmployeeCapability[] = [];
+    const createdIds: number[] = [];
+    try {
+      for (const item of prepared) {
+        const created = await this.addItem<any>(
+          LISTS.capabilities,
+          this.createPayload(item.draft, item.capabilityKey, item.employee, item.specialization),
+        );
+        const id = this.requiredId(created, "Năng lực");
+        createdIds.push(id);
+        createdRecords.push({
+          id,
+          capabilityKey: item.capabilityKey,
+          employeeId: item.draft.employeeId,
+          employeeTitle: item.employee.title,
+          specializationId: item.draft.specializationId,
+          specializationTitle: item.specialization.title,
+          specializationCode: item.specialization.code,
+          domainId: item.domain.id,
+          domainTitle: item.domain.title,
+          projectId: item.draft.projectId,
+          projectTitle: item.project?.title,
+          projectCode: item.project?.code,
+          region: item.draft.region,
+          maxSupportLevel: item.draft.maxSupportLevel,
+          capabilityRole: item.draft.capabilityRole,
+          effectiveFrom: item.draft.effectiveFrom,
+          effectiveTo: item.draft.effectiveTo,
+          isActive: item.draft.isActive,
+        });
+      }
+      return createdRecords;
+    } catch (error) {
+      let cleanupFailed = false;
+      await Promise.all(createdIds.map(async (id) => {
+        try {
+          await this.deleteItem(LISTS.capabilities, id);
+        } catch (_cleanupError) {
+          cleanupFailed = true;
+        }
+      }));
+      if (cleanupFailed) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`Đã tạo một phần năng lực nhưng không thể hoàn tác. ${message}`);
+      }
+      throw error;
+    }
   }
 
   public async update(id: number, updates: IEmployeeCapabilityMutableFields): Promise<IEmployeeCapability> {
