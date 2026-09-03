@@ -103,6 +103,28 @@ describe("SlaTicketGatewayAdapter", () => {
     )).toBe(120);
   });
 
+  it("records a FirstResponse for an OutOfScope aggregate without a Project", async () => {
+    const integration = {
+      recordFirstResponse: jest.fn(async (...args: unknown[]) => args[0] as ITicketSlaAggregate),
+    };
+    const outOfScope = aggregate();
+    outOfScope.snapshot = { ...outOfScope.snapshot, projectId: 0 };
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      integration as any,
+      { loadByTicketId: async () => outOfScope },
+    );
+
+    await expect(gateway.signalMilestone(839, "FirstResponse", new Date("2026-08-12T14:00:00.000Z")))
+      .resolves.toBeUndefined();
+    expect(integration.recordFirstResponse).toHaveBeenCalledWith(
+      outOfScope,
+      expect.any(Date),
+      "TKT",
+      expect.anything(),
+    );
+  });
+
   it("rechecks the SharePoint action and project scope before pausing", async () => {
     const persisted: ITicketSlaAggregate[] = [];
     const isResourceAllowed = jest.fn(() => false);

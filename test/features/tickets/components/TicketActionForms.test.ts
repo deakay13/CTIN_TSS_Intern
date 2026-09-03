@@ -291,6 +291,33 @@ describe("Tickets - Action Forms Suite", () => {
       renderer.unmount();
     });
 
+    it("maps an internal RMA link to the activity content and removes the duplicate link row", () => {
+      const content = "[RMA] RMA-20260903-OPENE20E - VendorRejected - VendorRejected";
+      const displayedContent = "[RMA] RMA-20260903-OPENE20E - VendorRejected";
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          activityType: "Worklog",
+          actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          changes: { content },
+          links: [{
+            label: "RMA-20260903-OPENE20E",
+            url: "https://test.local/sites/tss#/assets?section=rma&rmaId=31",
+          }],
+        }],
+      }));
+      const rmaLink = renderer.root.findAllByType("a").find((link) => link.props.href.indexOf("rmaId=31") >= 0);
+
+      expect(rmaLink).toBeDefined();
+      expect(rmaLink?.children.join("")).toBe(displayedContent);
+      expect(rmaLink?.props.className).toBe("activityContentLink");
+      expect(rmaLink?.props.target).toBeUndefined();
+      expect(renderer.root.findAllByProps({ "aria-label": "Liên kết của hoạt động" })).toHaveLength(0);
+      renderer.unmount();
+    });
+
     it("renders fields and answers from the linked immutable snapshot", () => {
       const renderer = create(React.createElement(TicketTimeline, {
         events: [],
@@ -585,8 +612,10 @@ describe("Tickets - Action Forms Suite", () => {
         version: '"4"',
       };
       const catalogAdapter = {
-        loadCustomers: jest.fn().mockResolvedValue([{ id: 52, label: "Customer 52" }]),
-        loadProjects: jest.fn().mockResolvedValue([{ id: 101, customerId: 52, label: "Project 101" }]),
+        loadCustomers: jest.fn().mockResolvedValue([]),
+        loadCustomersForScopeCorrection: jest.fn().mockResolvedValue([{ id: 52, label: "Customer 52" }]),
+        loadProjects: jest.fn().mockResolvedValue([]),
+        loadProjectsForScopeCorrection: jest.fn().mockResolvedValue([{ id: 101, customerId: 52, label: "Project 101" }]),
         loadDevices: jest.fn().mockResolvedValue([{ id: 901, label: "Device 901", serialNumber: "SN-901" }]),
       } as any;
 
@@ -605,7 +634,10 @@ describe("Tickets - Action Forms Suite", () => {
 
       const dropdowns = renderer!.root.findAllByType("dropdown-field" as any);
       expect(dropdowns.map((field) => field.props.value)).toEqual(["52", "101", "901"]);
-      expect(catalogAdapter.loadProjects).toHaveBeenCalledWith(52);
+      expect(catalogAdapter.loadCustomersForScopeCorrection).toHaveBeenCalledTimes(1);
+      expect(catalogAdapter.loadProjectsForScopeCorrection).toHaveBeenCalledWith(52);
+      expect(catalogAdapter.loadCustomers).not.toHaveBeenCalled();
+      expect(catalogAdapter.loadProjects).not.toHaveBeenCalled();
       expect(catalogAdapter.loadDevices).toHaveBeenCalledWith(101);
       renderer!.unmount();
     });

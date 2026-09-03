@@ -62,7 +62,10 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
     }
     let active = true;
     setIsLoadingCustomers(true);
-    void catalogAdapter.loadCustomers().then((loaded) => {
+    const loadCustomers = typeof catalogAdapter.loadCustomersForScopeCorrection === "function"
+      ? catalogAdapter.loadCustomersForScopeCorrection()
+      : catalogAdapter.loadCustomers();
+    void loadCustomers.then((loaded) => {
       if (active) setCustomers(loaded);
     }).catch((loadError) => {
       if (active) setError(toTicketUserMessage(loadError, "Không thể tải danh sách Customer."));
@@ -92,7 +95,10 @@ export const TicketScopeCorrectionForm: React.FC<ITicketScopeCorrectionFormProps
     }
     let active = true;
     setIsLoadingProjects(true);
-    void catalogAdapter.loadProjects(customerId).then((loaded) => {
+    const loadProjects = typeof catalogAdapter.loadProjectsForScopeCorrection === "function"
+      ? catalogAdapter.loadProjectsForScopeCorrection(customerId)
+      : catalogAdapter.loadProjects(customerId);
+    void loadProjects.then((loaded) => {
       if (active && projectRequestVersionRef.current === requestVersion) setProjects(loaded);
     }).catch((loadError) => {
       if (active && projectRequestVersionRef.current === requestVersion) setError(toTicketUserMessage(loadError, "Không thể tải danh sách Dự án."));

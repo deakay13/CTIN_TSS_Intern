@@ -8,6 +8,7 @@ import type {
   IRmaTicketSnapshot,
 } from "@features/rma/contracts/IRmaIntegrationPorts";
 import type { IRmaCase, IRmaEvent } from "@features/rma/domain/RmaTypes";
+import { formatRmaActivitySummary } from "@features/rma/domain/RmaActivitySummary";
 
 interface IRmaTicketStore {
   getById(id: number): Promise<ITicketReadModel | undefined>;
@@ -90,7 +91,11 @@ export class RmaTicketAdapter implements IRmaTicketPort {
       actorEmail: input.event.actorEmailSnapshot,
       actorDisplayName: input.event.actorDisplayNameSnapshot,
       occurredAt: input.event.occurredAt,
-      summary: `[RMA] ${input.rma.code} - ${input.event.eventType} - ${input.event.statusAfter || input.rma.status}`,
+      summary: formatRmaActivitySummary({
+        code: input.rma.code,
+        eventType: input.event.eventType,
+        status: input.event.statusAfter || input.rma.status,
+      }),
       idempotencyKey: `RMA:${input.rma.id}:${input.event.operationKey}:TICKET`,
     });
   }

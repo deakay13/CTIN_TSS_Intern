@@ -15,6 +15,8 @@
 .timeline li > div { min-width: 0; }
 .activityLinks { margin: 4px 0; max-width: 100%; padding-left: 20px; }
 .activityLink { display: inline-block; max-width: 100%; overflow: hidden; overflow-wrap: normal; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; word-break: normal; }
+.activityContentLink { color: #0078d4; display: inline; font-weight: 600; max-width: none; overflow: visible; overflow-wrap: anywhere; text-decoration: underline; text-overflow: clip; white-space: normal; }
+.activityContentLink:focus-visible { outline: 2px solid #005a9e; outline-offset: 2px; }
 .empty { background: #f8fafc; border: 1px dashed #dbe7f3; border-radius: 10px; margin: 0; padding: 24px; text-align: center; }
 .responseError { align-items: center; background: #fff4f4; border: 1px solid #d13438; border-radius: 8px; color: #a4262c; display: flex; gap: 12px; justify-content: space-between; padding: 12px; }
 .responseSnapshot { display: grid; gap: 12px; }

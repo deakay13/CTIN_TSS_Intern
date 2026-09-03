@@ -5,6 +5,7 @@ import type {
   IRmaTicketPort,
 } from "../contracts/IRmaIntegrationPorts";
 import type { IRmaEvent } from "../domain/RmaTypes";
+import { formatRmaActivitySummary } from "../domain/RmaActivitySummary";
 import type { IRmaPostCommitEffects } from "./RmaCaseService";
 
 export interface IRmaPostCommitResult {
@@ -36,7 +37,11 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
         actorEmail: input.event.actorEmailSnapshot,
         actorDisplayName: input.event.actorDisplayNameSnapshot,
         occurredAt: input.event.occurredAt,
-        summary: `[RMA] ${input.rmaCase.code} - ${input.event.eventType} - ${input.event.statusAfter || input.rmaCase.status}`,
+        summary: formatRmaActivitySummary({
+          code: input.rmaCase.code,
+          eventType: input.event.eventType,
+          status: input.event.statusAfter || input.rmaCase.status,
+        }),
         idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:TICKET`,
       });
     } catch {

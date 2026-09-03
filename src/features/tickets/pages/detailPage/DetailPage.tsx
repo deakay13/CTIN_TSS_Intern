@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { InlineAlert } from "@core/ui/InlineAlert";
-import { ActionButton } from "@core/ui/buttons";
 import { PageState } from "@core/ui/page/PageState";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
 import type { ITicketResolutionContent, ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
@@ -41,14 +40,6 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <InlineAlert type="error" message={vm.error} />
       <InlineAlert type="warning" message={vm.slaSyncError} />
-      {vm.slaSyncError && vm.slaSyncRetryable && <ActionButton
-        disabled={vm.isRunningCommand}
-        iconName="Sync"
-        label="Xác nhận & đồng bộ SLA"
-        loading={vm.isRunningCommand}
-        onClick={() => void vm.reconcilePendingSla()}
-        variant="ghost"
-      />}
       <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && <TicketWorkflowActions
         {...workflowActions}

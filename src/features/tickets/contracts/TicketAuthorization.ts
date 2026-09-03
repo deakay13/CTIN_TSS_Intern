@@ -70,7 +70,7 @@ export interface ITicketAuthorizationSnapshot {
   readonly resolvedAt: number;
 }
 
-/** Resource shape used while filtering create-scope catalog options. */
+/** Resource shape used while filtering action-scoped catalog options. */
 export interface ITicketAuthorizationResource extends IDataScopeResourceSnapshot {
   readonly customerId?: number;
 }
