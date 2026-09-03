@@ -72,12 +72,23 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
       filter: "IsActive eq 1",
       top: 200,
     });
-    return items.map((row) => ({
-      id: this.requiredId(row.Id, "Vendor.Id"),
-      code: this.requiredText(row.VendorID, "Vendor.VendorID"),
-      name: this.requiredText(row.VendorName, "Vendor.VendorName"),
-      active: row.IsActive !== false,
-    }));
+    const invalidItemIds: number[] = [];
+    const vendors = items
+      .map((row): IRmaVendorOption | undefined => {
+        const id = this.optionalId(row.Id);
+        const code = this.text(row.VendorID);
+        const name = this.text(row.VendorName);
+        if (!id || !code || !name) {
+          if (id) invalidItemIds.push(id);
+          return undefined;
+        }
+        return { id, code, name, active: row.IsActive !== false };
+      })
+      .filter((vendor): vendor is IRmaVendorOption => vendor !== undefined);
+    if (invalidItemIds.length > 0) {
+      console.warn("[RMA_VENDOR_CATALOG_INVALID_ROWS]", { itemIds: invalidItemIds });
+    }
+    return vendors;
   }
 
   public normalizeSerial(serialNumber: string): string {

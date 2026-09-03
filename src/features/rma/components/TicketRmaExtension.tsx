@@ -22,6 +22,7 @@ const eligibilityText: Readonly<Record<string, string>> = {
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ phạm vi Khách hàng/Dự án",
   RMA_ACTIVE_CASE_EXISTS: "Thiết bị đã có RMA đang hoạt động",
   RMA_DEVICE_PROJECT_MISMATCH: "Thiết bị không thuộc đúng dự án",
+  RMA_OPERATION_FAILED: "Không tải được dữ liệu tạo RMA. Vui lòng tải lại trang.",
 };
 
 export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketId, runtime }) => {

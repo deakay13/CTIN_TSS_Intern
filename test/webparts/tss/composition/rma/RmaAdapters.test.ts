@@ -116,6 +116,27 @@ describe("RMA composition adapters", () => {
     expect(result.value.deviceIds).toEqual([501, 502, 777]);
   });
 
+  test("skips active vendor rows missing required catalog fields", async () => {
+    const adapter = new RmaMdmAdapter({
+      pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},
+    } as any, { resolveDeviceBySerial: jest.fn() });
+    jest.spyOn(adapter, "getAllItems").mockResolvedValue([
+      { Id: 12, VendorID: "CISCO", VendorName: "Cisco", IsActive: true },
+      { Id: 33, VendorID: null, VendorName: null, IsActive: true },
+      { Id: 34, VendorID: "", VendorName: "", IsActive: true },
+    ] as any);
+    const warning = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      await expect(adapter.listVendors()).resolves.toEqual([
+        { id: 12, code: "CISCO", name: "Cisco", active: true },
+      ]);
+      expect(warning).toHaveBeenCalledWith("[RMA_VENDOR_CATALOG_INVALID_ROWS]", { itemIds: [33, 34] });
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   test("uses supported RMA MDM fields for Device and replacement lineage writes", async () => {
     const adapter = new RmaMdmAdapter({
       pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},
