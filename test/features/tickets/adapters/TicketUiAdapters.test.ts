@@ -607,6 +607,48 @@ describe("TicketUiAdapters", () => {
       }]);
       expect(accessGateway.canPerform).toHaveBeenCalledTimes(4);
     });
+
+    it("uses the ticket.status.update data scope for OutOfScope correction catalogs", async () => {
+      const accessGateway = {
+        canPerform: jest.fn(async (_actor: unknown, resource: { id: number }, action: string) =>
+          action === "ticket.status.update" && resource.id === 2,
+        ),
+      };
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {
+          getCustomers: async () => [
+            { id: 1, code: "CUS-1", name: "Customer 1", isActive: true },
+            { id: 2, code: "CUS-2", name: "Customer 2", isActive: true },
+          ],
+          getProjects: async (customerId: number) => [
+            { id: 11, customerId, code: "PRJ-1", name: "Project 1", isActive: true },
+            { id: 2, customerId, code: "PRJ-2", name: "Project 2", isActive: true },
+          ],
+        } as any,
+        actor: mockActor,
+        access: { canAction: (action: string) => action === "ticket.status.update" } as any,
+        accessGateway,
+      };
+
+      const adapter = new TicketCatalogAdapter(runtime);
+      expect(await adapter.loadCustomersForScopeCorrection()).toEqual([{ id: 2, code: "CUS-2", label: "Customer 2" }]);
+      expect(await adapter.loadProjectsForScopeCorrection(2)).toEqual([{
+        id: 2,
+        code: "PRJ-2",
+        label: "PRJ-2 - Project 2",
+        customerId: 2,
+        region: undefined,
+        isActive: true,
+      }]);
+      expect(accessGateway.canPerform).toHaveBeenCalledTimes(4);
+      expect(accessGateway.canPerform).toHaveBeenCalledWith(
+        mockActor,
+        expect.objectContaining({ customerId: 2 }),
+        "ticket.status.update",
+      );
+    });
   });
 
   describe("TicketQueueAdapter", () => {

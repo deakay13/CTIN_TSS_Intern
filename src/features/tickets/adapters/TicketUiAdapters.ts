@@ -59,7 +59,10 @@ import {
   mapReadModelToTicket,
 } from "./TicketUiReadModelMapper";
 import { getTicketAdapterErrorMessage, loadOperationalSla, relationFromSlaError } from "./TicketOperationalSlaLoader";
-import { TICKET_PERMISSION_ACTION_CODES } from "../contracts/TicketAuthorization";
+import {
+  TICKET_PERMISSION_ACTION_CODES,
+  type TicketPermissionActionCode,
+} from "../contracts/TicketAuthorization";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
 
@@ -461,20 +464,44 @@ export class TicketCatalogAdapter {
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
   public async loadCustomers(): Promise<readonly ITicketCustomerOption[]> {
+    return this.loadCustomersForAction(TICKET_PERMISSION_ACTION_CODES.create);
+  }
+
+  /**
+   * Scope correction updates an existing Ticket and therefore uses the
+   * ticket.status.update data scope instead of the create-ticket scope.
+   */
+  public async loadCustomersForScopeCorrection(): Promise<readonly ITicketCustomerOption[]> {
+    return this.loadCustomersForAction(TICKET_PERMISSION_ACTION_CODES.statusUpdate);
+  }
+
+  private async loadCustomersForAction(actionCode: TicketPermissionActionCode): Promise<readonly ITicketCustomerOption[]> {
     const customers = await this.runtime.catalogGateway.getCustomers();
     const options = customers
       .filter((c) => c.isActive !== false)
       .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code, region: c.region }));
     options.forEach((option) => this.customerKeys.set(option.id, option.code));
-    return this.filterCreateOptions(options, (option) => ({
+    return this.filterOptionsByAction(options, (option) => ({
       id: option.id,
       customerId: option.id,
       customerKey: option.code,
       createdByEmail: this.runtime.actor.email,
-    }));
+    }), actionCode);
   }
 
   public async loadProjects(customerId?: number): Promise<readonly ITicketSupportProjectOption[]> {
+    return this.loadProjectsForAction(customerId, TICKET_PERMISSION_ACTION_CODES.create);
+  }
+
+  /** Scope correction must use the existing Ticket update permission scope. */
+  public async loadProjectsForScopeCorrection(customerId?: number): Promise<readonly ITicketSupportProjectOption[]> {
+    return this.loadProjectsForAction(customerId, TICKET_PERMISSION_ACTION_CODES.statusUpdate);
+  }
+
+  private async loadProjectsForAction(
+    customerId: number | undefined,
+    actionCode: TicketPermissionActionCode,
+  ): Promise<readonly ITicketSupportProjectOption[]> {
     const projects = customerId === undefined && this.runtime.catalogGateway.getAllProjects
       ? await this.runtime.catalogGateway.getAllProjects()
       : await this.runtime.catalogGateway.getProjects(customerId || 0);
@@ -487,24 +514,25 @@ export class TicketCatalogAdapter {
         region: p.region,
         isActive: p.isActive,
       }));
-    return this.filterCreateOptions(options, (option) => ({
+    return this.filterOptionsByAction(options, (option) => ({
       id: option.id,
       customerId: option.customerId,
       customerKey: option.customerId === undefined ? undefined : this.customerKeys.get(option.customerId),
       projectKey: option.code,
       createdByEmail: this.runtime.actor.email,
-    }));
+    }), actionCode);
   }
 
-  private async filterCreateOptions<T>(
+  private async filterOptionsByAction<T>(
     options: readonly T[],
     resourceFor: (option: T) => ITicketAuthorizationResource,
+    actionCode: TicketPermissionActionCode,
   ): Promise<readonly T[]> {
     if (!this.runtime.access) return options;
-    if (!this.runtime.access.canAction("ticket.create")) return [];
+    if (!this.runtime.access.canAction(actionCode)) return [];
     if (!this.runtime.accessGateway?.canPerform) return options;
     const allowed = await Promise.all(options.map((option) =>
-      this.runtime.accessGateway!.canPerform!(this.runtime.actor, resourceFor(option), "ticket.create"),
+      this.runtime.accessGateway!.canPerform!(this.runtime.actor, resourceFor(option), actionCode),
     ));
     return options.filter((_option, index) => allowed[index]);
   }

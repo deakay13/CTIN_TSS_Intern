@@ -612,8 +612,10 @@ describe("Tickets - Action Forms Suite", () => {
         version: '"4"',
       };
       const catalogAdapter = {
-        loadCustomers: jest.fn().mockResolvedValue([{ id: 52, label: "Customer 52" }]),
-        loadProjects: jest.fn().mockResolvedValue([{ id: 101, customerId: 52, label: "Project 101" }]),
+        loadCustomers: jest.fn().mockResolvedValue([]),
+        loadCustomersForScopeCorrection: jest.fn().mockResolvedValue([{ id: 52, label: "Customer 52" }]),
+        loadProjects: jest.fn().mockResolvedValue([]),
+        loadProjectsForScopeCorrection: jest.fn().mockResolvedValue([{ id: 101, customerId: 52, label: "Project 101" }]),
         loadDevices: jest.fn().mockResolvedValue([{ id: 901, label: "Device 901", serialNumber: "SN-901" }]),
       } as any;
 
@@ -632,7 +634,10 @@ describe("Tickets - Action Forms Suite", () => {
 
       const dropdowns = renderer!.root.findAllByType("dropdown-field" as any);
       expect(dropdowns.map((field) => field.props.value)).toEqual(["52", "101", "901"]);
-      expect(catalogAdapter.loadProjects).toHaveBeenCalledWith(52);
+      expect(catalogAdapter.loadCustomersForScopeCorrection).toHaveBeenCalledTimes(1);
+      expect(catalogAdapter.loadProjectsForScopeCorrection).toHaveBeenCalledWith(52);
+      expect(catalogAdapter.loadCustomers).not.toHaveBeenCalled();
+      expect(catalogAdapter.loadProjects).not.toHaveBeenCalled();
       expect(catalogAdapter.loadDevices).toHaveBeenCalledWith(101);
       renderer!.unmount();
     });
