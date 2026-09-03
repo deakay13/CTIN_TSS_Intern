@@ -44,6 +44,13 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
     return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Dự án hỗ trợ", childIcon: "ProjectCollection", parentPath: "/support-categories" };
   }
   if (pathname === "/assets") {
+    const searchParams = new URLSearchParams(search);
+    if (searchParams.get("section") === "rma") {
+      if (searchParams.has("rmaId")) {
+        return { parentLabel: "RMA", parentIcon: "Repair", childLabel: "Chi tiết RMA", childIcon: "Page", parentPath: "/assets?section=rma" };
+      }
+      return undefined;
+    }
     return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Thiết bị", childIcon: "Devices3", parentPath: "/support-categories" };
   }
   if (pathname === "/sla-policies") {
@@ -145,7 +152,13 @@ export const Breadcrumbs: React.FC<IBreadcrumbsProps> = ({ routes }) => {
   const breadcrumbLabel = typeof locationState?.breadcrumbLabel === "string"
     ? locationState.breadcrumbLabel.trim()
     : "";
-  const baseItems = buildBreadcrumbItems(location.pathname, routes, breadcrumbLabel || undefined);
+  const searchParams = new URLSearchParams(location.search);
+  const isRmaRoute = location.pathname === "/assets" && searchParams.get("section") === "rma";
+  const baseItems = buildBreadcrumbItems(
+    location.pathname,
+    routes,
+    isRmaRoute ? "RMA" : breadcrumbLabel || undefined,
+  );
   const childBreadcrumb = getChildBreadcrumb(location.pathname, location.search);
   const hasGrandparent = Boolean(
     childBreadcrumb?.grandparentLabel

@@ -19,7 +19,6 @@ const Step: React.FC<{ step: IRmaStatusBarStep }> = ({ step }) => (
     <span className={styles.statusText}>
       <span>{step.label}</span>
       {step.date && <time className={styles.statusDate} dateTime={step.date}>{step.date.slice(0, 10)}</time>}
-      {step.reason && <span className={styles.statusDate}>Lý do: {step.reason}</span>}
     </span>
   </div>
 );
@@ -28,9 +27,20 @@ export const RmaStatusBar: React.FC<IRmaStatusBarProps> = ({ source }) => {
   const model = buildRmaStatusBarModel(source);
   const steps = model.terminal ? model.steps.concat(model.terminal) : model.steps;
   return (
-    <div aria-label="Tiến độ RMA" role="list" className={styles.statusBar}>
-      {steps.map((step) => <div role="listitem" key={step.key}><Step step={step} /></div>)}
+    <div className={styles.statusBarContainer}>
+      <div aria-label="Tiến độ RMA" role="list" className={styles.statusBar}>
+        {steps.map((step) => <div role="listitem" key={step.key}><Step step={step} /></div>)}
+      </div>
+      {model.terminal?.reason && (
+        <div className={styles.terminalReasonAlert} role="alert">
+          <Icon iconName="ErrorBadge" className={styles.terminalReasonIcon} aria-hidden="true" />
+          <div className={styles.terminalReasonText}>
+            <strong>Lý do {model.terminal.label.toLowerCase()}:</strong> {model.terminal.reason}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
 

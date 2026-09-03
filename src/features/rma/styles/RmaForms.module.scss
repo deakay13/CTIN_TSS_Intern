@@ -61,6 +61,13 @@
   grid-column: 1 / -1;
 }
 
+.fieldHint {
+  margin: 6px 0 0;
+  color: var(--color-neutral-500, #605e5c);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .footer {
   display: flex;
   align-items: center;
