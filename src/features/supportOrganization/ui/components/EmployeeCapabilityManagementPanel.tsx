@@ -183,7 +183,6 @@ const auditFields: Record<string, string> = {
   SpecializationId: "Chuyên môn",
   CapabilityKey: "Mã định danh năng lực",
   Region: "Khu vực",
-  MaxSupportLevel: "Cấp hỗ trợ",
   CapabilityRole: "Vai trò",
   ProjectId: "Dự án",
   EffectiveFrom: "Ngày bắt đầu hiệu lực",
@@ -295,6 +294,10 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     const request = auditViewModel.open("TSS_EmployeeCapabilities", item.id, item.employeeTitle, auditFields);
     forceRender();
     await request;
+    auditViewModel.versions = auditViewModel.versions.map((version) => ({
+      ...version,
+      changes: version.changes.filter((change) => change.fieldName !== "MaxSupportLevel"),
+    }));
     forceRender();
   }, [auditViewModel, forceRender]);
 
@@ -317,7 +320,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     { id: "domain", title: "Lĩnh vực", width: "125px", wrapText: true, render: (item) => item.domainTitle },
     { id: "specialization", title: "Chuyên môn", width: "175px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
     { id: "region", title: "Khu vực", width: "104px", render: (item) => item.region },
-    { id: "level", title: "Cấp hỗ trợ", width: "96px", render: (item) => item.maxSupportLevel },
     { id: "role", title: "Vai trò", width: "132px", wrapText: true, render: (item) => ROLE_LABELS[item.capabilityRole] },
     { id: "project", title: "Dự án", width: "175px", wrapText: true, render: projectLabel },
     { id: "effective", title: "Hiệu lực", width: "150px", wrapText: true, render: (item) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
@@ -359,7 +361,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.specializationFilterId !== undefined ||
     viewModel.regionFilter ||
     viewModel.roleFilter ||
-    viewModel.levelFilter ||
     viewModel.statusFilter !== "ALL"
   );
 
@@ -374,7 +375,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.setSpecializationFilterId(undefined);
     viewModel.setRegionFilter(undefined);
     viewModel.setRoleFilter(undefined);
-    viewModel.setLevelFilter(undefined);
     viewModel.setStatusFilter("ALL");
     handleFiltersChanged();
   };
@@ -478,7 +478,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
               </Stack>
               <span>Lĩnh vực: {item.domainTitle}</span>
               <span>Chuyên môn: {item.specializationTitle}</span>
-              <span>Khu vực: {item.region} · Cấp hỗ trợ: {item.maxSupportLevel}</span>
+              <span>Khu vực: {item.region}</span>
               <span>Vai trò: {ROLE_LABELS[item.capabilityRole]}</span>
               <span>Dự án: {projectLabel(item)}</span>
               <span>Hiệu lực: {formatDate(item.effectiveFrom)} — {formatDate(item.effectiveTo)}</span>

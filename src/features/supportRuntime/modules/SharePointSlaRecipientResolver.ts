@@ -1,6 +1,10 @@
 import type { PermissionAssignment } from "@features/supportAccess";
 import type { ITssEmployee } from "@features/supportOrganization";
-import type { ISlaRecipientContext, SlaWarningRecipientTarget } from "@features/supportSla";
+import type {
+  ISlaRecipientContext,
+  ISlaRecipientIdentity,
+  SlaWarningRecipientTarget,
+} from "@features/supportSla";
 import { TEAM_MEMBER_ROLES } from "../../supportOrganization/constants";
 
 import { SharePointPermissionAssignmentRepository } from "../../supportAccess/repositories/SharePointPermissionAssignmentRepository";
@@ -30,6 +34,7 @@ export default class SharePointSlaRecipientResolver {
   ): Promise<ISlaRecipientContext> {
     const requestedTargets = new Set(targets);
     const result: Partial<Record<SlaWarningRecipientTarget, string[]>> = {};
+    const identities: Partial<Record<SlaWarningRecipientTarget, ISlaRecipientIdentity[]>> = {};
     requestedTargets.forEach((target) => { result[target] = []; });
     if (!requestedTargets.size) return { targets: result };
 
@@ -37,7 +42,14 @@ export default class SharePointSlaRecipientResolver {
     const activeEmployees = employees.filter((employee) => employee.status === "Active");
 
     if (requestedTargets.has("Assignee") && ticket.primaryAssigneeEmail) {
-      result.Assignee!.push(ticket.primaryAssigneeEmail);
+      const assigneeEmail = this.normalizeEmail(ticket.primaryAssigneeEmail);
+      const assignee = activeEmployees.find((employee) =>
+        [employee.email, employee.upn, employee.employeeId, employee.id]
+          .some((identity) => this.normalizeEmail(identity) === assigneeEmail));
+      result.Assignee!.push(assigneeEmail);
+      if (assignee?.displayName) {
+        identities.Assignee = [{ email: assigneeEmail, displayName: assignee.displayName }];
+      }
     }
     if (requestedTargets.has("TeamLead") && ticket.assignedTeamId) {
       result.TeamLead!.push(...await this.resolveTeamLead(String(ticket.assignedTeamId), activeEmployees));
@@ -54,7 +66,7 @@ export default class SharePointSlaRecipientResolver {
       const target = key as SlaWarningRecipientTarget;
       result[target] = Array.from(new Set((result[target] || []).map(this.normalizeEmail).filter(Boolean)));
     });
-    return { targets: result };
+    return { targets: result, identities };
   }
 
   private async resolveTeamLead(

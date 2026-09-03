@@ -224,7 +224,7 @@ export const SlaNotificationLogPanel: React.FC<{
               iconName="ChevronLeft"
               label="Quay lại Sự kiện SLA"
               onClick={onBack}
-              variant="ghost"
+              variant="full"
             />
           )}
         </div>

@@ -22,6 +22,9 @@ import type { SlaTicketWorkflowStatus } from "../models/ISlaControlWorkflow";
 import type {
   ISlaNotificationEvaluationIssue,
   ISlaNotificationOutboxRecord,
+  ISlaNotificationPreview,
+  ISlaNotificationPreviewItem,
+  ISlaRecipientIdentity,
 } from "../models/ISlaNotification";
 import SlaControlWorkflowService from "../services/SlaControlWorkflowService";
 import SlaDatabaseImportService from "../services/SlaDatabaseImportService";
@@ -878,6 +881,172 @@ export const useSlaAdministrationVM = (
     }
   }, [canManageNotifications, dataSource, getProjectionCalendar, isResourceAllowed, ticketSlas, warnings]);
 
+  /**
+   * Reads the same SLA warning queue as the send command, but deliberately
+   * skips every write: no SLA maintenance update, outbox append or dispatch.
+   * The UI uses this snapshot as the human review gate before sending.
+   */
+  const previewNotifications = React.useCallback(async (): Promise<ISlaNotificationPreview | undefined> => {
+    try {
+      if (!canManageNotifications) {
+        throw new Error("Bạn không có quyền ADM để xem trước cảnh báo SLA.");
+      }
+      const asOf = new Date();
+      const currentLogs = (await dataSource.getNotificationLogs()).filter((log) => isResourceAllowed(
+        SLA_PERMISSION_ACTION_CODES.notificationManage,
+        { id: log.ticketId, projectKey: String(log.projectId) },
+      ));
+      const knownKeys = new Set(currentLogs.map((item) => item.idempotencyKey));
+      const items: ISlaNotificationPreviewItem[] = [];
+      const issues: ISlaNotificationEvaluationIssue[] = [];
+      const summary = {
+        totalTickets: ticketSlas.length,
+        evaluatedTickets: 0,
+        skippedTickets: 0,
+        failedTickets: 0,
+      };
+
+      for (const aggregate of ticketSlas) {
+        if (["Resolved", "Closed", "Cancelled"].includes(aggregate.snapshot.ticketStatus || "")) {
+          summary.skippedTickets += 1;
+          continue;
+        }
+        const projection = aggregate.snapshot.projection;
+        if (!projection) {
+          summary.skippedTickets += 1;
+          continue;
+        }
+
+        let evaluatedAggregate = aggregate;
+        try {
+          const calendar = getProjectionCalendar(aggregate);
+          if (projection.calendarType === "BusinessHours" && !calendar) {
+            throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
+          }
+          evaluatedAggregate = lifecycleRef.current!.evaluate(
+            aggregate,
+            asOf,
+            "SLA Monitor",
+            calendar,
+          );
+        } catch (caught) {
+          summary.failedTickets += 1;
+          console.error("[SLA_TICKET_STATUS_PREVIEW_FAILED]", {
+            ticketId: aggregate.snapshot.ticketId,
+            error: caught,
+          });
+          continue;
+        }
+
+        const evaluatedProjection = evaluatedAggregate.snapshot.projection;
+        const evaluatedRules = evaluatedProjection
+          ? warnings.filter((warning) => warning.isActive && warning.slaDefinitionId === evaluatedProjection.policy.id)
+          : [];
+        if (evaluatedAggregate.snapshot.actuals.resolvedAt || evaluatedProjection?.pauseReason || !evaluatedRules.length) {
+          summary.skippedTickets += 1;
+          continue;
+        }
+
+        try {
+          const calendar = getProjectionCalendar(evaluatedAggregate);
+          if (projection.calendarType === "BusinessHours" && !calendar) {
+            throw new Error("Lịch chính sách chưa có khung giờ hợp lệ.");
+          }
+          const readModel = lifecycleRef.current!.toReadModel(evaluatedAggregate, asOf, calendar);
+          // Assignee is read for the preview even when a rule only notifies a
+          // TeamLead or Leadership. It is never added to a candidate unless
+          // that rule explicitly targets Assignee.
+          const recipientTargets = Array.from(new Set<ISlaWarningPolicyDefinition["recipientTargets"][number]>([
+            "Assignee",
+            ...evaluatedRules.reduce<ISlaWarningPolicyDefinition["recipientTargets"][number][]>((targets, warning) =>
+              targets.concat(warning.recipientTargets), []),
+          ]));
+          const recipients = await dataSource.getNotificationRecipients(
+            evaluatedAggregate.snapshot.ticketId,
+            recipientTargets,
+          );
+          const evaluation = notificationRef.current!.evaluate({
+            aggregate: evaluatedAggregate,
+            readModel,
+            rules: evaluatedRules,
+            recipients,
+            asOf,
+          });
+          summary.evaluatedTickets += 1;
+          issues.push(...evaluation.issues);
+
+          const fallbackAssignees: readonly ISlaRecipientIdentity[] =
+            (recipients.targets.Assignee || []).map((email) => ({ email }));
+          const assignees = recipients.identities?.Assignee?.length
+            ? recipients.identities.Assignee
+            : fallbackAssignees;
+          const baseItem = {
+            ticketSlaId: evaluatedAggregate.snapshot.id,
+            ticketId: evaluatedAggregate.snapshot.ticketId,
+            ticketCode: evaluatedAggregate.snapshot.ticketCode,
+            projectId: evaluatedAggregate.snapshot.projectId,
+            projectCode: evaluatedAggregate.snapshot.projectCode,
+            projectName: evaluatedAggregate.snapshot.projectName,
+            severity: evaluatedAggregate.snapshot.severity,
+            state: evaluatedAggregate.snapshot.state,
+            policyCode: readModel.policyCode,
+            assignees,
+          };
+
+          evaluation.candidates.forEach((candidate) => {
+            const rule = evaluatedRules.find((warning) => warning.id === candidate.warningRuleId);
+            items.push({
+              ...baseItem,
+              idempotencyKey: candidate.idempotencyKey,
+              warningRuleId: candidate.warningRuleId,
+              milestone: rule?.milestone,
+              target: candidate.target,
+              action: candidate.action,
+              channel: candidate.channel,
+              recipientTargets: rule?.recipientTargets || [],
+              recipients: candidate.recipients,
+              status: knownKeys.has(candidate.idempotencyKey) ? "Existing" : "New",
+            });
+          });
+
+          evaluation.issues.forEach((issue) => {
+            const rule = evaluatedRules.find((warning) => warning.id === issue.warningRuleId);
+            items.push({
+              ...baseItem,
+              idempotencyKey: `issue:${evaluatedAggregate.snapshot.ticketId}:${issue.warningRuleId}:${issue.code}`,
+              warningRuleId: issue.warningRuleId,
+              milestone: rule?.milestone,
+              action: rule?.action,
+              channel: rule?.notificationChannels[0],
+              recipientTargets: rule?.recipientTargets || [],
+              recipients: [],
+              status: "Blocked",
+              issue: issue.message,
+            });
+          });
+        } catch (caught) {
+          summary.failedTickets += 1;
+          console.error("[SLA_QUEUE_PREVIEW_FAILED]", {
+            ticketId: aggregate.snapshot.ticketId,
+            ticketCode: aggregate.snapshot.ticketCode,
+            error: caught,
+          });
+        }
+      }
+
+      setError(undefined);
+      return {
+        asOf,
+        ...summary,
+        items,
+        issues,
+      };
+    } catch (caught) {
+      setError(thisError(caught, "Không thể xem trước cảnh báo SLA."));
+      return undefined;
+    }
+  }, [canManageNotifications, dataSource, getProjectionCalendar, isResourceAllowed, ticketSlas, warnings]);
+
   const updateNotification = React.useCallback(async (
     key: string,
     transition: (
@@ -996,6 +1165,7 @@ export const useSlaAdministrationVM = (
     resumeSla,
     recalculateSla,
     evaluateNotifications,
+    previewNotifications,
     replayNotification,
   };
 };

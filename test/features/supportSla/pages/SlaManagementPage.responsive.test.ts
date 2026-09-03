@@ -51,6 +51,13 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     ),
     "utf8",
   );
+  const notificationPreviewModal = readFileSync(
+    join(
+      process.cwd(),
+      "src/features/supportSla/components/events/SlaNotificationPreviewModal.tsx",
+    ),
+    "utf8",
+  );
   const mappingsSection = readFileSync(
     join(
       process.cwd(),
@@ -111,7 +118,16 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(eventsSection).toContain('label="Quét và gửi cảnh báo"');
     expect(eventsSection).toContain("onBack={() => setShowNotificationLog(false)}");
     expect(eventsSection).toContain("setShowNotificationLog(true)");
-    expect(eventsSection).toContain('title="Quét và gửi cảnh báo SLA?"');
+    expect(eventsSection).toContain("vm.previewNotifications()");
+    expect(eventsSection).toContain("<SlaNotificationPreviewModal");
+    expect(eventsSection).not.toContain('title="Quét và gửi cảnh báo SLA?"');
+    expect(notificationPreviewModal).toContain("Ticket đang cảnh báo");
+    expect(notificationPreviewModal).toContain("Người đang đảm nhận");
+    expect(notificationPreviewModal).toContain("Email sẽ nhận");
+    expect(notificationPreviewModal).toContain("useIsMobile(1024)");
+    expect(notificationPreviewModal).toContain('size={isCompactViewport ? "fullscreen" : "xlarge"}');
+    expect(notificationPreviewModal).toContain("SlaMobileCardList");
+    expect(notificationPreviewModal).toContain("DataTable");
     expect(warningsSection).not.toContain("Quét và gửi cảnh báo");
     expect(warningsSection).not.toContain("Nhật ký cảnh báo");
     expect(warningsSection).not.toContain("notificationLogs");

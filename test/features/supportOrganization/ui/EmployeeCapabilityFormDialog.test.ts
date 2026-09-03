@@ -105,9 +105,10 @@ describe("EmployeeCapabilityFormDialog", () => {
     });
     expect(employee.props.employees.map((item: any) => item.id)).toEqual([12]);
     expect(specialization.props.options.map((item: any) => item.key)).toEqual(["domain-3", 22]);
+    expect(renderer.root.findAllByType(Dropdown).some((item) => item.props.label === "Cấp hỗ trợ")).toBe(false);
   });
 
-  it("creates one batch row per specialization while keeping row-level support and role", async () => {
+  it("creates one batch row per specialization while keeping row-level roles and SharePoint compatibility", async () => {
     const onSave = jest.fn().mockResolvedValue(true);
     const onSaveBatch = jest.fn().mockResolvedValue(true);
     const batchSnapshot: IEmployeeCapabilitySnapshot = {
@@ -124,12 +125,8 @@ describe("EmployeeCapabilityFormDialog", () => {
     const specialization = findDropdown(renderer, "Chuyên môn");
     act(() => specialization.props.onChange(undefined, { key: 22, selected: true }));
     act(() => findDropdown(renderer, "Chuyên môn").props.onChange(undefined, { key: 24, selected: true }));
-    const firstLevel = findDropdowns(renderer, "Cấp hỗ trợ")[0];
-    act(() => firstLevel.props.onChange(undefined, { key: "L2" }));
     const firstRole = findDropdowns(renderer, "Vai trò")[0];
     act(() => firstRole.props.onChange(undefined, { key: "Engineer" }));
-    const secondLevel = findDropdowns(renderer, "Cấp hỗ trợ")[1];
-    act(() => secondLevel.props.onChange(undefined, { key: "L3" }));
     const secondRole = findDropdowns(renderer, "Vai trò")[1];
     act(() => secondRole.props.onChange(undefined, { key: "Support" }));
 
@@ -144,16 +141,16 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(onSaveBatch).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 12,
       rows: [
-        { domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" },
-        { domainId: 3, specializationId: 24, maxSupportLevel: "L3", capabilityRole: "Support" },
+        { domainId: 3, specializationId: 22, maxSupportLevel: "L1", capabilityRole: "Engineer" },
+        { domainId: 3, specializationId: 24, maxSupportLevel: "L1", capabilityRole: "Support" },
       ],
     }));
   });
 
   it.each([
-    [375, "minmax(0, 1fr) minmax(0, 1fr)", 360],
-    [1024, "minmax(0, 1fr) minmax(0, 1fr)", 320],
-    [1025, "minmax(220px, 1fr) 125px 170px", 320],
+    [375, "minmax(0, 1fr)", 360],
+    [1024, "minmax(0, 1fr)", 320],
+    [1025, "minmax(220px, 1fr) 170px", 320],
   ])("keeps the selected-specialization list compact at %ipx", (viewportWidth, gridTemplate, maxHeight) => {
     mockViewportWidth = viewportWidth;
     const renderer = renderDialog({ item: editItem });

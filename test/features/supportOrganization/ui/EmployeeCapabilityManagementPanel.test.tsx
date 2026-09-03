@@ -191,7 +191,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     act(() => trigger?.props.onClick());
 
-    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(6);
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(5);
   });
 
   it("shows one mobile filter trigger and exposes all filters in the panel", async () => {
@@ -204,7 +204,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     act(() => trigger?.props.onClick());
 
-    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(6);
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(5);
   });
 
   it("counts advanced filters and lets users remove an active filter chip", async () => {
