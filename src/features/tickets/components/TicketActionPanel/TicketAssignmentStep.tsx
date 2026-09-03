@@ -175,26 +175,51 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
   const enforceRoutingEligibility = Boolean(
     hasValidRoutingSelection
       && routing.recommendation
-      && !routing.error,
+      && !routing.error
+      && !routing.recommendation.requiresManualDispatch,
   );
+
+  const routingRecommendationTeams = React.useMemo(() => {
+    const matches = [...(routing.recommendation?.rankedTeams || [])];
+    const suggestedTeam = routing.recommendation?.suggestedTeam;
+    if (suggestedTeam && !matches.some((team) => String(team.teamId) === String(suggestedTeam.teamId))) {
+      matches.unshift(suggestedTeam);
+    }
+    return matches;
+  }, [routing.recommendation]);
 
   const rankedTeamOrder = React.useMemo(() => {
     const order = new Map<string, number>();
     let rank = 0;
-    (routing.recommendation?.rankedTeams || []).forEach((team) => {
-      if (team.eligibleMemberIds?.length) order.set(String(team.teamId), rank++);
+    const allowsManualDispatch = Boolean(routing.recommendation?.requiresManualDispatch);
+    routingRecommendationTeams.forEach((team) => {
+      if (allowsManualDispatch || team.eligibleMemberIds?.length) order.set(String(team.teamId), rank++);
     });
     return order;
-  }, [routing.recommendation]);
+  }, [routing.recommendation?.requiresManualDispatch, routingRecommendationTeams]);
   const shouldFilterTeamOptions = enforceRoutingEligibility;
+  const baseTeamOptions = React.useMemo(() => {
+    const optionsById = new Map<string, { value: string; label: string }>();
+    availableTeams.forEach((team) => optionsById.set(String(team.value), team));
+    routingRecommendationTeams.forEach((team) => {
+      const key = String(team.teamId);
+      if (!optionsById.has(key)) {
+        optionsById.set(key, {
+          value: key,
+          label: `${team.teamName} (${team.teamCode})`,
+        });
+      }
+    });
+    return Array.from(optionsById.values());
+  }, [availableTeams, routingRecommendationTeams]);
   const teamOptions = React.useMemo(() => {
     const teams = shouldFilterTeamOptions
-      ? availableTeams.filter((team) => rankedTeamOrder.has(String(team.value)))
-      : availableTeams;
+      ? baseTeamOptions.filter((team) => rankedTeamOrder.has(String(team.value)))
+      : baseTeamOptions;
 
     return [...teams]
       .map((team) => {
-      const match = routing.recommendation?.rankedTeams.find((candidate) => String(candidate.teamId) === String(team.value));
+      const match = routingRecommendationTeams.find((candidate) => String(candidate.teamId) === String(team.value));
       const rank = rankedTeamOrder.get(String(team.value));
       return {
         ...team,
@@ -206,7 +231,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
       })
       .sort((left, right) => left.rank - right.rank || left.label.localeCompare(right.label))
       .map(({ rank: _rank, ...team }) => team);
-  }, [availableTeams, rankedTeamOrder, routing.error, routing.recommendation, shouldFilterTeamOptions]);
+  }, [baseTeamOptions, rankedTeamOrder, routing.error, routingRecommendationTeams, shouldFilterTeamOptions]);
 
   const suggestedAssignee = React.useMemo(() => {
     if (routing.suggestedMember) return routing.suggestedMember;

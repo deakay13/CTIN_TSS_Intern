@@ -70,6 +70,7 @@ implements ITicketAssignmentEligibilityGateway {
         domainKey: input.routingDomainKey,
         specializationKey: input.routingSpecializationKey,
       });
+      if (recommendation.requiresManualDispatch) return { allowed: true };
       const match = recommendation.rankedTeams.find((team) => team.teamId === input.teamId);
       if (!match || !match.eligibleMemberIds?.length) {
         return { allowed: false, reason: "Nhóm được chọn không có nhân sự đúng Lĩnh vực và Chuyên môn của Ticket." };

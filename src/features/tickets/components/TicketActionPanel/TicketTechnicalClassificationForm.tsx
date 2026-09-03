@@ -28,6 +28,8 @@ export interface ITicketTechnicalClassificationFormProps {
   severityConfigurationMessage?: string;
   /** OutOfScope severity is supplied by the published OutOfScope SLA. */
   severityDisabled?: boolean;
+  /** Display-only label for a severity derived from a non-project SLA. */
+  severityDisplayOverride?: string;
   disabled?: boolean;
   errors?: Partial<Record<keyof ITicketTechnicalClassificationValues, string>>;
   onChange<K extends keyof ITicketTechnicalClassificationValues>(
@@ -46,6 +48,7 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
   isLoadingSeverities = false,
   severityConfigurationMessage,
   severityDisabled = false,
+  severityDisplayOverride,
   disabled = false,
   errors = {},
   onChange,
@@ -107,25 +110,34 @@ export const TicketTechnicalClassificationForm: React.FC<ITicketTechnicalClassif
       )}
 
       <div className={styles.formGrid}>
-        <DropdownField
-          disabled={disabled || severityDisabled || isLoadingSeverities || severityDropdownOptions.length === 0}
-          error={errors.severityId}
-          label="Mức độ nghiêm trọng"
-          onChange={(val) => {
-            const numId = val ? Number(val) : undefined;
-            onChange("severityId", numId);
-          }}
-          options={severityDropdownOptions}
-          placeholder="Chọn mức độ nghiêm trọng..."
-          required
-          value={selectedSeverity ? String(selectedSeverity.id) : ""}
-        />
+        {severityDisplayOverride ? (
+          <div className={styles.readOnlyField}>
+            <span className={styles.fieldLabel}>Mức độ nghiêm trọng</span>
+            <div className={styles.readOnlyValue} role="status" aria-label="Mức độ nghiêm trọng">
+              {severityDisplayOverride}
+            </div>
+          </div>
+        ) : (
+          <DropdownField
+            disabled={disabled || severityDisabled || isLoadingSeverities || severityDropdownOptions.length === 0}
+            error={errors.severityId}
+            label="Mức độ nghiêm trọng"
+            onChange={(val) => {
+              const numId = val ? Number(val) : undefined;
+              onChange("severityId", numId);
+            }}
+            options={severityDropdownOptions}
+            placeholder="Chọn mức độ nghiêm trọng..."
+            required
+            value={selectedSeverity ? String(selectedSeverity.id) : ""}
+          />
+        )}
 
         {hasSeverityChanged && (
           <div className={styles.changeNotice}>
             <span>Giá trị ban đầu: <strong>{formatTicketSeverityDisplay(originalSeverityLabel) || originalSeverityLabel || "Chưa xác định"}</strong></span>
             <span className={styles.arrowIcon}>→</span>
-            <span>Giá trị mới: <strong>{formatTicketSeverityDisplay(selectedSeverity?.code) || selectedSeverity?.label || selectedSeverity?.code || "Chưa xác định"}</strong></span>
+            <span>Giá trị mới: <strong>{severityDisplayOverride || formatTicketSeverityDisplay(selectedSeverity?.code) || selectedSeverity?.label || selectedSeverity?.code || "Chưa xác định"}</strong></span>
           </div>
         )}
 

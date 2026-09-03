@@ -1,4 +1,4 @@
-import * as React from "react";
+﻿import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
@@ -55,6 +55,7 @@ export interface ITicketWorkflowActionsProps {
   onMilestone?(milestone: TicketManualMilestone, expectedVersion?: string): Promise<void> | void;
   onCorrectScope?(values: ITicketScopeCorrectionValues, expectedVersion?: string): Promise<void> | void;
   closureFormGateway?: ITicketWorkflowFormGateway;
+  extraActions?: React.ReactNode;
 }
 
 export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
@@ -83,6 +84,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   onMilestone,
   onCorrectScope,
   closureFormGateway,
+  extraActions,
 }) => {
   const isMobile = useIsMobile(768);
   const [activeAction, setActiveAction] = React.useState<TicketActionType | undefined>();
@@ -95,7 +97,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
   const statusAction = getTicketStatusAction(ticket, capabilities, Boolean(onChangeStatus));
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
     {
-      id: `tickets:detail:${ticket.id}:worklog`,
+      id: "tickets:detail:" + ticket.id + ":worklog",
       label: "Ghi nhật ký xử lý",
       iconName: "AddNotes",
       intent: "primary",
@@ -105,7 +107,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
       ariaLabel: "Mở form ghi nhật ký xử lý",
     },
   ], [capabilities, isExecuting, onWorklog, ticket.id]);
-  useRegisterMobileActions(`tickets:detail:${ticket.id}`, mobileActions);
+  useRegisterMobileActions("tickets:detail:" + ticket.id, mobileActions);
 
   const runStatusAction = async (action: TicketStatusAction): Promise<void> => {
     if (action === "wait") {
@@ -205,6 +207,7 @@ export const TicketWorkflowActions: React.FC<ITicketWorkflowActionsProps> = ({
         {onCorrectScope && can("canCorrectScope") && (ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope") && (
           <ActionButton disabled={isExecuting} iconName="Edit" label="Hiệu chỉnh phạm vi" onClick={() => setActiveAction("correctScope")} variant="full" />
         )}
+        {extraActions}
       </div>
 
       <TicketActionPanel

@@ -88,6 +88,32 @@ const fixture = async (overrides: Partial<IRmaCaseCreateRecord> = {}) => {
 };
 
 describe("RmaWorkflowService", () => {
+  test("requires a meaningful vendor note or verified communication evidence before processing", async () => {
+    const shortReasonFixture = await fixture({
+      status: "SubmittedToVendor",
+      submittedToVendorAt: "2026-08-21",
+    });
+
+    await expect(shortReasonFixture.service.startVendorProcessing({
+      actor, rmaCaseId: shortReasonFixture.initial.id, expectedVersion: shortReasonFixture.initial.version,
+      operationKey: "short-processing", occurredAt: "2026-08-22", reason: "no",
+    })).rejects.toMatchObject({ code: "RMA_REQUIRED_FIELD_MISSING" });
+
+    const evidenceFixture = await fixture({
+      status: "SubmittedToVendor",
+      submittedToVendorAt: "2026-08-21",
+    });
+    evidenceFixture.communication.resolveEvidence.mockResolvedValue([{
+      referenceKey: "vendor-msg-1", source: "TicketCommunication", threadKey: "thread-1",
+      messageKey: "message-1", label: "Phản hồi hãng", occurredAt: "2026-08-22T08:00:00.000Z",
+    }]);
+
+    await expect(evidenceFixture.service.startVendorProcessing({
+      actor, rmaCaseId: evidenceFixture.initial.id, expectedVersion: evidenceFixture.initial.version,
+      operationKey: "evidence-processing", occurredAt: "2026-08-22", communicationReferenceKeys: ["vendor-msg-1"],
+    })).resolves.toMatchObject({ status: "VendorProcessing" });
+  });
+
   test("executes the Repair branch and emits InstallationVerified plus Closed once", async () => {
     const { service, events, initial } = await fixture();
     const submitted = await service.submitToVendor({

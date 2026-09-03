@@ -81,4 +81,39 @@ describe("useTicketDetailVM", () => {
     expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
     expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps the real SLA reconciliation cause instead of overwriting it with the stale-version warning", async () => {
+    const reconcilePendingSla = jest.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "RetryRequired",
+        message: "Ticket đã thay đổi; cần xác nhận đồng bộ thủ công.",
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "RetryRequired",
+        message: "Ticket-SLA operation đang chờ đồng bộ lại: Ticket #11 has no persisted SLA row.",
+      });
+    const dataSource: ITicketDetailDataSource = {
+      loadTicket: jest.fn().mockResolvedValue(createTicket({ version: '"4"' })),
+      loadEvents: jest.fn().mockResolvedValue([createEvent()]),
+      reconcilePendingSla,
+    };
+    const hook = await renderHook(
+      () => useTicketDetailVM({ ticketId: 11, dataSource }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().reconcilePendingSla();
+    });
+
+    expect(reconcilePendingSla).toHaveBeenNthCalledWith(1, 11, "SafeOnly");
+    expect(reconcilePendingSla).toHaveBeenNthCalledWith(2, 11, "UserConfirmed");
+    expect(hook.getResult().slaSyncError).toContain("no persisted SLA row");
+    expect(hook.getResult().slaSyncError).not.toBe("Ticket đã thay đổi; cần xác nhận đồng bộ thủ công.");
+    expect(hook.getResult().slaSyncRetryable).toBe(true);
+    expect(dataSource.loadTicket).toHaveBeenCalledTimes(2);
+    expect(dataSource.loadEvents).toHaveBeenCalledTimes(2);
+  });
 });

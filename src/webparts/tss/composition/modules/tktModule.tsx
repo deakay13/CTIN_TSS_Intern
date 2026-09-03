@@ -358,14 +358,14 @@ export const useTktPageModule = (
           >
             <TicketDetailRoutePage
               dataSource={detailDataSource}
+              renderActionExtension={(ticket) => (
+                <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
+              )}
               renderExtension={(ticket) => (
-                <>
-                  <TicketIntakeEmailReplyExtension
-                    ticket={ticket}
-                    runtime={emailReplyRuntime}
-                  />
-                  <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
-                </>
+                <TicketIntakeEmailReplyExtension
+                  ticket={ticket}
+                  runtime={emailReplyRuntime}
+                />
               )}
               workflowActionFactory={(ticketId) => ({
                 catalogAdapter: platform.ticketCatalogAdapter,

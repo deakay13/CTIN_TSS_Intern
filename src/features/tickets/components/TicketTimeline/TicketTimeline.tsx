@@ -50,6 +50,10 @@ const localizeActivityContent = (value: string): string => value
 const formatChangeValue = (key: string, value: string | number | boolean): string =>
   key === "content" && typeof value === "string" ? localizeActivityContent(value) : String(value);
 
+const isInternalRmaLink = (url: string): boolean =>
+  /#\/assets\?(?:[^#]*&)?section=rma(?:&|$)/i.test(url)
+  || /(?:^|\/)assets\?(?:[^#]*&)?section=rma(?:&|$)/i.test(url);
+
 export interface ITicketTimelineProps {
   events: readonly ITicketEvent[];
   formResponseId?: number;
@@ -96,7 +100,7 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
               {eventDetail(event) && <p>{eventDetail(event)}</p>}
               {event.persistenceState === "Pending" && <p role="status">Attachment đang chờ hoàn tất.</p>}
               {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
-              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.links.map((link, linkIndex) => <li key={`${link.url}-${linkIndex}`}><a href={link.url} rel="noreferrer" target="_blank">{link.label || link.url}</a></li>)}</ul>}
+              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.links.map((link, linkIndex) => <li key={`${link.url}-${linkIndex}`}><a href={link.url} rel="noreferrer" {...(isInternalRmaLink(link.url) ? {} : { target: "_blank" })}>{link.label || link.url}</a></li>)}</ul>}
               {event.attachments && event.attachments.length > 0 && <ul aria-label="Tệp của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.attachments.map((attachment) => <li key={attachment.uniqueId || attachment.serverRelativeUrl}><a href={attachment.absoluteUrl} rel="noreferrer" target="_blank">{attachment.fileName}</a></li>)}</ul>}
               <time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time>
               {event.id && (canCorrectWorklog || onRetryWorklogAttachments) && (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") && <TimelineWorklogActions event={event} onCorrectWorklog={canCorrectWorklog ? onCorrectWorklog : undefined} onRetryWorklogAttachments={onRetryWorklogAttachments} />}

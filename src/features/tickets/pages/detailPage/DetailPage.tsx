@@ -4,7 +4,7 @@ import { InlineAlert } from "@core/ui/InlineAlert";
 import { ActionButton } from "@core/ui/buttons";
 import { PageState } from "@core/ui/page/PageState";
 import { getAllowedTktTransitions } from "../../services/policies/TicketTransitionPolicy";
-import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
+import type { ITicketResolutionContent, ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 
 import { TicketDetailSummary } from "../../components/TicketDetailSummary/TicketDetailSummary";
 import { TicketTimeline } from "../../components/TicketTimeline/TicketTimeline";
@@ -19,6 +19,7 @@ export interface ITicketDetailPageProps {
   dataSource: ITicketDetailDataSource;
   workflowActions?: Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
   renderExtension?: (ticket: ITicket) => React.ReactNode;
+  renderActionExtension?: (ticket: ITicket) => React.ReactNode;
 }
 
 export const DetailPage: React.FC<ITicketDetailPageProps> = ({
@@ -26,6 +27,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
   dataSource,
   workflowActions,
   renderExtension,
+  renderActionExtension,
 }) => {
   const vm = useTicketDetailVM({ ticketId, dataSource });
 
@@ -42,7 +44,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
       {vm.slaSyncError && vm.slaSyncRetryable && <ActionButton
         disabled={vm.isRunningCommand}
         iconName="Sync"
-        label="Thử đồng bộ SLA"
+        label="Xác nhận & đồng bộ SLA"
         loading={vm.isRunningCommand}
         onClick={() => void vm.reconcilePendingSla()}
         variant="ghost"
@@ -50,6 +52,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
       <TicketDetailSummary ticket={vm.ticket} />
       {workflowActions && <TicketWorkflowActions
         {...workflowActions}
+        extraActions={renderActionExtension?.(vm.ticket)}
         capabilities={vm.capabilities}
         availableStatuses={getAllowedTktTransitions(vm.ticket.status as unknown as TktStatus)}
         isExecuting={vm.isRunningCommand}
@@ -73,7 +76,7 @@ export const DetailPage: React.FC<ITicketDetailPageProps> = ({
           const result = await dataSource.correctScope(vm.ticket!.id, values, expectedVersion || vm.ticket?.version);
           if (!result.ok) throw new Error(result.message || "Không thể hiệu chỉnh phạm vi Ticket.");
         })) : undefined}
-        onResolve={workflowActions.onResolve && ((content, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
+        onResolve={workflowActions.onResolve && ((content: ITicketResolutionContent, expectedVersion, closureFormResponseId) => vm.runCommand(async () => { await workflowActions.onResolve!(content, expectedVersion || vm.ticket?.version, closureFormResponseId); }))}
         onTriage={workflowActions.onTriage && ((selection) => vm.runCommand(async () => { await workflowActions.onTriage!(selection); }))}
         onSubmitTriage={workflowActions.onSubmitTriage && ((values, expectedVersion) => vm.runCommand(async () => { await workflowActions.onSubmitTriage!(values, expectedVersion || vm.ticket?.version); }))}
         onSubmitAssignment={workflowActions.onSubmitAssignment && ((values, expectedVersion) => vm.runCommand(async () => workflowActions.onSubmitAssignment!(values, expectedVersion || vm.ticket?.version)))}

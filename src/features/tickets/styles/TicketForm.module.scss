@@ -50,6 +50,26 @@
 
 .fieldLabel b { color: #a4262c; }
 
+.readOnlyField {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.readOnlyValue {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  color: #242424;
+  background: #f8fafc;
+  border: 1px solid #c8c6c4;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+}
+
 .textInput {
   box-sizing: border-box;
   width: 100%;

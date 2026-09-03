@@ -173,6 +173,30 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       }));
     });
 
+    it("allows an active manual dispatch when ADM cannot provide a specialization match", async () => {
+      const routingGateway = {
+        suggestTeam: jest.fn().mockResolvedValue({
+          suggestedTeam: { teamId: 7 },
+          rankedTeams: [],
+          isConflict: true,
+          requiresManualDispatch: true,
+        }),
+      } as any;
+      const gateway = new TicketAssignmentEligibilityGateway(
+        catalog([member("agent@example.com")]),
+        routingGateway,
+      );
+
+      await expect(gateway.validate({
+        teamId: 7,
+        assigneeId: "agent@example.com",
+        collaboratorIds: [],
+        routingRegion: "Miền Nam",
+        routingDomainKey: "INFRA",
+        routingSpecializationKey: "NET-DCN",
+      })).resolves.toEqual({ allowed: true });
+    });
+
     it.each([
       { teams: [] as { value: string; label: string }[], members: [member("agent@example.com")], expected: "Assigned Team is inactive" },
       { teams: [{ value: "7", label: "Team 7" }], members: [member("agent@example.com", 7, false)], expected: "Primary assignee" },

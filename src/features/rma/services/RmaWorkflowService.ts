@@ -193,7 +193,8 @@ export class RmaWorkflowService {
   }
 
   public async startVendorProcessing(command: IRmaWorkflowCommand): Promise<IRmaCase> {
-    if (!command.reason?.trim() && !command.communicationReferenceKeys?.length) {
+    const normalizedReason = command.reason?.trim() || "";
+    if (normalizedReason.length < 5 && !command.communicationReferenceKeys?.length) {
       throw new RmaDomainError(
         "RMA_REQUIRED_FIELD_MISSING",
         "Cần có ghi chú hoặc bằng chứng phản hồi của hãng.",
@@ -383,7 +384,7 @@ export class RmaWorkflowService {
   }
 
   public async rejectByVendor(command: IRmaWorkflowCommand): Promise<IRmaCase> {
-    if (!command.reason?.trim()) {
+    if (!command.reason?.trim() || command.reason.trim().length < 5) {
       throw new RmaDomainError("RMA_REQUIRED_FIELD_MISSING", "Cần nhập lý do hãng từ chối.");
     }
     const current = await this.requiredCase(command.rmaCaseId);
@@ -402,7 +403,7 @@ export class RmaWorkflowService {
   }
 
   public async cancel(command: IRmaWorkflowCommand): Promise<IRmaCase> {
-    if (!command.reason?.trim()) {
+    if (!command.reason?.trim() || command.reason.trim().length < 5) {
       throw new RmaDomainError("RMA_REQUIRED_FIELD_MISSING", "Cần nhập lý do hủy RMA.");
     }
     const current = await this.requiredCase(command.rmaCaseId);
@@ -422,16 +423,16 @@ export class RmaWorkflowService {
   }
 
   public async reopen(command: IRmaReopenCommand): Promise<IRmaCase> {
-    if (!command.reason?.trim()) {
+    if (!command.reason?.trim() || command.reason.trim().length < 5) {
       throw new RmaDomainError("RMA_REQUIRED_FIELD_MISSING", "Cần nhập lý do mở lại RMA.");
     }
     const current = await this.requiredCase(command.rmaCaseId);
     this.assertVersion(current, command.expectedVersion);
     await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.reopen, await this.resource(current));
     const history = await this.events.listPage(current.id, undefined, 200);
-    const terminalEvent = history.items.find((event) =>
-      event.eventType === "VendorRejected" || event.eventType === "Cancelled" || event.eventType === "Closed",
-    );
+    const terminalEvent = history.items
+      .filter((event) => event.eventType === "VendorRejected" || event.eventType === "Cancelled" || event.eventType === "Closed")
+      .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))[0];
     const allowed = getAllowedReopenTargets(current.status, current.outcomeType, terminalEvent?.statusBefore);
     if (allowed.indexOf(command.targetStatus) < 0) {
       throw new RmaDomainError("RMA_INVALID_TRANSITION", "Trạng thái mở lại RMA không hợp lệ.");
@@ -470,7 +471,7 @@ export class RmaWorkflowService {
   }
 
   public async correct(command: IRmaCorrectionCommand): Promise<IRmaCase> {
-    if (!command.reason?.trim()) {
+    if (!command.reason?.trim() || command.reason.trim().length < 5) {
       throw new RmaDomainError("RMA_REQUIRED_FIELD_MISSING", "Cần nhập lý do hiệu chỉnh RMA.");
     }
     const current = await this.requiredCase(command.rmaCaseId);

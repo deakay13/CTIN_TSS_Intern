@@ -265,6 +265,27 @@ describe("Tickets - Action Forms Suite", () => {
       renderer.unmount();
     });
 
+    it("keeps internal RMA activity links in the current tab and external links in a new tab", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          changes: {},
+          links: [
+            { label: "RMA nội bộ", url: "#/assets?section=rma&rmaId=31" },
+            { label: "Tài liệu ngoài", url: "https://example.test/file" },
+          ],
+        }],
+      }));
+      const links = renderer.root.findAllByType("a");
+
+      expect(links.find((link) => link.props.href.indexOf("section=rma") >= 0)?.props.target).toBeUndefined();
+      expect(links.find((link) => link.props.href === "https://example.test/file")?.props.target).toBe("_blank");
+      renderer.unmount();
+    });
+
     it("renders fields and answers from the linked immutable snapshot", () => {
       const renderer = create(React.createElement(TicketTimeline, {
         events: [],
@@ -634,6 +655,22 @@ describe("Tickets - Action Forms Suite", () => {
 
       expect(renderer.root.findAllByProps({ "data-component": "dropdown-field" })[0].props.disabled).toBe(true);
       expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe(message);
+      renderer.unmount();
+    });
+
+    it("uses the canonical Out of scope label in the changed-severity summary", () => {
+      const renderer = create(React.createElement(TicketTechnicalClassificationForm, {
+        values: { severityId: 15, ticketType: "Incident", priority: "P2" },
+        originalSeverityId: 1,
+        originalSeverityLabel: "SVRT-01",
+        severities: [{ id: 15, code: "SVRT-15", label: "Mức 15" }],
+        ticketTypes: [],
+        severityDisplayOverride: "Out of scope",
+        onChange: jest.fn(),
+      }));
+
+      expect(JSON.stringify(renderer.toJSON())).toContain("Giá trị mới:");
+      expect(JSON.stringify(renderer.toJSON())).toContain("Out of scope");
       renderer.unmount();
     });
   });

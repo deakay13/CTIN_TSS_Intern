@@ -33,6 +33,11 @@ interface ITicketDetailState {
   slaSyncRetryable?: boolean;
 }
 
+interface ITicketDetailReloadOptions {
+  /** Skip automatic SafeOnly reconciliation after an explicit retry result. */
+  readonly reconcileSla?: boolean;
+}
+
 const INITIAL_STATE: ITicketDetailState = {
   isLoading: true,
   isRunningCommand: false,
@@ -45,12 +50,12 @@ export const useTicketDetailVM = ({
 }: IUseTicketDetailVMOptions) => {
   const [state, setState] = React.useState<ITicketDetailState>(INITIAL_STATE);
 
-  const reload = React.useCallback(async (): Promise<void> => {
+  const reload = React.useCallback(async (reloadOptions: ITicketDetailReloadOptions = {}): Promise<void> => {
     setState((current) => ({ ...current, isLoading: true, error: undefined }));
     try {
       let slaSyncError: string | undefined;
       let slaSyncRetryable = false;
-      if (dataSource.reconcilePendingSla) {
+      if (reloadOptions.reconcileSla !== false && dataSource.reconcilePendingSla) {
         const result = await dataSource.reconcilePendingSla(ticketId, "SafeOnly");
         if (!result.ok) {
           slaSyncError = result.message || "SLA đang chờ đồng bộ thủ công.";
@@ -97,12 +102,20 @@ export const useTicketDetailVM = ({
     try {
       const result = await dataSource.reconcilePendingSla(ticketId, "UserConfirmed");
       if (!result.ok) {
-        setState((current) => ({ ...current, slaSyncError: result.message || "Không thể đồng bộ SLA.", slaSyncRetryable: result.code === "RetryRequired" }));
+        const slaSyncError = result.message || "Không thể đồng bộ SLA.";
+        await reload({ reconcileSla: false });
+        setState((current) => ({
+          ...current,
+          slaSyncError,
+          slaSyncRetryable: result.code === "RetryRequired",
+        }));
         return;
       }
-      await reload();
+      await reload({ reconcileSla: false });
     } catch (error) {
-      setState((current) => ({ ...current, slaSyncError: toTicketUserMessage(error, "Không thể đồng bộ SLA."), slaSyncRetryable: true }));
+      const slaSyncError = toTicketUserMessage(error, "Không thể đồng bộ SLA.");
+      await reload({ reconcileSla: false });
+      setState((current) => ({ ...current, slaSyncError, slaSyncRetryable: true }));
     } finally {
       setState((current) => ({ ...current, isRunningCommand: false }));
     }

@@ -29,6 +29,8 @@ export interface ITicketClassificationFieldsProps {
   severityConfigurationWarning?: string;
   /** OutOfScope SLA supplies severity from its published definition. */
   severityRequired?: boolean;
+  /** Display-only label for a severity derived from a non-project SLA. */
+  severityDisplayOverride?: string;
   onChange(field: TicketClassificationField, value: number | string | undefined): void;
 }
 
@@ -43,6 +45,7 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
   severityConfigurationMessage,
   severityConfigurationWarning,
   severityRequired = true,
+  severityDisplayOverride,
   onChange,
 }) => {
   return (
@@ -52,18 +55,27 @@ export const TicketClassificationFields: React.FC<ITicketClassificationFieldsPro
         Hệ thống tự xác định mức độ nghiêm trọng theo SLA của dự án. Chọn mức ưu tiên và loại yêu cầu để hoàn tất phân loại.
       </p>
       <div className={styles.grid}>
-        <DropdownField
-          className={styles.selectField}
-          disabled={disabled || severityLoading}
-          error={severityLoading ? undefined : errors.severityId}
-          label={severityLoading ? "Mức độ nghiêm trọng (Đang tải...)" : "Mức độ nghiêm trọng"}
-          onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
-          options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
-          placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}
-          required={severityRequired}
-          searchable
-          value={severityLoading || severityConfigurationMessage || values.severityId === undefined ? "" : String(values.severityId)}
-        />
+        {severityDisplayOverride ? (
+          <div className={styles.readOnlyField}>
+            <span className={styles.fieldLabel}>Mức độ nghiêm trọng</span>
+            <div className={styles.readOnlyValue} role="status" aria-label="Mức độ nghiêm trọng">
+              {severityDisplayOverride}
+            </div>
+          </div>
+        ) : (
+          <DropdownField
+            className={styles.selectField}
+            disabled={disabled || severityLoading}
+            error={severityLoading ? undefined : errors.severityId}
+            label={severityLoading ? "Mức độ nghiêm trọng (Đang tải...)" : "Mức độ nghiêm trọng"}
+            onChange={(value) => onChange("severityId", value ? Number(value) : undefined)}
+            options={severities.map((severity) => ({ value: String(severity.id), label: severity.label || severity.code }))}
+            placeholder={severityLoading ? "Đang tải mức độ nghiêm trọng..." : "Chọn mức độ nghiêm trọng..."}
+            required={severityRequired}
+            searchable
+            value={severityLoading || severityConfigurationMessage || values.severityId === undefined ? "" : String(values.severityId)}
+          />
+        )}
         <PriorityComboBoxField
           className={styles.selectField}
           disabled={disabled}

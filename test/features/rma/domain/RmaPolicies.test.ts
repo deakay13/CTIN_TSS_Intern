@@ -167,8 +167,9 @@ describe("RMA domain policies", () => {
   );
 
   test.each([
-    ["New", "RMA_TICKET_TERMINAL"],
-    ["Triage", "RMA_TICKET_TERMINAL"],
+    ["New", "RMA_TICKET_NOT_IN_PROGRESS"],
+    ["Triage", "RMA_TICKET_NOT_IN_PROGRESS"],
+    ["Triaged", "RMA_TICKET_NOT_IN_PROGRESS"],
     ["Closed", "RMA_TICKET_TERMINAL"],
     ["Cancelled", "RMA_TICKET_TERMINAL"],
   ])("rejects Ticket status %s", (ticketStatus, code) => {

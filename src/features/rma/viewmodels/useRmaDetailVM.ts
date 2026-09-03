@@ -11,7 +11,8 @@ import type {
 import type { IRmaAttachmentRepository, IRmaEventRepository } from "../contracts/IRmaRepositories";
 import type { IRmaActor } from "../domain/RmaCommands";
 import { RMA_PERMISSION_ACTION_CODES, type RmaPermissionActionCode } from "../domain/RmaPermissions";
-import type { IRmaCase, IRmaCasePatch, IRmaEvent, IRmaEvidenceAttachment, RmaOutcome } from "../domain/RmaTypes";
+import type { IRmaCase, IRmaCasePatch, IRmaEvent, IRmaEvidenceAttachment, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
+import { getAllowedReopenTargets } from "../policies/RmaTransitionPolicy";
 import type { RmaCaseService } from "../services/RmaCaseService";
 import type { RmaReplacementCoordinator } from "../services/RmaReplacementCoordinator";
 import type { RmaWorkflowService } from "../services/RmaWorkflowService";
@@ -24,6 +25,7 @@ export interface IRmaActionDescriptor {
   readonly iconName: string;
   readonly requiresConfirmation: boolean;
   readonly disabledReason?: string;
+  readonly reopenTargets?: readonly RmaStatus[];
 }
 
 export interface IRmaActionSubmission {
@@ -35,6 +37,7 @@ export interface IRmaActionSubmission {
   readonly newSerialCandidate?: string;
   readonly patch?: IRmaCasePatch;
   readonly communicationReferenceKeys?: readonly string[];
+  readonly targetStatus?: RmaStatus;
 }
 
 export interface IRmaDetailVMOptions {
@@ -78,6 +81,10 @@ const actionKeysForCase = (rmaCase: IRmaCase): string[] => {
 };
 
 export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
+  const actor = React.useMemo(
+    () => options.actor,
+    [options.actor.email, options.actor.displayName, options.actor.employeeId],
+  );
   const [state, setState] = React.useState<"loading" | "ready" | "error">("loading");
   const [rmaCase, setRmaCase] = React.useState<IRmaCase>();
   const [timeline, setTimeline] = React.useState<readonly IRmaEvent[]>([]);
@@ -97,7 +104,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
     setCommunicationState("loading"); setCommunicationSummary(undefined);
     try {
       const result = await options.communication.getLinkedThread({
-        rmaCaseId: target.id, ticketId: target.ticketId, actorEmail: options.actor.email,
+        rmaCaseId: target.id, ticketId: target.ticketId, actorEmail: actor.email,
       });
       if (result.state === "Forbidden") { setCommunicationState("forbidden"); return; }
       if (result.state === "Unavailable") { setCommunicationState("unavailable"); return; }
@@ -106,14 +113,14 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
     } catch (_caught) {
       setCommunicationState("unavailable");
     }
-  }, [options.actor.email, options.communication]);
+  }, [actor, options.communication]);
 
   const load = React.useCallback(async (): Promise<void> => {
     const requestId = ++requestRef.current;
     setState("loading"); setError(undefined);
     try {
       const [current, eventPage, files] = await Promise.all([
-        options.caseService.getById(options.rmaCaseId, options.actor),
+        options.caseService.getById(options.rmaCaseId, actor),
         options.events.listPage(options.rmaCaseId, undefined, 50),
         options.attachments.list(options.rmaCaseId),
       ]);
@@ -125,19 +132,34 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       };
       const keys = actionKeysForCase(current);
       const permissions = Array.from(new Set(keys.map((key) => actionCatalog[key].permission)));
-      const decisions = await options.authorization.evaluateMany(options.actor.email, permissions, resource);
+      const decisions = await options.authorization.evaluateMany(actor.email, permissions, resource);
       if (requestId !== requestRef.current) return;
       const ticketSnapshot = options.tickets ? await options.tickets.getById(current.ticketId) : undefined;
       if (requestId !== requestRef.current) return;
+      const terminalEvent = eventPage.items
+        .filter((event) => event.eventType === "VendorRejected" || event.eventType === "Cancelled" || event.eventType === "Closed")
+        .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))[0];
+      const reopenTargets = getAllowedReopenTargets(
+        current.status,
+        current.outcomeType,
+        terminalEvent?.statusBefore,
+      );
       setRmaCase(current); setTimeline(eventPage.items); setAttachments(files); setTicket(ticketSnapshot);
-      setActions(keys.filter((key) => decisions[actionCatalog[key].permission]).map((key) => ({ key, ...actionCatalog[key] })));
+      setActions(keys.filter((key) => decisions[actionCatalog[key].permission]).map((key) => ({
+        key,
+        ...actionCatalog[key],
+        ...(key === "reopen" && reopenTargets.length > 0 ? { reopenTargets } : {}),
+        ...(key === "reopen" && reopenTargets.length === 0
+          ? { disabledReason: "Không xác định được trạng thái có thể mở lại từ lịch sử RMA." }
+          : {}),
+      })));
       setState("ready");
       void loadCommunication(current);
     } catch (caught) {
       if (requestId !== requestRef.current) return;
       setError(caught instanceof Error ? caught.message : "Không thể tải hồ sơ RMA."); setState("error");
     }
-  }, [loadCommunication, options.actor, options.attachments, options.authorization, options.caseService, options.events, options.rmaCaseId, options.tickets]);
+  }, [actor, loadCommunication, options.attachments, options.authorization, options.caseService, options.events, options.rmaCaseId, options.tickets]);
 
   React.useEffect(() => { void load(); return () => { requestRef.current += 1; }; }, [load]);
 
@@ -147,11 +169,12 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
 
   const loadEvidence = React.useCallback(async (): Promise<void> => {
     if (!rmaCase) return;
+    setSelectedEvidenceKeys([]);
     const candidates = await options.communication.listEvidenceCandidates({
-      rmaCaseId: rmaCase.id, ticketId: rmaCase.ticketId, actorEmail: options.actor.email,
+      rmaCaseId: rmaCase.id, ticketId: rmaCase.ticketId, actorEmail: actor.email,
     });
     setEvidenceCandidates(candidates);
-  }, [options.actor.email, options.communication, rmaCase]);
+  }, [actor, options.communication, rmaCase]);
 
   const toggleEvidence = React.useCallback((referenceKey: string): void => {
     setSelectedEvidenceKeys((current) => current.indexOf(referenceKey) >= 0
@@ -174,7 +197,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
   const submitAction = React.useCallback(async (submission: IRmaActionSubmission): Promise<boolean> => {
     if (!rmaCase) return false;
     const base = {
-      actor: options.actor,
+      actor,
       rmaCaseId: rmaCase.id,
       expectedVersion: rmaCase.version,
       operationKey: submission.operationKey,
@@ -197,9 +220,12 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
         case "returnDefective": return options.workflow.returnDefectiveDevice(base);
         case "reject": return options.workflow.rejectByVendor(base);
         case "cancel": return options.workflow.cancel(base);
-        case "reopen": return options.workflow.reopen({ ...base, targetStatus: "Draft" });
+        case "reopen": {
+          if (!submission.targetStatus) throw new Error("Vui lòng chọn trạng thái sau khi mở lại RMA.");
+          return options.workflow.reopen({ ...base, targetStatus: submission.targetStatus });
+        }
         case "correct": return options.workflow.correct({
-          actor: options.actor,
+          actor,
           rmaCaseId: rmaCase.id,
           expectedVersion: rmaCase.version,
           operationKey: base.operationKey,
@@ -210,7 +236,26 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
         default: throw new Error("Thao tác RMA không được hỗ trợ.");
       }
     });
-  }, [mutate, options.actor, options.replacement, options.workflow, rmaCase]);
+  }, [actor, mutate, options.replacement, options.workflow, rmaCase]);
+
+  const canReconcile = Boolean(
+    rmaCase
+      && rmaCase.consistencyState !== "Consistent"
+      && rmaCase.pendingOperationKey
+      && rmaCase.status === "GoodDeviceReceived"
+      && rmaCase.outcomeType === "Replacement",
+  );
+
+  const reconcilePending = React.useCallback(async (): Promise<boolean> => {
+    if (!rmaCase || !canReconcile || !rmaCase.pendingOperationKey) return false;
+    return mutate("reconcile", () => options.replacement.finalize({
+      actor,
+      rmaCaseId: rmaCase.id,
+      expectedVersion: rmaCase.version,
+      operationKey: rmaCase.pendingOperationKey as string,
+      occurredAt: new Date().toISOString(),
+    }));
+  }, [actor, canReconcile, mutate, options.replacement, rmaCase]);
 
   return {
     state, error, rmaCase, ticket, timeline, attachments, actions,
@@ -218,6 +263,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       ? { state: rmaCase.consistencyState, operationKey: rmaCase.pendingOperationKey, errorCode: rmaCase.lastErrorCode }
       : undefined,
     mutationKey, dialogDrafts, setDialogDraft, mutate, submitAction, reload: load,
+    canReconcile, reconcilePending,
     communicationState, communicationSummary,
     retryCommunication: () => rmaCase ? loadCommunication(rmaCase) : Promise.resolve(),
     evidenceCandidates, selectedEvidenceKeys, loadEvidence, toggleEvidence,

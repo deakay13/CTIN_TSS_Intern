@@ -1,4 +1,4 @@
-/** @jest-environment jsdom */
+﻿/** @jest-environment jsdom */
 import * as fs from "fs";
 import * as path from "path";
 import * as React from "react";
@@ -8,6 +8,38 @@ import { RmaCreatePanel } from "@features/rma/components/RmaCreatePanel";
 import { useRmaCreateVM } from "@features/rma/viewmodels/useRmaCreateVM";
 
 jest.mock("@features/rma/viewmodels/useRmaCreateVM");
+
+jest.mock("@core/ui/fields", () => {
+  const ReactRuntime = require("react");
+  const control = (name: string) => (props: any) => ReactRuntime.createElement("div", {
+    ...props, "data-control": name, "data-label": props.label, "data-text": props.text,
+  }, props.children || props.text);
+  return {
+    CustomTextField: control("CustomTextField"),
+    DropdownField: control("DropdownField"),
+    ConfirmDialog: control("ConfirmDialog"),
+  };
+});
+
+jest.mock("@core/ui/buttons", () => {
+  const ReactRuntime = require("react");
+  return {
+    ActionButton: (props: any) => ReactRuntime.createElement("button", {
+      ...props, "data-control": "ActionButton", "data-label": props.label, "data-text": props.label,
+    }, props.label),
+  };
+});
+
+jest.mock("@core/ui/SidePanel", () => {
+  const ReactRuntime = require("react");
+  return {
+    SidePanel: (props: any) => ReactRuntime.createElement(
+      "section", { "data-control": "SidePanel", "data-header": props.title },
+      props.children, props.footer,
+    ),
+  };
+});
+
 jest.mock("@fluentui/react", () => {
   const ReactRuntime = require("react");
   const control = (name: string) => (props: any) => ReactRuntime.createElement("div", {
@@ -63,6 +95,6 @@ describe("RmaCreatePanel", () => {
     expect(source).toContain("Serial thiết bị mới sẽ bắt buộc tại mốc");
     expect(source).toContain("Tóm tắt lỗi biểu mẫu");
     expect(source).toContain("Bỏ nội dung đang nhập?");
+    expect(source).toContain("RMA_TICKET_NOT_IN_PROGRESS");
   });
 });
-
