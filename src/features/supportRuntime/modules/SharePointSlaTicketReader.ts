@@ -71,6 +71,7 @@ export interface ISlaTicketReader {
 const FIELDS = {
   id: "Id",
   ticketCode: "TicketCode",
+  scopeResolutionState: "ScopeResolutionState",
   project: "ProjectId",
   severity: "SeverityId",
   status: "Status",
@@ -180,7 +181,14 @@ implements ISlaTicketReader {
   }
 
   private map(item: ISlaTicketListItem): ISlaTicketRecord | undefined {
-    const project = this.lookup(item, FIELDS.project);
+    // Out-of-scope Tickets intentionally do not carry Customer/Project/Device
+    // lookups.  They still have a valid global SLA and must be readable by the
+    // SLA lifecycle when TKT records FirstResponse or another milestone. Keep
+    // the normal Ticket path strict so a malformed in-scope lookup remains a
+    // visible data-quality error.
+    const project = this.isOutOfScope(item[FIELDS.scopeResolutionState])
+      ? this.optionalLookup(item, FIELDS.project)
+      : this.lookup(item, FIELDS.project);
     const severity = this.lookup(item, FIELDS.severity);
     const assignedTeam = this.optionalLookup(item, FIELDS.assignedTeam);
     const primaryAssignee = this.optionalLookup(item, FIELDS.primaryAssignee);
@@ -194,11 +202,14 @@ implements ISlaTicketReader {
     return {
       id: this.requiredNumber(item, FIELDS.id),
       ticketCode,
-      projectId: project.Id,
-      projectCode: project.ProjectCode,
+      // `0` is the existing SLA-domain sentinel for a Ticket without a
+      // project. It is never used for an in-scope Ticket because that path
+      // still requires a valid ProjectId lookup above.
+      projectId: project?.Id || 0,
+      projectCode: project?.ProjectCode,
       // TSS_Tickets.ProjectId points to TSS_Projects.ProjectCode; the lookup
       // does not expose ProjectName in the live SharePoint schema.
-      projectName: project.ProjectCode,
+      projectName: project?.ProjectName || project?.ProjectCode,
       severity: severityLevel,
       status: this.requiredString(item, FIELDS.status),
       assignedTeamId: assignedTeam?.Id,
@@ -218,6 +229,7 @@ implements ISlaTicketReader {
     return [
       FIELDS.id,
       FIELDS.ticketCode,
+      FIELDS.scopeResolutionState,
       `${FIELDS.project}/Id`,
       `${FIELDS.project}/ProjectCode`,
       `${FIELDS.severity}/Id`,
@@ -329,6 +341,11 @@ implements ISlaTicketReader {
       throw new Error(`Ticket has an invalid ${field} lookup.`);
     }
     return value;
+  }
+
+  private isOutOfScope(value: ISlaTicketListItem[string]): boolean {
+    return typeof value === "string"
+      && value.replace(/\s+/g, "").toLocaleLowerCase() === "outofscope";
   }
 
   private optionalLookup(item: ISlaTicketListItem, field: string): ILookupValue | undefined {

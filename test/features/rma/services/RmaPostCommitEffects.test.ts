@@ -99,6 +99,18 @@ describe("RmaPostCommitEffects", () => {
       .toEqual(["lead@ctin.vn", "owner@ctin.vn"]);
   });
 
+  test("does not duplicate the RMA event type when it is already the resulting status", async () => {
+    const { effects, tickets } = fixture();
+    await effects.run({
+      rmaCase: { ...rma, status: "VendorRejected" },
+      event: { ...event("VendorRejected"), statusAfter: "VendorRejected" },
+      actor: { email: "actor@ctin.vn", displayName: "A" },
+      operationKey: "root:VendorRejected",
+    });
+
+    expect(tickets.activities[0].summary).toBe("[RMA] RMA-31 - VendorRejected");
+  });
+
   test("does not publish effects for a non-completed business event", async () => {
     const { effects, tickets, notifications } = fixture();
     const result = await effects.run({

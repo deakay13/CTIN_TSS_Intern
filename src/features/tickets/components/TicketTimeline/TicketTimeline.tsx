@@ -4,7 +4,7 @@ import { ActionButton } from "@core/ui/buttons";
 
 import type { ITicketEvent } from "../../models/ITicketEvent";
 import type { ITicketStoredFormResponse, TicketDynamicFormValue } from "../../contracts/ITicketDependencyGateways";
-import type { ITicketWorklogInput, IWorklogAttachmentInput } from "../../contracts/ITicketContracts";
+import type { ITicketWorklogInput, IWorklogAttachmentInput, IWorklogLink } from "../../contracts/ITicketContracts";
 import { TicketWorklogCorrectionForm } from "./TicketWorklogCorrectionForm";
 import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import styles from "../../styles/TicketTimeline.module.scss";
@@ -39,7 +39,14 @@ const CHANGE_LABELS: Readonly<Record<string, string>> = {
   durationMinutes: "Thời lượng (phút)",
 };
 
-const localizeActivityContent = (value: string): string => value
+const normalizeRmaActivityContent = (value: string): string => {
+  const duplicateStatus = value.match(/^(\[RMA\]\s+.+\s+-\s+)([A-Za-z][A-Za-z0-9]*)\s+-\s+([A-Za-z][A-Za-z0-9]*)\s*$/);
+  return duplicateStatus && duplicateStatus[2].toLocaleLowerCase() === duplicateStatus[3].toLocaleLowerCase()
+    ? `${duplicateStatus[1]}${duplicateStatus[2]}`
+    : value;
+};
+
+const localizeActivityContent = (value: string): string => normalizeRmaActivityContent(value)
   .replace(/^Created by\s+/i, "Đã tạo bởi ")
   .replace(/^Assigned? by\s+/i, "Đã phân công bởi ")
   .replace(/^Status(?: changed)? by\s+/i, "Đã đổi trạng thái bởi ")
@@ -98,13 +105,62 @@ export interface ITicketTimelineProps {
   onRetryWorklogAttachments?(activityId: number, attachments: readonly IWorklogAttachmentInput[]): Promise<string | void> | string | void;
 }
 
-const eventDetail = (event: ITicketEvent): string | undefined => {
-  const values = Object.entries(event.changes)
+interface IEventDetailValue {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+const eventDetailValues = (event: ITicketEvent): readonly IEventDetailValue[] => Object.entries(event.changes)
     .filter(([key]) => !["activityType", "links", "attachments", "persistenceState", "correctionOfActivityId", "correctionReason", "previousValue", "newValue"].includes(key))
     .filter(([, value]) => typeof value === "string" || typeof value === "number" || typeof value === "boolean")
     .slice(0, 3)
-    .map(([key, value]) => `${CHANGE_LABELS[key] || key}: ${formatChangeValue(key, value as string | number | boolean)}`);
-  return values.length > 0 ? values.join(" · ") : undefined;
+    .map(([key, value]) => ({
+      key,
+      label: CHANGE_LABELS[key] || key,
+      value: formatChangeValue(key, value as string | number | boolean),
+    }));
+
+const internalRmaLinkIndex = (event: ITicketEvent): number =>
+  event.links?.findIndex((link) => isInternalRmaLink(link.url)) ?? -1;
+
+const mappedRmaLink = (event: ITicketEvent): IWorklogLink | undefined => {
+  const index = internalRmaLinkIndex(event);
+  if (index < 0 || typeof event.changes.content !== "string" || !event.changes.content.trim()) return undefined;
+  return event.links?.[index];
+};
+
+const renderEventDetail = (event: ITicketEvent): React.ReactNode => {
+  const values = eventDetailValues(event);
+  if (!values.length) return undefined;
+
+  const rmaLink = mappedRmaLink(event);
+  if (!rmaLink) {
+    return values.map((item) => `${item.label}: ${item.value}`).join(" · ");
+  }
+
+  return values.map((item, index) => (
+    <React.Fragment key={`${item.key}-${index}`}>
+      {index > 0 && " · "}
+      {item.label}: {item.key === "content" && rmaLink ? (
+        <a
+          aria-label={`Mở hồ sơ RMA ${rmaLink.label || ""}`.trim()}
+          className={styles.activityContentLink}
+          href={rmaLink.url}
+          rel="noreferrer"
+          title={`Mở hồ sơ RMA ${rmaLink.label || ""}`.trim()}
+        >
+          {item.value}
+        </a>
+      ) : item.value}
+    </React.Fragment>
+  ));
+};
+
+const standaloneActivityLinks = (event: ITicketEvent): readonly IWorklogLink[] => {
+  const mappedIndex = internalRmaLinkIndex(event);
+  const hasMappedContent = Boolean(mappedRmaLink(event));
+  return (event.links || []).filter((_, index) => !hasMappedContent || index !== mappedIndex);
 };
 
 export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
@@ -130,10 +186,10 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
             <div>
               <strong>{eventLabel(event)}</strong>
               <span>{event.actor.displayName}</span>
-              {eventDetail(event) && <p>{eventDetail(event)}</p>}
+              {renderEventDetail(event) && <p>{renderEventDetail(event)}</p>}
               {event.persistenceState === "Pending" && <p role="status">Attachment đang chờ hoàn tất.</p>}
               {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
-              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{event.links.map((link, linkIndex) => {
+              {standaloneActivityLinks(event).length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{standaloneActivityLinks(event).map((link, linkIndex) => {
                 const label = link.label || link.url;
                 return <li key={`${link.url}-${linkIndex}`}><a
                   className={styles.activityLink}

@@ -291,6 +291,33 @@ describe("Tickets - Action Forms Suite", () => {
       renderer.unmount();
     });
 
+    it("maps an internal RMA link to the activity content and removes the duplicate link row", () => {
+      const content = "[RMA] RMA-20260903-OPENE20E - VendorRejected - VendorRejected";
+      const displayedContent = "[RMA] RMA-20260903-OPENE20E - VendorRejected";
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          activityType: "Worklog",
+          actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          changes: { content },
+          links: [{
+            label: "RMA-20260903-OPENE20E",
+            url: "https://test.local/sites/tss#/assets?section=rma&rmaId=31",
+          }],
+        }],
+      }));
+      const rmaLink = renderer.root.findAllByType("a").find((link) => link.props.href.indexOf("rmaId=31") >= 0);
+
+      expect(rmaLink).toBeDefined();
+      expect(rmaLink?.children.join("")).toBe(displayedContent);
+      expect(rmaLink?.props.className).toBe("activityContentLink");
+      expect(rmaLink?.props.target).toBeUndefined();
+      expect(renderer.root.findAllByProps({ "aria-label": "Liên kết của hoạt động" })).toHaveLength(0);
+      renderer.unmount();
+    });
+
     it("renders fields and answers from the linked immutable snapshot", () => {
       const renderer = create(React.createElement(TicketTimeline, {
         events: [],
