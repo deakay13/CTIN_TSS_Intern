@@ -8,8 +8,11 @@ import {
   PrimaryButton,
 } from "@fluentui/react";
 
+import { useIsMobile } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
+import { useRegisterMobileActions } from "@features/layout/dynamicActions";
+import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import type { IRmaRuntime } from "../contracts/IRmaRuntime";
 import type { IRmaCase, IRmaEvent } from "../domain/RmaTypes";
 import { useRmaDetailVM } from "../viewmodels/useRmaDetailVM";
@@ -21,7 +24,6 @@ import styles from "../styles/Rma.module.scss";
 export interface IRmaDetailPageContentProps {
   readonly rmaCaseId: number;
   readonly runtime: IRmaRuntime;
-  readonly onBack: () => void;
   readonly onOpenTicket?: (ticketId: number) => void;
 }
 
@@ -113,13 +115,6 @@ const CommunicationCard: React.FC<{
         <Icon iconName="Mail" className={styles.sectionIcon} aria-hidden="true" />
         Trao đổi với hãng
       </h2>
-      {vm.communicationState === "unavailable" && (
-        <DefaultButton
-          text="Thử lại"
-          iconProps={{ iconName: "Refresh" }}
-          onClick={() => void vm.retryCommunication()}
-        />
-      )}
     </div>
     {vm.communicationState === "loading" && <PageState kind="loading" message="Đang tải trao đổi với hãng..." />}
     {vm.communicationState === "empty" && <PageState kind="empty" message="Chưa liên kết luồng trao đổi với hãng." />}
@@ -137,7 +132,7 @@ const CommunicationCard: React.FC<{
   </section>
 );
 
-export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rmaCaseId, runtime, onBack, onOpenTicket }) => {
+export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rmaCaseId, runtime, onOpenTicket }) => {
   const vm = useRmaDetailVM({
     rmaCaseId,
     actor: runtime.actor,
@@ -150,7 +145,21 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
     workflow: runtime.workflowService,
     replacement: runtime.replacementCoordinator,
   });
+  const isMobile = useIsMobile(768);
   const [selectedAction, setSelectedAction] = React.useState<IRmaActionDescriptor>();
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => vm.actions.map((action) => ({
+    id: `rma:detail:${rmaCaseId}:${action.key}`,
+    label: action.label,
+    iconName: action.iconName,
+    intent: action.key === "cancel" || action.key === "reject"
+      ? "danger"
+      : action.key === "correct" ? "neutral" : "primary",
+    loading: vm.mutationKey === action.key,
+    disabled: Boolean(action.disabledReason || (vm.mutationKey && vm.mutationKey !== action.key)),
+    onInvoke: () => setSelectedAction(action),
+    ariaLabel: `Mở thao tác ${action.label} cho RMA`,
+  })), [rmaCaseId, vm.actions, vm.mutationKey]);
+  useRegisterMobileActions(`rma:detail:${rmaCaseId}`, mobileActions);
 
   if (vm.state === "loading" && !vm.rmaCase) return <PageState kind="loading" message="Đang tải hồ sơ RMA..." />;
   if (vm.state === "error" && !vm.rmaCase) return <PageState kind="error" message={vm.error || "Không thể tải hồ sơ RMA."} action={{ label: "Thử lại", onClick: () => void vm.reload() }} />;
@@ -158,11 +167,25 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
   const item: IRmaCase = vm.rmaCase;
 
   return (
-    <PageLayout
-      title={item.code}
-      description={`RMA của Ticket ${item.ticketCode || `#${item.ticketId}`}`}
-      actions={<PrimaryButton text="Quay lại danh sách" iconProps={{ iconName: "Back" }} onClick={onBack} />}
-    >
+    <div className={styles.rmaDetailPage}>
+      <PageLayout
+        title={item.code}
+        description={`RMA của Ticket ${item.ticketCode || `#${item.ticketId}`}`}
+        actions={!isMobile && vm.actions.length ? (
+          <div className={styles.detailActions} aria-label="Thao tác RMA">
+            {vm.actions.map((action) => (
+              <PrimaryButton
+                key={action.key}
+                text={action.label}
+                iconProps={{ iconName: action.iconName }}
+                onClick={() => setSelectedAction(action)}
+                disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                title={action.disabledReason}
+              />
+            ))}
+          </div>
+        ) : undefined}
+      >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
       {vm.consistencyAlert && <MessageBar
         messageBarType={vm.consistencyAlert.state === "Failed" ? MessageBarType.error : MessageBarType.warning}
@@ -178,19 +201,10 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       </MessageBar>}
       <section className={styles.surface}>
         <div className={styles.detailHeader}>
-          <div><span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}><Icon iconName="Repair" aria-hidden="true" />{rmaStatusLabel(item.status)}</span></div>
-          <div className={styles.detailActions} aria-label="Thao tác RMA">
-            {vm.actions.map((action) => (
-              <PrimaryButton
-                key={action.key}
-                text={action.label}
-                iconProps={{ iconName: action.iconName }}
-                onClick={() => setSelectedAction(action)}
-                disabled={Boolean(vm.mutationKey || action.disabledReason)}
-                title={action.disabledReason}
-              />
-            ))}
-          </div>
+          <span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}>
+            <Icon iconName="Repair" aria-hidden="true" />
+            {rmaStatusLabel(item.status)}
+          </span>
         </div>
         <RmaStatusBar source={item} />
       </section>
@@ -332,6 +346,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
         submitAction={vm.submitAction}
         onDismiss={() => setSelectedAction(undefined)}
       />
-    </PageLayout>
+      </PageLayout>
+    </div>
   );
 };

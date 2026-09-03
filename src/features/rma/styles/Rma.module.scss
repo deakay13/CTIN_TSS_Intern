@@ -174,7 +174,35 @@
   }
 }
 
-.detailActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.detailHeader {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.detailActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detailActions > * {
+  flex: 0 1 auto;
+  min-height: 36px;
+}
+
+.rmaDetailPage :global(header) {
+  @media (max-width: 1024px) {
+    flex-wrap: wrap;
+
+    > div:last-child {
+      flex: 1 1 100%;
+      min-width: 0;
+      width: 100%;
+    }
+  }
+}
 .detailSections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .fullWidth { grid-column: 1 / -1; }
 
@@ -409,6 +437,7 @@
   .detailGrid,
   .milestoneGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .desktopTable { overflow-x: auto; }
+  .detailActions { width: 100%; }
 }
 
 @media (max-width: 768px) {
@@ -423,8 +452,29 @@
   .milestoneGrid,
   .mobileFields { grid-template-columns: 1fr; }
   .surface { padding: 14px; }
-  .statusStep { flex-basis: 132px; }
-  .detailActions { width: 100%; }
+  .statusBar {
+    flex-direction: column;
+    gap: 0;
+    overflow: visible;
+    padding: 4px 2px 0;
+  }
+  .statusStep {
+    flex: 0 0 auto;
+    min-height: 42px;
+    gap: 10px;
+    padding: 0 0 14px;
+  }
+  .statusStep::after {
+    top: 26px;
+    right: auto;
+    bottom: 0;
+    left: 13px;
+    width: 2px;
+    height: auto;
+  }
+  .statusStep:last-child { padding-bottom: 0; }
+  .statusText { padding-top: 3px; }
+  .detailActions { justify-content: stretch; }
   .detailActions > * { flex: 1 1 150px; min-height: 44px; }
 }
 
