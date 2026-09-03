@@ -58,6 +58,8 @@ export const useTicketAssignmentVM = ({
 }: IUseTicketAssignmentVMOptions) => {
   const manualTeamOverrideRef = React.useRef(false);
   const manualAssigneeOverrideRef = React.useRef(false);
+  const allowRecommendationTeamSyncRef = React.useRef(false);
+  const allowRecommendationAssigneeSyncRef = React.useRef(false);
   const previousTicketIdRef = React.useRef(ticket.id);
   const previousProposedTeamIdRef = React.useRef<number | string | undefined>(proposedTeamId);
   const previousProposedAssigneeIdRef = React.useRef<number | string | undefined>(proposedAssigneeId);
@@ -82,6 +84,8 @@ export const useTicketAssignmentVM = ({
       previousTicketIdRef.current = ticket.id;
       manualTeamOverrideRef.current = false;
       manualAssigneeOverrideRef.current = false;
+      allowRecommendationTeamSyncRef.current = false;
+      allowRecommendationAssigneeSyncRef.current = false;
       previousProposedTeamIdRef.current = undefined;
       previousProposedAssigneeIdRef.current = undefined;
     }
@@ -102,19 +106,43 @@ export const useTicketAssignmentVM = ({
 
       const next = { ...prev, proposedTeamId };
       const canSyncTeam = !manualTeamOverrideRef.current
-        && !ticket.assignedTeamId
+        && (!ticket.assignedTeamId || allowRecommendationTeamSyncRef.current)
         && (!prev.assignedTeamId || String(prev.assignedTeamId) === String(previousProposedTeamId));
-      if (canSyncTeam) next.assignedTeamId = proposedTeamId || "";
+      if (canSyncTeam) {
+        next.assignedTeamId = proposedTeamId || "";
+        if (proposedTeamId) allowRecommendationTeamSyncRef.current = false;
+      }
 
       const canSyncAssignee = !manualAssigneeOverrideRef.current
-        && !ticket.assigneeEmail
+        && (!ticket.assigneeEmail || allowRecommendationAssigneeSyncRef.current)
         && (!prev.primaryAssigneeId || String(prev.primaryAssigneeId) === String(previousProposedAssigneeId));
-      if (canSyncAssignee) next.primaryAssigneeId = proposedAssigneeId || "";
+      if (canSyncAssignee) {
+        next.primaryAssigneeId = proposedAssigneeId || "";
+        if (proposedAssigneeId) allowRecommendationAssigneeSyncRef.current = false;
+      }
       return next;
     });
     previousProposedTeamIdRef.current = proposedTeamId;
     previousProposedAssigneeIdRef.current = proposedAssigneeId;
   }, [proposedAssigneeId, proposedTeamId, ticket.assignedTeamId, ticket.assigneeEmail, ticket.id]);
+
+  const resetAssignmentForRoutingChange = React.useCallback((): void => {
+    manualTeamOverrideRef.current = false;
+    manualAssigneeOverrideRef.current = false;
+    allowRecommendationTeamSyncRef.current = true;
+    allowRecommendationAssigneeSyncRef.current = true;
+    previousProposedTeamIdRef.current = undefined;
+    previousProposedAssigneeIdRef.current = undefined;
+    setValues((prev) => ({
+      ...prev,
+      assignedTeamId: "",
+      primaryAssigneeId: "",
+      collaboratorIds: [],
+      proposedTeamId: undefined,
+      teamChangeReason: "",
+    }));
+    setErrors({});
+  }, []);
 
   React.useEffect(() => {
     setValues((prev) => ({
@@ -259,6 +287,7 @@ export const useTicketAssignmentVM = ({
     isValidToSubmit,
     filteredTeamMembers,
     availableCollaborators,
+    resetAssignmentForRoutingChange,
     updateField,
     submitAssignment,
   };

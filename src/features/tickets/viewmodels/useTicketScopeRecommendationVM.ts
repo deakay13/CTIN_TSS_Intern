@@ -33,6 +33,7 @@ export const useTicketScopeRecommendationVM = ({
   ].join("|");
   const stableRoutingContext = React.useMemo(() => routingContext, [routingContextKey]);
   const [recommendation, setRecommendation] = React.useState<ITicketRoutingRecommendation>();
+  const [recommendationContextKey, setRecommendationContextKey] = React.useState<string>();
   const [members, setMembers] = React.useState<readonly ITeamMemberWorkload[]>([]);
   const [isLoading, setIsLoading] = React.useState(Boolean(routingAdapter));
   const [error, setError] = React.useState<string>();
@@ -41,6 +42,7 @@ export const useTicketScopeRecommendationVM = ({
   React.useEffect(() => {
     let disposed = false;
     setRecommendation(undefined);
+    setRecommendationContextKey(undefined);
     setMembers([]);
     if (!isRoutingContextReady) {
       setIsLoading(true);
@@ -55,6 +57,7 @@ export const useTicketScopeRecommendationVM = ({
     void routingAdapter.suggestTeam(stableRoutingContext).then(async (result) => {
       if (disposed) return;
       setRecommendation(result);
+      setRecommendationContextKey(routingContextKey);
       if (result.suggestedTeam && catalogAdapter) {
         const loadedMembers = await catalogAdapter.loadTeamMembers(result.suggestedTeam.teamId);
         if (!disposed) {
@@ -72,10 +75,11 @@ export const useTicketScopeRecommendationVM = ({
     || (left.slaRiskCount || 0) - (right.slaRiskCount || 0)
     || left.activeTicketCount - right.activeTicketCount
     || left.userName.localeCompare(right.userName))[0], [members]);
+  const isRecommendationCurrent = recommendationContextKey === routingContextKey;
 
   return {
-    recommendation,
-    suggestedMember,
+    recommendation: isRecommendationCurrent ? recommendation : undefined,
+    suggestedMember: isRecommendationCurrent ? suggestedMember : undefined,
     isLoading,
     error,
     retry: () => setReloadToken((value) => value + 1),

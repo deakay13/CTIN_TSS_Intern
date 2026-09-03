@@ -8,6 +8,15 @@ import { TicketAssignmentStep } from "@features/tickets/components/TicketActionP
 const mockUseTicketAssignmentVM = jest.fn();
 const mockUseTicketScopeRecommendationVM = jest.fn();
 const mockUseTicketRoutingTaxonomyVM = jest.fn();
+const mockRoutingResult: any = {
+  recommendation: undefined,
+  suggestedMember: undefined,
+  isLoading: false,
+  error: undefined,
+  retry: jest.fn(),
+};
+let mockTaxonomyIsLoading = false;
+let mockTaxonomyAvailable = true;
 const mockAssignmentVmResult: any = {
   values: { assignedTeamId: "", primaryAssigneeId: "", collaboratorIds: [], teamChangeReason: "" },
   errors: {},
@@ -16,6 +25,7 @@ const mockAssignmentVmResult: any = {
   isValidToSubmit: false,
   filteredTeamMembers: [],
   availableCollaborators: [],
+  resetAssignmentForRoutingChange: jest.fn(),
   updateField: jest.fn(),
   submitAssignment: jest.fn(),
 };
@@ -70,13 +80,7 @@ jest.mock("@features/tickets/viewmodels/useTicketAssignmentVM", () => ({
 jest.mock("@features/tickets/viewmodels/useTicketScopeRecommendationVM", () => ({
   useTicketScopeRecommendationVM: (...args: unknown[]) => {
     mockUseTicketScopeRecommendationVM(...args);
-    return {
-      recommendation: undefined,
-      suggestedMember: undefined,
-      isLoading: false,
-      error: undefined,
-      retry: jest.fn(),
-    };
+    return mockRoutingResult;
   },
 }));
 
@@ -84,7 +88,7 @@ jest.mock("@features/tickets/viewmodels/useTicketRoutingTaxonomyVM", () => ({
   useTicketRoutingTaxonomyVM: (...args: unknown[]) => {
     mockUseTicketRoutingTaxonomyVM(...args);
     return {
-      taxonomy: {
+      taxonomy: mockTaxonomyAvailable ? {
         regions: [{ value: "Miền Nam", label: "Miền Nam" }],
         domains: [{ id: 1, value: "INFRA", label: "Hạ tầng" }],
         specializations: [
@@ -103,8 +107,8 @@ jest.mock("@features/tickets/viewmodels/useTicketRoutingTaxonomyVM", () => ({
             domainLabel: "Hạ tầng",
           },
         ],
-      },
-      isLoading: false,
+      } : undefined,
+      isLoading: mockTaxonomyIsLoading,
       error: undefined,
       retry: jest.fn(),
     };
@@ -125,6 +129,14 @@ describe("TicketAssignmentStep", () => {
     mockUseTicketAssignmentVM.mockClear();
     mockUseTicketScopeRecommendationVM.mockClear();
     mockUseTicketRoutingTaxonomyVM.mockClear();
+    mockTaxonomyIsLoading = false;
+    mockTaxonomyAvailable = true;
+    mockRoutingResult.recommendation = undefined;
+    mockRoutingResult.suggestedMember = undefined;
+    mockRoutingResult.isLoading = false;
+    mockRoutingResult.error = undefined;
+    mockRoutingResult.retry.mockClear();
+    mockAssignmentVmResult.resetAssignmentForRoutingChange.mockClear();
     mockAssignmentVmResult.updateField.mockClear();
     mockAssignmentVmResult.values = { assignedTeamId: "7", primaryAssigneeId: "", collaboratorIds: [], teamChangeReason: "" };
     mockAssignmentVmResult.filteredTeamMembers = [{
@@ -327,5 +339,100 @@ describe("TicketAssignmentStep", () => {
       "collaboratorIds",
       ["support@ctin.vn"],
     );
+  });
+
+  it("shows only teams with eligible members and clears assignment when routing scope changes", () => {
+    mockAssignmentVmResult.values = {
+      assignedTeamId: "7",
+      primaryAssigneeId: "agent@ctin.vn",
+      collaboratorIds: [],
+      teamChangeReason: "",
+    };
+    mockRoutingResult.recommendation = {
+      suggestedTeam: {
+        teamId: 7,
+        teamCode: "TEAM-7",
+        teamName: "Team 7",
+        totalScore: 10,
+        highestPriority: 20,
+        matchReasons: [],
+        eligibleMemberIds: ["agent@ctin.vn"],
+        eligibleMemberCount: 1,
+      },
+      rankedTeams: [
+        {
+          teamId: 7,
+          teamCode: "TEAM-7",
+          teamName: "Team 7",
+          totalScore: 10,
+          highestPriority: 20,
+          matchReasons: [],
+          eligibleMemberIds: ["agent@ctin.vn"],
+          eligibleMemberCount: 1,
+        },
+        {
+          teamId: 8,
+          teamCode: "TEAM-8",
+          teamName: "Team 8",
+          totalScore: 5,
+          highestPriority: 30,
+          matchReasons: [],
+          eligibleMemberIds: [],
+          eligibleMemberCount: 0,
+        },
+      ],
+      isConflict: false,
+      requiresManualDispatch: false,
+    };
+
+    const renderer = create(
+      <TicketAssignmentStep
+        ticket={ticket}
+        availableTeams={[
+          { value: "7", label: "Team 7" },
+          { value: "8", label: "Team 8" },
+        ]}
+        routingAdapter={{} as any}
+        routingContext={{ region: "Miền Nam", domainKey: "INFRA", specializationKey: "NET-DCN" }}
+        onBackToTriage={jest.fn()}
+        onSubmitAssignment={jest.fn()}
+      />,
+    );
+
+    const dropdowns = renderer.root.findAll((node) => (node.type as unknown) === "dropdown-field");
+    const teamField = dropdowns.find((field) => field.props.label === "Nhóm xử lý chính");
+    expect(teamField?.props.options.map((option: { value: string }) => option.value)).toEqual(["7"]);
+
+    const regionField = dropdowns.find((field) => field.props.label === "Khu vực Ticket");
+    const specializationField = dropdowns.find((field) => field.props.label === "Chuyên môn Ticket");
+    act(() => { regionField?.props.onChange("Miền Bắc"); });
+    act(() => { specializationField?.props.onChange("SYS-SRV-OS"); });
+
+    expect(mockAssignmentVmResult.resetAssignmentForRoutingChange).toHaveBeenCalled();
+  });
+
+  it("keeps routing selectors enabled while the taxonomy is loading", () => {
+    mockTaxonomyIsLoading = true;
+    mockTaxonomyAvailable = false;
+
+    const renderer = create(
+      <TicketAssignmentStep
+        ticket={ticket}
+        availableTeams={[]}
+        routingAdapter={{} as any}
+        routingContext={{ region: "Miền Nam" }}
+        onBackToTriage={jest.fn()}
+        onSubmitAssignment={jest.fn()}
+      />,
+    );
+
+    const dropdowns = renderer.root.findAll((node) => (node.type as unknown) === "dropdown-field");
+    const regionField = dropdowns.find((field) => field.props.label === "Khu vực Ticket");
+    const specializationField = dropdowns.find((field) => field.props.label === "Chuyên môn Ticket");
+
+    expect(regionField?.props.disabled).toBe(false);
+    expect(specializationField?.props.disabled).toBe(false);
+    expect(regionField?.props.placeholder).toBe("Đang tải khu vực...");
+    expect(specializationField?.props.placeholder).toBe("Đang tải chuyên môn...");
   });
 });
