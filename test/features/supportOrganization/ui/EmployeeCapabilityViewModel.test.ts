@@ -1,4 +1,8 @@
-import type { IEmployeeCapabilityDraft, IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
+import type {
+  IEmployeeCapabilityBatchDraft,
+  IEmployeeCapabilityDraft,
+  IEmployeeCapabilitySnapshot,
+} from "@features/supportOrganization/domain/models/EmployeeCapability";
 import { EmployeeCapabilityViewModel } from "@features/supportOrganization/ui/viewModels/EmployeeCapabilityViewModel";
 
 const snapshot: IEmployeeCapabilitySnapshot = {
@@ -16,6 +20,14 @@ const draft: IEmployeeCapabilityDraft = {
   maxSupportLevel: "L2",
   capabilityRole: "Engineer",
   effectiveFrom: "2026-08-25T00:00:00.000Z",
+  isActive: true,
+};
+
+const batchDraft: IEmployeeCapabilityBatchDraft = {
+  employeeId: 12,
+  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }],
+  region: draft.region,
+  effectiveFrom: draft.effectiveFrom,
   isActive: true,
 };
 
@@ -85,5 +97,20 @@ describe("EmployeeCapabilityViewModel", () => {
 
     expect(service.update).toHaveBeenCalledWith(10, draft);
     expect(service.create).not.toHaveBeenCalled();
+  });
+
+  test("saves a capability batch and reloads the matrix", async () => {
+    const service = {
+      getSnapshot: jest.fn().mockResolvedValue(snapshot),
+      createMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    const saved = await viewModel.saveBatch(batchDraft);
+
+    expect(saved).toBe(true);
+    expect(service.createMany).toHaveBeenCalledWith(batchDraft);
+    expect(service.getSnapshot).toHaveBeenCalledTimes(1);
+    expect(viewModel.isSaving).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import {
   EMPLOYEE_CAPABILITY_LEVELS,
   EMPLOYEE_CAPABILITY_REGIONS,
   EMPLOYEE_CAPABILITY_ROLES,
+  IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilitySnapshot,
 } from "../../../../src/features/supportOrganization/domain/models/EmployeeCapability";
@@ -32,6 +33,16 @@ const snapshot = (): IEmployeeCapabilitySnapshot => ({
   }],
   projects: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
 });
+
+const batchDraft: IEmployeeCapabilityBatchDraft = {
+  employeeId: 12,
+  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }],
+  region: "Miền Bắc",
+  projectId: 35,
+  effectiveFrom: "2026-08-25T00:00:00.000Z",
+  effectiveTo: "2026-12-31T00:00:00.000Z",
+  isActive: true,
+};
 
 describe("EmployeeCapabilityPolicy", () => {
   test("builds the canonical identity key with ALL for an omitted project", () => {
@@ -83,6 +94,31 @@ describe("EmployeeCapabilityPolicy", () => {
     };
     expect(() => EmployeeCapabilityPolicy.validateReferenceLineage(inactiveDomain, draft))
       .toThrow("Lĩnh vực của Chuyên môn được chọn không còn hoạt động.");
+  });
+
+  test("validates every batch row and confirms each specialization belongs to its selected domain", () => {
+    expect(() => EmployeeCapabilityPolicy.validateBatchChoiceValues({ ...batchDraft, rows: [] }))
+      .toThrow("Vui lòng thêm ít nhất một Chuyên môn.");
+    expect(() => EmployeeCapabilityPolicy.validateBatchChoiceValues({
+      ...batchDraft,
+      rows: [batchDraft.rows[0], batchDraft.rows[0]],
+    })).toThrow("Không thể chọn trùng Chuyên môn trong cùng một lần tạo.");
+
+    const crossDomainSnapshot: IEmployeeCapabilitySnapshot = {
+      ...snapshot(),
+      domains: [...snapshot().domains, { id: 4, title: "Ứng dụng", isActive: true }],
+      specializations: [...snapshot().specializations, {
+        id: 23,
+        code: "CRM",
+        title: "CRM",
+        domainId: 4,
+        isActive: true,
+      }],
+    };
+    expect(() => EmployeeCapabilityPolicy.validateBatchReferenceLineage(crossDomainSnapshot, {
+      ...batchDraft,
+      rows: [...batchDraft.rows, { domainId: 3, specializationId: 23, maxSupportLevel: "L1", capabilityRole: "Support" }],
+    })).toThrow("Chuyên môn CRM không thuộc Lĩnh vực đã chọn.");
   });
 
   test("rejects a project that is absent or no longer active", () => {

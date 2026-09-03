@@ -2,6 +2,8 @@ import * as React from "react";
 import {
   Checkbox,
   Dropdown,
+  DropdownMenuItemType,
+  IconButton,
   type IDropdownOption,
   MessageBar,
   MessageBarType,
@@ -9,6 +11,7 @@ import {
   TextField,
 } from "@fluentui/react";
 import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
+import { useIsMobile } from "@core/hooks";
 
 import {
   EMPLOYEE_CAPABILITY_LEVELS,
@@ -18,28 +21,36 @@ import {
   type EmployeeCapabilityRegion,
   type EmployeeCapabilityRole,
   type IEmployeeCapability,
+  type IEmployeeCapabilityBatchDraft,
+  type IEmployeeCapabilityBatchRowDraft,
   type IEmployeeCapabilityDraft,
   type IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import { AdmProjectPicker } from "./AdmProjectPicker";
 import { AdmEmployeePicker } from "./AdmEmployeePicker";
 
-type FieldErrors = Record<"employee" | "domain" | "specialization" | "region" | "level" | "role" | "effectiveFrom" | "effectiveTo", string | undefined>;
+interface ICapabilityFormRow {
+  readonly id: number;
+  readonly domainId?: number;
+  readonly specializationId?: number;
+  readonly maxSupportLevel?: EmployeeCapabilityLevel;
+  readonly capabilityRole?: EmployeeCapabilityRole;
+}
 
-const emptyErrors = (): FieldErrors => ({
-  employee: undefined,
-  domain: undefined,
-  specialization: undefined,
-  region: undefined,
-  level: undefined,
-  role: undefined,
-  effectiveFrom: undefined,
-  effectiveTo: undefined,
-});
+type ICapabilityRowErrors = Partial<Record<"domain" | "specialization" | "level" | "role", string>>;
 
+interface IFieldErrors {
+  employee?: string;
+  specializationSelection?: string;
+  readonly rows: Record<number, ICapabilityRowErrors>;
+  region?: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+}
+
+const emptyErrors = (): IFieldErrors => ({ rows: {} });
 const dateInputValue = (value?: string): string => value ? value.slice(0, 10) : "";
 const toIsoDate = (value: string): string => `${value}T00:00:00.000Z`;
-const displayProject = (code: string, title: string): string => code === title ? title : `${code} — ${title}`;
 const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   Engineer: "Kỹ sư",
   SeniorEngineer: "Kỹ sư cao cấp",
@@ -55,37 +66,24 @@ const FORM_TEXT_FIELD_STYLES = {
     backgroundColor: "#ffffff",
     transition: "all 0.15s ease-in-out",
     selectors: {
-      ":hover": {
-        borderColor: "#94a3b8",
-      },
+      ":hover": { borderColor: "#94a3b8" },
       ":focus-within": {
         borderColor: "#0078d4",
         boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
       },
-      "::after": {
-        display: "none",
-      },
+      "::after": { display: "none" },
     },
   },
-  field: {
-    fontSize: "13px",
-    color: "#1e293b",
-  },
+  field: { fontSize: "13px", color: "#1e293b" },
   subComponentStyles: {
     label: {
-      root: {
-        fontSize: "13px",
-        fontWeight: "600" as const,
-        color: "#334155",
-      },
+      root: { fontSize: "13px", fontWeight: "600" as const, color: "#334155" },
     },
   },
 };
 
 const FORM_DROPDOWN_STYLES = {
-  root: {
-    width: "100%",
-  },
+  root: { width: "100%" },
   title: {
     borderRadius: "6px",
     border: "1px solid #cbd5e1",
@@ -97,32 +95,42 @@ const FORM_DROPDOWN_STYLES = {
     boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)",
     transition: "all 0.15s ease-in-out",
     selectors: {
-      ":hover": {
-        borderColor: "#0078d4",
-        backgroundColor: "#f8fafc",
-      },
-      ":focus": {
-        borderColor: "#0078d4",
-        boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)",
-      },
+      ":hover": { borderColor: "#0078d4", backgroundColor: "#f8fafc" },
+      ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 2px rgba(0, 120, 212, 0.15)" },
     },
   },
-  caretDownWrapper: {
-    height: "34px",
-    lineHeight: "34px",
-    color: "#0078d4",
-  },
+  caretDownWrapper: { height: "34px", lineHeight: "34px", color: "#0078d4" },
   subComponentStyles: {
     label: {
-      root: {
-        fontSize: "13px",
-        fontWeight: "600" as const,
-        color: "#334155",
-      },
+      root: { fontSize: "13px", fontWeight: "600" as const, color: "#334155" },
     },
   },
-  dropdownOptionText: {
-    fontSize: "13px",
+  dropdownOptionText: { fontSize: "13px" },
+};
+
+const SPECIALIZATION_DROPDOWN_STYLES = {
+  ...FORM_DROPDOWN_STYLES,
+  dropdownItemsWrapper: {
+    maxHeight: 250,
+    overflowY: "auto" as const,
+  },
+  callout: {
+    maxHeight: 280,
+    maxWidth: "calc(100vw - 24px)",
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)",
+    overflow: "hidden" as const,
+  },
+};
+
+const REMOVE_ROW_STYLES = {
+  root: {
+    width: "44px",
+    minWidth: "44px",
+    height: "44px",
+    borderRadius: "6px",
+    color: "#dc2626",
   },
 };
 
@@ -138,6 +146,7 @@ export interface IEmployeeCapabilityFormDialogProps {
   }>;
   onDismiss(): void;
   onSave(draft: IEmployeeCapabilityDraft): Promise<boolean>;
+  onSaveBatch?(draft: IEmployeeCapabilityBatchDraft): Promise<boolean>;
 }
 
 export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialogProps> = ({
@@ -149,28 +158,33 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   loadProjectOptions,
   onDismiss,
   onSave,
+  onSaveBatch,
 }) => {
   const isEdit = !!item;
+  const isMobile = useIsMobile();
+  const isTabletOrSmaller = useIsMobile(1024);
   const [employeeId, setEmployeeId] = React.useState<number | undefined>();
-  const [domainId, setDomainId] = React.useState<number | undefined>();
-  const [specializationId, setSpecializationId] = React.useState<number | undefined>();
+  const [rows, setRows] = React.useState<readonly ICapabilityFormRow[]>([]);
   const [region, setRegion] = React.useState<EmployeeCapabilityRegion | undefined>();
-  const [maxSupportLevel, setMaxSupportLevel] = React.useState<EmployeeCapabilityLevel | undefined>();
-  const [capabilityRole, setCapabilityRole] = React.useState<EmployeeCapabilityRole | undefined>();
   const [projectId, setProjectId] = React.useState<number | undefined>();
   const [effectiveFrom, setEffectiveFrom] = React.useState("");
   const [effectiveTo, setEffectiveTo] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
-  const [errors, setErrors] = React.useState<FieldErrors>(emptyErrors);
+  const [errors, setErrors] = React.useState<IFieldErrors>(emptyErrors);
 
   React.useEffect(() => {
     if (!isOpen) return;
     setEmployeeId(item?.employeeId);
-    setDomainId(item?.domainId);
-    setSpecializationId(item?.specializationId);
+    setRows(item
+      ? [{
+        id: item.specializationId,
+        domainId: item.domainId,
+        specializationId: item.specializationId,
+        maxSupportLevel: item.maxSupportLevel,
+        capabilityRole: item.capabilityRole,
+      }]
+      : []);
     setRegion(item?.region);
-    setMaxSupportLevel(item?.maxSupportLevel);
-    setCapabilityRole(item?.capabilityRole);
     setProjectId(item?.projectId);
     setEffectiveFrom(dateInputValue(item?.effectiveFrom));
     setEffectiveTo(dateInputValue(item?.effectiveTo));
@@ -187,67 +201,186 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     [snapshot.employees],
   );
   const employeeOptions = React.useMemo(
-    () => isEdit ? snapshot.employees.filter((employee) => employee.isActive || employee.id === employeeId) : activeEmployees,
+    () => isEdit
+      ? snapshot.employees.filter((employee) => employee.isActive || employee.id === employeeId)
+      : activeEmployees,
     [activeEmployees, employeeId, isEdit, snapshot.employees],
   );
   const activeSpecializations = React.useMemo(() => {
     const activeDomainIds = new Set(activeDomains.map((domain) => domain.id));
-    return snapshot.specializations.filter((specialization) => specialization.isActive && activeDomainIds.has(specialization.domainId));
+    return snapshot.specializations.filter(
+      (specialization) => specialization.isActive && activeDomainIds.has(specialization.domainId),
+    );
   }, [activeDomains, snapshot.specializations]);
-  const domainOptions = React.useMemo(
-    () => isEdit ? snapshot.domains.filter((domain) => domain.isActive || domain.id === domainId) : activeDomains,
-    [activeDomains, domainId, isEdit, snapshot.domains],
-  );
-  const specializationRecords = React.useMemo(
-    () => isEdit
-      ? snapshot.specializations.filter((specialization) => activeSpecializations.indexOf(specialization) >= 0 || specialization.id === specializationId)
-      : activeSpecializations,
-    [activeSpecializations, isEdit, snapshot.specializations, specializationId],
-  );
+  const availableSpecializations = React.useMemo(() => {
+    const selectedIds = new Set(rows.map((row) => row.specializationId).filter((id): id is number => id !== undefined));
+    const activeIds = new Set(activeSpecializations.map((specialization) => specialization.id));
+    return snapshot.specializations.filter(
+      (specialization) => activeIds.has(specialization.id) || (isEdit && selectedIds.has(specialization.id)),
+    );
+  }, [activeSpecializations, isEdit, rows, snapshot.specializations]);
+  const specializationOptions = React.useMemo<IDropdownOption[]>(() => {
+    const domainIds = new Set(availableSpecializations.map((specialization) => specialization.domainId));
+    const domains = snapshot.domains.filter((domain) => domainIds.has(domain.id));
+    return domains.reduce<IDropdownOption[]>((options, domain) => {
+      const domainSpecializations = availableSpecializations.filter(
+        (specialization) => specialization.domainId === domain.id,
+      );
+      if (domainSpecializations.length === 0) return options;
+      options.push({ key: `domain-${domain.id}`, text: domain.title, itemType: DropdownMenuItemType.Header });
+      domainSpecializations.forEach((specialization) => options.push({
+        key: specialization.id,
+        text: `${specialization.code} — ${specialization.title}`,
+      }));
+      return options;
+    }, []);
+  }, [availableSpecializations, snapshot.domains]);
   const selectedProject = React.useMemo(
     () => projectId === undefined ? undefined : snapshot.projects.find((project) => project.id === projectId),
     [projectId, snapshot.projects],
   );
-  const specializationOptions = React.useMemo<IDropdownOption[]>(
-    () => specializationRecords
-      .filter((specialization) => !domainId || specialization.domainId === domainId)
-      .map((specialization) => ({ key: specialization.id, text: `${specialization.code} — ${specialization.title}` })),
-    [domainId, specializationRecords],
-  );
   const canSaveReferenceData = activeEmployees.length > 0 && activeDomains.length > 0 && activeSpecializations.length > 0;
   const canSave = isEdit || canSaveReferenceData;
+  const selectedSpecializationCount = rows.length;
+
+  const updateRow = (rowId: number, patch: Partial<Omit<ICapabilityFormRow, "id">>): void => {
+    setRows((current) => current.map((row) => row.id === rowId ? { ...row, ...patch } : row));
+  };
+
+  const handleSpecializationChange = (_event: React.FormEvent<HTMLDivElement>, option?: IDropdownOption): void => {
+    if (!option || option.itemType === DropdownMenuItemType.Header) return;
+    const specializationId = Number(option.key);
+    if (!Number.isInteger(specializationId) || specializationId <= 0) return;
+
+    const selectedIds = new Set(rows.map((row) => row.specializationId).filter((id): id is number => id !== undefined));
+    if (option.selected) selectedIds.add(specializationId);
+    else selectedIds.delete(specializationId);
+
+    const existingRows = new Map(rows.map((row) => [row.specializationId, row]));
+    const nextRows: ICapabilityFormRow[] = [];
+    specializationOptions.forEach((candidate) => {
+      if (candidate.itemType === DropdownMenuItemType.Header || !selectedIds.has(Number(candidate.key))) return;
+      const id = Number(candidate.key);
+      const existing = existingRows.get(id);
+      if (existing) {
+        nextRows.push(existing);
+        return;
+      }
+      const specialization = snapshot.specializations.find((item) => item.id === id);
+      if (specialization) nextRows.push({ id, domainId: specialization.domainId, specializationId: id });
+    });
+    setRows(nextRows);
+    setErrors((current) => ({ ...current, specializationSelection: undefined }));
+  };
+
+  const removeRow = (rowId: number): void => {
+    setRows((current) => current.filter((row) => row.id !== rowId));
+    setErrors((current) => {
+      const nextRows = { ...current.rows };
+      delete nextRows[rowId];
+      return { ...current, rows: nextRows };
+    });
+  };
 
   const handleSave = async (): Promise<void> => {
     const nextErrors = emptyErrors();
     if (!employeeId) nextErrors.employee = "Vui lòng chọn Nhân sự.";
-    if (!domainId) nextErrors.domain = "Vui lòng chọn Lĩnh vực.";
-    if (!specializationId) nextErrors.specialization = "Vui lòng chọn Chuyên môn.";
+    if (rows.length === 0) nextErrors.specializationSelection = "Vui lòng chọn ít nhất một Chuyên môn.";
     if (!region) nextErrors.region = "Vui lòng chọn Khu vực.";
-    if (!maxSupportLevel) nextErrors.level = "Vui lòng chọn Cấp hỗ trợ.";
-    if (!capabilityRole) nextErrors.role = "Vui lòng chọn Vai trò.";
     if (!effectiveFrom) nextErrors.effectiveFrom = "Vui lòng chọn Ngày bắt đầu hiệu lực.";
     if (effectiveTo && effectiveFrom && effectiveTo < effectiveFrom) {
       nextErrors.effectiveTo = "Ngày kết thúc không được trước ngày bắt đầu.";
     }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).some((key) => nextErrors[key as keyof FieldErrors])) return;
-    if (!canSave || !employeeId || !specializationId || !region || !maxSupportLevel || !capabilityRole || !effectiveFrom) return;
 
-    const draft: IEmployeeCapabilityDraft = {
+    rows.forEach((row) => {
+      const rowErrors: ICapabilityRowErrors = {};
+      if (!row.maxSupportLevel) rowErrors.level = "Vui lòng chọn Cấp hỗ trợ.";
+      if (!row.capabilityRole) rowErrors.role = "Vui lòng chọn Vai trò.";
+      if (Object.keys(rowErrors).length > 0) nextErrors.rows[row.id] = rowErrors;
+    });
+
+    setErrors(nextErrors);
+    const hasRowErrors = Object.keys(nextErrors.rows).length > 0;
+    if (nextErrors.employee || nextErrors.specializationSelection || nextErrors.region || nextErrors.effectiveFrom || nextErrors.effectiveTo || hasRowErrors) return;
+    if (!canSave || !employeeId || !region || !effectiveFrom) return;
+
+    const validRows = rows.filter((row): row is ICapabilityFormRow & Required<Pick<ICapabilityFormRow, "domainId" | "specializationId" | "maxSupportLevel" | "capabilityRole">> => (
+      row.domainId !== undefined
+      && row.specializationId !== undefined
+      && row.maxSupportLevel !== undefined
+      && row.capabilityRole !== undefined
+    ));
+    if (validRows.length !== rows.length) return;
+
+    if (isEdit) {
+      const row = validRows[0];
+      if (!row) return;
+      const draft: IEmployeeCapabilityDraft = {
+        employeeId,
+        specializationId: row.specializationId,
+        region,
+        maxSupportLevel: row.maxSupportLevel,
+        capabilityRole: row.capabilityRole,
+        projectId,
+        effectiveFrom: toIsoDate(effectiveFrom),
+        effectiveTo: effectiveTo ? toIsoDate(effectiveTo) : undefined,
+        isActive,
+      };
+      if (await onSave(draft)) onDismiss();
+      return;
+    }
+
+    const batchRows: readonly IEmployeeCapabilityBatchRowDraft[] = validRows.map((row) => ({
+      domainId: row.domainId,
+      specializationId: row.specializationId,
+      maxSupportLevel: row.maxSupportLevel,
+      capabilityRole: row.capabilityRole,
+    }));
+    const batchDraft: IEmployeeCapabilityBatchDraft = {
       employeeId,
-      specializationId,
+      rows: batchRows,
       region,
-      maxSupportLevel,
-      capabilityRole,
       projectId,
       effectiveFrom: toIsoDate(effectiveFrom),
       effectiveTo: effectiveTo ? toIsoDate(effectiveTo) : undefined,
       isActive,
     };
-    if (await onSave(draft)) onDismiss();
+    if (onSaveBatch) {
+      if (await onSaveBatch(batchDraft)) onDismiss();
+      return;
+    }
+    if (batchRows.length !== 1) return;
+    const row = batchRows[0];
+    if (await onSave({
+      employeeId,
+      specializationId: row.specializationId,
+      region,
+      maxSupportLevel: row.maxSupportLevel,
+      capabilityRole: row.capabilityRole,
+      projectId,
+      effectiveFrom: batchDraft.effectiveFrom,
+      effectiveTo: batchDraft.effectiveTo,
+      isActive,
+    })) onDismiss();
   };
 
-  const validationSummary = Object.values(errors).filter((message): message is string => !!message);
+  const validationSummary = [
+    errors.employee,
+    errors.specializationSelection,
+    errors.region,
+    errors.effectiveFrom,
+    errors.effectiveTo,
+    ...Object.keys(errors.rows).reduce<string[]>((messages, rowId) => {
+      const rowErrors = errors.rows[Number(rowId)];
+      return messages.concat(Object.values(rowErrors || {}).filter((message): message is string => !!message));
+    }, []),
+  ].filter((message): message is string => !!message);
+  const submitLabel = isEdit
+    ? "Lưu thay đổi"
+    : selectedSpecializationCount > 0 ? `Thêm ${selectedSpecializationCount} năng lực` : "Thêm năng lực";
+  const capabilityRowGridTemplate = isTabletOrSmaller
+    ? isEdit ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr) 44px"
+    : isEdit ? "minmax(220px, 1fr) 125px 170px" : "minmax(220px, 1fr) 125px 170px 44px";
 
   return (
     <Modal
@@ -255,14 +388,14 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       onClose={onDismiss}
       title={isEdit ? "Chỉnh sửa năng lực" : "Thêm năng lực"}
       headerIcon="PeopleAdd"
-      size="medium"
+      size={isTabletOrSmaller ? "medium" : "large"}
       closeOnOverlayClick={!isSaving}
       closeOnEscape={!isSaving}
       footer={(
         <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: "100%" }}>
           <ModalSecondaryButton disabled={isSaving} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
           <ModalPrimaryButton disabled={isSaving || !canSave} loading={isSaving} onClick={() => void handleSave()}>
-            {isEdit ? "Lưu thay đổi" : "Thêm năng lực"}
+            {submitLabel}
           </ModalPrimaryButton>
         </Stack>
       )}
@@ -288,31 +421,150 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           placeholder="Chọn nhân sự"
           onChange={(id) => setEmployeeId(id)}
         />
-        <Dropdown
-          label="Lĩnh vực"
-          required
-          selectedKey={domainId}
-          options={domainOptions.map((domain) => ({ key: domain.id, text: domain.title }))}
-          disabled={isEdit || isSaving || activeDomains.length === 0}
-          errorMessage={errors.domain}
-          placeholder="Chọn lĩnh vực"
-          styles={FORM_DROPDOWN_STYLES}
-          onChange={(_, option) => {
-            setDomainId(Number(option?.key));
-            setSpecializationId(undefined);
-          }}
-        />
-        <Dropdown
-          label="Chuyên môn"
-          required
-          selectedKey={specializationId}
-          options={specializationOptions}
-          disabled={isEdit || isSaving || !domainId || specializationOptions.length === 0}
-          errorMessage={errors.specialization}
-          placeholder="Chọn chuyên môn"
-          styles={FORM_DROPDOWN_STYLES}
-          onChange={(_, option) => setSpecializationId(Number(option?.key))}
-        />
+
+        <div style={{
+          padding: isMobile ? 10 : 12,
+          border: "1px solid #e2e8f0",
+          borderRadius: "8px",
+          backgroundColor: "#f8fafc",
+        }}>
+          <Stack horizontal horizontalAlign="space-between" verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <Stack tokens={{ childrenGap: 2 }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>Chọn chuyên môn</span>
+              <span style={{ fontSize: 12, color: "#64748b" }}>
+                Có thể chọn nhiều chuyên môn theo từng Lĩnh vực; Cấp hỗ trợ và Vai trò được cấu hình riêng bên dưới.
+              </span>
+            </Stack>
+          </Stack>
+
+          <Dropdown
+            label="Chuyên môn"
+            required
+            multiSelect
+            selectedKeys={rows
+              .map((row) => row.specializationId)
+              .filter((id): id is number => id !== undefined)}
+            options={specializationOptions}
+            disabled={isEdit || isSaving || activeSpecializations.length === 0}
+            errorMessage={errors.specializationSelection}
+            placeholder="Chọn một hoặc nhiều chuyên môn"
+            styles={SPECIALIZATION_DROPDOWN_STYLES}
+            calloutProps={{
+              className: "adm-dropdown-callout",
+              calloutMaxHeight: 280,
+              preventDismissOnScroll: true,
+            }}
+            onRenderTitle={(options) => options && options.length > 0
+              ? <span>Đã chọn {options.length} chuyên môn</span>
+              : null}
+            onChange={handleSpecializationChange}
+          />
+
+          <div
+            data-testid="capability-selection-list"
+            role="region"
+            aria-label="Danh sách chuyên môn đã chọn"
+            style={{
+              marginTop: 10,
+              maxHeight: isMobile ? 360 : 320,
+              overflowY: "auto",
+              paddingRight: 2,
+            }}
+          >
+            {rows.length === 0 ? (
+              <div style={{
+                padding: "12px 10px",
+                border: "1px dashed #cbd5e1",
+                borderRadius: "7px",
+                backgroundColor: "#ffffff",
+                color: "#64748b",
+                fontSize: 12,
+              }}>
+                Chưa chọn chuyên môn nào. Hãy chọn một hoặc nhiều chuyên môn ở trên.
+              </div>
+            ) : rows.map((row) => {
+              const rowErrors = errors.rows[row.id] || {};
+              const specialization = row.specializationId === undefined
+                ? undefined
+                : snapshot.specializations.find((item) => item.id === row.specializationId);
+              const domain = specialization
+                ? snapshot.domains.find((item) => item.id === specialization.domainId)
+                : undefined;
+              return (
+                <div
+                  key={row.id}
+                  data-testid="capability-selection-row"
+                  style={{
+                    marginBottom: 8,
+                    padding: isMobile ? 10 : 12,
+                    border: "1px solid #dbe4ee",
+                    borderRadius: "7px",
+                    backgroundColor: "#ffffff",
+                  }}
+                >
+                  <div style={{
+                    display: "grid",
+                    gridTemplateColumns: capabilityRowGridTemplate,
+                    gap: 10,
+                    alignItems: "end",
+                  }}>
+                    <div style={{
+                      minWidth: 0,
+                      gridColumn: isTabletOrSmaller ? "1 / -1" : undefined,
+                    }}>
+                      <div style={{
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "#1e293b",
+                      }} title={specialization ? `${specialization.code} — ${specialization.title}` : undefined}>
+                        {specialization ? `${specialization.code} — ${specialization.title}` : "Chuyên môn không xác định"}
+                      </div>
+                      <div style={{ marginTop: 3, fontSize: 12, color: "#64748b" }}>
+                        {domain?.title || "Lĩnh vực không xác định"}
+                      </div>
+                    </div>
+                    <Dropdown
+                      label="Cấp hỗ trợ"
+                      required
+                      selectedKey={row.maxSupportLevel}
+                      options={EMPLOYEE_CAPABILITY_LEVELS.map((value) => ({ key: value, text: value }))}
+                      disabled={isSaving}
+                      errorMessage={rowErrors.level}
+                      placeholder="Chọn cấp hỗ trợ"
+                      styles={FORM_DROPDOWN_STYLES}
+                      onChange={(_, option) => updateRow(row.id, { maxSupportLevel: option?.key as EmployeeCapabilityLevel })}
+                    />
+                    <Dropdown
+                      label="Vai trò"
+                      required
+                      selectedKey={row.capabilityRole}
+                      options={EMPLOYEE_CAPABILITY_ROLES.map((value) => ({ key: value, text: ROLE_LABELS[value] }))}
+                      disabled={isEdit || isSaving}
+                      errorMessage={rowErrors.role}
+                      placeholder="Chọn vai trò"
+                      styles={FORM_DROPDOWN_STYLES}
+                      onChange={(_, option) => updateRow(row.id, { capabilityRole: option?.key as EmployeeCapabilityRole })}
+                    />
+                    {!isEdit && (
+                      <IconButton
+                        iconProps={{ iconName: "Delete" }}
+                        title="Xóa chuyên môn đã chọn"
+                        ariaLabel={`Xóa ${specialization?.title || "chuyên môn"}`}
+                        disabled={isSaving}
+                        styles={REMOVE_ROW_STYLES}
+                        onClick={() => removeRow(row.id)}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         <Dropdown
           label="Khu vực"
           required
@@ -323,28 +575,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           placeholder="Chọn khu vực"
           styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setRegion(option?.key as EmployeeCapabilityRegion)}
-        />
-        <Dropdown
-          label="Cấp hỗ trợ"
-          required
-          selectedKey={maxSupportLevel}
-          options={EMPLOYEE_CAPABILITY_LEVELS.map((value) => ({ key: value, text: value }))}
-          disabled={isSaving}
-          errorMessage={errors.level}
-          placeholder="Chọn cấp hỗ trợ"
-          styles={FORM_DROPDOWN_STYLES}
-          onChange={(_, option) => setMaxSupportLevel(option?.key as EmployeeCapabilityLevel)}
-        />
-        <Dropdown
-          label="Vai trò"
-          required
-          selectedKey={capabilityRole}
-          options={EMPLOYEE_CAPABILITY_ROLES.map((value) => ({ key: value, text: ROLE_LABELS[value] }))}
-          disabled={isEdit || isSaving}
-          errorMessage={errors.role}
-          placeholder="Chọn vai trò"
-          styles={FORM_DROPDOWN_STYLES}
-          onChange={(_, option) => setCapabilityRole(option?.key as EmployeeCapabilityRole)}
         />
         <AdmProjectPicker
           label="Dự án"

@@ -1,6 +1,7 @@
 import type { IAdmActionAuthorizer } from "@features/supportAccess/services/AdmAccessService";
 import type {
   IEmployeeCapability,
+  IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilitySnapshot,
 } from "@features/supportOrganization/domain/models/EmployeeCapability";
@@ -17,6 +18,19 @@ const draft: IEmployeeCapabilityDraft = {
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   effectiveTo: "2026-12-31T00:00:00.000Z",
   isActive: true,
+};
+
+const batchDraft: IEmployeeCapabilityBatchDraft = {
+  employeeId: draft.employeeId,
+  rows: [
+    { domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" },
+    { domainId: 3, specializationId: 23, maxSupportLevel: "L3", capabilityRole: "Support" },
+  ],
+  region: draft.region,
+  projectId: draft.projectId,
+  effectiveFrom: draft.effectiveFrom,
+  effectiveTo: draft.effectiveTo,
+  isActive: draft.isActive,
 };
 
 const existing: IEmployeeCapability = {
@@ -46,6 +60,7 @@ const repositoryFake = (currentSnapshot = snapshot()): jest.Mocked<IEmployeeCapa
   getProjectById: jest.fn().mockResolvedValue(undefined),
   getByCapabilityKey: jest.fn(),
   create: jest.fn().mockResolvedValue(existing),
+  createMany: jest.fn().mockResolvedValue([existing]),
   update: jest.fn().mockResolvedValue(existing),
 });
 
@@ -85,6 +100,49 @@ describe("EmployeeCapabilityService", () => {
 
     expect(repository.getProjectById).toHaveBeenCalledWith(35);
     expect(repository.create).toHaveBeenCalled();
+  });
+
+  test("validates a batch once and sends one persistence item per specialization", async () => {
+    const baseSnapshot = snapshot();
+    const repository = repositoryFake({
+      ...baseSnapshot,
+      specializations: [
+        ...baseSnapshot.specializations,
+        { id: 23, code: "DATABASE", title: "Cơ sở dữ liệu", domainId: 3, isActive: true },
+      ],
+    });
+    const service = new EmployeeCapabilityService(repository, authorizer());
+
+    await service.createMany(batchDraft);
+
+    expect(repository.getSnapshot).toHaveBeenCalledTimes(1);
+    expect(repository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        draft: expect.objectContaining({ specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }),
+        capabilityKey: expect.stringContaining("SP:NETWORK-ROUTING"),
+      }),
+      expect.objectContaining({
+        draft: expect.objectContaining({ specializationId: 23, maxSupportLevel: "L3", capabilityRole: "Support" }),
+        capabilityKey: expect.stringContaining("SP:DATABASE"),
+      }),
+    ]);
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  test("rejects the complete batch when one generated capability key already exists", async () => {
+    const baseSnapshot = snapshot();
+    const repository = repositoryFake({
+      ...baseSnapshot,
+      capabilities: [existing],
+      specializations: [
+        ...baseSnapshot.specializations,
+        { id: 23, code: "DATABASE", title: "Cơ sở dữ liệu", domainId: 3, isActive: true },
+      ],
+    });
+    const service = new EmployeeCapabilityService(repository, authorizer());
+
+    await expect(service.createMany(batchDraft)).rejects.toThrow("Capability đã tồn tại");
+    expect(repository.createMany).not.toHaveBeenCalled();
   });
 
   test("rejects an inactive employee before persistence", async () => {

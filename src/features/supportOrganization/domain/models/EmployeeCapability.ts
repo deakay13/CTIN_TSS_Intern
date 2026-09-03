@@ -39,6 +39,28 @@ export interface IEmployeeCapabilityProjectPage {
   readonly nextLink?: string;
 }
 
+export interface IEmployeeCapabilityBatchRowDraft {
+  readonly domainId: number;
+  readonly specializationId: number;
+  readonly maxSupportLevel: EmployeeCapabilityLevel;
+  readonly capabilityRole: EmployeeCapabilityRole;
+}
+
+export interface IEmployeeCapabilityBatchDraft {
+  readonly employeeId: number;
+  readonly rows: readonly IEmployeeCapabilityBatchRowDraft[];
+  readonly region: EmployeeCapabilityRegion;
+  readonly projectId?: number;
+  readonly effectiveFrom: string;
+  readonly effectiveTo?: string;
+  readonly isActive: boolean;
+}
+
+export interface IEmployeeCapabilityCreateInput {
+  readonly draft: IEmployeeCapabilityDraft;
+  readonly capabilityKey: string;
+}
+
 export interface IEmployeeCapabilityDraft {
   readonly employeeId: number;
   readonly specializationId: number;

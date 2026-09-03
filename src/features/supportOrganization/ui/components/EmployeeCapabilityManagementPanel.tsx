@@ -22,6 +22,8 @@ import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import {
   type EmployeeCapabilityRole,
+  type IEmployeeCapabilityBatchDraft,
+  type IEmployeeCapabilityDraft,
   type IEmployeeCapability,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
@@ -270,11 +272,16 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     setFormItem(item);
     setIsFormOpen(true);
   }, []);
-  const saveForm = React.useCallback(async (draft) => {
+  const saveForm = React.useCallback(async (draft: IEmployeeCapabilityDraft): Promise<boolean> => {
     const saved = await viewModel.save(draft, formItem?.id);
     forceRender();
     return saved;
   }, [forceRender, formItem, viewModel]);
+  const saveBatch = React.useCallback(async (draft: IEmployeeCapabilityBatchDraft): Promise<boolean> => {
+    const saved = await viewModel.saveBatch(draft);
+    forceRender();
+    return saved;
+  }, [forceRender, viewModel]);
   const loadProjectOptions = React.useCallback(
     (keyword: string, nextLink?: string) => viewModel.getProjectPage(keyword, nextLink),
     [viewModel],
@@ -525,7 +532,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </div>
       )}
 
-      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} loadProjectOptions={loadProjectOptions} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} />}
+      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} loadProjectOptions={loadProjectOptions} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} onSaveBatch={saveBatch} />}
 
       <ConfirmDialog
         open={!!statusConfirmation}

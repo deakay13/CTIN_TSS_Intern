@@ -2,7 +2,13 @@ import * as React from "react";
 import { Dropdown, TextField } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
+let mockViewportWidth = 1025;
+jest.mock("@core/hooks", () => ({
+  useIsMobile: (breakpoint = 768) => mockViewportWidth <= breakpoint,
+}));
+
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
+import { AdmEmployeePicker } from "@features/supportOrganization/ui/components/AdmEmployeePicker";
 import type { IEmployeeCapability, IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
 
 jest.mock("@core/ui", () => {
@@ -49,6 +55,10 @@ const editItem: IEmployeeCapability = {
 };
 
 describe("EmployeeCapabilityFormDialog", () => {
+  afterEach(() => {
+    mockViewportWidth = 1025;
+  });
+
   const renderDialog = (overrides: Partial<React.ComponentProps<typeof EmployeeCapabilityFormDialog>> = {}): ReactTestRenderer => {
     let renderer!: ReactTestRenderer;
     act(() => {
@@ -68,22 +78,110 @@ describe("EmployeeCapabilityFormDialog", () => {
   const findDropdown = (renderer: ReactTestRenderer, label: string): any =>
     renderer.root.findAllByType(Dropdown).find((item) => item.props.label === label);
 
+  const findDropdowns = (renderer: ReactTestRenderer, label: string): any[] =>
+    renderer.root.findAllByType(Dropdown).filter((item) => item.props.label === label);
+
   const save = async (renderer: ReactTestRenderer): Promise<void> => {
     await act(async () => renderer.root.findByType("modal-primary-button" as any).props.onClick());
   };
 
   it("uses Vietnamese labels and only exposes active selector lineage", () => {
     const renderer = renderDialog();
-    const domain = findDropdown(renderer, "Lĩnh vực");
-    const employee = findDropdown(renderer, "Nhân sự");
+    const specialization = findDropdown(renderer, "Chuyên môn");
+    const employee = renderer.root.findByType(AdmEmployeePicker);
 
-    expect(domain).toBeTruthy();
-    expect(findDropdown(renderer, "Chuyên môn")).toBeTruthy();
-    expect(employee.props.options.map((item: any) => item.key)).toEqual([12]);
-    expect(domain.props.options.map((item: any) => item.key)).toEqual([3]);
+    expect(specialization).toBeTruthy();
+    expect(specialization.props.multiSelect).toBe(true);
+    expect(specialization.props.calloutProps).toMatchObject({
+      calloutMaxHeight: 280,
+      preventDismissOnScroll: true,
+    });
+    expect(specialization.props.styles.dropdownItemsWrapper).toMatchObject({
+      maxHeight: 250,
+      overflowY: "auto",
+    });
+    expect(specialization.props.styles.callout).toMatchObject({
+      maxHeight: 280,
+    });
+    expect(employee.props.employees.map((item: any) => item.id)).toEqual([12]);
+    expect(specialization.props.options.map((item: any) => item.key)).toEqual(["domain-3", 22]);
   });
 
-  it("keeps Domain as a selector only and saves an omitted project as undefined", async () => {
+  it("creates one batch row per specialization while keeping row-level support and role", async () => {
+    const onSave = jest.fn().mockResolvedValue(true);
+    const onSaveBatch = jest.fn().mockResolvedValue(true);
+    const batchSnapshot: IEmployeeCapabilitySnapshot = {
+      ...snapshot,
+      specializations: [
+        ...snapshot.specializations,
+        { id: 24, code: "DATABASE", title: "Cơ sở dữ liệu", domainId: 3, isActive: true },
+      ],
+    };
+    const renderer = renderDialog({ snapshot: batchSnapshot, onSave, onSaveBatch });
+    const employee = renderer.root.findByType(AdmEmployeePicker);
+    act(() => employee.props.onChange(12));
+
+    const specialization = findDropdown(renderer, "Chuyên môn");
+    act(() => specialization.props.onChange(undefined, { key: 22, selected: true }));
+    act(() => findDropdown(renderer, "Chuyên môn").props.onChange(undefined, { key: 24, selected: true }));
+    const firstLevel = findDropdowns(renderer, "Cấp hỗ trợ")[0];
+    act(() => firstLevel.props.onChange(undefined, { key: "L2" }));
+    const firstRole = findDropdowns(renderer, "Vai trò")[0];
+    act(() => firstRole.props.onChange(undefined, { key: "Engineer" }));
+    const secondLevel = findDropdowns(renderer, "Cấp hỗ trợ")[1];
+    act(() => secondLevel.props.onChange(undefined, { key: "L3" }));
+    const secondRole = findDropdowns(renderer, "Vai trò")[1];
+    act(() => secondRole.props.onChange(undefined, { key: "Support" }));
+
+    const region = findDropdown(renderer, "Khu vực");
+    act(() => region.props.onChange(undefined, { key: "Miền Bắc" }));
+    const startDate = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Ngày bắt đầu hiệu lực")!;
+    act(() => startDate.props.onChange(undefined, "2026-08-25"));
+
+    await save(renderer);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onSaveBatch).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 12,
+      rows: [
+        { domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" },
+        { domainId: 3, specializationId: 24, maxSupportLevel: "L3", capabilityRole: "Support" },
+      ],
+    }));
+  });
+
+  it.each([
+    [375, "minmax(0, 1fr) minmax(0, 1fr)", 360],
+    [1024, "minmax(0, 1fr) minmax(0, 1fr)", 320],
+    [1025, "minmax(220px, 1fr) 125px 170px", 320],
+  ])("keeps the selected-specialization list compact at %ipx", (viewportWidth, gridTemplate, maxHeight) => {
+    mockViewportWidth = viewportWidth;
+    const renderer = renderDialog({ item: editItem });
+    const list = renderer.root.findByProps({ "data-testid": "capability-selection-list" });
+    const row = renderer.root.findByProps({ "data-testid": "capability-selection-row" });
+    const grid = row.findAll((node) => (
+      node.type === "div" && node.props.style?.display === "grid"
+    ))[0];
+
+    expect(list.props.style.maxHeight).toBe(maxHeight);
+    expect(grid.props.style.gridTemplateColumns).toBe(gridTemplate);
+  });
+
+  it("shows a local error when no specialization is selected", async () => {
+    const onSaveBatch = jest.fn();
+    const renderer = renderDialog({ onSaveBatch });
+    const employee = renderer.root.findByType(AdmEmployeePicker);
+    act(() => employee.props.onChange(12));
+    act(() => findDropdown(renderer, "Khu vực").props.onChange(undefined, { key: "Miền Bắc" }));
+    act(() => renderer.root.findAllByType(TextField)[0].props.onChange(undefined, "2026-08-25"));
+
+    await save(renderer);
+
+    expect(onSaveBatch).not.toHaveBeenCalled();
+    expect(findDropdown(renderer, "Chuyên môn").props.errorMessage).toBe("Vui lòng chọn ít nhất một Chuyên môn.");
+  });
+
+  it("derives Domain from the selected specialization and saves an omitted project as undefined", async () => {
     const onSave = jest.fn().mockResolvedValue(true);
     const renderer = renderDialog({ item: editItem, onSave });
 
@@ -100,8 +198,7 @@ describe("EmployeeCapabilityFormDialog", () => {
   it("disables immutable identity fields when editing", () => {
     const renderer = renderDialog({ item: editItem });
 
-    expect(findDropdown(renderer, "Nhân sự").props.disabled).toBe(true);
-    expect(findDropdown(renderer, "Lĩnh vực").props.disabled).toBe(true);
+    expect(renderer.root.findByType(AdmEmployeePicker).props.disabled).toBe(true);
     expect(findDropdown(renderer, "Chuyên môn").props.disabled).toBe(true);
     expect(findDropdown(renderer, "Khu vực").props.disabled).toBe(true);
   });
@@ -138,9 +235,8 @@ describe("EmployeeCapabilityFormDialog", () => {
     };
     const renderer = renderDialog({ item: inactiveItem });
 
-    expect(findDropdown(renderer, "Nhân sự").props.options.map((option: any) => option.key)).toContain(13);
-    expect(findDropdown(renderer, "Lĩnh vực").props.options.map((option: any) => option.key)).toContain(4);
-    expect(findDropdown(renderer, "Chuyên môn").props.options.map((option: any) => option.key)).toContain(23);
+    expect(renderer.root.findByType(AdmEmployeePicker).props.employees.map((option: any) => option.id)).toContain(13);
+    expect(findDropdown(renderer, "Chuyên môn").props.options.map((option: any) => option.key)).toEqual(["domain-3", 22, "domain-4", 23]);
     expect(renderer.root.findByType("modal-primary-button" as any).props.disabled).toBe(false);
   });
 });

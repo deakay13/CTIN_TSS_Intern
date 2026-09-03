@@ -6,6 +6,7 @@ import {
   EmployeeCapabilityRegion,
   EmployeeCapabilityRole,
   IEmployeeCapability,
+  IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilitySnapshot,
 } from "../models/EmployeeCapability";
@@ -62,6 +63,35 @@ export class EmployeeCapabilityPolicy {
     if (!includes(EMPLOYEE_CAPABILITY_ROLES, draft.capabilityRole)) throw new Error("Vai trò năng lực không hợp lệ.");
   }
 
+  public static validateBatchChoiceValues(batch: IEmployeeCapabilityBatchDraft): void {
+    if (!batch.rows.length) throw new Error("Vui lòng thêm ít nhất một Chuyên môn.");
+
+    const specializationIds = new Set<number>();
+    batch.rows.forEach((row) => {
+      if (!Number.isInteger(row.domainId) || row.domainId <= 0) {
+        throw new Error("Lĩnh vực của Chuyên môn được chọn không hợp lệ.");
+      }
+      if (!Number.isInteger(row.specializationId) || row.specializationId <= 0) {
+        throw new Error("Chuyên môn được chọn không hợp lệ.");
+      }
+      if (specializationIds.has(row.specializationId)) {
+        throw new Error("Không thể chọn trùng Chuyên môn trong cùng một lần tạo.");
+      }
+      specializationIds.add(row.specializationId);
+      this.validateChoiceValues({
+        employeeId: batch.employeeId,
+        specializationId: row.specializationId,
+        region: batch.region,
+        maxSupportLevel: row.maxSupportLevel,
+        capabilityRole: row.capabilityRole,
+        projectId: batch.projectId,
+        effectiveFrom: batch.effectiveFrom,
+        effectiveTo: batch.effectiveTo,
+        isActive: batch.isActive,
+      });
+    });
+  }
+
   public static validateEffectivePeriod(effectiveFrom: string, effectiveTo?: string): void {
     if (!effectiveFrom || Number.isNaN(new Date(effectiveFrom).getTime())) {
       throw new Error("Ngày bắt đầu hiệu lực không hợp lệ.");
@@ -97,6 +127,29 @@ export class EmployeeCapabilityPolicy {
     if (!project) throw new Error("Dự án được chọn không tồn tại.");
     if (!project.isActive) throw new Error("Dự án được chọn không còn hoạt động.");
     return { employee, domain, specialization, project };
+  }
+
+  public static validateBatchReferenceLineage(
+    snapshot: IEmployeeCapabilitySnapshot,
+    batch: IEmployeeCapabilityBatchDraft,
+  ): readonly IEmployeeCapabilityReferenceLineage[] {
+    return batch.rows.map((row) => {
+      const lineage = this.validateReferenceLineage(snapshot, {
+        employeeId: batch.employeeId,
+        specializationId: row.specializationId,
+        region: batch.region,
+        maxSupportLevel: row.maxSupportLevel,
+        capabilityRole: row.capabilityRole,
+        projectId: batch.projectId,
+        effectiveFrom: batch.effectiveFrom,
+        effectiveTo: batch.effectiveTo,
+        isActive: batch.isActive,
+      });
+      if (lineage.domain.id !== row.domainId) {
+        throw new Error(`Chuyên môn ${lineage.specialization.title} không thuộc Lĩnh vực đã chọn.`);
+      }
+      return lineage;
+    });
   }
 
   public static validateUpdateIdentity(existing: IEmployeeCapability, next: IEmployeeCapabilityDraft): void {

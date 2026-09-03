@@ -1,5 +1,6 @@
 import type {
   IEmployeeCapability,
+  IEmployeeCapabilityCreateInput,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityMutableFields,
   IEmployeeCapabilityProjectPage,
@@ -86,33 +87,54 @@ export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepo
   }
 
   public async create(draft: IEmployeeCapabilityDraft, capabilityKey: string): Promise<IEmployeeCapability> {
-    if (this.capabilities.some((item) => item.capabilityKey === capabilityKey)) {
+    const records = await this.createMany([{ draft, capabilityKey }]);
+    const record = records[0];
+    if (!record) throw new Error("Không thể tạo năng lực.");
+    return record;
+  }
+
+  public async createMany(items: readonly IEmployeeCapabilityCreateInput[]): Promise<readonly IEmployeeCapability[]> {
+    if (items.length === 0) return [];
+
+    const existingKeys = new Set(this.capabilities.map((item) => item.capabilityKey));
+    const batchKeys = new Set<string>();
+    if (items.some(({ capabilityKey }) => {
+      if (existingKeys.has(capabilityKey) || batchKeys.has(capabilityKey)) return true;
+      batchKeys.add(capabilityKey);
+      return false;
+    })) {
       throw new Error("Capability đã tồn tại.");
     }
-    const employee = this.employees.find((item) => item.id === draft.employeeId);
-    const specialization = this.specializations.find((item) => item.id === draft.specializationId);
-    const domain = specialization && this.domains.find((item) => item.id === specialization.domainId);
-    const project = draft.projectId === undefined ? undefined : this.projects.find((item) => item.id === draft.projectId);
-    if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
-      throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
-    }
-    const record: IEmployeeCapability = {
-      id: this.nextId(),
-      capabilityKey,
-      employeeId: employee.id,
-      employeeTitle: employee.title,
-      specializationId: specialization.id,
-      specializationTitle: specialization.title,
-      specializationCode: specialization.code,
-      domainId: domain.id,
-      domainTitle: domain.title,
-      projectId: project?.id,
-      projectTitle: project?.title,
-      projectCode: project?.code,
-      ...draft,
-    };
-    this.capabilities.push(record);
-    return clone(record);
+
+    const prepared = items.map(({ draft, capabilityKey }) => {
+      const employee = this.employees.find((item) => item.id === draft.employeeId);
+      const specialization = this.specializations.find((item) => item.id === draft.specializationId);
+      const domain = specialization && this.domains.find((item) => item.id === specialization.domainId);
+      const project = draft.projectId === undefined ? undefined : this.projects.find((item) => item.id === draft.projectId);
+      if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
+        throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
+      }
+      return { draft, capabilityKey, employee, specialization, domain, project };
+    });
+
+    const firstId = this.nextId();
+    const records = prepared.map((item, index): IEmployeeCapability => ({
+      id: firstId + index,
+      capabilityKey: item.capabilityKey,
+      employeeId: item.employee.id,
+      employeeTitle: item.employee.title,
+      specializationId: item.specialization.id,
+      specializationTitle: item.specialization.title,
+      specializationCode: item.specialization.code,
+      domainId: item.domain.id,
+      domainTitle: item.domain.title,
+      projectId: item.project?.id,
+      projectTitle: item.project?.title,
+      projectCode: item.project?.code,
+      ...item.draft,
+    }));
+    this.capabilities.push(...records);
+    return clone(records);
   }
 
   public async update(id: number, updates: IEmployeeCapabilityMutableFields): Promise<IEmployeeCapability> {
