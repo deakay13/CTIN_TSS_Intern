@@ -2,7 +2,7 @@
 
 **Ngày:** 2026-08-30
 
-**Trạng thái:** Thiết kế MVP đã được chốt trong trao đổi; chưa triển khai source, SharePoint migration hoặc Power Automate tenant
+**Trạng thái:** Thiết kế MVP đã được chốt trong trao đổi; source đã triển khai local; schema TKT Communication đã được migrate lên SharePoint và được người vận hành xác minh ngày 2026-09-03; Power Automate tenant, permission assignment, mailbox/profile activation và UAT chưa hoàn tất
 
 **Phạm vi:** Hai audience email độc lập trên Ticket, Vendor mailbox/profile, message archive, inbound/outbound, RMA link tùy chọn và RBAC
 
@@ -580,16 +580,19 @@ Raw connector/Graph/SharePoint errors are sanitized before UI/log. Delivery/arch
 ## 22. Migration và cutover
 
 1. Xác minh live schema, Permission Sets, vendor/device/project fields and mailbox ownership.
-2. Create lists/library/indexes and add `Communication` Activity Choice additively.
-3. Seed permission actions without automatic user assignment.
-4. Seed Vendor profiles only from owner-approved mailbox/recipient mapping; no guessed production address.
-5. Deploy feature code with panel disabled/unavailable by default.
-6. Deploy Power Platform Solution and protected transport; verify connection owner rights.
-7. Deploy/verify one thin inbound trigger per active physical shared mailbox, all calling the shared ingest child flow.
-8. Pilot Customer thread on test Ticket/profile.
-9. Pilot Vendor profiles for CISCO, HPE and Ciena with explicit UAT recipients.
-10. Enable inbound correlation/archive and then RMA read API/link integration.
-11. Run hardening/UAT; widen access only after permission/data-leak checks pass.
+2. Nạp `migrate-tkt-communication-schema.js` và `audit-tkt-communication-schema.js` vào browser console của đúng site; chạy `migrateTicketCommunicationSchema()` dry-run và review exact lists/fields/lookups/indexes, archive folder và additive Activity Choice.
+3. Sau approval, chạy migration với confirmation `APPLY_20260902_TKT_COMMUNICATION_V1`, rồi `auditTicketCommunicationSchema()` và dry-run lại để xác nhận no-op. [Hướng dẫn tạo thủ công](../../../.docs/knowledge/sharepoint/TKT/communication/manual-create-tkt-communication-schema.md) vẫn là phương án thay thế.
+4. Seed permission actions without automatic user assignment.
+5. Seed Vendor profiles only from owner-approved mailbox/recipient mapping; no guessed production address.
+6. Deploy feature code with panel disabled/unavailable by default.
+7. Deploy Power Platform Solution and protected transport; verify connection owner rights.
+8. Deploy/verify one thin inbound trigger per active physical shared mailbox, all calling the shared ingest child flow.
+9. Pilot Customer thread on test Ticket/profile.
+10. Pilot Vendor profiles for CISCO, HPE and Ciena with explicit UAT recipients.
+11. Enable inbound correlation/archive and then RMA read API/link integration.
+12. Run hardening/UAT; widen access only after permission/data-leak checks pass.
+
+**Cập nhật 2026-09-03:** Các bước migration schema tại mục 2–3 đã hoàn tất theo xác nhận của người vận hành. Phần permission, Power Automate, mailbox/profile, pilot và UAT tại các bước còn lại vẫn chưa được đánh dấu hoàn tất.
 
 Rollback is non-destructive: disable panel/worker/profile, retain lists/files/logs, and keep Ticket/RMA core usable. Do not delete messages or rewrite completed Activities/RMA Events.
 

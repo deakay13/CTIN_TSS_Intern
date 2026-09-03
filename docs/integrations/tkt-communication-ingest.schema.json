@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ctin.vn/schemas/tkt-communication-ingest.schema.json",
+  "title": "TKT Communication inbound envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "operation", "idempotencyKey", "mailboxAddress", "internetMessageId", "graphImmutableId", "fromAddress", "to", "cc", "replyTo", "subject", "bodyPreview", "references", "receivedAt", "attachments", "correlationId"],
+  "properties": {
+    "contractVersion": { "const": "1.0" },
+    "operation": { "const": "IngestInbound" },
+    "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "mailboxAddress": { "type": "string", "format": "email" },
+    "internetMessageId": { "type": "string", "minLength": 1 },
+    "graphImmutableId": { "type": "string", "minLength": 1 },
+    "currentProviderMessageId": { "type": "string" },
+    "fromAddress": { "type": "string", "format": "email" },
+    "to": { "$ref": "#/definitions/addressArray" },
+    "cc": { "$ref": "#/definitions/addressArray" },
+    "replyTo": { "$ref": "#/definitions/addressArray" },
+    "subject": { "type": "string", "maxLength": 255 },
+    "bodyPreview": { "type": "string", "maxLength": 1000 },
+    "inReplyTo": { "type": "string" },
+    "references": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "receivedAt": { "type": "string", "format": "date-time" },
+    "originalEmlUrl": { "type": "string" },
+    "bodyContentUrl": { "type": "string" },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["attachmentKey", "fileName", "size", "archiveStatus"],
+        "properties": {
+          "attachmentKey": { "type": "string", "minLength": 1 },
+          "fileName": { "type": "string", "minLength": 1 },
+          "contentType": { "type": "string" },
+          "size": { "type": "integer", "minimum": 0 },
+          "url": { "type": "string" },
+          "archiveStatus": { "enum": ["Pending", "Succeeded", "Failed"] },
+          "lastError": { "type": "string" }
+        }
+      }
+    },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 160 }
+  },
+  "definitions": {
+    "addressArray": {
+      "type": "array",
+      "items": { "type": "string", "format": "email" },
+      "uniqueItems": true
+    }
+  }
+}

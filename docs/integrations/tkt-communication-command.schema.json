@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ctin.vn/schemas/tkt-communication-command.schema.json",
+  "title": "TKT Communication protected outbound dispatch command",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "operation", "idempotencyKey", "messageKey", "threadKey", "audience", "correlationId"],
+  "properties": {
+    "contractVersion": { "const": "1.0" },
+    "operation": { "enum": ["SendOutbound", "RetryOutbound"] },
+    "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "messageKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "threadKey": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "audience": { "enum": ["Customer", "Vendor"] },
+    "senderProfileId": { "type": "integer", "minimum": 1 },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 160 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "audience": { "const": "Customer" } } },
+      "then": { "not": { "required": ["senderProfileId"] } }
+    },
+    {
+      "if": { "properties": { "audience": { "const": "Vendor" } } },
+      "then": { "required": ["senderProfileId"] }
+    }
+  ]
+}

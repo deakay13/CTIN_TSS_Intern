@@ -866,6 +866,28 @@ describe("TicketUiAdapters", () => {
       expect(events[0].actor.email).toBe("agent@ctin.vn");
       expect(events[0].changes.content).toBe("Status updated to InProgress");
     });
+
+    it("preserves Communication activity identity without treating it as a status transition", async () => {
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        activityQuery: {
+          list: jest.fn().mockResolvedValue([
+            { id: 2, type: "Communication", actorId: "agent@ctin.vn", occurredAt: new Date("2026-09-02T08:00:00Z"), content: "Đã gửi email khách hàng" },
+          ]),
+        },
+      };
+
+      const events = await new TicketDetailAdapter(runtime).loadEvents(100);
+
+      expect(events[0]).toMatchObject({
+        type: "CustomerUpdated",
+        activityType: "Communication",
+        changes: { content: "Đã gửi email khách hàng" },
+      });
+    });
   });
 
   describe("getWorkflowCapabilities (Fail-Closed Security)", () => {

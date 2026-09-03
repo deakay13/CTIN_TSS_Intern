@@ -279,12 +279,13 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     }
   }
 
-  private activityType(type: string): "Worklog" | "WorklogCorrection" | "Assign" | "Status" | "Escalate" | "Approval" {
+  private activityType(type: string): "Worklog" | "WorklogCorrection" | "Assign" | "Status" | "Escalate" | "Approval" | "Communication" {
     if (type === "Worklog") return "Worklog";
     if (type === "WorklogCorrection") return "WorklogCorrection";
     if (type === "Assign") return "Assign";
     if (type === "Escalated" || type === "Escalate") return "Escalate";
     if (type === "Approval" || type === "Approve" || type === "RejectApproval" || type === "Reject") return "Approval";
+    if (type === "Communication") return "Communication";
     return "Status";
   }
 

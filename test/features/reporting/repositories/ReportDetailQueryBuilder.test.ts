@@ -49,4 +49,16 @@ describe("ReportDetailQueryBuilder", () => {
     expect(events).not.toContain(" ne ");
     expect(escalations).not.toContain(" ne ");
   });
+
+  it("keeps Communication evidence outside workload facts", () => {
+    const clause = new ReportDetailQueryBuilder().worklogs(
+      [2, 1],
+      query.dateRange.fromInclusive,
+      query.dateRange.toExclusive,
+    );
+
+    expect(clause).toContain("ActivityType eq 'Worklog'");
+    expect(clause).toContain("ActivityType eq 'WorklogCorrection'");
+    expect(clause).not.toContain("Communication");
+  });
 });

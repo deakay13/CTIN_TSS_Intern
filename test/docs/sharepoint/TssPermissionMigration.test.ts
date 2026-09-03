@@ -11,6 +11,16 @@ const RMA_ACTIONS = [
   "rma.correct"
 ];
 
+const TICKET_COMMUNICATION_ACTIONS = [
+  "ticket.communication.view",
+  "ticket.communication.customer.send",
+  "ticket.communication.vendor.send",
+  "ticket.communication.vendor.open-case",
+  "ticket.communication.retry",
+  "ticket.communication.link-rma",
+  "ticket.communication.configure-profile"
+];
+
 type AnyRecord = Record<string, any>;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -132,8 +142,8 @@ describe("TSS permission migration manifest", () => {
     const setCodeSet = new Set(setCodes);
     const actionCodeSet = new Set(actionCodes);
 
-    expect(actionCodes).toHaveLength(81);
-    expect(actionCodeSet.size).toBe(81);
+    expect(actionCodes).toHaveLength(88);
+    expect(actionCodeSet.size).toBe(88);
     expect(setCodes).toEqual([
       "ADM_SYS_ADMIN",
       "ADM_COORDINATOR",
@@ -154,7 +164,7 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      175
+      195
     );
   });
 
@@ -172,6 +182,20 @@ describe("TSS permission migration manifest", () => {
     expect(actionsOf("REP_LEADERSHIP_VIEWER")).toContain("rma.read");
     expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(RMA_ACTIONS));
     expect(actionsOf("ADM_COORDINATOR")).not.toContain("rma.read");
+  });
+
+  test("grants Communication actions only to the approved MVP permission sets", () => {
+    const actionsOf = (permissionSetCode: string): string[] =>
+      migration.MANIFEST.permissionSets.find((set: any) => set.code === permissionSetCode)?.actions || [];
+
+    expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS));
+    expect(actionsOf("TKT_TEAM_LEAD")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS.slice(0, 6)));
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS.slice(0, 6)));
+    expect(actionsOf("TKT_DISPATCHER").filter((code) => code.startsWith("ticket.communication.")))
+      .toEqual(["ticket.communication.view"]);
+    expect(actionsOf("TKT_TEAM_LEAD")).not.toContain("ticket.communication.configure-profile");
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).not.toContain("ticket.communication.configure-profile");
+    expect(actionsOf("ADM_COORDINATOR")).not.toContain("ticket.communication.view");
   });
 
   test("grants exactly the REP actions defined for each actor permission set", () => {
@@ -222,7 +246,7 @@ describe("TSS permission migration planner", () => {
       mappings: []
     });
 
-    expect(plan.summary.actionsToCreate).toBe(81);
+    expect(plan.summary.actionsToCreate).toBe(88);
     expect(plan.summary.setsToCreate).toBe(10);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.warnings.some((message: string) => message.includes("Cannot create mapping"))).toBe(true);
@@ -236,7 +260,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(175);
+    expect(plan.summary.mappingsToCreate).toBe(195);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -511,7 +535,7 @@ describe("TSS permission apply and run flow", () => {
     });
 
     expect(result.applied).toBe(false);
-    expect(result.plan.summary.actionsToCreate).toBe(81);
+    expect(result.plan.summary.actionsToCreate).toBe(88);
     expect(download.anchor.download).toBe("tss-permission-migration-dry-run-20260901T102030Z.json");
     expect(JSON.parse(download.getDownloadedBlob().content)).toEqual(result);
     expect(download.urlImpl.revokeObjectURL).toHaveBeenCalledWith("blob:tss-permission-result");

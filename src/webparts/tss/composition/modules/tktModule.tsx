@@ -33,6 +33,11 @@ import { createIntakeEmailReplyRuntime } from
   "../intake/createIntakeEmailReplyRuntime";
 import { TicketIntakeEmailReplyExtension } from
   "../intake/TicketIntakeEmailReplyExtension";
+import { createTicketCommunicationRuntime } from
+  "../ticketCommunication/createTicketCommunicationRuntime";
+import { TicketDetailCommunicationExtension } from
+  "../ticketCommunication/TicketDetailCommunicationExtension";
+import { RmaVendorCommunicationAdapter } from "../rma/RmaVendorCommunicationAdapter";
 
 type TktRouteKey = Extract<PlatformRouteKey, "tickets" | "ticketDetail" | "ticketIntake">;
 
@@ -78,14 +83,25 @@ export const useTktPageModule = (
   rmaRuntime: IRmaRuntime,
 ): ITssPageModule<TktRouteKey> => {
   const { platform } = runtime;
+  const ticketUiRuntime = platform.ticketUiRuntime;
   const emailReplyRuntime = React.useMemo(
     () => createIntakeEmailReplyRuntime(context, runtime.frm),
     [context, runtime.frm],
   );
+  const communicationRuntime = React.useMemo(
+    () => createTicketCommunicationRuntime(context, currentUser, rmaRuntime, ticketUiRuntime),
+    [context, currentUser, rmaRuntime, ticketUiRuntime],
+  );
+  React.useEffect(() => {
+    if (!(rmaRuntime.communication instanceof RmaVendorCommunicationAdapter)) return undefined;
+    rmaRuntime.communication.setApi(communicationRuntime.readApi);
+    return () => rmaRuntime.communication instanceof RmaVendorCommunicationAdapter
+      ? rmaRuntime.communication.setApi(undefined)
+      : undefined;
+  }, [communicationRuntime.readApi, rmaRuntime]);
   const queueDataSource = platform.ticketQueueAdapter;
   const createDataSource = platform.ticketCreateAdapter;
   const detailDataSource = platform.ticketDetailAdapter;
-  const ticketUiRuntime = platform.ticketUiRuntime;
   const rawTicketCommands = ticketUiRuntime.commandService;
   const ticketCommands = React.useMemo(() => ({
     triage: async (input: Parameters<ITicketCommandService["triage"]>[0]): Promise<void> => {
@@ -364,6 +380,10 @@ export const useTktPageModule = (
                     ticket={ticket}
                     runtime={emailReplyRuntime}
                   />
+                  <TicketDetailCommunicationExtension
+                    ticket={ticket}
+                    runtime={communicationRuntime.ui}
+                  />
                   <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
                 </>
               )}
@@ -473,6 +493,7 @@ export const useTktPageModule = (
     }),
     [
       createDataSource,
+      communicationRuntime,
       currentUser.displayName,
       currentUser.email,
       detailDataSource,

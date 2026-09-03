@@ -1,0 +1,67 @@
+{
+  "cases": [
+    {
+      "name": "customer-outbound",
+      "schema": "command",
+      "input": { "contractVersion": "1.0", "operation": "SendOutbound", "idempotencyKey": "uat-customer-1", "messageKey": "MSG-CUSTOMER-1", "threadKey": "TKT-100-CUSTOMER", "audience": "Customer", "correlationId": "corr-customer-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "uat-customer-1", "outcome": "Sent", "messageKey": "MSG-CUSTOMER-1", "deliveryStatus": "Sent", "correlationId": "corr-customer-1" },
+      "expected": { "messageKey": "MSG-CUSTOMER-1", "threadKey": "TKT-100-CUSTOMER", "disposition": "Sent" }
+    },
+    {
+      "name": "cisco-outbound",
+      "schema": "command",
+      "input": { "contractVersion": "1.0", "operation": "SendOutbound", "idempotencyKey": "uat-cisco-1", "messageKey": "MSG-CISCO-1", "threadKey": "TKT-101-VENDOR-CISCO", "audience": "Vendor", "senderProfileId": 101, "correlationId": "corr-cisco-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "uat-cisco-1", "outcome": "Sent", "messageKey": "MSG-CISCO-1", "deliveryStatus": "Sent", "correlationId": "corr-cisco-1" },
+      "expected": { "messageKey": "MSG-CISCO-1", "threadKey": "TKT-101-VENDOR-CISCO", "disposition": "Sent" }
+    },
+    {
+      "name": "hpe-outbound",
+      "schema": "command",
+      "input": { "contractVersion": "1.0", "operation": "SendOutbound", "idempotencyKey": "uat-hpe-1", "messageKey": "MSG-HPE-1", "threadKey": "TKT-102-VENDOR-HPE", "audience": "Vendor", "senderProfileId": 102, "correlationId": "corr-hpe-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "uat-hpe-1", "outcome": "Sent", "messageKey": "MSG-HPE-1", "deliveryStatus": "Sent", "correlationId": "corr-hpe-1" },
+      "expected": { "messageKey": "MSG-HPE-1", "threadKey": "TKT-102-VENDOR-HPE", "disposition": "Sent" }
+    },
+    {
+      "name": "ciena-outbound",
+      "schema": "command",
+      "input": { "contractVersion": "1.0", "operation": "SendOutbound", "idempotencyKey": "uat-ciena-1", "messageKey": "MSG-CIENA-1", "threadKey": "TKT-103-VENDOR-CIENA", "audience": "Vendor", "senderProfileId": 103, "correlationId": "corr-ciena-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "uat-ciena-1", "outcome": "Sent", "messageKey": "MSG-CIENA-1", "deliveryStatus": "Sent", "correlationId": "corr-ciena-1" },
+      "expected": { "messageKey": "MSG-CIENA-1", "threadKey": "TKT-103-VENDOR-CIENA", "disposition": "Sent" }
+    },
+    {
+      "name": "duplicate-inbound",
+      "schema": "ingest",
+      "input": { "contractVersion": "1.0", "operation": "IngestInbound", "idempotencyKey": "in-duplicate-1", "mailboxAddress": "customer-mailbox@ctin.example", "internetMessageId": "<duplicate-1@example.test>", "graphImmutableId": "immutable-duplicate-1", "fromAddress": "customer@example.test", "to": ["customer-mailbox@ctin.example"], "cc": [], "replyTo": ["customer@example.test"], "subject": "Re: TSS-100", "bodyPreview": "Đã nhận thông tin.", "inReplyTo": "<outbound-100@example.test>", "references": ["<outbound-100@example.test>"], "receivedAt": "2026-09-02T02:00:00.000Z", "attachments": [], "correlationId": "corr-duplicate-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "in-duplicate-1", "outcome": "Received", "messageKey": "MSG-IN-100", "deliveryStatus": "Received", "correlationId": "corr-duplicate-1" },
+      "expected": { "messageKey": "MSG-IN-100", "threadKey": "TKT-100-CUSTOMER", "disposition": "ExistingMessage" }
+    },
+    {
+      "name": "ambiguous-inbound",
+      "schema": "ingest",
+      "input": { "contractVersion": "1.0", "operation": "IngestInbound", "idempotencyKey": "in-ambiguous-1", "mailboxAddress": "vendor-mailbox@ctin.example", "internetMessageId": "<ambiguous-1@example.test>", "graphImmutableId": "immutable-ambiguous-1", "fromAddress": "tac@vendor.example", "to": ["vendor-mailbox@ctin.example"], "cc": [], "replyTo": ["tac@vendor.example"], "subject": "Re: common subject", "bodyPreview": "Cần kiểm tra thủ công.", "references": [], "receivedAt": "2026-09-02T03:00:00.000Z", "attachments": [], "correlationId": "corr-ambiguous-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "in-ambiguous-1", "outcome": "NeedsReview", "safeErrorCode": "TKT_COMM_INBOUND_AMBIGUOUS", "correlationId": "corr-ambiguous-1" },
+      "expected": { "messageKey": null, "threadKey": null, "disposition": "NeedsReview" }
+    },
+    {
+      "name": "auto-reply-suppressed",
+      "schema": "ingest",
+      "input": { "contractVersion": "1.0", "operation": "IngestInbound", "idempotencyKey": "in-auto-reply-1", "mailboxAddress": "vendor-mailbox@ctin.example", "internetMessageId": "<auto-reply-1@example.test>", "graphImmutableId": "immutable-auto-reply-1", "fromAddress": "auto-reply@vendor.example", "to": ["vendor-mailbox@ctin.example"], "cc": [], "replyTo": [], "subject": "Automatic reply", "bodyPreview": "Automated response.", "inReplyTo": "<outbound-101@example.test>", "references": ["<outbound-101@example.test>"], "receivedAt": "2026-09-02T04:00:00.000Z", "attachments": [], "correlationId": "corr-auto-reply-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "in-auto-reply-1", "outcome": "Accepted", "correlationId": "corr-auto-reply-1" },
+      "expected": { "messageKey": null, "threadKey": "TKT-101-VENDOR-CISCO", "disposition": "Suppressed" }
+    },
+    {
+      "name": "large-attachment",
+      "schema": "ingest",
+      "input": { "contractVersion": "1.0", "operation": "IngestInbound", "idempotencyKey": "in-large-1", "mailboxAddress": "vendor-mailbox@ctin.example", "internetMessageId": "<large-1@example.test>", "graphImmutableId": "immutable-large-1", "fromAddress": "tac@vendor.example", "to": ["vendor-mailbox@ctin.example"], "cc": [], "replyTo": ["tac@vendor.example"], "subject": "Re: evidence", "bodyPreview": "Có tệp dung lượng lớn.", "inReplyTo": "<outbound-102@example.test>", "references": ["<outbound-102@example.test>"], "receivedAt": "2026-09-02T05:00:00.000Z", "attachments": [{ "attachmentKey": "ATT-LARGE-1", "fileName": "evidence.zip", "contentType": "application/zip", "size": 26214400, "archiveStatus": "Failed", "lastError": "ATTACHMENT_SIZE_LIMIT" }], "correlationId": "corr-large-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "in-large-1", "outcome": "Received", "messageKey": "MSG-IN-102", "deliveryStatus": "Received", "safeErrorCode": "TKT_COMM_ARCHIVE_WARNING", "correlationId": "corr-large-1" },
+      "expected": { "messageKey": "MSG-IN-102", "threadKey": "TKT-102-VENDOR-HPE", "disposition": "ArchiveWarning" }
+    },
+    {
+      "name": "archive-failure",
+      "schema": "ingest",
+      "input": { "contractVersion": "1.0", "operation": "IngestInbound", "idempotencyKey": "in-archive-fail-1", "mailboxAddress": "vendor-mailbox@ctin.example", "internetMessageId": "<archive-fail-1@example.test>", "graphImmutableId": "immutable-archive-fail-1", "fromAddress": "tac@vendor.example", "to": ["vendor-mailbox@ctin.example"], "cc": [], "replyTo": ["tac@vendor.example"], "subject": "Re: archive evidence", "bodyPreview": "Metadata vẫn được giữ.", "inReplyTo": "<outbound-103@example.test>", "references": ["<outbound-103@example.test>"], "receivedAt": "2026-09-02T06:00:00.000Z", "attachments": [{ "attachmentKey": "ATT-FAIL-1", "fileName": "evidence.pdf", "contentType": "application/pdf", "size": 4096, "archiveStatus": "Failed", "lastError": "ARCHIVE_UNAVAILABLE" }], "correlationId": "corr-archive-fail-1" },
+      "result": { "contractVersion": "1.0", "idempotencyKey": "in-archive-fail-1", "outcome": "Received", "messageKey": "MSG-IN-103", "deliveryStatus": "Received", "safeErrorCode": "TKT_COMM_ARCHIVE_WARNING", "correlationId": "corr-archive-fail-1" },
+      "expected": { "messageKey": "MSG-IN-103", "threadKey": "TKT-103-VENDOR-CIENA", "disposition": "ArchiveWarning" }
+    }
+  ]
+}

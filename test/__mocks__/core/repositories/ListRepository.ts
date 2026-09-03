@@ -14,6 +14,10 @@ export default class ListRepository {
     this.cache.clear();
   }
 
+  protected get webAbsoluteUrl(): string {
+    return (this.targetSiteUrl || this.context?.pageContext?.web?.absoluteUrl || "https://mock.sharepoint.com").replace(/\/$/, "");
+  }
+
   public async getItems<T = any>(
     _listTitle: string,
     _options: IListQueryOptions = {},
