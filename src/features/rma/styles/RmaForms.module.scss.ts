@@ -1,16 +1,17 @@
 
 require("./RmaForms.module.css");
 const styles = {
-  context: 'context_4fc62111',
-  formSections: 'formSections_4fc62111',
-  formSection: 'formSection_4fc62111',
-  sectionHeader: 'sectionHeader_4fc62111',
-  formGrid: 'formGrid_4fc62111',
-  fullWidth: 'fullWidth_4fc62111',
-  footer: 'footer_4fc62111',
-  footerActions: 'footerActions_4fc62111',
-  infoBox: 'infoBox_4fc62111',
-  validationSummary: 'validationSummary_4fc62111'
+  context: 'context_caafecbc',
+  formSections: 'formSections_caafecbc',
+  formSection: 'formSection_caafecbc',
+  sectionHeader: 'sectionHeader_caafecbc',
+  formGrid: 'formGrid_caafecbc',
+  fullWidth: 'fullWidth_caafecbc',
+  fieldHint: 'fieldHint_caafecbc',
+  footer: 'footer_caafecbc',
+  footerActions: 'footerActions_caafecbc',
+  infoBox: 'infoBox_caafecbc',
+  validationSummary: 'validationSummary_caafecbc'
 };
 
 export default styles;

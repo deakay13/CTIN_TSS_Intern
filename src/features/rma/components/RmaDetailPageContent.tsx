@@ -161,7 +161,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
     <PageLayout
       title={item.code}
       description={`RMA của Ticket ${item.ticketCode || `#${item.ticketId}`}`}
-      actions={<DefaultButton text="Quay lại danh sách" iconProps={{ iconName: "Back" }} onClick={onBack} />}
+      actions={<PrimaryButton text="Quay lại danh sách" iconProps={{ iconName: "Back" }} onClick={onBack} />}
     >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
       {vm.consistencyAlert && <MessageBar
@@ -180,9 +180,15 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
         <div className={styles.detailHeader}>
           <div><span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}><Icon iconName="Repair" aria-hidden="true" />{rmaStatusLabel(item.status)}</span></div>
           <div className={styles.detailActions} aria-label="Thao tác RMA">
-            {vm.actions.map((action, index) => (index === 0
-              ? <PrimaryButton key={action.key} text={action.label} iconProps={{ iconName: action.iconName }} onClick={() => setSelectedAction(action)} disabled={Boolean(vm.mutationKey || action.disabledReason)} title={action.disabledReason} />
-              : <DefaultButton key={action.key} text={action.label} iconProps={{ iconName: action.iconName }} onClick={() => setSelectedAction(action)} disabled={Boolean(vm.mutationKey || action.disabledReason)} title={action.disabledReason} />
+            {vm.actions.map((action) => (
+              <PrimaryButton
+                key={action.key}
+                text={action.label}
+                iconProps={{ iconName: action.iconName }}
+                onClick={() => setSelectedAction(action)}
+                disabled={Boolean(vm.mutationKey || action.disabledReason)}
+                title={action.disabledReason}
+              />
             ))}
           </div>
         </div>
