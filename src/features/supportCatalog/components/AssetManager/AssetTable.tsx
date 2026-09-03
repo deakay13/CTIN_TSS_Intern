@@ -6,6 +6,7 @@ import { MdmRecordLink } from "../../ui/MdmRecordLink";
 import tableStyles from "../../styles/MdmTable.module.scss";
 import { CatalogMobileCardList } from "../CatalogMobileCardList";
 import { getVendorSupportStatusPresentation } from "../../helpers/VendorSupportStatus";
+import type { IDeviceRmaHistoryNavigation } from "../../models/IDeviceRmaHistoryNavigation";
 
 const STATUS_LABELS: Record<string, string> = {
   Operating: "Đang hoạt động",
@@ -56,11 +57,9 @@ export interface IAssetTableProps {
   projectNameMap: Map<string | number, string>;
   dynamicVendorOptions: any[];
   hasManageRole: boolean;
-  canReplaceSerial: boolean;
   canCreateProjects?: boolean;
   onEdit: (asset: IAsset) => void;
-  onRma: (asset: IAsset) => void;
-  onRmaHistory: (asset: IAsset) => void;
+  rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
   onCreateProject?: (asset: IAsset) => void;
   getProjectHref?: (asset: IAsset) => string | undefined;
   emptyTitle?: string;
@@ -75,11 +74,9 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
   projectNameMap,
   dynamicVendorOptions,
   hasManageRole,
-  canReplaceSerial,
   canCreateProjects = false,
   onEdit,
-  onRma,
-  onRmaHistory,
+  rmaHistoryNavigation,
   onCreateProject,
   getProjectHref,
   emptyTitle,
@@ -94,11 +91,8 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
     ...(canCreateProjects && item.status === "Operating" && onCreateProject
       ? [{ key: "createProject", text: "Thêm Dự án", iconName: "Add", onClick: () => onCreateProject(item) }]
       : []),
-    ...(canReplaceSerial
-      ? [{ key: "rma", text: "Đổi SN", iconName: "Sync", onClick: () => onRma(item) }]
-      : []),
-    ...(hasManageRole || canReplaceSerial
-      ? [{ key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => onRmaHistory(item) }]
+    ...(rmaHistoryNavigation?.canView
+      ? [{ key: "rmaHistory", text: "Lịch sử RMA", iconName: "History", onClick: () => rmaHistoryNavigation.open(item.id) }]
       : []),
   ];
 
@@ -213,7 +207,7 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
         </div>
       ),
     },
-    ...(hasManageRole || canReplaceSerial || canCreateProjects ? [{
+    ...(hasManageRole || rmaHistoryNavigation?.canView || canCreateProjects ? [{
       id: "actions",
       title: "Thao tác",
       width: "100px",

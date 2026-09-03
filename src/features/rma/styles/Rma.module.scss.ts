@@ -1,0 +1,41 @@
+
+require("./Rma.module.css");
+const styles = {
+  surface: 'surface_e2b7dee5',
+  consistencyInfo: 'consistencyInfo_e2b7dee5',
+  filterBar: 'filterBar_e2b7dee5',
+  filterActions: 'filterActions_e2b7dee5',
+  mobileCards: 'mobileCards_e2b7dee5',
+  desktopTable: 'desktopTable_e2b7dee5',
+  mobileCard: 'mobileCard_e2b7dee5',
+  mobileCardHeader: 'mobileCardHeader_e2b7dee5',
+  detailHeader: 'detailHeader_e2b7dee5',
+  cardHeader: 'cardHeader_e2b7dee5',
+  communicationHeader: 'communicationHeader_e2b7dee5',
+  mobileFields: 'mobileFields_e2b7dee5',
+  detailGrid: 'detailGrid_e2b7dee5',
+  milestoneGrid: 'milestoneGrid_e2b7dee5',
+  field: 'field_e2b7dee5',
+  fieldLabel: 'fieldLabel_e2b7dee5',
+  fieldValue: 'fieldValue_e2b7dee5',
+  statusBadge: 'statusBadge_e2b7dee5',
+  statusBar: 'statusBar_e2b7dee5',
+  statusStep: 'statusStep_e2b7dee5',
+  statusStepCompleted: 'statusStepCompleted_e2b7dee5',
+  statusStepCurrent: 'statusStepCurrent_e2b7dee5',
+  statusStepTerminal: 'statusStepTerminal_e2b7dee5',
+  statusIcon: 'statusIcon_e2b7dee5',
+  statusText: 'statusText_e2b7dee5',
+  statusDate: 'statusDate_e2b7dee5',
+  statusReason: 'statusReason_e2b7dee5',
+  detailActions: 'detailActions_e2b7dee5',
+  detailSections: 'detailSections_e2b7dee5',
+  fullWidth: 'fullWidth_e2b7dee5',
+  timeline: 'timeline_e2b7dee5',
+  timelineItem: 'timelineItem_e2b7dee5',
+  timelineMeta: 'timelineMeta_e2b7dee5',
+  evidenceList: 'evidenceList_e2b7dee5',
+  wrapLink: 'wrapLink_e2b7dee5'
+};
+
+export default styles;

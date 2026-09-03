@@ -33,23 +33,34 @@ const baselineMappings = () => {
 
 describe("TSS full-site permission audit contract", () => {
   it("defines every action category and every baseline Permission Set", () => {
-    expect(audit.ALLOWED_CATEGORIES).toEqual(["ADM", "MDM", "SLA", "FRM", "TKT", "INT", "REP"]);
+    expect(audit.ALLOWED_CATEGORIES).toEqual(["ADM", "MDM", "SLA", "FRM", "TKT", "INT", "REP", "RMA"]);
     expect(Object.keys(audit.EXPECTED_PERMISSION_SETS)).toEqual([
       "ADM_SYS_ADMIN", "ADM_COORDINATOR", "ADM_TEAM_LEAD",
       "TKT_DISPATCHER", "TKT_TEAM_LEAD", "TKT_SUPPORT_ENGINEER",
-      "MDM_PROJECT_OWNER", "INT_PROCESSOR", "REP_LEADERSHIP_VIEWER",
+      "MDM_PROJECT_OWNER", "MDM_Support_Engineer", "INT_PROCESSOR", "REP_LEADERSHIP_VIEWER",
     ]);
-    expect(audit.REQUIRED_ACTIONS.length).toBe(73);
-    expect(new Set(audit.REQUIRED_ACTIONS).size).toBe(73);
+    expect(audit.REQUIRED_ACTIONS.length).toBe(81);
+    expect(new Set(audit.REQUIRED_ACTIONS).size).toBe(81);
+    expect(audit.REQUIRED_ACTIONS).toEqual(expect.arrayContaining([
+      "rma.read", "rma.create", "rma.update", "rma.transition",
+      "rma.assign", "rma.cancel", "rma.reopen", "rma.correct",
+    ]));
   });
 
   it("normalizes optional emails and defaults download to true", () => {
     expect(audit.normalizeOptions({
       userEmails: [" User@CTIN.vn ", "user@ctin.vn", "", 12],
-    })).toEqual({ userEmails: ["user@ctin.vn"], download: true });
-    expect(audit.normalizeOptions({ download: false })).toEqual({ userEmails: [], download: false });
-    expect(audit.normalizeOptions({ download: "false" })).toEqual({ userEmails: [], download: true });
-    expect(audit.normalizeOptions()).toEqual({ userEmails: [], download: true });
+    })).toEqual({ siteUrl: audit.SITE_URL, userEmails: ["user@ctin.vn"], download: true });
+    expect(audit.normalizeOptions({ download: false })).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: false });
+    expect(audit.normalizeOptions({ download: "false" })).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: true });
+    expect(audit.normalizeOptions()).toEqual({ siteUrl: audit.SITE_URL, userEmails: [], download: true });
+  });
+
+  it("accepts a full custom SharePoint site URL and removes trailing slashes", () => {
+    expect(audit.normalizeOptions({ siteUrl: " https://ctinhn.sharepoint.com/sites/TestSite/ " }).siteUrl)
+      .toBe("https://ctinhn.sharepoint.com/sites/TestSite");
+    expect(() => audit.normalizeOptions({ siteUrl: "TestSite" }))
+      .toThrow("siteUrl must be a full HTTPS SharePoint site URL");
   });
 });
 
@@ -87,17 +98,20 @@ describe("TSS catalog and Permission Set audits", () => {
     ]));
   });
 
-  it("passes the full catalog and mappings for all 9 sets", () => {
+  it("passes the full catalog and mappings for all 10 sets", () => {
     const catalog = audit.buildCatalogAudit(baselineActions());
     expect(catalog.findings).toEqual([]);
     const result = audit.buildPermissionSetAudit(baselinePermissionSets(), baselineMappings());
     expect(result.findings).toEqual([]);
     expect(result.byCode.TKT_SUPPORT_ENGINEER.actionCodes).toEqual(expect.arrayContaining([
-      "mdm.device.manage", "mdm.serial.search", "mdm.serial.replace", "ticket.create",
+      "mdm.device.manage", "mdm.serial.search", "mdm.serial.replace", "ticket.create", "rma.create",
+    ]));
+    expect(result.byCode.MDM_Support_Engineer.actionCodes).toEqual(expect.arrayContaining([
+      "mdm.import.execute", "intake.read", "rma.read",
     ]));
   });
 
-  it("warns on a live Permission Set outside the 9-set baseline instead of ignoring it", () => {
+  it("warns on a live Permission Set outside the 10-set baseline instead of ignoring it", () => {
     const result = audit.buildPermissionSetAudit(
       [{ Id: 50, PermissionSetCode: "CUSTOM_ROLE" }],
       [{ Id: 1, PermissionSetId: { Id: 50, PermissionSetCode: "CUSTOM_ROLE" }, PermissionActionId: { Id: 1, ActionCode: "ticket.read" } }]
@@ -221,11 +235,13 @@ describe("TSS audit report", () => {
     const groups = audit.groupFindingsByCategory([
       { severity: "fail", code: "TSS_ACTION_MISSING", actionCode: "report.export" },
       { severity: "warning", code: "TSS_ACTION_CUSTOM", actionCode: "adm.custom.thing" },
+      { severity: "fail", code: "TSS_ACTION_MISSING", actionCode: "rma.read" },
       { severity: "fail", code: "TSS_PERMISSION_SET_MISSING", permissionSetCode: "ADM_SYS_ADMIN" },
     ]);
     expect(groups).toEqual(expect.arrayContaining([
       expect.objectContaining({ category: "REP", fail: 1 }),
       expect.objectContaining({ category: "ADM", warning: 1 }),
+      expect.objectContaining({ category: "RMA", fail: 1 }),
       expect.objectContaining({ category: "SET:ADM_SYS_ADMIN", fail: 1 }),
     ]));
   });
@@ -303,6 +319,35 @@ describe("TSS SharePoint audit transport", () => {
     expect(fetchImpl.mock.calls.some(([url]) => url.includes("contextinfo"))).toBe(false);
     expect(fetchImpl.mock.calls.every(([, init]) => !init || !init.method || init.method === "GET")).toBe(true);
     expect(fetchImpl.mock.calls.some(([url]) => url.includes("continuation-page"))).toBe(true);
+
+    consoleSpies.forEach((spy) => spy.mockRestore());
+    global.fetch = originalFetch;
+  });
+
+  it("uses the siteUrl option for every relative audit request and report metadata", async () => {
+    const originalFetch = global.fetch;
+    const testSiteUrl = "https://ctinhn.sharepoint.com/sites/TestSite";
+    const fetchedUrls: string[] = [];
+    const mappings = baselineMappings();
+    global.fetch = jest.fn(async (url: string) => {
+      fetchedUrls.push(url);
+      const title = listTitleFromUrl(url);
+      if (url.includes("/fields")) {
+        return jsonResponse({ value: ["ID"].concat(requiredFields[title || ""] || []).map((InternalName) => ({ InternalName })) });
+      }
+      if (title === "TSS_PermissionActions") return jsonResponse({ value: baselineActions() });
+      if (title === "TSS_PermissionSets") return jsonResponse({ value: baselinePermissionSets() });
+      if (title === "TSS_PermissionSetActions") return jsonResponse({ value: mappings });
+      return jsonResponse({ value: [] });
+    }) as unknown as typeof global.fetch;
+    const consoleSpies = ["log", "table", "warn", "error"]
+      .map((method) => jest.spyOn(console as any, method).mockImplementation(() => undefined));
+
+    const result = await audit.auditTssPermissions({ siteUrl: `${testSiteUrl}/`, download: false });
+
+    expect(result.metadata.siteUrl).toBe(testSiteUrl);
+    expect(fetchedUrls.length).toBeGreaterThan(0);
+    expect(fetchedUrls.every((url) => url.startsWith(`${testSiteUrl}/_api/web/`))).toBe(true);
 
     consoleSpies.forEach((spy) => spy.mockRestore());
     global.fetch = originalFetch;

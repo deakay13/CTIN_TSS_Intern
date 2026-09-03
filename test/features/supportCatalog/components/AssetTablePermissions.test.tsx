@@ -22,7 +22,7 @@ const asset = {
 
 const renderActions = (
   hasManageRole: boolean,
-  canReplaceSerial: boolean,
+  canViewRmaHistory: boolean,
   canCreateProjects = false,
   compactLayout = false,
 ): string[] => {
@@ -33,12 +33,10 @@ const renderActions = (
       projectNameMap={new Map()}
       dynamicVendorOptions={[]}
       hasManageRole={hasManageRole}
-      canReplaceSerial={canReplaceSerial}
       canCreateProjects={canCreateProjects}
       isMobile={compactLayout}
       onEdit={jest.fn()}
-      onRma={jest.fn()}
-      onRmaHistory={jest.fn()}
+      rmaHistoryNavigation={{ canView: canViewRmaHistory, open: jest.fn() }}
       onCreateProject={jest.fn()}
     />,
   );
@@ -49,12 +47,12 @@ const renderActions = (
 };
 
 describe("AssetTable permission actions", () => {
-  it("does not expose serial replacement to a device manager without serial replace", () => {
-    expect(renderActions(true, false)).toEqual(["edit", "rmaHistory"]);
+  it("does not expose the legacy serial replacement action", () => {
+    expect(renderActions(true, false)).toEqual(["edit"]);
   });
 
-  it("exposes serial replacement without granting general device management", () => {
-    expect(renderActions(false, true)).toEqual(["rma", "rmaHistory"]);
+  it("exposes RMA history only through the neutral read capability", () => {
+    expect(renderActions(false, true)).toEqual(["rmaHistory"]);
   });
 
   it("exposes project creation without granting device management", () => {
@@ -77,11 +75,8 @@ describe("AssetTable permission actions", () => {
           projectNameMap={new Map()}
           dynamicVendorOptions={[]}
           hasManageRole={false}
-          canReplaceSerial={false}
           canCreateProjects={false}
           onEdit={jest.fn()}
-          onRma={jest.fn()}
-          onRmaHistory={jest.fn()}
           onCreateProject={jest.fn()}
           getProjectHref={() => "/support-projects?projectId=1"}
         />
@@ -95,5 +90,24 @@ describe("AssetTable permission actions", () => {
           candidate.props["aria-label"] === "Xem Dự án của Thiết bị TB-01",
       );
     expect(link?.props.to).toBe("/support-projects?projectId=1");
+  });
+
+  it("opens canonical RMA history for the selected Device", () => {
+    const open = jest.fn();
+    const renderer = create(
+      <AssetTable
+        assets={[asset]}
+        projectMap={new Map()}
+        projectNameMap={new Map()}
+        dynamicVendorOptions={[]}
+        hasManageRole={false}
+        rmaHistoryNavigation={{ canView: true, open }}
+        onEdit={jest.fn()}
+      />,
+    );
+    const action = renderer.root.findByType(CatalogOverflowActions).props.actions
+      .find((candidate: { key: string }) => candidate.key === "rmaHistory");
+    action.onClick();
+    expect(open).toHaveBeenCalledWith(1);
   });
 });

@@ -7,14 +7,11 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 
 export function useAssetDependencies(
   catalog: ISupportCatalogManagement,
-  loadRmaOptions = false,
 ) {
   const [projects, setProjects] = React.useState<readonly ISupportProject[]>([]);
   const [isProjectsLoading, setIsProjectsLoading] = React.useState(true);
   const [projectsError, setProjectsError] = React.useState<string>();
   const [dynamicVendorOptions, setDynamicVendorOptions] = React.useState<VendorOption[]>([]);
-  const [ticketOptions, setTicketOptions] = React.useState<any[]>([]);
-  const [employeeOptions, setEmployeeOptions] = React.useState<any[]>([]);
 
   const loadProjects = React.useCallback(async () => {
     setIsProjectsLoading(true);
@@ -51,20 +48,12 @@ export function useAssetDependencies(
     return () => { isMounted = false; };
   }, [catalog, loadProjects]);
 
-  React.useEffect(() => {
-    if (!loadRmaOptions) return;
-    if (catalog.getTicketOptions) catalog.getTicketOptions().then(setTicketOptions).catch(() => {});
-    if (catalog.getEmployeeOptions) catalog.getEmployeeOptions().then(setEmployeeOptions).catch(() => {});
-  }, [catalog, loadRmaOptions]);
-
   return {
     projects,
     isProjectsLoading,
     projectsError,
     loadProjects,
     dynamicVendorOptions,
-    ticketOptions,
-    employeeOptions,
   };
 }
 
@@ -145,47 +134,6 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
     allAssetsForSummary: [] as IAsset[],
     isSummaryLoaded: true,
     isMetricsLoading,
-  };
-}
-
-export function useRmaLogic(rmaRepository?: import("../../../assets").IAssetRmaRepository, reloadAssets?: () => void) {
-  const [isRmaFormOpen, setIsRmaFormOpen] = React.useState(false);
-  const [rmaTargetAsset, setRmaTargetAsset] = React.useState<IAsset | null>(null);
-  
-  const [isRmaHistoryOpen, setIsRmaHistoryOpen] = React.useState(false);
-  const [rmaCases, setRmaCases] = React.useState<readonly import("../../../assets").IAssetRmaCase[]>([]);
-
-  const openRmaModal = (asset: IAsset) => {
-    setRmaTargetAsset(asset);
-    setIsRmaFormOpen(true);
-  };
-  
-  const openRmaHistory = (asset: IAsset) => {
-    setRmaTargetAsset(asset);
-    setIsRmaHistoryOpen(true);
-    if (rmaRepository) {
-      rmaRepository.getAllCases().then(setRmaCases).catch(() => {});
-    }
-  };
-
-  const handleRmaSubmit = async (draft: any) => {
-    if (!rmaRepository) throw new Error("RMA functionality is currently unavailable.");
-    await rmaRepository.create(draft);
-    const newCases = await rmaRepository.getAllCases();
-    setRmaCases(newCases);
-    if (reloadAssets) reloadAssets();
-  };
-
-  return {
-    isRmaFormOpen,
-    setIsRmaFormOpen,
-    isRmaHistoryOpen,
-    setIsRmaHistoryOpen,
-    rmaTargetAsset,
-    rmaCases,
-    openRmaModal,
-    openRmaHistory,
-    handleRmaSubmit,
   };
 }
 

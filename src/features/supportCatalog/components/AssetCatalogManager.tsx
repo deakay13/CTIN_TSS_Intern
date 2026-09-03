@@ -12,7 +12,7 @@ import {
 } from "../models/ISupportCatalogManagement";
 import { useMdmAccess } from "../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../constants";
-import type { IAssetRmaRepository, IAssetRmaCase } from "../../assets";
+import type { IDeviceRmaHistoryNavigation } from "../models/IDeviceRmaHistoryNavigation";
 import { AssetMetricCards } from "./AssetManager/AssetMetricCards";
 import { AssetModals } from "./AssetManager/AssetModals";
 import { AssetListSection } from "./AssetManager/AssetListSection";
@@ -50,7 +50,7 @@ export interface IAssetCatalogManagerProps {
   readonly canCreateProjects?: boolean;
   readonly guidedIntent?: MdmGuidedCreationIntent;
   clearGuidedIntent(): void;
-  rmaRepository?: IAssetRmaRepository;
+  readonly rmaHistoryNavigation?: IDeviceRmaHistoryNavigation;
 }
 
 export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
@@ -64,7 +64,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
   canCreateProjects = false,
   guidedIntent,
   clearGuidedIntent = () => undefined,
-  rmaRepository,
+  rmaHistoryNavigation,
 }) => {
   const navigate = useNavigate();
   const {
@@ -72,7 +72,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     isTablet,
     hasManageRole,
     canImport,
-    canReplaceSerial,
     toasts,
     nextProjectCreation,
     clearNextProjectCreation,
@@ -85,15 +84,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     projectsError,
     loadProjects,
     contextMessage,
-    isRmaFormOpen,
-    setIsRmaFormOpen,
-    isRmaHistoryOpen,
-    setIsRmaHistoryOpen,
-    rmaTargetAsset,
-    rmaCases,
-    openRmaModal,
-    openRmaHistory,
-    handleRmaSubmit,
     vendorOptions,
     vendorFormOpts,
     STATUS_LABELS,
@@ -111,9 +101,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     vendorSupportNotPurchasedCount,
     vendorSupportActiveCount,
     dynamicVendorOptions,
-    ticketOptions,
-    employeeOptions,
-  } = useAssetCatalogManager(catalog, contextFilter, hasContext, guidedIntent, clearGuidedIntent, canCreateDevices, canCreateProjects, rmaRepository);
+  } = useAssetCatalogManager(catalog, contextFilter, hasContext, guidedIntent, clearGuidedIntent, canCreateDevices, canCreateProjects);
 
   const continueToProject = React.useCallback(() => {
     if (!nextProjectCreation) return;
@@ -165,7 +153,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         STATUS_LABELS={STATUS_LABELS}
         hasManageRole={hasManageRole}
         canImport={canImport}
-        canReplaceSerial={canReplaceSerial}
         canViewProjects={canViewProjects}
         canCreateProjects={canCreateProjects}
         dynamicVendorOptions={dynamicVendorOptions}
@@ -175,8 +162,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         onCreateProject={createProjectForDevice}
         formVM={formVM}
         handleEdit={handleEdit}
-        openRmaModal={openRmaModal}
-        openRmaHistory={openRmaHistory}
+        rmaHistoryNavigation={rmaHistoryNavigation}
         totalCount={totalCount}
       />
 
@@ -188,16 +174,7 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         projectFormOptions={projectFormOptions}
         vendorFormOpts={vendorFormOpts}
         statusFormOptions={statusFormOptions}
-        isRmaFormOpen={isRmaFormOpen}
-        setIsRmaFormOpen={setIsRmaFormOpen}
-        isRmaHistoryOpen={isRmaHistoryOpen}
-        setIsRmaHistoryOpen={setIsRmaHistoryOpen}
-        rmaTargetAsset={rmaTargetAsset}
         catalog={catalog}
-        ticketOptions={ticketOptions}
-        employeeOptions={employeeOptions}
-        handleRmaSubmit={handleRmaSubmit}
-        rmaCases={rmaCases}
         handleImportAssets={handleImportAssets}
       />
     </>

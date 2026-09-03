@@ -27,7 +27,7 @@ import { IntakeCommandRepository } from "@features/intakeRequest/repositories/In
 import IntakeAttachmentRepository from "@features/intakeRequest/repositories/IntakeAttachmentRepository";
 import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogRepository";
 import IntakeService from "@features/intakeRequest/services/IntakeService";
-import type { IAsset } from "@features/supportCatalog";
+import { TicketRmaExtension, type IRmaRuntime } from "@features/rma";
 import type { ITssPageModule } from "../combineTssPageModules";
 import { createIntakeEmailReplyRuntime } from
   "../intake/createIntakeEmailReplyRuntime";
@@ -75,8 +75,9 @@ export const useTktPageModule = (
   context: WebPartContext,
   currentUser: ICurrentUser,
   runtime: TssRuntime,
+  rmaRuntime: IRmaRuntime,
 ): ITssPageModule<TktRouteKey> => {
-  const { mdm, platform } = runtime;
+  const { platform } = runtime;
   const emailReplyRuntime = React.useMemo(
     () => createIntakeEmailReplyRuntime(context, runtime.frm),
     [context, runtime.frm],
@@ -358,10 +359,13 @@ export const useTktPageModule = (
             <TicketDetailRoutePage
               dataSource={detailDataSource}
               renderExtension={(ticket) => (
-                <TicketIntakeEmailReplyExtension
-                  ticket={ticket}
-                  runtime={emailReplyRuntime}
-                />
+                <>
+                  <TicketIntakeEmailReplyExtension
+                    ticket={ticket}
+                    runtime={emailReplyRuntime}
+                  />
+                  <TicketRmaExtension ticketId={ticket.id} runtime={rmaRuntime} />
+                </>
               )}
               workflowActionFactory={(ticketId) => ({
                 catalogAdapter: platform.ticketCatalogAdapter,
@@ -462,17 +466,6 @@ export const useTktPageModule = (
                 milestone,
               }),
               })}
-              rmaOpenActionFactory={() => ({
-                getOriginalSerialNumber: (assetId) =>
-                  (mdm.assets as IAsset[]).find((asset) => asset.id === assetId)?.serialNumber,
-                onOpen: (ticketId, assetId, originalSerialNumber, vendorCaseReference) =>
-                  platform.operationsRuntime.openRma({
-                    ticketId,
-                    assetId,
-                    originalSerialNumber,
-                    vendorCaseReference,
-                  }),
-              })}
             />
           </TicketAccessGate>
         ),
@@ -486,7 +479,6 @@ export const useTktPageModule = (
       emailReplyRuntime,
       intakeIntegration,
       loadCreatedTicket,
-      mdm.assets,
       platform,
       queueDataSource,
       ticketAccess,
@@ -494,6 +486,7 @@ export const useTktPageModule = (
       ticketAccessLoading,
       ticketActor,
       ticketCommands,
+      rmaRuntime,
     ],
   );
 };

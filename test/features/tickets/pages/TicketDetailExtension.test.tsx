@@ -21,7 +21,6 @@ jest.mock("@features/tickets/components/TicketTimeline/TicketTimeline", () => ({
 jest.mock("@features/tickets/components/TicketWorkflowActions/TicketWorkflowActions", () => ({
   TicketWorkflowActions: () => null,
 }));
-jest.mock("@features/assets", () => ({ RmaCaseOpenForm: () => null }));
 
 const ticket: ITicket = {
   id: 84,
@@ -72,5 +71,17 @@ describe("Ticket Detail neutral extension", () => {
     expect(source).not.toContain("@features/intakeRequest");
     expect(source).not.toContain("useSearchParams");
     expect(source).not.toContain("autoReplyFromIntake");
+    expect(source).not.toContain("@features/assets");
+    expect(source).not.toContain("RmaCaseOpenForm");
+    expect(source).not.toContain("IRmaOpenActions");
+    expect(source).not.toContain("rmaOpenActionFactory");
+
+    const moduleSource = fs.readFileSync(path.resolve(
+      process.cwd(),
+      "src/webparts/tss/composition/modules/tktModule.tsx",
+    ), "utf8");
+    expect(moduleSource).toContain("TicketRmaExtension");
+    expect(moduleSource).not.toContain("operationsRuntime.openRma");
+    expect(moduleSource).not.toContain("rmaOpenActionFactory");
   });
 });
