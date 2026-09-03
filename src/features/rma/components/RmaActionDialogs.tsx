@@ -69,7 +69,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
     setCorrectedVendorSr(props.rmaCase.vendorSrNumber || "");
     setCorrectedVendorRma(props.rmaCase.vendorRmaNumber || "");
     setCorrectedNotes(props.rmaCase.notes || "");
-    void props.loadEvidence().catch(() => undefined);
+    void props.loadEvidence().catch((): void => undefined);
   }, [props.action?.key, props.action?.reopenTargets, props.rmaCase.id]);
 
   const buildCorrectionPatch = (): IRmaCasePatch => {
