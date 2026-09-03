@@ -77,6 +77,7 @@ export interface ITicketCatalogGateway {
       code: string;
       name?: string;
       serviceStartDate?: string;
+      isActive?: boolean;
     }[];
   } | undefined>;
   getSeverities(): Promise<readonly ITicketSeverityOption[]>;

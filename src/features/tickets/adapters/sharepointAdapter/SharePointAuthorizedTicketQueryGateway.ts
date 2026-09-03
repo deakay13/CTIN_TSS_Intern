@@ -18,7 +18,7 @@ import {
   TICKET_PERMISSION_ACTION_CODES,
   hasAllTicketRegionScope,
 } from "../../contracts/TicketAuthorization";
-import { isMissingTicketScopeContractFieldError, LEGACY_TICKET_SELECT_FIELDS, mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
+import { mapSharePointTicket, mapSharePointTicketsPartially, STANDARD_TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, type ITicketMappingFailure, type TicketListItem } from "./TicketSharePointMapper";
 import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
@@ -72,20 +72,10 @@ implements IAuthorizedTicketQueryGateway {
       filter: `(${TICKET_FIELDS.id} eq ${ticketId}) and (${authorizationFilter})`,
       top: 1,
     } as const;
-    let result;
-    try {
-      result = await this.getItems<TicketListItem>(this.listTitle(), {
-        ...query,
-        select: [...this.detailSelect()],
-      });
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "detail", ticketId }));
-      result = await this.getItems<TicketListItem>(this.listTitle(), {
-        ...query,
-        select: [...LEGACY_TICKET_SELECT_FIELDS],
-      });
-    }
+    const result = await this.getItems<TicketListItem>(this.listTitle(), {
+      ...query,
+      select: [...this.detailSelect()],
+    });
     if (!result.items[0]) return undefined;
     const ticket = mapSharePointTicket(result.items[0]);
     const participants = await this.participants.list(ticketId);
@@ -541,7 +531,7 @@ implements IAuthorizedTicketQueryGateway {
       TICKET_FIELDS.id, TICKET_FIELDS.ticketNumber, TICKET_FIELDS.subject, TICKET_FIELDS.source,
       TICKET_FIELDS.status, TICKET_FIELDS.waitingReason, TICKET_FIELDS.approvalStatus,
       TICKET_FIELDS.requesterEmail, TICKET_FIELDS.requesterName, TICKET_FIELDS.priority,
-      TICKET_FIELDS.ticketType, TICKET_FIELDS.serialNumber, TICKET_FIELDS.customerCode,
+      TICKET_FIELDS.ticketType, TICKET_FIELDS.serialNumber, TICKET_FIELDS.scopeResolutionState, TICKET_FIELDS.customerCode,
       TICKET_FIELDS.projectCode, TICKET_FIELDS.customerLookupId, TICKET_FIELDS.projectLookupId,
       TICKET_FIELDS.assignedTeamLookupId, TICKET_FIELDS.severityLookupId,
       `${TICKET_FIELDS.customerLookup}/Id`, `${TICKET_FIELDS.customerLookup}/CustomerCode`,

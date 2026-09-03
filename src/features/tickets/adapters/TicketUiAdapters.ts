@@ -479,13 +479,13 @@ export class TicketCatalogAdapter {
       ? await this.runtime.catalogGateway.getAllProjects()
       : await this.runtime.catalogGateway.getProjects(customerId || 0);
     const options = projects
-      .filter((p) => p.isActive !== false)
       .map((p) => ({
         id: p.id,
         code: p.code,
         label: p.name && p.name !== p.code ? `${p.code} - ${p.name}` : p.code,
         customerId: p.customerId,
         region: p.region,
+        isActive: p.isActive,
       }));
     return this.filterCreateOptions(options, (option) => ({
       id: option.id,
@@ -582,7 +582,7 @@ export class TicketCatalogAdapter {
         code: project.code,
         label: project.name && project.name !== project.code ? `${project.code} - ${project.name}` : project.code,
         customerId: project.customerId,
-        isActive: true,
+        isActive: project.isActive !== false,
       })),
     };
   }

@@ -72,7 +72,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
-    it("loads started projects for the selected customer even after their service end date", async () => {
+    it("loads started projects and marks expired projects as inactive options", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const now = new Date();
       const past = new Date(now.getTime() - 86400000 * 10).toISOString();
@@ -124,7 +124,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "EXPIRED-001",
           name: "Expired project",
           region: undefined,
-          isActive: true,
+          isActive: false,
         },
       ]);
       expect(getAllItems).toHaveBeenCalledWith(
@@ -228,7 +228,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems.mock.calls[0][1].filter.match(/Id eq/g)).toHaveLength(50);
     });
 
-    it("resolves active device by serial number to a started project even after its service end date", async () => {
+    it("resolves an active device through an expired project for explicit selection", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const now = new Date();
       const past = new Date(now.getTime() - 86400000 * 10).toISOString();
@@ -268,6 +268,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-001",
           name: undefined,
           serviceStartDate: past,
+          isActive: false,
         }],
       });
       expect(getAllItems.mock.calls[0][1]?.filter).toMatch(/^SerialNumberNormalized eq /);
@@ -324,12 +325,14 @@ describe("SharePoint Gateways Unit Test Suite", () => {
           code: "DA-2026-002",
           name: undefined,
           serviceStartDate: today,
+          isActive: true,
         }, {
           id: 101,
           customerId: 51,
           code: "DA-2026-001",
           name: undefined,
           serviceStartDate: "2020-01-01",
+          isActive: true,
         }],
       });
       expect(warn).toHaveBeenCalledWith("[TKT_SERIAL_LOOKUP_MULTIPLE_PROJECTS]", expect.objectContaining({
@@ -379,13 +382,12 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       ]);
     });
 
-    it("falls back to indexed Id ranges when SharePoint rejects a contains query at the list threshold", async () => {
+    it("falls back to an indexed serial prefix query when SharePoint rejects a contains query", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const getItems = jest.spyOn(catalog, "getItems").mockImplementation((_listTitle, query) => {
         if (String(query.filter).startsWith("substringof")) return Promise.reject(new Error(
           "The attempted operation is prohibited because it exceeds the list view threshold. Microsoft.SharePoint.SPQueryThrottledException",
         ));
-        if (query.top === 1) return Promise.resolve({ items: [{ Id: 3 }] });
         return Promise.resolve({ items: [{
           Id: 3,
           DeviceCode: "DEV-RTR-01",
@@ -400,13 +402,10 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         serialNumber: "SN-RTR-12345",
       })]);
       expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-        filter: "Id gt 0",
-        top: 1,
+        filter: "SerialNumberNormalized ge '12345' and SerialNumberNormalized lt '12346'",
+        top: 20,
       }));
-      expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-        filter: expect.stringMatching(/^Id ge 1 and Id lt \d+$/),
-        top: 2000,
-      }));
+      expect(getItems.mock.calls.some(([, query]) => String(query.filter).startsWith("Id ge "))).toBe(false);
     });
 
     it("filters inactive serial matches locally without adding Status to the large-list query", async () => {
@@ -430,7 +429,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         items: [{
           Id: 701,
           SerialNumber: "SN-NEW-701",
-          ScopeStatus: "InScope",
+          ScopeResolutionState: "Matched",
           CustomerId: { Id: 52 },
           ProjectId: { Id: 101 },
           DeviceId: { Id: 901 },
@@ -471,7 +470,6 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         items: [{
           Id: 703,
           SerialNumber: "SN-OUT-CORRECTED-703",
-          ScopeStatus: "OutOfScope",
           ScopeResolutionState: "OutOfScope",
           CustomerId: { Id: 52 },
           ProjectId: { Id: 101 },
@@ -491,38 +489,19 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       }));
     });
 
-    it("falls back to ScopeStatus when Ticket history is read before the scope contract migration", async () => {
+    it("fails fast when Ticket history is queried before the canonical scope migration", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([]);
-      const getItems = jest.spyOn(catalog, "getItems")
-        .mockRejectedValueOnce(new Error("KhÃ´ng thá»ƒ táº£i dá»¯ liá»‡u danh sÃ¡ch. MÃ£ lá»—i 400. {\"error\":{\"message\":\"The field or property 'ScopeResolutionState' does not exist.\"}}"))
-        .mockResolvedValueOnce({
-          items: [{
-            Id: 702,
-            SerialNumber: "SN-LEGACY-702",
-            ScopeStatus: "InScope",
-            CustomerId: { Id: 52 },
-            ProjectId: { Id: 101 },
-            DeviceId: { Id: 901 },
-            CustomerCode: "CUS-52",
-            ProjectCode: "PRJ-101",
-            DeviceCode: "DEV-901",
-            Created: "2026-08-27T08:00:00.000Z",
-          }],
-        });
+      const schemaError = new Error("The field or property 'ScopeResolutionState' does not exist.");
+      const getItems = jest.spyOn(catalog, "getItems").mockRejectedValueOnce(schemaError);
 
-      await expect(catalog.resolveDeviceBySerial("SN-LEGACY-702")).resolves.toEqual(expect.objectContaining({
-        id: 901,
-        projectId: 101,
-        customerId: 52,
-        serialNumber: "SN-LEGACY-702",
-      }));
-      expect(getItems).toHaveBeenCalledTimes(2);
+      await expect(catalog.resolveDeviceBySerial("SN-LEGACY-702")).rejects.toBe(schemaError);
+      expect(getItems).toHaveBeenCalledTimes(1);
       expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
         select: expect.arrayContaining(["ScopeResolutionState"]),
       }));
-      expect(getItems.mock.calls[1][1]).toEqual(expect.objectContaining({
-        select: expect.not.arrayContaining(["ScopeResolutionState"]),
+      expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
+        select: expect.not.arrayContaining(["ScopeStatus"]),
       }));
     });
   });

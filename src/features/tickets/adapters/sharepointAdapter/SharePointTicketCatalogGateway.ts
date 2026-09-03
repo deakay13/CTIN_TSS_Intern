@@ -15,7 +15,10 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 
 import { getProjectDeviceIds } from "./projectDeviceLookup";
-import { isMissingTicketScopeContractFieldError } from "./TicketSharePointMapper";
+import {
+  getTicketProjectServiceWindowState,
+  isTicketProjectServiceActive,
+} from "../../services/policies/TicketProjectServiceWindowPolicy";
 
 import type {
   ITicketCatalogGateway,
@@ -26,7 +29,6 @@ import type {
 import {
   isOperatingSupportAssetStatus,
 } from "@features/supportCore";
-import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
@@ -53,7 +55,6 @@ interface IDeviceRow {
 interface ITicketSerialHistoryRow {
   Id?: unknown;
   SerialNumber?: unknown;
-  ScopeStatus?: unknown;
   ScopeResolutionState?: unknown;
   CustomerId?: ILookup;
   CustomerIdId?: unknown;
@@ -73,15 +74,9 @@ interface ITicketWorkloadRow { Id?: unknown; Status?: unknown; AssignedTeamId?: 
 interface ITicketSlaStatusRow { Id?: unknown; TicketId?: ILookup; TicketIdId?: unknown; SlaStatus?: string; }
 interface IEmployeeRow { Id?: unknown; Email?: unknown; Title?: unknown; FullName?: unknown; IsTssActive?: unknown; }
 
-const SERIAL_SEARCH_ID_RANGE_SIZE = 2000;
-const SERIAL_SEARCH_BATCH_SIZE = 8;
-const SERIAL_SEARCH_MAX_ID = 200000;
-
 export class SharePointTicketCatalogGateway
   extends ListRepository
   implements ITicketCatalogGateway {
-  private serialSearchRowsPromise?: Promise<readonly IDeviceRow[]>;
-
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
@@ -112,15 +107,19 @@ export class SharePointTicketCatalogGateway
     });
     const now = Date.now();
     return items
+      .filter((item) => {
+        const state = getTicketProjectServiceWindowState(item.ServiceStartDate, item.ServiceEndDate, now);
+        return state === "Active" || state === "Expired";
+      })
       .map((item) => ({
         id: this.requiredId(item.Id, "Project"),
         customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
         code: this.requiredText(item.ProjectCode, "ProjectCode"),
         name: this.requiredText(item.ProjectName, "ProjectName"),
         region: this.optionalText(item.Region),
-        isActive: this.hasServiceStarted(item.ServiceStartDate, now),
+        isActive: isTicketProjectServiceActive(item.ServiceStartDate, item.ServiceEndDate, now),
       }))
-      .filter((item) => item.isActive && (customerId <= 0 || item.customerId === customerId));
+      .filter((item) => customerId <= 0 || item.customerId === customerId);
   }
 
   public async getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]> {
@@ -204,14 +203,19 @@ export class SharePointTicketCatalogGateway
       orderBy: [{ field: "Id", ascending: false }],
     });
     const now = Date.now();
-    return page.items.map((item) => ({
-      id: this.requiredId(item.Id, "Project"),
-      customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
-      code: this.requiredText(item.ProjectCode, "ProjectCode"),
-      name: this.requiredText(item.ProjectName, "ProjectName"),
-      region: this.optionalText(item.Region),
-      isActive: this.hasServiceStarted(item.ServiceStartDate, now),
-    }));
+    return page.items
+      .filter((item) => {
+        const state = getTicketProjectServiceWindowState(item.ServiceStartDate, item.ServiceEndDate, now);
+        return state === "Active" || state === "Expired";
+      })
+      .map((item) => ({
+        id: this.requiredId(item.Id, "Project"),
+        customerId: this.requiredLookupId(item.CustomerId, item.CustomerIdId, "Project.CustomerId"),
+        code: this.requiredText(item.ProjectCode, "ProjectCode"),
+        name: this.requiredText(item.ProjectName, "ProjectName"),
+        region: this.optionalText(item.Region),
+        isActive: isTicketProjectServiceActive(item.ServiceStartDate, item.ServiceEndDate, now),
+      }));
   }
 
   public async searchDevicesBySerial(serialPrefix: string): Promise<readonly {
@@ -243,14 +247,20 @@ export class SharePointTicketCatalogGateway
     } catch (error) {
       if (!this.isListViewThresholdError(error)) throw error;
       // Contains filters cannot use the SerialNumberNormalized index on some
-      // large SharePoint lists.  Fall back to bounded Id ranges (Id is indexed)
-      // and perform the substring match locally instead of issuing an unbounded
-      // list query that would trigger SPQueryThrottledException.
+      // large SharePoint lists. Degrade to a prefix range on that indexed
+      // column; never download the entire Device list into the browser.
       console.warn("[TKT_SERIAL_SEARCH_THRESHOLD_FALLBACK]", {
         listTitle: deviceList,
         searchLength: normalized.length,
       });
-      devices = await this.loadSerialSearchRows(deviceList);
+      const upperBound = this.serialPrefixUpperBound(normalized).replace(/'/g, "''");
+      const page = await this.getItems<IDeviceRow>(deviceList, {
+        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
+        filter: `SerialNumberNormalized ge '${escaped}' and SerialNumberNormalized lt '${upperBound}'`,
+        top: 20,
+        orderBy: [{ field: "SerialNumberNormalized", ascending: true }],
+      });
+      devices = page.items;
     }
     return devices
       .filter((item) => this.optionalText(item.SerialNumberNormalized)?.toUpperCase().includes(normalized))
@@ -273,53 +283,19 @@ export class SharePointTicketCatalogGateway
       .slice(0, 20);
   }
 
-  private async loadSerialSearchRows(deviceList: string): Promise<readonly IDeviceRow[]> {
-    if (!this.serialSearchRowsPromise) {
-      this.serialSearchRowsPromise = this.loadSerialSearchRowsUncached(deviceList).catch((error) => {
-        this.serialSearchRowsPromise = undefined;
-        throw error;
-      });
-    }
-    return this.serialSearchRowsPromise;
-  }
-
-  private async loadSerialSearchRowsUncached(deviceList: string): Promise<readonly IDeviceRow[]> {
-    const maxIdPage = await this.getItems<{ Id?: unknown }>(deviceList, {
-      select: ["Id"],
-      // Id is the SharePoint system index.  The descending top-one query finds
-      // the upper bound without reading the whole list.
-      filter: "Id gt 0",
-      top: 1,
-      orderBy: [{ field: "Id", ascending: false }],
-    });
-    const maxId = this.toNumber(maxIdPage.items[0]?.Id);
-    if (!maxId) return [];
-    if (maxId > SERIAL_SEARCH_MAX_ID) {
-      throw new Error("Danh sách thiết bị có quá nhiều khoảng Id rỗng để tra cứu số sê-ri an toàn.");
-    }
-
-    const ranges: { start: number; end: number }[] = [];
-    for (let start = 1; start <= maxId; start += SERIAL_SEARCH_ID_RANGE_SIZE) {
-      ranges.push({ start, end: Math.min(start + SERIAL_SEARCH_ID_RANGE_SIZE, maxId + 1) });
-    }
-
-    const rows: IDeviceRow[] = [];
-    for (let offset = 0; offset < ranges.length; offset += SERIAL_SEARCH_BATCH_SIZE) {
-      const batch = ranges.slice(offset, offset + SERIAL_SEARCH_BATCH_SIZE);
-      const pages = await Promise.all(batch.map((range) => this.getItems<IDeviceRow>(deviceList, {
-        select: ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized", "Status"],
-        filter: `Id ge ${range.start} and Id lt ${range.end}`,
-        top: SERIAL_SEARCH_ID_RANGE_SIZE,
-        orderBy: [{ field: "Id", ascending: true }],
-      })));
-      pages.forEach((page) => rows.push(...page.items));
-    }
-    return rows;
-  }
-
   private isListViewThresholdError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
     return /SPQueryThrottledException|list view threshold|2147024860|exceeds the list view threshold/i.test(message);
+  }
+
+  private serialPrefixUpperBound(prefix: string): string {
+    for (let index = prefix.length - 1; index >= 0; index -= 1) {
+      const code = prefix.charCodeAt(index);
+      if (code < 0xffff) {
+        return `${prefix.slice(0, index)}${String.fromCharCode(code + 1)}`;
+      }
+    }
+    throw new Error("Không thể tạo khoảng tra cứu an toàn cho số sê-ri này.");
   }
 
   public async resolveDeviceBySerial(serialNumber: string): Promise<{
@@ -335,6 +311,7 @@ export class SharePointTicketCatalogGateway
       code: string;
       name?: string;
       serviceStartDate?: string;
+      isActive?: boolean;
     }[];
   } | undefined> {
     const normalized = serialNumber.trim();
@@ -395,12 +372,15 @@ export class SharePointTicketCatalogGateway
       throw error;
     }
     const eligibleProjects = projects
-      .filter((project) =>
-        this.hasServiceStarted(project.ServiceStartDate, now)
-        && getProjectDeviceIds(project.DeviceId, project.DeviceIdId).includes(deviceId),
-      )
+      .filter((project) => {
+        const state = getTicketProjectServiceWindowState(project.ServiceStartDate, project.ServiceEndDate, now);
+        return (state === "Active" || state === "Expired")
+          && getProjectDeviceIds(project.DeviceId, project.DeviceIdId).includes(deviceId);
+      })
       .sort((left, right) =>
-        this.serviceStartTimestamp(right.ServiceStartDate) - this.serviceStartTimestamp(left.ServiceStartDate)
+        Number(isTicketProjectServiceActive(right.ServiceStartDate, right.ServiceEndDate, now))
+        - Number(isTicketProjectServiceActive(left.ServiceStartDate, left.ServiceEndDate, now))
+        || this.serviceStartTimestamp(right.ServiceStartDate) - this.serviceStartTimestamp(left.ServiceStartDate)
         || this.requiredId(right.Id, "Project") - this.requiredId(left.Id, "Project"),
       );
     const matchedProject = eligibleProjects[0];
@@ -430,6 +410,7 @@ export class SharePointTicketCatalogGateway
         code: this.requiredText(project.ProjectCode, "ProjectCode"),
         name: this.optionalText(project.ProjectName),
         serviceStartDate: this.optionalText(project.ServiceStartDate),
+        isActive: isTicketProjectServiceActive(project.ServiceStartDate, project.ServiceEndDate, now),
       })),
     };
   }
@@ -450,6 +431,7 @@ export class SharePointTicketCatalogGateway
       code: string;
       name?: string;
       serviceStartDate?: string;
+      isActive?: boolean;
     }[];
   } | undefined> {
     const ticketList = this.requiredList(ENV_TSS_TICKETS_LIST_TITLE, "TSS_TICKETS_LIST_TITLE");
@@ -457,7 +439,6 @@ export class SharePointTicketCatalogGateway
       select: [
         "Id",
         "SerialNumber",
-        "ScopeStatus",
         "ScopeResolutionState",
         "CustomerId/Id",
         "ProjectId/Id",
@@ -472,19 +453,9 @@ export class SharePointTicketCatalogGateway
       top: 20,
       orderBy: [{ field: "Created", ascending: false }],
     };
-    let result;
-    try {
-      result = await this.getItems<ITicketSerialHistoryRow>(ticketList, query);
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "serial-history" }));
-      result = await this.getItems<ITicketSerialHistoryRow>(ticketList, {
-        ...query,
-        select: query.select.filter((field) => field !== "ScopeResolutionState"),
-      });
-    }
+    const result = await this.getItems<ITicketSerialHistoryRow>(ticketList, query);
     const row = result.items.find((item) => {
-      const scopeStatus = this.optionalText(item.ScopeResolutionState) || this.optionalText(item.ScopeStatus);
+      const scopeResolutionState = this.optionalText(item.ScopeResolutionState);
       const hasCanonicalScope = this.lookupId(item.CustomerId, item.CustomerIdId) !== undefined
         && this.lookupId(item.ProjectId, item.ProjectIdId) !== undefined
         && this.lookupId(item.DeviceId, item.DeviceIdId) !== undefined
@@ -493,7 +464,7 @@ export class SharePointTicketCatalogGateway
       // lookups. Its SLA state intentionally remains OutOfScope, but the
       // persisted serial must still be reusable for future lookups. Rows that
       // are still incomplete (or awaiting Project selection) are ignored.
-      if (!hasCanonicalScope || scopeStatus === "NeedsReview") return false;
+      if (!hasCanonicalScope || !scopeResolutionState || scopeResolutionState === "NeedsReview") return false;
       return true;
     });
     if (!row) return undefined;
@@ -675,15 +646,6 @@ export class SharePointTicketCatalogGateway
   private requiredLookupId(value: unknown, valueId: unknown, field: string): number {
     const lookup = value && typeof value === "object" ? value as ILookup : undefined;
     return this.requiredId(lookup?.Id ?? valueId, field);
-  }
-
-  private hasServiceStarted(start: unknown, now: Date | number = new Date()): boolean {
-    if (!start) return false;
-    const startStr = typeof start === "string" ? start.slice(0, 10) : (start instanceof Date ? start.toISOString().slice(0, 10) : "");
-    const nowDate = typeof now === "number" ? new Date(now) : now;
-    const todayStr = Number.isNaN(nowDate.getTime()) ? "" : nowDate.toISOString().slice(0, 10);
-    if (!startStr || !todayStr) return false;
-    return startStr <= todayStr;
   }
 
   private serviceStartTimestamp(value: unknown): number {

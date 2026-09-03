@@ -8,7 +8,7 @@ import type { ITicketQueryInput, ITicketReadModel } from "../../contracts/ITicke
 import type { ITicketActivityWriteResult, TicketActivityPersistenceState } from "../../contracts/ITicketContracts";
 import type { ITicketActivityRecord } from "../../contracts/ITicketDependencyGateways";
 import type { ITicketCommandStore } from "../../contracts/ITicketCommandStore";
-import { isMissingTicketScopeContractFieldError, LEGACY_TICKET_SELECT_FIELDS, mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
+import { mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET_EXPAND_FIELDS, STANDARD_TICKET_SELECT_FIELDS, type TicketListItem } from "./TicketSharePointMapper";
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketActivityQuery } from "./SharePointTicketActivityQuery";
@@ -27,20 +27,10 @@ export default class SharePointTicketStore extends ListRepository implements ITi
   }
 
   public async getById(id: number): Promise<ITicketReadModel | undefined> {
-    let item: TicketListItem | undefined;
-    try {
-      item = await this.getItemById<TicketListItem>(this.listTitle(), id, {
-        select: TICKET_SELECT_FIELDS.slice(),
-        expand: TICKET_EXPAND_FIELDS.slice(),
-      });
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "store-detail", ticketId: id }));
-      item = await this.getItemById<TicketListItem>(this.listTitle(), id, {
-        select: LEGACY_TICKET_SELECT_FIELDS.slice(),
-        expand: TICKET_EXPAND_FIELDS.slice(),
-      });
-    }
+    const item = await this.getItemById<TicketListItem>(this.listTitle(), id, {
+      select: TICKET_SELECT_FIELDS.slice(),
+      expand: TICKET_EXPAND_FIELDS.slice(),
+    });
     if (!item) return undefined;
     const ticket = mapSharePointTicket(item);
     const participants = await this.participants.list(id);
@@ -66,27 +56,9 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       item = await this.addTicketItemWithoutRetry(payload);
       id = this.toNumber(item.Id);
     } catch (error) {
-      // TestSite can be one migration step behind while ScopeStatus remains
-      // available. A deterministic 400 for the new state field is safe to
-      // retry once without that field; transport/time-out errors must still
-      // reconcile by TicketCode rather than POST again.
-      if (isMissingTicketScopeContractFieldError(error)) {
-        ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_WRITE_FALLBACK]", JSON.stringify({ operation: "create", ticketCode: ticket.ticketCode }));
-        const legacyPayload = { ...payload };
-        delete legacyPayload[TICKET_FIELDS.scopeResolutionState];
-        try {
-          item = await this.addTicketItemWithoutRetry(legacyPayload);
-          id = this.toNumber(item.Id);
-        } catch (legacyError) {
-          const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
-          if (reconciled) return reconciled;
-          throw legacyError;
-        }
-      } else {
-        const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
-        if (reconciled) return reconciled;
-        throw error;
-      }
+      const reconciled = await this.reconcileByTicketCode(ticket.ticketCode);
+      if (reconciled) return reconciled;
+      throw error;
     }
 
     if (!id) {
@@ -116,15 +88,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       ? await this.ensureUser(changes.primaryAssigneeId)
       : undefined;
     const payload = serializeTicketUpdate(changes, primaryAssigneeUserId);
-    try {
-      await this.updateWithEtag(id, payload, versionToUse);
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_WRITE_FALLBACK]", JSON.stringify({ operation: "update", ticketId: id }));
-      const legacyPayload = { ...payload };
-      delete legacyPayload[TICKET_FIELDS.scopeResolutionState];
-      await this.updateWithEtag(id, legacyPayload, versionToUse);
-    }
+    await this.updateWithEtag(id, payload, versionToUse);
     const updated = await this.getById(id);
     if (!updated) throw new Error(`Ticket #${id} was not found after update.`);
     return updated;
@@ -159,14 +123,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       top: 200,
       orderBy: [{ field: "Id", ascending: false }],
     };
-    let items: TicketListItem[];
-    try {
-      items = await this.getAllItems<TicketListItem>(this.listTitle(), { ...query, select: TICKET_SELECT_FIELDS.slice() });
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "store-list" }));
-      items = await this.getAllItems<TicketListItem>(this.listTitle(), { ...query, select: LEGACY_TICKET_SELECT_FIELDS.slice() });
-    }
+    const items = await this.getAllItems<TicketListItem>(this.listTitle(), { ...query, select: TICKET_SELECT_FIELDS.slice() });
     return mapSharePointTickets(items);
   }
 
@@ -180,14 +137,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
       orderBy: [{ field: "Id", ascending: false }],
       params: page > 1 ? { "$skip": String((page - 1) * pageSize) } : undefined,
     };
-    let result;
-    try {
-      result = await this.getItems<TicketListItem>(this.listTitle(), { ...query, select: TICKET_SELECT_FIELDS.slice() });
-    } catch (error) {
-      if (!isMissingTicketScopeContractFieldError(error)) throw error;
-      ticketDiagnosticWarn("[TKT_SCOPE_SCHEMA_FALLBACK]", JSON.stringify({ projection: "store-page", page }));
-      result = await this.getItems<TicketListItem>(this.listTitle(), { ...query, select: LEGACY_TICKET_SELECT_FIELDS.slice() });
-    }
+    const result = await this.getItems<TicketListItem>(this.listTitle(), { ...query, select: TICKET_SELECT_FIELDS.slice() });
     return { items: mapSharePointTickets(result.items), page, pageSize, hasNextPage: Boolean(result.nextLink) };
   }
 
@@ -398,10 +348,6 @@ export default class SharePointTicketStore extends ListRepository implements ITi
         body: JSON.stringify({ __metadata: { type: entityType }, ...payload }),
       },
     );
-    // Keep SharePoint's response body so callers can distinguish a missing
-    // compatibility field (for example ScopeResolutionState on an older
-    // TestSite) from another 400-level payload/schema error and retry with a
-    // safe legacy projection when supported.
     const responseText = await response.text();
     if (response.status === 412) throw new Error("ConcurrencyConflict: ticket has changed.");
     if (!response.ok) {

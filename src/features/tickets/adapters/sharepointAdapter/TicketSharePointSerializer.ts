@@ -32,13 +32,6 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     : ticket.scopeStatus);
   if (scopeResolutionState) {
     payload[TICKET_FIELDS.scopeResolutionState] = scopeResolutionState;
-    // Keep the retired column populated during the TestSite transition.
-    // ScopeStatus predates the canonical state and does not have a Corrected
-    // choice on the live list.  Preserve the closest legacy projection while
-    // ScopeResolutionState carries the authoritative value.
-    payload[TICKET_FIELDS.scopeStatus] = scopeResolutionState === "Matched" || scopeResolutionState === "Corrected"
-      ? "InScope"
-      : scopeResolutionState;
   }
 
   if (customerId !== undefined && ticket.customerSnapshot?.code) payload[TICKET_FIELDS.customerCode] = ticket.customerSnapshot.code;
@@ -137,9 +130,6 @@ export function serializeTicketUpdate(
   if (changes.scopeResolutionState !== undefined || changes.scopeStatus !== undefined) {
     const nextState = changes.scopeResolutionState || (changes.scopeStatus === "InScope" ? "Matched" : changes.scopeStatus);
     result[TICKET_FIELDS.scopeResolutionState] = nextState || null;
-    result[TICKET_FIELDS.scopeStatus] = nextState
-      ? (nextState === "Matched" || nextState === "Corrected" ? "InScope" : nextState)
-      : null;
   }
   return result;
 }
