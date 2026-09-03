@@ -10,6 +10,29 @@ jest.mock("@core/ui/fields", () => {
   const ReactRenderer = require("react");
   return {
     ConfirmDialog: (props: any) => props.open ? ReactRenderer.createElement("confirm-dialog", { ...props, "data-component": "confirm-dialog" }) : null,
+    DropdownField: (props: any) => ReactRenderer.createElement("dropdown-field", { "data-component": "dropdown-field", ...(props as object) }),
+  };
+});
+
+jest.mock("@core/ui/fields/CustomTextField", () => {
+  const ReactRenderer = require("react");
+  return {
+    __esModule: true,
+    default: (props: any) => ReactRenderer.createElement("custom-text-field", props),
+  };
+});
+
+jest.mock("@core/ui/InlineAlert", () => {
+  const ReactRenderer = require("react");
+  return {
+    InlineAlert: (props: any) => ReactRenderer.createElement("inline-alert", { "data-component": "inline-alert", ...(props as object) }),
+  };
+});
+
+jest.mock("@features/tickets/components/TicketForm/PriorityComboBoxField", () => {
+  const ReactRenderer = require("react");
+  return {
+    PriorityComboBoxField: (props: any) => ReactRenderer.createElement("priority-field", props),
   };
 });
 
@@ -27,6 +50,8 @@ import { TicketCloseForm } from "@features/tickets/components/TicketActionPanel/
 import { TicketResolveForm } from "@features/tickets/components/TicketActionPanel/TicketResolveForm";
 import { TicketTimeline } from "@features/tickets/components/TicketTimeline/TicketTimeline";
 import { TicketReasonActionForm } from "@features/tickets/components/TicketActionPanel/TicketReasonActionForm";
+import { TicketScopeCorrectionForm } from "@features/tickets/components/TicketActionPanel/TicketScopeCorrectionForm";
+import { TicketTechnicalClassificationForm } from "@features/tickets/components/TicketActionPanel/TicketTechnicalClassificationForm";
 import type { ITicket } from "@features/tickets/models/ITicket";
 import type { ITicketWorkflowFormGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
@@ -516,6 +541,100 @@ describe("Tickets - Action Forms Suite", () => {
       expect(renderer!.root.findByProps({ "data-component": "dynamic-field" }).props.value)
         .toBe("Giữ câu trả lời này");
       renderer!.unmount();
+    });
+  });
+
+  describe("TicketScopeCorrectionForm", () => {
+    it("preserves existing canonical Project and Device while the initial catalogs load", async () => {
+      const ticket: ITicket = {
+        id: 18,
+        ticketNumber: "TSS-202608-0018",
+        source: "Portal",
+        status: "New",
+        summary: "OutOfScope ticket",
+        requesterEmail: "tester02@ctin.vn",
+        customerId: 52,
+        supportProjectId: 101,
+        assetId: 901,
+        version: '"4"',
+      };
+      const catalogAdapter = {
+        loadCustomers: jest.fn().mockResolvedValue([{ id: 52, label: "Customer 52" }]),
+        loadProjects: jest.fn().mockResolvedValue([{ id: 101, customerId: 52, label: "Project 101" }]),
+        loadDevices: jest.fn().mockResolvedValue([{ id: 901, label: "Device 901", serialNumber: "SN-901" }]),
+      } as any;
+
+      let renderer: ReturnType<typeof create>;
+      await act(async () => {
+        renderer = create(React.createElement(TicketScopeCorrectionForm, {
+          ticket,
+          catalogAdapter,
+          onBack: jest.fn(),
+          onSubmit: jest.fn(),
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+
+      const dropdowns = renderer!.root.findAllByType("dropdown-field" as any);
+      expect(dropdowns.map((field) => field.props.value)).toEqual(["52", "101", "901"]);
+      expect(catalogAdapter.loadProjects).toHaveBeenCalledWith(52);
+      expect(catalogAdapter.loadDevices).toHaveBeenCalledWith(101);
+      renderer!.unmount();
+    });
+  });
+
+  describe("TicketTechnicalClassificationForm SLA-scoped Severity", () => {
+    it("shows only severities returned by the current Project SLA coverage", () => {
+      const renderer = create(React.createElement(TicketTechnicalClassificationForm, {
+        values: { severityId: 1, ticketType: "Incident", priority: "P1" },
+        originalSeverityId: 1,
+        originalSeverityLabel: "Mức 1",
+        severities: [{ id: 3, code: "SVRT-03", label: "Cao" }],
+        ticketTypes: [],
+        onChange: jest.fn(),
+      }));
+
+      const severityField = renderer.root.findAllByProps({ "data-component": "dropdown-field" })[0];
+      expect(severityField.props.options).toEqual([
+        { value: "3", label: "Cao" },
+      ]);
+      expect(severityField.props.options).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ value: "1" }),
+      ]));
+      expect(severityField.props.value).toBe("");
+      renderer.unmount();
+    });
+
+    it("does not expose the raw Severity ID while Project SLA coverage is loading", () => {
+      const renderer = create(React.createElement(TicketTechnicalClassificationForm, {
+        values: { severityId: 1, ticketType: "Incident", priority: "P1" },
+        severities: [],
+        ticketTypes: [],
+        isLoadingSeverities: true,
+        onChange: jest.fn(),
+      }));
+
+      const severityField = renderer.root.findAllByProps({ "data-component": "dropdown-field" })[0];
+      expect(severityField.props.value).toBe("");
+      expect(severityField.props.disabled).toBe(true);
+      renderer.unmount();
+    });
+
+    it("disables Severity selection and explains when the Project has no effective mapping", () => {
+      const message = "Dự án PRJ-01 chưa có mapping SLA đang hiệu lực.";
+      const renderer = create(React.createElement(TicketTechnicalClassificationForm, {
+        values: { severityId: 1, ticketType: "Incident", priority: "P1" },
+        severities: [],
+        ticketTypes: [],
+        severityConfigurationMessage: message,
+        onChange: jest.fn(),
+      }));
+
+      expect(renderer.root.findAllByProps({ "data-component": "dropdown-field" })[0].props.disabled).toBe(true);
+      expect(renderer.root.findByProps({ "data-component": "inline-alert" }).props.message).toBe(message);
+      renderer.unmount();
     });
   });
 });

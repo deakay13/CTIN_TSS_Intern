@@ -38,6 +38,16 @@ jest.mock("@core/ui", () => {
     ModalSecondaryButton: (props: any) => ReactRenderer.createElement("button", props, props.children),
   };
 });
+jest.mock("@features/tickets/components/TicketForm/TicketSerialPicker", () => {
+  const ReactRenderer = require("react");
+  return {
+    TicketSerialPicker: (props: any) =>
+      ReactRenderer.createElement("button", {
+        role: "combobox",
+        onKeyDown: () => props.onCommit?.(props.value || "SN-0004"),
+      }),
+  };
+});
 
 import type { ITicket } from "@features/tickets";
 import { TicketCreatePage } from "@features/tickets/pages/createPage/TicketCreatePage";

@@ -2,6 +2,10 @@ import { isExpectedTicketVersion, nextTicketVersion } from "@features/tickets/se
 import { getTicketCreateRequester, validateTicketCreateInput } from "@features/tickets/services/policies/TicketCreateInputPolicy";
 import { hasCompleteClosureContent, mergeResolutionContent, toPersistedResolutionChanges } from "@features/tickets/services/policies/TicketResolutionContentPolicy";
 import { normalizeWorklogLinks, validWorklogAttachments } from "@features/tickets/services/policies/TicketWorklogInputPolicy";
+import { TICKET_ATTACHMENT_MAX_BYTES, validateTicketAttachment } from "@features/tickets/services/policies/TicketAttachmentPolicy";
+import { classifyTicketMasterDataError } from "@features/tickets/services/policies/TicketMasterDataErrorPolicy";
+import { getTicketProjectServiceWindowState, isTicketProjectServiceActive } from "@features/tickets/services/policies/TicketProjectServiceWindowPolicy";
+import { buildTicketRoutingContext, resolveTicketRoutingDomainKey, resolveTicketRoutingRegion } from "@features/tickets/services/policies/TicketRoutingContextPolicy";
 import {
   getTicketEmailTemplateType,
   type TicketNotificationEventType,
@@ -277,6 +281,181 @@ describe("Tickets - Policies Suite", () => {
       expect(validateTicketResolutionFields([
         { fieldCode: "Resolution", label: "Cuối cùng", type: "SingleLine", required: true },
       ])).toContain("MultipleLines");
+    });
+  });
+
+  describe("TicketAttachmentPolicy", () => {
+    it("accepts the same valid file contract used by Worklog", () => {
+      expect(validateTicketAttachment({
+        name: "evidence.pdf",
+        file: new ArrayBuffer(1024),
+        size: 1024,
+        contentType: "application/pdf",
+      })).toBeUndefined();
+    });
+
+    it("rejects files larger than 10 MB", () => {
+      expect(validateTicketAttachment({
+        name: "evidence.pdf",
+        file: new ArrayBuffer(1),
+        size: TICKET_ATTACHMENT_MAX_BYTES + 1,
+        contentType: "application/pdf",
+      })).toBe("TooLarge");
+    });
+
+    it("rejects unsupported extension and MIME type", () => {
+      expect(validateTicketAttachment({
+        name: "malware.exe",
+        file: new ArrayBuffer(1),
+        size: 1,
+        contentType: "application/octet-stream",
+      })).toBe("InvalidExtension");
+    });
+
+    it("rejects a valid extension with an unsupported declared MIME type", () => {
+      expect(validateTicketAttachment({
+        name: "evidence.pdf",
+        file: new ArrayBuffer(1),
+        size: 1,
+        contentType: "application/octet-stream",
+      })).toBe("InvalidMimeType");
+    });
+  });
+
+  describe("TicketMasterDataErrorPolicy", () => {
+    const contextualError = (message: string, ticketContext?: Record<string, unknown>): Error =>
+      Object.assign(new Error(message), { ticketContext });
+
+    it("classifies a Project-Customer mismatch without confusing it with device scope", () => {
+      const result = classifyTicketMasterDataError(contextualError(
+        "Project #61 does not belong to Customer #66.",
+        { scope: "Project", customerId: 66, customerName: "VNPT", projectId: 61, projectCode: "PRJ-61" },
+      ));
+
+      expect(result).toEqual({
+        code: "CustomerProjectMismatch",
+        context: expect.objectContaining({
+          scope: "Project",
+          customerName: "VNPT",
+          projectCode: "PRJ-61",
+        }),
+      });
+    });
+
+    it("classifies an expired Project and preserves service dates", () => {
+      const result = classifyTicketMasterDataError(contextualError(
+        "Project #61 is outside its service period.",
+        { scope: "Project", projectId: 61, projectCode: "PRJ-61", serviceEndDate: "2026-08-20T23:59:59.000Z" },
+      ));
+
+      expect(result).toEqual(expect.objectContaining({
+        code: "ProjectServiceExpired",
+        context: expect.objectContaining({ projectCode: "PRJ-61", serviceEndDate: "2026-08-20T23:59:59.000Z" }),
+      }));
+    });
+
+    it("classifies a Project whose service has not started and preserves the start date", () => {
+      const result = classifyTicketMasterDataError(contextualError(
+        "Project #61 has not started its service period.",
+        { scope: "Project", projectId: 61, projectCode: "PRJ-61", serviceStartDate: "2099-01-01T00:00:00.000Z" },
+      ));
+
+      expect(result).toEqual(expect.objectContaining({
+        code: "ProjectServiceNotStarted",
+        context: expect.objectContaining({ projectCode: "PRJ-61", serviceStartDate: "2099-01-01T00:00:00.000Z" }),
+      }));
+    });
+
+    it("distinguishes Project not found from inactive Project", () => {
+      expect(classifyTicketMasterDataError(new Error("Project #61 was not found."))).toEqual({
+        code: "ProjectNotFound",
+        context: { scope: "Project" },
+      });
+    });
+
+    it("classifies an inactive Customer", () => {
+      expect(classifyTicketMasterDataError(new Error("Customer #66 is not active."))).toEqual({
+        code: "CustomerInactive",
+        context: { scope: "Customer" },
+      });
+    });
+  });
+
+  describe("TicketProjectServiceWindowPolicy", () => {
+    it("treats both service boundary dates as inclusive", () => {
+      expect(getTicketProjectServiceWindowState("2026-08-30", "2026-08-30", new Date("2026-08-30T23:59:59.000Z")))
+        .toBe("Active");
+      expect(isTicketProjectServiceActive("2026-08-01", "2026-08-30", Date.parse("2026-08-30T12:00:00.000Z")))
+        .toBe(true);
+    });
+
+    it("distinguishes projects that have not started from expired projects", () => {
+      expect(getTicketProjectServiceWindowState("2026-09-01", "2026-09-30", new Date("2026-08-30T00:00:00.000Z")))
+        .toBe("NotStarted");
+      expect(getTicketProjectServiceWindowState("2026-07-01", "2026-08-29", new Date("2026-08-30T00:00:00.000Z")))
+        .toBe("Expired");
+    });
+
+    it("rejects missing, malformed, or reversed service windows", () => {
+      expect(getTicketProjectServiceWindowState(undefined, "2026-08-30", new Date("2026-08-30T00:00:00.000Z")))
+        .toBe("Invalid");
+      expect(getTicketProjectServiceWindowState("2026-02-30", "2026-08-30", new Date("2026-08-30T00:00:00.000Z")))
+        .toBe("Invalid");
+      expect(getTicketProjectServiceWindowState("2026-09-01", "2026-08-30", new Date("2026-08-30T00:00:00.000Z")))
+        .toBe("Invalid");
+    });
+  });
+
+  describe("TicketRoutingContextPolicy", () => {
+    it("keeps the canonical routing inputs including Domain and Specialization", () => {
+      expect(buildTicketRoutingContext({
+        customerKey: " MBF ",
+        projectKey: " PRJ-001 ",
+        region: " Bắc ",
+        slaKey: " SLA-GOLD ",
+        severity: " S2 ",
+        domainKey: " INFRA ",
+        specializationKey: " SYS-SRV-OS ",
+      })).toEqual({
+        customerKey: "MBF",
+        projectKey: "PRJ-001",
+        region: "Bắc",
+        slaKey: "SLA-GOLD",
+        severity: "S2",
+        domainKey: "INFRA",
+        specializationKey: "SYS-SRV-OS",
+      });
+    });
+
+    it("does not send empty routing criteria to ADM", () => {
+      expect(buildTicketRoutingContext({ customerKey: " ", region: "" })).toEqual({
+        customerKey: undefined,
+        projectKey: undefined,
+        region: undefined,
+        slaKey: undefined,
+        severity: undefined,
+        domainKey: undefined,
+        specializationKey: undefined,
+      });
+    });
+
+    it("uses the Project Region before Customer Region, with Customer as fallback", () => {
+      expect(resolveTicketRoutingRegion(" Miền Bắc ", "Miền Nam")).toBe("Miền Bắc");
+      expect(resolveTicketRoutingRegion(" ", " Miền Nam ")).toBe("Miền Nam");
+      expect(resolveTicketRoutingRegion(undefined, undefined)).toBeUndefined();
+    });
+
+    it("resolves the hidden Domain from the selected Specialization", () => {
+      expect(resolveTicketRoutingDomainKey(" sys-srv-os ", {
+        specializations: [{
+          id: 11,
+          value: "SYS-SRV-OS",
+          label: "Hệ điều hành máy chủ",
+          domainValue: "INFRA",
+          domainLabel: "Hạ tầng",
+        }],
+      })).toBe("INFRA");
+      expect(resolveTicketRoutingDomainKey("UNKNOWN", { specializations: [] })).toBeUndefined();
     });
   });
 });
