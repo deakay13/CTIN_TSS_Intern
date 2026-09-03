@@ -141,9 +141,14 @@ describe("RMA composition adapters", () => {
     const adapter = new RmaMdmAdapter({
       pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } }, spHttpClient: {},
     } as any, { resolveDeviceBySerial: jest.fn() });
+    jest.spyOn(adapter, "getFieldChoices").mockResolvedValue(["Operating", "Thay thế", "Trả lại", "Ngưng sử dụng"]);
     const getItems = jest.spyOn(adapter, "getItems")
       .mockResolvedValueOnce({ items: [], nextLink: undefined })
-      .mockResolvedValueOnce({ items: [], nextLink: undefined });
+      .mockResolvedValueOnce({ items: [], nextLink: undefined })
+      .mockResolvedValueOnce({ items: [{
+        Id: 101, ReplacementKey: "RMA:31", RmaId: { Id: 31 }, TicketId: { Id: 42 },
+        OldDeviceId: { Id: 501 }, NewDeviceId: { Id: 91 },
+      }], nextLink: undefined });
     const add = jest.spyOn(adapter, "addItem").mockResolvedValue({ Id: 91 } as any);
     jest.spyOn(adapter, "getItemById").mockResolvedValue({
       Id: 91, DeviceCode: "RMA-31", DeviceName: "Router", SerialNumberNormalized: "NEW-01",

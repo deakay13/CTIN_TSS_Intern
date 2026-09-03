@@ -21,6 +21,7 @@ import type {
 import { assertRmaBackfill, assertRmaMilestones } from "../policies/RmaMilestonePolicy";
 import { assertRmaTransition, getAllowedReopenTargets } from "../policies/RmaTransitionPolicy";
 import type { IRmaPostCommitEffects } from "./RmaCaseService";
+import { rmaDiagnosticWarn } from "./rmaDiagnostics";
 
 export interface IRmaWorkflowCommand {
   readonly actor: IRmaActor;
@@ -649,9 +650,9 @@ export class RmaWorkflowService {
       actorId: command.actor.employeeId,
       actorEmailSnapshot: command.actor.email,
       actorDisplayNameSnapshot: command.actor.displayName,
-      occurredAt: this.eventTime(command.occurredAt),
+      occurredAt: this.now().toISOString(),
       reason: command.reason?.trim(),
-      changesJson: JSON.stringify({ statusBefore, statusAfter }),
+      changesJson: JSON.stringify({ statusBefore, statusAfter, businessOccurredAt: command.occurredAt }),
       evidenceJson: evidence.length ? JSON.stringify(evidence) : undefined,
       operationKey,
       persistenceState: "Pending",
@@ -844,7 +845,10 @@ export class RmaWorkflowService {
     actor: IRmaActor,
     operationKey: string,
   ): Promise<void> {
-    try { await this.effects.run({ rmaCase, event, actor, operationKey }); } catch { /* post-commit retry is external */ }
+    try { await this.effects.run({ rmaCase, event, actor, operationKey }); }
+    catch (error) {
+      rmaDiagnosticWarn("RMA_POST_COMMIT_FAILED", { rmaCaseId: rmaCase.id, eventId: event.id, operationKey }, error);
+    }
   }
 
   private pickBefore(current: IRmaCase, patch: IRmaCasePatch): Record<string, unknown> {

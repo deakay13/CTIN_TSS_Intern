@@ -42,7 +42,7 @@ describe("useRmaListVM", () => {
     }), {});
 
     expect(listPage).toHaveBeenCalledWith(
-      expect.objectContaining({ oldDeviceId: 501, pageSize: 50 }),
+      expect.objectContaining({ deviceId: 501, pageSize: 50 }),
       expect.objectContaining({ email: "user@ctin.vn" }),
     );
     hook.unmount();

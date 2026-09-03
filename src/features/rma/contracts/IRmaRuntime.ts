@@ -19,5 +19,7 @@ export interface IRmaRuntime {
   readonly caseService: RmaCaseService;
   readonly workflowService: RmaWorkflowService;
   readonly replacementCoordinator: RmaReplacementCoordinator;
+  readonly subscribeMdmChanges?: (listener: (projectId?: number) => void) => () => void;
+  readonly getOperationWarnings?: (rmaCaseId: number) => readonly string[];
 }
 

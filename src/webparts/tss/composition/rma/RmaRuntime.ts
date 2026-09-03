@@ -60,6 +60,7 @@ import { RmaWorkflowService } from "@features/rma/services/RmaWorkflowService";
 import { RmaAuthorizationAdapter } from "./RmaAuthorizationAdapter";
 import { RmaDirectoryAdapter, type IRmaTeamLeadCandidate, type IRmaTeamLeadDirectorySource } from "./RmaDirectoryAdapter";
 import { RmaMdmAdapter } from "./RmaMdmAdapter";
+import { RmaMdmChangeSource } from "./RmaMdmChangeSource";
 import { RmaNotificationAdapter } from "./RmaNotificationAdapter";
 import { RmaTicketAdapter } from "./RmaTicketAdapter";
 import {
@@ -266,6 +267,7 @@ export const createRmaRuntime = (
   const email = (currentUser.email || context.pageContext.user.email || "mock.user@ctin.vn").trim().toLowerCase();
   const displayName = currentUser.displayName || email;
   const communication = new RmaVendorCommunicationAdapter(ticketCommunicationReadApi);
+  const mdmChanges = new RmaMdmChangeSource();
 
   let cases: IRmaCaseRepository;
   let events: IRmaEventRepository;
@@ -282,7 +284,7 @@ export const createRmaRuntime = (
     events = new SharePointRmaEventRepository(context);
     attachments = new SharePointRmaAttachmentRepository(context);
     tickets = new RmaTicketAdapter(new SharePointTicketStore(context), appPageUrl(context));
-    mdm = new RmaMdmAdapter(context);
+    mdm = new RmaMdmAdapter(context, undefined, mdmChanges.notify);
     const actionRepo = new SharePointPermissionActionRepository(context);
     const setRepo = new SharePointPermissionSetRepository(context);
     const assignmentRepo = new SharePointPermissionAssignmentRepository(context);
@@ -337,5 +339,7 @@ export const createRmaRuntime = (
     actor: { email, displayName, employeeId: isSharePointLive ? undefined : 1 },
     cases, events, attachments, tickets, mdm, authorization, communication,
     accessService, caseService, workflowService, replacementCoordinator,
+    subscribeMdmChanges: mdmChanges.subscribe,
+    getOperationWarnings: (rmaCaseId) => effects.getWarnings(rmaCaseId),
   };
 };

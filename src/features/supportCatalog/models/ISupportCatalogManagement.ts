@@ -60,6 +60,8 @@ export interface IProjectListPage {
 }
 
 export interface ISupportCatalogManagement {
+  /** Refresh projections after a replacement written by an integrated workflow. */
+  invalidateDeviceData?(projectId?: number): void;
   listProjects(): Promise<readonly ISupportProject[]>;
   listProjectsPage?(request: IProjectListPageRequest): Promise<IProjectListPage>;
   getProjectTotalCount?(): Promise<number>;

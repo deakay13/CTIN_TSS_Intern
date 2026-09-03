@@ -150,6 +150,7 @@ export class SharePointRmaCaseRepository extends ListRepository implements IRmaC
     if (query.projectId) filters.push(`ProjectIdId eq ${query.projectId}`);
     if (query.ownerId) filters.push(`OwnerIdId eq ${query.ownerId}`);
     if (query.oldDeviceId) filters.push(`OldDeviceIdId eq ${query.oldDeviceId}`);
+    if (query.deviceId) filters.push(`(OldDeviceIdId eq ${query.deviceId} or NewDeviceIdId eq ${query.deviceId})`);
     if (query.statuses?.length) {
       filters.push(`(${query.statuses.map((status) => `Status eq '${this.escape(status)}'`).join(" or ")})`);
     }

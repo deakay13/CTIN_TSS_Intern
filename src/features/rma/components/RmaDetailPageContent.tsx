@@ -74,7 +74,7 @@ const TimelineItem: React.FC<{ event: IRmaEvent }> = ({ event }) => (
   <li className={styles.timelineItem}>
     <strong>{RMA_EVENT_LABELS[event.eventType] || event.eventType}</strong>
     <div className={styles.timelineMeta}>
-      {event.occurredAt.slice(0, 16).replace("T", " ")} · {event.actorDisplayNameSnapshot || event.actorEmailSnapshot}
+      {new Date(event.occurredAt).toLocaleString("vi-VN")} · {event.actorDisplayNameSnapshot || event.actorEmailSnapshot}
     </div>
     {event.reason && <div>Lý do: {event.reason}</div>}
     {event.statusAfter && <div>Chuyển sang: {rmaStatusLabel(event.statusAfter)}</div>}
@@ -118,6 +118,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
     communication: runtime.communication,
     workflow: runtime.workflowService,
     replacement: runtime.replacementCoordinator,
+    getOperationWarnings: runtime.getOperationWarnings,
   });
   const [selectedAction, setSelectedAction] = React.useState<IRmaActionDescriptor>();
 
@@ -133,6 +134,10 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       actions={<DefaultButton text="Quay lại danh sách" iconProps={{ iconName: "Back" }} onClick={onBack} />}
     >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
+      {vm.operationWarnings.length > 0 && <MessageBar messageBarType={MessageBarType.warning} data-testid="rma-operation-warnings">
+        Hồ sơ RMA đã lưu, nhưng một số bước liên kết chưa hoàn tất:
+        <ul>{vm.operationWarnings.map((message) => <li key={message}>{message}</li>)}</ul>
+      </MessageBar>}
       {vm.consistencyAlert && <MessageBar
         messageBarType={vm.consistencyAlert.state === "Failed" ? MessageBarType.error : MessageBarType.warning}
         actions={<DefaultButton

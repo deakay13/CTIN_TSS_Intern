@@ -7,6 +7,7 @@ import type {
 import type { IRmaEvent } from "../domain/RmaTypes";
 import { formatRmaActivitySummary } from "../domain/RmaActivitySummary";
 import type { IRmaPostCommitEffects } from "./RmaCaseService";
+import { rmaDiagnosticWarn } from "./rmaDiagnostics";
 
 export interface IRmaPostCommitResult {
   readonly warnings: readonly string[];
@@ -14,6 +15,8 @@ export interface IRmaPostCommitResult {
 }
 
 export class RmaPostCommitEffects implements IRmaPostCommitEffects {
+  private readonly warningsByCase = new Map<number, Map<string, readonly string[]>>();
+
   public constructor(
     private readonly tickets: IRmaTicketPort,
     private readonly notifications: IRmaNotificationPort,
@@ -21,11 +24,16 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
     private readonly employees: IRmaEmployeeDirectoryPort,
   ) {}
 
+  public getWarnings(rmaCaseId: number): readonly string[] {
+    const operations = this.warningsByCase.get(rmaCaseId);
+    return Array.from(new Set(operations ? ([] as string[]).concat(...Array.from(operations.values())) : []));
+  }
+
   public async run(input: Parameters<IRmaPostCommitEffects["run"]>[0]): Promise<IRmaPostCommitResult> {
     const warnings: string[] = [];
     const notificationIds: number[] = [];
     if (input.event.persistenceState !== "Completed") {
-      return { warnings: ["RMA_EVENT_NOT_COMPLETED"], notificationIds };
+      return this.recordResult(input, { warnings: ["RMA_EVENT_NOT_COMPLETED"], notificationIds });
     }
 
     try {
@@ -44,8 +52,9 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
         }),
         idempotencyKey: `RMA:${input.rmaCase.id}:${input.event.operationKey}:TICKET`,
       });
-    } catch {
+    } catch (error) {
       warnings.push("RMA_TICKET_ACTIVITY_FAILED");
+      this.logFailure(input, "ticket-activity", error);
     }
 
     const recipientEmails = await this.resolveRecipients(input, warnings);
@@ -66,20 +75,25 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
           },
         });
         notificationIds.push(result.id);
-      } catch {
+      } catch (error) {
         warnings.push("RMA_NOTIFICATION_ENQUEUE_FAILED");
+        this.logFailure(input, "notification-enqueue", error);
       }
     }
 
     if (notificationIds.length) {
       try {
         const dispatch = await this.notifications.dispatch(notificationIds);
-        if (dispatch.failed > 0) warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
-      } catch {
+        if (dispatch.failed > 0) {
+          warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
+          this.logFailure(input, "notification-dispatch");
+        }
+      } catch (error) {
         warnings.push("RMA_NOTIFICATION_DISPATCH_FAILED");
+        this.logFailure(input, "notification-dispatch", error);
       }
     }
-    return { warnings: Array.from(new Set(warnings)), notificationIds };
+    return this.recordResult(input, { warnings: Array.from(new Set(warnings)), notificationIds });
   }
 
   private async resolveRecipients(
@@ -93,7 +107,10 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
     let oldOwnerEmail: string | undefined;
     if (eventType === "OwnerChanged" && input.previousOwnerId) {
       try { oldOwnerEmail = (await this.employees.getById(input.previousOwnerId))?.email; }
-      catch { warnings.push("RMA_OLD_OWNER_RESOLUTION_FAILED"); }
+      catch (error) {
+        warnings.push("RMA_OLD_OWNER_RESOLUTION_FAILED");
+        this.logFailure(input, "old-owner-resolution", error);
+      }
     }
     let resolved: Awaited<ReturnType<IRmaRecipientPort["resolve"]>>;
     try {
@@ -108,8 +125,9 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
           ownerId: input.rmaCase.ownerId,
         },
       });
-    } catch {
+    } catch (error) {
       warnings.push("RMA_RECIPIENT_RESOLUTION_FAILED");
+      this.logFailure(input, "recipient-resolution", error);
       return [];
     }
 
@@ -126,5 +144,21 @@ export class RmaPostCommitEffects implements IRmaPostCommitEffects {
       seen.add(email);
       return true;
     });
+  }
+
+  private recordResult(input: Parameters<IRmaPostCommitEffects["run"]>[0], result: IRmaPostCommitResult): IRmaPostCommitResult {
+    const operations = this.warningsByCase.get(input.rmaCase.id) || new Map<string, readonly string[]>();
+    if (result.warnings.length) operations.set(input.event.operationKey, result.warnings);
+    else operations.delete(input.event.operationKey);
+    if (operations.size) this.warningsByCase.set(input.rmaCase.id, operations);
+    else this.warningsByCase.delete(input.rmaCase.id);
+    return result;
+  }
+
+  private logFailure(input: Parameters<IRmaPostCommitEffects["run"]>[0], stage: string, error?: unknown): void {
+    rmaDiagnosticWarn("RMA_POST_COMMIT_FAILED", {
+      rmaCaseId: input.rmaCase.id, ticketId: input.rmaCase.ticketId,
+      eventId: input.event.id, operationKey: input.event.operationKey, stage,
+    }, error);
   }
 }

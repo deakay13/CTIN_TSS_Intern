@@ -1,4 +1,4 @@
-import { ASSET_STATUSES, type AssetStatus, type IAsset } from "../models/IAsset";
+import { type AssetStatus, type IAsset } from "../models/IAsset";
 import { normalizeSupportAssetStatus } from "@features/supportCore";
 import { getVendorSupportStatus } from "./VendorSupportStatus";
 
@@ -57,12 +57,14 @@ export class AssetMapper {
       warrantyStartAt,
       warrantyEndAt,
       vendorSupportStatus: getVendorSupportStatus(warrantyEndAt),
-      status: this.getStatus(item.Status),
+      status: this.getStatus(item.Status, item.Id),
     };
   }
 
-  private static getStatus(value: any): AssetStatus {
-    return normalizeSupportAssetStatus(value) || ASSET_STATUSES[0];
+  private static getStatus(value: unknown, deviceId: number): AssetStatus {
+    const status = normalizeSupportAssetStatus(value);
+    if (!status) throw new Error(`Trạng thái thiết bị #${deviceId} không hợp lệ. Vui lòng kiểm tra dữ liệu danh mục.`);
+    return status;
   }
 
   private static getOptionalDate(item: any, field: string): Date | undefined {

@@ -2,11 +2,10 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
   ENV_TSS_DEVICES_LIST_TITLE,
+  ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
-import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
-import ListRepository from "@core/repositories/ListRepository";
 import type {
   IRmaDeviceSnapshot,
   IRmaMdmPort,
@@ -15,8 +14,11 @@ import type {
   IRmaVendorOption,
 } from "@features/rma/contracts/IRmaIntegrationPorts";
 import { RmaDomainError } from "@features/rma/domain/RmaErrors";
+import { rmaDiagnosticWarn } from "@features/rma/services/rmaDiagnostics";
+import { normalizeSupportAssetStatus, selectSupportAssetStatusChoice } from "@features/supportCore";
 import type { ITicketCatalogGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 import { SharePointTicketCatalogGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketCatalogGateway";
+import { RmaMdmWriteRepository } from "./RmaMdmWriteRepository";
 
 type Row = Record<string, unknown>;
 type ReplacementDeviceResult = Awaited<ReturnType<IRmaMdmPort["ensureReplacementDevice"]>>;
@@ -24,12 +26,13 @@ type ProjectMembershipResult = Awaited<ReturnType<IRmaMdmPort["ensureProjectDevi
 type ReplacementLineageResult = Awaited<ReturnType<IRmaMdmPort["ensureReplacementLineage"]>>;
 
 /** RMA MDM adapter that preserves the old Device and creates a replacement Device. */
-export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
+export class RmaMdmAdapter extends RmaMdmWriteRepository implements IRmaMdmPort {
   private readonly catalog: Pick<ITicketCatalogGateway, "resolveDeviceBySerial">;
 
   public constructor(
     context: WebPartContext,
     catalog: Pick<ITicketCatalogGateway, "resolveDeviceBySerial"> = new SharePointTicketCatalogGateway(context),
+    private readonly onMdmChanged: (projectId?: number) => void = () => undefined,
   ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.catalog = catalog;
@@ -62,7 +65,7 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
     if (!project || project.deviceIds.length === 0) return [];
     const rows = await this.getDevicesByIds(project.deviceIds);
     return rows
-      .filter((row) => ["Đang hoạt động", "Operating"].indexOf(this.requiredText(row.Status, "Device.Status")) >= 0)
+      .filter((row) => normalizeSupportAssetStatus(row.Status) === "Operating")
       .map((row) => this.mapDevice(row, [project.id]));
   }
 
@@ -119,7 +122,10 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
     input: Parameters<IRmaMdmPort["ensureReplacementDevice"]>[0],
   ): Promise<ReplacementDeviceResult> {
     const existing = await this.findDeviceByCode(input.deviceCode);
-    if (existing) return { value: existing, created: false };
+    if (existing) {
+      this.notifyMdmChanged();
+      return { value: existing, created: false };
+    }
     const payload = {
       Title: input.deviceCode,
       DeviceCode: input.deviceCode,
@@ -128,7 +134,7 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
       PartNumber: input.partNumber || null,
       InstallationLocation: input.installationLocation || null,
       VendorIdId: input.vendorId,
-      Status: input.status,
+      Status: selectSupportAssetStatusChoice(input.status, await this.getFieldChoices(this.deviceList(), "Status")),
       SupportStartAt: input.warrantyStartAt || null,
       SupportEndAt: input.warrantyEndAt || null,
     };
@@ -142,6 +148,8 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
       const reconciled = await this.findDeviceByCode(input.deviceCode);
       if (reconciled) return { value: reconciled, created: false };
       throw caught;
+    } finally {
+      this.notifyMdmChanged();
     }
   }
 
@@ -156,17 +164,21 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
     });
     if (!row) throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy dự án RMA.");
     const current = this.mapProject(row);
-    if (current.deviceIds.indexOf(input.deviceId) >= 0) return { value: current, changed: false };
+    if (current.deviceIds.indexOf(input.deviceId) >= 0) {
+      this.notifyMdmChanged(current.id);
+      return { value: current, changed: false };
+    }
     const nextIds = Array.from(new Set(current.deviceIds.concat(input.deviceId)));
-    await this.mergeWithEtag(
-      this.projectList(),
-      current.id,
-      { DeviceIdId: { results: nextIds } },
-      this.etag(row),
-    );
-    const updated = await this.getProjectById(current.id);
-    if (!updated) throw new RmaDomainError("RMA_OPERATION_FAILED", "Không thể đọc lại dự án sau khi cập nhật.");
-    return { value: updated, changed: true };
+    try {
+      await this.mergeWithEtag(this.projectList(), current.id, { DeviceIdId: { results: nextIds } }, this.etag(row));
+      const updated = await this.getProjectById(current.id);
+      if (!updated || nextIds.some((id) => updated.deviceIds.filter((value) => value === id).length !== 1)) {
+        throw new RmaDomainError("RMA_OPERATION_FAILED", "Quan hệ thiết bị chưa được lưu đầy đủ trong dự án.");
+      }
+      return { value: updated, changed: true };
+    } finally {
+      this.notifyMdmChanged(current.id);
+    }
   }
 
   public async ensureOldDeviceReplaced(deviceId: number): Promise<{
@@ -182,27 +194,30 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
     });
     if (!row) throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy thiết bị cũ.");
     const current = this.mapDevice(row, await this.resolveProjectIds(row, deviceId));
-    if (current.status === "Thay thế" || current.status === "Replaced") return { value: current, changed: false };
-    await this.mergeWithEtag(this.deviceList(), deviceId, { Status: "Thay thế" }, this.etag(row));
-    const updated = await this.getDeviceById(deviceId);
-    if (!updated) throw new RmaDomainError("RMA_OPERATION_FAILED", "Không thể đọc lại thiết bị cũ.");
-    return { value: updated, changed: true };
+    if (current.status === "Replaced") {
+      this.notifyMdmChanged();
+      return { value: current, changed: false };
+    }
+    const status = selectSupportAssetStatusChoice("Replaced", await this.getFieldChoices(this.deviceList(), "Status"));
+    try {
+      await this.mergeWithEtag(this.deviceList(), deviceId, { Status: status }, this.etag(row));
+      const updated = await this.getDeviceById(deviceId);
+      if (!updated || updated.status !== "Replaced") {
+        throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị cũ chưa được lưu trạng thái đã thay thế.");
+      }
+      return { value: updated, changed: true };
+    } finally {
+      this.notifyMdmChanged();
+    }
   }
 
   public async ensureReplacementLineage(
     input: Parameters<IRmaMdmPort["ensureReplacementLineage"]>[0],
   ): Promise<ReplacementLineageResult> {
-    const listTitle = "TSS_DeviceReplacements";
-    const existing = await this.getItems<Row>(listTitle, {
-      select: ["Id", "ReplacementKey", "RmaId/Id", "OldDeviceId/Id", "NewDeviceId/Id"],
-      expand: ["RmaId", "OldDeviceId", "NewDeviceId"],
-      filter: `ReplacementKey eq '${this.escape(input.replacementKey)}'`,
-      top: 2,
-    });
-    if (existing.items.length > 1) throw new RmaDomainError("RMA_OPERATION_FAILED", "Trùng khóa lịch sử thay thế.");
-    if (existing.items[0]) return { value: this.mapLineage(existing.items[0], input), created: false };
+    const existing = await this.readLineage(input);
+    if (existing) return { value: existing, created: false };
     try {
-      const created = await this.addItem<Row>(listTitle, {
+      await this.addItem<Row>(this.lineageList(), {
         Title: input.replacementKey,
         ReplacementKey: input.replacementKey,
         RmaIdId: input.rmaCaseId,
@@ -216,15 +231,12 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
         RmaCaseNo: input.rmaCaseNumber,
         NewSerial: input.newSerial,
       });
-      return { value: this.mapLineage(created, input), created: true };
+      const value = await this.readLineage(input);
+      if (!value) throw new RmaDomainError("RMA_OPERATION_FAILED", "Không thể đọc lại lịch sử thay thế sau khi lưu.");
+      return { value, created: true };
     } catch (caught) {
-      const reconciled = await this.getItems<Row>(listTitle, {
-        select: ["Id", "ReplacementKey", "RmaId/Id", "OldDeviceId/Id", "NewDeviceId/Id"],
-        expand: ["RmaId", "OldDeviceId", "NewDeviceId"],
-        filter: `ReplacementKey eq '${this.escape(input.replacementKey)}'`,
-        top: 2,
-      });
-      if (reconciled.items[0]) return { value: this.mapLineage(reconciled.items[0], input), created: false };
+      const reconciled = await this.readLineage(input);
+      if (reconciled) return { value: reconciled, created: false };
       throw caught;
     }
   }
@@ -243,34 +255,6 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
       this.getProjectById(resolved.projectId),
     ]);
     return { normalizedSerial: normalized, device, project, customerId: resolved.customerId };
-  }
-
-  protected async mergeWithEtag(
-    listTitle: string,
-    id: number,
-    payload: Record<string, unknown>,
-    expectedEtag: string,
-  ): Promise<void> {
-    if (!expectedEtag) throw new RmaDomainError("RMA_CONCURRENT_UPDATE", "Thiếu ETag MDM để cập nhật an toàn.");
-    const entityType = await this.ensureListItemEntityType(listTitle);
-    const response = await fetchWithRetryAndTimeout(
-      this.context.spHttpClient,
-      this.buildListItemEndpoint(listTitle, id),
-      "POST",
-      {
-        headers: {
-          Accept: "application/json;odata=verbose",
-          "Content-Type": "application/json;odata=verbose",
-          "OData-Version": "3.0",
-          "IF-MATCH": expectedEtag,
-          "X-HTTP-Method": "MERGE",
-        },
-        body: JSON.stringify({ __metadata: { type: entityType }, ...payload }),
-      },
-      { maxRetries: 0 },
-    );
-    if (response.status === 412) throw new RmaDomainError("RMA_CONCURRENT_UPDATE", "Dữ liệu MDM đã được cập nhật.");
-    if (!response.ok) throw new RmaDomainError("RMA_OPERATION_FAILED", "Không thể cập nhật dữ liệu MDM.");
   }
 
   private async findDeviceByCode(deviceCode: string): Promise<IRmaDeviceSnapshot | undefined> {
@@ -320,13 +304,15 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
   private mapDevice(row: Row, projectIds: readonly number[]): IRmaDeviceSnapshot {
     const serial = this.requiredText(row.SerialNumberNormalized, "Device.SerialNumberNormalized");
     const vendor = this.lookup(row.VendorId);
+    const status = normalizeSupportAssetStatus(row.Status);
+    if (!status) throw new RmaDomainError("RMA_OPERATION_FAILED", "Trạng thái thiết bị không thuộc danh mục được hỗ trợ.");
     return {
       id: this.requiredId(row.Id, "Device.Id"),
       code: this.requiredText(row.DeviceCode, "Device.DeviceCode"),
       name: this.text(row.DeviceName),
       serialNumber: serial,
       normalizedSerial: this.normalizeSerial(serial),
-      status: this.requiredText(row.Status, "Device.Status"),
+      status,
       partNumber: this.text(row.PartNumber),
       installationLocation: this.text(row.InstallationLocation),
       vendorId: this.optionalId(vendor?.Id),
@@ -348,14 +334,29 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
     };
   }
 
-  private mapLineage(row: Row, fallback: Parameters<IRmaMdmPort["ensureReplacementLineage"]>[0]): IRmaReplacementLineage {
-    return {
+  private async readLineage(input: Parameters<IRmaMdmPort["ensureReplacementLineage"]>[0]): Promise<IRmaReplacementLineage | undefined> {
+    const result = await this.getItems<Row>(this.lineageList(), {
+      select: ["Id", "ReplacementKey", "RmaId/Id", "TicketId/Id", "OldDeviceId/Id", "NewDeviceId/Id"],
+      expand: ["RmaId", "TicketId", "OldDeviceId", "NewDeviceId"],
+      filter: `ReplacementKey eq '${this.escape(input.replacementKey)}'`,
+      top: 2,
+    });
+    if (result.items.length > 1) throw new RmaDomainError("RMA_OPERATION_FAILED", "Trùng khóa lịch sử thay thế.");
+    const row = result.items[0];
+    if (!row) return undefined;
+    const lineage: IRmaReplacementLineage = {
       id: this.requiredId(row.Id, "Replacement.Id"),
-      replacementKey: this.text(row.ReplacementKey) || fallback.replacementKey,
-      rmaCaseId: this.optionalId(this.lookup(row.RmaId)?.Id) || fallback.rmaCaseId,
-      oldDeviceId: this.optionalId(this.lookup(row.OldDeviceId)?.Id) || fallback.oldDeviceId,
-      newDeviceId: this.optionalId(this.lookup(row.NewDeviceId)?.Id) || fallback.newDeviceId,
+      replacementKey: this.requiredText(row.ReplacementKey, "Replacement.ReplacementKey"),
+      rmaCaseId: this.requiredId(this.lookup(row.RmaId)?.Id, "Replacement.RmaId"),
+      oldDeviceId: this.requiredId(this.lookup(row.OldDeviceId)?.Id, "Replacement.OldDeviceId"),
+      newDeviceId: this.requiredId(this.lookup(row.NewDeviceId)?.Id, "Replacement.NewDeviceId"),
     };
+    if (lineage.replacementKey !== input.replacementKey || lineage.rmaCaseId !== input.rmaCaseId
+      || lineage.oldDeviceId !== input.oldDeviceId || lineage.newDeviceId !== input.newDeviceId
+      || this.requiredId(this.lookup(row.TicketId)?.Id, "Replacement.TicketId") !== input.ticketId) {
+      throw new RmaDomainError("RMA_OPERATION_FAILED", "Lịch sử thay thế không khớp RMA, Ticket hoặc cặp thiết bị.");
+    }
+    return lineage;
   }
 
   private lookup(value: unknown): Row | undefined {
@@ -407,5 +408,18 @@ export class RmaMdmAdapter extends ListRepository implements IRmaMdmPort {
   private projectList(): string {
     if (!ENV_TSS_PROJECTS_LIST_TITLE) throw new Error("TSS_PROJECTS_LIST_TITLE is not configured.");
     return ENV_TSS_PROJECTS_LIST_TITLE;
+  }
+
+  private lineageList(): string {
+    if (!ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE) throw new Error("TSS_DEVICE_REPLACEMENTS_LIST_TITLE is not configured.");
+    return ENV_TSS_DEVICE_REPLACEMENTS_LIST_TITLE;
+  }
+
+  private notifyMdmChanged(projectId?: number): void {
+    try { this.onMdmChanged(projectId); }
+    catch (error) {
+      // Cache observers must never turn a committed MDM write into a failed RMA.
+      rmaDiagnosticWarn("RMA_MDM_CACHE_INVALIDATION_FAILED", { projectId }, error);
+    }
   }
 }
