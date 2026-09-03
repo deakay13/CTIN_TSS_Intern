@@ -1,8 +1,6 @@
 import * as React from "react";
 import { AssetFormModal } from "./AssetFormModal";
-import { ExcelImportModal } from "../ExcelImportModal";
 import type { VendorOption } from "../AssetCatalogManager";
-import type { ISupportCatalogManagement } from "../../models/ISupportCatalogManagement";
 
 export interface IAssetModalsProps {
   formVM: any;
@@ -12,8 +10,6 @@ export interface IAssetModalsProps {
   projectFormOptions: any[];
   vendorFormOpts: VendorOption[];
   statusFormOptions: any[];
-  catalog: ISupportCatalogManagement;
-  handleImportAssets: (validRows: any[]) => Promise<void>;
 }
 
 export const AssetModals: React.FC<IAssetModalsProps> = ({
@@ -24,8 +20,6 @@ export const AssetModals: React.FC<IAssetModalsProps> = ({
   projectFormOptions,
   vendorFormOpts,
   statusFormOptions,
-  catalog,
-  handleImportAssets,
 }) => {
   return (
     <>
@@ -37,16 +31,6 @@ export const AssetModals: React.FC<IAssetModalsProps> = ({
         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
       />
 
-      <ExcelImportModal
-        isOpen={formVM.isImportModalOpen}
-        onClose={() => formVM.setIsImportModalOpen(false)}
-        entityType="assets"
-        validateKeysAsync={async (keys) => {
-          if (catalog.findDuplicateSerials) return await catalog.findDuplicateSerials(keys);
-          return new Set<string>();
-        }}
-        onImportConfirm={handleImportAssets}
-      />
     </>
   );
 };

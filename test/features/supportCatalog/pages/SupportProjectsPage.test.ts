@@ -59,6 +59,8 @@ describe("SupportProjectsPage", () => {
     expect(
       renderer!.root.findByProps({ "aria-label": "Thêm dự án mới" }),
     ).toBeDefined();
+    expect(renderer!.root.findAllByProps({ "aria-label": "Import Excel" })).toHaveLength(0);
+    expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
   });
 
   it("uses the paged project endpoint and defers the customer catalog", async () => {

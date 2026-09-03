@@ -120,6 +120,8 @@ describe("AssetsPage", () => {
     expect(
       renderer!.root.findByProps({ "aria-label": "Thêm thiết bị mới" }),
     ).toBeDefined();
+    expect(renderer!.root.findAllByProps({ "aria-label": "Import Excel" })).toHaveLength(0);
+    expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
   });
 
   it("opens a Device form from a guided Customer context", async () => {

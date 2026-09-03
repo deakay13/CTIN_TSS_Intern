@@ -8,7 +8,6 @@ import type { ISupportCatalogManagement } from "../../models/ISupportCatalogMana
 import type { ISupportCategory } from "../../models/ISupportCategory";
 import SupportProjectService from "../../services/SupportProjectService";
 import { useCatalogCursorPagedEditorVM } from "../../viewmodels/useCatalogCursorPagedEditorVM";
-import { ExcelImportModal } from "../ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../../constants";
@@ -59,7 +58,6 @@ export const ManagedProjects: React.FC<
 
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
-  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
   const service = React.useMemo(
     () => new SupportProjectService(catalog, mdmAccess),
     [catalog, mdmAccess],
@@ -206,18 +204,11 @@ export const ManagedProjects: React.FC<
     if (await ensureCategoriesLoaded()) await formVM.openEditModal(project);
   }, [ensureCategoriesLoaded, formVM.openEditModal]);
 
-  const openImportProjects = React.useCallback(async (): Promise<void> => {
-    if (await ensureCategoriesLoaded()) formVM.setIsImportModalOpen(true);
-  }, [ensureCategoriesLoaded, formVM.setIsImportModalOpen]);
-  
   const projectCreateRef = React.useRef(openAddProject);
-  const projectImportRef = React.useRef(openImportProjects);
   const projectReloadRef = React.useRef(vm.reload);
   projectCreateRef.current = openAddProject;
-  projectImportRef.current = openImportProjects;
   projectReloadRef.current = vm.reload;
   const mobileCreateProject = React.useCallback(() => projectCreateRef.current(), []);
-  const mobileImportProjects = React.useCallback(() => projectImportRef.current(), []);
   const mobileRefreshProjects = React.useCallback(() => projectReloadRef.current(), []);
 
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
@@ -231,14 +222,6 @@ export const ManagedProjects: React.FC<
       ariaLabel: "Thêm dự án mới",
     },
     {
-      id: "support-projects:import",
-      label: "Import Excel",
-      iconName: "ExcelDocument",
-      visible: canImport,
-      onInvoke: mobileImportProjects,
-      ariaLabel: "Import dự án từ Excel",
-    },
-    {
       id: "support-projects:refresh",
       label: "Làm mới",
       iconName: "Refresh",
@@ -247,7 +230,7 @@ export const ManagedProjects: React.FC<
       onInvoke: mobileRefreshProjects,
       ariaLabel: "Làm mới danh sách dự án",
     },
-  ], [canImport, hasManageRole, mobileCreateProject, mobileImportProjects, mobileRefreshProjects, vm.isLoading]);
+  ], [hasManageRole, mobileCreateProject, mobileRefreshProjects, vm.isLoading]);
   useRegisterMobileActions("support-projects", mobileActions);
 
   React.useEffect(() => {
@@ -325,97 +308,6 @@ export const ManagedProjects: React.FC<
     ? metricSource.filter(p => getProjectStatus(p) === "expired").length
     : (projectMetrics?.expiredCount ?? metricSource.filter(p => getProjectStatus(p) === "expired").length);
 
-  const existingProjectCodes = React.useMemo(() => {
-    const set = new Set<string>();
-    vm.records.forEach((r: any) => set.add(r.code.toLowerCase()));
-    return set;
-  }, [vm.records]);
-
-  const customerCodeSet = React.useMemo(() => {
-    const set = new Set<string>();
-    dynamicCategories.forEach((c) => {
-      if (c.code) set.add(c.code.toLowerCase());
-      if (c.name) set.add(c.name.toLowerCase());
-    });
-    return set;
-  }, [dynamicCategories]);
-
-  const poCodeSet = React.useMemo(() => {
-    const set = new Set<string>();
-    dynamicPoOptions.forEach((p: any) => {
-      if (p.label) {
-        set.add(p.label.split(" - ")[0].trim().toLowerCase());
-        set.add(p.label.toLowerCase());
-      }
-    });
-    return set;
-  }, [dynamicPoOptions]);
-
-  const handleImportProjects = async (validRows: any[]) => {
-    let successCount = 0; const errorsList: string[] = [];
-    const serialNumbers = validRows
-      .map((row) => String(row.deviceSerialNumber || row.serialNumber || "").trim())
-      .filter(Boolean);
-    const matchedDevices = typeof catalog.findDeviceIdsBySerialNumbers === "function"
-      ? await catalog.findDeviceIdsBySerialNumbers(serialNumbers)
-      : dynamicDeviceOptions.map((device: any) => ({
-        id: Number(device.value || device.id),
-        serialNumber: String(device.serial || device.serialNumber || ""),
-      }));
-    const deviceIdBySerial = new Map(
-      matchedDevices
-        .filter((device) => Number.isInteger(device.id) && device.id > 0 && device.serialNumber)
-        .map((device) => [device.serialNumber.trim().toLowerCase(), device.id]),
-    );
-
-    const grouped: Record<string, any[]> = {};
-    for (const row of validRows) {
-      const code = (row.code || "").trim().toLowerCase();
-      if (!code) continue;
-      if (!grouped[code]) grouped[code] = [];
-      grouped[code].push(row);
-    }
-
-    for (const [codeLower, rows] of Object.entries(grouped)) {
-      const firstRow = rows[0];
-      try {
-        const projectSerialNumbers = rows
-          .map((row) => String(row.deviceSerialNumber || row.serialNumber || "").trim())
-          .filter(Boolean);
-        const deviceIds = Array.from(new Set(projectSerialNumbers
-          .map((serialNumber) => deviceIdBySerial.get(serialNumber.toLowerCase()))
-          .filter((deviceId): deviceId is number => Number.isInteger(deviceId) && deviceId > 0)));
-        if (deviceIds.length !== new Set(projectSerialNumbers.map((serialNumber) => serialNumber.toLowerCase())).size) {
-          throw new Error("Có Thiết bị không tồn tại hoặc không thể phân giải theo Số Serial.");
-        }
-
-        const saved = await service.import({
-          code: firstRow.code || "",
-          projectName: firstRow.name || firstRow.projectName || firstRow.code || "",
-          customerName: firstRow.customerCode || firstRow.customerName || "",
-          customerServiceStartAt: firstRow.serviceStartDate ? new Date(firstRow.serviceStartDate) : new Date(),
-          customerServiceEndAt: firstRow.serviceEndDate ? new Date(firstRow.serviceEndDate) : new Date(),
-          deviceIds,
-          poCode: firstRow.poId || firstRow.poCode || "",
-          customerWarning: firstRow.customerWarning || "",
-        });
-        if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu dự án.");
-
-        successCount++;
-      } catch (err: any) {
-        errorsList.push(`Dự án "${firstRow.code || firstRow.name}": ${err.message || String(err)}`);
-      }
-    }
-    await vm.reload();
-    if (successCount > 0) {
-      addToast("success", "Thành công", `Đã nhập thành công ${successCount} dự án vào hệ thống!`);
-    }
-    if (errorsList.length > 0) {
-      addToast("error", "Lỗi", `Có ${errorsList.length} dự án lỗi: ${errorsList.slice(0, 3).join(", ")}${errorsList.length > 3 ? "..." : ""}`);
-      if (successCount === 0) throw new Error(errorsList[0]);
-    }
-  };
-
   const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
   const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang hoạt động" }, { value: "expired", label: "Hết hạn" }];
   return (
@@ -466,38 +358,13 @@ export const ManagedProjects: React.FC<
           endDate={listFilters.endDate}
           setEndDate={listFilters.setEndDate}
           actionButtons={isMobile ? undefined : (
-            hasManageRole || canImport ? (
-              <>
-                <style>{`
-                  .excel-import-btn {
-                    background-color: #f0fdf4 !important;
-                    color: #107c41 !important;
-                    border: 1px solid #107c41 !important;
-                    font-weight: 600 !important;
-                  }
-                  .excel-import-btn:hover {
-                    background-color: #dcfce7 !important;
-                    color: #15803d !important;
-                    border-color: #15803d !important;
-                  }
-                `}</style>
-                {canImport && <ActionButton
-                  variant="ghost"
-                  iconName="ExcelDocument"
-                  label="Import Excel"
-                  className="excel-import-btn"
-                  loading={isCategoriesLoading}
-                  onClick={openImportProjects}
-                />}
-                {hasManageRole && <ActionButton
-                  variant="full"
-                  iconName="Add"
-                  label="Thêm dự án mới"
-                  loading={isCategoriesLoading}
-                  onClick={openAddProject}
-                />}
-              </>
-            ) : undefined
+            hasManageRole ? <ActionButton
+              variant="full"
+              iconName="Add"
+              label="Thêm dự án mới"
+              loading={isCategoriesLoading}
+              onClick={openAddProject}
+            /> : undefined
           )}
         />
         <ProjectTable
@@ -586,15 +453,6 @@ export const ManagedProjects: React.FC<
           : undefined}
         creationContext={formVM.creationContext}
         requiredDeviceId={formVM.requiredDeviceId}
-      />
-      <ExcelImportModal
-        isOpen={formVM.isImportModalOpen}
-        onClose={() => formVM.setIsImportModalOpen(false)}
-        entityType="projects"
-        existingKeys={existingProjectCodes}
-        referencedKeys={customerCodeSet}
-        poKeys={poCodeSet}
-        onImportConfirm={handleImportProjects}
       />
       <ProjectDetailPanel
         isOpen={!!detailProject}

@@ -7,7 +7,7 @@ import type { IMdmActionAuthorizer } from "../../services/MdmAccessService";
 import { useAssetPagedEditorVM } from "../../viewmodels/useAssetPagedEditorVM";
 import { useAssetForm } from "../../viewmodels/useAssetForm";
 import { useAssetList, useAssetListFilters } from "../../viewmodels/useAssetList";
-import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useAssetImport, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
+import { useAssetDependencies, useAssetProjectLinks, useAssetSummary, useAssetMobileActions, useAssetGuidedCreation } from "./useAssetHooks";
 import { normalizeVendorOptions, createAssetPageReader } from "./helpers";
 import type { IToast } from "@core/ui/Toast";
 import type { IAsset } from "../../models/IAsset";
@@ -28,7 +28,6 @@ export function useAssetCatalogManager(
   const isTablet = useIsMobile(1024) && !isMobile;
   const { access: mdmAccess } = useMdmAccess();
   const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
-  const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
 
   const authorizerRef = React.useRef<IMdmActionAuthorizer>(mdmAccess);
   authorizerRef.current = mdmAccess;
@@ -167,8 +166,6 @@ export function useAssetCatalogManager(
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
   const projectFormOptions = projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }));
 
-  const { handleImportAssets } = useAssetImport(service, vm.reload, addToast);
-
   const handleEdit = React.useCallback((asset: IAsset) => {
     let matchedVendor = asset.vendorName || "";
     if ((!matchedVendor || matchedVendor.startsWith("Hãng #")) && asset.vendorId && dynamicVendorOptions.length > 0) {
@@ -211,10 +208,8 @@ export function useAssetCatalogManager(
 
   useAssetMobileActions({
     hasManageRole,
-    canImport,
     isLoading: vm.isLoading,
     openAddModal: formVM.openAddModal,
-    setIsImportModalOpen: formVM.setIsImportModalOpen,
     reload: vm.reload
   });
 
@@ -222,7 +217,6 @@ export function useAssetCatalogManager(
     isMobile,
     isTablet,
     hasManageRole,
-    canImport,
     toasts,
     nextProjectCreation,
     clearNextProjectCreation,
@@ -241,7 +235,6 @@ export function useAssetCatalogManager(
     statusOptions,
     statusFormOptions,
     projectFormOptions,
-    handleImportAssets,
     handleEdit,
     summaryLoading,
     totalCount,

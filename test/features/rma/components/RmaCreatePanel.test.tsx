@@ -30,6 +30,16 @@ jest.mock("@core/ui/buttons", () => {
   };
 });
 
+jest.mock("@core/ui/InlineAlert", () => {
+  const ReactRuntime = require("react");
+  return {
+    InlineAlert: (props: any) => ReactRuntime.createElement("div", {
+      "data-control": "InlineAlert",
+      "data-message": props.message,
+    }, props.message),
+  };
+});
+
 jest.mock("@core/ui/SidePanel", () => {
   const ReactRuntime = require("react");
   return {
@@ -96,5 +106,20 @@ describe("RmaCreatePanel", () => {
     expect(source).toContain("Tóm tắt lỗi biểu mẫu");
     expect(source).toContain("Bỏ nội dung đang nhập?");
     expect(source).toContain("RMA_TICKET_NOT_IN_PROGRESS");
+  });
+
+  test("renders validation summary errors through the core InlineAlert", () => {
+    (useRmaCreateVM as jest.Mock).mockReturnValueOnce({
+      ...vm,
+      fieldErrors: { oldDeviceId: "Chọn thiết bị cũ." },
+      validationSummary: ["Chọn thiết bị cũ."],
+    });
+    const renderer = create(<RmaCreatePanel
+      isOpen ticketId={42} actor={{ email: "user@ctin.vn", displayName: "A" }}
+      service={{} as any} onDismiss={jest.fn()}
+    />);
+
+    expect(renderer.root.findByProps({ "data-control": "InlineAlert", "data-message": "Vui lòng kiểm tra các trường sau." })).toBeDefined();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chọn thiết bị cũ.");
   });
 });

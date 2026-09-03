@@ -9,7 +9,6 @@ import type { ISupportCategory } from "../../models/ISupportCategory";
 import type { ISupportCatalogManagement } from "../../models/ISupportCatalogManagement";
 import SupportCategoryManagementService from "../../services/SupportCategoryManagementService";
 import { useCatalogCursorPagedEditorVM } from "../../viewmodels/useCatalogCursorPagedEditorVM";
-import { ExcelImportModal } from "../ExcelImportModal";
 import type { ISupportAccess } from "@features/supportAccess";
 import { useMdmAccess } from "../../ui/MdmAccessContext";
 import { MDM_PERMISSION_ACTION_CODES } from "../../constants";
@@ -48,7 +47,6 @@ export const ManagedCategories: React.FC<
     const { access: mdmAccess } = useMdmAccess();
     const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
     const canCreateDevices = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
-    const canImport = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
     const service = React.useMemo(
       () => new SupportCategoryManagementService(catalog, mdmAccess),
       [catalog, mdmAccess],
@@ -105,26 +103,6 @@ export const ManagedCategories: React.FC<
     const addToast = (type: any, title: string, message: string) => setToasts(prev => [...prev, { id: `toast-${Date.now()}`, type, title, message, duration: 4000 }]);
     const removeToast = (id: string) => setToasts(prev => prev.filter(t => t.id !== id));
 
-    const handleImportCategories = async (validRows: any[]) => {
-      let successCount = 0; const errorsList: string[] = [];
-      for (const row of validRows) {
-        try {
-          const saved = await service.import({
-            code: row.code || "", name: row.name || "", phone: row.phone || row.customerPhone || "", email: row.email || row.customerEmail || "",
-            region: row.region || "Toàn quốc", serviceGroup: row.serviceGroup || "Bảo hành", isActive: row.status ? row.status.toLowerCase() === "hoạt động" : true,
-          });
-          if (!saved) throw new Error(vm.error || "Không thể lưu dữ liệu khách hàng.");
-          successCount++;
-        } catch (err: any) {
-          errorsList.push(`Khách hàng "${row.code || row.name}": ${err.message || String(err)}`);
-        }
-      }
-      await vm.reload();
-      if (successCount > 0) {
-        addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi hợp lệ vào hệ thống!`);
-      }
-    };
-
     const requiresCompleteDataset = Boolean(
       contextFilter.customerCode ||
       listFilters.searchTerm.trim() ||
@@ -153,12 +131,9 @@ export const ManagedCategories: React.FC<
     }, existingCustomerCodes);
     const categoryAddRef = React.useRef(formVM.openAddModal);
     const categoryReloadRef = React.useRef(vm.reload);
-    const categoryImportRef = React.useRef(formVM.setIsImportModalOpen);
     categoryAddRef.current = formVM.openAddModal;
     categoryReloadRef.current = vm.reload;
-    categoryImportRef.current = formVM.setIsImportModalOpen;
     const mobileCreateCategory = React.useCallback(() => categoryAddRef.current(), []);
-    const mobileImportCategory = React.useCallback(() => categoryImportRef.current(true), []);
     const mobileRefreshCategories = React.useCallback(() => categoryReloadRef.current(), []);
 
     const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
@@ -172,14 +147,6 @@ export const ManagedCategories: React.FC<
         ariaLabel: "Thêm khách hàng mới",
       },
       {
-        id: "support-categories:import",
-        label: "Import Excel",
-        iconName: "ExcelDocument",
-        visible: canImport,
-        onInvoke: mobileImportCategory,
-        ariaLabel: "Import khách hàng từ Excel",
-      },
-      {
         id: "support-categories:refresh",
         label: "Làm mới",
         iconName: "Refresh",
@@ -188,7 +155,7 @@ export const ManagedCategories: React.FC<
         onInvoke: mobileRefreshCategories,
         ariaLabel: "Làm mới danh mục khách hàng",
       },
-    ], [canImport, hasManageRole, mobileCreateCategory, mobileImportCategory, mobileRefreshCategories, vm.isLoading]);
+    ], [hasManageRole, mobileCreateCategory, mobileRefreshCategories, vm.isLoading]);
     useRegisterMobileActions("support-categories", mobileActions);
 
     const continueToDevice = React.useCallback(() => {
@@ -266,25 +233,7 @@ export const ManagedCategories: React.FC<
                 : undefined
             }
             actionButtons={isMobile ? undefined : (
-              hasManageRole || canImport ? (
-                <>
-                  <style>{`
-                  .excel-import-btn {
-                    background-color: #f0fdf4 !important;
-                    color: #107c41 !important;
-                    border: 1px solid #107c41 !important;
-                    font-weight: 600 !important;
-                  }
-                  .excel-import-btn:hover {
-                    background-color: #dcfce7 !important;
-                    color: #15803d !important;
-                    border-color: #15803d !important;
-                  }
-                `}</style>
-                  {canImport && <ActionButton variant="ghost" iconName="ExcelDocument" label="Import Excel" className="excel-import-btn" onClick={() => formVM.setIsImportModalOpen(true)} />}
-                  {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
-                </>
-              ) : undefined
+              hasManageRole ? <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} /> : undefined
             )}
           />
           <CategoryTable
@@ -341,8 +290,6 @@ export const ManagedCategories: React.FC<
             />
           )}
         </div>
-
-        <ExcelImportModal isOpen={formVM.isImportModalOpen} onClose={() => formVM.setIsImportModalOpen(false)} entityType="customers" existingKeys={existingCustomerCodes} onImportConfirm={handleImportCategories} />
 
         <CategoryFormModal
           isOpen={formVM.isModalOpen} onClose={() => formVM.setIsModalOpen(false)} editingId={formVM.editingId}

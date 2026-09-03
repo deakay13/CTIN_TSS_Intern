@@ -28,7 +28,6 @@ export const useCategoryForm = (
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
-  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
 
   const openAddModal = React.useCallback(() => {
     setDraft(EMPTY_DRAFT);
@@ -87,5 +86,5 @@ export const useCategoryForm = (
     }
   };
 
-  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, openAddModal, openEditModal, handleSave };
+  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, openAddModal, openEditModal, handleSave };
 };

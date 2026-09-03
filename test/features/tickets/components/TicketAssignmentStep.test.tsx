@@ -138,6 +138,7 @@ describe("TicketAssignmentStep", () => {
     mockRoutingResult.retry.mockClear();
     mockAssignmentVmResult.resetAssignmentForRoutingChange.mockClear();
     mockAssignmentVmResult.updateField.mockClear();
+    mockAssignmentVmResult.isValidToSubmit = false;
     mockAssignmentVmResult.values = { assignedTeamId: "7", primaryAssigneeId: "", collaboratorIds: [], teamChangeReason: "" };
     mockAssignmentVmResult.filteredTeamMembers = [{
       userId: "agent@ctin.vn",
@@ -488,5 +489,48 @@ describe("TicketAssignmentStep", () => {
     expect(specializationField?.props.disabled).toBe(false);
     expect(regionField?.props.placeholder).toBe("Đang tải khu vực...");
     expect(specializationField?.props.placeholder).toBe("Đang tải chuyên môn...");
+  });
+
+  it("allows an OutOfScope Ticket to be assigned manually without routing scope fields", () => {
+    mockAssignmentVmResult.values = {
+      assignedTeamId: "7",
+      primaryAssigneeId: "agent@ctin.vn",
+      collaboratorIds: [],
+      teamChangeReason: "",
+    };
+    mockAssignmentVmResult.isValidToSubmit = true;
+    const outOfScopeTicket = {
+      ...ticket,
+      status: "Triage",
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+      supportProjectId: undefined,
+      customerId: undefined,
+    } as ITicket;
+
+    const renderer = create(
+      <TicketAssignmentStep
+        ticket={outOfScopeTicket}
+        availableTeams={[{ value: "7", label: "Team 7" }]}
+        routingAdapter={{} as any}
+        routingContext={{}}
+        onBackToTriage={jest.fn()}
+        onSubmitAssignment={jest.fn()}
+      />,
+    );
+
+    const dropdownLabels = renderer.root
+      .findAll((node) => (node.type as unknown) === "dropdown-field")
+      .map((field) => field.props.label);
+    expect(dropdownLabels).toEqual(["Nhóm xử lý chính", "Người xử lý chính"]);
+    expect(renderer.root.findAll((node) => (node.type as unknown) === "inline-alert")
+      .some((alert) => alert.props.message.includes("Ticket ngoài phạm vi vẫn được phép xử lý"))).toBe(true);
+    expect(renderer.root.findAll((node) => (node.type as unknown) === "action-button")
+      .find((button) => button.props.iconName === "AddGroup")?.props.disabled).toBe(false);
+    expect(mockUseTicketRoutingTaxonomyVM).toHaveBeenCalledWith({ routingAdapter: undefined });
+    const routingCalls = mockUseTicketScopeRecommendationVM.mock.calls;
+    expect(routingCalls[routingCalls.length - 1][0]).toEqual(expect.objectContaining({
+      routingAdapter: undefined,
+    }));
   });
 });

@@ -97,7 +97,7 @@ describe("SupportCategoriesPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).toContain("Khách hàng Ba");
   });
 
-  it("shows Import Excel only when the separate import action is granted", async () => {
+  it("does not expose the removed Excel import action in the customer catalog", async () => {
     mockAllowedActions.add("mdm.import.execute");
     let renderer: ReturnType<typeof create>;
     await act(async () => {
@@ -106,7 +106,8 @@ describe("SupportCategoriesPage", () => {
       await Promise.resolve();
     });
 
-    expect(renderer!.root.findByProps({ "aria-label": "Import Excel" })).toBeDefined();
+    expect(renderer!.root.findAllByProps({ "aria-label": "Import Excel" })).toHaveLength(0);
     expect(renderer!.root.findAllByProps({ "aria-label": "Thêm khách hàng mới" })).toHaveLength(0);
+    expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
   });
 });

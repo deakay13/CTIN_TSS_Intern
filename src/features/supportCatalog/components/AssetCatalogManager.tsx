@@ -71,7 +71,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     isMobile,
     isTablet,
     hasManageRole,
-    canImport,
     toasts,
     nextProjectCreation,
     clearNextProjectCreation,
@@ -90,7 +89,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     statusOptions,
     statusFormOptions,
     projectFormOptions,
-    handleImportAssets,
     handleEdit,
     summaryLoading,
     totalCount,
@@ -152,7 +150,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         statusOptions={statusOptions}
         STATUS_LABELS={STATUS_LABELS}
         hasManageRole={hasManageRole}
-        canImport={canImport}
         canViewProjects={canViewProjects}
         canCreateProjects={canCreateProjects}
         dynamicVendorOptions={dynamicVendorOptions}
@@ -174,8 +171,6 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         projectFormOptions={projectFormOptions}
         vendorFormOpts={vendorFormOpts}
         statusFormOptions={statusFormOptions}
-        catalog={catalog}
-        handleImportAssets={handleImportAssets}
       />
     </>
   );

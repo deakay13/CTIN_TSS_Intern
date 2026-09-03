@@ -731,6 +731,36 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       );
     });
 
+    it("keeps the standard triage and assignment workflow available for OutOfScope Tickets", async () => {
+      const mockAccess: ITicketAccessGateway = {
+        canPerform: jest.fn().mockResolvedValue(true),
+        canPerformMany: jest.fn().mockResolvedValue([
+          {
+            "ticket.triage": true,
+            "ticket.assign": true,
+            "ticket.status.update": true,
+          },
+        ]),
+      };
+      const outOfScopeTicket: ITicketReadModel = {
+        ...mockTicket,
+        status: "Triage",
+        assignedTeamId: undefined,
+        primaryAssigneeId: undefined,
+        customerId: undefined,
+        projectId: undefined,
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+      };
+
+      const capabilities = new SharePointTicketWorkflowCapabilities(mockAccess);
+      const result = await capabilities.get(mockActor, outOfScopeTicket);
+
+      expect(result.canTriage).toBe(true);
+      expect(result.canAssign).toBe(true);
+      expect(result.canWork).toBe(false);
+    });
+
     it("returns all false capabilities when no access gateway is provided", async () => {
       const capabilities = new SharePointTicketWorkflowCapabilities();
       const result = await capabilities.get(mockActor, mockTicket);

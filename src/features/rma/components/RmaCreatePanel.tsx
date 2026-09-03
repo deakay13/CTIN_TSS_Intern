@@ -176,7 +176,7 @@ export const RmaCreatePanel: React.FC<IRmaCreatePanelProps> = (props) => {
 
         {vm.validationSummary.length > 0 && (
           <div aria-label="Tóm tắt lỗi biểu mẫu" className={styles.validationSummary}>
-            <strong>Vui lòng kiểm tra các trường sau:</strong>
+            <InlineAlert message="Vui lòng kiểm tra các trường sau." type="error" />
             <ul>
               {Object.entries(vm.fieldErrors).map(([field, message]) => (
                 <li key={field}>{message}</li>

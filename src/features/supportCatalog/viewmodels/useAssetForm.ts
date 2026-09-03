@@ -60,7 +60,6 @@ export const useAssetForm = (
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
-  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
   const [creationContext, setCreationContext] =
     React.useState<IAssetCreationContext>();
 
@@ -153,8 +152,6 @@ export const useAssetForm = (
     setFormError,
     isModalOpen,
     setIsModalOpen,
-    isImportModalOpen,
-    setIsImportModalOpen,
     creationContext,
     closeModal,
     openAddModal,

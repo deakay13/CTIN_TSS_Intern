@@ -50,9 +50,42 @@ const localizeActivityContent = (value: string): string => value
 const formatChangeValue = (key: string, value: string | number | boolean): string =>
   key === "content" && typeof value === "string" ? localizeActivityContent(value) : String(value);
 
-const isInternalRmaLink = (url: string): boolean =>
-  /#\/assets\?(?:[^#]*&)?section=rma(?:&|$)/i.test(url)
-  || /(?:^|\/)assets\?(?:[^#]*&)?section=rma(?:&|$)/i.test(url);
+const isRmaRoute = (route: string): boolean => {
+  const queryIndex = route.indexOf("?");
+  const path = route.slice(0, queryIndex >= 0 ? queryIndex : undefined)
+    .replace(/^#/, "")
+    .replace(/^\/+/, "")
+    .split("/")
+    .filter(Boolean)
+    .pop();
+  if (path?.toLocaleLowerCase() !== "assets") return false;
+
+  const query = queryIndex >= 0 ? route.slice(queryIndex + 1) : "";
+  return new URLSearchParams(query).get("section")?.trim().toLocaleLowerCase() === "rma";
+};
+
+const isInternalRmaLink = (url: string): boolean => {
+  const rawUrl = url.trim();
+  if (!rawUrl) return false;
+
+  const candidates = [rawUrl];
+  try {
+    const decodedUrl = decodeURIComponent(rawUrl);
+    if (decodedUrl !== rawUrl) candidates.push(decodedUrl);
+  } catch (_error) {
+    // Keep the original URL when a malformed escape sequence is supplied.
+  }
+
+  return candidates.some((candidate) => {
+    try {
+      const parsed = new URL(candidate, "https://tkt.invalid");
+      return (parsed.hash.length > 0 && isRmaRoute(parsed.hash.slice(1)))
+        || isRmaRoute(`${parsed.pathname}${parsed.search}`);
+    } catch (_error) {
+      return isRmaRoute(candidate);
+    }
+  });
+};
 
 export interface ITicketTimelineProps {
   events: readonly ITicketEvent[];
@@ -100,7 +133,16 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
               {eventDetail(event) && <p>{eventDetail(event)}</p>}
               {event.persistenceState === "Pending" && <p role="status">Attachment đang chờ hoàn tất.</p>}
               {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
-              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.links.map((link, linkIndex) => <li key={`${link.url}-${linkIndex}`}><a href={link.url} rel="noreferrer" {...(isInternalRmaLink(link.url) ? {} : { target: "_blank" })}>{link.label || link.url}</a></li>)}</ul>}
+              {event.links && event.links.length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{event.links.map((link, linkIndex) => {
+                const label = link.label || link.url;
+                return <li key={`${link.url}-${linkIndex}`}><a
+                  className={styles.activityLink}
+                  href={link.url}
+                  rel="noreferrer"
+                  title={label}
+                  {...(isInternalRmaLink(link.url) ? {} : { target: "_blank" })}
+                >{label}</a></li>;
+              })}</ul>}
               {event.attachments && event.attachments.length > 0 && <ul aria-label="Tệp của hoạt động" style={{ margin: "4px 0", paddingLeft: 20 }}>{event.attachments.map((attachment) => <li key={attachment.uniqueId || attachment.serverRelativeUrl}><a href={attachment.absoluteUrl} rel="noreferrer" target="_blank">{attachment.fileName}</a></li>)}</ul>}
               <time dateTime={event.occurredAt.toISOString()}>{event.occurredAt.toLocaleString("vi-VN")}</time>
               {event.id && (canCorrectWorklog || onRetryWorklogAttachments) && (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") && <TimelineWorklogActions event={event} onCorrectWorklog={canCorrectWorklog ? onCorrectWorklog : undefined} onRetryWorklogAttachments={onRetryWorklogAttachments} />}

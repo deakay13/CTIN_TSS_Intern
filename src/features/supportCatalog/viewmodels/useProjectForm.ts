@@ -48,7 +48,6 @@ export const useProjectForm = (
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
-  const [isImportModalOpen, setIsImportModalOpen] = React.useState<boolean>(false);
   const [creationContext, setCreationContext] = React.useState<IProjectCreationContext>();
   const [requiredDeviceId, setRequiredDeviceId] = React.useState<number>();
 
@@ -189,5 +188,5 @@ export const useProjectForm = (
     parseDateFilter(draft.customerServiceEndAt) || undefined,
   );
 
-  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, isImportModalOpen, setIsImportModalOpen, creationContext, requiredDeviceId, closeModal, openAddModal, openAddModalForCustomerAndDevice, openAddModalForDevice, openEditModal, handleSave };
+  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, creationContext, requiredDeviceId, closeModal, openAddModal, openAddModalForCustomerAndDevice, openAddModalForDevice, openEditModal, handleSave };
 };

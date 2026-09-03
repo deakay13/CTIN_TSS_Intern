@@ -84,6 +84,8 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
   onBackToTriage,
   onSubmitAssignment,
 }) => {
+  const isOutOfScope = ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope";
+  const assignmentRoutingAdapter = isOutOfScope ? undefined : routingAdapter;
   const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
   const [loadedMembers, setLoadedMembers] = React.useState<readonly ITeamMemberWorkload[]>(fallbackMembers);
   const [isLoadingMembers, setIsLoadingMembers] = React.useState(false);
@@ -95,7 +97,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
   }));
   const memberRequestRef = React.useRef(0);
 
-  const routingTaxonomy = useTicketRoutingTaxonomyVM({ routingAdapter });
+  const routingTaxonomy = useTicketRoutingTaxonomyVM({ routingAdapter: assignmentRoutingAdapter });
 
   React.useEffect(() => {
     setRoutingSelection({
@@ -138,7 +140,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
     domainKey: resolvedDomainKey || undefined,
     specializationKey: routingSelection.specializationKey || undefined,
   }), [resolvedDomainKey, routingContext, routingSelection.region, routingSelection.specializationKey]);
-  const canUseRoutingRecommendation = !routingAdapter
+  const canUseRoutingRecommendation = !assignmentRoutingAdapter
     || (!routingTaxonomy.isLoading && (!routingTaxonomy.taxonomy || hasValidRoutingSelection));
 
   React.useEffect(() => {
@@ -160,7 +162,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
 
   const routing = useTicketScopeRecommendationVM({
     catalogAdapter,
-    routingAdapter,
+    routingAdapter: assignmentRoutingAdapter,
     routingContext: effectiveRoutingContext,
     isRoutingContextReady: isRoutingContextReady !== false && canUseRoutingRecommendation,
   });
@@ -350,8 +352,10 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
     label: `${specialization.label} (${specialization.value})`,
   }));
   const isRoutingScopeBlocking = Boolean(
-    routingTaxonomy.isLoading
-      || (routingTaxonomy.taxonomy && !hasValidRoutingSelection),
+    assignmentRoutingAdapter && (
+      routingTaxonomy.isLoading
+        || (routingTaxonomy.taxonomy && !hasValidRoutingSelection)
+    ),
   );
   const isAssignmentReady = vm.isValidToSubmit && !isRoutingScopeBlocking;
   const selectedScopeLabel = routingSelection.region && selectedDomain && selectedSpecialization
@@ -365,36 +369,47 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
         <h5>2. Phân bổ nhân sự</h5>
 
         <div className={styles.formGrid}>
-          <div className={styles.fullWidth}>
-            <div className={styles.routingScopeHeader}>
-              <strong>Phạm vi Ticket</strong>
-              <span>Chọn Khu vực và Chuyên môn để tự động tìm Nhóm ưu tiên và nhân sự phù hợp.</span>
+          {isOutOfScope ? (
+            <div className={styles.fullWidth}>
+              <InlineAlert
+                type="info"
+                message="Ticket ngoài phạm vi vẫn được phép xử lý. Hãy phân bổ thủ công Nhóm xử lý và Người xử lý chính; không yêu cầu Khu vực hoặc Chuyên môn."
+              />
             </div>
-          </div>
-          <div className={styles.fieldBlock}>
-            <DropdownField
-              disabled={vm.isSubmitting}
-              label="Khu vực Ticket"
-              onChange={handleRegionChange}
-              options={[...routingRegionOptions]}
-              placeholder={routingTaxonomy.isLoading ? "Đang tải khu vực..." : "Chọn khu vực..."}
-              required
-              searchable
-              value={routingSelection.region}
-            />
-          </div>
-          <div className={styles.fieldBlock}>
-            <DropdownField
-              disabled={vm.isSubmitting}
-              label="Chuyên môn Ticket"
-              onChange={handleSpecializationChange}
-              options={[...routingSpecializationOptions]}
-              placeholder={routingTaxonomy.isLoading ? "Đang tải chuyên môn..." : "Chọn chuyên môn..."}
-              required
-              searchable
-              value={routingSelection.specializationKey}
-            />
-          </div>
+          ) : (
+            <>
+              <div className={styles.fullWidth}>
+                <div className={styles.routingScopeHeader}>
+                  <strong>Phạm vi Ticket</strong>
+                  <span>Chọn Khu vực và Chuyên môn để tự động tìm Nhóm ưu tiên và nhân sự phù hợp.</span>
+                </div>
+              </div>
+              <div className={styles.fieldBlock}>
+                <DropdownField
+                  disabled={vm.isSubmitting}
+                  label="Khu vực Ticket"
+                  onChange={handleRegionChange}
+                  options={[...routingRegionOptions]}
+                  placeholder={routingTaxonomy.isLoading ? "Đang tải khu vực..." : "Chọn khu vực..."}
+                  required
+                  searchable
+                  value={routingSelection.region}
+                />
+              </div>
+              <div className={styles.fieldBlock}>
+                <DropdownField
+                  disabled={vm.isSubmitting}
+                  label="Chuyên môn Ticket"
+                  onChange={handleSpecializationChange}
+                  options={[...routingSpecializationOptions]}
+                  placeholder={routingTaxonomy.isLoading ? "Đang tải chuyên môn..." : "Chọn chuyên môn..."}
+                  required
+                  searchable
+                  value={routingSelection.specializationKey}
+                />
+              </div>
+            </>
+          )}
           <div className={styles.fieldBlock}>
             <DropdownField
               disabled={vm.isSubmitting}
@@ -531,7 +546,7 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
               <ActionButton iconName="Refresh" label="Thử lại tải danh mục" onClick={routingTaxonomy.retry} variant="ghost" />
             </div>
           )}
-          {routingAdapter && !routingTaxonomy.isLoading && !routingTaxonomy.taxonomy && !routingTaxonomy.error && (
+          {assignmentRoutingAdapter && !routingTaxonomy.isLoading && !routingTaxonomy.taxonomy && !routingTaxonomy.error && (
             <InlineAlert type="warning" message="Chưa có nguồn danh mục Chuyên môn; hệ thống chỉ có thể gợi ý theo tiêu chí định tuyến cũ." />
           )}
           {routing.error && (

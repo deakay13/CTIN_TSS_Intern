@@ -275,14 +275,19 @@ describe("Tickets - Action Forms Suite", () => {
           changes: {},
           links: [
             { label: "RMA nội bộ", url: "#/assets?section=rma&rmaId=31" },
+            { label: "RMA absolute", url: "https://test.local/sites/tss#/assets?rmaId=32&section=RMA" },
+            { label: "RMA encoded", url: "https://test.local/sites/tss%23%2Fassets%3FrmaId%3D33%26section%3Drma" },
             { label: "Tài liệu ngoài", url: "https://example.test/file" },
           ],
         }],
       }));
       const links = renderer.root.findAllByType("a");
 
-      expect(links.find((link) => link.props.href.indexOf("section=rma") >= 0)?.props.target).toBeUndefined();
+      expect(links.find((link) => link.props.href === "#/assets?section=rma&rmaId=31")?.props.target).toBeUndefined();
+      expect(links.find((link) => link.props.href.indexOf("rmaId=32") >= 0)?.props.target).toBeUndefined();
+      expect(links.find((link) => link.props.href.indexOf("rmaId%3D33") >= 0)?.props.target).toBeUndefined();
       expect(links.find((link) => link.props.href === "https://example.test/file")?.props.target).toBe("_blank");
+      expect(links.find((link) => link.props.href === "#/assets?section=rma&rmaId=31")?.props.className).toBe("activityLink");
       renderer.unmount();
     });
 

@@ -22,7 +22,6 @@ export interface IAssetListSectionProps {
   statusOptions: any[];
   STATUS_LABELS: any;
   hasManageRole: boolean;
-  canImport: boolean;
   canViewProjects: boolean;
   canCreateProjects: boolean;
   dynamicVendorOptions: any[];
@@ -50,7 +49,6 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
   statusOptions,
   STATUS_LABELS,
   hasManageRole,
-  canImport,
   canViewProjects,
   canCreateProjects,
   dynamicVendorOptions,
@@ -93,8 +91,6 @@ export const AssetListSection: React.FC<IAssetListSectionProps> = ({
           <AssetActionButtons
             isMobile={isMobile}
             hasManageRole={hasManageRole}
-            canImport={canImport}
-            onImportClick={() => formVM.setIsImportModalOpen(true)}
             onAddClick={formVM.openAddModal}
           />
         }
