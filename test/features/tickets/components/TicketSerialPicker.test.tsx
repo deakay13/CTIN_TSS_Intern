@@ -103,6 +103,48 @@ describe("TicketSerialPicker", () => {
     expect(onCommit).toHaveBeenCalledWith("AGM9999");
   });
 
+  it("allows clearing an out-of-scope serial and entering another one", () => {
+    const onInputChange = jest.fn();
+    const onCommit = jest.fn();
+    const renderer = create(<TicketSerialPicker
+      value="TOC-OUT-001"
+      status="notFound"
+      loadOptions={jest.fn()}
+      onInputChange={onInputChange}
+      onCommit={onCommit}
+    />);
+
+    const clearButton = renderer.root.findByProps({ "aria-label": "Xóa số sê-ri" });
+    act(() => clearButton.props.onClick({ stopPropagation: jest.fn() }));
+
+    expect(onInputChange).toHaveBeenCalledWith("");
+    expect(onCommit).not.toHaveBeenCalled();
+    renderer.update(<TicketSerialPicker
+      value=""
+      status="idle"
+      loadOptions={jest.fn()}
+      onInputChange={onInputChange}
+      onCommit={onCommit}
+    />);
+    expect(renderer.root.findAllByProps({ "aria-label": "Xóa số sê-ri" })).toHaveLength(0);
+  });
+
+  it("clears the selected serial from the keyboard without starting a lookup", () => {
+    const onInputChange = jest.fn();
+    const renderer = create(<TicketSerialPicker
+      value="TOC-OUT-002"
+      status="notFound"
+      loadOptions={jest.fn()}
+      onInputChange={onInputChange}
+      onCommit={jest.fn()}
+    />);
+
+    const control = renderer.root.findByProps({ "aria-label": "Chọn số sê-ri" });
+    act(() => control.props.onKeyDown({ key: "Backspace", preventDefault: jest.fn() }));
+
+    expect(onInputChange).toHaveBeenCalledWith("");
+  });
+
   it("limits remote serial suggestions to twenty options", async () => {
     jest.useFakeTimers();
     const loadOptions = jest.fn().mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({

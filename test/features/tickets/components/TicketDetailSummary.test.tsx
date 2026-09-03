@@ -68,6 +68,19 @@ describe("TicketDetailSummary", () => {
     expect(JSON.stringify(renderer.toJSON())).not.toContain("Mức 26");
   });
 
+  it("chuẩn hóa severity của SN ngoài phạm vi thành Out of scope", () => {
+    const renderer = create(<TicketDetailSummary ticket={{
+      ...createTicket(),
+      scopeResolutionState: "OutOfScope",
+      severityId: 15,
+      severityCode: "SVRT-04",
+    }} />);
+    const severityLabel = renderer.root.findAllByType("dt")
+      .find((node) => node.children.join("") === "Mức độ nghiêm trọng");
+
+    expect(severityLabel?.parent?.findByType("dd").children.join("")).toBe("Out of scope");
+  });
+
   it.each([
     ["New", "Mới"],
     ["PendingCustomer", "Chờ khách hàng"],

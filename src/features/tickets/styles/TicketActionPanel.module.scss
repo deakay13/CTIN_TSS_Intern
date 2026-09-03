@@ -9,6 +9,19 @@
   gap: 6px;
 }
 
+.readOnlyValue {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: #1e293b;
+  background: #f8fafc;
+  border: 1px solid #c8c6c4;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
 .ticketMeta {
   display: flex;
   justify-content: space-between;

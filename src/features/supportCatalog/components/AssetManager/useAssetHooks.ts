@@ -137,70 +137,25 @@ export function useAssetSummary(catalog: any, contextProjectId?: number) {
   };
 }
 
-export function useAssetImport(service: import("../../services/AssetService").default, reloadAssets: () => Promise<void>, addToast: (type: any, title: string, message: string) => void) {
-  const handleImportAssets = React.useCallback(async (validRows: any[]) => {
-    let successCount = 0; const errorsList: string[] = [];
-    for (const row of validRows) {
-      try {
-        const startDate = row.warrantyStartAt ? new Date(row.warrantyStartAt) : undefined;
-        const endDate = row.warrantyEndAt ? new Date(row.warrantyEndAt) : undefined;
-
-        const saved = await service.import({
-          assetCode: row.assetCode || row.serialNumber || `AST-${Date.now()}`,
-          assetName: row.assetName || row.deviceType || row.serialNumber || "",
-          serialNumber: row.serialNumber || "",
-          vendorName: row.vendorName || row.vendor || "",
-          partNumber: row.partNumber || "PN-GENERIC",
-          supportProjectId: undefined,
-          warrantyStartAt: startDate && !isNaN(startDate.getTime()) ? startDate : undefined,
-          warrantyEndAt: endDate && !isNaN(endDate.getTime()) ? endDate : undefined,
-          status: row.status || "Operating",
-        });
-        if (!saved) throw new Error("Không thể lưu dữ liệu thiết bị.");
-        successCount++;
-      } catch (err: any) {
-        errorsList.push(`Thiết bị "${row.serialNumber || row.assetCode}": ${err.message || String(err)}`);
-      }
-    }
-    await reloadAssets();
-    if (successCount > 0) {
-      addToast("success", "Thành công", `Đã nhập thành công ${successCount} bản ghi thiết bị vào hệ thống!`);
-    }
-    if (errorsList.length > 0) {
-      addToast("error", "Lỗi", `Có ${errorsList.length} thiết bị lỗi: ${errorsList.slice(0, 3).join(", ")}${errorsList.length > 3 ? "..." : ""}`);
-      if (successCount === 0) throw new Error(errorsList[0]);
-    }
-  }, [service, reloadAssets, addToast]);
-
-  return { handleImportAssets };
-}
-
 export interface IUseAssetMobileActionsProps {
   hasManageRole: boolean;
-  canImport: boolean;
   isLoading: boolean;
   openAddModal: () => void;
-  setIsImportModalOpen: (open: boolean) => void;
   reload: () => void;
 }
 
 export function useAssetMobileActions({
   hasManageRole,
-  canImport,
   isLoading,
   openAddModal,
-  setIsImportModalOpen,
   reload
 }: IUseAssetMobileActionsProps) {
   const assetCreateRef = React.useRef(openAddModal);
-  const assetImportRef = React.useRef(setIsImportModalOpen);
   const assetReloadRef = React.useRef(reload);
   assetCreateRef.current = openAddModal;
-  assetImportRef.current = setIsImportModalOpen;
   assetReloadRef.current = reload;
 
   const mobileCreateAsset = React.useCallback(() => assetCreateRef.current(), []);
-  const mobileImportAssets = React.useCallback(() => assetImportRef.current(true), []);
   const mobileRefreshAssets = React.useCallback(() => assetReloadRef.current(), []);
 
   const mobileActions = React.useMemo<readonly import("@features/layout/dynamicActions").IMobileActionItem[]>(() => [
@@ -214,14 +169,6 @@ export function useAssetMobileActions({
       ariaLabel: "Thêm thiết bị mới",
     },
     {
-      id: "assets:import",
-      label: "Import Excel",
-      iconName: "ExcelDocument",
-      visible: canImport,
-      onInvoke: mobileImportAssets,
-      ariaLabel: "Import thiết bị từ Excel",
-    },
-    {
       id: "assets:refresh",
       label: "Làm mới",
       iconName: "Refresh",
@@ -230,7 +177,7 @@ export function useAssetMobileActions({
       onInvoke: mobileRefreshAssets,
       ariaLabel: "Làm mới danh sách thiết bị",
     },
-  ], [canImport, hasManageRole, mobileCreateAsset, mobileImportAssets, mobileRefreshAssets, isLoading]);
+  ], [hasManageRole, mobileCreateAsset, mobileRefreshAssets, isLoading]);
 
   useRegisterMobileActions("assets", mobileActions);
 }

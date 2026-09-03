@@ -8,6 +8,8 @@ export const RMA_ELIGIBLE_TICKET_STATUSES = [
   "PendingApproval",
 ] as const;
 
+export const RMA_TERMINAL_TICKET_STATUSES = ["Closed", "Cancelled"] as const;
+
 export interface IRmaEligibilityInput {
   readonly ticketStatus: string;
   readonly ticketCustomerId?: number;
@@ -28,7 +30,13 @@ export type RmaEligibilityResult =
 
 export const evaluateRmaEligibility = (input: IRmaEligibilityInput): RmaEligibilityResult => {
   if (RMA_ELIGIBLE_TICKET_STATUSES.indexOf(input.ticketStatus as typeof RMA_ELIGIBLE_TICKET_STATUSES[number]) < 0) {
-    return { eligible: false, disabledReason: "RMA_TICKET_TERMINAL" };
+    const isTerminal = RMA_TERMINAL_TICKET_STATUSES.indexOf(
+      input.ticketStatus as typeof RMA_TERMINAL_TICKET_STATUSES[number],
+    ) >= 0;
+    return {
+      eligible: false,
+      disabledReason: isTerminal ? "RMA_TICKET_TERMINAL" : "RMA_TICKET_NOT_IN_PROGRESS",
+    };
   }
   if (!input.ticketCustomerId || !input.ticketProjectId) {
     return { eligible: false, disabledReason: "RMA_TICKET_SCOPE_INCOMPLETE" };

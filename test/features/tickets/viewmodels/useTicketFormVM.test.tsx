@@ -100,6 +100,52 @@ describe("useTicketFormVM create classification", () => {
     expect(onSerialResolved).toHaveBeenCalledWith(undefined);
   });
 
+  it("clears an OutOfScope serial and invalidates a lookup that is still in flight", async () => {
+    let resolveLookup!: (value: undefined) => void;
+    const resolveSerial = jest.fn().mockReturnValue(new Promise<undefined>((resolve) => {
+      resolveLookup = resolve;
+    }));
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, serial: "TOC-OUT-003" },
+        resolveSerial,
+        onSerialResolved: jest.fn(),
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    let lookup!: Promise<void>;
+    await act(async () => {
+      lookup = vm.checkSerial();
+      await Promise.resolve();
+    });
+    expect(vm.serialLookupStatus).toBe("checking");
+
+    act(() => vm.handleScopeChange("serial", ""));
+    expect(vm.values).toEqual(expect.objectContaining({
+      serial: "",
+      customerId: undefined,
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+      scopeStatus: undefined,
+      scopeResolutionState: undefined,
+    }));
+    expect(vm.serialLookupStatus).toBe("idle");
+    expect(vm.serialLookupMessage).toBeUndefined();
+    expect(vm.serialProjectIds).toEqual([]);
+
+    await act(async () => {
+      resolveLookup(undefined);
+      await lookup;
+    });
+    expect(vm.values.serial).toBe("");
+    expect(vm.serialLookupStatus).toBe("idle");
+  });
+
   it("keeps Customer and Project when the manual flow selects a device", () => {
     let vm!: ReturnType<typeof useTicketFormVM>;
     const Harness: React.FC = () => {

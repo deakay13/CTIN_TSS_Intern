@@ -330,6 +330,19 @@ export const useTicketFormVM = ({
       setSerialLookupStatus("idle");
       setSerialLookupMessage(undefined);
       setSerialProjectIds([]);
+      onSerialResolved?.(undefined);
+      setSubmitError(undefined);
+      setSubmitScopeError(undefined);
+      setErrors((current) => {
+        const next = { ...current };
+        delete next.serial;
+        delete next.customerId;
+        delete next.supportProjectId;
+        delete next.projectId;
+        delete next.deviceId;
+        delete next.severityId;
+        return next;
+      });
       setValues((prev) => ({
         ...prev,
         serial: serialVal,

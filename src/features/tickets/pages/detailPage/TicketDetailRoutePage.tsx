@@ -10,12 +10,14 @@ export interface ITicketDetailRoutePageProps {
   dataSource: ITicketDetailDataSource;
   workflowActionFactory?: (ticketId: number) => Omit<ITicketWorkflowActionsProps, "ticket" | "isExecuting" | "availableStatuses">;
   renderExtension?: (ticket: ITicket) => React.ReactNode;
+  renderActionExtension?: (ticket: ITicket) => React.ReactNode;
 }
 
 export const TicketDetailRoutePage: React.FC<ITicketDetailRoutePageProps> = ({
   dataSource,
   workflowActionFactory,
   renderExtension,
+  renderActionExtension,
 }) => {
   const { ticketId } = useParams<{ ticketId: string }>();
   const parsedTicketId = Number(ticketId);
@@ -25,5 +27,6 @@ export const TicketDetailRoutePage: React.FC<ITicketDetailRoutePageProps> = ({
     dataSource={dataSource}
     workflowActions={workflowActionFactory?.(parsedTicketId)}
     renderExtension={renderExtension}
+    renderActionExtension={renderActionExtension}
   />;
 };

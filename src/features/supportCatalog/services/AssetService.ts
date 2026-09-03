@@ -14,11 +14,6 @@ export default class AssetService {
     return this.saveValidated(draft, id);
   }
 
-  public async import(draft: IAssetDraft): Promise<IAsset> {
-    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
-    return this.saveValidated(draft);
-  }
-
   public async replaceSerial(draft: IAssetDraft, id: number): Promise<IAsset> {
     this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_SERIAL_REPLACE);
     return this.saveValidated(draft, id);

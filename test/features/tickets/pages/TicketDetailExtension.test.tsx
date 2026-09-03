@@ -12,6 +12,7 @@ import { DetailPage } from "@features/tickets/pages/detailPage/DetailPage";
 import { useTicketDetailVM } from "@features/tickets/viewmodels/useTicketDetailVM";
 
 jest.mock("@features/tickets/viewmodels/useTicketDetailVM");
+const mockWorkflowProps: { current?: any } = {};
 jest.mock("@features/tickets/components/TicketDetailSummary/TicketDetailSummary", () => ({
   TicketDetailSummary: () => null,
 }));
@@ -19,7 +20,10 @@ jest.mock("@features/tickets/components/TicketTimeline/TicketTimeline", () => ({
   TicketTimeline: () => null,
 }));
 jest.mock("@features/tickets/components/TicketWorkflowActions/TicketWorkflowActions", () => ({
-  TicketWorkflowActions: () => null,
+  TicketWorkflowActions: (props: any) => {
+    mockWorkflowProps.current = props;
+    return props.extraActions || null;
+  },
 }));
 
 const ticket: ITicket = {
@@ -60,6 +64,26 @@ describe("Ticket Detail neutral extension", () => {
 
     expect(renderExtension).toHaveBeenCalledWith(ticket);
     expect(renderer.root.findByProps({ "data-testid": "ticket-extension" })).toBeDefined();
+  });
+
+  it("forwards the action extension into the Quick Actions slot", () => {
+    const renderActionExtension = jest.fn(() => (
+      <div data-testid="ticket-action-extension">Tạo RMA</div>
+    ));
+    const renderer = create(
+      <MemoryRouter>
+        <DetailPage
+          ticketId={84}
+          dataSource={{} as never}
+          renderActionExtension={renderActionExtension}
+          workflowActions={{} as never}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(renderActionExtension).toHaveBeenCalledWith(ticket);
+    expect(mockWorkflowProps.current?.extraActions).toBeDefined();
+    expect(renderer.root.findByProps({ "data-testid": "ticket-action-extension" })).toBeDefined();
   });
 
   it("keeps TKT source independent from the INT feature", () => {

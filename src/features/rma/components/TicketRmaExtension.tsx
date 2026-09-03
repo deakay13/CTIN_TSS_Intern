@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DefaultButton, MessageBar, MessageBarType } from "@fluentui/react";
+import { ActionButton } from "@core/ui/buttons";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { RmaAccessService } from "../access/RmaAccessService";
@@ -19,6 +19,7 @@ export interface ITicketRmaExtensionProps {
 
 const eligibilityText: Readonly<Record<string, string>> = {
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc",
+  RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ phạm vi Khách hàng/Dự án",
   RMA_ACTIVE_CASE_EXISTS: "Thiết bị đã có RMA đang hoạt động",
   RMA_DEVICE_PROJECT_MISMATCH: "Thiết bị không thuộc đúng dự án",
@@ -52,15 +53,15 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
   if (canCreate !== true) return null;
   const reason = disabledReason ? eligibilityText[disabledReason] || "Chưa đủ điều kiện tạo RMA" : undefined;
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
-      <DefaultButton
-        iconProps={{ iconName: "Repair" }}
-        text="Tạo RMA"
-        onClick={() => setIsOpen(true)}
+    <React.Fragment>
+      <ActionButton
         disabled={Boolean(reason)}
+        iconName="Repair"
+        label="Tạo RMA"
+        onClick={() => setIsOpen(true)}
         title={reason}
+        variant="full"
       />
-      {reason && <MessageBar messageBarType={MessageBarType.info}>{reason}</MessageBar>}
       <RmaCreatePanel
         isOpen={isOpen}
         ticketId={ticketId}
@@ -71,6 +72,6 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
         onDismiss={() => setIsOpen(false)}
         onOpenDetail={(rmaCaseId) => { window.location.hash = `/assets?section=rma&rmaId=${rmaCaseId}`; }}
       />
-    </div>
+    </React.Fragment>
   );
 };

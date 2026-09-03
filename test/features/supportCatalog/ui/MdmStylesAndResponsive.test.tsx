@@ -6,7 +6,6 @@ import { SupportProjectsPage } from "../../../../src/features/supportCatalog/pag
 import { SupportCategoriesPage } from "../../../../src/features/supportCatalog/pages/SupportCategoriesPage";
 import { AssetsPage } from "../../../../src/features/supportCatalog/pages/AssetsPage";
 import SupportImportPage from "../../../../src/features/supportImport/pages/SupportImportPage";
-import { ExcelImportModal } from "../../../../src/features/supportCatalog/components/ExcelImportModal";
 import type { ISupportCatalogManagement } from "../../../../src/features/supportCatalog/models/ISupportCatalogManagement";
 import type { ISupportAccess } from "../../../../src/features/supportAccess";
 
@@ -100,7 +99,7 @@ describe("MDM Responsive UI & Style Contract - Unit Tests", () => {
     });
   });
 
-  describe("4. Support Import Page & Excel Import Modal Styles", () => {
+  describe("4. Support Import Page Styles", () => {
     it("renders import page dropzone with dashed border and guidance alerts", async () => {
       let renderer: any;
       await act(async () => {
@@ -118,24 +117,5 @@ describe("MDM Responsive UI & Style Contract - Unit Tests", () => {
       expect(renderer.root).toBeDefined();
     });
 
-    it("renders ExcelImportModal when open", async () => {
-      let renderer: any;
-      await act(async () => {
-        renderer = create(
-          <MemoryRouter>
-            <ExcelImportModal
-              isOpen={true}
-              onClose={jest.fn()}
-              entityType="customers"
-              existingKeys={new Set()}
-              referencedKeys={new Set()}
-              onImportConfirm={jest.fn()}
-            />
-          </MemoryRouter>
-        );
-      });
-
-      expect(renderer.root).toBeDefined();
-    });
   });
 });

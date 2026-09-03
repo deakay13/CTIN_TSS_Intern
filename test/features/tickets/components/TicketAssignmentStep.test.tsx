@@ -138,6 +138,7 @@ describe("TicketAssignmentStep", () => {
     mockRoutingResult.retry.mockClear();
     mockAssignmentVmResult.resetAssignmentForRoutingChange.mockClear();
     mockAssignmentVmResult.updateField.mockClear();
+    mockAssignmentVmResult.isValidToSubmit = false;
     mockAssignmentVmResult.values = { assignedTeamId: "7", primaryAssigneeId: "", collaboratorIds: [], teamChangeReason: "" };
     mockAssignmentVmResult.filteredTeamMembers = [{
       userId: "agent@ctin.vn",
@@ -411,6 +412,60 @@ describe("TicketAssignmentStep", () => {
     expect(mockAssignmentVmResult.resetAssignmentForRoutingChange).toHaveBeenCalled();
   });
 
+  it("shows the ADM team fallback and leaves member selection available for manual dispatch", () => {
+    mockAssignmentVmResult.values = {
+      assignedTeamId: "7",
+      primaryAssigneeId: "agent@ctin.vn",
+      collaboratorIds: [],
+      teamChangeReason: "",
+    };
+    mockAssignmentVmResult.filteredTeamMembers = [{
+      userId: "agent@ctin.vn",
+      userName: "Agent",
+      userEmail: "agent@ctin.vn",
+      activeTicketCount: 0,
+      teamId: 7,
+      isActive: true,
+    }];
+    mockRoutingResult.recommendation = {
+      suggestedTeam: {
+        teamId: 7,
+        teamCode: "TEAM-7",
+        teamName: "Team 7",
+        totalScore: 0,
+        highestPriority: 99,
+        matchReasons: [],
+        eligibleMemberIds: [],
+        eligibleMemberCount: 0,
+      },
+      rankedTeams: [],
+      isConflict: true,
+      requiresManualDispatch: true,
+      conflictReason: "Không có nhân sự đúng chuyên môn; cần phân bổ thủ công.",
+    };
+
+    const renderer = create(
+      <TicketAssignmentStep
+        ticket={ticket}
+        availableTeams={[]}
+        routingAdapter={{} as any}
+        routingContext={{ region: "Miền Nam", domainKey: "INFRA", specializationKey: "NET-DCN" }}
+        onBackToTriage={jest.fn()}
+        onSubmitAssignment={jest.fn()}
+      />,
+    );
+
+    const teamField = renderer.root.findAll(
+      (node) => (node.type as unknown) === "dropdown-field" && node.props.label === "Nhóm xử lý chính",
+    )[0];
+    expect(teamField.props.options).toEqual([{ value: "7", label: "Team 7 (TEAM-7) · Hạng 1 · Ưu tiên 99" }]);
+
+    const assignmentCall = mockUseTicketAssignmentVM.mock.calls[mockUseTicketAssignmentVM.mock.calls.length - 1][0] as {
+      enforceRoutingEligibility?: boolean;
+    };
+    expect(assignmentCall.enforceRoutingEligibility).toBe(false);
+  });
+
   it("keeps routing selectors enabled while the taxonomy is loading", () => {
     mockTaxonomyIsLoading = true;
     mockTaxonomyAvailable = false;
@@ -434,5 +489,48 @@ describe("TicketAssignmentStep", () => {
     expect(specializationField?.props.disabled).toBe(false);
     expect(regionField?.props.placeholder).toBe("Đang tải khu vực...");
     expect(specializationField?.props.placeholder).toBe("Đang tải chuyên môn...");
+  });
+
+  it("allows an OutOfScope Ticket to be assigned manually without routing scope fields", () => {
+    mockAssignmentVmResult.values = {
+      assignedTeamId: "7",
+      primaryAssigneeId: "agent@ctin.vn",
+      collaboratorIds: [],
+      teamChangeReason: "",
+    };
+    mockAssignmentVmResult.isValidToSubmit = true;
+    const outOfScopeTicket = {
+      ...ticket,
+      status: "Triage",
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+      supportProjectId: undefined,
+      customerId: undefined,
+    } as ITicket;
+
+    const renderer = create(
+      <TicketAssignmentStep
+        ticket={outOfScopeTicket}
+        availableTeams={[{ value: "7", label: "Team 7" }]}
+        routingAdapter={{} as any}
+        routingContext={{}}
+        onBackToTriage={jest.fn()}
+        onSubmitAssignment={jest.fn()}
+      />,
+    );
+
+    const dropdownLabels = renderer.root
+      .findAll((node) => (node.type as unknown) === "dropdown-field")
+      .map((field) => field.props.label);
+    expect(dropdownLabels).toEqual(["Nhóm xử lý chính", "Người xử lý chính"]);
+    expect(renderer.root.findAll((node) => (node.type as unknown) === "inline-alert")
+      .some((alert) => alert.props.message.includes("Ticket ngoài phạm vi vẫn được phép xử lý"))).toBe(true);
+    expect(renderer.root.findAll((node) => (node.type as unknown) === "action-button")
+      .find((button) => button.props.iconName === "AddGroup")?.props.disabled).toBe(false);
+    expect(mockUseTicketRoutingTaxonomyVM).toHaveBeenCalledWith({ routingAdapter: undefined });
+    const routingCalls = mockUseTicketScopeRecommendationVM.mock.calls;
+    expect(routingCalls[routingCalls.length - 1][0]).toEqual(expect.objectContaining({
+      routingAdapter: undefined,
+    }));
   });
 });

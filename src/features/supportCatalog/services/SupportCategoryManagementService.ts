@@ -14,11 +14,6 @@ export default class SupportCategoryManagementService {
     return this.saveValidated(draft, id);
   }
 
-  public async import(draft: ISupportCategoryDraft): Promise<ISupportCategory> {
-    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
-    return this.saveValidated(draft);
-  }
-
   private async saveValidated(draft: ISupportCategoryDraft, id?: number): Promise<ISupportCategory> {
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();

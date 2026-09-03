@@ -32,13 +32,52 @@ const Field: React.FC<{ label: string; value?: React.ReactNode }> = ({ label, va
   </div>
 );
 
+const RMA_STATUS_LABELS: Readonly<Record<string, string>> = {
+  Draft: "Đang tạo",
+  SubmittedToVendor: "Đã gửi hãng",
+  VendorProcessing: "Hãng đang xử lý",
+  GoodDeviceReceived: "Đã nhận thiết bị tốt",
+  InstalledAndVerified: "Đã lắp đặt/xác minh",
+  DefectiveDeviceReceived: "Đã nhận thiết bị lỗi",
+  Closed: "Hoàn tất",
+  VendorRejected: "Hãng từ chối",
+  Cancelled: "CTIN hủy",
+};
+
+const RMA_OUTCOME_LABELS: Readonly<Record<string, string>> = {
+  Pending: "Chưa xác định",
+  Repair: "Sửa chữa",
+  Replacement: "Thay thế",
+};
+
+const RMA_EVENT_LABELS: Readonly<Record<string, string>> = {
+  Created: "Đã tạo hồ sơ",
+  SubmittedToVendor: "Đã gửi hãng",
+  VendorProcessingStarted: "Hãng bắt đầu xử lý",
+  GoodDeviceReceived: "Đã nhận thiết bị tốt",
+  ReplacementFinalized: "Đã hoàn tất thay thế",
+  InstallationVerified: "Đã lắp đặt và xác minh",
+  DefectiveDeviceReceived: "Đã nhận thiết bị lỗi",
+  DefectiveDeviceReturned: "Đã trả thiết bị lỗi",
+  Closed: "Đã hoàn tất RMA",
+  VendorRejected: "Hãng từ chối",
+  Cancelled: "Đã hủy RMA",
+  Reopened: "Đã mở lại RMA",
+  Correction: "Đã hiệu chỉnh",
+  OperationFailed: "Thao tác thất bại",
+};
+
+const rmaStatusLabel = (status?: string): string => status ? RMA_STATUS_LABELS[status] || status : "—";
+const rmaOutcomeLabel = (outcome?: string): string => outcome ? RMA_OUTCOME_LABELS[outcome] || outcome : "—";
+
 const TimelineItem: React.FC<{ event: IRmaEvent }> = ({ event }) => (
   <li className={styles.timelineItem}>
-    <strong>{event.eventType}</strong>
+    <strong>{RMA_EVENT_LABELS[event.eventType] || event.eventType}</strong>
     <div className={styles.timelineMeta}>
       {event.occurredAt.slice(0, 16).replace("T", " ")} · {event.actorDisplayNameSnapshot || event.actorEmailSnapshot}
     </div>
     {event.reason && <div>Lý do: {event.reason}</div>}
+    {event.statusAfter && <div>Chuyển sang: {rmaStatusLabel(event.statusAfter)}</div>}
     {event.persistenceState !== "Completed" && <div>Trạng thái lưu: {event.persistenceState}</div>}
   </li>
 );
@@ -94,12 +133,21 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
       actions={<DefaultButton text="Quay lại danh sách" iconProps={{ iconName: "Back" }} onClick={onBack} />}
     >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
-      {vm.consistencyAlert && <MessageBar messageBarType={vm.consistencyAlert.state === "Failed" ? MessageBarType.error : MessageBarType.warning}>
+      {vm.consistencyAlert && <MessageBar
+        messageBarType={vm.consistencyAlert.state === "Failed" ? MessageBarType.error : MessageBarType.warning}
+        actions={<DefaultButton
+          data-testid="rma-sync-button"
+          disabled={Boolean(vm.mutationKey)}
+          iconProps={{ iconName: "Sync" }}
+          text={vm.canReconcile ? "Thử đồng bộ RMA" : "Tải lại hồ sơ"}
+          onClick={() => void (vm.canReconcile ? vm.reconcilePending() : vm.reload())}
+        />}
+      >
         Hồ sơ đang ở trạng thái đồng bộ {vm.consistencyAlert.state}. Khóa thao tác: {vm.consistencyAlert.operationKey || "—"}. {vm.consistencyAlert.errorCode || ""}
       </MessageBar>}
       <section className={styles.surface}>
         <div className={styles.detailHeader}>
-          <div><span className={styles.statusBadge}><Icon iconName="Repair" aria-hidden="true" />{item.status}</span></div>
+          <div><span className={styles.statusBadge} aria-label={`Trạng thái RMA: ${rmaStatusLabel(item.status)}`}><Icon iconName="Repair" aria-hidden="true" />{rmaStatusLabel(item.status)}</span></div>
           <div className={styles.detailActions} aria-label="Thao tác RMA">
             {vm.actions.map((action, index) => (index === 0
               ? <PrimaryButton key={action.key} text={action.label} iconProps={{ iconName: action.iconName }} onClick={() => setSelectedAction(action)} disabled={Boolean(vm.mutationKey || action.disabledReason)} title={action.disabledReason} />
@@ -117,7 +165,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
             <Field label="Hãng" value={item.vendorName || item.vendorCode || `#${item.vendorId}`} />
             <Field label="SR hãng" value={item.vendorSrNumber} />
             <Field label="Mã RMA hãng" value={item.vendorRmaNumber} />
-            <Field label="Kết quả" value={item.outcomeType} />
+            <Field label="Kết quả" value={rmaOutcomeLabel(item.outcomeType)} />
           </div>
         </section>
         <section className={styles.surface} aria-labelledby="rma-ticket-heading">

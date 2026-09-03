@@ -16,11 +16,6 @@ export default class SupportProjectService {
     return this.saveValidated(draft, id);
   }
 
-  public async import(draft: ISupportProjectDraft): Promise<ISupportProject> {
-    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
-    return this.saveValidated(draft);
-  }
-
   private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 

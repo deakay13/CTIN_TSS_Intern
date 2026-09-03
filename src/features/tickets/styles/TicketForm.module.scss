@@ -50,6 +50,26 @@
 
 .fieldLabel b { color: #a4262c; }
 
+.readOnlyField {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.readOnlyValue {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  color: #242424;
+  background: #f8fafc;
+  border: 1px solid #c8c6c4;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+}
+
 .textInput {
   box-sizing: border-box;
   width: 100%;
@@ -118,6 +138,30 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+.serialPickerClear {
+  position: absolute;
+  top: 50%;
+  right: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: #64748b;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.serialPickerClear:hover { color: #a4262c; background: #fef2f2; }
+.serialPickerClear:focus-visible { outline: 2px solid #0078d4; outline-offset: 1px; }
+
+.serialPickerHasClear { padding-right: 68px; }
 
 .helper {
   margin: 0 0 20px;

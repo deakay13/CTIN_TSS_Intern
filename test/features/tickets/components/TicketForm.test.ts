@@ -166,6 +166,22 @@ describe("TicketForm", () => {
     expect(rendered).toContain("Dự án đã hết hạn. Ticket sẽ áp dụng SLA Ngoài phạm vi.");
   });
 
+  it("renders Out of scope as a display-only severity and keeps the persisted SLA identity", () => {
+    const source = readFileSync(
+      join(process.cwd(), "src/features/tickets/components/TicketForm/TicketForm.tsx"),
+      "utf8",
+    );
+    const classificationSource = readFileSync(
+      join(process.cwd(), "src/features/tickets/components/TicketForm/TicketClassificationFields.tsx"),
+      "utf8",
+    );
+
+    expect(source).toContain("severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}");
+    expect(source).toContain("severityRequired={!isOutOfScope}");
+    expect(classificationSource).toContain('role="status" aria-label="Mức độ nghiêm trọng"');
+    expect(classificationSource).toContain("severityDisplayOverride");
+  });
+
   it("renders a contextual Customer-Project warning inside the support scope", () => {
     const renderer = create(
       React.createElement(TicketForm, {

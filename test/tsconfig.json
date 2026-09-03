@@ -6,6 +6,7 @@
     "jsx": "react",
     "declaration": false,
     "sourceMap": false,
+    "isolatedModules": true,
     "outDir": "../lib-test",
     "paths": {
       "@config/EnvConfig": ["../test/__mocks__/envConfig"],

@@ -5,10 +5,10 @@ import {
   formatSlaStateDisplay,
   formatSupportContact,
   formatSupportText,
-  formatTicketSeverityDisplay,
   formatTicketTypeDisplay,
 } from "@features/supportCore";
 import { getTicketStatusPresentation } from "../ticketStatusPresentation";
+import { getTicketSeverityDisplay } from "../../ticketSeverityPresentation";
 import type { ITicket } from "../../models/ITicket";
 import styles from "../../styles/TicketDetailSummary.module.scss";
 
@@ -52,8 +52,7 @@ const getRequesterDisplay = (ticket: ITicket): string => {
 };
 
 const getSeverityDisplay = (ticket: ITicket): string => {
-  const severity = ticket.severity || ticket.severityCode || ticket.severityLevel;
-  return formatTicketSeverityDisplay(severity) || "Chưa phân loại";
+  return getTicketSeverityDisplay(ticket);
 };
 
 export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticket }) => {

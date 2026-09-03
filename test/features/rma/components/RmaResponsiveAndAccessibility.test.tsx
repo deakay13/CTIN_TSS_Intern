@@ -29,13 +29,14 @@ describe("RMA responsive and accessibility", () => {
     expect(source).toContain("overflow-x: auto");
   });
 
-  test("action dialogs use authorized reference keys, chronology validation and no status dropdown", () => {
+  test("action dialogs use authorized reference keys, chronology validation and explicit workflow fields", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaActionDialogs.tsx"), "utf8");
     expect(source).toContain("selectedEvidenceKeys");
     expect(source).toContain("communicationReferenceKeys");
     expect(source).toContain("Ngày thực hiện không được trước ngày tạo RMA");
     expect(source).toContain("requiresConfirmation");
-    expect(source).not.toContain('label="Trạng thái"');
+    expect(source).toContain("Lý do/Ghi chú phản hồi hãng");
+    expect(source).toContain("Trạng thái sau khi mở lại");
     expect(source).not.toContain("candidate.url,");
   });
 });

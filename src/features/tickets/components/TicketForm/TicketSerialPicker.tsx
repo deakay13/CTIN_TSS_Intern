@@ -140,6 +140,21 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
     setLoadError(undefined);
   };
 
+  /**
+   * Clear only the current form selection.  Recent serials are suggestions,
+   * not persisted ticket data, so they remain available after clearing while
+   * the parent ViewModel invalidates the old lookup and scope mapping.
+   */
+  const clearSelection = (): void => {
+    if (disabled || !value) return;
+    requestRef.current += 1;
+    setIsOpen(false);
+    setSearchTerm("");
+    setOptions([]);
+    setLoadError(undefined);
+    onInputChange("");
+  };
+
   const toggle = (): void => {
     if (disabled || status === "checking") return;
     if (isOpen) {
@@ -162,25 +177,45 @@ export const TicketSerialPicker: React.FC<ITicketSerialPickerProps> = ({
           ref={controlRef}
           id={inputIdRef.current}
           type="button"
-          className={cx(
+          className={`${cx(
             controlStyles,
             "dropdownControl",
             isOpen && "dropdownControlOpen",
             (disabled || status === "checking") && "dropdownControlDisabled",
             error && "inputControlError",
-          )}
+          )}${value && !disabled ? ` ${styles.serialPickerHasClear}` : ""}`}
           disabled={disabled || status === "checking"}
           onClick={toggle}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           aria-controls={`${inputIdRef.current}-listbox`}
           aria-label="Chọn số sê-ri"
+          onKeyDown={(event) => {
+            if ((event.key === "Backspace" || event.key === "Delete") && value && !disabled) {
+              event.preventDefault();
+              clearSelection();
+            }
+          }}
         >
           <span className={cx(controlStyles, "dropdownValue", !value && "dropdownPlaceholder")}>
             {value || "Nhập ít nhất 3 ký tự để lọc..."}
           </span>
           <Icon iconName={status === "checking" ? "Sync" : isOpen ? "ChevronUp" : "ChevronDown"} className={`${controlStyles.dropdownArrow} ${styles.serialPickerIcon}`} />
         </button>
+        {value && !disabled && (
+          <button
+            type="button"
+            className={styles.serialPickerClear}
+            aria-label="Xóa số sê-ri"
+            title="Xóa số sê-ri"
+            onClick={(event) => {
+              event.stopPropagation();
+              clearSelection();
+            }}
+          >
+            <Icon iconName="Cancel" aria-hidden="true" />
+          </button>
+        )}
 
         {isOpen && (
           <Callout

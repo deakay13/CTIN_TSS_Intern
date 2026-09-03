@@ -189,3 +189,18 @@ if (typeof global.window.scrollTo !== "function") {
 if (typeof global.Element !== "undefined" && typeof global.Element.prototype.scrollIntoView !== "function") {
   global.Element.prototype.scrollIntoView = () => undefined;
 }
+
+try {
+  const { setWarningCallback } = require("@fluentui/utilities");
+  if (typeof setWarningCallback === "function") {
+    setWarningCallback((message) => {
+      if (typeof message === "string" && message.includes("was used but not registered")) {
+        return;
+      }
+      console.warn(message);
+    });
+  }
+} catch {
+  // Ignored if @fluentui/utilities is unavailable
+}
+

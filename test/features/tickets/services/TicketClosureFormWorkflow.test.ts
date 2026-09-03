@@ -308,7 +308,7 @@ describe("TicketCommandService closure form contract", () => {
     expect(validate).toHaveBeenLastCalledWith(ticketId, 99, expect.objectContaining({ action: "Approve", customerKey: "CUS-1", projectKey: "PRJ-2" }));
     expect(notifications.events).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: "Escalated", templateType: "Escalation" }),
-      expect.objectContaining({ type: "Approved", templateType: "Closure" }),
+      expect.objectContaining({ type: "Closed", templateType: "Closure" }),
     ]));
   });
 

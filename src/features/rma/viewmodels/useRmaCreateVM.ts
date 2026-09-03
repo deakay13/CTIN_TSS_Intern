@@ -43,6 +43,7 @@ export type RmaCreateLoadState = "idle" | "loading" | "ready" | "error" | "submi
 const errorMessages: Readonly<Record<string, string>> = {
   RMA_PERMISSION_DENIED: "Bạn không có quyền thực hiện thao tác RMA.",
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc nên không thể tạo RMA.",
+  RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ thông tin Khách hàng/Dự án.",
   RMA_ACTIVE_CASE_EXISTS: "Thiết bị đã có hồ sơ RMA đang hoạt động.",
   RMA_DEVICE_PROJECT_MISMATCH: "Thiết bị không thuộc đúng dự án của Ticket.",

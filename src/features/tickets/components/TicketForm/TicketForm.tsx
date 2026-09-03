@@ -24,6 +24,7 @@ import {
 import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
+import { OUT_OF_SCOPE_SEVERITY_LABEL } from "../../ticketSeverityPresentation";
 import styles from "../../styles/TicketForm.module.scss";
 
 export type { ITicketCustomerOption, ITicketDeviceOption } from "./TicketScopeFields";
@@ -151,6 +152,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+  const isOutOfScope = vm.values.scopeResolutionState === "OutOfScope" || vm.values.scopeStatus === "OutOfScope";
   const validationSummary = Object.entries(vm.errors)
     .filter(([, message]) => Boolean(message))
     .map(([field, message]) => `${TICKET_FORM_ERROR_LABELS[field] || field}: ${message}`)
@@ -263,7 +265,8 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         severities={catalog.severities}
         severityLoading={catalog.isLoadingSeverities}
         severityConfigurationMessage={catalog.severityConfigurationMessage}
-        severityRequired={vm.values.scopeResolutionState !== "OutOfScope" && vm.values.scopeStatus !== "OutOfScope"}
+        severityDisplayOverride={isOutOfScope ? OUT_OF_SCOPE_SEVERITY_LABEL : undefined}
+        severityRequired={!isOutOfScope}
         ticketTypes={catalog.ticketTypes}
         values={{ severityId: vm.values.severityId, priority: vm.values.priority, ticketType: vm.values.ticketType }}
       />

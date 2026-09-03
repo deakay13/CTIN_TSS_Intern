@@ -32,6 +32,9 @@ describe("RMA list and detail workspace", () => {
     expect(source).not.toContain("emailContent");
     expect(source).not.toContain(".eml");
     expect(source).not.toContain("dangerouslySetInnerHTML");
+    expect(source).toContain('data-testid="rma-sync-button"');
+    expect(source).toContain("Thử đồng bộ RMA");
+    expect(source).toContain("RMA_EVENT_LABELS");
   });
 
   test("repair status bar keeps installation verification before Closed", () => {

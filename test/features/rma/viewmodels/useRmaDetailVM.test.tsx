@@ -63,4 +63,98 @@ describe("useRmaDetailVM", () => {
     expect(hook.getResult().selectedEvidenceKeys).toEqual(["COMM:TH-1:MSG-1"]);
     hook.unmount();
   });
+
+  test("exposes the last non-terminal status and forwards the selected reopen target", async () => {
+    const rejected = {
+      ...rma,
+      status: "VendorRejected",
+      consistencyState: "Consistent",
+      pendingOperationKey: undefined,
+      lastErrorCode: undefined,
+    };
+    const caseService = { getById: jest.fn().mockResolvedValue(rejected) } as any;
+    const events = { listPage: jest.fn().mockResolvedValue({ items: [
+      { eventType: "SubmittedToVendor", statusBefore: "Draft", statusAfter: "SubmittedToVendor", occurredAt: "2026-08-21T08:00:00Z" },
+      { eventType: "VendorRejected", statusBefore: "SubmittedToVendor", statusAfter: "VendorRejected", occurredAt: "2026-08-22T08:00:00Z" },
+    ], visibleCount: 2 }) } as any;
+    const attachments = { list: jest.fn().mockResolvedValue([]) } as any;
+    const authorization = { evaluateMany: jest.fn().mockResolvedValue({
+      "rma.reopen": true, "rma.correct": true,
+    }) } as any;
+    const workflow = { reopen: jest.fn().mockResolvedValue(rejected) } as any;
+    const communication = { getLinkedThread: jest.fn().mockResolvedValue({ state: "Unavailable" }) } as any;
+    const hook = await renderHook(() => useRmaDetailVM({
+      rmaCaseId: 31,
+      actor: { email: "user@ctin.vn", displayName: "A" },
+      caseService,
+      events,
+      attachments,
+      authorization,
+      communication,
+      workflow,
+      replacement: {} as any,
+    }), {});
+
+    const reopen = hook.getResult().actions.find((action) => action.key === "reopen");
+    expect(reopen?.reopenTargets).toEqual(["SubmittedToVendor"]);
+
+    await act(async () => {
+      await hook.getResult().submitAction({
+        key: "reopen",
+        operationKey: "reopen-ui",
+        occurredAt: "2026-08-23T08:00:00Z",
+        reason: "Hãng xem xét lại",
+        targetStatus: "SubmittedToVendor",
+      });
+      await flushPromises();
+    });
+
+    expect(workflow.reopen).toHaveBeenCalledWith(expect.objectContaining({ targetStatus: "SubmittedToVendor" }));
+    hook.unmount();
+  });
+
+  test("offers a retry action for a failed Replacement installation with the same operation key", async () => {
+    const failedReplacement = {
+      ...rma,
+      status: "GoodDeviceReceived",
+      outcomeType: "Replacement",
+      consistencyState: "Failed",
+      pendingOperationKey: "replace-op-1",
+      lastErrorCode: "RMA_OPERATION_FAILED",
+    };
+    const repairedReplacement = { ...failedReplacement, consistencyState: "Consistent", pendingOperationKey: undefined };
+    const caseService = { getById: jest.fn()
+      .mockResolvedValueOnce(failedReplacement)
+      .mockResolvedValueOnce(repairedReplacement) } as any;
+    const replacement = { finalize: jest.fn().mockResolvedValue(repairedReplacement) } as any;
+    const communication = { getLinkedThread: jest.fn().mockResolvedValue({ state: "Unavailable" }) } as any;
+    const events = { listPage: jest.fn().mockResolvedValue({ items: [], visibleCount: 0 }) } as any;
+    const attachments = { list: jest.fn().mockResolvedValue([]) } as any;
+    const authorization = { evaluateMany: jest.fn().mockResolvedValue({ "rma.transition": true, "rma.correct": true }) } as any;
+    const hook = await renderHook(() => useRmaDetailVM({
+      rmaCaseId: 31,
+      actor: { email: "user@ctin.vn", displayName: "A" },
+      caseService,
+      events,
+      attachments,
+      authorization,
+      communication,
+      workflow: {} as any,
+      replacement,
+    }), {});
+
+    expect(hook.getResult().canReconcile).toBe(true);
+    await act(async () => {
+      await hook.getResult().reconcilePending();
+      await flushPromises();
+    });
+
+    expect(replacement.finalize).toHaveBeenCalledWith(expect.objectContaining({
+      rmaCaseId: 31,
+      operationKey: "replace-op-1",
+      expectedVersion: failedReplacement.version,
+    }));
+    expect(hook.getResult().consistencyAlert).toBeUndefined();
+    hook.unmount();
+  });
 });
