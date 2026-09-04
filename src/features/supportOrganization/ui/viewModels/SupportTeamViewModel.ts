@@ -133,6 +133,27 @@ export class SupportTeamViewModel {
     }
   }
 
+  public async refreshCapabilities(): Promise<boolean> {
+    if (!this.capabilityService) {
+      this.capabilitySnapshot = undefined;
+      this.capabilityErrorMessage = undefined;
+      return true;
+    }
+
+    this.isCapabilityLoading = true;
+    this.capabilityErrorMessage = undefined;
+    try {
+      this.capabilitySnapshot = await this.capabilityService.getSnapshot();
+      return true;
+    } catch (error) {
+      this.capabilitySnapshot = undefined;
+      this.capabilityErrorMessage = error instanceof Error ? error.message : String(error);
+      return false;
+    } finally {
+      this.isCapabilityLoading = false;
+    }
+  }
+
   public getEligibleEmployees(filter: ITeamMemberEligibilityFilter = {}): ITssEmployee[] {
     return TeamMemberEligibilityPolicy.filterEmployees(
       this.availableEmployees,

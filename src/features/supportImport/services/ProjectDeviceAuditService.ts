@@ -34,6 +34,14 @@ export interface IProjectDeviceAuditResult {
   existingSourceRowCount: number;
   matchedDeviceCount: number;
   affectedDeviceCount: number;
+  /** Devices in the Excel file with no SharePoint counterpart yet — expected for a first-time import, not a data problem. */
+  newDeviceCount: number;
+  /** Devices already on SharePoint that this Excel file doesn't mention — expected for a partial file, not a data problem. */
+  sharePointOnlyDeviceCount: number;
+  /** Distinct devices with an issue that actually needs review (excludes the two informational-only codes above). */
+  attentionDeviceCount: number;
+  /** Issue rows that actually need review (excludes the two informational-only codes above). */
+  attentionIssueCount: number;
   issues: IProjectDeviceAuditIssue[];
 }
 
@@ -201,9 +209,18 @@ export class ProjectDeviceAuditService {
       }));
     });
 
-    const affectedKeys = new Set(issues.map(issue =>
-      this.normalizeText(issue.serialNumber) || (issue.sharePointId ? `sp:${issue.sharePointId}` : `row:${issue.sourceRows.join("-")}`)
-    ));
+    const issueKey = (issue: IProjectDeviceAuditIssue): string =>
+      this.normalizeText(issue.serialNumber) || (issue.sharePointId ? `sp:${issue.sharePointId}` : `row:${issue.sourceRows.join("-")}`);
+    const affectedKeys = new Set(issues.map(issueKey));
+
+    // SHAREPOINT_DEVICE_MISSING and SHAREPOINT_ONLY aren't data problems — they're expected on every
+    // first-time import (new devices) and every partial file (devices this run doesn't mention).
+    // Counting them as "sai lệch" alongside real conflicts trains users to ignore the warning banner.
+    const attentionIssues = issues.filter(issue => issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_ONLY");
+    const attentionKeys = new Set(attentionIssues.map(issueKey));
+    const newDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_DEVICE_MISSING").length;
+    const sharePointOnlyDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_ONLY").length;
+
     const sharePointSerials = new Set(devices.map(item => this.normalizeText(item.serialNumber)).filter(Boolean));
     const existingSourceRowCount = records.filter(record => sharePointSerials.has(this.normalizeText(record.serialNumber))).length;
 
@@ -214,6 +231,10 @@ export class ProjectDeviceAuditService {
       existingSourceRowCount,
       matchedDeviceCount,
       affectedDeviceCount: affectedKeys.size,
+      newDeviceCount,
+      sharePointOnlyDeviceCount,
+      attentionDeviceCount: attentionKeys.size,
+      attentionIssueCount: attentionIssues.length,
       issues: issues.sort((left, right) =>
         left.serialNumber.localeCompare(right.serialNumber) || left.field.localeCompare(right.field) || left.code.localeCompare(right.code)
       ),

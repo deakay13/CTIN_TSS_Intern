@@ -14,11 +14,13 @@ import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCata
 import { saveAs } from "file-saver";
 import type { ProjectDeviceAuditService } from "../services/ProjectDeviceAuditService";
 import { ProjectDataTemplateService } from "../services/ProjectDataTemplateService";
+import type { IProjectDataImportCurrentUser } from "../viewmodels/useProjectDataImportVM";
 
 export interface IProjectDataImportPageProps {
   spHttpClient: SPHttpClient;
   siteUrl: string;
   deviceAuditService: ProjectDeviceAuditService;
+  currentUser?: IProjectDataImportCurrentUser;
 }
 
 interface IIssueRow { sourceRow: number; message: string; }
@@ -193,8 +195,8 @@ const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; mat
   </div>
 );
 
-const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl, deviceAuditService }) => {
-  const vm = useProjectDataImportVM({ spHttpClient, siteUrl, deviceAuditService });
+const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl, deviceAuditService, currentUser }) => {
+  const vm = useProjectDataImportVM({ spHttpClient, siteUrl, deviceAuditService, currentUser });
   const { isLoading: isAccessLoading, access } = useMdmAccess();
   const isMobile = useIsMobile(768);
   const isTabletOrSmaller = useIsMobile(1024);
@@ -576,8 +578,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                     marginTop: 16,
                     padding: isMobile ? 12 : 16,
                     borderRadius: 8,
-                    border: `1px solid ${vm.deviceAuditResult.issues.length > 0 ? "#f7d070" : "#9fd7aa"}`,
-                    backgroundColor: vm.deviceAuditResult.issues.length > 0 ? "#fff9e6" : "#f0f9f2",
+                    border: `1px solid ${vm.deviceAuditResult.attentionIssueCount > 0 ? "#f7d070" : "#9fd7aa"}`,
+                    backgroundColor: vm.deviceAuditResult.attentionIssueCount > 0 ? "#fff9e6" : "#f0f9f2",
                     display: "flex",
                     flexDirection: isMobile ? "column" : "row",
                     alignItems: isMobile ? "stretch" : "center",
@@ -587,18 +589,26 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                 >
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
                     <Icon
-                      iconName={vm.deviceAuditResult.issues.length > 0 ? "Warning" : "CompletedSolid"}
-                      style={{ color: vm.deviceAuditResult.issues.length > 0 ? "#8a6d00" : "#107c41", fontSize: 18, marginTop: 1 }}
+                      iconName={vm.deviceAuditResult.attentionIssueCount > 0 ? "Warning" : "CompletedSolid"}
+                      style={{ color: vm.deviceAuditResult.attentionIssueCount > 0 ? "#8a6d00" : "#107c41", fontSize: 18, marginTop: 1 }}
                     />
                     <div>
                       <div style={{ color: "#323130", fontSize: 14, fontWeight: 600 }}>
                         Đối soát thiết bị hoàn tất
                       </div>
                       <div style={{ color: "#605e5c", fontSize: 13, lineHeight: 1.5, marginTop: 2 }}>
-                        {vm.deviceAuditResult.issues.length > 0
-                          ? `Phát hiện ${vm.deviceAuditResult.affectedDeviceCount.toLocaleString("vi-VN")} thiết bị cần kiểm tra, gồm ${vm.deviceAuditResult.issues.length.toLocaleString("vi-VN")} sai lệch.`
+                        {vm.deviceAuditResult.attentionIssueCount > 0
+                          ? `Phát hiện ${vm.deviceAuditResult.attentionDeviceCount.toLocaleString("vi-VN")} thiết bị cần kiểm tra, gồm ${vm.deviceAuditResult.attentionIssueCount.toLocaleString("vi-VN")} sai lệch.`
                           : `Đã kiểm tra ${vm.deviceAuditResult.excelSerialCount.toLocaleString("vi-VN")} thiết bị, không phát hiện sai lệch.`}
                       </div>
+                      {(vm.deviceAuditResult.newDeviceCount > 0 || vm.deviceAuditResult.sharePointOnlyDeviceCount > 0) && (
+                        <div style={{ color: "#605e5c", fontSize: 12.5, lineHeight: 1.5, marginTop: 2 }}>
+                          {vm.deviceAuditResult.newDeviceCount > 0
+                            && `${vm.deviceAuditResult.newDeviceCount.toLocaleString("vi-VN")} thiết bị mới sẽ được tạo. `}
+                          {vm.deviceAuditResult.sharePointOnlyDeviceCount > 0
+                            && `${vm.deviceAuditResult.sharePointOnlyDeviceCount.toLocaleString("vi-VN")} thiết bị đã có trên SharePoint không xuất hiện trong file này.`}
+                        </div>
+                      )}
                       {vm.blockingDeviceIssueCount > 0 && (
                         <div role="alert" style={{ color: "#a4262c", fontSize: 13, fontWeight: 600, lineHeight: 1.5, marginTop: 4 }}>
                           Cần sửa {vm.blockingDeviceIssueCount.toLocaleString("vi-VN")} lỗi dữ liệu trong tập tin Excel trước khi nhập.

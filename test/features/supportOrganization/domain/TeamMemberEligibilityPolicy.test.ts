@@ -83,5 +83,52 @@ describe('TeamMemberEligibilityPolicy', () => {
       specializationId: 11,
     })).toBe(false);
   });
+
+  it('returns the effective capability rows that match the selected scope', () => {
+    expect(TeamMemberEligibilityPolicy.getMatchingCapabilities(
+      employee(),
+      snapshot(),
+      { region: 'Miền Nam', domainId: 1, specializationId: 11 },
+    ).map((item) => item.id)).toEqual([501]);
+
+    expect(TeamMemberEligibilityPolicy.getMatchingCapabilities(
+      employee(),
+      snapshot({ region: 'Miền Bắc' }),
+      { region: 'Miền Nam', specializationId: 11 },
+    )).toEqual([]);
+  });
+
+  it('resolves capability ownership through employee code and Vietnamese title fallbacks', () => {
+    const byEmployeeCode = employee({ id: 'không-phải-số', displayName: 'Tên khác' });
+    expect(TeamMemberEligibilityPolicy.getMatchingCapabilities(
+      byEmployeeCode,
+      snapshot(),
+      { region: 'Miền Nam' },
+    )).toHaveLength(1);
+
+    const byVietnameseTitle = employee({
+      id: 'không-phải-số',
+      employeeId: 'MÃ-KHÁC',
+      displayName: 'Nguyễn Văn An',
+    });
+    expect(TeamMemberEligibilityPolicy.getMatchingCapabilities(
+      byVietnameseTitle,
+      snapshot(),
+      { region: 'Miền Nam' },
+    )).toHaveLength(1);
+  });
+
+  it('fails closed when the capability snapshot is required but unavailable', () => {
+    expect(TeamMemberEligibilityPolicy.getMatchingCapabilities(
+      employee(),
+      undefined,
+      { region: 'Miền Nam' },
+    )).toEqual([]);
+    expect(TeamMemberEligibilityPolicy.filterEmployees(
+      [employee()],
+      undefined,
+      { region: 'Miền Nam', requireCapability: true },
+    )).toEqual([]);
+  });
 });
 

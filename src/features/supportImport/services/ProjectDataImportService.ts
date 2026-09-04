@@ -23,6 +23,7 @@ interface IResolvedRow {
   customerId: number;
   poId?: number;
   deviceId: number;
+  isNewDevice: boolean;
 }
 
 const DEFAULT_IMPORT_CONCURRENCY = 5;
@@ -58,7 +59,7 @@ export class ProjectDataImportService {
     }
 
     const rowsToImport = sourcePreparation.records;
-    const skippedRows = 0;
+    let skippedRows = 0;
     onProgress(`Dữ liệu thiết bị hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 
     // Phase 1: resolve customer/vendor/po/device per row (cheap, one-off writes — safe to run per row).
@@ -77,7 +78,7 @@ export class ProjectDataImportService {
           const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
           const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor?.id));
           conflicts.push(...[...customer.conflicts, ...(vendor ? vendor.conflicts : []), ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
-          resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id });
+          resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id, isNewDevice: device.created });
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });
         }
@@ -102,7 +103,9 @@ export class ProjectDataImportService {
       try {
         const projectConflicts = await this.importStage(representative.sourceRow, representative.record, "project", () => this.repository.upsertProject(representative.record, references));
         conflicts.push(...projectConflicts.map(conflict => ({ ...conflict, sourceRow: representative.sourceRow })));
-        importedRows += group.length;
+        const newRowCount = group.filter(row => row.isNewDevice).length;
+        importedRows += newRowCount;
+        skippedRows += group.length - newRowCount;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         group.forEach(row => failedRows.push({ sourceRow: row.sourceRow, message }));

@@ -40,16 +40,11 @@ export class TeamMemberEligibilityPolicy {
     if (employee.status !== 'Active') return false;
 
     const hasTaxonomyFilter = filter.domainId !== undefined || filter.specializationId !== undefined;
-    const employeeCapabilities = snapshot
-      ? this.getEmployeeCapabilities(employee, snapshot)
-        .filter((capability) => this.isActiveTaxonomyCapability(capability, snapshot))
-        .filter((capability) => this.isCurrentlyEffective(capability))
-      : [];
 
     if (!hasTaxonomyFilter) {
       if (filter.requireCapability && !snapshot) return false;
       if (snapshot) {
-        return employeeCapabilities.some((capability) => this.matchesTeamRegion(capability.region, filter.region));
+        return this.getMatchingCapabilities(employee, snapshot, filter).length > 0;
       }
       if (!filter.region || filter.region === 'ALL' || normalizeTeamRegionKey(filter.region) === TEAM_REGIONS.ALL) return true;
       if (isRegionMatch(employee.region, filter.region)) return true;
@@ -58,12 +53,25 @@ export class TeamMemberEligibilityPolicy {
 
     if (!snapshot) return false;
 
-    return employeeCapabilities.some((capability) => {
-      if (!this.matchesTeamRegion(capability.region, filter.region)) return false;
-      if (filter.domainId !== undefined && capability.domainId !== filter.domainId) return false;
-      if (filter.specializationId !== undefined && capability.specializationId !== filter.specializationId) return false;
-      return true;
-    });
+    return this.getMatchingCapabilities(employee, snapshot, filter).length > 0;
+  }
+
+  public static getMatchingCapabilities(
+    employee: ITssEmployee,
+    snapshot: IEmployeeCapabilitySnapshot | undefined,
+    filter: ITeamMemberEligibilityFilter,
+  ): IEmployeeCapability[] {
+    if (employee.status !== 'Active' || !snapshot) return [];
+
+    return this.getEmployeeCapabilities(employee, snapshot)
+      .filter((capability) => this.isActiveTaxonomyCapability(capability, snapshot))
+      .filter((capability) => this.isCurrentlyEffective(capability))
+      .filter((capability) => this.matchesTeamRegion(capability.region, filter.region))
+      .filter((capability) =>
+        filter.domainId === undefined || capability.domainId === filter.domainId)
+      .filter((capability) =>
+        filter.specializationId === undefined
+        || capability.specializationId === filter.specializationId);
   }
 
   private static matchesTeamRegion(capabilityRegion?: string, teamRegion?: string): boolean {

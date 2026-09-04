@@ -3,7 +3,7 @@ import type { IParsedProjectRecord } from "../services/ProjectDataParser";
 import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
-export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; }
+export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; created: boolean; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
 export interface IProjectImportReferenceIds { customerId: number; poId?: number; deviceIds: number[]; }
 export interface IProjectDataImportRepository {
@@ -15,7 +15,7 @@ export interface IProjectDataImportRepository {
   getExistingSerialNumbers(): Promise<Set<string>>;
 }
 interface ISharePointItem { Id: number; [field: string]: unknown; }
-interface IFieldInput { name: string; label: string; value: unknown; }
+interface IFieldInput { name: string; label: string; value: unknown; kind?: "date"; }
 
 class ThrottledError extends Error {
   public constructor(public readonly retryAfterMs?: number) {
@@ -57,7 +57,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber },
       ...(vendorId === undefined ? [] : [{ name: "VendorIdId", label: "Vendor", value: vendorId }]),
-      { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup },
+      { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup, kind: "date" }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup, kind: "date" },
     ], key => ({
       DeviceCode: key,
       SerialNumberNormalized: key,
@@ -80,7 +80,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return this.withLock(`entity:TSS_Projects|ProjectCode|${this.normalize(record.projectCode)}`, async () => {
       const existing = await this.findExisting("TSS_Projects", "ProjectCode", record.projectCode, ["ProjectName", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "CustomerIdId", "POIdId", "DeviceIdId"]);
       const fields: IFieldInput[] = [
-        { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate },
+        { name: "ProjectName", label: "Tên dự án", value: record.projectName }, { name: "ServiceStartDate", label: "Ngày bắt đầu", value: record.startDate, kind: "date" }, { name: "ServiceEndDate", label: "Ngày kết thúc", value: record.endDate, kind: "date" },
         { name: "CustomerWarning", label: "Cảnh báo khách hàng", value: record.customerWarning },
         { name: "CustomerIdId", label: "Khách hàng", value: refs.customerId },
         ...(refs.poId === undefined ? [] : [{ name: "POIdId", label: "PO", value: refs.poId }]),
@@ -108,17 +108,17 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       const existing = await this.findExisting(list, keyField, key, fields);
       if (!existing) {
         const payload = create(key.trim());
-        const created = await this.post(this.itemsUrl(list), payload);
-        const id = this.itemId(created, list);
+        const createdItem = await this.post(this.itemsUrl(list), payload);
+        const id = this.itemId(createdItem, list);
         this.cacheItem(list, keyField, key, { Id: id, ...payload });
-        return { id, conflicts: [] };
+        return { id, conflicts: [], created: true };
       }
       const { patch, conflicts } = this.fillEmpty(list, existing, inputs);
       if (Object.keys(patch).length > 0) {
         await this.post(this.itemUrl(list, existing.Id), patch, { "X-HTTP-Method": "MERGE", "IF-MATCH": "*" });
         Object.assign(existing, patch);
       }
-      return { id: existing.Id, conflicts };
+      return { id: existing.Id, conflicts, created: false };
     });
   }
 
@@ -140,9 +140,19 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       if (field.value === "" || field.value === undefined || field.value === null) return;
       const current = item[field.name]; const currentText = this.valueText(current);
       if (this.isEmpty(current)) patch[field.name] = field.name === "DeviceIdId" ? [field.value] : field.value;
-      else if (currentText !== this.valueText(field.value)) conflicts.push({ entity, field: field.label, existingValue: currentText, importValue: this.valueText(field.value) });
+      // SharePoint always reads a DateTimeOffset field back with a full "yyyy-mm-ddTHH:mm:ssZ"
+      // timestamp, even when only a date was written — comparing that raw text against a plain
+      // "yyyy-mm-dd" from the file would flag every re-import as a conflict on an unchanged date.
+      else if (this.compareText(field, currentText) !== this.compareText(field, this.valueText(field.value))) {
+        conflicts.push({ entity, field: field.label, existingValue: currentText, importValue: this.valueText(field.value) });
+      }
     });
     return { patch, conflicts };
+  }
+
+  private compareText(field: IFieldInput, text: string): string {
+    if (field.kind !== "date") return text;
+    return /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0] || text;
   }
 
   private async findExisting(list: string, keyField: string, key: string, fields: readonly string[]): Promise<ISharePointItem | undefined> {

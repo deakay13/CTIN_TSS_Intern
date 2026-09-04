@@ -43,7 +43,13 @@ export type {
   IImportCheckStep,
   ImportCheckStepId,
   ImportCheckStepStatus,
+  IProjectDataImportCurrentUser,
   IProjectDataImportVMOptions,
   IProjectDataRowPreview,
 } from "./viewmodels/useProjectDataImportVM";
+export type { IImportBatchLogEntry, ImportBatchLogStatus } from "./models/IImportBatchLog";
+export {
+  ImportBatchLogRepository,
+} from "./repositories/ImportBatchLogRepository";
+export type { IImportBatchLogRepository, IImportBatchAttachment } from "./repositories/ImportBatchLogRepository";
 

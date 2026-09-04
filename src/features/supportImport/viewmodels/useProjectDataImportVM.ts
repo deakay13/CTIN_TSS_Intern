@@ -9,11 +9,21 @@ import {
   ProjectDeviceAuditService,
 } from "../services/ProjectDeviceAuditService";
 import { isBlockingProjectDeviceSourceIssueCode } from "../services/ProjectDeviceSourcePolicy";
+import { buildImportBatchIssuesCsv } from "../services/ImportBatchIssuesCsvBuilder";
+import { ImportBatchLogRepository, type IImportBatchLogRepository } from "../repositories/ImportBatchLogRepository";
+import type { ImportBatchLogStatus } from "../models/IImportBatchLog";
+
+export interface IProjectDataImportCurrentUser {
+  email: string;
+  displayName?: string;
+}
 
 export interface IProjectDataImportVMOptions {
   spHttpClient: SPHttpClient;
   siteUrl: string;
   deviceAuditService: ProjectDeviceAuditService;
+  currentUser?: IProjectDataImportCurrentUser;
+  importBatchLogRepository?: IImportBatchLogRepository;
 }
 
 export interface IProjectDataRowPreview { sourceRow: number; message: string; }
@@ -60,6 +70,50 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const getRepository = (): ProjectDataImportRepository => {
     if (!repositoryRef.current) repositoryRef.current = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
     return repositoryRef.current;
+  };
+  const batchLogRepositoryRef = React.useRef<IImportBatchLogRepository | null>(null);
+  const getBatchLogRepository = (): IImportBatchLogRepository => {
+    if (!batchLogRepositoryRef.current) {
+      batchLogRepositoryRef.current = options.importBatchLogRepository || new ImportBatchLogRepository(options.spHttpClient, options.siteUrl);
+    }
+    return batchLogRepositoryRef.current;
+  };
+
+  /**
+   * Best-effort audit log: TSS_ImportBatches lets the customer compare successive uploads
+   * (new vs already-there rows, per run). Logging failures must never surface to the user or
+   * override the import's own success/error state — this is a secondary record, not the result.
+   */
+  const logImportBatch = async (
+    sourceFile: File,
+    totalRows: number,
+    outcome: { newRows: number; skippedRows: number; failedRows: readonly { sourceRow: number; message: string }[]; conflicts: readonly { sourceRow: number; entity: string; field: string; existingValue: string; importValue: string }[] } | { errorMessage: string },
+  ): Promise<void> => {
+    try {
+      const isFailure = "errorMessage" in outcome;
+      const failedRows = isFailure ? [] : outcome.failedRows;
+      const conflicts = isFailure ? [] : outcome.conflicts;
+      const status: ImportBatchLogStatus = isFailure ? "Failed" : failedRows.length > 0 ? "PartiallyFailed" : "Completed";
+      const hasIssues = failedRows.length > 0 || conflicts.length > 0;
+      await getBatchLogRepository().logBatch(
+        {
+          fileName: sourceFile.name,
+          importedAt: new Date(),
+          importedByEmail: options.currentUser?.email || "",
+          importedByName: options.currentUser?.displayName,
+          totalRows,
+          newRows: isFailure ? 0 : outcome.newRows,
+          skippedRows: isFailure ? 0 : outcome.skippedRows,
+          failedRows: failedRows.length,
+          conflictRows: conflicts.length,
+          status,
+          errorSummary: isFailure ? outcome.errorMessage : undefined,
+        },
+        hasIssues ? { fileName: "chi-tiet-loi.csv", content: buildImportBatchIssuesCsv(failedRows, conflicts) } : undefined,
+      );
+    } catch (logError) {
+      console.error(JSON.stringify({ event: "project-data-import-batch-log-failed", error: logError instanceof Error ? logError.message : String(logError) }));
+    }
   };
   const closeCheckingModal = React.useCallback(() => {
     setIsCheckingModalOpen(false);
@@ -139,7 +193,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       setExistingRowCount(count);
       setIsCheckingExisting(false);
 
-      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có thiết bị, ${auditResult.affectedDeviceCount} thiết bị cần kiểm tra)`;
+      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có thiết bị, ${auditResult.attentionDeviceCount} thiết bị cần kiểm tra)`;
 
       setCheckSteps(prev =>
         prev.map(step => (step.id === "reconcile" ? { ...step, status: "completed", detail: reconcileDetail } : step))
@@ -183,8 +237,18 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       });
       setResult(importResult);
       setStatusMessage(importResult.failedRows.length > 0 ? "Đã nhập xong, có dòng cần kiểm tra." : "Đã nhập dữ liệu thành công.");
+      if (file) {
+        await logImportBatch(file, records.length, {
+          newRows: importResult.importedRows,
+          skippedRows: importResult.skippedRows,
+          failedRows: importResult.failedRows,
+          conflicts: importResult.conflicts,
+        });
+      }
     } catch (err) {
-      setError("Không thể nhập dữ liệu. " + String(err));
+      const errMsg = String(err);
+      setError("Không thể nhập dữ liệu. " + errMsg);
+      if (file) await logImportBatch(file, records.length, { errorMessage: errMsg });
     } finally {
       setIsWorking(false);
     }

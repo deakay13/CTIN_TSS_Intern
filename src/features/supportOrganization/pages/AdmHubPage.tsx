@@ -44,6 +44,11 @@ import { SharePointEmployeeCapabilityRepository } from "../repositories/SharePoi
 import { EmployeeCapabilityRepositoryMock } from "../repositories/mocks/EmployeeCapabilityRepositoryMock";
 import { EmployeeCapabilityService } from "../services/EmployeeCapabilityService";
 import { TeamRoutingCapabilityGateway } from "../services/TeamRoutingCapabilityGateway";
+import { TeamCapabilityWorkspace } from "../ui/components/TeamCapabilityWorkspace";
+import {
+  buildTeamCapabilitySearchParams,
+  resolveTeamCapabilityLocation,
+} from "../navigation/teamCapabilityNavigation";
 
 
 import { SharePointPermissionActionRepository } from "../../supportAccess/repositories/SharePointPermissionActionRepository";
@@ -77,9 +82,8 @@ import { DataScopePreviewService } from "../../supportAccess/services/DataScopeP
 
 const ADM_TAB_ITEMS = [
   { key: "employees", headerText: "Nhân sự TSS", itemIcon: "People" },
-  { key: "teams", headerText: "Nhóm Hỗ trợ", itemIcon: "Group" },
+  { key: "teams", headerText: "Nhóm và năng lực", itemIcon: "Group" },
   { key: "taxonomy", headerText: "Danh mục chuyên môn", itemIcon: "BuildQueue" },
-  { key: "capabilities", headerText: "Ma trận năng lực", itemIcon: "People" },
   { key: "rbac", headerText: "Ma trận Phân quyền", itemIcon: "Permissions" },
   { key: "datascope", headerText: "Phạm vi dữ liệu", itemIcon: "Filter" },
   { key: "routing", headerText: "Mô phỏng Định tuyến", itemIcon: "BranchMerge" },
@@ -109,7 +113,15 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
     reload: reloadAccess,
   } = useAdmAccess();
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedTab = searchParams.get("tab") || "employees";
+  const teamCapabilityLocation = resolveTeamCapabilityLocation(searchParams);
+  const selectedTab = teamCapabilityLocation.selectedTab;
+  const selectedTeamCapabilityView = teamCapabilityLocation.selectedView;
+
+  React.useEffect(() => {
+    if (teamCapabilityLocation.normalizedSearchParams) {
+      setSearchParams(teamCapabilityLocation.normalizedSearchParams, { replace: true });
+    }
+  }, [setSearchParams, teamCapabilityLocation.normalizedSearchParams]);
 
   const isSharePointLive = Boolean(context && String(ENV_TSS_DATA_SOURCE).toLowerCase() === 'sharepoint');
 
@@ -251,13 +263,19 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       case 'employees': return access.canReadEmployees || access.canSynchronizeEmployees;
       case 'teams': return access.canManageTeams;
       case 'taxonomy': return access.canManageTeams;
-      case 'capabilities': return access.canManageTeams;
       case 'rbac': return access.canManageRoles || access.canPreviewPermissions;
       case 'datascope': return access.canPreviewPermissions;
       case 'routing': return access.canEvaluateRouting;
       default: return false;
     }
   }), [access]);
+
+  const selectAdmTab = React.useCallback((tab: string): void => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    if (tab !== 'teams') next.delete('view');
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
 
   React.useEffect(() => {
     if (admTabItems.length > 0 && !admTabItems.some((item) => item.key === selectedTab)) {
@@ -409,7 +427,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
   }, [access, assignmentVM, employeeVM, selectedTab]);
 
   const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => {
-    if (selectedTab === "teams") {
+    if (selectedTab === "teams" && selectedTeamCapabilityView === "teams") {
       return [{
         id: "adm:teams:create",
         label: "Thêm đội HTKT mới",
@@ -472,7 +490,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       ];
     }
     return [];
-  }, [access, assignmentVM, employeeVM, selectedTab, teamVM]);
+  }, [access, assignmentVM, employeeVM, selectedTab, selectedTeamCapabilityView, teamVM]);
 
   if (isAccessLoading) {
     return (
@@ -507,7 +525,9 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
       title="Quản trị hệ thống"
       description="Quản lý nhân sự, nhóm HTKT, cấu hình định tuyến ticket, tập quyền RBAC và phễu lọc phạm vi dữ liệu."
     >
-      {selectedTab !== "taxonomy" && selectedTab !== "capabilities" && (
+      {selectedTab !== "taxonomy"
+        && !(selectedTab === "teams" && selectedTeamCapabilityView === "capabilities")
+        && (
         <AdmHubMobileActionRegistration ownerKey={`adm:${selectedTab}`} actions={mobileActions} />
       )}
       <div
@@ -522,7 +542,7 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
         <ResponsivePivotHeader
           selectedKey={selectedTab}
           items={admTabItems}
-          onSelectTab={(tab) => setSearchParams({ tab })}
+          onSelectTab={selectAdmTab}
         />
         <div style={{ padding: isMobile ? "12px 10px" : "16px 20px" }}>
           {selectedTab === "employees" && (
@@ -532,15 +552,34 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
           )}
 
           {selectedTab === "teams" && (
-            <SupportTeamMasterDetailPanel context={context} scopeReferenceService={scopeReferenceService} canManageRouting={access.canManageRouting} viewModel={teamVM} employeeViewModel={employeeVM} permissionSets={assignmentVM.permissionSets} />
+            <TeamCapabilityWorkspace
+              selectedView={selectedTeamCapabilityView}
+              onViewChange={(view) => {
+                setSearchParams(buildTeamCapabilitySearchParams(searchParams, view));
+              }}
+              teams={(
+                <SupportTeamMasterDetailPanel
+                  context={context}
+                  scopeReferenceService={scopeReferenceService}
+                  canManageRouting={access.canManageRouting}
+                  viewModel={teamVM}
+                  employeeViewModel={employeeVM}
+                  employeeCapabilityService={employeeCapabilityService}
+                  permissionSets={assignmentVM.permissionSets}
+                />
+              )}
+              capabilities={(
+                <EmployeeCapabilityManagementPanel
+                  context={context}
+                  service={employeeCapabilityService}
+                  mobileActionOwnerKey="adm:teams:capabilities"
+                />
+              )}
+            />
           )}
 
           {selectedTab === "taxonomy" && (
             <AdmTaxonomyManagementPanel context={context} service={taxonomyService} />
-          )}
-
-          {selectedTab === "capabilities" && (
-            <EmployeeCapabilityManagementPanel context={context} service={employeeCapabilityService} />
           )}
 
           {selectedTab === "routing" && (

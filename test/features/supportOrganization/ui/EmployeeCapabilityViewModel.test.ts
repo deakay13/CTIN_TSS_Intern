@@ -113,4 +113,70 @@ describe("EmployeeCapabilityViewModel", () => {
     expect(service.getSnapshot).toHaveBeenCalledTimes(1);
     expect(viewModel.isSaving).toBe(false);
   });
+
+  test("returns success when create succeeds but the refresh fails", async () => {
+    const service = {
+      create: jest.fn().mockResolvedValue({ id: 1 }),
+      getSnapshot: jest.fn().mockRejectedValue(new Error("Mất kết nối")),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await expect(viewModel.save(draft)).resolves.toBe(true);
+
+    expect(viewModel.errorMessage).toBeUndefined();
+    expect(viewModel.refreshErrorMessage).toContain("Đã lưu năng lực");
+  });
+
+  test("keeps mutation errors separate and does not attempt refresh", async () => {
+    const service = {
+      create: jest.fn().mockRejectedValue(new Error("Trùng năng lực")),
+      getSnapshot: jest.fn(),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await expect(viewModel.save(draft)).resolves.toBe(false);
+
+    expect(viewModel.errorMessage).toBe("Trùng năng lực");
+    expect(viewModel.refreshErrorMessage).toBeUndefined();
+    expect(service.getSnapshot).not.toHaveBeenCalled();
+  });
+
+  test("retries only the failed refresh", async () => {
+    const service = {
+      create: jest.fn().mockResolvedValue({ id: 1 }),
+      getSnapshot: jest.fn()
+        .mockRejectedValueOnce(new Error("Mất kết nối"))
+        .mockResolvedValueOnce(snapshot),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await viewModel.save(draft);
+    await expect(viewModel.retryRefresh()).resolves.toBe(true);
+
+    expect(service.create).toHaveBeenCalledTimes(1);
+    expect(viewModel.refreshErrorMessage).toBeUndefined();
+    expect(viewModel.isRefreshing).toBe(false);
+  });
+
+  test("keeps batch creation successful when only its refresh fails", async () => {
+    const service = {
+      createMany: jest.fn().mockResolvedValue([{ id: 1 }]),
+      getSnapshot: jest.fn().mockRejectedValue(new Error("Mất kết nối")),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await expect(viewModel.saveBatch(batchDraft)).resolves.toBe(true);
+    expect(viewModel.refreshErrorMessage).toContain("Đã lưu năng lực");
+  });
+
+  test("keeps a status mutation successful when only its refresh fails", async () => {
+    const service = {
+      setActive: jest.fn().mockResolvedValue(undefined),
+      getSnapshot: jest.fn().mockRejectedValue(new Error("Mất kết nối")),
+    } as any;
+    const viewModel = new EmployeeCapabilityViewModel(service);
+
+    await expect(viewModel.setActive(1, false)).resolves.toBe(true);
+    expect(viewModel.refreshErrorMessage).toContain("Đã lưu năng lực");
+  });
 });

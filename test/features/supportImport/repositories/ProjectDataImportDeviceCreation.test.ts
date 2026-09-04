@@ -2,7 +2,7 @@ import { ProjectDataImportRepository } from "@features/supportImport/repositorie
 import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
 
 const record: IParsedProjectRecord = {
-  sourceRow: 2, id: "1", projectCode: "PRJ-01", projectName: "Dự án 1", po: "", deviceName: "Router",
+  sourceRow: 2, projectCode: "PRJ-01", projectName: "Dự án 1", po: "", deviceName: "Router",
   partNumber: "PN-01", serialNumber: "SN-01", customer: "KH-01", startDate: "2021-05-15", endDate: "2023-06-15",
   supplier: "Cisco", startDateSup: "2026-07-01", endDateSup: "2026-12-31", customerWarning: "", vendorWarning: "", snWarranty: "",
 };
@@ -22,7 +22,7 @@ describe("ProjectDataImportRepository device creation", () => {
     const vendor = await repository.findOrCreateVendor(record.supplier);
     const device = await repository.findOrCreateDevice(record, vendor.id);
 
-    expect(device).toEqual({ id: 4, conflicts: [] });
+    expect(device).toEqual({ id: 4, conflicts: [], created: true });
     const devicePayload = JSON.parse(post.mock.calls[1][2].body as string);
     expect(devicePayload).toMatchObject({
       DeviceCode: "SN-01",
@@ -44,7 +44,7 @@ describe("ProjectDataImportRepository device creation", () => {
 
     const device = await repository.findOrCreateDevice({ ...record, supplier: "" }, undefined);
 
-    expect(device).toEqual({ id: 4, conflicts: [] });
+    expect(device).toEqual({ id: 4, conflicts: [], created: true });
     const devicePayload = JSON.parse(post.mock.calls[0][2].body as string);
     expect(devicePayload).not.toHaveProperty("VendorIdId");
   });

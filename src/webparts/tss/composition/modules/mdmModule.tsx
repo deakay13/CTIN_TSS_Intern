@@ -147,6 +147,7 @@ export const useMdmPageModule = (
                   spHttpClient={context.spHttpClient}
                   siteUrl={ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl}
                   deviceAuditService={projectDeviceAuditService}
+                  currentUser={{ email: context.pageContext.user?.email || "", displayName: context.pageContext.user?.displayName }}
                 />
               ) : (
                 <PageState kind="error" message="Không tìm thấy context SharePoint để thực thi import." />

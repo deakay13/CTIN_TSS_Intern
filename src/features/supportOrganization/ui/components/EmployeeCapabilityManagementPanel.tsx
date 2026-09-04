@@ -35,6 +35,7 @@ import { AdmTabHeader } from "./AdmTabHeader";
 export interface IEmployeeCapabilityManagementPanelProps {
   readonly service: EmployeeCapabilityService;
   readonly context?: WebPartContext;
+  readonly mobileActionOwnerKey?: string;
 }
 
 interface IStatusConfirmation {
@@ -210,7 +211,11 @@ const projectLabel = (item: IEmployeeCapability): string => item.projectCode && 
   ? `${item.projectCode} — ${item.projectTitle}`
   : "Áp dụng cho mọi dự án";
 
-export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityManagementPanelProps> = ({ service, context }) => {
+export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityManagementPanelProps> = ({
+  service,
+  context,
+  mobileActionOwnerKey = "adm:capabilities",
+}) => {
   const viewModel = React.useMemo(() => new EmployeeCapabilityViewModel(service), [service]);
   const [revision, setRevision] = React.useState(0);
   const [formItem, setFormItem] = React.useState<IEmployeeCapability>();
@@ -254,7 +259,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     onInvoke: openCreate,
     ariaLabel: "Thêm năng lực",
   }], [canShowCreateAction, openCreate]);
-  useRegisterMobileActions("adm:capabilities", mobileActions);
+  useRegisterMobileActions(mobileActionOwnerKey, mobileActions);
 
   React.useEffect(() => {
     console.info("[ADM_CAPABILITIES_MOBILE_ACTIONS_REGISTERED]", JSON.stringify({
@@ -280,6 +285,12 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     const saved = await viewModel.saveBatch(draft);
     forceRender();
     return saved;
+  }, [forceRender, viewModel]);
+  const retryRefresh = React.useCallback(async (): Promise<void> => {
+    const request = viewModel.retryRefresh();
+    forceRender();
+    await request;
+    forceRender();
   }, [forceRender, viewModel]);
   const loadProjectOptions = React.useCallback(
     (keyword: string, nextLink?: string) => viewModel.getProjectPage(keyword, nextLink),
@@ -394,6 +405,24 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
       {viewModel.errorMessage && (
         <MessageBar messageBarType={MessageBarType.error} role="alert" dismissButtonAriaLabel="Đóng thông báo lỗi" onDismiss={() => { viewModel.errorMessage = undefined; forceRender(); }}>
           {viewModel.errorMessage}
+        </MessageBar>
+      )}
+
+      {viewModel.refreshErrorMessage && (
+        <MessageBar
+          messageBarType={MessageBarType.warning}
+          role="status"
+          aria-live="polite"
+        >
+          <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <span>{viewModel.refreshErrorMessage}</span>
+            <DefaultButton
+              text="Thử tải lại"
+              disabled={viewModel.isRefreshing}
+              onClick={() => void retryRefresh()}
+              styles={{ root: { minHeight: "44px" } }}
+            />
+          </Stack>
         </MessageBar>
       )}
 
