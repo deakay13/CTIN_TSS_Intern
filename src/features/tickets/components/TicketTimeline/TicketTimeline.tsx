@@ -126,20 +126,28 @@ const internalRmaLinkIndex = (event: ITicketEvent): number =>
 
 const mappedRmaLink = (event: ITicketEvent): IWorklogLink | undefined => {
   const index = internalRmaLinkIndex(event);
-  if (index < 0 || typeof event.changes.content !== "string" || !event.changes.content.trim()) return undefined;
+
+  if (index < 0 || !Object.prototype.hasOwnProperty.call(event.changes, "content")) return undefined;
   return event.links?.[index];
 };
 
 const renderEventDetail = (event: ITicketEvent): React.ReactNode => {
-  const values = eventDetailValues(event);
-  if (!values.length) return undefined;
-
   const rmaLink = mappedRmaLink(event);
+  const values = eventDetailValues(event);
+  const detailValues = values.length
+    ? values.map((item) => item.key === "content" && !item.value.trim() && rmaLink
+      ? { ...item, value: rmaLink.label || "Mở hồ sơ RMA" }
+      : item)
+    : rmaLink
+      ? [{ key: "content", label: CHANGE_LABELS.content, value: rmaLink.label || "Mở hồ sơ RMA" }]
+      : values;
+  if (!detailValues.length) return undefined;
+
   if (!rmaLink) {
-    return values.map((item) => `${item.label}: ${item.value}`).join(" · ");
+    return detailValues.map((item) => `${item.label}: ${item.value}`).join(" · ");
   }
 
-  return values.map((item, index) => (
+  return detailValues.map((item, index) => (
     <React.Fragment key={`${item.key}-${index}`}>
       {index > 0 && " · "}
       {item.label}: {item.key === "content" && rmaLink ? (
@@ -161,6 +169,17 @@ const standaloneActivityLinks = (event: ITicketEvent): readonly IWorklogLink[] =
   const mappedIndex = internalRmaLinkIndex(event);
   const hasMappedContent = Boolean(mappedRmaLink(event));
   return (event.links || []).filter((_, index) => !hasMappedContent || index !== mappedIndex);
+};
+
+const pendingActivityMessage = (event: ITicketEvent): string | undefined => {
+  if (event.persistenceState !== "Pending") return undefined;
+  if (event.activityType === "Worklog" || event.activityType === "WorklogCorrection") {
+    return "Attachment đang chờ hoàn tất.";
+  }
+  if (event.activityType === "Assign" || event.type === "Assigned") {
+    return "Phân công đang chờ đồng bộ người tham gia.";
+  }
+  return "Hoạt động đang chờ hoàn tất đồng bộ.";
 };
 
 export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
@@ -187,7 +206,7 @@ export const TicketTimeline: React.FC<ITicketTimelineProps> = ({
               <strong>{eventLabel(event)}</strong>
               <span>{event.actor.displayName}</span>
               {renderEventDetail(event) && <p>{renderEventDetail(event)}</p>}
-              {event.persistenceState === "Pending" && <p role="status">Attachment đang chờ hoàn tất.</p>}
+              {pendingActivityMessage(event) && <p role="status">{pendingActivityMessage(event)}</p>}
               {event.correctionOfActivityId && <p>Correction của Worklog #{event.correctionOfActivityId}</p>}
               {standaloneActivityLinks(event).length > 0 && <ul aria-label="Liên kết của hoạt động" className={styles.activityLinks}>{standaloneActivityLinks(event).map((link, linkIndex) => {
                 const label = link.label || link.url;

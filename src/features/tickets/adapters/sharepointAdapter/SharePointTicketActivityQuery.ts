@@ -20,6 +20,7 @@ interface IActivityRow {
   OccurredAt?: string;
   LinksJson?: string;
   PersistenceState?: TicketActivityPersistenceState;
+  IdempotencyKey?: string;
   Author?: IActivityAuthor;
   __metadata?: { etag?: string };
   "@odata.etag"?: string;
@@ -58,7 +59,7 @@ export class SharePointTicketActivityQuery
     const result = await this.getItems<IActivityRow>(this.listTitle(), {
       select: [
         "Id", "ActivityType", "Content", "PreviousValueJson", "NewValueJson",
-        "DurationMinutes", "OccurredAt", "LinksJson", "PersistenceState",
+        "DurationMinutes", "OccurredAt", "LinksJson", "PersistenceState", "IdempotencyKey",
         "Author/EMail", "Author/Title", "TicketId/Id", "Created", "OData__UIVersionString",
       ],
       expand: ["Author", "TicketId"],
@@ -86,6 +87,7 @@ export class SharePointTicketActivityQuery
         "OccurredAt",
         "LinksJson",
         "PersistenceState",
+        "IdempotencyKey",
         "Author/EMail",
         "Author/Title",
         "TicketId/Id",
@@ -111,7 +113,7 @@ export class SharePointTicketActivityQuery
     const result = await this.getItems<IActivityRow>(this.listTitle(), {
       select: [
         "Id", "ActivityType", "Content", "PreviousValueJson", "NewValueJson",
-        "DurationMinutes", "OccurredAt", "LinksJson", "PersistenceState",
+        "DurationMinutes", "OccurredAt", "LinksJson", "PersistenceState", "IdempotencyKey",
         "Author/EMail", "Author/Title", "TicketId/Id", "Created", "OData__UIVersionString",
       ],
       expand: ["Author", "TicketId"],
@@ -130,16 +132,24 @@ export class SharePointTicketActivityQuery
       const actorId = item.Author?.EMail || item.Author?.Title;
       if (!actorId) throw new Error(`Ticket activity #${item.Id || "?"} has no SharePoint Author.`);
       if (!item.ActivityType) throw new Error(`Ticket activity #${item.Id || "?"} has no ActivityType.`);
+      const links = parseLinks(item.LinksJson);
+      const content = typeof item.Content === "string"
+        ? toPlainActivityText(item.Content)
+        : undefined;
       return {
         id: item.Id,
+        idempotencyKey: item.IdempotencyKey?.trim() || undefined,
         type: item.ActivityType,
         actorId,
         occurredAt,
-        content: toPlainActivityText(item.Content),
+        // RMA activities are linked to the RMA record. If an older or
+        // inconsistent SharePoint response omits Content, keep the timeline
+        // actionable instead of rendering an empty detail row.
+        content: content || inferRmaActivityContent(item.IdempotencyKey, links),
         durationMinutes: item.DurationMinutes,
         previousValueJson: item.PreviousValueJson,
         newValueJson: item.NewValueJson,
-        links: parseLinks(item.LinksJson),
+        links,
         persistenceState: item.PersistenceState || "Completed",
         correctionOfActivityId: parseCorrectionActivityId(item.NewValueJson),
         correctionReason: parseCorrectionReason(item.NewValueJson),
@@ -168,6 +178,42 @@ function parseLinks(value?: string): readonly IWorklogLink[] {
     return [];
   }
 }
+
+const KNOWN_RMA_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "Created", "Updated", "OwnerChanged", "SubmittedToVendor", "VendorProcessingStarted",
+  "GoodDeviceReceived", "ReplacementFinalized", "InstallationVerified", "DefectiveDeviceReceived",
+  "DefectiveDeviceReturned", "Closed", "VendorRejected", "Cancelled", "Reopened",
+  "Correction", "OperationFailed",
+]);
+
+const isRmaLink = (link: IWorklogLink): boolean => {
+  try {
+    const parsed = new URL(link.url);
+    return /(?:^|[?#/&])assets(?:[/?&#]|$)/i.test(parsed.hash || parsed.pathname)
+      && /(?:^|[?&])section=rma(?:&|$)/i.test(parsed.hash || parsed.search);
+  } catch {
+    return false;
+  }
+};
+
+const inferRmaEventType = (idempotencyKey?: string): string | undefined => {
+  if (!idempotencyKey) return undefined;
+  return idempotencyKey
+    .split(":")
+    .reverse()
+    .find((part) => KNOWN_RMA_EVENT_TYPES.has(part));
+};
+
+const inferRmaActivityContent = (
+  idempotencyKey: string | undefined,
+  links: readonly IWorklogLink[],
+): string | undefined => {
+  const rmaLink = links.find(isRmaLink);
+  if (!rmaLink) return undefined;
+  const label = rmaLink.label || "RMA";
+  const eventType = inferRmaEventType(idempotencyKey);
+  return eventType ? `[RMA] ${label} - ${eventType}` : `[RMA] ${label}`;
+};
 
 function isAllowedWorklogUrl(value: string): boolean {
   try {

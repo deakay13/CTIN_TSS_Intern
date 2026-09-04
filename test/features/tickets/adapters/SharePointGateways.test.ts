@@ -528,6 +528,35 @@ describe("SharePoint Gateways Unit Test Suite", () => {
 
       expect(logs).toEqual([]);
     });
+
+    it("keeps an RMA activity actionable when SharePoint omits its Content", async () => {
+      const activityQuery = new SharePointTicketActivityQuery(dummyContext);
+      const getItems = jest.spyOn(activityQuery, "getItems").mockResolvedValue({
+        items: [{
+          Id: 901,
+          ActivityType: "Worklog",
+          OccurredAt: "2026-09-04T01:02:03.000Z",
+          IdempotencyKey: "RMA:4:rma-ui-4-return:DefectiveDeviceReturned:TICKET",
+          LinksJson: JSON.stringify([{
+            label: "RMA-20260903-OPEN5C59",
+            url: "https://test.local/sites/tss#/assets?section=rma&rmaId=4",
+          }]),
+          PersistenceState: "Completed",
+          Author: { EMail: "engineer@ctin.vn" },
+        }],
+      });
+
+      const logs = await activityQuery.list(42);
+
+      expect(logs[0]).toEqual(expect.objectContaining({
+        id: 901,
+        idempotencyKey: "RMA:4:rma-ui-4-return:DefectiveDeviceReturned:TICKET",
+        content: "[RMA] RMA-20260903-OPEN5C59 - DefectiveDeviceReturned",
+      }));
+      expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
+        select: expect.arrayContaining(["IdempotencyKey"]),
+      }));
+    });
   });
 
   describe("SharePointTicketActivityAttachmentGateway", () => {

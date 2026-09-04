@@ -10,6 +10,7 @@ import {
   mapCatalogPriorities,
   mapCatalogTicketTypes,
   getWorkflowCapabilities,
+  dedupeTicketActivityRecords,
   type ITicketUiRuntime,
 } from "@features/tickets/adapters/TicketUiAdapters";
 import type { ITicketReadModel, ICreateTicketCommand, ITicketCommandResult, ITicketQueryInput } from "@features/tickets/contracts/ITicketContracts";
@@ -907,6 +908,26 @@ describe("TicketUiAdapters", () => {
       expect(events).toHaveLength(1);
       expect(events[0].actor.email).toBe("agent@ctin.vn");
       expect(events[0].changes.content).toBe("Status updated to InProgress");
+    });
+
+    it("suppresses only duplicate stable activity identities while preserving distinct RMA events", async () => {
+      const records = [
+        { id: 3, idempotencyKey: "RMA:4:event-a:TICKET", type: "Worklog", actorId: "rma@ctin.vn", occurredAt: new Date("2026-08-04T11:00:00Z"), content: "[RMA] event-a" },
+        { id: 4, idempotencyKey: "RMA:4:event-a:TICKET", type: "Worklog", actorId: "rma@ctin.vn", occurredAt: new Date("2026-08-04T11:01:00Z"), content: "[RMA] event-a" },
+        { id: 5, idempotencyKey: "RMA:4:event-b:TICKET", type: "Worklog", actorId: "rma@ctin.vn", occurredAt: new Date("2026-08-04T11:02:00Z"), content: "[RMA] event-b" },
+        { id: 6, type: "Status", actorId: "agent@ctin.vn", occurredAt: new Date("2026-08-04T11:03:00Z"), content: "Legacy row" },
+      ];
+
+      expect(dedupeTicketActivityRecords(records)).toEqual([records[0], records[2], records[3]]);
+
+      const runtime: ITicketUiRuntime = {
+        commandService: {} as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+        activityQuery: { list: jest.fn().mockResolvedValue(records) },
+      };
+      await expect(new TicketDetailAdapter(runtime).loadEvents(100)).resolves.toHaveLength(3);
     });
   });
 

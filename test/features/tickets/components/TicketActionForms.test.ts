@@ -265,6 +265,42 @@ describe("Tickets - Action Forms Suite", () => {
       renderer.unmount();
     });
 
+    it("describes a pending assignment as participant synchronization, not attachment upload", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "Assigned",
+          activityType: "Assign",
+          actor: { email: "lead@ctin.vn", displayName: "Trưởng nhóm" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          persistenceState: "Pending",
+          changes: { content: "Assign by lead@ctin.vn" },
+        }],
+      }));
+
+      const output = JSON.stringify(renderer.toJSON());
+      expect(output).toContain("Phân công đang chờ đồng bộ người tham gia.");
+      expect(output).not.toContain("Attachment đang chờ hoàn tất.");
+      renderer.unmount();
+    });
+
+    it("keeps the attachment message only for a pending Worklog", () => {
+      const renderer = create(React.createElement(TicketTimeline, {
+        events: [{
+          ticketId: 71,
+          type: "StatusChanged",
+          activityType: "Worklog",
+          actor: { email: "engineer@ctin.vn", displayName: "Kỹ sư hỗ trợ" },
+          occurredAt: new Date("2026-08-11T08:00:00.000Z"),
+          persistenceState: "Pending",
+          changes: { content: "Đang tải bằng chứng" },
+        }],
+      }));
+
+      expect(JSON.stringify(renderer.toJSON())).toContain("Attachment đang chờ hoàn tất.");
+      renderer.unmount();
+    });
+
     it("keeps internal RMA activity links in the current tab and external links in a new tab", () => {
       const renderer = create(React.createElement(TicketTimeline, {
         events: [{

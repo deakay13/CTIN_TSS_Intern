@@ -65,6 +65,28 @@ import {
 } from "../contracts/TicketAuthorization";
 
 export { mapCanonicalStatusToUiStatus, mapReadModelToQueueItem, mapReadModelToTicket } from "./TicketUiReadModelMapper";
+export const dedupeTicketActivityRecords = (
+  records: readonly ITicketActivityRecord[],
+): readonly ITicketActivityRecord[] => {
+  const seen = new Set<string>();
+  return records.filter((record) => {
+    const identity = record.idempotencyKey?.trim()
+      ? `idempotency:${record.idempotencyKey.trim()}`
+      : record.id
+        ? `id:${record.id}`
+        : undefined;
+    if (!identity) return true;
+    if (seen.has(identity)) {
+      ticketDiagnosticWarn("[TKT_ACTIVITY_DUPLICATE_SUPPRESSED]", {
+        activityId: record.id,
+        idempotencyKey: record.idempotencyKey,
+      });
+      return false;
+    }
+    seen.add(identity);
+    return true;
+  });
+};
 
 export interface ITicketWorkflowCapabilitiesGateway {
   get(actor: ITicketActor, ticket: ITicketReadModel): Promise<Readonly<Record<string, boolean>>>;
@@ -900,9 +922,10 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
     if (!this.runtime.activityQuery) {
       return [];
     }
-    const records = this.runtime.activityQuery.listPage
+    const loadedRecords = this.runtime.activityQuery.listPage
       ? await this.loadAllActivityPages(ticketId)
       : await this.runtime.activityQuery.list(ticketId);
+    const records = dedupeTicketActivityRecords(loadedRecords);
     const attachmentsByActivityId = new Map<number, readonly ISharePointAttachment[]>();
     if (this.runtime.activityAttachmentGateway) {
       const attachmentRecords = records.filter((record) =>

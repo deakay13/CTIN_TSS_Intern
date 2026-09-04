@@ -213,4 +213,64 @@ describe("SharePointTicketParticipantRepository", () => {
       ParticipantKey: "101:27:Collaborator",
     });
   });
+
+  it("backfills both Person fields when reactivating an existing participant row", async () => {
+    const repository = new SharePointTicketParticipantRepository(context) as any;
+    repository.ensureUser = jest.fn().mockResolvedValue(27);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 9, IsActive: false }] });
+    const updateItem = jest.spyOn(repository, "updateItem").mockResolvedValue({});
+
+    await repository.add({
+      ticketId: 101,
+      participantLogin: "support@ctin.vn",
+      role: "Collaborator",
+    });
+
+    expect(updateItem).toHaveBeenCalledWith("TSS_TicketParticipants", 9, {
+      ParticipantId: 27,
+      ParticipantIdId: 27,
+      IsActive: true,
+    });
+  });
+
+  it("reads back the exact active assignee and collaborator set after synchronization", async () => {
+    const repository = new SharePointTicketParticipantRepository(context) as any;
+    repository.ensureUser = jest.fn()
+      .mockResolvedValueOnce(27)
+      .mockResolvedValueOnce(30);
+    jest.spyOn(repository, "getItems")
+      .mockResolvedValueOnce({ items: [{ Id: 8, Role: "Collaborator", IsActive: "true", ParticipantId: { EMail: "old@ctin.vn" } }] })
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ items: [] });
+    jest.spyOn(repository, "addItem").mockResolvedValue({});
+    const updateItem = jest.spyOn(repository, "updateItem").mockResolvedValue({});
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 9, Role: "Assignee", IsActive: "1", ParticipantId: { EMail: "engineer@ctin.vn" } },
+      { Id: 10, Role: "Collaborator", IsActive: true, ParticipantId: { EMail: "support@ctin.vn" } },
+    ]);
+
+    await repository.synchronizeAssignment({
+      ticketId: 101,
+      primaryAssigneeLogin: "engineer@ctin.vn",
+      collaboratorLogins: ["support@ctin.vn"],
+    });
+
+    expect(updateItem).toHaveBeenCalledWith("TSS_TicketParticipants", 8, { IsActive: false });
+  });
+
+  it("fails synchronization when the persisted participant set is incomplete", async () => {
+    const repository = new SharePointTicketParticipantRepository(context) as any;
+    repository.ensureUser = jest.fn().mockResolvedValue(27);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+    jest.spyOn(repository, "addItem").mockResolvedValue({});
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 9, Role: "Assignee", IsActive: true, ParticipantId: { EMail: "engineer@ctin.vn" } },
+    ]);
+
+    await expect(repository.synchronizeAssignment({
+      ticketId: 101,
+      primaryAssigneeLogin: "engineer@ctin.vn",
+      collaboratorLogins: ["support@ctin.vn"],
+    })).rejects.toThrow("participant synchronization read-back failed");
+  });
 });

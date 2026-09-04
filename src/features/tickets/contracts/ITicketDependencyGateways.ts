@@ -114,6 +114,8 @@ export interface ITicketParticipantGateway {
 
 export interface ITicketActivityRecord {
   readonly id?: number;
+  /** Stable write identity used to suppress duplicate rows during read/pagination. */
+  readonly idempotencyKey?: string;
   readonly type: string;
   readonly actorId: string;
   readonly occurredAt: Date;

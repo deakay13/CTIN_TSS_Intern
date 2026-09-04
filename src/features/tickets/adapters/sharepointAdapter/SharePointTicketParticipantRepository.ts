@@ -8,7 +8,7 @@ interface IParticipantRow {
   Id?: number;
   TicketIdId?: number;
   Role?: string;
-  IsActive?: boolean;
+  IsActive?: unknown;
   ParticipantId?: { EMail?: string };
 }
 
@@ -27,7 +27,13 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     });
     if (existing.items.length > 1) throw new Error(`Duplicate TicketParticipant rows exist for ${participantKey}.`);
     if (existing.items[0]?.Id) {
-      await this.updateItem(listTitle, existing.items[0].Id, { IsActive: true });
+      // Backfill both Person fields when reactivating a legacy row. The live
+      // list still requires `Participant` as well as canonical `ParticipantId`.
+      await this.updateItem(listTitle, existing.items[0].Id, {
+        ParticipantId: participantId,
+        ParticipantIdId: participantId,
+        IsActive: true,
+      });
       return;
     }
     await this.addItem(listTitle, {
@@ -71,7 +77,7 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
       `${primary}:Assignee`,
       ...collaborators.map((login) => `${login}:Collaborator`),
     ]);
-    const current = await this.getItems<{ Id?: number; Role?: string; IsActive?: boolean; ParticipantId?: { EMail?: string } }>(this.listTitle(), {
+    const current = await this.getItems<{ Id?: number; Role?: string; IsActive?: unknown; ParticipantId?: { EMail?: string } }>(this.listTitle(), {
       select: ["Id", "Role", "IsActive", "ParticipantId/EMail"],
       expand: ["ParticipantId"],
       filter: `TicketIdId eq ${input.ticketId}`,
@@ -82,13 +88,23 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
       await this.add({ ticketId: input.ticketId, participantLogin: collaborator, role: "Collaborator" });
     }
     await Promise.all(current.items
-      .filter((item) => item.IsActive && (item.Role === "Assignee" || item.Role === "Collaborator"))
+      .filter((item) => isActiveParticipant(item.IsActive) && (item.Role === "Assignee" || item.Role === "Collaborator"))
       .filter((item) => {
         const email = item.ParticipantId?.EMail?.trim().toLowerCase();
         return !email || !desired.has(`${email}:${item.Role}`);
       })
       .filter((item) => item.Id)
       .map((item) => this.updateItem(this.listTitle(), item.Id as number, { IsActive: false })));
+
+    const persisted = await this.list(input.ticketId);
+    const persistedAssignment = new Set(persisted
+      .filter((item) => item.isActive && (item.role === "Assignee" || item.role === "Collaborator"))
+      .map((item) => `${item.login.trim().toLowerCase()}:${item.role}`));
+    const missing = Array.from(desired).filter((key) => !persistedAssignment.has(key));
+    const unexpected = Array.from(persistedAssignment).filter((key) => !desired.has(key));
+    if (missing.length || unexpected.length) {
+      throw new Error(`Ticket #${input.ticketId} participant synchronization read-back failed. Missing: ${missing.join(", ") || "none"}; unexpected: ${unexpected.join(", ") || "none"}.`);
+    }
   }
 
   public async getPrimary(ticketId: number): Promise<string | undefined> {
@@ -111,7 +127,7 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
       id: this.requiredId(item.Id),
       login: this.requiredText(item.ParticipantId?.EMail),
       role: this.requiredRole(item.Role),
-      isActive: item.IsActive === true,
+      isActive: isActiveParticipant(item.IsActive),
     }));
   }
 
@@ -177,4 +193,9 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     if (value === "Assignee" || value === "Collaborator" || value === "Approver") return value;
     throw new Error(`Ticket participant has invalid Role '${String(value)}'.`);
   }
+}
+
+function isActiveParticipant(value: unknown): boolean {
+  if (value === true || value === 1) return true;
+  return typeof value === "string" && ["true", "1"].includes(value.trim().toLowerCase());
 }

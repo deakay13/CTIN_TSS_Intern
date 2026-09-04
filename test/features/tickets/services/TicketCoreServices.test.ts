@@ -141,6 +141,23 @@ describe("Tickets - Core Services Suite", () => {
       await expect(coordinator.assign(command)).resolves.toMatchObject({ ok: false, code: "ConcurrencyConflict" });
       expect(synchronizeAssignmentParticipants).not.toHaveBeenCalled();
     });
+
+    it("keeps the assignment journal pending when participant read-back fails", async () => {
+      const appendActivity = jest.fn().mockResolvedValue({ id: 82, version: "1", persistenceState: "Pending" });
+      const update = jest.fn().mockResolvedValue({ ...ticket, status: "Assigned", version: "3" });
+      const synchronizeAssignmentParticipants = jest.fn().mockRejectedValue(new Error("participant synchronization read-back failed"));
+      const updateActivityPersistenceState = jest.fn().mockResolvedValue(undefined);
+      const store = { getById: jest.fn().mockResolvedValue(ticket), update, appendActivity, synchronizeAssignmentParticipants, updateActivityPersistenceState };
+      const effects = new TicketPostCommitEffects({ signalMilestone: jest.fn() } as any, { notify: jest.fn() } as any, jest.fn());
+      const coordinator = new TicketAssignmentCoordinator(store as any, { canPerform: jest.fn().mockResolvedValue(true) } as any, { validate: jest.fn().mockResolvedValue({ allowed: true }) }, effects, appendActivity, () => "3");
+
+      await expect(coordinator.assign(command)).resolves.toMatchObject({
+        ok: true,
+        code: "CompletedWithWarnings",
+        warning: expect.stringContaining("đồng bộ người tham gia đang chờ xử lý"),
+      });
+      expect(updateActivityPersistenceState).not.toHaveBeenCalled();
+    });
   });
 
   describe("TicketPostCommitEffects", () => {
