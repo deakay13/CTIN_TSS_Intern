@@ -68,7 +68,14 @@ export class TicketAssignmentCoordinator {
         if (this.store.addParticipant) for (const collaborator of collaborators) await this.store.addParticipant(updated.id, collaborator, "Collaborator");
       }
       await this.store.updateActivityPersistenceState?.(pending.id, "Completed", pending.version);
-    } catch (_error) {
+    } catch (error) {
+
+      const detail = error instanceof Error ? error.message : String(error);
+      ticketDiagnosticWarn("[TKT_ASSIGNMENT_PARTICIPANT_SYNC_FAILED]", JSON.stringify({
+        ticketId: updated.id,
+        correlationId: command.correlationId,
+        detail: detail.slice(0, 1000),
+      }));
       return { ok: true, value: updated, code: "CompletedWithWarnings", warning: `Ticket ${updated.ticketCode} đã được phân công nhưng đồng bộ người tham gia đang chờ xử lý (${command.correlationId}).` };
     }
     try {

@@ -192,11 +192,12 @@ describe("SharePointTicketNotificationGateway", () => {
 });
 
 describe("SharePointTicketParticipantRepository", () => {
-  it("writes both live required Person fields when adding a participant", async () => {
+  it("writes both live required Person fields through the form contract", async () => {
     const repository = new SharePointTicketParticipantRepository(context) as any;
     repository.ensureUser = jest.fn().mockResolvedValue(27);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
-    const addItem = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 1 });
+    repository.ticketLookupFormValue = jest.fn().mockResolvedValue("101;#Test ticket");
+    const addWithFormValues = jest.spyOn(repository, "addWithFormValues").mockResolvedValue(undefined);
 
     await repository.add({
       ticketId: 101,
@@ -204,22 +205,28 @@ describe("SharePointTicketParticipantRepository", () => {
       role: "Collaborator",
     });
 
-    expect(addItem).toHaveBeenCalledWith("TSS_TicketParticipants", {
-      Title: "101:27:Collaborator",
-      TicketIdId: 101,
-      ParticipantId: 27,
-      ParticipantIdId: 27,
-      Role: "Collaborator",
-      IsActive: true,
-      ParticipantKey: "101:27:Collaborator",
-    });
+    expect(addWithFormValues).toHaveBeenCalledWith("TSS_TicketParticipants", [
+      { FieldName: "Title", FieldValue: "101:27:Collaborator" },
+      { FieldName: "TicketId", FieldValue: "101;#Test ticket" },
+      {
+        FieldName: "Participant",
+        FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\",\"DisplayText\":\"support@ctin.vn\"}]",
+      },
+      {
+        FieldName: "ParticipantId",
+        FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\",\"DisplayText\":\"support@ctin.vn\"}]",
+      },
+      { FieldName: "Role", FieldValue: "Collaborator" },
+      { FieldName: "IsActive", FieldValue: "1" },
+      { FieldName: "ParticipantKey", FieldValue: "101:27:Collaborator" },
+    ]);
   });
 
-  it("backfills both Person fields when reactivating an existing participant row", async () => {
+  it("backfills both Person fields through the form contract when reactivating a row", async () => {
     const repository = new SharePointTicketParticipantRepository(context) as any;
     repository.ensureUser = jest.fn().mockResolvedValue(27);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 9, IsActive: false }] });
-    const updateItem = jest.spyOn(repository, "updateItem").mockResolvedValue({});
+    const updateWithFormValues = jest.spyOn(repository, "updateWithFormValues").mockResolvedValue(undefined);
 
     await repository.add({
       ticketId: 101,
@@ -227,12 +234,18 @@ describe("SharePointTicketParticipantRepository", () => {
       role: "Collaborator",
     });
 
-    expect(updateItem).toHaveBeenCalledWith("TSS_TicketParticipants", 9, {
-      Title: "101:27:Collaborator",
-      ParticipantId: 27,
-      ParticipantIdId: 27,
-      IsActive: true,
-    });
+    expect(updateWithFormValues).toHaveBeenCalledWith("TSS_TicketParticipants", 9, [
+      { FieldName: "Title", FieldValue: "101:27:Collaborator" },
+      {
+        FieldName: "Participant",
+        FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\",\"DisplayText\":\"support@ctin.vn\"}]",
+      },
+      {
+        FieldName: "ParticipantId",
+        FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\",\"DisplayText\":\"support@ctin.vn\"}]",
+      },
+      { FieldName: "IsActive", FieldValue: "1" },
+    ]);
   });
 
   it("reads back the exact active assignee and collaborator set after synchronization", async () => {
@@ -244,7 +257,8 @@ describe("SharePointTicketParticipantRepository", () => {
       .mockResolvedValueOnce({ items: [{ Id: 8, Role: "Collaborator", IsActive: "true", ParticipantId: { EMail: "old@ctin.vn" } }] })
       .mockResolvedValueOnce({ items: [] })
       .mockResolvedValueOnce({ items: [] });
-    jest.spyOn(repository, "addItem").mockResolvedValue({});
+    repository.ticketLookupFormValue = jest.fn().mockResolvedValue("101;#Test ticket");
+    jest.spyOn(repository, "addWithFormValues").mockResolvedValue(undefined);
     const updateItem = jest.spyOn(repository, "updateItem").mockResolvedValue({});
     jest.spyOn(repository, "getAllItems").mockResolvedValue([
       { Id: 9, Role: "Assignee", IsActive: "1", ParticipantId: { EMail: "engineer@ctin.vn" } },
@@ -264,7 +278,8 @@ describe("SharePointTicketParticipantRepository", () => {
     const repository = new SharePointTicketParticipantRepository(context) as any;
     repository.ensureUser = jest.fn().mockResolvedValue(27);
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
-    jest.spyOn(repository, "addItem").mockResolvedValue({});
+    repository.ticketLookupFormValue = jest.fn().mockResolvedValue("101;#Test ticket");
+    jest.spyOn(repository, "addWithFormValues").mockResolvedValue(undefined);
     jest.spyOn(repository, "getAllItems").mockResolvedValue([
       { Id: 9, Role: "Assignee", IsActive: true, ParticipantId: { EMail: "engineer@ctin.vn" } },
     ]);
@@ -274,5 +289,39 @@ describe("SharePointTicketParticipantRepository", () => {
       primaryAssigneeLogin: "engineer@ctin.vn",
       collaboratorLogins: ["support@ctin.vn"],
     })).rejects.toThrow("participant synchronization read-back failed");
+  });
+
+  it("uses a form endpoint payload instead of the ambiguous ParticipantId primitive", async () => {
+    const post = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: jest.fn().mockResolvedValue(JSON.stringify({
+        value: [
+          { FieldName: "Title", FieldValue: "101:27:Collaborator", HasException: false },
+          { FieldName: "Id", FieldValue: "12", HasException: false },
+        ],
+      })),
+    });
+    const repository = new SharePointTicketParticipantRepository({
+      pageContext: { web: { absoluteUrl: "https://contoso.sharepoint.com/sites/TestSite" } },
+      spHttpClient: { post } as any,
+    } as any) as any;
+    repository.listRootUrl = jest.fn().mockResolvedValue("https://contoso.sharepoint.com/sites/TestSite/Lists/TSS_TicketParticipants");
+    repository.webAbsoluteUrl = "https://contoso.sharepoint.com/sites/TestSite";
+    repository.sanitizeListTitle = (value: string) => value;
+
+    await repository.addWithFormValues("TSS_TicketParticipants", [
+      { FieldName: "Participant", FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\"}]" },
+      { FieldName: "ParticipantId", FieldValue: "[{\"Key\":\"i:0#.f|membership|support@ctin.vn\"}]" },
+    ]);
+
+    const body = JSON.parse(post.mock.calls[0][2].body);
+    expect(body.formValues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ FieldName: "Participant" }),
+      expect.objectContaining({ FieldName: "ParticipantId" }),
+    ]));
+    expect(body).not.toHaveProperty("ParticipantIdId");
+    expect(body.formValues.every((item: any) => !Object.prototype.hasOwnProperty.call(item, "__metadata"))).toBe(true);
+    expect(body.formValues.find((item: any) => item.FieldName === "ParticipantId").FieldValue).toContain("Key");
   });
 });

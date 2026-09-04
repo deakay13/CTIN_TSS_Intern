@@ -24,7 +24,7 @@ describe("Tickets filter responsive checkpoints", () => {
 
   it("keeps the advanced filter action at the same control height as the dropdowns", () => {
     expect(stylesheet).toMatch(
-      /\.quickFilterButton\s*\{[\s\S]*?border-radius: 8px;[\s\S]*?min-height: 42px;[\s\S]*?padding: 12px 16px;/,
+      /\.quickFilterControls \.quickFilterButton\s*\{[\s\S]*?height: 42px !important;[\s\S]*?min-height: 42px !important;[\s\S]*?padding: 12px 16px !important;/,
     );
   });
 });

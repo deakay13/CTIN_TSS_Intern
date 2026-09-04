@@ -1,6 +1,11 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
-import { ENV_TSS_TARGET_SITE_URL, ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE } from "@config/EnvConfig";
+import {
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE,
+  ENV_TSS_TICKETS_LIST_TITLE,
+} from "@config/EnvConfig";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 import ListRepository from "@core/repositories/ListRepository";
 
 export type TicketParticipantRole = "Assignee" | "Collaborator" | "Approver";
@@ -10,6 +15,18 @@ interface IParticipantRow {
   Role?: string;
   IsActive?: unknown;
   ParticipantId?: { EMail?: string };
+}
+
+interface IFormValue {
+  FieldName: string;
+  FieldValue: string;
+}
+
+interface IFormUpdateResult {
+  FieldName?: string;
+  FieldValue?: string;
+  ErrorMessage?: string | null;
+  HasException?: boolean | string;
 }
 
 /** TKT-owned participant persistence; no hard delete to preserve assignment audit. */
@@ -27,32 +44,30 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     });
     if (existing.items.length > 1) throw new Error(`Duplicate TicketParticipant rows exist for ${participantKey}.`);
     if (existing.items[0]?.Id) {
-      // Backfill both Person fields when reactivating a legacy row. The live
-      // list still requires `Title`, `Participant` and canonical `ParticipantId`.
-      await this.updateItem(listTitle, existing.items[0].Id, {
-        // SharePoint keeps the built-in Title column required. Use the same
-        // deterministic key as the idempotency key so reactivation never
-        // changes the participant's business identity.
-        Title: participantKey,
-        ParticipantId: participantId,
-        ParticipantIdId: participantId,
-        IsActive: true,
-      });
+      // The UAT list has two required Person fields (`Participant` and
+      // `ParticipantId`). A normal OData payload cannot address the legacy
+      // `Participant` scalar because its REST property collides with the
+      // `ParticipantId` navigation property. The form endpoint addresses both
+      // fields by their internal names and avoids that collision.
+      await this.updateWithFormValues(listTitle, existing.items[0].Id, [
+        { FieldName: "Title", FieldValue: participantKey },
+        { FieldName: "Participant", FieldValue: this.personFormValue(input.participantLogin) },
+        { FieldName: "ParticipantId", FieldValue: this.personFormValue(input.participantLogin) },
+        { FieldName: "IsActive", FieldValue: "1" },
+      ]);
       return;
     }
-    await this.addItem(listTitle, {
-      // The live list keeps the built-in Title column required even though it
-      // is not shown in the TKT UI.
-      Title: participantKey,
-      TicketIdId: input.ticketId,
-      // The live list still has the legacy required `Participant` Person
-      // field alongside the canonical `ParticipantId` field.
-      ParticipantId: participantId,
-      ParticipantIdId: participantId,
-      Role: input.role,
-      IsActive: true,
-      ParticipantKey: participantKey,
-    });
+    await this.addWithFormValues(listTitle, [
+      // SharePoint keeps the built-in Title column required even though it is
+      // not shown in the TKT UI. Use the deterministic participant key.
+      { FieldName: "Title", FieldValue: participantKey },
+      { FieldName: "TicketId", FieldValue: await this.ticketLookupFormValue(input.ticketId) },
+      { FieldName: "Participant", FieldValue: this.personFormValue(input.participantLogin) },
+      { FieldName: "ParticipantId", FieldValue: this.personFormValue(input.participantLogin) },
+      { FieldName: "Role", FieldValue: input.role },
+      { FieldName: "IsActive", FieldValue: "1" },
+      { FieldName: "ParticipantKey", FieldValue: participantKey },
+    ]);
   }
 
   public async assignPrimary(ticketId: number, participantLogin: string): Promise<void> {
@@ -178,6 +193,146 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
 
   public async deactivate(participantId: number): Promise<void> {
     await this.updateItem(this.listTitle(), participantId, { IsActive: false });
+  }
+
+  private async addWithFormValues(listTitle: string, formValues: readonly IFormValue[]): Promise<void> {
+    const listRootUrl = await this.listRootUrl(listTitle);
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${this.sanitizeListTitle(listTitle)}')/AddValidateUpdateItemUsingPath`;
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      endpoint,
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=nometadata",
+          "Content-Type": "application/json;odata=nometadata",
+          "OData-Version": "3.0",
+        },
+        body: JSON.stringify({
+          listItemCreateInfo: {
+            FolderPath: { DecodedUrl: listRootUrl },
+            UnderlyingObjectType: 0,
+          },
+          formValues: this.toFormValues(formValues),
+          bNewDocumentUpdate: false,
+        }),
+      },
+      { maxRetries: 0 },
+    );
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Không thể tạo participant qua form endpoint. Mã lỗi ${response.status}. ${responseText.slice(0, 1000)}`);
+    }
+    const results = this.parseFormResults(responseText);
+    const failed = results.find((item) => this.formResultHasError(item));
+    if (failed) {
+      throw new Error(`Không thể tạo participant ở trường ${failed.FieldName || "unknown"}. ${failed.ErrorMessage || "SharePoint form validation failed."}`);
+    }
+    const itemId = results.find((item) => item.FieldName === "Id")?.FieldValue;
+    if (!itemId || !Number.isInteger(Number(itemId)) || Number(itemId) <= 0) {
+      throw new Error("SharePoint tạo participant nhưng không trả về Item ID để xác nhận kết quả.");
+    }
+  }
+
+  private async updateWithFormValues(listTitle: string, itemId: number, formValues: readonly IFormValue[]): Promise<void> {
+    const endpoint = `${this.buildListItemEndpoint(listTitle, itemId)}/validateUpdateListItem`;
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      endpoint,
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=nometadata",
+          "Content-Type": "application/json;odata=nometadata",
+          "OData-Version": "3.0",
+          "IF-MATCH": "*",
+        },
+        body: JSON.stringify({
+          formValues: this.toFormValues(formValues),
+          bNewDocumentUpdate: false,
+        }),
+      },
+      { maxRetries: 0 },
+    );
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Không thể cập nhật participant qua form endpoint. Mã lỗi ${response.status}. ${responseText.slice(0, 1000)}`);
+    }
+    const failed = this.parseFormResults(responseText).find((item) => this.formResultHasError(item));
+    if (failed) {
+      throw new Error(`Không thể cập nhật participant ở trường ${failed.FieldName || "unknown"}. ${failed.ErrorMessage || "SharePoint form validation failed."}`);
+    }
+  }
+
+  private async listRootUrl(listTitle: string): Promise<string> {
+    const cacheKey = `ticket-participant-list-root::${listTitle}`;
+    const cached = this.cache.get(cacheKey);
+    if (typeof cached === "string" && cached) return cached;
+
+    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${this.sanitizeListTitle(listTitle)}')?$select=RootFolder/ServerRelativeUrl&$expand=RootFolder`;
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      endpoint,
+      "GET",
+      { headers: { Accept: "application/json;odata=nometadata" } },
+      { maxRetries: 0 },
+    );
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Không thể xác định root của danh sách ${listTitle}. Mã lỗi ${response.status}. ${responseText.slice(0, 1000)}`);
+    }
+    let payload: any;
+    try {
+      payload = JSON.parse(responseText);
+    } catch (_error) {
+      throw new Error(`Không thể đọc metadata root của danh sách ${listTitle}.`);
+    }
+    const relativeUrl = payload?.RootFolder?.ServerRelativeUrl || payload?.d?.RootFolder?.ServerRelativeUrl;
+    if (typeof relativeUrl !== "string" || !relativeUrl.trim()) {
+      throw new Error(`Danh sách ${listTitle} không trả về RootFolder.ServerRelativeUrl.`);
+    }
+    const absoluteUrl = this.ensureAbsoluteUrl(relativeUrl);
+    this.cache.set(cacheKey, absoluteUrl);
+    return absoluteUrl;
+  }
+
+  private async ticketLookupFormValue(ticketId: number): Promise<string> {
+    if (!ENV_TSS_TICKETS_LIST_TITLE) throw new Error("TSS_TICKETS_LIST_TITLE is not configured.");
+    const ticket = await this.getItemById<{ Title?: string }>(ENV_TSS_TICKETS_LIST_TITLE, ticketId, { select: ["Title"] });
+    const title = ticket?.Title?.trim() || String(ticketId);
+    return `${ticketId};#${title}`;
+  }
+
+  private personFormValue(loginName: string): string {
+    const normalized = loginName.trim();
+    const key = normalized.includes("|") ? normalized : `i:0#.f|membership|${normalized}`;
+    return JSON.stringify([{ Key: key, DisplayText: normalized }]);
+  }
+
+  private toFormValues(formValues: readonly IFormValue[]): readonly IFormValue[] {
+    // AddValidateUpdateItemUsingPath and validateUpdateListItem expect the
+    // SP.ListItemFormUpdateValue shape directly. Unlike normal OData entity
+    // payloads, this form contract rejects an __metadata member.
+    return formValues.map((value) => ({
+      FieldName: value.FieldName,
+      FieldValue: value.FieldValue,
+    }));
+  }
+
+  private parseFormResults(responseText: string): IFormUpdateResult[] {
+    if (!responseText.trim()) return [];
+    let payload: any;
+    try {
+      payload = JSON.parse(responseText);
+    } catch (_error) {
+      throw new Error("SharePoint form endpoint trả về dữ liệu không hợp lệ.");
+    }
+    const results = payload?.value || payload?.d?.results || payload?.d;
+    return Array.isArray(results) ? results : [];
+  }
+
+  private formResultHasError(result: IFormUpdateResult): boolean {
+    return result.HasException === true || result.HasException === "true" || !!result.ErrorMessage;
   }
 
   private listTitle(): string {
