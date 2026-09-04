@@ -12,6 +12,7 @@ import {
   type TktWaitingReason,
 } from "../../contracts/ITicketContracts";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
+import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 
 export type TicketListItem = Record<string, unknown>;
 
@@ -311,19 +312,29 @@ function parseSnapshot<T>(value: unknown, field: string): T | undefined {
 }
 
 function parseSlaSnapshot(value: unknown): ITicketSlaSnapshot | undefined {
-  const raw = parseSnapshot<Record<string, unknown>>(value, TICKET_FIELDS.slaSnapshotJson);
-  if (!raw) return undefined;
-  return {
-    policyCode: optionalText(raw.policyCode),
-    policyRevisionLabel: optionalText(raw.policyRevisionLabel),
-    slaCodeVersion: optionalText(raw.slaCodeVersion),
-    policyVersion: optionalNumber(raw.policyVersion),
-    state: optionalText(raw.state),
-    responseDueAt: optionalDate(raw.responseDueAt),
-    onsiteDueAt: optionalDate(raw.onsiteDueAt),
-    workaroundDueAt: optionalDate(raw.workaroundDueAt),
-    resolutionDueAt: optionalDate(raw.resolutionDueAt),
-  };
+  try {
+    const raw = parseSnapshot<Record<string, unknown>>(value, TICKET_FIELDS.slaSnapshotJson);
+    if (!raw) return undefined;
+    return {
+      policyCode: optionalText(raw.policyCode),
+      policyRevisionLabel: optionalText(raw.policyRevisionLabel),
+      slaCodeVersion: optionalText(raw.slaCodeVersion),
+      policyVersion: optionalNumber(raw.policyVersion),
+      state: optionalText(raw.state),
+      responseDueAt: optionalDate(raw.responseDueAt),
+      onsiteDueAt: optionalDate(raw.onsiteDueAt),
+      workaroundDueAt: optionalDate(raw.workaroundDueAt),
+      resolutionDueAt: optionalDate(raw.resolutionDueAt),
+    };
+  } catch (error) {
+    // SlaSnapshotJson is a historical Note projection. The operational SLA
+    // relation is read separately from TSS_TicketSLA, so a corrupt snapshot
+    // must not hide an otherwise valid Ticket from queue/detail screens.
+    ticketDiagnosticWarn("[TKT_SLA_SNAPSHOT_INVALID]", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }
 
 function requiredText(value: unknown, field: string): string {

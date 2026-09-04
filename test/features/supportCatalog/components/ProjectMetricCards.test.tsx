@@ -3,6 +3,7 @@ import { initializeIcons } from "@fluentui/react";
 import { create } from "react-test-renderer";
 
 import { ProjectMetricCards } from "@features/supportCatalog/components/ProjectManager/ProjectMetricCards";
+import { resolveProjectStatusLabel } from "@features/supportCatalog/components/ProjectManager/ProjectFilterBar";
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -23,5 +24,15 @@ describe("ProjectMetricCards", () => {
     expect(rendered).toContain("ĐANG HOẠT ĐỘNG");
     expect(rendered).toContain("ĐÃ HẾT HẠN");
     expect(rendered).not.toContain("TRÊN TRANG");
+  });
+
+  it("uses the configured label for the selected project status", () => {
+    const options = [
+      { value: "all", label: "Tất cả" },
+      { value: "active", label: "Đang áp dụng" },
+      { value: "expired", label: "Hết hạn" },
+    ];
+
+    expect(resolveProjectStatusLabel("expired", options)).toBe("Hết hạn");
   });
 });

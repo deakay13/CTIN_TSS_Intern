@@ -88,4 +88,40 @@ describe("SupportProjectRepository - Unit Tests", () => {
     expect(getAllItems).not.toHaveBeenCalled();
   });
 
+  it("derives metrics from the complete dataset instead of SharePoint ItemCount", async () => {
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 1, CustomerWarning: "ACTIVE" },
+      { Id: 2, CustomerWarning: "EXPIRED" },
+      { Id: 3, CustomerWarning: "Chưa bắt đầu" },
+    ]);
+
+    await expect(repository.getProjectMetrics()).resolves.toEqual({
+      totalCount: 3,
+      activeCount: 1,
+      inactiveCount: 1,
+      expiredCount: 1,
+    });
+    expect(getAllItems).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
+        top: 4999,
+      }),
+    );
+  });
+
+  it("uses the complete dataset for total count", async () => {
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 1 },
+      { Id: 2 },
+      { Id: 3 },
+    ]);
+
+    await expect(repository.getTotalCount()).resolves.toBe(3);
+    expect(getAllItems).toHaveBeenCalledWith(
+      expect.any(String),
+      { select: ["Id"], top: 4999 },
+    );
+  });
+
 });

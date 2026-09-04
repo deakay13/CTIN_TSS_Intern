@@ -6,7 +6,10 @@ const integer = (name, fallback) => {
 export function loadBridgeConfig() {
   return {
     host: process.env.TSS_INTAKE_BRIDGE_HOST || "127.0.0.1",
-    port: integer("TSS_INTAKE_BRIDGE_PORT", 3300),
+    // Keep the backend default aligned with TSS_INTAKE_BRIDGE_URL and the
+    // documented local bridge port. An unset port must not silently make the
+    // SPFx page call a different listener.
+    port: integer("TSS_INTAKE_BRIDGE_PORT", 3301),
     apiKey: process.env.TSS_INTAKE_API_KEY || "",
     storage: String(process.env.TSS_INTAKE_STORAGE || "file").trim().toLowerCase(),
     dataFile: process.env.TSS_INTAKE_DATA_FILE || "server/intakeRequest/telegram/data/intake-requests.local.json",

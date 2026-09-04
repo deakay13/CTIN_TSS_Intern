@@ -132,6 +132,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       case "in_progress": return ["Assigned", "InProgress", "Waiting"];
       case "pending": return "PendingApproval";
       case "resolved": return ["Resolved", "Closed"];
+      case "cancelled": return "Cancelled";
       default: return undefined;
     }
   }, []);
@@ -206,8 +207,9 @@ export const Tickets: React.FC<ITicketsProps> = ({
       { value: "all", label: "Tất cả trạng thái" },
       { value: "new", label: "Mới tạo / Chưa nhận" },
       { value: "in_progress", label: "Đang xử lý" },
-      { value: "pending", label: "Chờ phản hồi" },
+      { value: "pending", label: "Chờ phê duyệt" },
       { value: "resolved", label: "Đã giải quyết / Đóng" },
+      { value: "cancelled", label: "Đã hủy" },
     ],
     [],
   );

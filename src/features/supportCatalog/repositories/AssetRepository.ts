@@ -1,5 +1,4 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { SPHttpClient } from "@microsoft/sp-http";
 
 import {
   ENV_TSS_DEVICES_LIST_TITLE,
@@ -19,7 +18,6 @@ import AssetSerialRepository from "./AssetSerialRepository";
 import { normalizeSupportAssetStatus, SUPPORT_ASSET_SHAREPOINT_VALUES } from "@features/supportCore";
 
 export default class AssetRepository extends ListRepository {
-  private static readonly ASSET_METRICS_CACHE_KEY = "asset-metrics";
   private commandRepo: AssetCommandRepository;
   private serialRepo: AssetSerialRepository;
 
@@ -107,23 +105,11 @@ export default class AssetRepository extends ListRepository {
   }
 
   public async getTotalCount(): Promise<number> {
-    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
-    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
-    const response = await this.context.spHttpClient.get(
-      endpoint,
-      SPHttpClient.configurations.v1,
-      { headers: { Accept: "application/json;odata=nometadata" } },
-    );
-    if (!response.ok) {
-      throw new Error(`Không thể tải tổng số thiết bị. Mã lỗi ${response.status}.`);
-    }
-
-    const payload = await response.json();
-    const count = Number(payload?.ItemCount ?? payload?.d?.ItemCount);
-    if (!Number.isInteger(count) || count < 0) {
-      throw new Error("Tổng số thiết bị không hợp lệ.");
-    }
-    return count;
+    const items = await this.getAllItems<{ Id?: unknown }>(this.getConfiguredListTitle(), {
+      select: ["Id"],
+      top: 4999,
+    });
+    return items.length;
   }
 
   public async getAssetMetrics(): Promise<{ 
@@ -135,24 +121,6 @@ export default class AssetRepository extends ListRepository {
     supportExpiredCount: number;
     supportNotPurchasedCount: number;
   }> {
-    const cached = this.cache.get(AssetRepository.ASSET_METRICS_CACHE_KEY);
-    if (cached) return cached;
-
-    const listTitle = this.getConfiguredListTitle().replace(/'/g, "''");
-    let totalCount = 0;
-    try {
-      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
-      const response = await this.context.spHttpClient.get(
-        endpoint,
-        SPHttpClient.configurations.v1,
-        { headers: { Accept: "application/json;odata=nometadata" } }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        totalCount = data.ItemCount || 0;
-      }
-    } catch {}
-
     let operatingCount = 0, replacedCount = 0, retiredCount = 0;
     let supportActiveCount = 0, supportExpiredCount = 0, supportNotPurchasedCount = 0;
 
@@ -180,7 +148,7 @@ export default class AssetRepository extends ListRepository {
     });
 
     const metrics = {
-      totalCount: totalCount || result.length,
+      totalCount: result.length,
       operatingCount,
       replacedCount,
       retiredCount,
@@ -188,7 +156,6 @@ export default class AssetRepository extends ListRepository {
       supportExpiredCount,
       supportNotPurchasedCount,
     };
-    this.cache.set(AssetRepository.ASSET_METRICS_CACHE_KEY, metrics);
     return metrics;
   }
 
@@ -255,13 +222,11 @@ export default class AssetRepository extends ListRepository {
 
   public async create(draft: IAssetDraft): Promise<IAsset> {
     const created = await this.commandRepo.create(draft);
-    this.cache.delete(AssetRepository.ASSET_METRICS_CACHE_KEY);
     return created;
   }
 
   public async update(id: number, draft: IAssetDraft): Promise<IAsset> {
     const updated = await this.commandRepo.update(id, draft);
-    this.cache.delete(AssetRepository.ASSET_METRICS_CACHE_KEY);
     return updated;
   }
 }

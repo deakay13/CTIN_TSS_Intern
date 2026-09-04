@@ -105,3 +105,43 @@ describe("AssetSerialRepository.checkSerialExists", () => {
     await expect(repository.checkSerialExists("SN-001")).rejects.toThrow("SharePoint unavailable");
   });
 });
+
+describe("AssetRepository metrics", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("uses the complete device scan for totals and status counts", async () => {
+    const repository = new AssetRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([
+      { Id: 1, Status: "Operating" },
+      { Id: 2, Status: "Thay thế" },
+      { Id: 3, Status: "Retired" },
+    ]);
+
+    await expect(repository.getAssetMetrics()).resolves.toMatchObject({
+      totalCount: 3,
+      operatingCount: 1,
+      replacedCount: 1,
+      retiredCount: 1,
+    });
+    expect(getAllItems).toHaveBeenCalledWith(
+      "TSS_Devices",
+      { select: ["Id", "Status", "SupportEndAt"], top: 4999 },
+    );
+  });
+
+  it("does not reuse metrics from a previous read", async () => {
+    const repository = new AssetRepository({} as never);
+    const getAllItems = jest.spyOn(repository, "getAllItems")
+      .mockResolvedValueOnce([{ Id: 1, Status: "Operating" }])
+      .mockResolvedValueOnce([
+        { Id: 1, Status: "Operating" },
+        { Id: 2, Status: "Operating" },
+      ]);
+
+    await expect(repository.getAssetMetrics()).resolves.toMatchObject({ totalCount: 1 });
+    await expect(repository.getAssetMetrics()).resolves.toMatchObject({ totalCount: 2 });
+    expect(getAllItems).toHaveBeenCalledTimes(2);
+  });
+});

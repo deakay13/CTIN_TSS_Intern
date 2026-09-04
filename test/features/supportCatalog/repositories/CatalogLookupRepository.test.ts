@@ -5,6 +5,32 @@ import CommonLookupRepository from "@features/supportCatalog/repositories/Common
 import ProjectLookupRepository from "@features/supportCatalog/repositories/ProjectLookupRepository";
 import ProjectDeviceLookupRepository from "@features/supportCatalog/repositories/ProjectDeviceLookupRepository";
 
+describe("CommonLookupRepository.getVendorOptions", () => {
+  it("filters invalid/inactive vendor rows and normalizes the option identity", async () => {
+    const repository = Object.create(CommonLookupRepository.prototype) as CommonLookupRepository;
+    const getAllItems = jest.fn().mockResolvedValue([
+      { Id: "3", VendorID: "V001", VendorName: "Cisco", IsActive: true },
+      { Id: 3, VendorID: "V001", VendorName: "Cisco duplicate", IsActive: true },
+      { Id: 0, VendorID: "V000", VendorName: "Invalid ID", IsActive: true },
+      { Id: 4, VendorID: "V004", VendorName: "Inactive", IsActive: "Inactive" },
+      { Id: 5, VendorID: "", VendorName: "", IsActive: true },
+    ]);
+    (repository as any).getAllItems = getAllItems;
+
+    await expect(repository.getVendorOptions()).resolves.toEqual([
+      {
+        value: "3",
+        label: "Cisco (V001)",
+        id: 3,
+        vendorName: "Cisco",
+        vendorCode: "V001",
+        vendorID: "V001",
+      },
+    ]);
+    expect(getAllItems).toHaveBeenCalledWith("TSS_Vendor");
+  });
+});
+
 describe("CatalogLookupRepository.getSlaOptions", () => {
   it("returns SharePoint IDs for published SLA definitions that are currently effective", async () => {
     const repository = Object.create(CommonLookupRepository.prototype) as CommonLookupRepository;

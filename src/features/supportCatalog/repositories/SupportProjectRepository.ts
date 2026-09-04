@@ -1,5 +1,4 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { SPHttpClient } from "@microsoft/sp-http";
 
 import {
   ENV_TSS_CUSTOMERS_LIST_TITLE,
@@ -14,6 +13,7 @@ import type {
   ISupportProjectDraft,
 } from "../models/ISupportCatalogManagement";
 import { SupportProjectMapper } from "../helpers/SupportProjectMapper";
+import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 import { SupportProjectCommandRepository } from "./SupportProjectCommandRepository";
 import { SupportProjectQueryBuilder } from "./SupportProjectQueryBuilder";
 
@@ -62,18 +62,11 @@ export default class SupportProjectRepository extends ListRepository {
   }
 
   public async getTotalCount(): Promise<number> {
-    const listTitle = SupportProjectQueryBuilder.getConfiguredListTitle().replace(/'/g, "''");
-    const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
-    const response = await this.context.spHttpClient.get(
-      endpoint,
-      SPHttpClient.configurations.v1,
-      { headers: { Accept: "application/json;odata=nometadata" } },
+    const items = await this.getAllItems<{ Id?: unknown }>(
+      SupportProjectQueryBuilder.getConfiguredListTitle(),
+      { select: ["Id"], top: 4999 },
     );
-    if (!response.ok) {
-      throw new Error(`Không thể tải tổng số dự án. Mã lỗi ${response.status}.`);
-    }
-    const data = await response.json();
-    return data.ItemCount || 0;
+    return items.length;
   }
 
   public async getProjectMetrics(): Promise<{ 
@@ -82,56 +75,43 @@ export default class SupportProjectRepository extends ListRepository {
     inactiveCount: number; 
     expiredCount: number; 
   }> {
-    const listTitle = SupportProjectQueryBuilder.getConfiguredListTitle().replace(/'/g, "''");
-    let totalCount = 0;
-    try {
-      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${listTitle}')?$select=ItemCount`;
-      const response = await this.context.spHttpClient.get(
-        endpoint,
-        SPHttpClient.configurations.v1,
-        { headers: { Accept: "application/json;odata=nometadata" } }
-      );
-      if (response.ok) {
-        const data = await response.json();
-        totalCount = data.ItemCount || 0;
-      }
-    } catch {}
-
     let activeCount = 0, inactiveCount = 0, expiredCount = 0;
-    try {
-      const result = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
-        select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
-        top: 4999
-      });
-      const now = Date.now();
-      
-      result.forEach((item) => {
-        const warning = (item.CustomerWarning || "").toLowerCase();
-        let isExpired = false;
-        let isNotStarted = false;
-        
-        if (warning.includes("hết hạn") || warning.includes("expired")) {
-          isExpired = true;
-        } else if (warning.includes("ngưng áp dụng") || warning.includes("chưa bắt đầu") || warning.includes("inactive")) {
-          isNotStarted = true;
-        } else {
-          if (item.ServiceEndDate) {
-            const endAt = new Date(item.ServiceEndDate).getTime();
-            if (!isNaN(endAt) && endAt < now) isExpired = true;
-          }
-          if (item.ServiceStartDate) {
-            const startAt = new Date(item.ServiceStartDate).getTime();
-            if (!isNaN(startAt) && startAt > now) isNotStarted = true;
-          }
-        }
-        
-        if (isExpired) expiredCount++;
-        else if (isNotStarted) inactiveCount++;
-        else activeCount++;
-      });
-    } catch {}
+    const result = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
+      select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
+      top: 4999,
+    });
+    const now = new Date();
+    const today = CustomerServiceWarningPolicy.getTodayStart(now);
 
-    return { totalCount, activeCount, inactiveCount, expiredCount };
+    result.forEach((item) => {
+      const startAt = this.parseDate(item.ServiceStartDate);
+      const endAt = this.parseDate(item.ServiceEndDate);
+      const calculatedWarning = CustomerServiceWarningPolicy.calculate(endAt, now);
+      const rawWarning = typeof item.CustomerWarning === "string"
+        ? item.CustomerWarning.trim().toLocaleLowerCase("vi-VN")
+        : "";
+      const isExpired = endAt
+        ? calculatedWarning === "EXPIRED"
+        : rawWarning.includes("hết hạn") || rawWarning.includes("expired");
+      const isNotStarted = !isExpired && (
+        Boolean(startAt && startAt > today)
+        || rawWarning.includes("ngưng áp dụng")
+        || rawWarning.includes("chưa bắt đầu")
+        || rawWarning.includes("inactive")
+      );
+
+      if (isExpired) expiredCount++;
+      else if (isNotStarted) inactiveCount++;
+      else activeCount++;
+    });
+
+    return { totalCount: result.length, activeCount, inactiveCount, expiredCount };
+  }
+
+  private parseDate(value: unknown): Date | undefined {
+    if (typeof value !== "string" || !value.trim()) return undefined;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
   }
 
   public async getByCode(code: string): Promise<ISupportProject | undefined> {

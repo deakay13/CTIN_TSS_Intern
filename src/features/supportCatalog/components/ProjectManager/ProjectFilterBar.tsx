@@ -24,6 +24,11 @@ export interface IProjectFilterBarProps {
   actionButtons?: React.ReactNode;
 }
 
+export const resolveProjectStatusLabel = (
+  selectedStatus: string,
+  statusOptions: ReadonlyArray<{ value: string; label: string }>,
+): string => statusOptions.find((option) => option.value === selectedStatus)?.label || selectedStatus;
+
 export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
   isMobile,
   searchTerm,
@@ -41,6 +46,8 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
   contextFilter,
   actionButtons,
 }) => {
+  const selectedStatusLabel = resolveProjectStatusLabel(selectedStatus, statusOptions);
+
   return (
     <>
       <div
@@ -150,7 +157,7 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
 
           {selectedStatus !== "all" && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px", borderRadius: "16px", border: "1px solid #c7e0f4", backgroundColor: "#eff6fc", color: "#0078d4", fontSize: "12px", fontWeight: 500 }}>
-              Trạng thái: <strong>{selectedStatus === "active" ? "Đang áp dụng" : "Ngưng áp dụng"}</strong>
+              Trạng thái: <strong>{selectedStatusLabel}</strong>
               <button onClick={() => setSelectedStatus("all")} style={{ background: "none", border: "none", color: "#0078d4", cursor: "pointer", fontSize: "12px", padding: 0 }} title="Xóa trạng thái">✕</button>
             </span>
           )}

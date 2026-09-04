@@ -8,6 +8,7 @@ import {
   ENV_TSS_EMPLOYEES_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { normalizeSupportCategoryActive } from "./SupportCategoryHelper";
 
 export default class CommonLookupRepository extends ListRepository {
   public constructor(context: WebPartContext) {
@@ -22,22 +23,38 @@ export default class CommonLookupRepository extends ListRepository {
       } catch {
         items = await this.getAllItems<any>("TSS_Vendors");
       }
-      if (items && items.length > 0) {
-        return items
-          .filter((item) => item.IsActive !== false && item.IsActive !== "Inactive" && item.IsActive !== "Ngưng áp dụng")
-          .map((item) => {
-            const vName = item.VendorName || item.Title || item.VendorID || item.VendorCode || String(item.Id);
-            const vCode = item.VendorID || item.VendorCode || item.VendorName || item.Title;
-            return {
-              value: String(item.Id),
-              label: vCode && vCode !== vName ? `${vName} (${vCode})` : vName,
-              id: item.Id,
-              vendorName: item.VendorName || item.Title || vName,
-              vendorCode: vCode,
-              vendorID: vCode,
-            };
+      const options = new Map<number, { value: string; label: string; id: number; vendorName?: string; vendorCode?: string; vendorID?: string }>();
+      (items || []).forEach((item) => {
+        const id = Number(item?.Id);
+        if (!Number.isInteger(id) || id <= 0) return;
+
+        const activeValue = item?.IsActive && typeof item.IsActive === "object"
+          ? item.IsActive.Value || item.IsActive.Title
+          : item?.IsActive;
+        if (!normalizeSupportCategoryActive(activeValue)) return;
+
+        const vendorName = [item?.VendorName, item?.Title]
+          .find((value) => typeof value === "string" && value.trim())?.trim() || "";
+        const vendorCode = [item?.VendorID, item?.VendorCode]
+          .find((value) => typeof value === "string" && value.trim())?.trim() || "";
+        if (!vendorName && !vendorCode) return;
+
+        const displayName = vendorName || vendorCode;
+        const label = vendorCode && vendorCode !== displayName
+          ? `${displayName} (${vendorCode})`
+          : displayName;
+        if (!options.has(id)) {
+          options.set(id, {
+            value: String(id),
+            label,
+            id,
+            vendorName: displayName,
+            vendorCode: vendorCode || undefined,
+            vendorID: vendorCode || undefined,
           });
-      }
+        }
+      });
+      return Array.from(options.values());
     } catch {
       // ignore
     }

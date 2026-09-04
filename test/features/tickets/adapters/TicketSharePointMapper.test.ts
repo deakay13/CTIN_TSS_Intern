@@ -397,6 +397,25 @@ describe("mapSharePointTicket", () => {
     expect(ticket.slaSnapshot).toMatchObject({ policyCode: "SLA-STD", state: "On Track" });
   });
 
+  it("keeps a Ticket readable when the historical SLA snapshot is malformed", () => {
+    const ticket = mapSharePointTicket({
+      Id: 38,
+      TicketCode: "TSS-REP-QA-TKT-38",
+      Subject: "Ticket with invalid historical SLA snapshot",
+      Status: "InProgress",
+      Channel: "Portal",
+      RequesterEmail: "tester02@ctin.vn",
+      CustomerIdId: 1,
+      ProjectIdId: 2,
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-05T08:00:00.000Z",
+      SlaSnapshotJson: "{invalid-json",
+    });
+
+    expect(ticket.ticketCode).toBe("TSS-REP-QA-TKT-38");
+    expect(ticket.slaSnapshot).toBeUndefined();
+  });
+
   it("parses persisted snapshots returned as HTML-encoded JSON without markup", () => {
     const ticket = mapSharePointTicket({
       Id: 31,

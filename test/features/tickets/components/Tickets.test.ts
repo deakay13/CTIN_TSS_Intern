@@ -135,6 +135,38 @@ describe("Tickets", () => {
     expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ search: "TSS-0012", priority: "P2" }));
   });
 
+  it("publishes canonical PendingApproval and Cancelled status filters", async () => {
+    const onServerFiltersChange = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        onServerFiltersChange,
+      }),
+    );
+
+    const statusField = renderer.root.findByProps({ label: "Trạng thái" });
+    expect(statusField.props.options).toEqual(expect.arrayContaining([
+      { value: "pending", label: "Chờ phê duyệt" },
+      { value: "cancelled", label: "Đã hủy" },
+    ]));
+
+    await act(async () => {
+      statusField.props.onChange("cancelled");
+    });
+    expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: "Cancelled" }));
+
+    await act(async () => {
+      statusField.props.onChange("pending");
+    });
+    expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: "PendingApproval" }));
+    renderer.unmount();
+  });
+
   it("opens a workflow action immediately and accepts a newer Ticket version from the queue", async () => {
     const onRetry = jest.fn();
     const firstVersion = [{ ...tickets[0], version: '\"3\"', status: "InProgress" as const }];
