@@ -230,15 +230,6 @@ export class RmaCaseService {
         await this.resourceFromCase(item),
       ),
     })));
-    console.log("[RMA_LIST_VISIBILITY_DEBUG]", visibility.map(({ item, allowed }) => ({
-      id: item.id,
-      ticketId: item.ticketId,
-      customerId: item.customerId,
-      projectId: item.projectId,
-      customerCode: item.customerCode,
-      projectCode: item.projectCode,
-      allowed,
-    })));
     const items = visibility.filter((entry) => entry.allowed).map((entry) => entry.item);
     return { items, nextLink: page.nextLink, visibleCount: items.length };
   }
