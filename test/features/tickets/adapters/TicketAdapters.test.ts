@@ -295,6 +295,25 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       ticketType: "Incident",
     };
 
+    it("validates an existing active Customer for an OutOfScope Ticket and returns its snapshot", async () => {
+      const gateway = new SharePointTicketMasterDataGateway(context);
+      const getItemById = jest.spyOn(gateway, "getItemById").mockResolvedValue({
+        Id: 66,
+        CustomerCode: "VIETTEL-SG",
+        CustomerName: "VIETTEL-SG",
+        IsActive: true,
+      });
+
+      await expect(gateway.validateCustomerAndSnapshot(66)).resolves.toEqual({
+        id: 66,
+        code: "VIETTEL-SG",
+        name: "VIETTEL-SG",
+      });
+      expect(getItemById).toHaveBeenCalledWith(expect.any(String), 66, {
+        select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+      });
+    });
+
     it("accepts a project within its valid service period", async () => {
       const gateway = arrangeGateway({
         ServiceStartDate: "2020-01-01T00:00:00.000Z",

@@ -153,8 +153,8 @@ export class TicketCommandService implements ITicketCommandService {
     if (isCorrected) {
       return this.failure("ValidationFailed", "Ticket đã bổ sung phạm vi phải được cập nhật tại màn hình chi tiết, không tạo mới từ form.");
     }
-    if (isOutOfScope && (command.customerId !== undefined || command.projectId !== undefined || command.deviceId !== undefined)) {
-      return this.failure("ValidationFailed", "Ticket Ngoài phạm vi không được gắn Customer, Project hoặc Device.");
+    if (isOutOfScope && (command.projectId !== undefined || command.deviceId !== undefined)) {
+      return this.failure("ValidationFailed", "Ticket Ngoài phạm vi có thể gắn Customer; Project và Device phải để trống ở bước tạo.");
     }
     if (isCorrected && (command.customerId === undefined || command.projectId === undefined)) {
       return this.failure("ValidationFailed", "Ticket hiệu chỉnh phải có Customer và Project hợp lệ.");
@@ -181,8 +181,26 @@ export class TicketCommandService implements ITicketCommandService {
       deviceName?: string;
       serialNumber?: string;
     } | undefined;
+    let customerSnapshot: import("../contracts/ITicketContracts").ITicketCustomerSnapshot | undefined;
     let outOfScopeSla: { severityId: number; snapshot: ITicketSlaSnapshot } | undefined;
     if (isOutOfScope) {
+      if (command.customerId !== undefined) {
+        try {
+          customerSnapshot = await this.masterData.validateCustomerAndSnapshot(command.customerId);
+        } catch (error) {
+          const classification = classifyTicketMasterDataError(error);
+          return this.failure(classification.code, error instanceof Error ? error.message : "Customer validation failed.", classification.context);
+        }
+        const createResource: ITicketAuthorizationResource = {
+          id: 0,
+          customerId: customerSnapshot.id,
+          customerKey: customerSnapshot.code,
+          createdByEmail: command.actor.email.trim().toLowerCase(),
+        };
+        if (!(await this.isActionAllowed(command.actor, createResource, TICKET_PERMISSION_ACTION_CODES.create))) {
+          return this.failure("Forbidden", "Actor cannot create a ticket in the selected Customer scope.");
+        }
+      }
       const outOfScopeResolver = this.sla as ITicketSlaGateway & {
         resolveOutOfScope?(input: { slaCode: string; occurredAt?: Date }): Promise<{ severityId: number; snapshot: ITicketSlaSnapshot }>;
       };
@@ -247,7 +265,7 @@ export class TicketCommandService implements ITicketCommandService {
       requesterEmail: requesterEmail || undefined,
       requesterName: requesterName || undefined,
       createdByEmail: command.actor.email.trim().toLowerCase(),
-      customerId: snapshot?.customerId,
+      customerId: snapshot?.customerId ?? customerSnapshot?.id,
       projectId: snapshot?.projectId,
       deviceId: snapshot?.deviceId,
       severityId: outOfScopeSla?.severityId,
@@ -258,7 +276,9 @@ export class TicketCommandService implements ITicketCommandService {
       serialNumber: command.serialNumber?.trim() || snapshot?.serialNumber,
       scopeResolutionState: scopeResolutionState || (snapshot ? "Matched" : undefined),
       scopeStatus: String(scopeResolutionState) === "Matched" ? "InScope" : String(scopeResolutionState) === "NeedsReview" ? "NeedsReview" : String(scopeResolutionState) === "OutOfScope" ? "OutOfScope" : command.scopeStatus,
-      customerSnapshot: snapshot ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName } : undefined,
+      customerSnapshot: snapshot
+        ? { id: snapshot.customerId, code: snapshot.customerCode, name: snapshot.customerName }
+        : customerSnapshot,
       projectSnapshot: snapshot ? { id: snapshot.projectId, code: snapshot.projectCode, name: snapshot.projectName } : undefined,
       deviceSnapshot: snapshot?.deviceId
         ? {

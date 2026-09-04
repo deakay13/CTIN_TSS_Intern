@@ -33,6 +33,7 @@ jest.mock("@core/ui/table/DataTable", () => {
 
 const row: IReportCustomerProjectMetrics = { grain: "CustomerProject", customerCode: "CUS-A", projectCode: "PRJ-A", ticketVolume: 1, slaMetCount: 0, slaBreachedCount: 0, slaNotConfiguredCount: 1, topTicketTypes: [{ key: "Incident", count: 1 }], topRootCauses: [{ key: "Network", count: 1 }] };
 const customerOnly: IReportCustomerProjectMetrics = { ...row, grain: "Customer", projectCode: undefined };
+const outOfScopeCustomer: IReportCustomerProjectMetrics = { ...customerOnly, isOutOfScope: true };
 const projectOnly: IReportCustomerProjectMetrics = { ...row, grain: "Project", customerCode: undefined };
 
 it("shows a named action before Customer/Project data is requested", () => {
@@ -45,8 +46,8 @@ it("shows a named action before Customer/Project data is requested", () => {
 });
 
 it("uses Vietnamese customer/project cards on mobile and shows unavailable values as an em dash", () => {
-  const renderer = create(React.createElement(ReportCustomerProjectReport, { layoutMode: "mobile", onDrilldown: jest.fn(), onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, projectOnly], dataQuality: completeDataQuality() } }));
-  expect(renderer.root.findAllByProps({ "data-report-row": "customer-project-card" })).toHaveLength(3);
+  const renderer = create(React.createElement(ReportCustomerProjectReport, { layoutMode: "mobile", onDrilldown: jest.fn(), onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, outOfScopeCustomer, projectOnly], dataQuality: completeDataQuality() } }));
+  expect(renderer.root.findAllByProps({ "data-report-row": "customer-project-card" })).toHaveLength(4);
   expect(JSON.stringify(renderer.toJSON())).toContain("Chưa cấu hình");
   expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian phản hồi trung bình");
   expect(JSON.stringify(renderer.toJSON())).toContain("Thời gian giải quyết trung bình");
@@ -58,16 +59,19 @@ it("uses Vietnamese customer/project cards on mobile and shows unavailable value
   expect(JSON.stringify(renderer.toJSON())).toContain("Network");
   expect(JSON.stringify(renderer.toJSON())).toContain("Khách hàng: CUS-A");
   expect(JSON.stringify(renderer.toJSON())).toContain("Dự án: PRJ-A");
+  expect(JSON.stringify(renderer.toJSON())).toContain("Ngoài phạm vi / Khách hàng: CUS-A");
 });
 
 it.each(["tablet", "desktop"] as const)("renders every Customer/Project metric in %s table mode", (layoutMode) => {
   const onDrilldown = jest.fn();
-  create(React.createElement(ReportCustomerProjectReport, { layoutMode, onDrilldown, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, projectOnly], dataQuality: completeDataQuality() } }));
+  create(React.createElement(ReportCustomerProjectReport, { layoutMode, onDrilldown, onExport: jest.fn(), onRetry: jest.fn(), state: { kind: "ready", rows: [row, customerOnly, outOfScopeCustomer, projectOnly], dataQuality: completeDataQuality() } }));
   expect(renderedColumns.map((column) => column.name)).toEqual(expect.arrayContaining(["Khách hàng", "Dự án", "Số lượng", "Đạt SLA", "Vi phạm SLA", "Chưa cấu hình", "Phản hồi trung bình (phút)", "Giải quyết trung bình (phút)", "Loại phiếu", "Nguyên nhân gốc", "Chi tiết"]));
+  const projectCell = create(renderedColumns.find((column) => column.key === "project")!.onRender!(outOfScopeCustomer) as React.ReactElement);
+  expect(JSON.stringify(projectCell.toJSON())).toContain("Bổ sung sau");
   const drilldown = renderedColumns.find((column) => column.key === "drilldown");
-  const action = create(drilldown!.onRender!(customerOnly) as React.ReactElement);
+  const action = create(drilldown!.onRender!(outOfScopeCustomer) as React.ReactElement);
   act(() => { action.root.findByType("button").props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() }); });
-  expect(onDrilldown).toHaveBeenCalledWith(customerOnly);
+  expect(onDrilldown).toHaveBeenCalledWith(outOfScopeCustomer);
 });
 
 it("wires the accessible mobile actions and retry callback", async () => {

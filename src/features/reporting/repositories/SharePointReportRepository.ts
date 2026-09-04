@@ -46,6 +46,8 @@ const TICKET_SELECT = [
   `${REPORT_TICKET_FIELDS.customer}/CustomerCode`,
   `${REPORT_TICKET_FIELDS.project}/Id`,
   `${REPORT_TICKET_FIELDS.project}/ProjectCode`,
+  REPORT_TICKET_FIELDS.serialNumber,
+  REPORT_TICKET_FIELDS.scopeResolutionState,
   `${REPORT_TICKET_FIELDS.assignedTeam}/Id`,
   REPORT_TICKET_FIELDS.ticketType,
   REPORT_TICKET_FIELDS.created,

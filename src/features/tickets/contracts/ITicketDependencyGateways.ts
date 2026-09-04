@@ -3,6 +3,7 @@ import type {
   ITicketParticipantReadModel,
   ITicketReadModel,
   IWorklogLink,
+  ITicketCustomerSnapshot,
   TicketActivityPersistenceState,
   TicketPriority,
 } from "./ITicketContracts";
@@ -269,6 +270,8 @@ export interface IMasterDataSnapshot {
 }
 
 export interface ITicketMasterDataGateway {
+  /** Validates an active Customer and returns the immutable create snapshot. */
+  validateCustomerAndSnapshot(customerId: number): Promise<ITicketCustomerSnapshot>;
   validateAndSnapshot(input: {
     customerId: number;
     projectId: number;

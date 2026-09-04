@@ -40,6 +40,8 @@ const TICKET_SELECT = [
   `${REPORT_DETAIL_TICKET_FIELDS.project}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.project}/ProjectCode`,
   `${REPORT_DETAIL_TICKET_FIELDS.project}/Title`,
+  REPORT_DETAIL_TICKET_FIELDS.serialNumber,
+  REPORT_DETAIL_TICKET_FIELDS.scopeResolutionState,
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/Id`,
   `${REPORT_DETAIL_TICKET_FIELDS.severity}/SeverityCode`,
   `${REPORT_DETAIL_TICKET_FIELDS.primaryAssignee}/Id`,

@@ -132,6 +132,35 @@ describe("mapSharePointTicket", () => {
     expect(payload).not.toHaveProperty("ProjectCode");
   });
 
+  it("persists an optional OutOfScope Customer lookup and immutable snapshot without Project or Device", () => {
+    const payload = serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-OUT-CUSTOMER-01",
+      subject: "Unknown serial with customer",
+      description: "Serial is outside the catalogue.",
+      source: "Manual",
+      status: "New",
+      requesterEmail: "requester@ctin.vn",
+      customerId: 52,
+      customerSnapshot: { id: 52, code: "CTIN-HN", name: "CTIN Hà Nội" },
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+      scopeResolutionState: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+      severityId: 15,
+      createdAt: new Date("2026-08-12T08:00:00.000Z"),
+    });
+
+    expect(payload).toMatchObject({
+      CustomerIdId: 52,
+      CustomerCode: "CTIN-HN",
+      CustomerSnapshotJson: JSON.stringify({ id: 52, code: "CTIN-HN", name: "CTIN Hà Nội" }),
+      ScopeResolutionState: "OutOfScope",
+    });
+    expect(payload).not.toHaveProperty("ProjectIdId");
+    expect(payload).not.toHaveProperty("DeviceIdId");
+  });
+
   it("writes canonical code snapshots when scope is supplemented later", () => {
     expect(serializeTicketUpdate({
       customerId: 52,
@@ -184,6 +213,36 @@ describe("mapSharePointTicket", () => {
     expect(ticket.customerSnapshot).toBeUndefined();
     expect(ticket.projectSnapshot).toBeUndefined();
     expect(ticket.deviceSnapshot).toBeUndefined();
+  });
+
+  it("reads an OutOfScope Customer lookup and snapshot while leaving Project and Device empty", () => {
+    const ticket = mapSharePointTicket({
+      Id: 96,
+      TicketCode: "TSS-2026-OUT-96",
+      Subject: "Unknown serial with customer",
+      Status: "New",
+      Channel: "Manual",
+      CustomerIdId: 52,
+      CustomerCode: "CTIN-HN",
+      CustomerId: { Id: 52, CustomerCode: "CTIN-HN" },
+      CustomerSnapshotJson: JSON.stringify({ id: 52, code: "CTIN-HN", name: "CTIN Hà Nội" }),
+      SerialNumber: "UNKNOWN-SN-CUSTOMER",
+      ScopeResolutionState: "OutOfScope",
+      SeverityIdId: 15,
+      Priority: "P2",
+      TicketType: "Incident",
+      ApprovalStatus: "NotRequired",
+      Created: "2026-08-12T08:00:00.000Z",
+    });
+
+    expect(ticket).toMatchObject({
+      customerId: 52,
+      customerSnapshot: { id: 52, code: "CTIN-HN", name: "CTIN Hà Nội" },
+      projectId: undefined,
+      deviceId: undefined,
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+      scopeResolutionState: "OutOfScope",
+    });
   });
 
   it("persists Corrected only in the canonical scope field", () => {

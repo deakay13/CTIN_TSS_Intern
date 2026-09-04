@@ -85,9 +85,11 @@ const DrilldownCard: React.FC<{
     </Stack>
     <dl className={styles.fieldGrid}>
       <div><dt>Trạng thái</dt><dd>{renderTicketStatus(row.status)}</dd></div>
+      <div><dt>Phạm vi</dt><dd>{row.scopeResolutionState === "OutOfScope" ? "Ngoài phạm vi" : "Trong phạm vi"}</dd></div>
       <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityCode)}</dd></div>
-      <div><dt>Khách hàng</dt><dd>{row.customerCode}</dd></div>
-      <div><dt>Dự án</dt><dd>{row.projectCode}</dd></div>
+      <div><dt>Số sê-ri</dt><dd>{row.serialNumber || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
+      <div><dt>Khách hàng</dt><dd>{row.customerCode || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
+      <div><dt>Dự án</dt><dd>{row.projectCode || REPORT_UNAVAILABLE_DISPLAY}</dd></div>
       <div><dt>Người xử lý</dt><dd>{row.assigneeEmail || "Chưa phân công"}</dd></div>
     </dl>
     <PrimaryButton
@@ -153,9 +155,11 @@ export const ReportDrilldownList: React.FC<IReportDrilldownListProps> = ({
   const columns: Column<IReportDrilldownRow>[] = [
     { id: "ticketCode", title: "Mã phiếu", width: "150px", render: (row) => row.ticketCode, sortAccessor: (row) => row.ticketCode },
     { id: "status", title: "Trạng thái", width: "110px", render: (row) => renderTicketStatus(row.status), sortAccessor: (row) => row.status },
+    { id: "scope", title: "Phạm vi", width: "120px", render: (row) => row.scopeResolutionState === "OutOfScope" ? "Ngoài phạm vi" : "Trong phạm vi", sortAccessor: (row) => row.scopeResolutionState || "Matched" },
     { id: "severity", title: "Mức độ", width: "140px", render: (row) => renderSeverity(row.severityCode), sortAccessor: (row) => row.severityCode },
-    { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode, sortAccessor: (row) => row.customerCode },
-    { id: "project", title: "Dự án", width: "110px", render: (row) => row.projectCode, sortAccessor: (row) => row.projectCode },
+    { id: "serial", title: "Số sê-ri", width: "150px", render: (row) => row.serialNumber || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.serialNumber || "" },
+    { id: "customer", title: "Khách hàng", width: "100px", render: (row) => row.customerCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.customerCode || "" },
+    { id: "project", title: "Dự án", width: "110px", render: (row) => row.projectCode || REPORT_UNAVAILABLE_DISPLAY, sortAccessor: (row) => row.projectCode || "" },
     {
       id: "sla", title: "SLA", width: "140px",
       render: (row) => renderSlaBadge(row.slaStatus),

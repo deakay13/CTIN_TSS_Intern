@@ -198,7 +198,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
 
         <DropdownField
           className={styles.selectField}
-          disabled={disabled || isOutOfScope}
+          disabled={disabled}
           error={errors.customerId}
           label="Khách hàng"
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}

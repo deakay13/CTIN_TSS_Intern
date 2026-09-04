@@ -13,7 +13,7 @@ import ListRepository from "@core/repositories/ListRepository";
 import { getProjectDeviceIds } from "./projectDeviceLookup";
 import { getTicketProjectServiceWindowState } from "../../services/policies/TicketProjectServiceWindowPolicy";
 
-import type { ITicketCommandErrorContext } from "../../contracts/ITicketContracts";
+import type { ITicketCommandErrorContext, ITicketCustomerSnapshot } from "../../contracts/ITicketContracts";
 import type { IMasterDataSnapshot, ITicketMasterDataGateway } from "../../contracts/ITicketDependencyGateways";
 import { isOperatingSupportAssetStatus } from "@features/supportCore";
 
@@ -42,6 +42,40 @@ interface IDeviceRow {
 export class SharePointTicketMasterDataGateway extends ListRepository implements ITicketMasterDataGateway {
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
+  }
+
+  public async validateCustomerAndSnapshot(customerId: number): Promise<ITicketCustomerSnapshot> {
+    if (!Number.isInteger(customerId) || customerId <= 0) {
+      throw this.masterDataError(`Customer #${customerId} was not found.`, {
+        scope: "Customer",
+        customerId,
+      });
+    }
+    const customerList = this.requiredList(ENV_TSS_CUSTOMERS_LIST_TITLE, "TSS_CUSTOMERS_LIST_TITLE");
+    const customer = await this.getItemById<ICustomerRow>(customerList, customerId, {
+      select: ["Id", "CustomerCode", "CustomerName", "IsActive"],
+    });
+    if (!customer) {
+      throw this.masterDataError(`Customer #${customerId} was not found.`, {
+        scope: "Customer",
+        customerId,
+      });
+    }
+    const customerCode = this.optionalText(customer.CustomerCode);
+    const customerName = this.optionalText(customer.CustomerName);
+    if (customer.IsActive !== true) {
+      throw this.masterDataError(`Customer #${customerId} is not active.`, {
+        scope: "Customer",
+        customerId,
+        customerCode,
+        customerName,
+      });
+    }
+    return {
+      id: customerId,
+      code: this.requiredText(customer.CustomerCode, "CustomerCode"),
+      name: this.requiredText(customer.CustomerName, "CustomerName"),
+    };
   }
 
   public async validateAndSnapshot(input: {

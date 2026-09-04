@@ -343,6 +343,55 @@ describe("TicketUiAdapters", () => {
       expect(result.attachments).toEqual([{ id: "attachment-1", fileName: "evidence.txt" }]);
     });
 
+    it("passes an optional OutOfScope Customer to the command service while omitting Project and Device", async () => {
+      const created: ITicketReadModel = {
+        ...sampleReadModel,
+        customerId: 10,
+        projectId: undefined,
+        deviceId: undefined,
+        customerSnapshot: { id: 10, code: "CUS-10", name: "Customer 10" },
+        projectSnapshot: undefined,
+        deviceSnapshot: undefined,
+        severityId: 15,
+        priority: "P2",
+        ticketType: "Incident",
+        serialNumber: "UNKNOWN-SN-CUSTOMER",
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+        slaSnapshot: { policyCode: "Out of scope", state: "OnTrack" },
+        status: "New",
+        version: "1",
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await adapter.createTicket({
+        summary: "Unknown serial with customer",
+        description: "Serial is outside the support catalogue.",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        serial: "UNKNOWN-SN-CUSTOMER",
+        scopeStatus: "OutOfScope",
+        priority: "P2",
+        ticketType: "Incident",
+      });
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: 10,
+        projectId: undefined,
+        deviceId: undefined,
+        scopeStatus: "OutOfScope",
+      }));
+      expect(triage).not.toHaveBeenCalled();
+    });
+
     it("keeps the created Ticket in New with a warning when automatic triage fails", async () => {
       const created: ITicketReadModel = { ...sampleReadModel, status: "New", version: "1", severityId: undefined, priority: undefined, ticketType: undefined };
       const adapter = new TicketCreateAdapter({

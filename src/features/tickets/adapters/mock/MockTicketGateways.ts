@@ -130,6 +130,16 @@ export class MockTicketMasterDataGateway implements ITicketMasterDataGateway {
   public readonly inactiveProjects = new Set<number>();
   public readonly inactiveCustomers = new Set<number>();
   public readonly deviceProjects = new Map<number, number>();
+  public async validateCustomerAndSnapshot(customerId: number): Promise<import("../../contracts/ITicketContracts").ITicketCustomerSnapshot> {
+    if (!Number.isInteger(customerId) || customerId <= 0) throw new Error("Customer identifier must be positive.");
+    if (this.inactiveCustomers.has(customerId)) throw new Error("Customer is inactive.");
+    return {
+      id: customerId,
+      code: `CUS-${customerId}`,
+      name: `Customer ${customerId}`,
+    };
+  }
+
   public async validateAndSnapshot(input: {
     customerId: number;
     projectId: number;

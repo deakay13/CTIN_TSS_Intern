@@ -4,6 +4,7 @@ import type {
   IReportTicketFact,
   IReportTicketSlaFact,
   ReportSlaStatus,
+  ReportScopeResolutionState,
   ReportTicketStatus,
   ReportTicketType,
 } from "../domain/models/ReportFacts";
@@ -34,6 +35,12 @@ const SLA_STATUSES: readonly ReportSlaStatus[] = [
 const TICKET_TYPES: readonly ReportTicketType[] = [
   "Incident",
   "Service Request",
+];
+const SCOPE_RESOLUTION_STATES: readonly ReportScopeResolutionState[] = [
+  "Matched",
+  "NeedsReview",
+  "OutOfScope",
+  "Corrected",
 ];
 
 const SLA_EVENT_TYPES: readonly IReportSlaEventFact["eventType"][] = [
@@ -70,8 +77,29 @@ export class ReportSharePointMapper {
         row.ResolvedAt,
         "TSS_Tickets.ResolvedAt",
       );
+      const createdAt = this.requiredIsoDate(
+        row.Created,
+        "TSS_Tickets.Created",
+      );
+      const currentStatus = this.requiredTicketStatus(
+        row.Status,
+        "TSS_Tickets.Status",
+      );
       const customer = this.isRecord(row.CustomerId) ? row.CustomerId : undefined;
       const project = this.isRecord(row.ProjectId) ? row.ProjectId : undefined;
+      const scopeResolutionState = row.ScopeResolutionState === undefined || row.ScopeResolutionState === null || row.ScopeResolutionState === ""
+        ? undefined
+        : this.requiredChoice(
+          row.ScopeResolutionState,
+          SCOPE_RESOLUTION_STATES,
+          "TSS_Tickets.ScopeResolutionState",
+        );
+      const customerId = scopeResolutionState === "OutOfScope"
+        ? this.optionalLookupId(row, "CustomerId", "TSS_Tickets")
+        : this.requiredLookupId(row, "CustomerId", "TSS_Tickets");
+      const projectId = scopeResolutionState === "OutOfScope"
+        ? this.optionalLookupId(row, "ProjectId", "TSS_Tickets")
+        : this.requiredLookupId(row, "ProjectId", "TSS_Tickets");
 
       const assignee = row.PrimaryAssignee;
       const primaryAssigneeEmail =
@@ -91,28 +119,16 @@ export class ReportSharePointMapper {
           row.TicketCode,
           "TSS_Tickets.TicketCode",
         ),
-        createdAt: this.requiredIsoDate(
-          row.Created,
-          "TSS_Tickets.Created",
-        ),
+        createdAt,
         resolvedAt,
         closedAt,
-        currentStatus: this.requiredTicketStatus(
-          row.Status,
-          "TSS_Tickets.Status",
-        ),
-        customerId: this.requiredLookupId(
-          row,
-          "CustomerId",
-          "TSS_Tickets",
-        ),
+        currentStatus,
+        customerId,
         customerCode: customer ? this.optionalString(customer.CustomerCode) : undefined,
-        projectId: this.requiredLookupId(
-          row,
-          "ProjectId",
-          "TSS_Tickets",
-        ),
+        projectId,
         projectCode: project ? this.optionalString(project.ProjectCode) : undefined,
+        serialNumber: this.optionalString(row.SerialNumber),
+        scopeResolutionState,
         assignedTeamId: this.optionalLookupId(
           row,
           "AssignedTeamId",

@@ -300,6 +300,53 @@ describe("useTicketFormVM create classification", () => {
     expect(vm.isConfirmDialogOpen).toBe(true);
   });
 
+  it("allows an existing Customer to be selected after an unknown serial without changing the OutOfScope state", async () => {
+    const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
+      policyCode: "Out of scope",
+      responseMinutes: 500,
+      resolutionMinutes: 720000,
+      severityId: 15,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+          serial: "UNKNOWN-SN-CUSTOMER",
+        },
+        supportCustomers: customers,
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        resolveOutOfScopeSla,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => { await vm.checkSerial(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    act(() => vm.handleScopeChange("customerId", 1));
+
+    expect(vm.values).toEqual(expect.objectContaining({
+      customerId: 1,
+      serial: "UNKNOWN-SN-CUSTOMER",
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+      supportProjectId: undefined,
+      projectId: undefined,
+      deviceId: undefined,
+    }));
+    expect(vm.resolution.customerName).toBe("Customer 01");
+    expect(vm.resolution.hasEnoughData).toBe(true);
+    act(() => vm.initiateSubmit());
+    expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
   it("submits intake, scope, and classification together", async () => {
     const onSubmit = jest.fn();
     let vm!: ReturnType<typeof useTicketFormVM>;

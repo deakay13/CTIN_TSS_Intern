@@ -32,10 +32,12 @@ export interface IReportDrilldownRow {
   readonly ticketCode: string;
   readonly status: ReportTicketStatus;
   readonly severityCode: string;
-  readonly customerCode: string;
+  readonly customerCode?: string;
   readonly customerName?: string;
-  readonly projectCode: string;
+  readonly projectCode?: string;
   readonly projectName?: string;
+  readonly serialNumber?: string;
+  readonly scopeResolutionState?: "Matched" | "NeedsReview" | "OutOfScope" | "Corrected";
   readonly assigneeEmail?: string;
   readonly slaStatus?: ReportSlaStatus;
   readonly ticketType?: string;
@@ -137,6 +139,7 @@ export interface IReportCustomerProjectMetrics {
   readonly customerName?: string;
   readonly projectCode?: string;
   readonly projectName?: string;
+  readonly isOutOfScope?: boolean;
   readonly ticketVolume: number;
   readonly slaMetCount: number;
   readonly slaBreachedCount: number;

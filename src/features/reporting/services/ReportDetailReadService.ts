@@ -307,6 +307,7 @@ export class ReportDetailReadService implements Pick<IReportDetailReadService, "
           customerName: row.customerName,
           projectCode: row.projectCode,
           projectName: row.projectName,
+          isOutOfScope: ticket.scopeResolutionState === "OutOfScope",
           ticketType: ticket.ticketType,
           severityKey: ticket.severityCode,
         };

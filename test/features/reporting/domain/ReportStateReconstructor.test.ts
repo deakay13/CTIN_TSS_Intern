@@ -103,6 +103,33 @@ describe("ReportStateReconstructor", () => {
     )).toBe("Closed");
   });
 
+  it("accepts an OutOfScope Ticket with optional Customer-only scope", () => {
+    const reconstructor = new ReportStateReconstructor();
+
+    expect(reconstructor.reconstructTicketStatus(
+      ticket({
+        customerId: 11,
+        projectId: undefined,
+        serialNumber: "UNKNOWN-SN-CUSTOMER",
+        scopeResolutionState: "OutOfScope",
+      }),
+      [],
+      cutoff,
+      buildStartedAt,
+    )).toBe("Closed");
+
+    expect(reconstructor.reconstructTicketStatus(
+      ticket({
+        customerId: undefined,
+        projectId: undefined,
+        scopeResolutionState: "OutOfScope",
+      }),
+      [],
+      cutoff,
+      buildStartedAt,
+    )).toBe("Closed");
+  });
+
   it("keeps a ticket closed before the cutoff closed and treats a reopened ticket as open", () => {
     const reconstructor = new ReportStateReconstructor();
     const closedBeforeCutoff = ticket({ currentStatus: "Closed" });

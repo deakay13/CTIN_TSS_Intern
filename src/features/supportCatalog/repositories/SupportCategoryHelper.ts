@@ -14,6 +14,21 @@ export const CATEGORY_FIELDS = {
 
 export type ICategoryItem = Record<string, string | number | boolean | undefined>;
 
+export const normalizeSupportCategoryActive = (value: unknown): boolean => {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLocaleLowerCase("vi-VN");
+    if (["false", "0", "no", "inactive", "ngưng áp dụng", "không hoạt động"].includes(normalized)) {
+      return false;
+    }
+    if (["true", "1", "yes", "active", "đang áp dụng", "hoạt động"].includes(normalized)) {
+      return true;
+    }
+  }
+  return true;
+};
+
 export class SupportCategoryHelper {
   public static buildPageFilter(request: ICategoryListPageRequest, escapeODataLiteral: (value: string) => string): string | undefined {
     const filters: string[] = [];
@@ -52,7 +67,7 @@ export class SupportCategoryHelper {
     }
 
     const serviceGroup = typeof item[CATEGORY_FIELDS.serviceGroup] === "string" ? (item[CATEGORY_FIELDS.serviceGroup] as string) : "Bảo hành";
-    const isActive = item[CATEGORY_FIELDS.isActive] !== false;
+    const isActive = normalizeSupportCategoryActive(item[CATEGORY_FIELDS.isActive]);
 
     return { id, code, name, phone, email, region, serviceGroup, isActive };
   }

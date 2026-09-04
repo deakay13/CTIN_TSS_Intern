@@ -265,10 +265,21 @@ export const useTicketFormVM = ({
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     const scopeState = effectiveScopeState(values);
-    if (scopeState === "OutOfScope" && (field === "customerId" || field === "supportProjectId" || field === "projectId" || field === "deviceId")) {
-      // OutOfScope creation deliberately keeps all canonical scope lookups
-      // empty. They are populated only by the later Ticket-detail correction
-      // flow, so a stale event cannot reintroduce a partial mapping here.
+    if (scopeState === "OutOfScope" && field === "customerId") {
+      // Customer is an optional existing-catalog association for OOS. It does
+      // not change the OOS state or trigger the in-scope cascade.
+      setValues((prev) => ({ ...prev, customerId: value as number | undefined }));
+      setErrors((current) => {
+        if (!current.customerId) return current;
+        const next = { ...current };
+        delete next.customerId;
+        return next;
+      });
+      return;
+    }
+    if (scopeState === "OutOfScope" && (field === "supportProjectId" || field === "projectId" || field === "deviceId")) {
+      // Project and Device are still reserved for the later detail correction
+      // flow; ignore stale UI events rather than creating a partial mapping.
       return;
     }
     if (field === "customerId") {
@@ -458,7 +469,7 @@ export const useTicketFormVM = ({
         }));
         setSerialProjectIds([]);
         setSerialLookupStatus("notFound");
-        setSerialLookupMessage("Không tìm thấy số sê-ri trong danh mục. Ticket sẽ được tạo Ngoài phạm vi; Khách hàng, Dự án và Thiết bị chưa thể bổ sung ở bước này.");
+        setSerialLookupMessage("Không tìm thấy số sê-ri trong danh mục. Ticket sẽ được tạo Ngoài phạm vi; có thể chọn Khách hàng nếu đã có trong danh mục, còn Dự án và Thiết bị bổ sung sau.");
         return;
       }
 
@@ -537,7 +548,7 @@ export const useTicketFormVM = ({
       isProjectActive: currentScopeState === "OutOfScope" ? true : Boolean(proj && proj.isActive !== false),
       hasEnoughData: currentScopeState === "OutOfScope"
         ? Boolean(values.serial.trim() && slaResolution?.policyCode && values.priority && values.ticketType
-          && values.customerId === undefined && selectedProjectId === undefined && values.deviceId === undefined)
+          && selectedProjectId === undefined && values.deviceId === undefined)
         : Boolean(cust && proj && values.severityId && values.ticketType && slaResolution?.policyCode),
       isResolvingSla,
       slaResolutionError,

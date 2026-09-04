@@ -89,6 +89,22 @@ describe("ReportCustomerSlaPolicy", () => {
     ]);
   });
 
+  it("keeps an OutOfScope Customer-only group separate and addressable by Customer", () => {
+    const rows = new ReportCustomerSlaPolicy().customerProject({
+      tickets: [
+        ticket(1),
+        { ticketId: 2, customerCode: "CUS-A", isOutOfScope: true, ticketType: "Incident", severityKey: "Normal" },
+      ],
+      ticketSla: [],
+      rootCauseResponses: [],
+    });
+
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ grain: "CustomerProject", customerCode: "CUS-A", projectCode: "PRJ-A", ticketVolume: 1 }),
+      expect.objectContaining({ grain: "Customer", customerCode: "CUS-A", projectCode: undefined, isOutOfScope: true, ticketVolume: 1 }),
+    ]));
+  });
+
   it("uses distinct TicketSLA rates per Asia/Ho_Chi_Minh day and keeps pre-cutover escalation unavailable", () => {
     const row = new ReportCustomerSlaPolicy().timeline({
       fromInclusiveUtc: "2026-07-29T17:00:00.000Z",

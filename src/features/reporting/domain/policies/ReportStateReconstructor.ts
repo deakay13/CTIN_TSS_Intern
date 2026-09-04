@@ -3,6 +3,7 @@ import type {
   IReportStatusActivityFact,
   IReportTicketFact,
   IReportTicketSlaFact,
+  ReportScopeResolutionState,
   ReportSlaStatus,
   ReportTicketStatus,
   ReportTicketType,
@@ -31,9 +32,14 @@ export interface IReportCutoffState {
 }
 
 export function assertReportTicketFact(value: unknown): asserts value is IReportTicketFact {
+  const isOutOfScope = isRecord(value) && value.scopeResolutionState === "OutOfScope";
   if (!isRecord(value) || !isPositiveInteger(value.id) || !isNonEmptyText(value.ticketCode) ||
     !isSupportedUtcInstant(value.createdAt) || !isTicketStatus(value.currentStatus) ||
-    !isPositiveInteger(value.customerId) || !isPositiveInteger(value.projectId) ||
+    !isReportScopeResolutionState(value.scopeResolutionState) ||
+    (isOutOfScope ? false : !isPositiveInteger(value.customerId) || !isPositiveInteger(value.projectId)) ||
+    (value.customerId !== undefined && !isPositiveInteger(value.customerId)) ||
+    (value.projectId !== undefined && !isPositiveInteger(value.projectId)) ||
+    (value.serialNumber !== undefined && !isNonEmptyText(value.serialNumber)) ||
     (value.assignedTeamId !== undefined && !isPositiveInteger(value.assignedTeamId)) ||
     !isTicketType(value.ticketType) || !isNonEmptyText(value.severityCode) ||
     (value.primaryAssigneeId !== undefined && !isPositiveInteger(value.primaryAssigneeId)) ||
@@ -173,6 +179,10 @@ function isTicketStatus(value: unknown): value is ReportTicketStatus {
 
 function isTicketType(value: unknown): value is ReportTicketType {
   return TICKET_TYPES.indexOf(value as ReportTicketType) !== -1;
+}
+
+function isReportScopeResolutionState(value: unknown): value is ReportScopeResolutionState {
+  return value === undefined || value === "Matched" || value === "NeedsReview" || value === "OutOfScope" || value === "Corrected";
 }
 
 function isPositiveInteger(value: unknown): value is number {

@@ -199,6 +199,44 @@ describe("TicketCommandService", () => {
     expect(access.actionCalls).not.toContain("ticket.out_of_scope.create");
   });
 
+  it("creates an OutOfScope Ticket with an optional active Customer snapshot but no Project or Device", async () => {
+    const { service, masterData, store } = createService();
+    const validateCustomerAndSnapshot = jest.spyOn(masterData, "validateCustomerAndSnapshot");
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-out-of-scope-customer",
+      subject: "Unknown device with customer context",
+      description: "Serial is not in the support catalogue but the requester identified the customer.",
+      source: "Manual",
+      requesterEmail: actor.email,
+      customerId: 1,
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+      scopeStatus: "OutOfScope",
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({
+      customerId: 1,
+      customerSnapshot: { id: 1, code: "CUS-1", name: "Customer 1" },
+      projectId: undefined,
+      deviceId: undefined,
+      scopeResolutionState: "OutOfScope",
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+    }));
+    expect(validateCustomerAndSnapshot).toHaveBeenCalledWith(1);
+    expect(validateAndSnapshot).not.toHaveBeenCalled();
+    expect((await store.list())[0]).toEqual(expect.objectContaining({
+      customerId: 1,
+      projectId: undefined,
+      deviceId: undefined,
+    }));
+  });
+
   it("triages an OutOfScope Ticket with the existing SLA and without Project validation", async () => {
     const { service, sla, masterData, store } = createService();
     const created = await service.create({

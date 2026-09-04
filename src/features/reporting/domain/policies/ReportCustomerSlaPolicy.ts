@@ -4,10 +4,11 @@ import type { IReportRootCauseResponse } from "../models/ReportRootCause";
 
 export interface ICustomerProjectTicket {
   readonly ticketId: number;
-  readonly customerCode: string;
+  readonly customerCode?: string;
   readonly customerName?: string;
-  readonly projectCode: string;
+  readonly projectCode?: string;
   readonly projectName?: string;
+  readonly isOutOfScope?: boolean;
   readonly ticketType: ReportTicketType;
   readonly severityKey: string;
 }
@@ -125,11 +126,34 @@ export class ReportCustomerSlaPolicy {
     const rootCauseByTicketId = latestRootCauseByTicketId(input.rootCauseResponses ?? []);
 
     const groups = new Map<string, ICustomerProjectTicket[]>();
-    input.tickets.forEach((ticket) => { const key = `${ticket.customerCode}\u0000${ticket.projectCode}`; const rows = groups.get(key) ?? []; rows.push(ticket); groups.set(key, rows); });
+    input.tickets.forEach((ticket) => {
+      // Keep OOS rows separate from normal Customer/Project rows even when a
+      // later correction has not supplied a Project yet.
+      const key = `${ticket.isOutOfScope ? "OutOfScope" : "Canonical"}\u0000${ticket.customerCode ?? ""}\u0000${ticket.projectCode ?? ""}`;
+      const rows = groups.get(key) ?? [];
+      rows.push(ticket);
+      groups.set(key, rows);
+    });
     return Array.from(groups.values()).map((tickets) => {
       const slas = tickets.map((ticket) => slaByTicketId.get(ticket.ticketId));
-      return { grain: "CustomerProject" as const, customerCode: tickets[0].customerCode, customerName: tickets[0].customerName, projectCode: tickets[0].projectCode, projectName: tickets[0].projectName, ticketVolume: tickets.length, slaMetCount: slas.filter((sla) => sla?.status === "Met").length, slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length, slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length, responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)), resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)), topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)), topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)) };
-    }).sort((left, right) => `${left.customerCode}\u0000${left.projectCode}`.localeCompare(`${right.customerCode}\u0000${right.projectCode}`));
+      const isOutOfScope = tickets[0].isOutOfScope === true;
+      return {
+        grain: isOutOfScope ? "Customer" as const : "CustomerProject" as const,
+        customerCode: tickets[0].customerCode,
+        customerName: tickets[0].customerName,
+        projectCode: isOutOfScope ? undefined : tickets[0].projectCode,
+        projectName: isOutOfScope ? undefined : tickets[0].projectName,
+        isOutOfScope: isOutOfScope || undefined,
+        ticketVolume: tickets.length,
+        slaMetCount: slas.filter((sla) => sla?.status === "Met").length,
+        slaBreachedCount: slas.filter((sla) => sla?.status === "Breached").length,
+        slaNotConfiguredCount: slas.filter((sla) => sla === undefined).length,
+        responseTimeMinutes: averageActual(slas.map((sla) => sla?.responseTimeMinutes)),
+        resolutionTimeMinutes: averageActual(slas.map((sla) => sla?.resolutionTimeMinutes)),
+        topTicketTypes: dimensionCounts(tickets.map((ticket) => ticket.ticketType)),
+        topRootCauses: dimensionCounts(tickets.map((ticket) => rootCauseByTicketId.get(ticket.ticketId)?.category).filter((category): category is string => category !== undefined)),
+      };
+    }).sort((left, right) => `${left.isOutOfScope ? "OutOfScope" : "Canonical"}\u0000${left.customerCode ?? ""}\u0000${left.projectCode ?? ""}`.localeCompare(`${right.isOutOfScope ? "OutOfScope" : "Canonical"}\u0000${right.customerCode ?? ""}\u0000${right.projectCode ?? ""}`));
   }
 
   public timeline(input: ISlaTimelineInput): readonly IReportSlaTimelineMetrics[] {

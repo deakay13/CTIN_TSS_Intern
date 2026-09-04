@@ -226,8 +226,8 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     }
     if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
     const projectId = values.supportProjectId ?? values.projectId;
-    if (isOutOfScope && (values.customerId !== undefined || projectId !== undefined || values.deviceId !== undefined)) {
-      throw new Error("Ticket ngoài phạm vi chỉ được lưu số sê-ri; Khách hàng, Dự án và Thiết bị phải để trống.");
+    if (isOutOfScope && (projectId !== undefined || values.deviceId !== undefined)) {
+      throw new Error("Ticket ngoài phạm vi có thể gắn Khách hàng; Dự án và Thiết bị phải để trống ở bước tạo.");
     }
     if (!isOutOfScope && scopeResolutionState === "NeedsReview" && (values.supportProjectId ?? values.projectId) === undefined) {
       throw new Error("Vui lòng chọn Project liên kết trước khi tạo Ticket.");
@@ -327,7 +327,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       source: values.source || "Portal",
       requesterEmail: values.requesterEmail?.trim() || "",
       requesterName: values.requesterName?.trim() || "",
-      customerId: isOutOfScope ? undefined : values.customerId,
+      customerId: values.customerId,
       projectId: isOutOfScope ? undefined : projectId,
       deviceId: isOutOfScope ? undefined : values.deviceId,
       severityId: values.severityId,

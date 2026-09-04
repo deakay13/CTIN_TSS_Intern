@@ -76,6 +76,23 @@ describe("ReportDetailSharePointMapper", () => {
       .toThrow(ReportSourceRowValidationError);
   });
 
+  it("maps an OutOfScope drilldown row with Customer-only scope and serial", () => {
+    const row = {
+      ...sourceRow(),
+      CustomerId: { Id: 11, CustomerCode: "CUS-A" },
+      ProjectId: null,
+      SerialNumber: "UNKNOWN-SN-CUSTOMER",
+      ScopeResolutionState: "OutOfScope",
+    };
+
+    expect(new ReportDetailSharePointMapper().mapDrilldown(row)).toEqual(expect.objectContaining({
+      customerCode: "CUS-A",
+      projectCode: undefined,
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+      scopeResolutionState: "OutOfScope",
+    }));
+  });
+
   it("adds safe item and parent identity to a related-row validation error", () => {
     try {
       new ReportDetailSharePointMapper().mapSlaDetail({

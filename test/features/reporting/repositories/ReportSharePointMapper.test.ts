@@ -70,6 +70,26 @@ describe("ReportSharePointMapper", () => {
     })).toThrow("TSS_Tickets.TicketType");
   });
 
+  it("maps an OutOfScope Ticket with an optional Customer and no Project", () => {
+    expect(mapper.mapTicket({
+      Id: 9,
+      TicketCode: "TKT-009",
+      Status: "New",
+      CustomerId: { Id: 12, CustomerCode: "CUS-OOS" },
+      TicketType: "Incident",
+      Created: "2026-07-01T01:02:03.000Z",
+      SerialNumber: "UNKNOWN-SN-CUSTOMER",
+      ScopeResolutionState: "OutOfScope",
+      SeverityId: { Id: 5, SeverityCode: "Out of scope" },
+    })).toEqual(expect.objectContaining({
+      customerId: 12,
+      customerCode: "CUS-OOS",
+      projectId: undefined,
+      serialNumber: "UNKNOWN-SN-CUSTOMER",
+      scopeResolutionState: "OutOfScope",
+    }));
+  });
+
   it("returns safe typed metadata for an identifiable invalid Ticket", () => {
     try {
       mapper.mapTicket({

@@ -213,7 +213,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
           <div className={styles.noticeContent}>
             <Icon iconName="Info" className={styles.noticeIcon} />
-            <span>Số sê-ri không có trong danh mục. Ticket sẽ dùng SLA Out of scope; Khách hàng, Dự án và Thiết bị để trống ở bước tạo và có thể bổ sung sau.</span>
+            <span>Số sê-ri không có trong danh mục. Ticket sẽ dùng SLA Out of scope; có thể gắn Khách hàng đã có trong danh mục, còn Dự án và Thiết bị bổ sung sau.</span>
           </div>
         </div>
       ) : resolution.routingError ? (

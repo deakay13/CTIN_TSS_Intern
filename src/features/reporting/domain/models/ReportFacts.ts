@@ -13,6 +13,7 @@ export type ReportTicketStatus =
 export type ReportSlaStatus = "Not Started" | "On Track" | "At Risk" | "Breached" | "Met";
 
 export type ReportTicketType = "Incident" | "Service Request";
+export type ReportScopeResolutionState = "Matched" | "NeedsReview" | "OutOfScope" | "Corrected";
 
 export interface IReportTicketFact {
   readonly id: number;
@@ -21,10 +22,12 @@ export interface IReportTicketFact {
   readonly resolvedAt?: string;
   readonly closedAt?: string;
   readonly currentStatus: ReportTicketStatus;
-  readonly customerId: number;
+  readonly customerId?: number;
   readonly customerCode?: string;
-  readonly projectId: number;
+  readonly projectId?: number;
   readonly projectCode?: string;
+  readonly serialNumber?: string;
+  readonly scopeResolutionState?: ReportScopeResolutionState;
   readonly assignedTeamId?: number;
   readonly ticketType: ReportTicketType;
   readonly severityCode: string;

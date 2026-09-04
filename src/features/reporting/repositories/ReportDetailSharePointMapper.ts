@@ -8,7 +8,7 @@ import type {
   IReportWorklogRecord,
   ReportSlaTimelineEventType,
 } from "../domain/models/ReportDetailModels";
-import type { ReportSlaStatus, ReportTicketStatus } from "../domain/models/ReportFacts";
+import type { ReportScopeResolutionState, ReportSlaStatus, ReportTicketStatus } from "../domain/models/ReportFacts";
 import type { ReportSourceValidationReason } from "../domain/models/ReportDataQuality";
 import { REPORT_DETAIL_ESCALATION_ACTION_TYPES } from "../config/reportDetailSharePointSchema";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
@@ -18,6 +18,7 @@ import ReportSourceRowValidationError, {
 
 const SLA_STATUSES: readonly ReportSlaStatus[] = ["Not Started", "On Track", "At Risk", "Breached", "Met"];
 const TIMELINE_EVENT_TYPES: readonly ReportSlaTimelineEventType[] = ["WARN", "BREACH", "PAUSE", "RESUME"];
+const SCOPE_RESOLUTION_STATES: readonly ReportScopeResolutionState[] = ["Matched", "NeedsReview", "OutOfScope", "Corrected"];
 
 export class ReportDetailSharePointMapper {
   public mapDrilldown(
@@ -25,11 +26,21 @@ export class ReportDetailSharePointMapper {
     state?: { readonly status?: ReportTicketStatus; readonly slaStatus?: ReportSlaStatus },
   ): IReportDrilldownRow {
     return this.withRowIdentity(row, this.rawPositiveId(row.Id), () => {
-      const customer = this.record(row.CustomerId, "TSS_Tickets.CustomerId");
-      const project = this.record(row.ProjectId, "TSS_Tickets.ProjectId");
+      const scopeResolutionState = row.ScopeResolutionState === undefined || row.ScopeResolutionState === null || row.ScopeResolutionState === ""
+        ? undefined
+        : this.choice(row.ScopeResolutionState, SCOPE_RESOLUTION_STATES, "TSS_Tickets.ScopeResolutionState");
+      const isOutOfScope = scopeResolutionState === "OutOfScope";
+      const customer = row.CustomerId === undefined || row.CustomerId === null
+        ? undefined
+        : this.record(row.CustomerId, "TSS_Tickets.CustomerId");
+      const project = row.ProjectId === undefined || row.ProjectId === null
+        ? undefined
+        : this.record(row.ProjectId, "TSS_Tickets.ProjectId");
+      if (!isOutOfScope && !customer) this.fail("TSS_Tickets.CustomerId", "INVALID_LOOKUP");
+      if (!isOutOfScope && !project) this.fail("TSS_Tickets.ProjectId", "INVALID_LOOKUP");
       const severity = this.record(row.SeverityId, "TSS_Tickets.SeverityId");
-      this.positiveId(customer.Id, "TSS_Tickets.CustomerId");
-      this.positiveId(project.Id, "TSS_Tickets.ProjectId");
+      if (customer) this.positiveId(customer.Id, "TSS_Tickets.CustomerId");
+      if (project) this.positiveId(project.Id, "TSS_Tickets.ProjectId");
       this.positiveId(severity.Id, "TSS_Tickets.SeverityId");
       const assignee = row.PrimaryAssignee;
       let assigneeEmail: string | undefined;
@@ -45,10 +56,20 @@ export class ReportDetailSharePointMapper {
         ticketCode: this.requiredText(row.TicketCode, "TSS_Tickets.TicketCode"),
         status: state?.status ?? this.ticketStatus(row.Status, "TSS_Tickets.Status"),
         severityCode: this.optionalText(severity.SeverityCode) ?? "UNKNOWN",
-        customerCode: this.requiredText(customer.CustomerCode, "TSS_Tickets.CustomerId.CustomerCode"),
-        customerName: this.optionalText(customer.CustomerName) ?? this.optionalText(customer.Title),
-        projectCode: this.requiredText(project.ProjectCode, "TSS_Tickets.ProjectId.ProjectCode"),
-        projectName: this.optionalText(project.ProjectName) ?? this.optionalText(project.Title),
+        customerCode: customer
+          ? this.requiredText(customer.CustomerCode, "TSS_Tickets.CustomerId.CustomerCode")
+          : undefined,
+        customerName: customer
+          ? this.optionalText(customer.CustomerName) ?? this.optionalText(customer.Title)
+          : undefined,
+        projectCode: project
+          ? this.requiredText(project.ProjectCode, "TSS_Tickets.ProjectId.ProjectCode")
+          : undefined,
+        projectName: project
+          ? this.optionalText(project.ProjectName) ?? this.optionalText(project.Title)
+          : undefined,
+        serialNumber: this.optionalText(row.SerialNumber),
+        scopeResolutionState,
         assigneeEmail,
         slaStatus: state?.slaStatus ?? this.optionalChoice(row.SlaStatus, SLA_STATUSES, "TSS_Tickets.SlaStatus"),
         ticketType: this.optionalText(row.TicketType),

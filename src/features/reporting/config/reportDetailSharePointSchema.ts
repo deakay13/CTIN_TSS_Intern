@@ -22,6 +22,8 @@ export const REPORT_DETAIL_TICKET_FIELDS = {
   status: "Status",
   customer: "CustomerId",
   project: "ProjectId",
+  serialNumber: "SerialNumber",
+  scopeResolutionState: "ScopeResolutionState",
   assignedTeam: "AssignedTeamId",
   primaryAssignee: "PrimaryAssignee",
   severity: "SeverityId",

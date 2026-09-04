@@ -27,10 +27,8 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   // Customer/Project/Device are optional by the create contract. Canonical
   // lookup consistency is checked again by the command service.
   if (state === "OutOfScope") {
-    // An OutOfScope Ticket is intentionally created with only its SN.  The
-    // canonical Customer/Project/Device values are filled later by the
-    // detail correction flow, never through reported/duplicate fields here.
-    if (values.customerId !== undefined) errors.customerId = "Ticket ngoài phạm vi phải để trống Khách hàng ở bước tạo.";
+    // An OutOfScope Ticket may optionally keep an existing Customer link. The
+    // Project and Device remain unset until the later detail correction flow.
     if (values.supportProjectId !== undefined || values.projectId !== undefined) {
       errors.supportProjectId = "Ticket ngoài phạm vi phải để trống Dự án ở bước tạo.";
     }

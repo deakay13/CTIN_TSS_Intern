@@ -28,6 +28,7 @@ const renderDimensionBadges = (values: readonly { readonly key: string; readonly
 };
 
 const rowLabel = (row: IReportCustomerProjectMetrics): string => {
+  if (row.isOutOfScope) return `Ngoài phạm vi / Khách hàng: ${row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY}`;
   if (row.grain === "Customer") return `Khách hàng: ${row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY}`;
   if (row.grain === "Project") return `Dự án: ${row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY}`;
   return `${row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY} / ${row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY}`;
@@ -92,13 +93,13 @@ export const ReportCustomerProjectReport: React.FC<{
 
   const columns: Column<IReportCustomerProjectMetrics>[] = [
     { id: "customer", title: "Khách hàng", width: "100px", render: (row) => (
-      <TooltipHost content={row.customerName || row.customerCode || REPORT_UNAVAILABLE_DISPLAY}>
+      <TooltipHost content={row.isOutOfScope ? "SN ngoài phạm vi" : row.customerName || row.customerCode || REPORT_UNAVAILABLE_DISPLAY}>
         <span>{row.customerCode ?? REPORT_UNAVAILABLE_DISPLAY}</span>
       </TooltipHost>
     ) },
     { id: "project", title: "Dự án", width: "100px", render: (row) => (
-      <TooltipHost content={row.projectName || row.projectCode || REPORT_UNAVAILABLE_DISPLAY}>
-        <span>{row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY}</span>
+      <TooltipHost content={row.isOutOfScope ? "Bổ sung sau khi hiệu chỉnh phạm vi" : row.projectName || row.projectCode || REPORT_UNAVAILABLE_DISPLAY}>
+        <span>{row.isOutOfScope ? "Bổ sung sau" : row.projectCode ?? REPORT_UNAVAILABLE_DISPLAY}</span>
       </TooltipHost>
     ) },
     { id: "volume", title: "Số lượng", width: "80px", render: (row) => row.ticketVolume },
@@ -114,7 +115,7 @@ export const ReportCustomerProjectReport: React.FC<{
       title: "Chi tiết",
       width: "140px",
       sticky: "right",
-      render: (row: IReportCustomerProjectMetrics) => (
+      render: (row: IReportCustomerProjectMetrics) => row.customerCode || row.projectCode ? (
         <ViewButton
           variant="full"
           label="Xem phiếu"
@@ -138,7 +139,7 @@ export const ReportCustomerProjectReport: React.FC<{
           }}
           aria-label={`Xem phiếu ${rowLabel(row)}`}
         />
-      ),
+      ) : null,
     } as Column<IReportCustomerProjectMetrics>] : []),
   ];
 
@@ -165,7 +166,7 @@ export const ReportCustomerProjectReport: React.FC<{
         {renderCharts()}
         <ul className={styles.cardList}>
           {pagination.paginatedItems.map((row) => (
-            <li className={styles.card} data-report-row="customer-project-card" key={`${row.grain}:${row.customerCode ?? ""}:${row.projectCode ?? ""}`}>
+            <li className={styles.card} data-report-row="customer-project-card" key={`${row.isOutOfScope ? "oos" : "canonical"}:${row.grain}:${row.customerCode ?? ""}:${row.projectCode ?? ""}`}>
               <div className={styles.cardHeader}>
                 <div className={styles.cardHeaderLeft}>
                   <div className={styles.cardHeaderIcon}>
@@ -224,7 +225,7 @@ export const ReportCustomerProjectReport: React.FC<{
                 {renderDimensionBadges(row.topRootCauses)}
               </div>
 
-              {onDrilldown && (
+              {onDrilldown && (row.customerCode || row.projectCode) && (
                 <ViewButton
                   variant="full"
                   label="Xem phiếu"
