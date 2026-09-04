@@ -238,6 +238,7 @@ export const CalendarExceptionsSection: React.FC<{
             emptyDescription="Tạo ngày nghỉ hoặc ngày làm bù dùng chung trước khi chọn vào lịch chính sách."
             emptyTitle="Chưa có ngày nghỉ dùng chung"
             items={pagination.paginatedItems}
+            scrollMode="page"
           />
         </div>
       )}
