@@ -317,7 +317,7 @@ Suggested commit message only: `feat(tkt): add communication schema migration an
 
 **Interfaces:** Extends RBAC v2 additively; source/UI never authorize solely from a displayed role name.
 
-- [ ] **Step 1: Write permission migration tests first**
+- [x] **Step 1: Write permission migration tests first**
 
 Add exact actions:
 
@@ -331,7 +331,7 @@ ticket.communication.link-rma
 ticket.communication.configure-profile
 ```
 
-- [ ] **Step 2: Add explicit Permission Set mappings**
+- [x] **Step 2: Add explicit Permission Set mappings**
 
 - `ADM_SYS_ADMIN`: all seven actions.
 - `TKT_TEAM_LEAD`: view, both send actions, open-case, retry and link-rma.
@@ -341,11 +341,11 @@ ticket.communication.configure-profile
 
 Do not create a new Permission Set and do not create/update assignments automatically.
 
-- [ ] **Step 3: Test deny-by-default behavior**
+- [x] **Step 3: Test deny-by-default behavior**
 
 Assert unknown action, missing assignment, expired assignment and cross-scope access deny without leaking thread existence, subject, recipients, count or URL.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
@@ -353,9 +353,18 @@ Assert unknown action, missing assignment, expired assignment and cross-scope ac
 
 Expected: PASS; existing mappings remain present.
 
-- [ ] **Step 5: Prepare a review boundary**
+- [x] **Step 5: Prepare a review boundary**
 
 Suggested commit message only: `feat(adm): add ticket communication permissions`.
+(Commit pending — user will commit separately.)
+
+Seed data status (2026-09-03): manifest actions/mappings applied and verified with zero drift
+(`mappingsToDelete: 0`, `mappingsToCreate: 0`) via `migrateTssPermissions()` dry-run + `apply: true`
+on both the production site (`ho-tro-ky-thuat`) and `TestSite`. Manifest was also extended to cover
+73+15 pre-existing legacy mappings (ADM_SYS_ADMIN, ADM_TEAM_LEAD, ADM_COORDINATOR, REP_LEADERSHIP_VIEWER,
+TKT_TEAM_LEAD, TKT_SUPPORT_ENGINEER, MDM_PROJECT_OWNER, new set FRM_SYS_ADM) so the catalog now matches
+the tenant exactly. Not yet done: committing the test file change (this step) and assigning real users
+to TKT_TEAM_LEAD/TKT_SUPPORT_ENGINEER/TKT_DISPATCHER (tracked separately under Task 14).
 
 ---
 

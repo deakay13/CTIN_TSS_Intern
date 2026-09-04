@@ -13,6 +13,7 @@ import { SPHttpClient } from "@microsoft/sp-http";
 import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog";
 import { saveAs } from "file-saver";
 import type { ProjectDeviceAuditService } from "../services/ProjectDeviceAuditService";
+import { ProjectDataTemplateService } from "../services/ProjectDataTemplateService";
 
 export interface IProjectDataImportPageProps {
   spHttpClient: SPHttpClient;
@@ -66,10 +67,32 @@ const PAGE_ANIMATION_STYLE = `
   background-size: 14px 14px;
   animation: tssImportStripe 0.6s linear infinite;
 }
+.excel-template-btn {
+  background-color: #f0fdf4 !important;
+  color: #107c41 !important;
+  border: 1px solid #107c41 !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease-in-out !important;
+}
+.excel-template-btn:hover:not(.disabled) {
+  background-color: #dcfce7 !important;
+  color: #15803d !important;
+  border-color: #15803d !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(16, 124, 65, 0.18);
+}
+.excel-template-btn:active:not(.disabled) {
+  transform: translateY(0);
+}
+.excel-template-btn:focus-visible {
+  outline: 2px solid #107c41 !important;
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   .tss-import-card { animation: none !important; }
   .tss-progress-fill.is-active { animation: none !important; }
   .tss-import-dropzone { transition: none !important; }
+  .excel-template-btn { transform: none !important; transition: none !important; }
 }
 `;
 
@@ -178,6 +201,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isMappingCollapsed, setIsMappingCollapsed] = React.useState(false);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = React.useState(false);
 
   const canImport = access.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
 
@@ -230,17 +254,42 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
     );
   };
 
-  return (
-    <PageLayout title="Nhập dữ liệu dự án" description="Tải lên tập tin Excel hoặc CSV để đồng bộ Khách hàng, Vendor, PO, Thiết bị và Dự án.">
-      {isAccessLoading ? (
-        <PageState kind="loading" message="Đang xác minh quyền hạn..." />
-      ) : !canImport ? (
-        <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
-      ) : (
-        <>
-          <style>{PAGE_ANIMATION_STYLE}</style>
+  const downloadTemplate = async (): Promise<void> => {
+    setIsDownloadingTemplate(true);
+    try {
+      const template = await ProjectDataTemplateService.create();
+      saveAs(template.blob, template.fileName);
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  };
 
-          <ProjectImportProgressModal
+  return (
+    <>
+      <style>{PAGE_ANIMATION_STYLE}</style>
+      <PageLayout
+        title="Nhập dữ liệu dự án"
+        description="Tải lên tập tin Excel hoặc CSV để đồng bộ Khách hàng, Vendor, PO, Thiết bị và Dự án."
+        actions={
+          !isAccessLoading && canImport ? (
+            <ActionButton
+              variant="ghost"
+              iconName="ExcelDocument"
+              label="Tải file mẫu"
+              className="excel-template-btn"
+              loading={isDownloadingTemplate}
+              onClick={downloadTemplate}
+            />
+          ) : undefined
+        }
+      >
+        {isAccessLoading ? (
+          <PageState kind="loading" message="Đang xác minh quyền hạn..." />
+        ) : !canImport ? (
+          <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
+        ) : (
+          <>
+            <ProjectImportProgressModal
             isOpen={vm.isCheckingModalOpen}
             file={vm.file}
             steps={vm.checkSteps}
@@ -637,7 +686,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
         </>
       )}
     </PageLayout>
-  );
+  </>
+);
 };
 
 export default ProjectDataImportPage;

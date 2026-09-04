@@ -132,8 +132,8 @@ describe("TSS permission migration manifest", () => {
     const setCodeSet = new Set(setCodes);
     const actionCodeSet = new Set(actionCodes);
 
-    expect(actionCodes).toHaveLength(81);
-    expect(actionCodeSet.size).toBe(81);
+    expect(actionCodes).toHaveLength(88);
+    expect(actionCodeSet.size).toBe(88);
     expect(setCodes).toEqual([
       "ADM_SYS_ADMIN",
       "ADM_COORDINATOR",
@@ -144,9 +144,10 @@ describe("TSS permission migration manifest", () => {
       "MDM_PROJECT_OWNER",
       "MDM_Support_Engineer",
       "INT_PROCESSOR",
-      "REP_LEADERSHIP_VIEWER"
+      "REP_LEADERSHIP_VIEWER",
+      "FRM_SYS_ADM"
     ]);
-    expect(setCodeSet.size).toBe(10);
+    expect(setCodeSet.size).toBe(11);
     expect(migration.MANIFEST.permissionSetAliases.every((alias: any) => setCodeSet.has(alias.canonical))).toBe(true);
     expect(
       migration.MANIFEST.permissionSets.every((set: any) =>
@@ -154,7 +155,7 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      175
+      283
     );
   });
 
@@ -200,7 +201,7 @@ describe("TSS permission migration manifest", () => {
     expect(migration.MANIFEST.permissionSets.find((set: any) => set.code === "ADM_COORDINATOR").actions)
       .not.toContain("report.view");
     expect(migration.MANIFEST.permissionSets.find((set: any) => set.code === "ADM_TEAM_LEAD").actions)
-      .not.toContain("report.view");
+      .toContain("report.view");
   });
 
   test("rejects duplicate action codes during manifest validation", () => {
@@ -222,8 +223,8 @@ describe("TSS permission migration planner", () => {
       mappings: []
     });
 
-    expect(plan.summary.actionsToCreate).toBe(81);
-    expect(plan.summary.setsToCreate).toBe(10);
+    expect(plan.summary.actionsToCreate).toBe(88);
+    expect(plan.summary.setsToCreate).toBe(11);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.warnings.some((message: string) => message.includes("Cannot create mapping"))).toBe(true);
   });
@@ -236,7 +237,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(175);
+    expect(plan.summary.mappingsToCreate).toBe(283);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -511,7 +512,7 @@ describe("TSS permission apply and run flow", () => {
     });
 
     expect(result.applied).toBe(false);
-    expect(result.plan.summary.actionsToCreate).toBe(81);
+    expect(result.plan.summary.actionsToCreate).toBe(88);
     expect(download.anchor.download).toBe("tss-permission-migration-dry-run-20260901T102030Z.json");
     expect(JSON.parse(download.getDownloadedBlob().content)).toEqual(result);
     expect(download.urlImpl.revokeObjectURL).toHaveBeenCalledWith("blob:tss-permission-result");

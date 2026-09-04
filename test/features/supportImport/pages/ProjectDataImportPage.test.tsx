@@ -22,6 +22,12 @@ jest.mock("@core/hooks", () => ({
 
 jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
 
+jest.mock("@features/supportImport/services/ProjectDataTemplateService", () => ({
+  ProjectDataTemplateService: {
+    create: jest.fn().mockResolvedValue({ blob: new Blob(), fileName: "CTIN_TSS_MauNhapDuLieuDuAn.xlsx" }),
+  },
+}));
+
 jest.mock("@features/supportCatalog", () => ({
   useMdmAccess: () => ({
     isLoading: mockIsAccessLoading,

@@ -3,7 +3,6 @@ import { Icon } from "@fluentui/react";
 import { Link } from "react-router-dom";
 
 import {
-  useMdmNavigationVM,
   type IMdmNavigationItem,
 } from "../viewmodels/useMdmNavigationVM";
 import styles from "../styles/MdmNavigation.module.scss";
@@ -56,10 +55,8 @@ export const MdmSectionNav: React.FC<IMdmSectionNavProps> = ({ items }) => {
 export const MdmPageShell: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const items = useMdmNavigationVM();
   return (
     <div className={styles.shell}>
-      <MdmSectionNav items={items} />
       <div className={styles.content}>{children}</div>
     </div>
   );
