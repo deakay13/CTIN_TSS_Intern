@@ -168,4 +168,20 @@ describe("ProjectSlaMappingRepository", () => {
     expect(result.id).toBe(6);
   });
 
+  it("rejects a mapping whose effective period does not meet the project period", async () => {
+    const repository = new ProjectSlaMappingRepository({} as never);
+    jest.spyOn(repository, "getItemById").mockResolvedValue({
+      Id: 8,
+      ServiceStartDate: "2026-01-01T00:00:00Z",
+      ServiceEndDate: "2026-08-23T00:00:00Z",
+    });
+    const addItem = jest.spyOn(repository, "addItem");
+
+    await expect(repository.save({
+      ...mapping,
+      effectiveFrom: "2026-08-25",
+    })).rejects.toThrow("không giao");
+    expect(addItem).not.toHaveBeenCalled();
+  });
+
 });

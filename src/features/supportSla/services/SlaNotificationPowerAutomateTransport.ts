@@ -1,5 +1,9 @@
 import { PowerAutomateEmailService } from "@core/services";
-import { ENV_DISABLE_NOTIFICATIONS } from "@config/EnvConfig";
+import {
+  ENV_DISABLE_NOTIFICATIONS,
+  ENV_TSS_TARGET_SITE_URL,
+} from "@config/EnvConfig";
+import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
 
 import type {
   ISlaNotificationOutboxRecord,
@@ -31,13 +35,6 @@ const notificationReason = (record: ISlaNotificationOutboxRecord, target: string
   return `Ticket đã đến ngưỡng ${actionLabels[record.action] || record.action} tại mốc ${target}.`;
 };
 
-const escapeHtml = (value: string): string => value
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
-
 /** Sends email notification records through the configured Power Automate flow. */
 export default class SlaNotificationPowerAutomateTransport
 implements ISlaNotificationTransport {
@@ -52,11 +49,37 @@ implements ISlaNotificationTransport {
       throw new Error("Thông báo SLA không có người nhận.");
     }
 
-    const ticketCode = escapeHtml(record.ticketCode);
-    const target = escapeHtml(targetLabels[record.target] || record.target);
-    const action = escapeHtml(actionLabels[record.action] || record.action);
+    const target = targetLabels[record.target] || record.target;
+    const action = actionLabels[record.action] || record.action;
     const title = notificationTitle(record);
-    const reason = escapeHtml(notificationReason(record, targetLabels[record.target] || record.target));
+    const reason = notificationReason(record, target);
+
+    const emailContent = renderStandardEmailHtml({
+      brandName: "CTIN - TSS",
+      headerTitle: "HỆ THỐNG QUẢN LÝ HỖ TRỢ KỸ THUẬT CTIN - TSS",
+      title: `[SLA] ${title.toUpperCase()} - ${record.ticketCode}`,
+      greeting: "Kính gửi Bộ phận Xử lý Hỗ trợ Kỹ thuật,",
+      intro: `Hệ thống ghi nhận cảnh báo vi phạm chỉ số cam kết chất lượng dịch vụ (SLA) đối với phiếu hỗ trợ kỹ thuật #${record.ticketCode}.`,
+      details: [
+        { label: "Mã phiếu", value: record.ticketCode },
+        { label: "Mốc SLA", value: target },
+        { label: "Hành động", value: action },
+        { label: "Lý do cảnh báo", value: reason },
+        {
+          label: "Thời điểm ghi nhận",
+          value: record.createdAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+        },
+        {
+          label: "Yêu cầu xử lý",
+          value: "Vui lòng kiểm tra và xử lý phiếu kịp thời để tránh tiếp tục vi phạm SLA.",
+        },
+      ],
+      cta: ENV_TSS_TARGET_SITE_URL ? {
+        label: "Xem chi tiết phiếu",
+        url: `${ENV_TSS_TARGET_SITE_URL}?ticketId=${record.ticketId}`,
+      } : undefined,
+    });
+
     const sent = await PowerAutomateEmailService.sendDirectEmail({
       idempotencyKey: record.idempotencyKey,
       notificationLogId: record.id,
@@ -69,18 +92,12 @@ implements ISlaNotificationTransport {
         email: record.recipients.join(";"),
         name: "Người nhận cảnh báo SLA",
       },
-      subject: `[SLA] ${title} - ${record.ticketCode} - ${targetLabels[record.target] || record.target}`,
-      emailContent: [
-        `<p><strong>${escapeHtml(title)}</strong> cho phiếu <strong>${ticketCode}</strong>.</p>`,
-        `<p><strong>Lý do:</strong> ${reason}</p>`,
-        `<p><strong>Hành động:</strong> ${action}<br/>`,
-        `<strong>Mốc SLA:</strong> ${target}<br/>`,
-        `<strong>Thời điểm tạo:</strong> ${escapeHtml(record.createdAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}</p>`,
-        "<p><strong>Yêu cầu xử lý:</strong> Vui lòng kiểm tra và xử lý phiếu để tránh tiếp tục vi phạm SLA.</p>",
-      ].join(""),
+      subject: `[SLA] ${title} - ${record.ticketCode} - ${target}`,
+      emailContent,
     });
     if (!sent) {
       throw new Error("Power Automate không xác nhận gửi email SLA.");
     }
   }
 }
+

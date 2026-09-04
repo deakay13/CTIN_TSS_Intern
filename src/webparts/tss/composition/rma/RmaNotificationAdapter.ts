@@ -6,6 +6,7 @@ import {
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { PowerAutomateEmailService, type IEmailNotificationPayload } from "@core/services";
+import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
 import type {
   IRmaNotificationIntent,
   IRmaNotificationPort,
@@ -94,7 +95,7 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
         const ok = await this.emailSender.sendEmail({
           receiver: { email: recipient.email, name: recipient.displayName },
           subject: this.textValue(row.Title) || "Cập nhật RMA",
-          emailContent: this.buildEmailContent(row),
+          emailContent: this.buildEmailContent(row, recipient),
           idempotencyKey: this.textValue(row.IdempotencyKey),
           notificationLogId: id,
           ticketId: this.positiveInteger(row.TicketIdId),
@@ -154,18 +155,45 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
     }
   }
 
-  private buildEmailContent(row: IRmaNotificationRow): string {
+  private buildEmailContent(
+    row: IRmaNotificationRow,
+    recipient: IRmaNotificationRecipient,
+  ): string {
     const title = this.textValue(row.Title) || "Cập nhật RMA";
-    return `<p>${this.escapeHtml(title)}</p><p>Vui lòng mở ứng dụng TSS để xem chi tiết.</p>`;
-  }
+    const ticketId = this.positiveInteger(row.TicketIdId);
 
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/\"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return renderStandardEmailHtml({
+      brandName: "CTIN - TSS",
+      headerTitle: "HỆ THỐNG QUẢN LÝ HỖ TRỢ KỸ THUẬT CTIN - TSS",
+      title: "THÔNG BÁO CẬP NHẬT TIẾN TRÌNH RMA",
+      greeting: `Kính gửi ${recipient.displayName || recipient.email},`,
+      intro: `Hệ thống TSS thông báo có cập nhật mới liên quan đến yêu cầu bảo hành/đổi trả thiết bị (RMA): ${title}.`,
+      details: [
+        { label: "Tiêu đề thông báo", value: title },
+        {
+          label: "Mã phiếu liên quan",
+          value: ticketId ? `#${ticketId}` : "Không áp dụng",
+        },
+        {
+          label: "Mã định danh (Entity)",
+          value: this.textValue(row.IdempotencyKey) || "Không áp dụng",
+        },
+        {
+          label: "Trạng thái",
+          value: this.textValue(row.Status) || "Đang xử lý",
+        },
+        {
+          label: "Hướng dẫn",
+          value: "Vui lòng mở ứng dụng TSS để xem chi tiết tiến trình RMA và thực hiện các bước tiếp theo.",
+        },
+      ],
+      cta: ENV_TSS_TARGET_SITE_URL ? {
+        label: "Mở ứng dụng TSS",
+        url: ticketId
+          ? `${ENV_TSS_TARGET_SITE_URL}?ticketId=${ticketId}`
+          : ENV_TSS_TARGET_SITE_URL,
+      } : undefined,
+    });
   }
 
   private notificationListTitle(): string {

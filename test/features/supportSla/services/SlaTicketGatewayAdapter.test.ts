@@ -39,6 +39,65 @@ const aggregate = (): ITicketSlaAggregate => ({
 });
 
 describe("SlaTicketGatewayAdapter", () => {
+  it("exposes the Project SLA mapping priority for severity auto-selection", async () => {
+    const openedAt = new Date("2026-08-22T00:00:00.000Z");
+    const prepared = {
+      ticketId: 0,
+      ticketCode: "VALIDATE",
+      projectId: 126,
+      severity: "Medium",
+      openedAt,
+      actor: "TKT",
+      policies: [{
+        id: 7,
+        code: "SLA-07",
+        name: "SLA-07",
+        calendarType: "AlwaysOn",
+        responseMinutes: 30,
+        effectiveFrom: "2026-01-01T00:00:00.000Z",
+        revisionLabel: "1.0",
+        version: 1,
+        status: "Published",
+      }],
+      mappings: [
+        {
+          id: 5,
+          projectId: 126,
+          severityId: 3,
+          severity: "Medium",
+          slaDefinitionId: 7,
+          priority: 20,
+          effectiveFrom: "2026-01-01",
+        },
+        {
+          id: 6,
+          projectId: 126,
+          severityId: 3,
+          severity: "Medium",
+          slaDefinitionId: 7,
+          priority: 10,
+          effectiveFrom: "2026-01-01",
+        },
+      ],
+    };
+    const gateway = new SlaTicketGatewayAdapter(
+      { validateConfiguration: jest.fn(async () => prepared) } as any,
+      {} as any,
+      { loadByTicketId: async () => undefined },
+    );
+
+    await expect(gateway.validateConfiguration({
+      id: 0,
+      ticketCode: "VALIDATE",
+      projectId: 126,
+      severityId: 3,
+      createdAt: openedAt,
+    })).resolves.toEqual(expect.objectContaining({
+      state: "OnTrack",
+      projectSlaMappingPriority: 10,
+    }));
+  });
+
   it("returns NotConfigured when Project and Severity have no Published SLA mapping", async () => {
     const gateway = new SlaTicketGatewayAdapter(
       {

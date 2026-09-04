@@ -5,7 +5,6 @@ import type {
   IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityBatchRowDraft,
   IEmployeeCapabilityDraft,
-  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilitySnapshot,
 } from "../domain/models/EmployeeCapability";
 import { EmployeeCapabilityPolicy } from "../domain/policies/EmployeeCapabilityPolicy";
@@ -22,26 +21,19 @@ export class EmployeeCapabilityService {
     return this.repository.getSnapshot();
   }
 
-  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
-    this.requireManagePermission();
-    return this.repository.getProjectPage(keyword, nextLink);
-  }
-
   public async create(draft: IEmployeeCapabilityDraft): Promise<IEmployeeCapability> {
     this.requireManagePermission();
     EmployeeCapabilityPolicy.validateChoiceValues(draft);
     EmployeeCapabilityPolicy.validateEffectivePeriod(draft.effectiveFrom, draft.effectiveTo);
 
-    const snapshot = await this.withSelectedProject(await this.repository.getSnapshot(), draft.projectId);
+    const snapshot = await this.repository.getSnapshot();
     const lineage = EmployeeCapabilityPolicy.validateReferenceLineage(snapshot, draft);
     const capabilityKey = EmployeeCapabilityPolicy.buildCapabilityKey({
       employeeId: draft.employeeId,
       specializationCode: lineage.specialization.code,
       region: draft.region,
-      capabilityRole: draft.capabilityRole,
-      projectCode: lineage.project?.code,
     });
-    if (snapshot.capabilities.some((item) => item.capabilityKey === capabilityKey)) {
+    if (snapshot.capabilities.some((item) => this.hasSameIdentity(item, draft))) {
       throw new Error("Capability đã tồn tại. Hãy sửa hoặc kích hoạt lại bản ghi hiện có.");
     }
     return this.withDuplicateMessage(() => this.repository.create(draft, capabilityKey));
@@ -52,7 +44,7 @@ export class EmployeeCapabilityService {
     EmployeeCapabilityPolicy.validateBatchChoiceValues(batch);
     EmployeeCapabilityPolicy.validateEffectivePeriod(batch.effectiveFrom, batch.effectiveTo);
 
-    const snapshot = await this.withSelectedProject(await this.repository.getSnapshot(), batch.projectId);
+    const snapshot = await this.repository.getSnapshot();
     const lineages = EmployeeCapabilityPolicy.validateBatchReferenceLineage(snapshot, batch);
     const items = batch.rows.map((row, index) => {
       const draft = this.toDraft(batch, row);
@@ -61,13 +53,11 @@ export class EmployeeCapabilityService {
         employeeId: draft.employeeId,
         specializationCode: lineage.specialization.code,
         region: draft.region,
-        capabilityRole: draft.capabilityRole,
-        projectCode: lineage.project?.code,
       });
       return { draft, capabilityKey, specializationTitle: lineage.specialization.title };
     });
     const duplicateTitles = items
-      .filter(({ capabilityKey }) => snapshot.capabilities.some((item) => item.capabilityKey === capabilityKey))
+      .filter(({ draft: itemDraft }) => snapshot.capabilities.some((item) => this.hasSameIdentity(item, itemDraft)))
       .map(({ specializationTitle }) => specializationTitle);
     if (duplicateTitles.length > 0) {
       throw new Error(`Capability đã tồn tại. Hãy sửa hoặc kích hoạt lại các bản ghi hiện có: ${duplicateTitles.join(", ")}.`);
@@ -114,27 +104,22 @@ export class EmployeeCapabilityService {
     return capability;
   }
 
-  private async withSelectedProject(
-    snapshot: IEmployeeCapabilitySnapshot,
-    projectId: number | undefined,
-  ): Promise<IEmployeeCapabilitySnapshot> {
-    if (projectId === undefined || snapshot.projects.some((item) => item.id === projectId)) return snapshot;
-    const project = await this.repository.getProjectById(projectId);
-    return project ? { ...snapshot, projects: [...snapshot.projects, project] } : snapshot;
-  }
-
   private toDraft(batch: IEmployeeCapabilityBatchDraft, row: IEmployeeCapabilityBatchRowDraft): IEmployeeCapabilityDraft {
     return {
       employeeId: batch.employeeId,
       specializationId: row.specializationId,
       region: batch.region,
       maxSupportLevel: row.maxSupportLevel,
-      capabilityRole: row.capabilityRole,
-      projectId: batch.projectId,
       effectiveFrom: batch.effectiveFrom,
       effectiveTo: batch.effectiveTo,
       isActive: batch.isActive,
     };
+  }
+
+  private hasSameIdentity(existing: IEmployeeCapability, draft: IEmployeeCapabilityDraft): boolean {
+    return existing.employeeId === draft.employeeId
+      && existing.specializationId === draft.specializationId
+      && existing.region === draft.region;
   }
 
   private async withDuplicateMessage<T>(operation: () => Promise<T>): Promise<T> {

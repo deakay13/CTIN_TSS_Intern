@@ -3,8 +3,6 @@ import type {
   IEmployeeCapabilityCreateInput,
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityMutableFields,
-  IEmployeeCapabilityProjectPage,
-  IEmployeeCapabilityProjectReference,
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import type { IEmployeeCapabilityRepository } from "../IEmployeeCapabilityRepository";
@@ -68,20 +66,6 @@ export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepo
     });
   }
 
-  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
-    const search = keyword.trim().toLocaleLowerCase();
-    const matching = this.projects.filter((project) => !search || `${project.code} ${project.title}`.toLocaleLowerCase().includes(search));
-    const offset = Number(nextLink);
-    const start = Number.isInteger(offset) && offset > 0 ? offset : 0;
-    const items = matching.slice(start, start + 50);
-    const nextOffset = start + items.length;
-    return clone({ items, nextLink: nextOffset < matching.length ? String(nextOffset) : undefined });
-  }
-
-  public async getProjectById(projectId: number): Promise<IEmployeeCapabilityProjectReference | undefined> {
-    return clone(this.projects.find((project) => project.id === projectId));
-  }
-
   public async getByCapabilityKey(capabilityKey: string): Promise<IEmployeeCapability | undefined> {
     return clone(this.capabilities.find((item) => item.capabilityKey === capabilityKey));
   }
@@ -110,11 +94,10 @@ export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepo
       const employee = this.employees.find((item) => item.id === draft.employeeId);
       const specialization = this.specializations.find((item) => item.id === draft.specializationId);
       const domain = specialization && this.domains.find((item) => item.id === specialization.domainId);
-      const project = draft.projectId === undefined ? undefined : this.projects.find((item) => item.id === draft.projectId);
-      if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
+      if (!employee || !specialization || !domain) {
         throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
       }
-      return { draft, capabilityKey, employee, specialization, domain, project };
+      return { draft, capabilityKey, employee, specialization, domain };
     });
 
     const firstId = this.nextId();
@@ -128,9 +111,6 @@ export class EmployeeCapabilityRepositoryMock implements IEmployeeCapabilityRepo
       specializationCode: item.specialization.code,
       domainId: item.domain.id,
       domainTitle: item.domain.title,
-      projectId: item.project?.id,
-      projectTitle: item.project?.title,
-      projectCode: item.project?.code,
       ...item.draft,
     }));
     this.capabilities.push(...records);

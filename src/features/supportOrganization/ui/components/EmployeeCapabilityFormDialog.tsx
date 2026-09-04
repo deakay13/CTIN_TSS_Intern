@@ -15,17 +15,14 @@ import { useIsMobile } from "@core/hooks";
 
 import {
   EMPLOYEE_CAPABILITY_REGIONS,
-  EMPLOYEE_CAPABILITY_ROLES,
   type EmployeeCapabilityLevel,
   type EmployeeCapabilityRegion,
-  type EmployeeCapabilityRole,
   type IEmployeeCapability,
   type IEmployeeCapabilityBatchDraft,
   type IEmployeeCapabilityBatchRowDraft,
   type IEmployeeCapabilityDraft,
   type IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
-import { AdmProjectPicker } from "./AdmProjectPicker";
 import { AdmEmployeePicker } from "./AdmEmployeePicker";
 
 interface ICapabilityFormRow {
@@ -34,10 +31,9 @@ interface ICapabilityFormRow {
   readonly specializationId?: number;
   /** SharePoint compatibility field; intentionally not exposed in the V1 UI. */
   readonly maxSupportLevel: EmployeeCapabilityLevel;
-  readonly capabilityRole?: EmployeeCapabilityRole;
 }
 
-type ICapabilityRowErrors = Partial<Record<"domain" | "specialization" | "role", string>>;
+type ICapabilityRowErrors = Partial<Record<"domain" | "specialization", string>>;
 
 interface IFieldErrors {
   employee?: string;
@@ -52,12 +48,6 @@ const emptyErrors = (): IFieldErrors => ({ rows: {} });
 const dateInputValue = (value?: string): string => value ? value.slice(0, 10) : "";
 const toIsoDate = (value: string): string => `${value}T00:00:00.000Z`;
 const UI_COMPATIBILITY_SUPPORT_LEVEL: EmployeeCapabilityLevel = "L1";
-const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
-  Engineer: "Kỹ sư",
-  SeniorEngineer: "Kỹ sư cao cấp",
-  Support: "Hỗ trợ",
-  DomainLead: "Phụ trách lĩnh vực",
-};
 
 const FORM_TEXT_FIELD_STYLES = {
   fieldGroup: {
@@ -141,10 +131,6 @@ export interface IEmployeeCapabilityFormDialogProps {
   readonly item?: IEmployeeCapability;
   readonly isSaving: boolean;
   readonly errorMessage?: string;
-  loadProjectOptions(keyword: string, nextLink?: string): Promise<{
-    readonly items: readonly { id: number; code: string; title: string }[];
-    readonly nextLink?: string;
-  }>;
   onDismiss(): void;
   onSave(draft: IEmployeeCapabilityDraft): Promise<boolean>;
   onSaveBatch?(draft: IEmployeeCapabilityBatchDraft): Promise<boolean>;
@@ -156,7 +142,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   item,
   isSaving,
   errorMessage,
-  loadProjectOptions,
   onDismiss,
   onSave,
   onSaveBatch,
@@ -167,7 +152,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const [employeeId, setEmployeeId] = React.useState<number | undefined>();
   const [rows, setRows] = React.useState<readonly ICapabilityFormRow[]>([]);
   const [region, setRegion] = React.useState<EmployeeCapabilityRegion | undefined>();
-  const [projectId, setProjectId] = React.useState<number | undefined>();
   const [effectiveFrom, setEffectiveFrom] = React.useState("");
   const [effectiveTo, setEffectiveTo] = React.useState("");
   const [isActive, setIsActive] = React.useState(true);
@@ -182,11 +166,9 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
         domainId: item.domainId,
         specializationId: item.specializationId,
         maxSupportLevel: item.maxSupportLevel,
-        capabilityRole: item.capabilityRole,
       }]
       : []);
     setRegion(item?.region);
-    setProjectId(item?.projectId);
     setEffectiveFrom(dateInputValue(item?.effectiveFrom));
     setEffectiveTo(dateInputValue(item?.effectiveTo));
     setIsActive(item?.isActive !== false);
@@ -236,10 +218,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       return options;
     }, []);
   }, [availableSpecializations, snapshot.domains]);
-  const selectedProject = React.useMemo(
-    () => projectId === undefined ? undefined : snapshot.projects.find((project) => project.id === projectId),
-    [projectId, snapshot.projects],
-  );
   const canSaveReferenceData = activeEmployees.length > 0 && activeDomains.length > 0 && activeSpecializations.length > 0;
   const canSave = isEdit || canSaveReferenceData;
   const selectedSpecializationCount = rows.length;
@@ -298,21 +276,14 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       nextErrors.effectiveTo = "Ngày kết thúc không được trước ngày bắt đầu.";
     }
 
-    rows.forEach((row) => {
-      const rowErrors: ICapabilityRowErrors = {};
-      if (!row.capabilityRole) rowErrors.role = "Vui lòng chọn Vai trò.";
-      if (Object.keys(rowErrors).length > 0) nextErrors.rows[row.id] = rowErrors;
-    });
-
     setErrors(nextErrors);
     const hasRowErrors = Object.keys(nextErrors.rows).length > 0;
     if (nextErrors.employee || nextErrors.specializationSelection || nextErrors.region || nextErrors.effectiveFrom || nextErrors.effectiveTo || hasRowErrors) return;
     if (!canSave || !employeeId || !region || !effectiveFrom) return;
 
-    const validRows = rows.filter((row): row is ICapabilityFormRow & Required<Pick<ICapabilityFormRow, "domainId" | "specializationId" | "capabilityRole">> => (
+    const validRows = rows.filter((row): row is ICapabilityFormRow & Required<Pick<ICapabilityFormRow, "domainId" | "specializationId">> => (
       row.domainId !== undefined
       && row.specializationId !== undefined
-      && row.capabilityRole !== undefined
     ));
     if (validRows.length !== rows.length) return;
 
@@ -324,8 +295,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
         specializationId: row.specializationId,
         region,
         maxSupportLevel: row.maxSupportLevel,
-        capabilityRole: row.capabilityRole,
-        projectId,
         effectiveFrom: toIsoDate(effectiveFrom),
         effectiveTo: effectiveTo ? toIsoDate(effectiveTo) : undefined,
         isActive,
@@ -338,13 +307,11 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       domainId: row.domainId,
       specializationId: row.specializationId,
       maxSupportLevel: row.maxSupportLevel,
-      capabilityRole: row.capabilityRole,
     }));
     const batchDraft: IEmployeeCapabilityBatchDraft = {
       employeeId,
       rows: batchRows,
       region,
-      projectId,
       effectiveFrom: toIsoDate(effectiveFrom),
       effectiveTo: effectiveTo ? toIsoDate(effectiveTo) : undefined,
       isActive,
@@ -360,8 +327,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
       specializationId: row.specializationId,
       region,
       maxSupportLevel: row.maxSupportLevel,
-      capabilityRole: row.capabilityRole,
-      projectId,
       effectiveFrom: batchDraft.effectiveFrom,
       effectiveTo: batchDraft.effectiveTo,
       isActive,
@@ -384,7 +349,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     : selectedSpecializationCount > 0 ? `Thêm ${selectedSpecializationCount} năng lực` : "Thêm năng lực";
   const capabilityRowGridTemplate = isTabletOrSmaller
     ? isEdit ? "minmax(0, 1fr)" : "minmax(0, 1fr) 44px"
-    : isEdit ? "minmax(220px, 1fr) 170px" : "minmax(220px, 1fr) 170px 44px";
+    : isEdit ? "minmax(0, 1fr)" : "minmax(220px, 1fr) 44px";
 
   return (
     <SidePanel
@@ -436,7 +401,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
             <Stack tokens={{ childrenGap: 2 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>Chọn chuyên môn</span>
               <span style={{ fontSize: 12, color: "#64748b" }}>
-                Có thể chọn nhiều chuyên môn theo từng Lĩnh vực; Vai trò được cấu hình riêng bên dưới.
+                Có thể chọn nhiều chuyên môn theo từng Lĩnh vực.
               </span>
             </Stack>
           </Stack>
@@ -530,17 +495,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
                         {domain?.title || "Lĩnh vực không xác định"}
                       </div>
                     </div>
-                    <Dropdown
-                      label="Vai trò"
-                      required
-                      selectedKey={row.capabilityRole}
-                      options={EMPLOYEE_CAPABILITY_ROLES.map((value) => ({ key: value, text: ROLE_LABELS[value] }))}
-                      disabled={isEdit || isSaving}
-                      errorMessage={rowErrors.role}
-                      placeholder="Chọn vai trò"
-                      styles={FORM_DROPDOWN_STYLES}
-                      onChange={(_, option) => updateRow(row.id, { capabilityRole: option?.key as EmployeeCapabilityRole })}
-                    />
                     {!isEdit && (
                       <IconButton
                         iconProps={{ iconName: "Delete" }}
@@ -568,15 +522,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           placeholder="Chọn khu vực"
           styles={FORM_DROPDOWN_STYLES}
           onChange={(_, option) => setRegion(option?.key as EmployeeCapabilityRegion)}
-        />
-        <AdmProjectPicker
-          label="Dự án"
-          value={projectId}
-          selectedProject={selectedProject}
-          disabled={isEdit || isSaving}
-          placeholder="Áp dụng cho mọi dự án"
-          loadOptions={loadProjectOptions}
-          onChange={(id) => setProjectId(id)}
         />
         <TextField
           label="Ngày bắt đầu hiệu lực"

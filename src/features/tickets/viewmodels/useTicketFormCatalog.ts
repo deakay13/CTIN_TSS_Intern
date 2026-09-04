@@ -3,7 +3,6 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { ITicketSerialResolution, TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
-import { formatTicketSeverityDisplay } from "@features/supportCore";
 
 export interface IUseTicketFormCatalogOptions {
   catalogAdapter?: TicketCatalogAdapter;
@@ -193,7 +192,7 @@ export const useTicketFormCatalog = ({
       const loadedSeverities = coverage.severities.map((severity) => ({
         id: severity.id,
         code: severity.code,
-        label: formatTicketSeverityDisplay(severity.level) || severity.code,
+        label: severity.level || severity.code,
       }));
       setPreferredSeverityId(
         coverage.preferredSeverityId

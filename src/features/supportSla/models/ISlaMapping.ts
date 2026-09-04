@@ -14,6 +14,7 @@ export interface ISlaProjectSlaMapping {
   /** Lower number wins when Project + Severity has multiple effective mappings. */
   priority: number;
   effectiveFrom: string;
+  /** Persisted end for this link; the project's service end is applied as a runtime cap. */
   effectiveTo?: string;
 }
 

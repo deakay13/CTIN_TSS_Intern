@@ -311,8 +311,8 @@ describe("TicketForm", () => {
     const severityField = renderer.root.findAll((field) => typeof field.props.label === "string")
       .find((field) => field.props.label === "Mức độ nghiêm trọng");
     expect(severityField!.props.options).toEqual([
-      { value: "2", label: "Trung bình" },
-      { value: "3", label: "Cao" },
+      { value: "2", label: "Medium" },
+      { value: "3", label: "High" },
     ]);
     expect(severityField!.props.value).toBe("2");
     expect(severityField!.props.disabled).toBe(false);

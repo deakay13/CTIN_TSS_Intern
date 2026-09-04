@@ -10,6 +10,7 @@ import type {
   ITicketSlaAggregate,
   IStartTicketSlaInput,
 } from "../models/ITicketSlaLifecycle";
+import { PROJECT_OPEN_ENDED_DATE_KEY } from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import SlaTicketIntegrationService from "./SlaTicketIntegrationService";
 import createSlaProjectionCalendar from "./SlaProjectionCalendarFactory";
 import { isSlaEffectiveAt } from "./SlaEffectivePeriodPolicy";
@@ -36,7 +37,6 @@ export interface ISlaTicketResolutionSource {
 }
 
 const DEFAULT_PROJECT_SLA_PRIORITY = Number.MAX_SAFE_INTEGER;
-const OPEN_ENDED_SERVICE_END_DATE = "9999-12-31";
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export type SlaProjectServiceResolutionStatus = "Active" | "Expired";
@@ -256,7 +256,7 @@ export default class SlaTicketResolutionFacade {
     policy?: ISlaPolicyAdministrationRecord;
   }> {
     const serviceEndDate = projectServicePeriod?.serviceEndDate?.trim().slice(0, 10);
-    if (!serviceEndDate || !DATE_KEY_PATTERN.test(serviceEndDate) || serviceEndDate === OPEN_ENDED_SERVICE_END_DATE) {
+    if (!serviceEndDate || !DATE_KEY_PATTERN.test(serviceEndDate) || serviceEndDate === PROJECT_OPEN_ENDED_DATE_KEY) {
       return { resolution: { status: "Active" } };
     }
 

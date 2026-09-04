@@ -118,6 +118,19 @@ describe("ProjectSlaMappingSynchronizationService", () => {
     expect(result.mappings[0].effectiveTo).toBe("9999-12-31");
   });
 
+  it("reports an empty project-link period as a configuration error", () => {
+    const result = service.project(
+      mapping(3, "2026-08-25"),
+      [{ ...project, serviceEndDate: "2026-08-23" }],
+      [policy],
+      [calendar],
+      new Date("2026-09-04T00:00:00.000Z"),
+    );
+
+    expect(result.status).toBe("ConfigurationError");
+    expect(result.issue).toContain("không giao");
+  });
+
   it("reports a mapping error when a BusinessHours calendar is missing", async () => {
     const result = await service.synchronize({
       mappings: [mapping(2, "2026-04-01", "2026-06-30")],

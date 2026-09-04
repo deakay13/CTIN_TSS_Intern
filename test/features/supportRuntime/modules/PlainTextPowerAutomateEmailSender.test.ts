@@ -34,5 +34,23 @@ describe("plain text Power Automate email sender", () => {
       emailContent: "Dòng 1<br/>Dòng 2",
     });
   });
+
+  it("passes through standard HTML email content without double-escaping", async () => {
+    const sendEmail = jest.fn().mockResolvedValue(true);
+    const sender = new PlainTextPowerAutomateEmailSender({ sendEmail });
+    const standardHtml = '<!DOCTYPE html><html class="tss-standard-email"><body><table bgcolor="#0078d4"><tr><td>Title</td></tr></table></body></html>';
+    const payload: IEmailNotificationPayload = {
+      receiver: { email: "tester02@ctin.vn", name: "Tester 02" },
+      subject: "Standard HTML Email",
+      emailContent: standardHtml,
+    };
+
+    await expect(sender.sendEmail(payload)).resolves.toBe(true);
+    expect(sendEmail).toHaveBeenCalledWith({
+      ...payload,
+      emailContent: standardHtml,
+    });
+  });
 });
+
 

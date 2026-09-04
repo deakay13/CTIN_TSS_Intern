@@ -13,8 +13,6 @@ const draft: IEmployeeCapabilityDraft = {
   specializationId: 22,
   region: "Miền Bắc",
   maxSupportLevel: "L2",
-  capabilityRole: "Engineer",
-  projectId: 35,
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   effectiveTo: "2026-12-31T00:00:00.000Z",
   isActive: true,
@@ -36,35 +34,30 @@ const snapshot = (): IEmployeeCapabilitySnapshot => ({
 
 const batchDraft: IEmployeeCapabilityBatchDraft = {
   employeeId: 12,
-  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }],
+  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2" }],
   region: "Miền Bắc",
-  projectId: 35,
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   effectiveTo: "2026-12-31T00:00:00.000Z",
   isActive: true,
 };
 
 describe("EmployeeCapabilityPolicy", () => {
-  test("builds the canonical identity key with ALL for an omitted project", () => {
+  test("builds the canonical identity key without legacy role or project fields", () => {
     expect(EmployeeCapabilityPolicy.buildCapabilityKey({
       employeeId: 12,
       specializationCode: "NETWORK-ROUTING",
       region: "Miền Bắc",
-      capabilityRole: "Engineer",
-      projectCode: undefined,
-    })).toBe("EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:ALL");
+    })).toBe("EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc");
   });
 
-  test("only accepts the approved region, level, and role choices", () => {
+  test("only accepts the approved region and level choices for new records", () => {
     expect(EMPLOYEE_CAPABILITY_REGIONS).toEqual(["Miền Bắc", "Miền Trung", "Miền Nam", "Toàn quốc"]);
     expect(EMPLOYEE_CAPABILITY_LEVELS).toEqual(["L1", "L2", "L3"]);
-    expect(EMPLOYEE_CAPABILITY_ROLES).toEqual(["Engineer", "SeniorEngineer", "Support", "DomainLead"]);
+    expect(EMPLOYEE_CAPABILITY_ROLES).toEqual(["Engineer", "SeniorEngineer", "Support", "DomainLead", "Specialist"]);
     expect(() => EmployeeCapabilityPolicy.validateChoiceValues({ ...draft, region: "Khác" as any }))
       .toThrow("Khu vực không hợp lệ.");
     expect(() => EmployeeCapabilityPolicy.validateChoiceValues({ ...draft, maxSupportLevel: "L4" as any }))
       .toThrow("Cấp hỗ trợ không hợp lệ.");
-    expect(() => EmployeeCapabilityPolicy.validateChoiceValues({ ...draft, capabilityRole: "Other" as any }))
-      .toThrow("Vai trò năng lực không hợp lệ.");
   });
 
   test("rejects an effective period with an end before the start", () => {
@@ -117,21 +110,8 @@ describe("EmployeeCapabilityPolicy", () => {
     };
     expect(() => EmployeeCapabilityPolicy.validateBatchReferenceLineage(crossDomainSnapshot, {
       ...batchDraft,
-      rows: [...batchDraft.rows, { domainId: 3, specializationId: 23, maxSupportLevel: "L1", capabilityRole: "Support" }],
+      rows: [...batchDraft.rows, { domainId: 3, specializationId: 23, maxSupportLevel: "L1" }],
     })).toThrow("Chuyên môn CRM không thuộc Lĩnh vực đã chọn.");
-  });
-
-  test("rejects a project that is absent or no longer active", () => {
-    const noProject = { ...snapshot(), projects: [] as IEmployeeCapabilitySnapshot["projects"] };
-    expect(() => EmployeeCapabilityPolicy.validateReferenceLineage(noProject, draft))
-      .toThrow("Dự án được chọn không tồn tại.");
-
-    const inactiveProject = {
-      ...snapshot(),
-      projects: [{ ...snapshot().projects[0], isActive: false }],
-    };
-    expect(() => EmployeeCapabilityPolicy.validateReferenceLineage(inactiveProject, draft))
-      .toThrow("Dự án được chọn không còn hoạt động.");
   });
 
   test("keeps the identity immutable after creation", () => {
@@ -144,11 +124,13 @@ describe("EmployeeCapabilityPolicy", () => {
       specializationCode: "NETWORK-ROUTING",
       domainId: 3,
       domainTitle: "Hạ tầng",
+      capabilityRole: "Engineer",
+      projectId: 35,
       projectTitle: "CRM",
       projectCode: "PRJ-CRM",
     };
 
     expect(() => EmployeeCapabilityPolicy.validateUpdateIdentity(existing, { ...draft, region: "Miền Nam" }))
-      .toThrow("Không thể thay đổi Nhân sự, Chuyên môn, Khu vực, Vai trò hoặc Dự án của bản ghi đã tạo.");
+      .toThrow("Không thể thay đổi Nhân sự, Chuyên môn hoặc Khu vực của bản ghi đã tạo.");
   });
 });

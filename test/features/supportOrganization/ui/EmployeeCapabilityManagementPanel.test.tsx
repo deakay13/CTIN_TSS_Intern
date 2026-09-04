@@ -191,7 +191,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     act(() => trigger?.props.onClick());
 
-    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(5);
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(4);
   });
 
   it("shows one mobile filter trigger and exposes all filters in the panel", async () => {
@@ -204,7 +204,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     act(() => trigger?.props.onClick());
 
-    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(5);
+    expect(renderer.root.findAllByType(Dropdown)).toHaveLength(4);
   });
 
   it("counts advanced filters and lets users remove an active filter chip", async () => {
@@ -223,5 +223,22 @@ describe("EmployeeCapabilityManagementPanel", () => {
     act(() => chip?.props.onClick());
 
     expect(renderer.root.findAllByType(DefaultButton).some((button) => button.props.text === "Bộ lọc nâng cao")).toBe(true);
+  });
+
+  it("keeps legacy role and project fields out of the matrix table and cards", async () => {
+    const desktop = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+    const columns = desktop.root.findByType(DataTable).props.columns;
+
+    expect(columns.map((column: any) => column.title)).toEqual([
+      "Nhân sự", "Lĩnh vực", "Chuyên môn", "Khu vực", "Hiệu lực", "Trạng thái", "Thao tác",
+    ]);
+    expect(columns.some((column: any) => column.title === "Vai trò" || column.title === "Dự án")).toBe(false);
+
+    viewportWidth = 390;
+    const mobile = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+    const cardText = mobile.root.findByProps({ "data-testid": "employee-capability-card" }).children.join(" ");
+
+    expect(cardText).not.toContain("Vai trò");
+    expect(cardText).not.toContain("Dự án");
   });
 });

@@ -21,7 +21,6 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import {
-  type EmployeeCapabilityRole,
   type IEmployeeCapabilityBatchDraft,
   type IEmployeeCapabilityDraft,
   type IEmployeeCapability,
@@ -169,13 +168,6 @@ const ACTION_HISTORY_BUTTON_STYLES = {
   },
 };
 
-const ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
-  Engineer: "Kỹ sư",
-  SeniorEngineer: "Kỹ sư cao cấp",
-  Support: "Hỗ trợ",
-  DomainLead: "Phụ trách lĩnh vực",
-};
-
 const EMPLOYEE_CAPABILITY_PAGE_SIZE = 10;
 
 const auditFields: Record<string, string> = {
@@ -183,8 +175,6 @@ const auditFields: Record<string, string> = {
   SpecializationId: "Chuyên môn",
   CapabilityKey: "Mã định danh năng lực",
   Region: "Khu vực",
-  CapabilityRole: "Vai trò",
-  ProjectId: "Dự án",
   EffectiveFrom: "Ngày bắt đầu hiệu lực",
   EffectiveTo: "Ngày kết thúc hiệu lực",
   IsActive: "Trạng thái",
@@ -206,9 +196,7 @@ const statusBadge = (isActive: boolean): React.ReactElement => (
 );
 
 const formatDate = (value?: string): string => value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
-const projectLabel = (item: IEmployeeCapability): string => item.projectCode && item.projectTitle
-  ? `${item.projectCode} — ${item.projectTitle}`
-  : "Áp dụng cho mọi dự án";
+const hiddenCapabilityAuditFields = ["CapabilityRole", "ProjectId"];
 
 export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityManagementPanelProps> = ({ service, context }) => {
   const viewModel = React.useMemo(() => new EmployeeCapabilityViewModel(service), [service]);
@@ -281,10 +269,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     forceRender();
     return saved;
   }, [forceRender, viewModel]);
-  const loadProjectOptions = React.useCallback(
-    (keyword: string, nextLink?: string) => viewModel.getProjectPage(keyword, nextLink),
-    [viewModel],
-  );
   const updateStatus = React.useCallback(async (confirmation: IStatusConfirmation): Promise<void> => {
     const saved = await viewModel.setActive(confirmation.item.id, confirmation.nextIsActive);
     forceRender();
@@ -296,7 +280,14 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     await request;
     auditViewModel.versions = auditViewModel.versions.map((version) => ({
       ...version,
-      changes: version.changes.filter((change) => change.fieldName !== "MaxSupportLevel"),
+      changes: version.changes.filter((change) => (
+        change.fieldName !== "MaxSupportLevel"
+        && !hiddenCapabilityAuditFields.some((fieldName) => (
+          change.fieldName === fieldName
+          || change.fieldName.startsWith(`${fieldName}Id`)
+          || change.fieldName.startsWith(`${fieldName}/`)
+        ))
+      )),
     }));
     forceRender();
   }, [auditViewModel, forceRender]);
@@ -316,14 +307,12 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   }, [mobileCurrentPage, mobileTotalPages]);
 
   const columns = React.useMemo<Column<IEmployeeCapability>[]>(() => [
-    { id: "employee", title: "Nhân sự", width: "155px", wrapText: true, render: (item) => item.employeeTitle },
-    { id: "domain", title: "Lĩnh vực", width: "125px", wrapText: true, render: (item) => item.domainTitle },
-    { id: "specialization", title: "Chuyên môn", width: "175px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
-    { id: "region", title: "Khu vực", width: "104px", render: (item) => item.region },
-    { id: "role", title: "Vai trò", width: "132px", wrapText: true, render: (item) => ROLE_LABELS[item.capabilityRole] },
-    { id: "project", title: "Dự án", width: "175px", wrapText: true, render: projectLabel },
-    { id: "effective", title: "Hiệu lực", width: "150px", wrapText: true, render: (item) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
-    { id: "status", title: "Trạng thái", width: "150px", render: (item) => statusBadge(item.isActive) },
+    { id: "employee", title: "Nhân sự", width: "165px", wrapText: true, render: (item) => item.employeeTitle },
+    { id: "domain", title: "Lĩnh vực", width: "135px", wrapText: true, render: (item) => item.domainTitle },
+    { id: "specialization", title: "Chuyên môn", width: "220px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
+    { id: "region", title: "Khu vực", width: "120px", render: (item) => item.region },
+    { id: "effective", title: "Hiệu lực", width: "175px", wrapText: true, render: (item) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
+    { id: "status", title: "Trạng thái", width: "145px", render: (item) => statusBadge(item.isActive) },
     {
       id: "actions", title: "Thao tác", width: isTabletOrSmaller ? "245px" : "280px",
       render: (item) => (
@@ -360,7 +349,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.domainFilterId !== undefined ||
     viewModel.specializationFilterId !== undefined ||
     viewModel.regionFilter ||
-    viewModel.roleFilter ||
     viewModel.statusFilter !== "ALL"
   );
 
@@ -374,7 +362,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     viewModel.setDomainFilterId(undefined);
     viewModel.setSpecializationFilterId(undefined);
     viewModel.setRegionFilter(undefined);
-    viewModel.setRoleFilter(undefined);
     viewModel.setStatusFilter("ALL");
     handleFiltersChanged();
   };
@@ -383,7 +370,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     <Stack tokens={{ childrenGap: 16 }} data-revision={revision}>
       <AdmTabHeader
         title="Ma trận năng lực"
-        subtitle="Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn, khu vực và dự án."
+        subtitle="Quản lý năng lực hỗ trợ theo nhân sự, chuyên môn và khu vực."
         badgeText="Ma trận năng lực"
         iconName="PeopleAdd"
         actionText={isMobile ? undefined : "Thêm năng lực"}
@@ -400,7 +387,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
       <EmployeeCapabilityFilters
         viewModel={viewModel}
         isMobile={isMobile}
-        roleLabels={ROLE_LABELS}
         hasActiveFilters={hasActiveFilters}
         onFiltersChanged={handleFiltersChanged}
         onResetFilters={handleResetFilters}
@@ -479,8 +465,6 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
               <span>Lĩnh vực: {item.domainTitle}</span>
               <span>Chuyên môn: {item.specializationTitle}</span>
               <span>Khu vực: {item.region}</span>
-              <span>Vai trò: {ROLE_LABELS[item.capabilityRole]}</span>
-              <span>Dự án: {projectLabel(item)}</span>
               <span>Hiệu lực: {formatDate(item.effectiveFrom)} — {formatDate(item.effectiveTo)}</span>
               <Stack horizontal wrap tokens={{ childrenGap: 8 }}>
                 <DefaultButton
@@ -532,7 +516,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </div>
       )}
 
-      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} loadProjectOptions={loadProjectOptions} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} onSaveBatch={saveBatch} />}
+      {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} onSaveBatch={saveBatch} />}
 
       <ConfirmDialog
         open={!!statusConfirmation}

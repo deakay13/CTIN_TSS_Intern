@@ -16,6 +16,10 @@ import type {
   ISlaProjectLinkProjection,
   SlaProjectLinkStatus,
 } from "../../models/ISlaProjectMappingSynchronization";
+import {
+  getProjectSlaEffectiveEndDate,
+  PROJECT_OPEN_ENDED_DATE_KEY,
+} from "../../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import type { SlaAdministrationVM } from "../SlaAdministrationUiTypes";
 import { SlaMappingFlow } from "../forms";
 import { slaSeverityLabel } from "../SlaUiLabels";
@@ -85,6 +89,14 @@ export const SlaMappingsSection: React.FC<{
   const projectionByMappingId = React.useMemo(() => new Map(
     vm.mappingLinkProjections.map((projection) => [projection.mappingId, projection]),
   ), [vm.mappingLinkProjections]);
+  const projectById = React.useMemo(() => new Map(
+    vm.projects.map((project) => [project.id, project]),
+  ), [vm.projects]);
+  const getEffectiveTo = React.useCallback(
+    (mapping: ISlaProjectSlaMapping): string | undefined =>
+      getProjectSlaEffectiveEndDate(mapping, projectById.get(mapping.projectId)),
+    [projectById],
+  );
   const effectiveMappings = vm.mappingLinkProjections.filter((projection) =>
     projection.status === "Active");
   const expiredMappings = vm.mappingLinkProjections.filter((projection) =>
@@ -184,8 +196,8 @@ export const SlaMappingsSection: React.FC<{
       id: "effectiveTo",
       title: "Hiệu lực đến",
       width: "120px",
-      sortAccessor: (mapping) => mapping.effectiveTo || "9999-12-31",
-      render: (mapping) => mapping.effectiveTo || "Không giới hạn",
+      sortAccessor: (mapping) => getEffectiveTo(mapping) || PROJECT_OPEN_ENDED_DATE_KEY,
+      render: (mapping) => getEffectiveTo(mapping) || "Không giới hạn",
     },
     {
       id: "status",
@@ -214,7 +226,7 @@ export const SlaMappingsSection: React.FC<{
         />
       ) : <span title="Bạn chỉ có quyền xem">Chỉ xem</span>,
     },
-  ], [projectLabel, projectionByMappingId, renderStatus, vm.canManageMapping, vm.policies]);
+  ], [getEffectiveTo, projectLabel, projectionByMappingId, renderStatus, vm.canManageMapping, vm.policies]);
 
   const visibleColumns = React.useMemo(
     () => isCompactViewport
@@ -300,7 +312,7 @@ export const SlaMappingsSection: React.FC<{
               { label: "Áp dụng SLA", value: vm.policies.find((item) => item.id === mapping.slaDefinitionId)?.code || "Không tìm thấy SLA" },
               { label: "Mức độ ưu tiên dự án", value: String(mapping.priority) },
               { label: "Hiệu lực từ", value: mapping.effectiveFrom },
-              { label: "Hiệu lực đến", value: mapping.effectiveTo || "Không giới hạn" },
+              { label: "Hiệu lực đến", value: getEffectiveTo(mapping) || "Không giới hạn" },
             ],
             item: mapping,
           }))}
@@ -339,7 +351,7 @@ export const SlaMappingsSection: React.FC<{
           }
         }}
         open={syncConfirmOpen}
-        subText="Hệ thống sẽ đọc lại ngày kết thúc dịch vụ của dự án để tính trạng thái Còn hạn/Hết hạn. EffectiveTo của liên kết không bị thay đổi và vẫn giữ 9999-12-31 nếu chưa có yêu cầu kết thúc riêng."
+        subText="Hệ thống sẽ đọc lại ngày kết thúc dịch vụ của dự án để tính Hiệu lực thực tế đến và trạng thái Còn hạn/Hết hạn. EffectiveTo gốc của liên kết không bị thay đổi; ngày thực tế là mốc sớm hơn giữa liên kết và dự án."
         title="Đồng bộ liên kết dự án?"
       />
 

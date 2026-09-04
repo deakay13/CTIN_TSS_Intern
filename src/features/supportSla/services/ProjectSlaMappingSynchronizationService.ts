@@ -7,6 +7,11 @@ import type {
   ISlaProjectMappingSynchronizationResult,
 } from "../models/ISlaProjectMappingSynchronization";
 import type { ISlaPolicyAdministrationRecord } from "../models/ISlaPolicyAdministration";
+import {
+  getProjectSlaEffectiveEndDate,
+  getProjectSlaEffectivePeriodIssue,
+  getProjectSlaEffectiveStartDate,
+} from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 
 export interface IProjectSlaMappingSynchronizationInput {
   mappings: readonly ISlaProjectSlaMapping[];
@@ -15,9 +20,6 @@ export interface IProjectSlaMappingSynchronizationInput {
   calendars: readonly IBusinessCalendar[];
   asOf?: Date;
 }
-
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const OPEN_ENDED_DATE_KEY = "9999-12-31";
 
 /** Refreshes the contract-based projection without persisting status or EffectiveTo. */
 export default class ProjectSlaMappingSynchronizationService {
@@ -51,13 +53,11 @@ export default class ProjectSlaMappingSynchronizationService {
       if (!policy) throw new Error("Không tìm thấy chính sách SLA của liên kết.");
       const timeZone = this.resolveTimeZone(policy, calendars);
       const currentDate = this.dateKeyInTimeZone(asOf, timeZone);
-      const starts = [mapping.effectiveFrom, project.serviceStartDate]
-        .filter((value): value is string => !!value && DATE_KEY_PATTERN.test(value));
-      const startDate = starts.sort().reverse()[0];
-      const ends = [mapping.effectiveTo, project.serviceEndDate]
-        .filter((value): value is string =>
-          !!value && DATE_KEY_PATTERN.test(value) && value !== OPEN_ENDED_DATE_KEY);
-      const effectiveTo = ends.sort()[0];
+      const startDate = getProjectSlaEffectiveStartDate(mapping, project);
+      const effectiveTo = getProjectSlaEffectiveEndDate(mapping, project);
+      const periodIssue = getProjectSlaEffectivePeriodIssue(mapping, project);
+
+      if (periodIssue) throw new Error(periodIssue);
 
       if (startDate && currentDate < startDate) {
         return {
