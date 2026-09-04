@@ -18,6 +18,10 @@ import type {
   ISlaProjectOption,
   ISlaProjectServicePeriod,
 } from "../models/ISlaProjectCatalog";
+import {
+  getProjectSlaEffectivePeriodIssue,
+  PROJECT_OPEN_ENDED_DATE_KEY,
+} from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 
 type IMappingItem = Record<string, number | string | boolean | {
   Id: number;
@@ -26,7 +30,7 @@ type IMappingItem = Record<string, number | string | boolean | {
   Level?: string;
 } | undefined>;
 
-const OPEN_ENDED_EFFECTIVE_TO = "9999-12-31T23:59:59Z";
+const OPEN_ENDED_EFFECTIVE_TO = `${PROJECT_OPEN_ENDED_DATE_KEY}T23:59:59Z`;
 
 /** Uses verified lookup internal names from TSS_ProjectSLAMappings. */
 export default class ProjectSlaMappingRepository
@@ -91,19 +95,22 @@ export default class ProjectSlaMappingRepository
     if (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveFrom)) throw new Error("Ngày hiệu lực phải có định dạng YYYY-MM-DD.");
     if (mapping.effectiveTo && (!/^\d{4}-\d{2}-\d{2}$/.test(mapping.effectiveTo) || mapping.effectiveTo <= mapping.effectiveFrom)) throw new Error("Ngày hết hiệu lực phải sau ngày hiệu lực.");
     if (!Number.isInteger(mapping.priority) || mapping.priority <= 0) throw new Error("Priority must be a positive integer.");
+    const projectServicePeriod = await this.getProjectServicePeriod(mapping.projectId);
+    const periodIssue = getProjectSlaEffectivePeriodIssue(mapping, projectServicePeriod);
+    if (periodIssue) throw new Error(periodIssue);
     const severityId = await this.resolveSeverityId(mapping.severity);
     const duplicate = await this.getItems<IMappingItem>(this.listTitle(), {
       select: ["Id", "Priority", "EffectiveFrom", "EffectiveTo"],
       filter: `ProjectIdId eq ${mapping.projectId} and SeverityIdId eq ${severityId}`,
       top: 200,
     });
-    const candidateTo = mapping.effectiveTo || "9999-12-31";
+    const candidateTo = mapping.effectiveTo || PROJECT_OPEN_ENDED_DATE_KEY;
     if (duplicate.items.some((item) => {
       if (item.Id === mapping.id || Number(item.Priority) !== mapping.priority) return false;
       const existingFrom = this.dateOnly(item.EffectiveFrom, "EffectiveFrom");
       const existingTo = item.EffectiveTo
         ? this.dateOnly(item.EffectiveTo, "EffectiveTo")
-        : "9999-12-31";
+        : PROJECT_OPEN_ENDED_DATE_KEY;
       return existingFrom < candidateTo && mapping.effectiveFrom < existingTo;
     })) {
       throw new Error("Khoảng hiệu lực bị chồng với mapping khác của cùng dự án và mức độ.");

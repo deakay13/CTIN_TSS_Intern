@@ -16,16 +16,13 @@ import formControlStyles from "@core/ui/styles/FormControls.module.scss";
 
 import {
   EMPLOYEE_CAPABILITY_REGIONS,
-  EMPLOYEE_CAPABILITY_ROLES,
   type EmployeeCapabilityRegion,
-  type EmployeeCapabilityRole,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityViewModel, type EmployeeCapabilityStatusFilter } from "../viewModels/EmployeeCapabilityViewModel";
 
 export interface IEmployeeCapabilityFiltersProps {
   readonly viewModel: EmployeeCapabilityViewModel;
   readonly isMobile: boolean;
-  readonly roleLabels: Readonly<Record<EmployeeCapabilityRole, string>>;
   readonly hasActiveFilters: boolean;
   readonly onFiltersChanged: () => void;
   readonly onResetFilters: () => void;
@@ -159,7 +156,6 @@ const FILTER_PANEL_ACTION_STYLES: IButtonStyles = {
 export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps> = ({
   viewModel,
   isMobile,
-  roleLabels,
   hasActiveFilters,
   onFiltersChanged,
   onResetFilters,
@@ -167,7 +163,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
   const [isPanelOpen, setIsPanelOpen] = React.useState(false);
   const advancedFilterCount = [
     viewModel.regionFilter,
-    viewModel.roleFilter,
     viewModel.statusFilter !== "ALL" ? viewModel.statusFilter : undefined,
   ].filter(Boolean).length;
   const mobileFilterCount = advancedFilterCount
@@ -190,9 +185,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
   }
   if (viewModel.regionFilter) {
     activeFilterChips.push({ id: "region", label: `Khu vực: ${viewModel.regionFilter}`, onRemove: () => { viewModel.setRegionFilter(undefined); onFiltersChanged(); } });
-  }
-  if (viewModel.roleFilter) {
-    activeFilterChips.push({ id: "role", label: `Vai trò: ${roleLabels[viewModel.roleFilter]}`, onRemove: () => { viewModel.setRoleFilter(undefined); onFiltersChanged(); } });
   }
   if (viewModel.statusFilter !== "ALL") {
     activeFilterChips.push({ id: "status", label: `Trạng thái: ${viewModel.statusFilter === "Active" ? "Đang hoạt động" : "Đã ngừng"}`, onRemove: () => { viewModel.setStatusFilter("ALL"); onFiltersChanged(); } });
@@ -233,7 +225,7 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
       <Stack horizontal={!isMobile} wrap verticalAlign="end" tokens={{ childrenGap: 12 }} style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
         <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? undefined : "1 1 260px", minWidth: isMobile ? undefined : "220px", width: isMobile ? "100%" : undefined }}>
           <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
-          <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc dự án" value={viewModel.searchQuery} styles={SEARCH_BOX_STYLES} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); onFiltersChanged(); }} />
+          <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc chuyên môn" value={viewModel.searchQuery} styles={SEARCH_BOX_STYLES} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); onFiltersChanged(); }} />
         </div>
         {!isMobile && <>{renderDomainFilter()}{renderSpecializationFilter()}</>}
         <div style={{ width: isMobile ? "100%" : "auto", marginLeft: isMobile ? 0 : "auto", alignSelf: "flex-end" }}>
@@ -270,10 +262,6 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
           <div className={formControlStyles.fieldGroup}>
             <label className={formControlStyles.fieldLabel}>Khu vực</label>
             <Dropdown ariaLabel="Lọc theo khu vực" placeholder="Tất cả khu vực" selectedKey={viewModel.regionFilter} options={[{ key: "", text: "Tất cả khu vực" }].concat(EMPLOYEE_CAPABILITY_REGIONS.map((item) => ({ key: item, text: item })))} styles={dropdownStyles("100%", 200)} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => { viewModel.setRegionFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRegion); onFiltersChanged(); }} />
-          </div>
-          <div className={formControlStyles.fieldGroup}>
-            <label className={formControlStyles.fieldLabel}>Vai trò</label>
-            <Dropdown ariaLabel="Lọc theo vai trò" placeholder="Tất cả vai trò" selectedKey={viewModel.roleFilter} options={[{ key: "", text: "Tất cả vai trò" }].concat(EMPLOYEE_CAPABILITY_ROLES.map((item) => ({ key: item, text: roleLabels[item] })))} styles={dropdownStyles("100%", 220)} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => { viewModel.setRoleFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRole); onFiltersChanged(); }} />
           </div>
           <div className={formControlStyles.fieldGroup}>
             <label className={formControlStyles.fieldLabel}>Trạng thái</label>

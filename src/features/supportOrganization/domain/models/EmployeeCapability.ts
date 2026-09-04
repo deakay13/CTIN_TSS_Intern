@@ -1,6 +1,6 @@
 export const EMPLOYEE_CAPABILITY_REGIONS = ["Miền Bắc", "Miền Trung", "Miền Nam", "Toàn quốc"] as const;
 export const EMPLOYEE_CAPABILITY_LEVELS = ["L1", "L2", "L3"] as const;
-export const EMPLOYEE_CAPABILITY_ROLES = ["Engineer", "SeniorEngineer", "Support", "DomainLead"] as const;
+export const EMPLOYEE_CAPABILITY_ROLES = ["Engineer", "SeniorEngineer", "Support", "DomainLead", "Specialist"] as const;
 
 export type EmployeeCapabilityRegion = typeof EMPLOYEE_CAPABILITY_REGIONS[number];
 export type EmployeeCapabilityLevel = typeof EMPLOYEE_CAPABILITY_LEVELS[number];
@@ -34,23 +34,16 @@ export interface IEmployeeCapabilityProjectReference {
   readonly isActive: boolean;
 }
 
-export interface IEmployeeCapabilityProjectPage {
-  readonly items: readonly IEmployeeCapabilityProjectReference[];
-  readonly nextLink?: string;
-}
-
 export interface IEmployeeCapabilityBatchRowDraft {
   readonly domainId: number;
   readonly specializationId: number;
   readonly maxSupportLevel: EmployeeCapabilityLevel;
-  readonly capabilityRole: EmployeeCapabilityRole;
 }
 
 export interface IEmployeeCapabilityBatchDraft {
   readonly employeeId: number;
   readonly rows: readonly IEmployeeCapabilityBatchRowDraft[];
   readonly region: EmployeeCapabilityRegion;
-  readonly projectId?: number;
   readonly effectiveFrom: string;
   readonly effectiveTo?: string;
   readonly isActive: boolean;
@@ -66,8 +59,6 @@ export interface IEmployeeCapabilityDraft {
   readonly specializationId: number;
   readonly region: EmployeeCapabilityRegion;
   readonly maxSupportLevel: EmployeeCapabilityLevel;
-  readonly capabilityRole: EmployeeCapabilityRole;
-  readonly projectId?: number;
   readonly effectiveFrom: string;
   readonly effectiveTo?: string;
   readonly isActive: boolean;
@@ -81,6 +72,9 @@ export interface IEmployeeCapability extends IEmployeeCapabilityDraft {
   readonly specializationCode: string;
   readonly domainId: number;
   readonly domainTitle: string;
+  /** Persisted fields retained for reading legacy capability records. */
+  readonly capabilityRole?: EmployeeCapabilityRole;
+  readonly projectId?: number;
   readonly projectTitle?: string;
   readonly projectCode?: string;
 }

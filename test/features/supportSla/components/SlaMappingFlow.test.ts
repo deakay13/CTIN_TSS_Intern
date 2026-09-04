@@ -98,10 +98,16 @@ describe("SlaMappingFlow", () => {
 
     const effectiveToField = renderer!.root.findAllByProps({
       "data-component": "custom-text-field",
-    }).find((field) => field.props.label === "Hiệu lực đến");
+    }).find((field) => field.props.label === "Hiệu lực đến riêng của liên kết");
     expect(effectiveToField?.props.required).toBeUndefined();
     expect(effectiveToField?.props.value).toBe("");
-    expect(effectiveToField?.props.placeholder).toBe("Để trống = 9999-12-31");
+    expect(effectiveToField?.props.placeholder).toBe("Để trống = không giới hạn riêng");
+
+    const actualEffectiveToField = renderer!.root.findAllByProps({
+      "data-component": "custom-text-field",
+    }).find((field) => field.props.label === "Hiệu lực thực tế đến");
+    expect(actualEffectiveToField?.props.readOnly).toBe(true);
+    expect(actualEffectiveToField?.props.value).toBe("2026-12-31");
 
     await act(async () => {
       renderer!.root.findByProps({
@@ -151,6 +157,45 @@ describe("SlaMappingFlow", () => {
       slaDefinitionId: 7,
     }));
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("effectiveTo");
+    renderer!.unmount();
+  });
+
+  it("hides expired projects from the creation dropdown", async () => {
+    const onSave = jest.fn().mockResolvedValue(false);
+    let renderer: ReturnType<typeof create>;
+
+    await act(async () => {
+      renderer = create(React.createElement(SlaMappingFlow, {
+        open: true,
+        policies: [policy(7, "SLA-MEDIUM", "Medium")],
+        projects: [
+          {
+            id: 23,
+            code: "PRJ-23",
+            name: "Project 23",
+            serviceEndDate: "2026-08-29",
+          },
+          {
+            id: 24,
+            code: "PRJ-24",
+            name: "Project 24",
+            serviceEndDate: "2026-12-31",
+          },
+        ],
+        onCancel: jest.fn(),
+        onSave,
+      }));
+    });
+
+    const dropdowns = renderer!.root.findAllByProps({
+      "data-component": "dropdown-field",
+    });
+    expect(dropdowns[0].props.options).toEqual([{
+      value: "24",
+      label: "PRJ-24 · Project 24",
+    }]);
+    expect(onSave).not.toHaveBeenCalled();
+
     renderer!.unmount();
   });
 });

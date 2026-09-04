@@ -45,6 +45,7 @@ import { createSlaProjectionCalendar } from "../services/SlaProjectionCalendarFa
 import SlaResolverService from "../services/SlaResolverService";
 import TicketSlaLifecycleService from "../services/TicketSlaLifecycleService";
 import resolveSlaActorAccess from "../policies/SlaActorAccessPolicy";
+import { getProjectSlaEffectivePeriodIssue } from "../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import { SLA_PERMISSION_ACTION_CODES } from "../constants";
 
 const EMPTY_TICKET_SLA: ITicketSlaAggregate = {
@@ -494,6 +495,11 @@ export const useSlaAdministrationVM = (
           projectCode: projects.find((project) => project.id === mapping.projectId)?.code,
       };
       requireMappingManager(scopedMapping);
+      const periodIssue = getProjectSlaEffectivePeriodIssue(
+        mapping,
+        projects.find((project) => project.id === mapping.projectId),
+      );
+      if (periodIssue) throw new Error(periodIssue);
       resolverRef.current!.validateMappingPriorities(
         policies,
         [...mappings.filter((item) => item.id !== mapping.id), mapping],

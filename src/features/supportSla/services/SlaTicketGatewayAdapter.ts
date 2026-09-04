@@ -1,4 +1,8 @@
-import type { ITicketSlaAggregate, ITicketSlaSnapshot } from "../models/ITicketSlaLifecycle";
+import type {
+  IStartTicketSlaInput,
+  ITicketSlaAggregate,
+  ITicketSlaSnapshot,
+} from "../models/ITicketSlaLifecycle";
 import type { ISlaCommandActor } from "../models/ISlaControlWorkflow";
 import type { IDataScopeResourceSnapshot } from "@features/supportAccess/domain/models";
 import { SLA_PERMISSION_ACTION_CODES } from "../constants";
@@ -30,6 +34,8 @@ export interface ISlaGatewaySnapshot {
   readonly slaCodeVersion?: string;
   readonly policyVersion?: number;
   readonly state: string;
+  /** Numeric TSS_ProjectSLAMappings.Priority; lower values win across severities. */
+  readonly projectSlaMappingPriority?: number;
   readonly responseDueAt?: Date;
   readonly onsiteDueAt?: Date;
   readonly workaroundDueAt?: Date;
@@ -77,7 +83,15 @@ export default class SlaTicketGatewayAdapter {
     if (snapshot.state !== "NotConfigured" && !snapshot.policyCode) {
       throw new Error("SLA validation did not resolve a Published SLA Definition.");
     }
-    return this.toGatewaySnapshot(snapshot);
+    const projectSlaMappingPriority = this.projectSlaMappingPriority(
+      prepared,
+      ticket.severityId,
+      snapshot,
+    );
+    return {
+      ...this.toGatewaySnapshot(snapshot),
+      ...(projectSlaMappingPriority !== undefined ? { projectSlaMappingPriority } : {}),
+    };
   }
 
   public async start(ticket: ISlaGatewayTicket): Promise<ISlaGatewaySnapshot> {
@@ -197,6 +211,27 @@ export default class SlaTicketGatewayAdapter {
 
   private calendar(aggregate: ITicketSlaAggregate) {
     return createSlaProjectionCalendar(aggregate.snapshot.calendarSnapshot);
+  }
+
+  private projectSlaMappingPriority(
+    prepared: IStartTicketSlaInput,
+    severityId: number | undefined,
+    snapshot: ITicketSlaSnapshot,
+  ): number | undefined {
+    const policyId = snapshot.projection?.policy.id;
+    if (!policyId || severityId === undefined) return undefined;
+    const effectiveDate = prepared.openedAt.toISOString().slice(0, 10);
+    const priorities = prepared.mappings
+      .filter((mapping) =>
+        mapping.projectId === prepared.projectId &&
+        mapping.severityId === severityId &&
+        mapping.slaDefinitionId === policyId &&
+        mapping.effectiveFrom <= effectiveDate &&
+        (!mapping.effectiveTo || effectiveDate < mapping.effectiveTo),
+      )
+      .map((mapping) => Number(mapping.priority))
+      .filter((priority) => Number.isFinite(priority));
+    return priorities.length ? Math.min(...priorities) : undefined;
   }
 
   private toGatewaySnapshot(snapshot: ITicketSlaSnapshot): ISlaGatewaySnapshot {

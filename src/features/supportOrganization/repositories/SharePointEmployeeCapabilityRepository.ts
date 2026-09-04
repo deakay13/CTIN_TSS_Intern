@@ -11,7 +11,6 @@ import type {
   IEmployeeCapabilityDraft,
   IEmployeeCapabilityEmployeeReference,
   IEmployeeCapabilityMutableFields,
-  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilityProjectReference,
   IEmployeeCapabilitySnapshot,
   IEmployeeCapabilitySpecializationReference,
@@ -37,7 +36,6 @@ const EMPLOYEE_SELECT = ["Id", "Title", "EmployeeKey", "IsTssActive"];
 const DOMAIN_SELECT = ["Id", "Title", "IsActive"];
 const SPECIALIZATION_SELECT = ["Id", "Title", "SpecializationCode", "DomainId/Id", "DomainId/Title", "IsActive"];
 const PROJECT_SELECT = ["Id", "Title", "ProjectCode", "ProjectName", "IsActive"];
-const PROJECT_PAGE_SIZE = 50;
 const PROJECT_REFERENCE_BATCH_SIZE = 50;
 
 export class SharePointEmployeeCapabilityRepository extends ListRepository implements IEmployeeCapabilityRepository {
@@ -78,27 +76,6 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     };
   }
 
-  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
-    const page = nextLink
-      ? await this.getItemsByUrl<any>(nextLink)
-      : await this.getItems<any>(LISTS.projects, {
-        select: PROJECT_SELECT,
-        filter: this.projectSearchFilter(keyword),
-        orderBy: [{ field: "ProjectCode" }, { field: "Title" }],
-        top: PROJECT_PAGE_SIZE,
-      });
-
-    return {
-      items: page.items.map((item) => this.mapProject(item)),
-      nextLink: page.nextLink,
-    };
-  }
-
-  public async getProjectById(projectId: number): Promise<IEmployeeCapabilityProjectReference | undefined> {
-    const item = await this.getItemById<any>(LISTS.projects, projectId, { select: PROJECT_SELECT });
-    return item ? this.mapProject(item) : undefined;
-  }
-
   public async getByCapabilityKey(capabilityKey: string): Promise<IEmployeeCapability | undefined> {
     const snapshot = await this.getSnapshot();
     return snapshot.capabilities.find((item) => item.capabilityKey === capabilityKey);
@@ -114,27 +91,16 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
   public async createMany(items: readonly IEmployeeCapabilityCreateInput[]): Promise<readonly IEmployeeCapability[]> {
     if (items.length === 0) return [];
 
-    let snapshot = await this.getSnapshot();
-    const projectId = items[0].draft.projectId;
-    if (items.some((item) => item.draft.projectId !== projectId)) {
-      throw new Error("Các năng lực trong cùng một lần tạo phải dùng chung Dự án.");
-    }
-    if (projectId !== undefined && !snapshot.projects.some((project) => project.id === projectId)) {
-      const project = await this.getProjectById(projectId);
-      if (project) snapshot = { ...snapshot, projects: [...snapshot.projects, project] };
-    }
+    const snapshot = await this.getSnapshot();
 
     const prepared = items.map(({ draft, capabilityKey }) => {
       const employee = snapshot.employees.find((item) => item.id === draft.employeeId);
       const specialization = snapshot.specializations.find((item) => item.id === draft.specializationId);
       const domain = specialization && snapshot.domains.find((item) => item.id === specialization.domainId);
-      const project = draft.projectId === undefined
-        ? undefined
-        : snapshot.projects.find((item) => item.id === draft.projectId);
-      if (!employee || !specialization || !domain || (draft.projectId !== undefined && !project)) {
+      if (!employee || !specialization || !domain) {
         throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
       }
-      return { draft, capabilityKey, employee, specialization, domain, project };
+      return { draft, capabilityKey, employee, specialization, domain };
     });
 
     const existingKeys = new Set(snapshot.capabilities.map((item) => item.capabilityKey));
@@ -167,12 +133,8 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
           specializationCode: item.specialization.code,
           domainId: item.domain.id,
           domainTitle: item.domain.title,
-          projectId: item.draft.projectId,
-          projectTitle: item.project?.title,
-          projectCode: item.project?.code,
           region: item.draft.region,
           maxSupportLevel: item.draft.maxSupportLevel,
-          capabilityRole: item.draft.capabilityRole,
           effectiveFrom: item.draft.effectiveFrom,
           effectiveTo: item.draft.effectiveTo,
           isActive: item.draft.isActive,
@@ -228,13 +190,6 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     return projectBatches.reduce<any[]>((all, batch) => all.concat(batch), []);
   }
 
-  private projectSearchFilter(keyword: string): string | undefined {
-    const value = keyword.trim();
-    if (!value) return undefined;
-    const escaped = value.replace(/'/g, "''");
-    return `(substringof('${escaped}', ProjectCode) or substringof('${escaped}', ProjectName) or substringof('${escaped}', Title))`;
-  }
-
   private createPayload(
     draft: IEmployeeCapabilityDraft,
     capabilityKey: string,
@@ -248,12 +203,10 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
       SpecializationIdId: Number(draft.specializationId),
       Region: draft.region,
       MaxSupportLevel: draft.maxSupportLevel,
-      CapabilityRole: draft.capabilityRole,
       IsActive: draft.isActive,
       EffectiveFrom: draft.effectiveFrom,
       EffectiveTo: draft.effectiveTo || null,
     };
-    if (draft.projectId !== undefined) payload.ProjectIdId = Number(draft.projectId);
     return payload;
   }
 

@@ -13,8 +13,6 @@ const draft: IEmployeeCapabilityDraft = {
   specializationId: 22,
   region: "Miền Bắc",
   maxSupportLevel: "L2",
-  capabilityRole: "Engineer",
-  projectId: 35,
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   effectiveTo: "2026-12-31T00:00:00.000Z",
   isActive: true,
@@ -23,11 +21,10 @@ const draft: IEmployeeCapabilityDraft = {
 const batchDraft: IEmployeeCapabilityBatchDraft = {
   employeeId: draft.employeeId,
   rows: [
-    { domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" },
-    { domainId: 3, specializationId: 23, maxSupportLevel: "L3", capabilityRole: "Support" },
+    { domainId: 3, specializationId: 22, maxSupportLevel: "L2" },
+    { domainId: 3, specializationId: 23, maxSupportLevel: "L3" },
   ],
   region: draft.region,
-  projectId: draft.projectId,
   effectiveFrom: draft.effectiveFrom,
   effectiveTo: draft.effectiveTo,
   isActive: draft.isActive,
@@ -41,6 +38,8 @@ const existing: IEmployeeCapability = {
   specializationCode: "NETWORK-ROUTING",
   domainId: 3,
   domainTitle: "Hạ tầng",
+  capabilityRole: "Engineer",
+  projectId: 35,
   projectTitle: "CRM",
   projectCode: "PRJ-CRM",
   ...draft,
@@ -56,8 +55,6 @@ const snapshot = (capabilities: readonly IEmployeeCapability[] = []): IEmployeeC
 
 const repositoryFake = (currentSnapshot = snapshot()): jest.Mocked<IEmployeeCapabilityRepository> => ({
   getSnapshot: jest.fn().mockResolvedValue(currentSnapshot),
-  getProjectPage: jest.fn().mockResolvedValue({ items: [] }),
-  getProjectById: jest.fn().mockResolvedValue(undefined),
   getByCapabilityKey: jest.fn(),
   create: jest.fn().mockResolvedValue(existing),
   createMany: jest.fn().mockResolvedValue([existing]),
@@ -79,29 +76,6 @@ describe("EmployeeCapabilityService", () => {
     expect(access.require).toHaveBeenCalledTimes(2);
   });
 
-  test("loads project options through the repository page contract", async () => {
-    const repository = repositoryFake();
-    repository.getProjectPage.mockResolvedValue({ items: snapshot().projects, nextLink: "next-page" });
-    const service = new EmployeeCapabilityService(repository, authorizer());
-
-    await expect(service.getProjectPage("CRM", "current-page")).resolves.toEqual({
-      items: snapshot().projects,
-      nextLink: "next-page",
-    });
-    expect(repository.getProjectPage).toHaveBeenCalledWith("CRM", "current-page");
-  });
-
-  test("loads a selected project by ID when it is not part of the capability snapshot", async () => {
-    const repository = repositoryFake({ ...snapshot(), projects: [] });
-    repository.getProjectById.mockResolvedValue(snapshot().projects[0]);
-    const service = new EmployeeCapabilityService(repository, authorizer());
-
-    await service.create(draft);
-
-    expect(repository.getProjectById).toHaveBeenCalledWith(35);
-    expect(repository.create).toHaveBeenCalled();
-  });
-
   test("validates a batch once and sends one persistence item per specialization", async () => {
     const baseSnapshot = snapshot();
     const repository = repositoryFake({
@@ -118,11 +92,11 @@ describe("EmployeeCapabilityService", () => {
     expect(repository.getSnapshot).toHaveBeenCalledTimes(1);
     expect(repository.createMany).toHaveBeenCalledWith([
       expect.objectContaining({
-        draft: expect.objectContaining({ specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }),
+        draft: expect.objectContaining({ specializationId: 22, maxSupportLevel: "L2" }),
         capabilityKey: expect.stringContaining("SP:NETWORK-ROUTING"),
       }),
       expect.objectContaining({
-        draft: expect.objectContaining({ specializationId: 23, maxSupportLevel: "L3", capabilityRole: "Support" }),
+        draft: expect.objectContaining({ specializationId: 23, maxSupportLevel: "L3" }),
         capabilityKey: expect.stringContaining("SP:DATABASE"),
       }),
     ]);
@@ -179,7 +153,7 @@ describe("EmployeeCapabilityService", () => {
     const service = new EmployeeCapabilityService(repository, authorizer());
 
     await expect(service.update(10, { ...draft, region: "Miền Nam" })).rejects.toThrow(
-      "Không thể thay đổi Nhân sự, Chuyên môn, Khu vực, Vai trò hoặc Dự án của bản ghi đã tạo.",
+      "Không thể thay đổi Nhân sự, Chuyên môn hoặc Khu vực của bản ghi đã tạo.",
     );
     expect(repository.getSnapshot).toHaveBeenCalledTimes(1);
     expect(repository.update).not.toHaveBeenCalled();

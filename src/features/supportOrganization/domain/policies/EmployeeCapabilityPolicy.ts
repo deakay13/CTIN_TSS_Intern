@@ -1,10 +1,8 @@
 import {
   EMPLOYEE_CAPABILITY_LEVELS,
   EMPLOYEE_CAPABILITY_REGIONS,
-  EMPLOYEE_CAPABILITY_ROLES,
   EmployeeCapabilityLevel,
   EmployeeCapabilityRegion,
-  EmployeeCapabilityRole,
   IEmployeeCapability,
   IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
@@ -15,15 +13,12 @@ export interface IEmployeeCapabilityKeyInput {
   readonly employeeId: number;
   readonly specializationCode: string;
   readonly region: EmployeeCapabilityRegion;
-  readonly capabilityRole: EmployeeCapabilityRole;
-  readonly projectCode?: string;
 }
 
 export interface IEmployeeCapabilityReferenceLineage {
   readonly employee: IEmployeeCapabilitySnapshot["employees"][number];
   readonly domain: IEmployeeCapabilitySnapshot["domains"][number];
   readonly specialization: IEmployeeCapabilitySnapshot["specializations"][number];
-  readonly project?: IEmployeeCapabilitySnapshot["projects"][number];
 }
 
 const LEVEL_RANK: Record<EmployeeCapabilityLevel, number> = { L1: 1, L2: 2, L3: 3 };
@@ -45,12 +40,11 @@ export class EmployeeCapabilityPolicy {
       specializationId: 1,
       region: input.region,
       maxSupportLevel: "L1",
-      capabilityRole: input.capabilityRole,
       effectiveFrom: "2000-01-01",
       isActive: true,
     });
 
-    return `EMP:${input.employeeId}|SP:${specializationCode}|RG:${input.region}|ROLE:${input.capabilityRole}|PRJ:${normalizeCode(input.projectCode) || "ALL"}`;
+    return `EMP:${input.employeeId}|SP:${specializationCode}|RG:${input.region}`;
   }
 
   public static getSupportLevelRank(level: EmployeeCapabilityLevel): number {
@@ -60,7 +54,6 @@ export class EmployeeCapabilityPolicy {
   public static validateChoiceValues(draft: IEmployeeCapabilityDraft): void {
     if (!includes(EMPLOYEE_CAPABILITY_REGIONS, draft.region)) throw new Error("Khu vực không hợp lệ.");
     if (!includes(EMPLOYEE_CAPABILITY_LEVELS, draft.maxSupportLevel)) throw new Error("Cấp hỗ trợ không hợp lệ.");
-    if (!includes(EMPLOYEE_CAPABILITY_ROLES, draft.capabilityRole)) throw new Error("Vai trò năng lực không hợp lệ.");
   }
 
   public static validateBatchChoiceValues(batch: IEmployeeCapabilityBatchDraft): void {
@@ -83,8 +76,6 @@ export class EmployeeCapabilityPolicy {
         specializationId: row.specializationId,
         region: batch.region,
         maxSupportLevel: row.maxSupportLevel,
-        capabilityRole: row.capabilityRole,
-        projectId: batch.projectId,
         effectiveFrom: batch.effectiveFrom,
         effectiveTo: batch.effectiveTo,
         isActive: batch.isActive,
@@ -120,13 +111,7 @@ export class EmployeeCapabilityPolicy {
     if (!domain) throw new Error("Lĩnh vực của Chuyên môn được chọn không tồn tại.");
     if (!domain.isActive) throw new Error("Lĩnh vực của Chuyên môn được chọn không còn hoạt động.");
 
-    if (draft.projectId === undefined || draft.projectId === null) {
-      return { employee, domain, specialization };
-    }
-    const project = snapshot.projects.find((item) => item.id === Number(draft.projectId));
-    if (!project) throw new Error("Dự án được chọn không tồn tại.");
-    if (!project.isActive) throw new Error("Dự án được chọn không còn hoạt động.");
-    return { employee, domain, specialization, project };
+    return { employee, domain, specialization };
   }
 
   public static validateBatchReferenceLineage(
@@ -139,8 +124,6 @@ export class EmployeeCapabilityPolicy {
         specializationId: row.specializationId,
         region: batch.region,
         maxSupportLevel: row.maxSupportLevel,
-        capabilityRole: row.capabilityRole,
-        projectId: batch.projectId,
         effectiveFrom: batch.effectiveFrom,
         effectiveTo: batch.effectiveTo,
         isActive: batch.isActive,
@@ -155,11 +138,9 @@ export class EmployeeCapabilityPolicy {
   public static validateUpdateIdentity(existing: IEmployeeCapability, next: IEmployeeCapabilityDraft): void {
     const isSameIdentity = existing.employeeId === next.employeeId
       && existing.specializationId === next.specializationId
-      && existing.region === next.region
-      && existing.capabilityRole === next.capabilityRole
-      && (existing.projectId || undefined) === (next.projectId || undefined);
+      && existing.region === next.region;
     if (!isSameIdentity) {
-      throw new Error("Không thể thay đổi Nhân sự, Chuyên môn, Khu vực, Vai trò hoặc Dự án của bản ghi đã tạo.");
+      throw new Error("Không thể thay đổi Nhân sự, Chuyên môn hoặc Khu vực của bản ghi đã tạo.");
     }
   }
 }

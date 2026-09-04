@@ -16,6 +16,7 @@ export interface ISlaProjectLinkProjection {
   projectId: number;
   status: SlaProjectLinkStatus;
   timeZone?: string;
+  /** Computed operational end: the earlier valid end of the link and project. */
   effectiveTo?: string;
   issue?: string;
 }

@@ -1,6 +1,7 @@
 import type {
   IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
+  IEmployeeCapability,
   IEmployeeCapabilitySnapshot,
 } from "@features/supportOrganization/domain/models/EmployeeCapability";
 import { EmployeeCapabilityViewModel } from "@features/supportOrganization/ui/viewModels/EmployeeCapabilityViewModel";
@@ -18,14 +19,13 @@ const draft: IEmployeeCapabilityDraft = {
   specializationId: 22,
   region: "Miền Bắc",
   maxSupportLevel: "L2",
-  capabilityRole: "Engineer",
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   isActive: true,
 };
 
 const batchDraft: IEmployeeCapabilityBatchDraft = {
   employeeId: 12,
-  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2", capabilityRole: "Engineer" }],
+  rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L2" }],
   region: draft.region,
   effectiveFrom: draft.effectiveFrom,
   isActive: true,
@@ -43,6 +43,33 @@ describe("EmployeeCapabilityViewModel", () => {
     expect(viewModel.errorMessage).toBeUndefined();
   });
 
+  test("does not search legacy project fields", () => {
+    const legacyCapability: IEmployeeCapability = {
+      id: 10,
+      capabilityKey: "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:PRJ-CRM",
+      employeeId: 12,
+      employeeTitle: "Nguyễn Văn An",
+      specializationId: 22,
+      specializationTitle: "Định tuyến mạng",
+      specializationCode: "NETWORK-ROUTING",
+      domainId: 3,
+      domainTitle: "Hạ tầng",
+      region: "Miền Bắc",
+      maxSupportLevel: "L2",
+      effectiveFrom: "2026-08-25T00:00:00.000Z",
+      isActive: true,
+      capabilityRole: "Engineer",
+      projectId: 35,
+      projectCode: "PRJ-CRM",
+      projectTitle: "CRM",
+    };
+    const viewModel = new EmployeeCapabilityViewModel({} as any);
+    viewModel.snapshot = { ...snapshot, capabilities: [legacyCapability] };
+    viewModel.setSearchQuery("PRJ-CRM");
+
+    expect(viewModel.filteredCapabilities).toEqual([]);
+  });
+
   test("preserves an error and retry reloads the data", async () => {
     const service = {
       getSnapshot: jest.fn()
@@ -56,17 +83,6 @@ describe("EmployeeCapabilityViewModel", () => {
     await viewModel.retry();
 
     expect(viewModel.errorMessage).toBeUndefined();
-  });
-
-  test("forwards project paging requests without adding them to the snapshot", async () => {
-    const service = {
-      getProjectPage: jest.fn().mockResolvedValue({ items: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }], nextLink: "next-page" }),
-    } as any;
-    const viewModel = new EmployeeCapabilityViewModel(service);
-
-    await expect(viewModel.getProjectPage("CRM", "current-page")).resolves.toMatchObject({ nextLink: "next-page" });
-    expect(service.getProjectPage).toHaveBeenCalledWith("CRM", "current-page");
-    expect(viewModel.snapshot.projects).toEqual([]);
   });
 
   test("saves a new record and reloads on success", async () => {

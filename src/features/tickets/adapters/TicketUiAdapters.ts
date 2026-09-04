@@ -30,7 +30,7 @@ import type {
   TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
 import type { TicketEventType } from "@features/supportCore";
-import { formatTicketSeverityDisplay, formatTicketTypeDisplay } from "@features/supportCore";
+import { formatTicketTypeDisplay } from "@features/supportCore";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
 import type { ITicketFormValues } from "../components/TicketForm/TicketForm";
 import type {
@@ -666,7 +666,7 @@ export class TicketCatalogAdapter {
     return severities.map((severity) => ({
       id: severity.id,
       code: severity.code,
-      label: formatTicketSeverityDisplay(severity.level) || severity.code,
+      label: severity.level || severity.code,
     }));
   }
 

@@ -1,4 +1,5 @@
 import type { IEmailNotificationPayload } from "@core/services";
+import { isStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
 
 interface IEmailSender {
   sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
@@ -19,14 +20,18 @@ export const plainTextEmailBodyToHtml = (body: string): string => body
   .replace(/'/g, "&#39;")
   .replace(/\n/g, "<br/>");
 
-/** Composition adapter for plain-text FRM/TKT email bodies. */
+/** Composition adapter for plain-text FRM/TKT email bodies and standard HTML. */
 export class PlainTextPowerAutomateEmailSender implements IEmailSender {
   public constructor(private readonly sender: IEmailSender) {}
 
   public sendEmail(payload: IEmailNotificationPayload): Promise<boolean> {
+    const emailContent = isStandardEmailHtml(payload.emailContent)
+      ? payload.emailContent
+      : plainTextEmailBodyToHtml(payload.emailContent);
+
     return this.sender.sendEmail({
       ...payload,
-      emailContent: plainTextEmailBodyToHtml(payload.emailContent),
+      emailContent,
     });
   }
 }

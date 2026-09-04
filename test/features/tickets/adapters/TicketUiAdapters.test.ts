@@ -609,7 +609,7 @@ describe("TicketUiAdapters", () => {
       expect(mockCatalogGateway.searchDevicesBySerial).toHaveBeenCalledWith("SN1");
 
       const severities = await adapter.loadSeverities();
-      expect(severities).toEqual([{ id: 1, code: "S1", label: "Nghiêm trọng" }]);
+      expect(severities).toEqual([{ id: 1, code: "S1", label: "Critical" }]);
 
       const resolved = await adapter.resolveSerial("SN100");
       expect(resolved).toEqual({

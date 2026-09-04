@@ -66,7 +66,6 @@ describe("EmployeeCapabilityFormDialog", () => {
         isOpen: true,
         snapshot,
         isSaving: false,
-        loadProjectOptions: jest.fn().mockResolvedValue({ items: [] }),
         onDismiss: jest.fn(),
         onSave: jest.fn().mockResolvedValue(true),
         ...overrides,
@@ -77,9 +76,6 @@ describe("EmployeeCapabilityFormDialog", () => {
 
   const findDropdown = (renderer: ReactTestRenderer, label: string): any =>
     renderer.root.findAllByType(Dropdown).find((item) => item.props.label === label);
-
-  const findDropdowns = (renderer: ReactTestRenderer, label: string): any[] =>
-    renderer.root.findAllByType(Dropdown).filter((item) => item.props.label === label);
 
   const save = async (renderer: ReactTestRenderer): Promise<void> => {
     await act(async () => renderer.root.findByType("modal-primary-button" as any).props.onClick());
@@ -112,7 +108,15 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(renderer.root.findAllByType(Dropdown).some((item) => item.props.label === "Cấp hỗ trợ")).toBe(false);
   });
 
-  it("creates one batch row per specialization while keeping row-level roles and SharePoint compatibility", async () => {
+  it("does not expose legacy role or project controls", () => {
+    const renderer = renderDialog({ item: editItem });
+
+    expect(renderer.root.findAllByType(Dropdown).some((item) => item.props.label === "Vai trò")).toBe(false);
+    expect(renderer.root.findAllByType(Dropdown).some((item) => item.props.label === "Dự án")).toBe(false);
+    expect(renderer.root.findAll((node) => typeof node.props?.children === "string" && /Vai trò|Dự án/.test(node.props.children))).toHaveLength(0);
+  });
+
+  it("creates one batch row per specialization without legacy role or project fields", async () => {
     const onSave = jest.fn().mockResolvedValue(true);
     const onSaveBatch = jest.fn().mockResolvedValue(true);
     const batchSnapshot: IEmployeeCapabilitySnapshot = {
@@ -129,11 +133,6 @@ describe("EmployeeCapabilityFormDialog", () => {
     const specialization = findDropdown(renderer, "Chuyên môn");
     act(() => specialization.props.onChange(undefined, { key: 22, selected: true }));
     act(() => findDropdown(renderer, "Chuyên môn").props.onChange(undefined, { key: 24, selected: true }));
-    const firstRole = findDropdowns(renderer, "Vai trò")[0];
-    act(() => firstRole.props.onChange(undefined, { key: "Engineer" }));
-    const secondRole = findDropdowns(renderer, "Vai trò")[1];
-    act(() => secondRole.props.onChange(undefined, { key: "Support" }));
-
     const region = findDropdown(renderer, "Khu vực");
     act(() => region.props.onChange(undefined, { key: "Miền Bắc" }));
     const startDate = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Ngày bắt đầu hiệu lực")!;
@@ -145,16 +144,18 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(onSaveBatch).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 12,
       rows: [
-        { domainId: 3, specializationId: 22, maxSupportLevel: "L1", capabilityRole: "Engineer" },
-        { domainId: 3, specializationId: 24, maxSupportLevel: "L1", capabilityRole: "Support" },
+        { domainId: 3, specializationId: 22, maxSupportLevel: "L1" },
+        { domainId: 3, specializationId: 24, maxSupportLevel: "L1" },
       ],
     }));
+    expect(onSaveBatch.mock.calls[0][0]).not.toHaveProperty("projectId");
+    expect(onSaveBatch.mock.calls[0][0].rows[0]).not.toHaveProperty("capabilityRole");
   });
 
   it.each([
     [375, "minmax(0, 1fr)", 360],
     [1024, "minmax(0, 1fr)", 320],
-    [1025, "minmax(220px, 1fr) 170px", 320],
+    [1025, "minmax(0, 1fr)", 320],
   ])("keeps the selected-specialization list compact at %ipx", (viewportWidth, gridTemplate, maxHeight) => {
     mockViewportWidth = viewportWidth;
     const renderer = renderDialog({ item: editItem });
@@ -182,7 +183,7 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(findDropdown(renderer, "Chuyên môn").props.errorMessage).toBe("Vui lòng chọn ít nhất một Chuyên môn.");
   });
 
-  it("derives Domain from the selected specialization and saves an omitted project as undefined", async () => {
+  it("derives Domain and omits legacy fields from an edit payload", async () => {
     const onSave = jest.fn().mockResolvedValue(true);
     const renderer = renderDialog({ item: editItem, onSave });
 
@@ -191,9 +192,10 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 12,
       specializationId: 22,
-      projectId: undefined,
     }));
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("domainId");
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("projectId");
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("capabilityRole");
   });
 
   it("disables immutable identity fields when editing", () => {

@@ -5,12 +5,16 @@ import { CustomTextField, DropdownField } from "@core/ui/fields";
 import type { ISlaProjectSlaMapping } from "../../models/ISlaMapping";
 import type { ISlaProjectOption } from "../../models/ISlaProjectCatalog";
 import type { ISlaPolicyAdministrationRecord } from "../../models/ISlaPolicyAdministration";
+import {
+  getProjectSlaEffectiveEndDate,
+  getProjectSlaEffectivePeriodIssue,
+  PROJECT_OPEN_ENDED_DATE_KEY,
+} from "../../policies/ProjectSlaMappingEffectivePeriodPolicy";
 import { SlaFlowShell } from "../flow/SlaFlowShell";
 import { slaSeverityLabel } from "../SlaUiLabels";
 import styles from "../../styles/SlaForms.module.scss";
 
 const TODAY = (): string => new Date().toISOString().slice(0, 10);
-const OPEN_ENDED_DATE_KEY = "9999-12-31";
 
 const emptyMapping = (): ISlaProjectSlaMapping => ({
   id: 0,
@@ -43,12 +47,28 @@ export const SlaMappingFlow: React.FC<{
     (!policy.effectiveTo || policy.effectiveTo.slice(0, 10) > TODAY()));
   const selectedPolicy = policies.find((policy) =>
     policy.id === mapping.slaDefinitionId);
+  const selectedProject = projects.find((project) =>
+    project.id === mapping.projectId);
+  const effectiveTo = getProjectSlaEffectiveEndDate(mapping, selectedProject);
+  const effectivePeriodError = getProjectSlaEffectivePeriodIssue(
+    mapping,
+    selectedProject,
+  );
+  const projectOptions = projects
+    .filter((project) =>
+      !project.serviceEndDate ||
+      project.serviceEndDate >= TODAY() ||
+      project.id === seed?.projectId)
+    .map((project) => ({
+      value: String(project.id),
+      label: `${project.code} · ${project.name}`,
+    }));
   React.useEffect(() => {
     if (!open) return;
     setMapping(seed
       ? {
         ...seed,
-        effectiveTo: seed.effectiveTo === OPEN_ENDED_DATE_KEY
+        effectiveTo: seed.effectiveTo === PROJECT_OPEN_ENDED_DATE_KEY
           ? undefined
           : seed.effectiveTo,
       }
@@ -86,7 +106,8 @@ export const SlaMappingFlow: React.FC<{
   const hasRule = mapping.slaDefinitionId > 0 &&
     Number.isInteger(mapping.priority) && mapping.priority > 0 &&
     !!mapping.effectiveFrom &&
-    !rangeError;
+    !rangeError &&
+    !effectivePeriodError;
   const canSubmit = hasScope && hasRule;
 
   const submit = async (): Promise<void> => {
@@ -130,10 +151,7 @@ export const SlaMappingFlow: React.FC<{
             <DropdownField
               disabled={!!seed}
               label="Dự án"
-              options={projects.map((project) => ({
-                value: String(project.id),
-                label: `${project.code} · ${project.name}`,
-              }))}
+              options={projectOptions}
               required
               searchable
               value={mapping.projectId ? String(mapping.projectId) : ""}
@@ -160,7 +178,7 @@ export const SlaMappingFlow: React.FC<{
         <section className={styles.formSection}>
           <div className={styles.sectionHeader}>
             <h3>Quy tắc liên kết</h3>
-            <p>Mức độ lấy theo SLA; để trống ngày kết thúc sẽ mặc định 9999-12-31.</p>
+            <p>Mức độ lấy theo SLA; để trống ngày kết thúc riêng thì liên kết không có giới hạn riêng.</p>
           </div>
           <div className={styles.formGrid}>
             <CustomTextField
@@ -191,13 +209,20 @@ export const SlaMappingFlow: React.FC<{
             />
             <CustomTextField
               error={rangeError}
-              label="Hiệu lực đến"
-              placeholder="Để trống = 9999-12-31"
+              label="Hiệu lực đến riêng của liên kết"
+              placeholder="Để trống = không giới hạn riêng"
               type="date"
               value={mapping.effectiveTo || ""}
               onChange={(value) => updateMapping({
                 effectiveTo: value || undefined,
               })}
+            />
+            <CustomTextField
+              error={effectivePeriodError}
+              label="Hiệu lực thực tế đến"
+              placeholder={selectedProject ? "Không giới hạn" : "Chọn dự án để xem"}
+              readOnly
+              value={effectiveTo || ""}
             />
           </div>
         </section>

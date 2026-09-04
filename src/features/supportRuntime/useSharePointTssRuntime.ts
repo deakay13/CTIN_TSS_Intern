@@ -261,7 +261,12 @@ export const useSharePointTssRuntime = (
             issues: [],
           };
         }
-        const validSeverities: { id: number; code: string; level: string }[] = [];
+        const validSeverities: {
+          id: number;
+          code: string;
+          level: string;
+          projectSlaMappingPriority?: number;
+        }[] = [];
         const issues: ITicketProjectSlaCoverage["issues"][number][] = [];
         await Promise.all(severities.map(async (sev) => {
           try {
@@ -279,7 +284,14 @@ export const useSharePointTssRuntime = (
                 message: `No Published SLA Definition maps Project #${projectId} and Severity #${sev.id}.`,
               });
             } else {
-              validSeverities.push({ id: sev.id, code: sev.code, level: sev.level });
+              validSeverities.push({
+                id: sev.id,
+                code: sev.code,
+                level: sev.level,
+                ...(validation.projectSlaMappingPriority !== undefined
+                  ? { projectSlaMappingPriority: validation.projectSlaMappingPriority }
+                  : {}),
+              });
             }
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -295,9 +307,18 @@ export const useSharePointTssRuntime = (
             issues.push({ severityId: sev.id, code, message: msg });
           }
         }));
+        const rankedSeverities = validSeverities
+          .filter((severity) => severity.projectSlaMappingPriority !== undefined)
+          .sort((left, right) =>
+            (left.projectSlaMappingPriority as number) - (right.projectSlaMappingPriority as number) ||
+            left.id - right.id);
+        const preferredSeverityId = rankedSeverities[0]?.id;
         return {
           projectId,
-          severities: validSeverities.sort((a, b) => a.id - b.id),
+          ...(preferredSeverityId !== undefined ? { preferredSeverityId } : {}),
+          severities: validSeverities
+            .map((severity) => ({ id: severity.id, code: severity.code, level: severity.level }))
+            .sort((a, b) => a.id - b.id),
           issues,
         };
       },

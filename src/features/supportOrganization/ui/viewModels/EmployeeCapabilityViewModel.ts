@@ -1,10 +1,8 @@
 import type {
   EmployeeCapabilityRegion,
-  EmployeeCapabilityRole,
   IEmployeeCapability,
   IEmployeeCapabilityBatchDraft,
   IEmployeeCapabilityDraft,
-  IEmployeeCapabilityProjectPage,
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
@@ -29,7 +27,6 @@ export class EmployeeCapabilityViewModel {
   public domainFilterId?: number;
   public specializationFilterId?: number;
   public regionFilter?: EmployeeCapabilityRegion;
-  public roleFilter?: EmployeeCapabilityRole;
   public statusFilter: EmployeeCapabilityStatusFilter = "ALL";
 
   public constructor(private readonly service: EmployeeCapabilityService) {}
@@ -50,10 +47,6 @@ export class EmployeeCapabilityViewModel {
     await this.load();
   }
 
-  public async getProjectPage(keyword: string, nextLink?: string): Promise<IEmployeeCapabilityProjectPage> {
-    return this.service.getProjectPage(keyword, nextLink);
-  }
-
   public setSearchQuery(value: string): void {
     this.searchQuery = value;
   }
@@ -71,7 +64,6 @@ export class EmployeeCapabilityViewModel {
   }
 
   public setRegionFilter(value?: EmployeeCapabilityRegion): void { this.regionFilter = value; }
-  public setRoleFilter(value?: EmployeeCapabilityRole): void { this.roleFilter = value; }
   public setStatusFilter(value: EmployeeCapabilityStatusFilter): void { this.statusFilter = value; }
 
   public async save(draft: IEmployeeCapabilityDraft, id?: number): Promise<boolean> {
@@ -126,10 +118,9 @@ export class EmployeeCapabilityViewModel {
       if (this.domainFilterId !== undefined && capability.domainId !== this.domainFilterId) return false;
       if (this.specializationFilterId !== undefined && capability.specializationId !== this.specializationFilterId) return false;
       if (this.regionFilter && capability.region !== this.regionFilter) return false;
-      if (this.roleFilter && capability.capabilityRole !== this.roleFilter) return false;
       if (this.statusFilter !== "ALL" && (capability.isActive ? "Active" : "Inactive") !== this.statusFilter) return false;
       if (!search) return true;
-      return [capability.employeeTitle, capability.specializationCode, capability.specializationTitle, capability.projectCode || "", capability.projectTitle || ""]
+      return [capability.employeeTitle, capability.specializationCode, capability.specializationTitle]
         .some((value) => value.toLocaleLowerCase().includes(search));
     });
   }

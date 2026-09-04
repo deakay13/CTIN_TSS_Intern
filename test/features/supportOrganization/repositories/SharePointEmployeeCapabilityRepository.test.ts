@@ -20,8 +20,6 @@ const draft = {
   specializationId: 22,
   region: "Miền Bắc" as const,
   maxSupportLevel: "L2" as const,
-  capabilityRole: "Engineer" as const,
-  projectId: 35,
   effectiveFrom: "2026-08-25T00:00:00.000Z",
   effectiveTo: "2026-12-31T00:00:00.000Z",
   isActive: true,
@@ -72,32 +70,7 @@ describe("SharePointEmployeeCapabilityRepository", () => {
     }));
   });
 
-  it("loads project options one SharePoint page at a time and keeps the continuation link", async () => {
-    const repository = new SharePointEmployeeCapabilityRepository({} as any);
-    const getItems = jest.spyOn(repository as any, "getItems").mockResolvedValue({
-      items: [{ Id: 35, Title: "CRM", ProjectCode: "PRJ-CRM", ProjectName: "CRM" }],
-      nextLink: "next-page",
-    });
-    const getItemsByUrl = jest.spyOn(repository as any, "getItemsByUrl").mockResolvedValue({
-      items: [{ Id: 36, Title: "ERP", ProjectCode: "PRJ-ERP", ProjectName: "ERP" }],
-    });
-
-    await expect(repository.getProjectPage("CRM")).resolves.toEqual({
-      items: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
-      nextLink: "next-page",
-    });
-    expect(getItems).toHaveBeenCalledWith("TSS_Projects", expect.objectContaining({
-      filter: "(substringof('CRM', ProjectCode) or substringof('CRM', ProjectName) or substringof('CRM', Title))",
-      top: 50,
-    }));
-
-    await expect(repository.getProjectPage("CRM", "next-page")).resolves.toMatchObject({
-      items: [{ id: 36, code: "PRJ-ERP", title: "ERP" }],
-    });
-    expect(getItemsByUrl).toHaveBeenCalledWith("next-page");
-  });
-
-  it("writes numeric lookup IDs and does not persist a project lookup when the project is omitted", async () => {
+  it("does not persist removed role or project fields for a new capability", async () => {
     const repository = new SharePointEmployeeCapabilityRepository({} as any);
     const addItem = jest.spyOn(repository as any, "addItem").mockResolvedValue({ Id: 41 });
     jest.spyOn(repository, "getSnapshot").mockResolvedValue({
@@ -108,17 +81,16 @@ describe("SharePointEmployeeCapabilityRepository", () => {
       projects: [{ id: 35, code: "PRJ-CRM", title: "CRM", isActive: true }],
     });
 
-    await repository.create(draft, capabilityItem.CapabilityKey);
-    await repository.create({ ...draft, projectId: undefined }, "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc|ROLE:Engineer|PRJ:ALL");
+    await repository.create(draft, "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc");
 
     expect(addItem).toHaveBeenCalledWith("TSS_EmployeeCapabilities", expect.objectContaining({
       EmployeeIdId: 12,
       SpecializationIdId: 22,
-      ProjectIdId: 35,
-      CapabilityKey: capabilityItem.CapabilityKey,
+      CapabilityKey: "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc",
       Title: "Nguyễn Văn An — Định tuyến mạng",
     }));
-    expect(addItem.mock.calls[1][1]).not.toHaveProperty("ProjectIdId");
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("ProjectIdId");
+    expect(addItem.mock.calls[0][1]).not.toHaveProperty("CapabilityRole");
   });
 
   it("creates each batch specialization as its own SharePoint item", async () => {
@@ -138,10 +110,10 @@ describe("SharePointEmployeeCapabilityRepository", () => {
     });
 
     await repository.createMany([
-      { draft, capabilityKey: capabilityItem.CapabilityKey },
+      { draft, capabilityKey: "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc" },
       {
-        draft: { ...draft, specializationId: 23, capabilityRole: "Support" },
-        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc|ROLE:Support|PRJ:PRJ-CRM",
+        draft: { ...draft, specializationId: 23 },
+        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc",
       },
     ]);
 
@@ -168,10 +140,10 @@ describe("SharePointEmployeeCapabilityRepository", () => {
     });
 
     await expect(repository.createMany([
-      { draft, capabilityKey: capabilityItem.CapabilityKey },
+      { draft, capabilityKey: "EMP:12|SP:NETWORK-ROUTING|RG:Miền Bắc" },
       {
-        draft: { ...draft, specializationId: 23, capabilityRole: "Support" },
-        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc|ROLE:Support|PRJ:PRJ-CRM",
+        draft: { ...draft, specializationId: 23 },
+        capabilityKey: "EMP:12|SP:DATABASE|RG:Miền Bắc",
       },
     ])).rejects.toThrow("second item failed");
 
@@ -191,13 +163,15 @@ describe("SharePointEmployeeCapabilityRepository", () => {
         specializationCode: "NETWORK-ROUTING",
         domainId: 3,
         domainTitle: "Hạ tầng",
+        capabilityRole: "Engineer",
+        projectId: 35,
         projectTitle: "CRM",
         projectCode: "PRJ-CRM",
       }],
       employees: [], domains: [], specializations: [], projects: [],
     });
 
-    await repository.update(40, {
+    const updated = await repository.update(40, {
       maxSupportLevel: "L3",
       effectiveFrom: "2026-08-26T00:00:00.000Z",
       effectiveTo: undefined,
@@ -210,5 +184,6 @@ describe("SharePointEmployeeCapabilityRepository", () => {
       EffectiveTo: null,
       IsActive: false,
     });
+    expect(updated).toMatchObject({ capabilityRole: "Engineer", projectId: 35 });
   });
 });
