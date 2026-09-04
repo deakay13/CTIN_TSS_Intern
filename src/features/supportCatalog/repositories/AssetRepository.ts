@@ -16,7 +16,7 @@ import type {
 import { AssetMapper } from "../helpers/AssetMapper";
 import { AssetCommandRepository } from "./AssetCommandRepository";
 import AssetSerialRepository from "./AssetSerialRepository";
-import { normalizeSupportAssetStatus } from "@features/supportCore";
+import { normalizeSupportAssetStatus, SUPPORT_ASSET_SHAREPOINT_VALUES } from "@features/supportCore";
 
 export default class AssetRepository extends ListRepository {
   private static readonly ASSET_METRICS_CACHE_KEY = "asset-metrics";
@@ -43,7 +43,10 @@ export default class AssetRepository extends ListRepository {
   private buildPageFilter(request: IAssetListPageRequest): string | undefined {
     const filters: string[] = [];
     if (request.status && request.status !== "all") {
-      filters.push(`Status eq '${this.escapeODataLiteral(request.status)}'`);
+      const status = normalizeSupportAssetStatus(request.status);
+      if (!status) throw new Error("Bộ lọc trạng thái thiết bị không hợp lệ.");
+      filters.push(`(${SUPPORT_ASSET_SHAREPOINT_VALUES[status]
+        .map((value) => `Status eq '${this.escapeODataLiteral(value)}'`).join(" or ")})`);
     }
     if (request.vendorId !== undefined) {
       filters.push(`VendorIdId eq ${request.vendorId}`);
@@ -162,6 +165,7 @@ export default class AssetRepository extends ListRepository {
 
     result.forEach((item) => {
       const status = normalizeSupportAssetStatus(item.Status);
+      if (!status) throw new Error(`Trạng thái thiết bị #${item.Id} không hợp lệ để thống kê.`);
       if (status === "Operating") operatingCount++;
       else if (status === "Replaced" || status === "Returned") replacedCount++;
       else if (status === "Retired") retiredCount++;

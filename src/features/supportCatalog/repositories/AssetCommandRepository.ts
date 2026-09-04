@@ -4,6 +4,7 @@ import type { IAssetDraft } from "../models/ISupportCatalogManagement";
 import { AssetMapper } from "../helpers/AssetMapper";
 import { AssetLookupHelper } from "../helpers/AssetLookupHelper";
 import { ENV_TSS_DEVICES_LIST_TITLE } from "@config/EnvConfig";
+import { selectSupportAssetStatusChoice } from "@features/supportCore";
 
 export class AssetCommandRepository {
   public constructor(private readonly repo: ListRepository) {}
@@ -28,7 +29,7 @@ export class AssetCommandRepository {
       InstallationLocation: draft.installationLocation || undefined,
       SupportStartAt: draft.warrantyStartAt?.toISOString(),
       SupportEndAt: draft.warrantyEndAt?.toISOString(),
-      Status: draft.status,
+      Status: selectSupportAssetStatusChoice(draft.status, await this.repo.getFieldChoices(this.getConfiguredListTitle(), "Status")),
       ...(vendorId ? { VendorIdId: vendorId } : {}),
     };
   }

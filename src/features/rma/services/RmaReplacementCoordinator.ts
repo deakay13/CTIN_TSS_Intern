@@ -9,10 +9,16 @@ import type { IRmaCaseRepository, IRmaEventRepository } from "../contracts/IRmaR
 import { buildEventOperationKey, buildReplacementKey, type IRmaActor } from "../domain/RmaCommands";
 import { RmaDomainError } from "../domain/RmaErrors";
 import { RMA_PERMISSION_ACTION_CODES } from "../domain/RmaPermissions";
+import { normalizeSupportAssetStatus } from "@features/supportCore";
 import type { IRmaCase, IRmaEvent } from "../domain/RmaTypes";
 import { assertRmaMilestones } from "../policies/RmaMilestonePolicy";
 import { assertRmaTransition } from "../policies/RmaTransitionPolicy";
+import {
+  assertOldDeviceReplaced, assertReplacementDevice, assertReplacementLineage,
+  assertReplacementMembership, replacementBusinessDate,
+} from "../policies/RmaReplacementConsistencyPolicy";
 import type { IRmaPostCommitEffects } from "./RmaCaseService";
+import { rmaDiagnosticInfo, rmaDiagnosticWarn } from "./rmaDiagnostics";
 
 export interface IRmaFinalizeReplacementCommand {
   readonly actor: IRmaActor;
@@ -85,12 +91,16 @@ export class RmaReplacementCoordinator {
       actorId: command.actor.employeeId,
       actorEmailSnapshot: command.actor.email,
       actorDisplayNameSnapshot: command.actor.displayName,
-      occurredAt: this.eventTime(command.occurredAt),
+      occurredAt: this.now().toISOString(),
+      changesJson: JSON.stringify({ businessOccurredAt: command.occurredAt }),
       operationKey: finalizedKey,
       persistenceState: "Pending",
       attemptCount: 1,
     });
     let operationEvent = beginResult.event;
+    let stage = "begin";
+    const diagnosticContext = { rmaCaseId: current.id, ticketId: current.ticketId, projectId: current.projectId, operationKey: command.operationKey };
+    rmaDiagnosticInfo("RMA_REPLACEMENT_STARTED", diagnosticContext);
 
     try {
       current = await this.cases.update(current.id, {
@@ -99,6 +109,7 @@ export class RmaReplacementCoordinator {
         lastErrorCode: undefined,
       }, current.version);
 
+      stage = "validate-scope";
       const ticketBefore = await this.tickets.getById(current.ticketId);
       const oldDevice = await this.mdm.getDeviceById(current.oldDeviceId);
       const project = await this.mdm.getProjectById(current.projectId);
@@ -114,6 +125,18 @@ export class RmaReplacementCoordinator {
         throw new RmaDomainError("RMA_REPLACEMENT_NEW_SERIAL_REQUIRED", "Cần số serial mới để lắp đặt thiết bị thay thế.");
       }
       const deviceCode = `RMA-${current.id}`;
+      const installedAt = replacementBusinessDate(operationEvent);
+      assertRmaMilestones({
+        outcome: "Replacement",
+        oldSerial: current.oldSerialSnapshot,
+        newSerial: normalizedSerial,
+        rmaCreatedAt: current.rmaCreatedAt,
+        submittedToVendorAt: current.submittedToVendorAt,
+        vendorProcessingAt: current.vendorProcessingAt,
+        goodDeviceReceivedAt: current.goodDeviceReceivedAt,
+        customerInstalledAt: installedAt,
+      }, this.now().toISOString().slice(0, 10));
+      stage = "validate-serial";
       const serialOwner = await this.mdm.findByNormalizedSerial(normalizedSerial);
       if (serialOwner && serialOwner.code !== deviceCode) {
         throw new RmaDomainError(
@@ -123,6 +146,7 @@ export class RmaReplacementCoordinator {
         );
       }
 
+      stage = "replacement-device";
       const ensuredDevice = await this.mdm.ensureReplacementDevice({
         rmaCaseId: current.id,
         deviceCode,
@@ -137,23 +161,17 @@ export class RmaReplacementCoordinator {
         warrantyEndAt: undefined,
       });
       const newDevice = ensuredDevice.value;
-      if (newDevice.code !== deviceCode || newDevice.normalizedSerial !== normalizedSerial) {
-        throw new RmaDomainError("RMA_OPERATION_FAILED", "Device code xác định đã thuộc dữ liệu không tương thích.");
-      }
+      assertReplacementDevice(newDevice, current.id, normalizedSerial);
 
+      stage = "project-membership";
       const membership = await this.mdm.ensureProjectDeviceMembership({
         projectId: current.projectId,
         deviceId: newDevice.id,
       });
-      if (
-        membership.value.deviceIds.indexOf(oldDevice.id) < 0 ||
-        membership.value.deviceIds.filter((id) => id === newDevice.id).length !== 1
-      ) {
-        throw new RmaDomainError("RMA_OPERATION_FAILED", "Quan hệ thiết bị trong dự án không nhất quán.");
-      }
+      assertReplacementMembership(membership.value, current, newDevice.id, project.deviceIds);
 
-      const installedAt = this.dateOnly(command.occurredAt);
-      await this.mdm.ensureReplacementLineage({
+      stage = "replacement-lineage";
+      const lineage = await this.mdm.ensureReplacementLineage({
         replacementKey: buildReplacementKey(current.id),
         rmaCaseId: current.id,
         ticketId: current.ticketId,
@@ -166,19 +184,15 @@ export class RmaReplacementCoordinator {
         rmaCaseNumber: current.vendorRmaNumber || current.code,
         newSerial: newDevice.serialNumber,
       });
-      await this.mdm.ensureOldDeviceReplaced(oldDevice.id);
+      assertReplacementLineage(lineage.value, current, newDevice.id);
+      stage = "old-device-status";
+      const replaced = await this.mdm.ensureOldDeviceReplaced(oldDevice.id);
+      assertOldDeviceReplaced(replaced.value, oldDevice.id);
 
-      assertRmaMilestones({
-        outcome: "Replacement",
-        oldSerial: current.oldSerialSnapshot,
-        newSerial: normalizedSerial,
-        rmaCreatedAt: current.rmaCreatedAt,
-        submittedToVendorAt: current.submittedToVendorAt,
-        vendorProcessingAt: current.vendorProcessingAt,
-        goodDeviceReceivedAt: current.goodDeviceReceivedAt,
-        customerInstalledAt: installedAt,
-      }, this.now().toISOString().slice(0, 10));
+      stage = "verify-resolution";
+      await this.verifyResolution(current, newDevice.id, normalizedSerial);
 
+      stage = "commit-case";
       current = await this.cases.update(current.id, {
         newDeviceId: newDevice.id,
         newDeviceCode: newDevice.code,
@@ -190,21 +204,23 @@ export class RmaReplacementCoordinator {
         lastErrorCode: undefined,
       }, current.version);
 
-      await this.verifyResolution(current, newDevice.id, normalizedSerial);
+      stage = "complete-events";
       operationEvent = operationEvent.persistenceState === "Completed"
         ? operationEvent
         : await this.events.markCompleted(operationEvent.id, operationEvent.version);
       const installationEvent = await this.ensureInstallationEvent(current, command, installationKey);
       await this.runEffects(current, operationEvent, command.actor, finalizedKey);
       await this.runEffects(current, installationEvent, command.actor, installationKey);
+      rmaDiagnosticInfo("RMA_REPLACEMENT_COMPLETED", { ...diagnosticContext, newDeviceId: newDevice.id });
       return current;
     } catch (error) {
+      rmaDiagnosticWarn("RMA_REPLACEMENT_FAILED", { ...diagnosticContext, stage }, error);
       const domainError = error instanceof RmaDomainError
         ? error
         : new RmaDomainError("RMA_OPERATION_FAILED", "Không thể hoàn tất thay thế thiết bị.");
       try {
         const latest = await this.cases.getById(command.rmaCaseId);
-        if (latest && latest.consistencyState !== "Consistent") {
+        if (latest && latest.consistencyState !== "Consistent" && latest.pendingOperationKey === command.operationKey) {
           await this.cases.update(latest.id, {
             consistencyState: "Failed",
             pendingOperationKey: command.operationKey,
@@ -244,7 +260,8 @@ export class RmaReplacementCoordinator {
           actorId: command.actor.employeeId,
           actorEmailSnapshot: command.actor.email,
           actorDisplayNameSnapshot: command.actor.displayName,
-          occurredAt: this.eventTime(command.occurredAt),
+          occurredAt: this.now().toISOString(),
+          changesJson: JSON.stringify({ businessOccurredAt: rmaCase.customerInstalledAt }),
           operationKey,
           persistenceState: "Pending",
           attemptCount: 1,
@@ -266,7 +283,9 @@ export class RmaReplacementCoordinator {
     if (
       resolution.device?.id !== expectedDeviceId ||
       resolution.project?.id !== rmaCase.projectId ||
-      resolution.customerId !== rmaCase.customerId
+      resolution.customerId !== rmaCase.customerId ||
+      resolution.device.projectIds.indexOf(rmaCase.projectId) < 0 ||
+      normalizeSupportAssetStatus(resolution.device.status) !== "Operating"
     ) {
       throw new RmaDomainError("RMA_OPERATION_FAILED", "Tra cứu ngược serial mới không khớp phạm vi RMA.");
     }
@@ -313,14 +332,9 @@ export class RmaReplacementCoordinator {
     actor: IRmaActor,
     operationKey: string,
   ): Promise<void> {
-    try { await this.effects.run({ rmaCase, event, actor, operationKey }); } catch { /* retry is external */ }
-  }
-
-  private dateOnly(value: string): string {
-    return value.slice(0, 10);
-  }
-
-  private eventTime(value: string): string {
-    return value.indexOf("T") >= 0 ? value : `${value.slice(0, 10)}T12:00:00.000Z`;
+    try { await this.effects.run({ rmaCase, event, actor, operationKey }); }
+    catch (error) {
+      rmaDiagnosticWarn("RMA_POST_COMMIT_FAILED", { rmaCaseId: rmaCase.id, eventId: event.id, operationKey }, error);
+    }
   }
 }

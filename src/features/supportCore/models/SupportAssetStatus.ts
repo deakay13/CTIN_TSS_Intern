@@ -23,8 +23,10 @@ const STATUS_BY_NORMALIZED_VALUE: Readonly<Record<string, SupportAssetStatus>> =
   operating: SUPPORT_ASSET_STATUS.operating,
   "đang hoạt động": SUPPORT_ASSET_STATUS.operating,
   replaced: SUPPORT_ASSET_STATUS.replaced,
+  "thay thế": SUPPORT_ASSET_STATUS.replaced,
   "đã thay thế": SUPPORT_ASSET_STATUS.replaced,
   returned: SUPPORT_ASSET_STATUS.returned,
+  "trả lại": SUPPORT_ASSET_STATUS.returned,
   "đã trả lại": SUPPORT_ASSET_STATUS.returned,
   retired: SUPPORT_ASSET_STATUS.retired,
   "ngưng sử dụng": SUPPORT_ASSET_STATUS.retired,
@@ -38,4 +40,20 @@ export function normalizeSupportAssetStatus(value: unknown): SupportAssetStatus 
 
 export function isOperatingSupportAssetStatus(value: unknown): boolean {
   return normalizeSupportAssetStatus(value) === SUPPORT_ASSET_STATUS.operating;
+}
+
+/** Physical values found in live catalogs and legacy data, grouped by domain status. */
+export const SUPPORT_ASSET_SHAREPOINT_VALUES: Readonly<Record<SupportAssetStatus, readonly string[]>> = {
+  Operating: ["Operating", "Đang hoạt động"],
+  Replaced: ["Replaced", "Thay thế", "Đã thay thế"],
+  Returned: ["Returned", "Trả lại", "Đã trả lại"],
+  Retired: ["Retired", "Ngưng sử dụng", "Ngừng hoạt động"],
+};
+
+/** Write only a value actually offered by the target site's Choice field. */
+export function selectSupportAssetStatusChoice(status: SupportAssetStatus, choices: readonly string[]): string {
+  const choice = choices.find((value) => value === status)
+    || choices.find((value) => normalizeSupportAssetStatus(value) === status);
+  if (!choice) throw new Error(`Danh mục trạng thái thiết bị chưa cấu hình lựa chọn ${status}.`);
+  return choice;
 }

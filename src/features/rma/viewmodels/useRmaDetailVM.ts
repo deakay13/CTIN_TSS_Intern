@@ -13,6 +13,7 @@ import type { IRmaActor } from "../domain/RmaCommands";
 import { RMA_PERMISSION_ACTION_CODES, type RmaPermissionActionCode } from "../domain/RmaPermissions";
 import type { IRmaCase, IRmaCasePatch, IRmaEvent, IRmaEvidenceAttachment, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
 import { getAllowedReopenTargets } from "../policies/RmaTransitionPolicy";
+import { rmaOperationWarningMessage } from "../domain/RmaOperationWarnings";
 import type { RmaCaseService } from "../services/RmaCaseService";
 import type { RmaReplacementCoordinator } from "../services/RmaReplacementCoordinator";
 import type { RmaWorkflowService } from "../services/RmaWorkflowService";
@@ -51,6 +52,7 @@ export interface IRmaDetailVMOptions {
   readonly tickets?: Pick<IRmaTicketPort, "getById">;
   readonly workflow: RmaWorkflowService;
   readonly replacement: RmaReplacementCoordinator;
+  readonly getOperationWarnings?: (rmaCaseId: number) => readonly string[];
 }
 
 const actionCatalog: Readonly<Record<string, Omit<IRmaActionDescriptor, "key"> & { permission: RmaPermissionActionCode }>> = {
@@ -138,7 +140,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
       if (requestId !== requestRef.current) return;
       const terminalEvent = eventPage.items
         .filter((event) => event.eventType === "VendorRejected" || event.eventType === "Cancelled" || event.eventType === "Closed")
-        .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))[0];
+        .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || right.id - left.id)[0];
       const reopenTargets = getAllowedReopenTargets(
         current.status,
         current.outcomeType,
@@ -188,7 +190,12 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
     try {
       await action(); await load(); return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể cập nhật hồ sơ RMA."); return false;
+      const message = caught instanceof Error ? caught.message : "Không thể cập nhật hồ sơ RMA.";
+      // Reload the authoritative state so a failed external step exposes the
+      // retryable consistency state without requiring a second manual reload.
+      await load();
+      setError(message);
+      return false;
     } finally {
       setMutationKey(undefined);
     }
@@ -259,6 +266,7 @@ export const useRmaDetailVM = (options: IRmaDetailVMOptions) => {
 
   return {
     state, error, rmaCase, ticket, timeline, attachments, actions,
+    operationWarnings: (options.getOperationWarnings?.(options.rmaCaseId) || []).map(rmaOperationWarningMessage),
     consistencyAlert: rmaCase && rmaCase.consistencyState !== "Consistent"
       ? { state: rmaCase.consistencyState, operationKey: rmaCase.pendingOperationKey, errorCode: rmaCase.lastErrorCode }
       : undefined,

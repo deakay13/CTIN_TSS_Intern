@@ -76,6 +76,11 @@ export const useMdmPageModule = (
     return runtime.mdm.supportCatalog;
   }, [context, runtime.mdm.supportCatalog]);
 
+  React.useEffect(() => rmaRuntime?.subscribeMdmChanges?.((projectId) => {
+    const invalidateDeviceData = (catalog as { invalidateDeviceData?: (contextProjectId?: number) => void }).invalidateDeviceData;
+    if (invalidateDeviceData) invalidateDeviceData.call(catalog, projectId);
+  }), [catalog, rmaRuntime]);
+
   const projectDeviceAuditService = React.useMemo<ProjectDeviceAuditService | undefined>(() => {
     if (!context) return undefined;
     const siteUrl = ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl;

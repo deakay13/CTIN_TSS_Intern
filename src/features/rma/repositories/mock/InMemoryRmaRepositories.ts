@@ -103,6 +103,7 @@ export class InMemoryRmaCaseRepository implements IRmaCaseRepository {
     if (query.projectId) matches = matches.filter((item) => item.projectId === query.projectId);
     if (query.ownerId) matches = matches.filter((item) => item.ownerId === query.ownerId);
     if (query.oldDeviceId) matches = matches.filter((item) => item.oldDeviceId === query.oldDeviceId);
+    if (query.deviceId) matches = matches.filter((item) => item.oldDeviceId === query.deviceId || item.newDeviceId === query.deviceId);
     if (query.statuses?.length) matches = matches.filter((item) => query.statuses?.indexOf(item.status) !== -1);
     if (query.outcomes?.length) matches = matches.filter((item) => query.outcomes?.indexOf(item.outcomeType) !== -1);
     if (query.keyword?.trim()) {

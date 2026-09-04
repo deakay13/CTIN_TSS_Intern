@@ -133,5 +133,6 @@ describe("RmaPostCommitEffects", () => {
       actor: { email: "actor@ctin.vn", displayName: "A" }, operationKey: "root:GoodDeviceReceived",
     });
     expect(result.warnings).toEqual(expect.arrayContaining(["RMA_TICKET_ACTIVITY_FAILED", "RMA_NOTIFICATION_DISPATCH_FAILED"]));
+    expect(effects.getWarnings(31)).toEqual(expect.arrayContaining(["RMA_TICKET_ACTIVITY_FAILED", "RMA_NOTIFICATION_DISPATCH_FAILED"]));
   });
 });

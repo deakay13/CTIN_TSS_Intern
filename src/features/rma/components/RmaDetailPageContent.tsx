@@ -88,7 +88,7 @@ const TimelineItem: React.FC<{ event: IRmaEvent }> = ({ event }) => (
       {RMA_EVENT_LABELS[event.eventType] || event.eventType}
     </div>
     <div className={styles.timelineMeta}>
-      {event.occurredAt.slice(0, 16).replace("T", " ")}
+      {new Date(event.occurredAt).toLocaleString("vi-VN")}
     </div>
     {event.reason && (
       <div className={styles.timelineReason}>
@@ -115,6 +115,7 @@ const CommunicationCard: React.FC<{
         <Icon iconName="Mail" className={styles.sectionIcon} aria-hidden="true" />
         Trao đổi với hãng
       </h2>
+      {vm.communicationState === "unavailable" && <DefaultButton text="Thử lại" iconProps={{ iconName: "Refresh" }} onClick={() => void vm.retryCommunication()} />}
     </div>
     {vm.communicationState === "loading" && <PageState kind="loading" message="Đang tải trao đổi với hãng..." />}
     {vm.communicationState === "empty" && <PageState kind="empty" message="Chưa liên kết luồng trao đổi với hãng." />}
@@ -144,6 +145,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
     communication: runtime.communication,
     workflow: runtime.workflowService,
     replacement: runtime.replacementCoordinator,
+    getOperationWarnings: runtime.getOperationWarnings,
   });
   const isMobile = useIsMobile(768);
   const [selectedAction, setSelectedAction] = React.useState<IRmaActionDescriptor>();
@@ -187,6 +189,10 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
         ) : undefined}
       >
       {vm.error && <MessageBar messageBarType={MessageBarType.error} actions={<DefaultButton text="Tải lại" onClick={() => void vm.reload()} />}>{vm.error}</MessageBar>}
+      {vm.operationWarnings.length > 0 && <MessageBar messageBarType={MessageBarType.warning} data-testid="rma-operation-warnings">
+        Hồ sơ RMA đã lưu, nhưng một số bước liên kết chưa hoàn tất:
+        <ul>{vm.operationWarnings.map((message) => <li key={message}>{message}</li>)}</ul>
+      </MessageBar>}
       {vm.consistencyAlert && <MessageBar
         messageBarType={vm.consistencyAlert.state === "Failed" ? MessageBarType.error : MessageBarType.warning}
         actions={<DefaultButton

@@ -56,20 +56,20 @@ describe("AssetMapper - Unit Tests", () => {
       expect(result.status).toBe("Replaced");
     });
 
-    it("defaults invalid status values to 'Operating'", () => {
+    it("rejects invalid status values instead of silently changing them", () => {
       const mockItem = {
         Id: 203,
         DeviceCode: "AST-UNKNOWN-STATUS",
         Status: "InvalidStatusValue",
       };
 
-      const result = AssetMapper.mapAsset(mockItem);
-      expect(result.status).toBe("Operating");
+      expect(() => AssetMapper.mapAsset(mockItem)).toThrow("Trạng thái thiết bị #203 không hợp lệ");
     });
 
     it("normalizes legacy Vietnamese SharePoint status values", () => {
       expect(AssetMapper.mapAsset({ Id: 204, DeviceCode: "AST-VI-1", Status: "Đang hoạt động" }).status).toBe("Operating");
       expect(AssetMapper.mapAsset({ Id: 205, DeviceCode: "AST-VI-2", Status: "Đã thay thế" }).status).toBe("Replaced");
+      expect(AssetMapper.mapAsset({ Id: 208, DeviceCode: "AST-VI-5", Status: "Thay thế" }).status).toBe("Replaced");
       expect(AssetMapper.mapAsset({ Id: 206, DeviceCode: "AST-VI-3", Status: "Đã trả lại" }).status).toBe("Returned");
       expect(AssetMapper.mapAsset({ Id: 207, DeviceCode: "AST-VI-4", Status: "Ngưng sử dụng" }).status).toBe("Retired");
     });

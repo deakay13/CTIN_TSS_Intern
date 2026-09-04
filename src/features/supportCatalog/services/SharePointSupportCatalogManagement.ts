@@ -42,6 +42,12 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.categoryRepo.getAll();
   }
 
+  public invalidateDeviceData(_projectId?: number): void {
+    this.assetRepo.clearCache();
+    this.lookupRepo.invalidateDeviceData();
+    this.projectRepo.clearCache();
+  }
+
   public async listCategoriesPage(request: ICategoryListPageRequest): Promise<ICategoryListPage> {
     return this.categoryRepo.getPage(request);
   }

@@ -11,7 +11,7 @@ export interface IRmaListFilters {
   readonly projectId?: number;
   readonly ownerId?: number;
   readonly ownerKeyword?: string;
-  readonly oldDeviceId?: number;
+  readonly deviceId?: number;
   readonly startDate?: string;
   readonly endDate?: string;
   readonly daysFilter?: "all" | "gt7" | "gt15" | "gt30";
@@ -33,7 +33,7 @@ const emptyFilters = (initialDeviceId?: number): IRmaListFilters => ({
   startDate: "",
   endDate: "",
   daysFilter: "all",
-  oldDeviceId: initialDeviceId,
+  deviceId: initialDeviceId,
 });
 
 const calculateOpenDays = (item: IRmaCaseListItem): number => {
@@ -77,7 +77,7 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
       outcomes: applied.outcomes.length ? applied.outcomes : undefined,
       projectId: applied.projectId,
       ownerId: applied.ownerId,
-      oldDeviceId: applied.oldDeviceId,
+      deviceId: applied.deviceId,
       nextLink: cursor,
       pageSize: currentPageSize,
     };

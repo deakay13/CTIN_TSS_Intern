@@ -68,6 +68,16 @@ describe("AssetRepository.getPage", () => {
     expect(query?.filter).toBeUndefined();
   });
 
+  it("matches the live Vietnamese Choice value when filtering replaced devices", async () => {
+    const repository = new AssetRepository({} as never);
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+
+    await repository.getPage({ pageSize: 10, status: "Replaced" });
+
+    expect(getItems.mock.calls[0][1]?.filter).toContain("Status eq 'Thay thế'");
+    expect(getItems.mock.calls[0][1]?.filter).toContain("Status eq 'Replaced'");
+  });
+
   it("checks an exact indexed DeviceCode without loading the full device list", async () => {
     const repository = new AssetRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({

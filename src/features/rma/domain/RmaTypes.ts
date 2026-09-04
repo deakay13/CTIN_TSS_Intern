@@ -130,6 +130,8 @@ export interface IRmaListQuery {
   readonly projectId?: number;
   readonly ownerId?: number;
   readonly ticketId?: number;
+  /** Device history includes cases where the device is either side of a replacement. */
+  readonly deviceId?: number;
   readonly oldDeviceId?: number;
   readonly nextLink?: string;
   readonly pageSize?: number;

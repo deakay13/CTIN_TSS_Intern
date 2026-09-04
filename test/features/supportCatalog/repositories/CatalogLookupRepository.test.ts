@@ -329,4 +329,25 @@ describe("CatalogLookupRepository.getProjectDeviceOptions", () => {
 
     expect(getItemById).toHaveBeenCalledTimes(2);
   });
+
+  it("refreshes the reverse project link after MDM invalidates its cache", async () => {
+    const repository = createRepository();
+    const getAllItems = jest.fn()
+      .mockResolvedValueOnce([{
+        Id: 24, ProjectCode: "DA-024", ProjectName: "Dự án Hai Mươi Bốn",
+        CustomerId: { Id: 9, CustomerCode: "KH-009" }, DeviceId: { results: [{ Id: 7 }] },
+      }])
+      .mockResolvedValueOnce([{
+        Id: 24, ProjectCode: "DA-024", ProjectName: "Dự án Hai Mươi Bốn",
+        CustomerId: { Id: 9, CustomerCode: "KH-009" }, DeviceId: { results: [{ Id: 7 }, { Id: 10536 }] },
+      }]);
+    (repository as any).getAllItems = getAllItems;
+
+    await expect(repository.getProjectsByDeviceIds([10536])).resolves.toEqual([]);
+    repository.clearCache();
+    await expect(repository.getProjectsByDeviceIds([10536])).resolves.toEqual([
+      expect.objectContaining({ id: 24, deviceIds: [7, 10536] }),
+    ]);
+    expect(getAllItems).toHaveBeenCalledTimes(2);
+  });
 });

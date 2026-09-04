@@ -33,8 +33,15 @@ const PROJECT_ASSET_SELECT = [
 ];
 
 export default class ProjectDeviceLookupRepository extends DeviceLookupRepository {
+  private deviceDataRevision = 0;
+
   public constructor(context: WebPartContext) {
     super(context);
+  }
+
+  public clearCache(): void {
+    this.deviceDataRevision = (this.deviceDataRevision || 0) + 1;
+    super.clearCache();
   }
 
   public async getProjectDeviceOptions(
@@ -175,6 +182,7 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
 
   public invalidateProjectDeviceContext(projectId: number): void {
     if (!Number.isInteger(projectId) || projectId <= 0) return;
+    this.deviceDataRevision = (this.deviceDataRevision || 0) + 1;
     this.cache.delete(`project-device-context:${projectId}`);
     this.cache.delete("project-device-links");
   }
@@ -183,6 +191,7 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
     const cacheKey = "project-device-links";
     const cached = this.cache.get(cacheKey) as readonly ISupportProject[] | undefined;
     if (cached) return cached;
+    const revision = this.deviceDataRevision || 0;
 
     const projectListTitle = ENV_TSS_PROJECTS_LIST_TITLE || "TSS_Projects";
     // SharePoint REST cannot filter a multi-value Lookup field by lookup ID.
@@ -190,7 +199,9 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
     const items = await this.getAllItems<any>(projectListTitle, {
       select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "CustomerId/CustomerCode", "CustomerIdId", "DeviceId/Id"],
       expand: ["CustomerId", "DeviceId"],
+      top: 200,
     });
+    if (revision !== (this.deviceDataRevision || 0)) return this.getProjectDeviceLinks();
     const projects = items
       .map((item) => SupportProjectMapper.mapProject(item))
       .filter((project) => project.id > 0);
@@ -205,11 +216,13 @@ export default class ProjectDeviceLookupRepository extends DeviceLookupRepositor
     const cacheKey = `project-device-context:${projectId}`;
     const cached = this.cache.get(cacheKey) as IProjectDeviceContext | undefined;
     if (cached) return cached;
+    const revision = this.deviceDataRevision || 0;
 
     const project = await this.getItemById<any>(projectListTitle, projectId, {
       select: ["Id", "ProjectCode", "ProjectName", "DeviceId/Id"],
       expand: ["DeviceId"],
     });
+    if (revision !== (this.deviceDataRevision || 0)) return this.getProjectDeviceContext(projectListTitle, projectId);
     const uniqueDeviceIds = new Set<number>();
     this.toLookupItems(project?.DeviceId || project?.DeviceIdId).forEach((item) => {
       const id = Number(typeof item === "number" ? item : item?.Id);

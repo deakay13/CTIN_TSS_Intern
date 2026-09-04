@@ -67,7 +67,7 @@ export class SharePointRmaEventRepository extends ListRepository implements IRma
           select: RMA_EVENT_SELECT.slice(),
           expand: RMA_EVENT_EXPAND.slice(),
           filter: `RmaCaseIdId eq ${rmaCaseId}`,
-          orderBy: [{ field: "OccurredAt", ascending: false }],
+          orderBy: [{ field: "OccurredAt", ascending: false }, { field: "Id", ascending: false }],
           top: Math.min(Math.max(Math.floor(pageSize), 1), 200),
         });
     const items = result.items.map(mapRmaEvent);

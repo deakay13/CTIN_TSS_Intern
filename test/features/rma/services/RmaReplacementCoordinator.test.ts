@@ -202,6 +202,20 @@ describe("RmaReplacementCoordinator", () => {
     expect(effects.keys.size).toBe(2);
   });
 
+  test("does not mark the Case consistent when lineage readback does not match", async () => {
+    const { coordinator, cases, mdm, initial } = await makeFixture();
+    jest.spyOn(mdm, "ensureReplacementLineage").mockResolvedValue({
+      value: { id: 1, replacementKey: "RMA:1", rmaCaseId: 1, oldDeviceId: 501, newDeviceId: 999 },
+      created: false,
+    });
+
+    await expect(coordinator.finalize(command(initial.version))).rejects.toMatchObject({ code: "RMA_OPERATION_FAILED" });
+    expect(await cases.getById(initial.id)).toMatchObject({
+      status: "GoodDeviceReceived", consistencyState: "Failed", pendingOperationKey: command(initial.version).operationKey,
+    });
+    expect(mdm.oldDevice.status).toBe("Đang hoạt động");
+  });
+
   test("rejects duplicate serial and a different pending operation", async () => {
     const duplicateFixture = await makeFixture();
     duplicateFixture.mdm.newDevice = {

@@ -23,6 +23,7 @@ import { RmaDomainError, type RmaErrorCode } from "../domain/RmaErrors";
 import { RMA_PERMISSION_ACTION_CODES, type RmaPermissionActionCode } from "../domain/RmaPermissions";
 import type { IRmaCase, IRmaEvent, IRmaListQuery, IRmaPage } from "../domain/RmaTypes";
 import { evaluateRmaEligibility } from "../policies/RmaEligibilityPolicy";
+import { rmaDiagnosticWarn } from "./rmaDiagnostics";
 
 export interface IRmaPostCommitEffects {
   run(input: {
@@ -461,7 +462,10 @@ export class RmaCaseService {
   private async runEffects(input: Parameters<IRmaPostCommitEffects["run"]>[0]): Promise<void> {
     try {
       await this.effects.run(input);
-    } catch {
+    } catch (error) {
+      rmaDiagnosticWarn("RMA_POST_COMMIT_FAILED", {
+        rmaCaseId: input.rmaCase.id, eventId: input.event.id, operationKey: input.operationKey,
+      }, error);
       // Business state is already committed. The effects implementation owns retry state.
     }
   }
