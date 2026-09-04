@@ -10,7 +10,7 @@ import {
   Stack,
   TextField,
 } from "@fluentui/react";
-import { Modal, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui";
+import { ModalPrimaryButton, ModalSecondaryButton, SidePanel } from "@core/ui";
 import { useIsMobile } from "@core/hooks";
 
 import {
@@ -387,14 +387,14 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     : isEdit ? "minmax(220px, 1fr) 170px" : "minmax(220px, 1fr) 170px 44px";
 
   return (
-    <Modal
+    <SidePanel
       isOpen={isOpen}
       onClose={onDismiss}
       title={isEdit ? "Chỉnh sửa năng lực" : "Thêm năng lực"}
       headerIcon="PeopleAdd"
-      size={isTabletOrSmaller ? "medium" : "large"}
+      width="wide"
+      isBlocking={isSaving}
       closeOnOverlayClick={!isSaving}
-      closeOnEscape={!isSaving}
       footer={(
         <Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: "100%" }}>
           <ModalSecondaryButton disabled={isSaving} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
@@ -604,6 +604,6 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
           onChange={(_, checked) => setIsActive(checked === true)}
         />
       </Stack>
-    </Modal>
+    </SidePanel>
   );
 };

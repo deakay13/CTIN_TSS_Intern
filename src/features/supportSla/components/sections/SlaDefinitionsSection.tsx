@@ -340,6 +340,7 @@ export const SlaDefinitionsSection: React.FC<{
             emptyDescription="Tạo chính sách SLA đầu tiên để bắt đầu danh mục."
             emptyTitle="Chưa có chính sách SLA"
             items={policyPagination.paginatedItems}
+            scrollMode="page"
           />
         </div>}
         {isCompactViewport && <SlaMobileCardList

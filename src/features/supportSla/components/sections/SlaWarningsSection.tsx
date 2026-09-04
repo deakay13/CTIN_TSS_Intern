@@ -242,6 +242,7 @@ export const SlaWarningsSection: React.FC<{
           emptyDescription="Tạo quy tắc cảnh báo hoặc chuyển cấp cho SLA đã phát hành."
           emptyTitle="Chưa có chính sách cảnh báo"
           items={warningPagination.paginatedItems}
+          scrollMode="page"
         />
       </div>}
       {isCompactViewport && <SlaMobileCardList

@@ -14,7 +14,7 @@ import type { IEmployeeCapability, IEmployeeCapabilitySnapshot } from "@features
 jest.mock("@core/ui", () => {
   const React = require("react");
   return {
-    Modal: (props: any) => React.createElement("modal", props, props.children, props.footer),
+    SidePanel: (props: any) => React.createElement("side-panel", props, props.children, props.footer),
     ModalPrimaryButton: (props: any) => React.createElement("modal-primary-button", props, props.children),
     ModalSecondaryButton: (props: any) => React.createElement("modal-secondary-button", props, props.children),
   };
@@ -87,6 +87,10 @@ describe("EmployeeCapabilityFormDialog", () => {
 
   it("uses Vietnamese labels and only exposes active selector lineage", () => {
     const renderer = renderDialog();
+    expect(renderer.root.findByType("side-panel" as any).props).toMatchObject({
+      width: "wide",
+      isBlocking: false,
+    });
     const specialization = findDropdown(renderer, "Chuyên môn");
     const employee = renderer.root.findByType(AdmEmployeePicker);
 
