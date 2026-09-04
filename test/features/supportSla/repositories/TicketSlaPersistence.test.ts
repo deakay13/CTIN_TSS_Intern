@@ -104,6 +104,27 @@ describe("Ticket SLA SharePoint persistence", () => {
     expect(saved.id).toBe(55);
   });
 
+  it("stores a pause request with the valid SharePoint choice and preserves its domain event type", async () => {
+    const repository = new TicketSlaEventRepository({} as never);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
+    const addItem = jest.spyOn(repository, "addItem").mockResolvedValue({ Id: 57 });
+    const event = {
+      ...aggregate().events[0],
+      ticketSlaId: 44,
+      eventKey: "99:SLA_PAUSE_REQUESTED:pause-1",
+      type: "SLA_PAUSE_REQUESTED" as const,
+      detail: "Customer",
+    };
+
+    await repository.append(event);
+
+    expect(addItem).toHaveBeenCalledWith("TSS_TicketSLAEvents", expect.objectContaining({
+      EventType: "PAUSE",
+      IdempotencyKey: event.eventKey,
+      NewValueJson: expect.stringContaining('"type":"SLA_PAUSE_REQUESTED"'),
+    }));
+  });
+
   it("queries the timeline by the SharePoint lookup ID field", async () => {
     const repository = new TicketSlaEventRepository({} as never);
     const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([]);

@@ -13,7 +13,9 @@ describe("SharePointTicketSlaGateway", () => {
 
   it("returns NotConfigured when the Project and Severity mapping is missing", async () => {
     const gateway = createGateway();
-    jest.spyOn(gateway, "getAllItems").mockResolvedValueOnce([]);
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
     jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({ Id: 44 });
 
     await expect(gateway.preview({
@@ -119,6 +121,55 @@ describe("SharePointTicketSlaGateway", () => {
       policyCode: "SLA-DEFAULT",
       policyRevisionLabel: "2.0",
       responseMinutes: 30,
+    }));
+  });
+
+  it("uses Out of scope when the Project + Severity mapping has expired", async () => {
+    const gateway = createGateway();
+    (gateway as any).periodCalendarLookupFieldPromise = Promise.resolve("CalendarId");
+    jest.spyOn(gateway, "getAllItems")
+      .mockResolvedValueOnce([{
+        Id: 10,
+        ProjectId: { Id: 44 },
+        SeverityId: { Id: 3 },
+        SlaDefinitionId: { Id: 7 },
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        EffectiveTo: "2026-08-01T00:00:00.000Z",
+      }])
+      .mockResolvedValueOnce([{
+        Id: 99,
+        SeverityId: { Id: 18 },
+        SlaCode: "Out of scope",
+        OData__UIVersionString: "1.0",
+        Status: "Published",
+        EffectiveFrom: "2026-01-01T00:00:00.000Z",
+        ResponseMinutes: 60,
+        CalendarId: { Id: 1 },
+      }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        Id: 1,
+        Weekday: "Thursday",
+        StartMinuteOfDay: 0,
+        EndMinuteOfDay: 1440,
+        PeriodOrder: 1,
+      }]);
+    jest.spyOn(gateway, "getItemById").mockResolvedValueOnce({
+      Id: 1,
+      CalendarCode: "24X7",
+      CalendarName: "24x7",
+      TimeZoneId: "UTC",
+      Status: "Published",
+    });
+
+    await expect(gateway.preview({
+      projectId: 44,
+      severityId: 3,
+      occurredAt: new Date("2026-08-06T01:00:00.000Z"),
+    })).resolves.toEqual(expect.objectContaining({
+      policyCode: "Out of scope",
+      severityId: 18,
+      responseMinutes: 60,
     }));
   });
 

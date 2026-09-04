@@ -296,7 +296,21 @@ describe("Tickets - Core Services Suite", () => {
       }));
       const signalMilestone = jest.fn();
       const coordinator = new TicketSlaTransitionCoordinator({
-        store: { update } as any,
+        store: {
+          getById: jest.fn(async () => ({
+            id: 3,
+            ticketCode: "TKT-3",
+            subject: "Subject",
+            status: "InProgress" as const,
+            customerId: 1,
+            projectId: 2,
+            severityId: 3,
+            createdAt: new Date("2026-08-20T09:00:00.000Z"),
+            version: "1",
+            slaSnapshot: { state: "NotConfigured" },
+          })),
+          update,
+        } as any,
         sla: { signalMilestone } as any,
         appendActivity: jest.fn(async () => ({ id: 1, idempotencyKey: "journal-1", persistenceState: "Pending" as const })),
         canPerform: async () => true,

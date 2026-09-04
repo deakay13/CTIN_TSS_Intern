@@ -162,4 +162,29 @@ describe("SlaTicketGatewayAdapter", () => {
 
     expect(persistAggregate).not.toHaveBeenCalled();
   });
+
+  it("treats a repeated identical pending pause request as idempotent", async () => {
+    const persisted = aggregate();
+    persisted.snapshot = {
+      ...persisted.snapshot,
+      activePause: {
+        requestKey: "839:pause:original",
+        status: "PendingApproval",
+        ticketStatus: "WaitingCustomer",
+        reason: "Customer",
+        requestedBy: { id: "engineer@example.test", displayName: "Engineer", role: "SupportEngineer" },
+        requestedAt: new Date("2026-08-12T09:00:00.000Z"),
+      },
+    };
+    const persistAggregate = jest.fn();
+    const gateway = new SlaTicketGatewayAdapter(
+      {} as any,
+      { persistAggregate } as any,
+      { loadByTicketId: async () => persisted },
+    );
+
+    await gateway.pause(839, "Customer", new Date("2026-08-12T09:05:00.000Z"));
+
+    expect(persistAggregate).not.toHaveBeenCalled();
+  });
 });

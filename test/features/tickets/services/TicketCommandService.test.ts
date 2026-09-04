@@ -891,6 +891,69 @@ describe("TicketCommandService", () => {
 
   });
 
+  it("reconciles a committed Waiting transition without replaying SLA or creating another journal", async () => {
+    const { service, sla, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-waiting-idempotent-create",
+      subject: "A",
+      description: "B",
+      source: "Manual",
+      requesterEmail: "user1@example.com",
+      requesterName: "User One",
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P1",
+      ticketType: "Incident",
+    });
+    const inProgress = await store.update(created.value!.id, {
+      status: "InProgress",
+      assignedTeamId: 7,
+      primaryAssigneeId: "agent@example.com",
+    });
+    const markCompleted = store.updateActivityPersistenceState.bind(store);
+    let failJournalCompletion = true;
+    store.updateActivityPersistenceState = async (activityId, state, expectedVersion) => {
+      if (failJournalCompletion) {
+        failJournalCompletion = false;
+        throw new Error("Activity ETag changed after Ticket update.");
+      }
+      return markCompleted(activityId, state, expectedVersion);
+    };
+
+    const first = await service.changeStatus({
+      actor,
+      occurredAt: new Date("2026-08-01T01:00:00.000Z"),
+      correlationId: "corr-waiting-idempotent",
+      ticketId: inProgress.id,
+      status: "Waiting",
+      waitingReason: "Customer",
+      expectedVersion: inProgress.version,
+    });
+
+    expect(first).toEqual(expect.objectContaining({ ok: true, code: "CompletedWithWarnings" }));
+    expect((await store.getById(inProgress.id))?.status).toBe("Waiting");
+    expect(sla.calls.filter((call) => call === `pause:${inProgress.id}:Customer`)).toHaveLength(1);
+    expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(1);
+
+    const reconciled = await service.reconcilePendingSla({
+      actor,
+      occurredAt: new Date("2026-08-01T01:05:00.000Z"),
+      correlationId: "corr-waiting-reconcile",
+      ticketId: inProgress.id,
+      mode: "UserConfirmed",
+    });
+
+    expect(reconciled).toEqual(expect.objectContaining({ ok: true }));
+    expect((await store.getById(inProgress.id))?.status).toBe("Waiting");
+    expect((await store.getById(inProgress.id))?.waitingReason).toBe("Customer");
+    expect(sla.calls.filter((call) => call === `pause:${inProgress.id}:Customer`)).toHaveLength(1);
+    expect(store.activities.filter((item) => item.persistenceState === "Pending")).toHaveLength(0);
+    expect(store.activities.filter((item) => item.idempotencyKey.startsWith("ticket-sla:")).map((item) => item.idempotencyKey)).toHaveLength(1);
+  });
+
   it("persists Worklog links and uploads files against the Activity item", async () => {
     const store = new MockTicketStore();
     const activityAttachments: ITicketActivityAttachmentGateway = {

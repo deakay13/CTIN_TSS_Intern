@@ -612,7 +612,8 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       });
       return { mapping, definition };
     }));
-    const published = definitions.filter((item): item is { mapping: ISlaMappingRow; definition: ISlaDefinitionRow } => item.definition?.Status === "Published");
+    const published = definitions.filter((item): item is { mapping: ISlaMappingRow; definition: ISlaDefinitionRow } =>
+      item.definition?.Status === "Published" && this.isDefinitionEffective(item.definition, input.createdAt));
     if (published.length) {
       const choice = this.chooseBestCandidate(published, input.projectId, input.severityId);
       if (!choice.candidate) throw new Error(choice.error || `No valid SLA mapping is configured for Project #${input.projectId} and Severity #${input.severityId}.`);
@@ -622,20 +623,29 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     if (effective.length) {
       throw new Error(`Effective SLA mapping for Project #${input.projectId} and Severity #${input.severityId} does not reference a Published SLA Definition.`);
     }
-    const defaultDefinition = await this.getProjectDefaultDefinition(input.projectId);
+    const hasExpiredProjectMapping = severityMappings.length > 0 && effective.length === 0;
+    const defaultDefinition = severityMappings.length === 0
+      ? await this.getProjectDefaultDefinition(input.projectId, input.createdAt)
+      : undefined;
     const defaultSeverityId = defaultDefinition
       ? this.lookupId(defaultDefinition.SeverityId, defaultDefinition.SeverityIdId)
       : undefined;
     if (defaultDefinition && defaultSeverityId === input.severityId) {
       return { definition: defaultDefinition };
     }
+    if (hasExpiredProjectMapping) {
+      const outOfScopeDefinition = await this.getEffectiveOutOfScopeDefinition(input.createdAt);
+      if (outOfScopeDefinition) return { definition: outOfScopeDefinition };
+    }
     if (severityMappings.length) {
       throw new Error(`No effective SLA mapping exists for Project #${input.projectId} and Severity #${input.severityId} at ${input.createdAt.toISOString()}.`);
     }
-    throw new Error(`No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}.`);
+    const outOfScopeDefinition = await this.getEffectiveOutOfScopeDefinition(input.createdAt);
+    if (outOfScopeDefinition) return { definition: outOfScopeDefinition };
+    throw new Error(`No Published SLA Definition maps Project #${input.projectId} and Severity #${input.severityId}; no active Out of scope SLA is configured.`);
   }
 
-  private async getProjectDefaultDefinition(projectId: number): Promise<ISlaDefinitionRow | undefined> {
+  private async getProjectDefaultDefinition(projectId: number, occurredAt?: Date): Promise<ISlaDefinitionRow | undefined> {
     const projectList = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const project = await this.getItemById<IProjectRow>(projectList, projectId, {
       select: ["Id", "SlaDefinitionId/Id"],
@@ -651,7 +661,27 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
       select: this.definitionSelectFields(),
       expand: ["SeverityId", "CalendarId"],
     });
-    if (!definition || definition.Status !== "Published") return undefined;
+    if (!definition || definition.Status !== "Published" ||
+      (occurredAt && !this.isDefinitionEffective(definition, occurredAt))) return undefined;
+    this.validateDefinitionMetadata(definition);
+    return definition;
+  }
+
+  private async getEffectiveOutOfScopeDefinition(occurredAt: Date): Promise<ISlaDefinitionRow | undefined> {
+    const definitionList = this.requiredList(ENV_TSS_SLA_DEFINITIONS_LIST_TITLE, "TSS_SLA_DEFINITIONS_LIST_TITLE");
+    const rows = await this.getAllItems<ISlaDefinitionRow>(definitionList, {
+      select: this.definitionSelectFields(),
+      expand: ["SeverityId", "CalendarId"],
+      filter: "SlaCode eq 'Out of scope'",
+      orderBy: [{ field: "EffectiveFrom", ascending: false }],
+      top: 20,
+    });
+    const published = rows.filter((row) => row.Status === "Published" && this.isDefinitionEffective(row, occurredAt));
+    if (published.length > 1) {
+      throw new Error("Có nhiều SLA 'Out of scope' đang đồng thời hiệu lực; cần cấu hình lại trước khi tạo Ticket.");
+    }
+    const definition = published[0];
+    if (!definition) return undefined;
     this.validateDefinitionMetadata(definition);
     return definition;
   }
@@ -661,7 +691,9 @@ export class SharePointTicketSlaGateway extends ListRepository implements ITicke
     return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
       /No effective SLA mapping exists/i.test(message) ||
       /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
-      /No valid SLA mapping is configured/i.test(message);
+      /No valid SLA mapping is configured/i.test(message) ||
+      /no (?:valid )?Published Out of scope SLA/i.test(message) ||
+      /no active Out of scope SLA/i.test(message);
   }
 
   private validateDefinitionMetadata(definition: ISlaDefinitionRow): void {

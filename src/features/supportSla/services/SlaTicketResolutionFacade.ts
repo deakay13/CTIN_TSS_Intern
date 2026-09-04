@@ -53,6 +53,23 @@ export interface ISlaProjectServiceResolution {
 const normalizePolicyIdentity = (value: string | undefined): string =>
   (value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+const createSyntheticMapping = (
+  projectId: number,
+  policy: ISlaPolicyAdministrationRecord,
+): ISlaProjectSlaMapping | undefined => {
+  if (!policy.severityId || !policy.severity) return undefined;
+  return {
+    id: 0,
+    projectId,
+    severityId: policy.severityId,
+    severity: policy.severity as TicketSeverity,
+    slaDefinitionId: policy.id,
+    priority: DEFAULT_PROJECT_SLA_PRIORITY,
+    effectiveFrom: policy.effectiveFrom.slice(0, 10),
+    effectiveTo: policy.effectiveTo?.slice(0, 10),
+  };
+};
+
 /** Matches the configured SLA policy identity, not a Ticket severity label. */
 export const isOutOfScopeSlaPolicy = (
   policy: Pick<ISlaPolicyAdministrationRecord, "code" | "name">,
@@ -126,38 +143,31 @@ export default class SlaTicketResolutionFacade {
     } | undefined;
     let resolvedMapping: ISlaProjectSlaMapping | undefined;
     let policy: ISlaPolicyAdministrationRecord | undefined;
-    let isExpiredProjectFallback = false;
+    let isOutOfScopeFallback = false;
 
     if (projectServiceResolution.resolution.status === "Expired") {
       const outOfScopePolicy = projectServiceResolution.policy;
-      if (!outOfScopePolicy || !outOfScopePolicy.severityId || !outOfScopePolicy.severity) {
+      const outOfScopeMapping = outOfScopePolicy
+        ? createSyntheticMapping(input.projectId, outOfScopePolicy)
+        : undefined;
+      if (!outOfScopePolicy || !outOfScopeMapping) {
         throw new Error(
           projectServiceResolution.resolution.message ||
           `Project #${input.projectId} has expired and no valid Published Out of scope SLA is configured.`,
         );
       }
       policy = outOfScopePolicy;
-      resolvedMapping = {
-        id: 0,
-        projectId: input.projectId,
-        severityId: outOfScopePolicy.severityId,
-        severity: outOfScopePolicy.severity as TicketSeverity,
-        slaDefinitionId: outOfScopePolicy.id,
-        // Contract expiry is a policy-level fallback. It intentionally does
-        // not alter the persisted Project SLA mapping or its open-ended date.
-        priority: DEFAULT_PROJECT_SLA_PRIORITY,
-        effectiveFrom: outOfScopePolicy.effectiveFrom.slice(0, 10),
-        effectiveTo: outOfScopePolicy.effectiveTo?.slice(0, 10),
-      };
-      isExpiredProjectFallback = true;
+      resolvedMapping = outOfScopeMapping;
+      isOutOfScopeFallback = true;
       selected = { mapping: resolvedMapping, policy: outOfScopePolicy };
     } else {
       const projectMappings = mappings.filter((mapping) =>
         mapping.projectId === input.projectId &&
-        mapping.severityId === input.severityId &&
-        isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo),
+        mapping.severityId === input.severityId,
       );
-      const effectiveCandidates = projectMappings.map((mapping) => ({
+      const effectiveProjectMappings = projectMappings.filter((mapping) =>
+        isMappingEffective(mapping.effectiveFrom, mapping.effectiveTo));
+      const effectiveCandidates = effectiveProjectMappings.map((mapping) => ({
         mapping,
         policy: policies.find((candidate) =>
           candidate.id === mapping.slaDefinitionId &&
@@ -178,7 +188,7 @@ export default class SlaTicketResolutionFacade {
       resolvedMapping = selected?.mapping;
       policy = selected?.policy;
 
-      if (!selected && this.source.getProjectDefaultSlaDefinitionId) {
+      if (!selected && projectMappings.length === 0 && this.source.getProjectDefaultSlaDefinitionId) {
         // MDM's TSS_Projects.SlaDefinitionId is a default definition, not a
         // wildcard for every severity. It is valid only when the definition is
         // Published, effective, and points to the same SeverityId as the Ticket.
@@ -208,6 +218,20 @@ export default class SlaTicketResolutionFacade {
           selected = { mapping: resolvedMapping, policy: defaultPolicy };
         }
       }
+
+      const expiredProjectMapping = projectMappings.length > 0 && effectiveProjectMappings.length === 0;
+      if (!selected && (expiredProjectMapping || projectMappings.length === 0)) {
+        const outOfScopePolicy = this.findEffectiveOutOfScopePolicy(policies, input.openedAt);
+        const outOfScopeMapping = outOfScopePolicy
+          ? createSyntheticMapping(input.projectId, outOfScopePolicy)
+          : undefined;
+        if (outOfScopePolicy && outOfScopeMapping) {
+          policy = outOfScopePolicy;
+          resolvedMapping = outOfScopeMapping;
+          selected = { mapping: resolvedMapping, policy: outOfScopePolicy };
+          isOutOfScopeFallback = true;
+        }
+      }
     }
 
     if (!selected || !policy || !resolvedMapping) {
@@ -217,10 +241,10 @@ export default class SlaTicketResolutionFacade {
     }
     const severity = resolvedMapping.severity as TicketSeverity;
     const resolvedMappings = resolvedMapping.id === 0
-      ? isExpiredProjectFallback
+      ? isOutOfScopeFallback
         // TicketSlaLifecycleService resolves the policy again from mappings.
-        // An expired project must not let its persisted open-ended mapping
-        // win over the Out of scope fallback during that second resolution.
+        // An Out-of-scope fallback must not let any persisted Project mapping
+        // win over the synthetic fallback during that second resolution.
         ? [
           ...mappings.filter((mapping) => mapping.projectId !== input.projectId),
           resolvedMapping,

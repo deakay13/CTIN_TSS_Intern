@@ -41,6 +41,8 @@ export interface ITicketSlaTransitionInput {
   readonly waitingReason?: string;
   readonly slaStep?: SlaStep;
   readonly operationKeyOverride?: string;
+  /** Set only by reconcile when the Ticket mutation is already committed. */
+  readonly skipSlaStepIfChangesApplied?: boolean;
 }
 
 export interface ITicketSlaTransitionCoordinatorOptions {
@@ -75,6 +77,31 @@ const reviveChanges = (changes: Record<string, unknown>): Record<string, unknown
   }, {});
 };
 
+const ticketValuesEqual = (left: unknown, right: unknown): boolean => {
+  if (left instanceof Date || right instanceof Date) {
+    return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+      left.every((value, index) => ticketValuesEqual(value, right[index]));
+  }
+  if (left && right && typeof left === "object" && typeof right === "object") {
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const keys = new Set([...Object.keys(leftRecord), ...Object.keys(rightRecord)]);
+    return Array.from(keys).every((key) => ticketValuesEqual(leftRecord[key], rightRecord[key]));
+  }
+  return left === right;
+};
+
+/** Returns true when SharePoint already reflects the requested business fields. */
+const ticketAlreadyHasChanges = (
+  ticket: ITicketReadModel,
+  changes: Record<string, unknown>,
+): boolean => Object.entries(changes)
+  .filter(([key]) => key !== "version")
+  .every(([key, value]) => ticketValuesEqual(ticket[key as keyof ITicketReadModel], value));
+
 export class TicketSlaTransitionCoordinator {
   public constructor(private readonly options: ITicketSlaTransitionCoordinatorOptions) {}
 
@@ -107,11 +134,23 @@ export class TicketSlaTransitionCoordinator {
     if (journal.persistenceState === "Completed") return { ok: true, value: input.ticket };
 
     try {
-      await this.runSlaStep(input.ticket, input.command, input.slaStep, key);
+      const beforeSla = await this.options.store.getById(input.ticket.id);
+      if (!beforeSla) throw new Error(`Ticket #${input.ticket.id} was not found.`);
+      const hasExpectedChanges = ticketAlreadyHasChanges(beforeSla, input.changes);
+      const versionChanged = Boolean(input.ticket.version && beforeSla.version && input.ticket.version !== beforeSla.version);
+      if (versionChanged && !hasExpectedChanges) {
+        throw new Error(`ConcurrencyConflict: Ticket #${input.ticket.id} đã thay đổi trước khi đồng bộ SLA.`);
+      }
+
+      if (!(input.skipSlaStepIfChangesApplied && hasExpectedChanges)) {
+        await this.runSlaStep(input.ticket, input.command, input.slaStep, key);
+      }
       const shouldUpdateTicket = Object.keys(input.changes).length > 0;
-      const updated = shouldUpdateTicket
+      const current = await this.options.store.getById(input.ticket.id);
+      if (!current) throw new Error(`Ticket #${input.ticket.id} was not found after SLA synchronization.`);
+      const updated = shouldUpdateTicket && !ticketAlreadyHasChanges(current, input.changes)
         ? await this.options.store.update(input.ticket.id, input.changes, input.ticket.version)
-        : input.ticket;
+        : current;
       try {
         await this.options.store.updateActivityPersistenceState?.(journal.id, "Completed", journal.version);
       } catch (error) {
@@ -173,6 +212,7 @@ export class TicketSlaTransitionCoordinator {
         waitingReason: payload.waitingReason,
         slaStep: payload.slaStep,
         operationKeyOverride: payload.slaEventKey,
+        skipSlaStepIfChangesApplied: !versionMatches && ticketAlreadyHasChanges(ticket, reviveChanges(payload.changes)),
       });
       if (!result.ok) return result;
     }
@@ -181,9 +221,6 @@ export class TicketSlaTransitionCoordinator {
 
   private runSlaStep(ticket: ITicketReadModel, command: ITicketCommandMeta, step: SlaStep | undefined, key: string): Promise<void> {
     if (!step) return Promise.resolve();
-    // A Ticket explicitly created with SLA NotConfigured has no TSS_TicketSLA
-    // row. Its workflow transitions remain valid, but there is no SLA event
-    // to emit until an administrator configures a future SLA rule.
     if (ticket.slaSnapshot?.state === "NotConfigured" || ticket.slaSnapshot?.state === "Not Configured") {
       return Promise.resolve();
     }

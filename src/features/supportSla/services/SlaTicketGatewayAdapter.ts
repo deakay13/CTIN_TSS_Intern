@@ -130,9 +130,9 @@ export default class SlaTicketGatewayAdapter {
   public async pause(ticketId: number, reason: string, occurredAt: Date): Promise<void> {
     const aggregate = await this.load(ticketId);
     const waitingReason = reason.trim();
-    // TKT waiting reasons Vendor/InternalBlocker do not pause the SLA timer.
-    // Customer and ApprovedHold are the two pause-capable reasons in the SLA BA.
     if (waitingReason === "Vendor" || waitingReason === "InternalBlocker") return;
+    if (aggregate.snapshot.activePause?.status === "PendingApproval" &&
+      aggregate.snapshot.activePause.reason === reason.trim()) return;
     const actor = await this.resolveActor("TKT", aggregate, SLA_PERMISSION_ACTION_CODES.ticketOperate);
     const requested = this.control.requestPause(aggregate, {
       ticketStatus: waitingReason === "ApprovedHold" ? "ApprovedHold" : "WaitingCustomer",
@@ -187,14 +187,12 @@ export default class SlaTicketGatewayAdapter {
 
   private isMissingConfiguration(error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
-    // These messages mean that the configuration is absent or unusable for
-    // this Project + Severity. They are deliberately kept separate from
-    // transport, permission, duplicate-priority and malformed-payload errors:
-    // only the former may create a Ticket with a NotConfigured snapshot.
     return /No Published SLA(?: Definition)?(?: maps| mapping)/i.test(message) ||
       /No effective SLA mapping exists/i.test(message) ||
       /Effective SLA mapping .* does not reference a Published SLA Definition/i.test(message) ||
-      /No valid SLA mapping is configured/i.test(message);
+      /No valid SLA mapping is configured/i.test(message) ||
+      /no (?:valid )?Published Out of scope SLA/i.test(message) ||
+      /no active Out of scope SLA/i.test(message);
   }
 
   private calendar(aggregate: ITicketSlaAggregate) {
