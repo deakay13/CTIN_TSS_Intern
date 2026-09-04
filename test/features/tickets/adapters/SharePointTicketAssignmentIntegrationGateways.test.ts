@@ -15,6 +15,9 @@ const ticket = {
   subject: "Test assignment notification",
   description: "Test",
   requesterEmail: "requester@ctin.vn",
+  ticketType: "Incident",
+  severityCode: "SVRT-15",
+  severityLevel: "15",
   assignedTeamId: 37,
   primaryAssigneeId: "tester02@ctin.vn",
 } as any;
@@ -124,7 +127,7 @@ describe("SharePointTicketNotificationGateway", () => {
   });
 
   it("attempts every recipient and records Sent or Failed independently", async () => {
-    const renderer = { render: jest.fn().mockResolvedValue({ subject: "Assigned", body: "Body" }) };
+    const renderer = { render: jest.fn().mockResolvedValue({ subject: "Assigned", body: "NO_DYNAMIC_TEMPLATE_BODY" }) };
     const sender = { sendEmail: jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false) };
     const gateway = arrange(renderer, sender);
 
@@ -132,6 +135,19 @@ describe("SharePointTicketNotificationGateway", () => {
       .rejects.toThrow("minhnv@ctin.vn");
 
     expect(sender.sendEmail).toHaveBeenCalledTimes(2);
+    expect(sender.sendEmail.mock.calls[0][0].subject).toBe("Assigned");
+    expect(sender.sendEmail.mock.calls[0][0].emailContent).toBe("NO_DYNAMIC_TEMPLATE_BODY");
+    expect(sender.sendEmail.mock.calls[0][0]).toEqual(expect.objectContaining({
+      ticketId: 3007,
+      ticketCode: "TSS-TEST-3007",
+    }));
+    expect(renderer.render).toHaveBeenCalledWith(expect.objectContaining({
+      variables: expect.objectContaining({
+        Status: "Đã phân công",
+        SeverityCode: "Mức độ 15",
+        TicketType: "Sự cố",
+      }),
+    }));
     expect(gateway.updateItem).toHaveBeenCalledWith("TSS_NotificationLogs", 901, expect.objectContaining({ Status: "Sent" }));
     expect(gateway.updateItem).toHaveBeenCalledWith("TSS_NotificationLogs", 902, expect.objectContaining({ Status: "Failed", RetryCount: 1 }));
   });

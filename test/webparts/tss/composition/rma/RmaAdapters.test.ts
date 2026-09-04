@@ -65,7 +65,7 @@ describe("RMA composition adapters", () => {
       filter: "IdempotencyKey eq 'key-1'", top: 2,
     }));
     expect(add.mock.calls[0][1]).toEqual({
-      Title: "RMA-31-Created", TicketIdId: 42, ProjectIdId: 3,
+      Title: "Cập nhật RMA-31 - Đã tạo hồ sơ", TicketIdId: 42, ProjectIdId: 3,
       EntityKey: "RMA:31", IdempotencyKey: "key-1", SourceModule: "RMA",
       Channel: "Email", Status: "Pending", RetryCount: 0, MaxRetries: 3,
       RecipientsJson: JSON.stringify([{ email: "owner@ctin.vn", displayName: "owner@ctin.vn" }]),
@@ -73,6 +73,67 @@ describe("RMA composition adapters", () => {
     expect(await adapter.dispatch([71])).toEqual({ sent: 0, failed: 0 });
     expect(sender.sendEmail).not.toHaveBeenCalled();
     expect(getById).toHaveBeenCalled();
+  });
+
+  test("renders RMA notifications with display names and Vietnamese business labels", async () => {
+    const sender = { sendEmail: jest.fn().mockResolvedValue(true) };
+    const adapter = new RmaNotificationAdapter({
+      pageContext: { web: { absoluteUrl: "https://tenant.sharepoint.com/sites/tss" } },
+      spHttpClient: {},
+    } as any, sender);
+    const update = jest.spyOn(adapter, "updateItem").mockResolvedValue({});
+    jest.spyOn(adapter, "getItemById").mockImplementation(async (listTitle: string) => {
+      if (listTitle === "TSS_NotificationLogs") {
+        return {
+          Id: 72,
+          Title: "RMA-31-GoodDeviceReceived",
+          TicketIdId: 42,
+          EntityKey: "RMA:31",
+          IdempotencyKey: "RMA:31:receive:TICKET",
+          Status: "Pending",
+          RetryCount: 0,
+          MaxRetries: 3,
+          RecipientsJson: JSON.stringify([{ email: "owner@ctin.vn", displayName: "Nguyễn Văn Minh" }]),
+        } as any;
+      }
+      if (listTitle === "TSS_RMACases") {
+        return {
+          Id: 31,
+          Title: "RMA-31",
+          Status: "GoodDeviceReceived",
+          OutcomeType: "Replacement",
+          OldSerialSnapshot: "OLD-01",
+          NewSerialCandidate: "NEW-01",
+          TicketId: { Id: 42, TicketCode: "TSS-202609-0008" },
+          CustomerId: { Id: 2, CustomerCode: "CUS-02" },
+          ProjectId: { Id: 3, ProjectCode: "PRJ-03" },
+          OldDeviceId: { Id: 501, DeviceCode: "DEV-501" },
+          OwnerId: { Id: 17, FullName: "Nguyễn Văn Minh", Email: "owner@ctin.vn" },
+          VendorId: { Id: 7, VendorID: "VND-07", VendorName: "Cisco" },
+          CustomerIdId: 2,
+          ProjectIdId: 3,
+          OldDeviceIdId: 501,
+        } as any;
+      }
+      if (listTitle === "TSS_Customers") return { Id: 2, CustomerName: "Công ty CTIN" } as any;
+      if (listTitle === "TSS_Projects") return { Id: 3, ProjectName: "Dự án hạ tầng mạng" } as any;
+      if (listTitle === "TSS_Devices") return { Id: 501, DeviceName: "Router Cisco" } as any;
+      return undefined as any;
+    });
+
+    await expect(adapter.dispatch([72])).resolves.toEqual({ sent: 1, failed: 0 });
+
+    const payload = sender.sendEmail.mock.calls[0][0];
+    expect(payload.subject).toBe("Cập nhật RMA-31 - Đã nhận thiết bị tốt");
+    expect(payload.emailContent).toContain("Công ty CTIN");
+    expect(payload.emailContent).toContain("Dự án hạ tầng mạng");
+    expect(payload.emailContent).toContain("Router Cisco");
+    expect(payload.emailContent).toContain("Đã nhận thiết bị tốt");
+    expect(payload.emailContent).toContain("Thay thế");
+    expect(payload.emailContent).not.toContain("GoodDeviceReceived");
+    expect(payload.emailContent).not.toContain("RMA:31:receive:TICKET");
+    expect(payload.emailContent).toContain("tss-standard-email");
+    expect(update).toHaveBeenCalledWith("TSS_NotificationLogs", 72, expect.objectContaining({ Status: "Sent" }));
   });
 
   test("filters Team Lead candidates by principal safety and rma.read scope", async () => {

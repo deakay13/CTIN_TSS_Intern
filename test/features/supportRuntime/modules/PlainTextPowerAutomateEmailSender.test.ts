@@ -23,16 +23,24 @@ describe("plain text Power Automate email sender", () => {
       cc: [{ email: "copy@ctin.vn", name: "Copy" }],
       subject: "Kiểm thử format",
       emailContent: "Dòng 1\nDòng 2",
+      ticketId: 84,
+      ticketCode: "TKT-0084",
       attachments: [{ fileName: "test.txt", fileContent: "dGVzdA==" }],
     };
 
     await expect(sender.sendEmail(payload)).resolves.toBe(true);
 
     expect(payload.emailContent).toBe("Dòng 1\nDòng 2");
-    expect(sendEmail).toHaveBeenCalledWith({
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       ...payload,
-      emailContent: "Dòng 1<br/>Dòng 2",
-    });
+      emailContent: expect.stringContaining("tss-standard-email"),
+    }));
+    const forwarded = sendEmail.mock.calls[0][0];
+    expect(forwarded.emailContent).toContain("Kính gửi Tester 02,");
+    expect(forwarded.emailContent).toContain("TKT-0084");
+    expect(forwarded.emailContent).toContain("Dòng 1");
+    expect(forwarded.emailContent).toContain("Dòng 2");
+    expect(forwarded.emailContent).toContain("ticketId=84");
   });
 
   it("passes through standard HTML email content without double-escaping", async () => {

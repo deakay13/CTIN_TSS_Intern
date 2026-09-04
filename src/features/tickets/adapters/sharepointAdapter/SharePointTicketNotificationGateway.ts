@@ -7,12 +7,13 @@ import {
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { formatTicketSeverityDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 
 import type {
   ITicketEmailTemplateRenderer,
   ITicketNotificationGateway,
 } from "../../contracts/ITicketDependencyGateways";
-import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
+import { getTicketStatusLabel } from "../../components/ticketStatusPresentation";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketTeamVisibilityGateway, type ITicketTeamRecipient } from "./SharePointTicketTeamVisibilityGateway";
 import SharePointTicketStore from "./SharePointTicketStore";
@@ -25,6 +26,20 @@ interface IPreparedNotificationLog { id: number; status: string; retryCount: num
 interface ITicketNotificationEmailSender {
   sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
 }
+
+const formatTicketSeverityForEmail = (ticket: { severityCode?: string; severityLevel?: string }): string => {
+  const level = ticket.severityLevel?.trim();
+  if (level && !/^\d+$/.test(level)) return formatTicketSeverityDisplay(level);
+
+  const code = ticket.severityCode?.trim();
+  const formattedCode = formatTicketSeverityDisplay(code);
+  if (formattedCode && formattedCode !== code) return formattedCode;
+  if (code) {
+    const codeMatch = code.match(/^SVRT-(\d+)$/i);
+    if (codeMatch) return `Mức độ ${codeMatch[1]}`;
+  }
+  return level ? `Mức độ ${level}` : "Chưa phân loại";
+};
 
 /** SharePoint notification adapter. Assignment emails are delivered after commit and logged per recipient. */
 export class SharePointTicketNotificationGateway extends ListRepository implements ITicketNotificationGateway {
@@ -62,6 +77,9 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     const pendingLogs = logs.filter((log) => log.status !== "Sent");
     if (pendingLogs.length === 0) return;
 
+    const statusLabel = getTicketStatusLabel(ticket.status);
+    const severityLabel = formatTicketSeverityForEmail(ticket);
+    const ticketTypeLabel = formatTicketTypeDisplay(ticket.ticketType);
     let rendered: Awaited<ReturnType<ITicketEmailTemplateRenderer["render"]>>;
     let assigneePhone: string | undefined;
     try {
@@ -77,8 +95,9 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
         variables: {
           TicketNumber: ticket.ticketCode,
           Summary: ticket.subject,
-          Status: ticket.status,
-          SeverityCode: ticket.severityCode,
+          Status: statusLabel,
+          SeverityCode: severityLabel,
+          TicketType: ticketTypeLabel,
           RequesterName: ticket.requesterName,
           RequesterEmail: ticket.requesterEmail,
           AssigneeName: ticket.primaryAssigneeName,
@@ -100,35 +119,12 @@ export class SharePointTicketNotificationGateway extends ListRepository implemen
     for (const log of pendingLogs) {
       try {
         if (!this.sender) throw new Error("Ticket email sender is not configured.");
-        const emailContent = renderStandardEmailHtml({
-          brandName: "CTIN - TSS",
-          headerTitle: "HỆ THỐNG QUẢN LÝ HỖ TRỢ KỸ THUẬT CTIN - TSS",
-          title: "THÔNG BÁO PHÂN CÔNG PHIẾU HỖ TRỢ",
-          greeting: `Kính gửi ${log.recipient.displayName || log.recipient.email},`,
-          intro: `Phiếu yêu cầu hỗ trợ kỹ thuật #${ticket.ticketCode} đã được phân công xử lý với các thông tin chi tiết dưới đây:`,
-          details: [
-            { label: "Mã phiếu", value: ticket.ticketCode },
-            { label: "Tiêu đề", value: ticket.subject },
-            { label: "Trạng thái", value: ticket.status },
-            { label: "Mức độ ưu tiên", value: ticket.severityCode || "Bình thường" },
-            { label: "Người yêu cầu", value: `${ticket.requesterName || "Không xác định"}${ticket.requesterEmail ? ` (${ticket.requesterEmail})` : ""}` },
-            { label: "Kỹ sư phân công", value: `${ticket.primaryAssigneeName || "Không xác định"}${ticket.primaryAssigneeId ? ` (${ticket.primaryAssigneeId})` : ""}` },
-            ...(assigneePhone ? [{ label: "Điện thoại kỹ sư", value: assigneePhone }] : []),
-            ...(ticket.customerSnapshot?.name ? [{ label: "Khách hàng", value: ticket.customerSnapshot.name }] : []),
-            ...(ticket.projectSnapshot?.name ? [{ label: "Dự án", value: ticket.projectSnapshot.name }] : []),
-            ...(ticket.description ? [{ label: "Mô tả sự cố", value: ticket.description }] : []),
-          ],
-          contentText: rendered.body,
-          cta: ENV_TSS_TARGET_SITE_URL ? {
-            label: "Xem chi tiết phiếu",
-            url: `${ENV_TSS_TARGET_SITE_URL}?ticketId=${ticket.id}`,
-          } : undefined,
-        });
-
         const sent = await this.sender.sendEmail({
           receiver: { email: log.recipient.email, name: log.recipient.displayName },
           subject: rendered.subject,
-          emailContent,
+          emailContent: rendered.body,
+          ticketId: ticket.id,
+          ticketCode: ticket.ticketCode,
         });
         if (!sent) throw new Error("Power Automate returned an unsuccessful email result.");
         await this.updateLog(log.id, {

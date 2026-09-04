@@ -26,14 +26,12 @@ const CHANNEL_OPTIONS = [
   { value: "Email", label: "Thư điện tử" },
   { value: "Teams", label: "Microsoft Teams (chưa cấu hình)", disabled: true },
 ];
-const RECIPIENT_OPTIONS = (["Assignee", "TeamLead", "Leadership"] as const).map((value) => ({
+const RECIPIENT_OPTIONS = (["Assignee", "TeamLead"] as const).map((value) => ({
   value,
   label: slaWarningRecipientTargetLabel(value),
   subtitle: value === "Assignee"
     ? "Người xử lý chính của ticket"
-    : value === "TeamLead"
-      ? "Trưởng nhóm active của team đang xử lý ticket"
-      : "Nhóm lãnh đạo được cấu hình trong ADM",
+    : "Trưởng nhóm active của team đang xử lý ticket",
 }));
 
 const emptyWarning = (): ISlaWarningPolicyDefinition => ({
@@ -64,7 +62,9 @@ export const SlaWarningFlow: React.FC<{
     if (!open) return;
     setWarning(seed ? {
       ...seed,
-      recipientTargets: seed.recipientTargets.slice(),
+      recipientTargets: seed.action === "Leadership"
+        ? seed.recipientTargets.slice()
+        : seed.recipientTargets.filter((target) => target !== "Leadership"),
       notificationChannels: seed.notificationChannels.length
         ? [seed.notificationChannels[0]]
         : [],

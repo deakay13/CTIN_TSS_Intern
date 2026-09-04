@@ -1,16 +1,60 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import {
+  ENV_TSS_CUSTOMERS_LIST_TITLE,
+  ENV_TSS_DEVICES_LIST_TITLE,
   ENV_TSS_NOTIFICATION_LOGS_LIST_TITLE,
+  ENV_TSS_PROJECTS_LIST_TITLE,
+  ENV_TSS_RMA_CASES_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import { PowerAutomateEmailService, type IEmailNotificationPayload } from "@core/services";
 import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
+import { RMA_CASE_EXPAND, RMA_CASE_SELECT } from "@features/rma/repositories/sharepoint/RmaSharePointFields";
 import type {
   IRmaNotificationIntent,
   IRmaNotificationPort,
 } from "@features/rma/contracts/IRmaIntegrationPorts";
+
+const RMA_STATUS_LABELS: Readonly<Record<string, string>> = {
+  Draft: "Đang tạo",
+  SubmittedToVendor: "Đã gửi hãng",
+  VendorProcessing: "Hãng đang xử lý",
+  GoodDeviceReceived: "Đã nhận thiết bị tốt",
+  InstalledAndVerified: "Đã lắp đặt/kiểm tra",
+  DefectiveDeviceReceived: "Đã nhận thiết bị lỗi",
+  Closed: "Hoàn tất",
+  VendorRejected: "Hãng từ chối",
+  Cancelled: "CTIN hủy",
+};
+
+const RMA_OUTCOME_LABELS: Readonly<Record<string, string>> = {
+  Pending: "Chưa xác định",
+  Repair: "Sửa chữa",
+  Replacement: "Thay thế",
+};
+
+const RMA_EVENT_LABELS: Readonly<Record<string, string>> = {
+  Created: "Đã tạo hồ sơ",
+  Updated: "Đã cập nhật hồ sơ",
+  OwnerChanged: "Đã thay đổi người phụ trách",
+  SubmittedToVendor: "Đã gửi hãng",
+  VendorProcessingStarted: "Hãng bắt đầu xử lý",
+  GoodDeviceReceived: "Đã nhận thiết bị tốt",
+  ReplacementFinalized: "Đã hoàn tất thay thế",
+  InstallationVerified: "Đã lắp đặt và xác minh",
+  DefectiveDeviceReceived: "Đã nhận thiết bị lỗi",
+  DefectiveDeviceReturned: "Đã trả thiết bị lỗi",
+  Closed: "Đã hoàn tất RMA",
+  VendorRejected: "Hãng từ chối",
+  Cancelled: "Đã hủy RMA",
+  Reopened: "Đã mở lại RMA",
+  Correction: "Đã hiệu chỉnh",
+  OperationFailed: "Thao tác thất bại",
+};
+
+type SharePointRow = Record<string, unknown>;
 
 interface IRmaEmailSender {
   sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
@@ -20,6 +64,7 @@ interface IRmaNotificationRow {
   Id?: number;
   Title?: unknown;
   TicketIdId?: unknown;
+  EntityKey?: unknown;
   IdempotencyKey?: unknown;
   Status?: unknown;
   RetryCount?: unknown;
@@ -30,6 +75,23 @@ interface IRmaNotificationRow {
 interface IRmaNotificationRecipient {
   readonly email: string;
   readonly displayName: string;
+}
+
+interface IRmaEmailContext {
+  readonly code: string;
+  readonly ticketCode?: string;
+  readonly customerName?: string;
+  readonly projectName?: string;
+  readonly oldDeviceName?: string;
+  readonly newDeviceName?: string;
+  readonly oldSerial?: string;
+  readonly newSerial?: string;
+  readonly ownerName?: string;
+  readonly vendorName?: string;
+  readonly vendorSrNumber?: string;
+  readonly vendorRmaNumber?: string;
+  readonly status?: string;
+  readonly outcome?: string;
 }
 
 /** RMA email outbox backed by the shared NotificationLog list. */
@@ -56,7 +118,9 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
     if (existingId) return { id: existingId, created: false };
 
     const created = await this.addItem<IRmaNotificationRow>(listTitle, {
-      Title: `RMA-${input.rmaCaseId}-${input.type}`,
+      // Title is user-facing in the email subject. Keep the durable entity key
+      // below for resolving the current RMA snapshot during a later retry.
+      Title: this.notificationTitle(input.variables.rmaCode, input.rmaCaseId, input.type),
       TicketIdId: input.ticketId,
       ProjectIdId: this.positiveInteger(input.variables.projectId),
       EntityKey: `RMA:${input.rmaCaseId}`,
@@ -80,7 +144,7 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
     for (const id of uniqueIds) {
       const row = await this.getItemById<IRmaNotificationRow>(this.notificationListTitle(), id, {
         select: [
-          "Id", "Title", "TicketIdId", "IdempotencyKey", "Status",
+          "Id", "Title", "TicketIdId", "EntityKey", "IdempotencyKey", "Status",
           "RetryCount", "MaxRetries", "RecipientsJson",
         ],
       });
@@ -92,10 +156,11 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
         continue;
       }
       try {
+        const emailContext = await this.resolveEmailContext(row);
         const ok = await this.emailSender.sendEmail({
           receiver: { email: recipient.email, name: recipient.displayName },
-          subject: this.textValue(row.Title) || "Cập nhật RMA",
-          emailContent: this.buildEmailContent(row, recipient),
+          subject: this.notificationSubject(row, emailContext),
+          emailContent: this.buildEmailContent(row, recipient, emailContext),
           idempotencyKey: this.textValue(row.IdempotencyKey),
           notificationLogId: id,
           ticketId: this.positiveInteger(row.TicketIdId),
@@ -158,35 +223,41 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
   private buildEmailContent(
     row: IRmaNotificationRow,
     recipient: IRmaNotificationRecipient,
+    context: IRmaEmailContext,
   ): string {
-    const title = this.textValue(row.Title) || "Cập nhật RMA";
     const ticketId = this.positiveInteger(row.TicketIdId);
+    const details = [
+      { label: "Mã RMA", value: context.code },
+      {
+        label: "Phiếu liên quan",
+        value: context.ticketCode || (ticketId ? `#${ticketId}` : "Không áp dụng"),
+      },
+      { label: "Nội dung cập nhật", value: this.notificationEventLabel(row) || "Có cập nhật mới" },
+      { label: "Trạng thái RMA", value: this.rmaStatusLabel(context.status) },
+    ];
+
+    if (context.customerName) details.push({ label: "Khách hàng", value: context.customerName });
+    if (context.projectName) details.push({ label: "Dự án", value: context.projectName });
+    if (context.oldDeviceName) details.push({ label: "Thiết bị", value: context.oldDeviceName });
+    if (context.oldSerial) details.push({ label: "Serial thiết bị", value: context.oldSerial });
+    if (context.newDeviceName) details.push({ label: "Thiết bị thay thế", value: context.newDeviceName });
+    if (context.newSerial) details.push({ label: "Serial thiết bị thay thế", value: context.newSerial });
+    if (context.vendorName) details.push({ label: "Hãng", value: context.vendorName });
+    if (context.vendorSrNumber) details.push({ label: "Số SR hãng", value: context.vendorSrNumber });
+    if (context.vendorRmaNumber) details.push({ label: "Mã RMA hãng", value: context.vendorRmaNumber });
+    if (context.ownerName) details.push({ label: "Người phụ trách", value: context.ownerName });
+    if (context.outcome) details.push({ label: "Hướng xử lý", value: this.rmaOutcomeLabel(context.outcome) });
 
     return renderStandardEmailHtml({
       brandName: "CTIN - TSS",
       headerTitle: "HỆ THỐNG QUẢN LÝ HỖ TRỢ KỸ THUẬT CTIN - TSS",
       title: "THÔNG BÁO CẬP NHẬT TIẾN TRÌNH RMA",
       greeting: `Kính gửi ${recipient.displayName || recipient.email},`,
-      intro: `Hệ thống TSS thông báo có cập nhật mới liên quan đến yêu cầu bảo hành/đổi trả thiết bị (RMA): ${title}.`,
-      details: [
-        { label: "Tiêu đề thông báo", value: title },
-        {
-          label: "Mã phiếu liên quan",
-          value: ticketId ? `#${ticketId}` : "Không áp dụng",
-        },
-        {
-          label: "Mã định danh (Entity)",
-          value: this.textValue(row.IdempotencyKey) || "Không áp dụng",
-        },
-        {
-          label: "Trạng thái",
-          value: this.textValue(row.Status) || "Đang xử lý",
-        },
-        {
-          label: "Hướng dẫn",
-          value: "Vui lòng mở ứng dụng TSS để xem chi tiết tiến trình RMA và thực hiện các bước tiếp theo.",
-        },
-      ],
+      intro: `Hệ thống TSS thông báo có cập nhật mới liên quan đến yêu cầu bảo hành/đổi trả thiết bị (RMA) ${context.code}.`,
+      details: details.concat({
+        label: "Hướng dẫn",
+        value: "Vui lòng mở ứng dụng TSS để xem chi tiết tiến trình RMA và thực hiện các bước tiếp theo.",
+      }),
       cta: ENV_TSS_TARGET_SITE_URL ? {
         label: "Mở ứng dụng TSS",
         url: ticketId
@@ -194,6 +265,179 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
           : ENV_TSS_TARGET_SITE_URL,
       } : undefined,
     });
+  }
+
+  private async resolveEmailContext(row: IRmaNotificationRow): Promise<IRmaEmailContext> {
+    const fallback: IRmaEmailContext = {
+      code: this.rmaCodeFromTitle(row.Title),
+      ticketCode: this.positiveInteger(row.TicketIdId)
+        ? `#${this.positiveInteger(row.TicketIdId)}`
+        : undefined,
+    };
+    const rmaCaseId = this.rmaCaseId(row);
+    if (!rmaCaseId || !ENV_TSS_RMA_CASES_LIST_TITLE) return fallback;
+
+    let rmaCase: SharePointRow | undefined;
+    try {
+      rmaCase = await this.getItemById<SharePointRow>(ENV_TSS_RMA_CASES_LIST_TITLE, rmaCaseId, {
+        select: RMA_CASE_SELECT.slice(),
+        expand: RMA_CASE_EXPAND.slice(),
+      });
+    } catch (_caught) {
+      // Rendering must remain deliverable if an optional display lookup is unavailable.
+      return fallback;
+    }
+    if (!rmaCase) return fallback;
+
+    const ticketLookup = this.lookupObject(rmaCase.TicketId);
+    const customerLookup = this.lookupObject(rmaCase.CustomerId);
+    const projectLookup = this.lookupObject(rmaCase.ProjectId);
+    const oldDeviceLookup = this.lookupObject(rmaCase.OldDeviceId);
+    const newDeviceLookup = this.lookupObject(rmaCase.NewDeviceId);
+    const ownerLookup = this.lookupObject(rmaCase.OwnerId);
+    const vendorLookup = this.lookupObject(rmaCase.VendorId);
+
+    const customerId = this.lookupId(customerLookup, rmaCase.CustomerIdId);
+    const projectId = this.lookupId(projectLookup, rmaCase.ProjectIdId);
+    const oldDeviceId = this.lookupId(oldDeviceLookup, rmaCase.OldDeviceIdId);
+    const newDeviceId = this.lookupId(newDeviceLookup, rmaCase.NewDeviceIdId);
+    const nestedCustomerName = this.textValue(customerLookup?.CustomerName);
+    const nestedProjectName = this.textValue(projectLookup?.ProjectName);
+    const nestedOldDeviceName = this.textValue(oldDeviceLookup?.DeviceName);
+    const nestedNewDeviceName = this.textValue(newDeviceLookup?.DeviceName);
+    const [customer, project, oldDevice, newDevice] = await Promise.all([
+      this.readCatalogItem(
+        ENV_TSS_CUSTOMERS_LIST_TITLE,
+        nestedCustomerName ? undefined : customerId,
+        ["Id", "CustomerCode", "CustomerName"],
+      ),
+      this.readCatalogItem(
+        ENV_TSS_PROJECTS_LIST_TITLE,
+        nestedProjectName ? undefined : projectId,
+        ["Id", "ProjectCode", "ProjectName"],
+      ),
+      this.readCatalogItem(
+        ENV_TSS_DEVICES_LIST_TITLE,
+        nestedOldDeviceName ? undefined : oldDeviceId,
+        ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"],
+      ),
+      this.readCatalogItem(
+        ENV_TSS_DEVICES_LIST_TITLE,
+        nestedNewDeviceName ? undefined : newDeviceId,
+        ["Id", "DeviceCode", "DeviceName", "SerialNumberNormalized"],
+      ),
+    ]);
+
+    return {
+      code: this.textValue(rmaCase.Title) || fallback.code,
+      ticketCode: this.textValue(ticketLookup?.TicketCode)
+        || this.textValue(ticketLookup?.Title)
+        || fallback.ticketCode,
+      customerName: nestedCustomerName
+        || this.textValue(customer?.CustomerName)
+        || this.textValue(customerLookup?.Title)
+        || this.textValue(customerLookup?.CustomerCode),
+      projectName: nestedProjectName
+        || this.textValue(project?.ProjectName)
+        || this.textValue(project?.Title)
+        || this.textValue(projectLookup?.ProjectCode),
+      oldDeviceName: nestedOldDeviceName
+        || this.textValue(oldDevice?.DeviceName)
+        || this.textValue(oldDevice?.Title)
+        || this.textValue(oldDeviceLookup?.DeviceCode),
+      newDeviceName: nestedNewDeviceName
+        || this.textValue(newDevice?.DeviceName)
+        || this.textValue(newDevice?.Title)
+        || this.textValue(newDeviceLookup?.DeviceCode),
+      oldSerial: this.textValue(rmaCase.OldSerialSnapshot)
+        || this.textValue(oldDevice?.SerialNumberNormalized),
+      newSerial: this.textValue(rmaCase.NewSerialCandidate)
+        || this.textValue(newDevice?.SerialNumberNormalized),
+      ownerName: this.textValue(ownerLookup?.FullName)
+        || this.textValue(ownerLookup?.Title)
+        || this.textValue(ownerLookup?.Email),
+      vendorName: this.textValue(vendorLookup?.VendorName)
+        || this.textValue(vendorLookup?.Title)
+        || this.textValue(vendorLookup?.VendorID),
+      vendorSrNumber: this.textValue(rmaCase.VendorSrNumber),
+      vendorRmaNumber: this.textValue(rmaCase.VendorRmaNumber),
+      status: this.textValue(rmaCase.Status),
+      outcome: this.textValue(rmaCase.OutcomeType),
+    };
+  }
+
+  private readCatalogItem(
+    listTitle: string | undefined,
+    id: number | undefined,
+    select: string[],
+  ): Promise<SharePointRow | undefined> {
+    if (!listTitle || !id) return Promise.resolve(undefined);
+    return this.getItemById<SharePointRow>(listTitle, id, { select }).catch(() => undefined);
+  }
+
+  private notificationTitle(rmaCode: unknown, rmaCaseId: number, type: string): string {
+    const code = this.textValue(rmaCode) || `RMA-${rmaCaseId}`;
+    return `Cập nhật ${code} - ${RMA_EVENT_LABELS[type] || "Có cập nhật mới"}`;
+  }
+
+  private notificationSubject(row: IRmaNotificationRow, context: IRmaEmailContext): string {
+    const eventLabel = this.notificationEventLabel(row);
+    return eventLabel
+      ? `Cập nhật ${context.code} - ${eventLabel}`
+      : `Cập nhật ${context.code}`;
+  }
+
+  private notificationEventLabel(row: IRmaNotificationRow): string | undefined {
+    const title = this.textValue(row.Title);
+    if (!title) return undefined;
+    const separatorIndex = title.indexOf(" - ");
+    if (/^Cập nhật\s+/i.test(title) && separatorIndex >= 0) {
+      const label = this.textValue(title.slice(separatorIndex + 3));
+      if (!label) return undefined;
+      return RMA_EVENT_LABELS[label]
+        || (/[À-ỹ]/.test(label) ? label : "Có cập nhật mới");
+    }
+    const eventType = Object.keys(RMA_EVENT_LABELS).find((key) =>
+      title.toLowerCase().endsWith(`-${key.toLowerCase()}`));
+    return eventType ? RMA_EVENT_LABELS[eventType] : undefined;
+  }
+
+  private rmaCodeFromTitle(value: unknown): string {
+    const title = this.textValue(value);
+    if (!title) return "RMA";
+    const withoutPrefix = title.replace(/^Cập nhật\s+/i, "");
+    const separatorIndex = withoutPrefix.indexOf(" - ");
+    if (separatorIndex > 0) return withoutPrefix.slice(0, separatorIndex).trim();
+    const eventType = Object.keys(RMA_EVENT_LABELS).find((key) =>
+      withoutPrefix.toLowerCase().endsWith(`-${key.toLowerCase()}`));
+    if (eventType) return withoutPrefix.slice(0, -(eventType.length + 1)).trim();
+    return withoutPrefix;
+  }
+
+  private rmaCaseId(row: IRmaNotificationRow): number | undefined {
+    const entityKey = this.textValue(row.EntityKey);
+    const entityMatch = entityKey?.match(/^RMA:(\d+)$/i);
+    if (entityMatch) return this.positiveInteger(entityMatch[1]);
+    const titleMatch = this.rmaCodeFromTitle(row.Title).match(/^RMA-(\d+)$/i);
+    return titleMatch ? this.positiveInteger(titleMatch[1]) : undefined;
+  }
+
+  private rmaStatusLabel(value: unknown): string {
+    return (this.textValue(value) && RMA_STATUS_LABELS[this.textValue(value) as string]) || "Đang cập nhật";
+  }
+
+  private rmaOutcomeLabel(value: unknown): string {
+    return (this.textValue(value) && RMA_OUTCOME_LABELS[this.textValue(value) as string]) || "Chưa xác định";
+  }
+
+  private lookupObject(value: unknown): SharePointRow | undefined {
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? value as SharePointRow
+      : undefined;
+  }
+
+  private lookupId(lookup: SharePointRow | undefined, directValue: unknown): number | undefined {
+    return this.positiveInteger(lookup?.Id) || this.positiveInteger(directValue);
   }
 
   private notificationListTitle(): string {
