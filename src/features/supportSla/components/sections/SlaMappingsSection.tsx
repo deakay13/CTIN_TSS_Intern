@@ -280,6 +280,7 @@ export const SlaMappingsSection: React.FC<{
             emptyDescription="Tạo liên kết dự án và mức độ nghiêm trọng để hệ thống chọn SLA."
             emptyTitle="Chưa có liên kết dự án"
             items={mappingPagination.paginatedItems}
+            scrollMode="page"
           />
         </div>}
         {isCompactViewport && <SlaMobileCardList

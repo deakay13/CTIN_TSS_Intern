@@ -112,6 +112,11 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     );
   });
 
+  it("lets the page keep scrolling when the pointer is over SLA catalog rows", () => {
+    [definitionsSection, mappingsSection, calendarsSection, calendarExceptionsSection, warningsSection]
+      .forEach((section) => expect(section).toContain('scrollMode="page"'));
+  });
+
   it("places notification evaluation and its log page with SLA events", () => {
     expect(eventsSection).toContain('id: "sla-events:evaluate-notifications"');
     expect(eventsSection).toContain('id: "sla-events:notification-log"');

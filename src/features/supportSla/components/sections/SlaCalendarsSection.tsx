@@ -281,6 +281,7 @@ export const SlaCalendarsSection: React.FC<{
           emptyDescription="Tạo lịch chính sách trước khi phát hành chính sách SLA theo khung giờ nghiệp vụ."
           emptyTitle="Chưa có lịch chính sách"
           items={[...filteredCalendars]}
+          scrollMode="page"
         />
       </div>}
       {isCompactViewport && <SlaMobileCardList
