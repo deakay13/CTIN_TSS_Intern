@@ -50,7 +50,6 @@ const mockedUseVM = useProjectDataImportVM as jest.MockedFunction<typeof useProj
 
 const createSampleRecord = (index: number) => ({
   sourceRow: index + 1,
-  id: `ID-${index}`,
   projectCode: `PRJ-${index}`,
   projectName: `Project ${index}`,
   customer: `Customer ${index}`,
@@ -408,6 +407,10 @@ describe("ProjectDataImportPage", () => {
         existingSourceRowCount: 1,
         matchedDeviceCount: 0,
         affectedDeviceCount: 1,
+        newDeviceCount: 0,
+        sharePointOnlyDeviceCount: 0,
+        attentionDeviceCount: 1,
+        attentionIssueCount: 1,
         issues: [{
           code: "SHAREPOINT_MISSING_VALUE",
           serialNumber: "SN-1",
@@ -460,6 +463,10 @@ describe("ProjectDataImportPage", () => {
         existingSourceRowCount: 0,
         matchedDeviceCount: 0,
         affectedDeviceCount: 1,
+        newDeviceCount: 0,
+        sharePointOnlyDeviceCount: 0,
+        attentionDeviceCount: 1,
+        attentionIssueCount: 1,
         issues: [{
           code: "EXCEL_CONFLICT",
           serialNumber: "SN-1",
@@ -488,5 +495,57 @@ describe("ProjectDataImportPage", () => {
     expect(blockingAlert.children.join("")).toBe("Cần sửa 1 lỗi dữ liệu trong tập tin Excel trước khi nhập.");
     const confirmButton = renderer.root.findByProps({ "aria-label": "Không thể nhập (1 lỗi dữ liệu)" });
     expect(confirmButton.props.disabled).toBe(true);
+  });
+
+  it("does not show the warning banner for new devices and SharePoint-only devices — those are expected, not data problems", () => {
+    mockedUseVM.mockReturnValue({
+      ...defaultVmState,
+      records: [createSampleRecord(1)],
+      columnMapping: [{ field: "serialNumber", label: "Số serial", matchedHeader: "SerialNumber" }],
+      existingRowCount: 0,
+      deviceAuditResult: {
+        excelRowCount: 1,
+        excelSerialCount: 1,
+        sharePointDeviceCount: 10536,
+        existingSourceRowCount: 0,
+        matchedDeviceCount: 0,
+        affectedDeviceCount: 10537,
+        newDeviceCount: 1,
+        sharePointOnlyDeviceCount: 10536,
+        attentionDeviceCount: 0,
+        attentionIssueCount: 0,
+        issues: [
+          {
+            code: "SHAREPOINT_DEVICE_MISSING",
+            serialNumber: "SN-1",
+            sourceRows: [2],
+            field: "SerialNumberNormalized",
+            fieldLabel: "Số serial",
+            excelValue: "SN-1",
+            sharePointValue: "",
+            suggestedValue: "SN-1",
+            message: "Không tìm thấy thiết bị tương ứng trên SharePoint.",
+          },
+        ],
+      },
+      deviceAuditArtifact: {
+        fileName: "doi-soat-thiet-bi.csv",
+        mimeType: "text/csv;charset=utf-8",
+        content: "\uFEFFMã lỗi",
+      },
+    });
+
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+    });
+
+    const rendered = JSON.stringify(renderer.toJSON());
+    expect(rendered).toContain("Đã kiểm tra 1 thiết bị, không phát hiện sai lệch.");
+    expect(rendered).toContain("1 thiết bị mới sẽ được tạo.");
+    expect(rendered).toContain("10.536 thiết bị đã có trên SharePoint không xuất hiện trong file này.");
+    expect(rendered).not.toContain("cần kiểm tra, gồm");
+    const auditSection = renderer.root.findByProps({ "aria-label": "Kết quả đối soát thiết bị" });
+    expect(auditSection.props.style.border).toBe("1px solid #9fd7aa");
   });
 });

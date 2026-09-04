@@ -2,7 +2,7 @@ import { ProjectDataImportRepository } from "@features/supportImport/repositorie
 import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
 
 const record: IParsedProjectRecord = {
-  sourceRow: 2, id: "1", projectCode: "PRJ-01", projectName: "Dự án 1", po: "PO-01", deviceName: "Router",
+  sourceRow: 2, projectCode: "PRJ-01", projectName: "Dự án 1", po: "PO-01", deviceName: "Router",
   partNumber: "PN-01", serialNumber: "SN-01", customer: "KH-01", startDate: "2021-05-15", endDate: "2023-06-15",
   supplier: "Cisco", startDateSup: "", endDateSup: "", customerWarning: "Cảnh báo KH", vendorWarning: "Cảnh báo Vendor", snWarranty: "",
 };
@@ -72,6 +72,46 @@ describe("ProjectDataImportRepository", () => {
 
     expect(post).not.toHaveBeenCalled();
     expect(conflicts).toEqual([expect.objectContaining({ entity: "Dự án", field: "Tên dự án", existingValue: "Tên trên SharePoint", importValue: "Dự án 1" })]);
+  });
+
+  it("does not flag a date as conflicting just because SharePoint echoes it back with a time-of-day suffix", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15T07:00:00Z", ServiceEndDate: "2023-06-15T07:00:00Z",
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4,
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const conflicts = await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(conflicts).toEqual([]);
+  });
+
+  it("still flags a project date as conflicting when the underlying calendar date genuinely differs", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-16T07:00:00Z", ServiceEndDate: "2023-06-15T07:00:00Z",
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: 4,
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const conflicts = await repository.upsertProject(record, { customerId: 1, poId: 3, deviceIds: [4] });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(conflicts).toEqual([expect.objectContaining({ field: "Ngày bắt đầu", existingValue: "2021-05-16T07:00:00Z", importValue: "2021-05-15" })]);
+  });
+
+  it("does not flag a device support date as conflicting just because SharePoint echoes it back with a time-of-day suffix", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 2,
+      SupportStartAt: "2026-07-01T00:00:00Z", SupportEndAt: "2026-12-31T00:00:00Z",
+    }] }));
+    const repository = new ProjectDataImportRepository({ get, post: jest.fn() } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice({ ...record, startDateSup: "2026-07-01", endDateSup: "2026-12-31" }, 2);
+
+    expect(device.conflicts).toEqual([]);
   });
 
   it("uses an array when filling an empty multi-value device lookup", async () => {

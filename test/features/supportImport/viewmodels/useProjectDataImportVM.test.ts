@@ -16,6 +16,15 @@ async function createWorkbookFile(): Promise<File> {
   return { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 }
 
+async function createSingleValidRowWorkbookFile(): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Tổng hợp");
+  sheet.addRow(["ProjectCode", "ProjectName", "DeviceName", "PartNumbet", "SerialNumber", "Customer", "Supplier", "StartDate", "EndDate", "CustomerWarning", "VendorWarning"]);
+  sheet.addRow(["PRJ-01", "Dự án 1", "Router", "PN-01", "SN-01", "KH-01", "Cisco", new Date(2021, 4, 15), new Date(2023, 5, 15), "OK", "OK"]);
+  const buffer = await workbook.xlsx.writeBuffer();
+  return { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+}
+
 async function createConflictingDeviceWorkbookFile(): Promise<File> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Tổng hợp");
@@ -26,15 +35,36 @@ async function createConflictingDeviceWorkbookFile(): Promise<File> {
   return { name: "Project-Database-conflict.xlsx", arrayBuffer: async () => buffer } as unknown as File;
 }
 
-const ImportProbe: React.FC<{ onReady: (vm: ReturnType<typeof useProjectDataImportVM>) => void; spHttpClient?: any }> = ({ onReady, spHttpClient }) => {
+const ImportProbe: React.FC<{
+  onReady: (vm: ReturnType<typeof useProjectDataImportVM>) => void;
+  spHttpClient?: any;
+  auditService?: any;
+  importBatchLogRepository?: any;
+  currentUser?: { email: string; displayName?: string };
+}> = ({ onReady, spHttpClient, auditService: auditServiceOverride, importBatchLogRepository, currentUser }) => {
   const client = spHttpClient || ({} as any);
-  const auditService = React.useMemo(
+  const defaultAuditService = React.useMemo(
     () => new ProjectDeviceAuditService(new ProjectDeviceAuditRepository(client, "https://example.test")),
     [client],
   );
-  const vm = useProjectDataImportVM({ spHttpClient: client, siteUrl: "https://example.test", deviceAuditService: auditService });
+  const vm = useProjectDataImportVM({
+    spHttpClient: client,
+    siteUrl: "https://example.test",
+    deviceAuditService: auditServiceOverride || defaultAuditService,
+    importBatchLogRepository,
+    currentUser,
+  });
   React.useEffect(() => { onReady(vm); });
   return null;
+};
+
+const noIssuesAuditService = {
+  audit: async () => ({
+    excelRowCount: 0, excelSerialCount: 0, sharePointDeviceCount: 0, existingSourceRowCount: 0,
+    matchedDeviceCount: 0, affectedDeviceCount: 0, newDeviceCount: 0, sharePointOnlyDeviceCount: 0,
+    attentionDeviceCount: 0, attentionIssueCount: 0, issues: [],
+  }),
+  createCsv: () => ({ fileName: "audit.csv", mimeType: "text/csv;charset=utf-8" as const, content: "" }),
 };
 
 const waitUntilExistingCheckSettles = async (getLatest: () => ReturnType<typeof useProjectDataImportVM> | undefined): Promise<void> => {
@@ -143,6 +173,98 @@ describe("useProjectDataImportVM", () => {
     act(() => { latest!.closeCheckingModal(); });
     expect(latest!.isCheckingModalOpen).toBe(false);
 
+    renderer!.unmount();
+  });
+
+  it("logs a completed import batch with the file name, uploader and row counts after a successful import", async () => {
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] }) });
+    let nextId = 1;
+    const post = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ Id: nextId++ }) });
+    const spHttpClient = { get, post };
+    const logBatch = jest.fn().mockResolvedValue(undefined);
+    const currentUser = { email: "minh842657913@gmail.com", displayName: "Nguyễn Văn Minh" };
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(ImportProbe, {
+        spHttpClient, importBatchLogRepository: { logBatch }, currentUser, onReady: vm => { latest = vm; },
+      }));
+    });
+
+    await act(async () => { await latest!.handleFileChange(await createSingleValidRowWorkbookFile()); });
+    await waitUntilExistingCheckSettles(() => latest);
+    await act(async () => { await latest!.startImport(); });
+
+    expect(latest!.error).toBeNull();
+    expect(logBatch).toHaveBeenCalledTimes(1);
+    const [entry, attachment] = logBatch.mock.calls[0];
+    expect(entry).toMatchObject({
+      fileName: "Project-Database.xlsx",
+      importedByEmail: "minh842657913@gmail.com",
+      importedByName: "Nguyễn Văn Minh",
+      totalRows: 1,
+      newRows: 1,
+      skippedRows: 0,
+      failedRows: 0,
+      conflictRows: 0,
+      status: "Completed",
+    });
+    expect(attachment).toBeUndefined();
+
+    renderer!.unmount();
+  });
+
+  it("logs a Failed batch with the error message when the import throws before any row is written", async () => {
+    const post = jest.fn();
+    const logBatch = jest.fn().mockResolvedValue(undefined);
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(ImportProbe, {
+        spHttpClient: { get: jest.fn(), post },
+        auditService: noIssuesAuditService,
+        importBatchLogRepository: { logBatch },
+        onReady: vm => { latest = vm; },
+      }));
+    });
+
+    await act(async () => { await latest!.handleFileChange(await createConflictingDeviceWorkbookFile()); });
+    await act(async () => { await latest!.startImport(); });
+
+    expect(latest!.error).toContain("Không thể nhập dữ liệu");
+    expect(post).not.toHaveBeenCalled();
+    expect(logBatch).toHaveBeenCalledTimes(1);
+    const [entry, attachment] = logBatch.mock.calls[0];
+    expect(entry).toMatchObject({ totalRows: 2, newRows: 0, skippedRows: 0, failedRows: 0, conflictRows: 0, status: "Failed" });
+    expect(entry.errorSummary).toContain("lỗi thiết bị");
+    expect(attachment).toBeUndefined();
+
+    renderer!.unmount();
+  });
+
+  it("still reports the import result to the user when the batch history log write itself fails", async () => {
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] }) });
+    let nextId = 1;
+    const post = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ Id: nextId++ }) });
+    const logBatch = jest.fn().mockRejectedValue(new Error("SharePoint list not found"));
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    let latest: ReturnType<typeof useProjectDataImportVM> | undefined;
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(ImportProbe, {
+        spHttpClient: { get, post }, importBatchLogRepository: { logBatch }, onReady: vm => { latest = vm; },
+      }));
+    });
+
+    await act(async () => { await latest!.handleFileChange(await createSingleValidRowWorkbookFile()); });
+    await waitUntilExistingCheckSettles(() => latest);
+    await act(async () => { await latest!.startImport(); });
+
+    expect(latest!.error).toBeNull();
+    expect(latest!.result?.importedRows).toBe(1);
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("project-data-import-batch-log-failed"));
+
+    consoleError.mockRestore();
     renderer!.unmount();
   });
 });

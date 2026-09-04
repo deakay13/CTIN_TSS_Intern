@@ -1,5 +1,5 @@
 import * as React from "react";
-import { DefaultButton, Dropdown, PrimaryButton } from "@fluentui/react";
+import { DefaultButton, Dropdown, MessageBar, PrimaryButton } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
 import { DataTable, PaginationControls } from "@core/ui";
@@ -10,6 +10,7 @@ import { MobileActionProvider, useMobileActions } from "@features/layout/dynamic
 
 let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
+let registeredMobileActionOwner: string | null = null;
 jest.mock("@core/hooks", () => ({ useIsMobile: (breakpoint = 768) => viewportWidth <= breakpoint }));
 jest.mock("@core/ui", () => {
   const React = require("react");
@@ -79,7 +80,9 @@ const paginatedSnapshot: IEmployeeCapabilitySnapshot = {
 };
 
 const MobileActionProbe: React.FC = () => {
-  registeredMobileActions = useMobileActions().state.actions;
+  const { state } = useMobileActions();
+  registeredMobileActions = state.actions;
+  registeredMobileActionOwner = state.activeOwnerKey;
   return null;
 };
 
@@ -93,12 +96,18 @@ describe("EmployeeCapabilityManagementPanel", () => {
     return renderer;
   };
 
-  const renderPanelWithMobileActions = async (service: any): Promise<ReactTestRenderer> => {
+  const renderPanelWithMobileActions = async (
+    service: any,
+    mobileActionOwnerKey?: string,
+  ): Promise<ReactTestRenderer> => {
     let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(
         <MobileActionProvider>
-          <EmployeeCapabilityManagementPanel service={service} />
+          <EmployeeCapabilityManagementPanel
+            service={service}
+            mobileActionOwnerKey={mobileActionOwnerKey}
+          />
           <MobileActionProbe />
         </MobileActionProvider>,
       );
@@ -110,6 +119,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
   beforeEach(() => {
     viewportWidth = 1440;
     registeredMobileActions = [];
+    registeredMobileActionOwner = null;
   });
 
   it("shows an empty state and primary create action after loading", async () => {
@@ -182,6 +192,16 @@ describe("EmployeeCapabilityManagementPanel", () => {
     expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isOpen).toBe(true);
   });
 
+  it("uses the workspace-specific mobile action owner when provided", async () => {
+    viewportWidth = 390;
+    await renderPanelWithMobileActions(
+      { getSnapshot: jest.fn().mockResolvedValue(emptySnapshot) },
+      "adm:teams:capabilities",
+    );
+
+    expect(registeredMobileActionOwner).toBe("adm:teams:capabilities");
+  });
+
   it("keeps only the primary filters visible on desktop and opens advanced filters on demand", async () => {
     const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
 
@@ -240,5 +260,45 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     expect(cardText).not.toContain("Vai trò");
     expect(cardText).not.toContain("Dự án");
+  });
+
+  it("shows a retryable warning when save succeeds but refresh fails", async () => {
+    const service = {
+      getSnapshot: jest.fn()
+        .mockResolvedValueOnce(snapshot)
+        .mockRejectedValueOnce(new Error("Mất kết nối"))
+        .mockResolvedValueOnce(snapshot),
+      create: jest.fn().mockResolvedValue({ id: 11 }),
+    };
+    const renderer = await renderPanel(service);
+    act(() => renderer.root.findByType(PrimaryButton).props.onClick());
+    const form = renderer.root.findByType(EmployeeCapabilityFormDialog);
+
+    let saved = false;
+    await act(async () => {
+      saved = await form.props.onSave({
+        employeeId: 12,
+        specializationId: 22,
+        region: "Miền Bắc",
+        maxSupportLevel: "L2",
+        effectiveFrom: "2026-09-04T00:00:00.000Z",
+        isActive: true,
+      });
+    });
+
+    expect(saved).toBe(true);
+    const refreshWarning = renderer.root.findAllByType(MessageBar)
+      .find((bar) => bar.props.role === "status");
+    const warningStack = React.Children.only(refreshWarning?.props.children) as React.ReactElement;
+    const warningChildren = React.Children.toArray(warningStack.props.children) as React.ReactElement[];
+    const warningText = warningChildren[0];
+    expect(warningText.props.children).toContain("Đã lưu năng lực nhưng chưa thể làm mới dữ liệu");
+
+    const retry = warningChildren[1];
+    expect(retry.props.text).toBe("Thử tải lại");
+    await act(async () => retry.props.onClick());
+
+    expect(service.getSnapshot).toHaveBeenCalledTimes(3);
+    expect(service.create).toHaveBeenCalledTimes(1);
   });
 });

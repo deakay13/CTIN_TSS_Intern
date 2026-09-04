@@ -22,6 +22,9 @@ const TEMPLATE_COLUMNS: readonly { header: string; example: string }[] = [
   { header: "Customer Warning", example: "ACTIVE" },
   { header: "Vendor Warning", example: "ACTIVE" },
   { header: "SN Warranty", example: "Còn bảo hành" },
+  // Filled in by the customer: the date this row was last changed in their own source system.
+  // Lets a later upload be compared against what was imported before.
+  { header: "Updated Date", example: "2026-09-04" },
 ];
 
 export interface IProjectDataTemplateArtifact {

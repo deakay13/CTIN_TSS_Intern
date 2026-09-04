@@ -21,8 +21,10 @@ export class EmployeeCapabilityViewModel {
   public snapshot: IEmployeeCapabilitySnapshot = EMPTY_SNAPSHOT;
   public isLoading = false;
   public isSaving = false;
+  public isRefreshing = false;
   public changingStatusId?: number;
   public errorMessage?: string;
+  public refreshErrorMessage?: string;
   public searchQuery = "";
   public domainFilterId?: number;
   public specializationFilterId?: number;
@@ -34,6 +36,7 @@ export class EmployeeCapabilityViewModel {
   public async load(): Promise<void> {
     this.isLoading = true;
     this.errorMessage = undefined;
+    this.refreshErrorMessage = undefined;
     try {
       this.snapshot = await this.service.getSnapshot();
     } catch (error) {
@@ -69,11 +72,12 @@ export class EmployeeCapabilityViewModel {
   public async save(draft: IEmployeeCapabilityDraft, id?: number): Promise<boolean> {
     this.isSaving = true;
     this.errorMessage = undefined;
+    this.refreshErrorMessage = undefined;
     try {
       if (id !== undefined) await this.service.update(id, draft);
       else await this.service.create(draft);
       await this.reloadAfterMutation();
-      return !this.errorMessage;
+      return true;
     } catch (error) {
       this.errorMessage = this.messageOf(error, "Không thể lưu năng lực.");
       return false;
@@ -85,10 +89,11 @@ export class EmployeeCapabilityViewModel {
   public async saveBatch(draft: IEmployeeCapabilityBatchDraft): Promise<boolean> {
     this.isSaving = true;
     this.errorMessage = undefined;
+    this.refreshErrorMessage = undefined;
     try {
       await this.service.createMany(draft);
       await this.reloadAfterMutation();
-      return !this.errorMessage;
+      return true;
     } catch (error) {
       this.errorMessage = this.messageOf(error, "Không thể lưu năng lực.");
       return false;
@@ -100,10 +105,11 @@ export class EmployeeCapabilityViewModel {
   public async setActive(id: number, isActive: boolean): Promise<boolean> {
     this.changingStatusId = id;
     this.errorMessage = undefined;
+    this.refreshErrorMessage = undefined;
     try {
       await this.service.setActive(id, isActive);
       await this.reloadAfterMutation();
-      return !this.errorMessage;
+      return true;
     } catch (error) {
       this.errorMessage = this.messageOf(error, "Không thể cập nhật trạng thái năng lực.");
       return false;
@@ -125,11 +131,29 @@ export class EmployeeCapabilityViewModel {
     });
   }
 
+  public async retryRefresh(): Promise<boolean> {
+    this.isRefreshing = true;
+    this.refreshErrorMessage = undefined;
+    try {
+      this.snapshot = await this.service.getSnapshot();
+      return true;
+    } catch (error) {
+      this.refreshErrorMessage = this.messageOf(
+        error,
+        "Không thể tải lại ma trận năng lực.",
+      );
+      return false;
+    } finally {
+      this.isRefreshing = false;
+    }
+  }
+
   private async reloadAfterMutation(): Promise<void> {
     try {
       this.snapshot = await this.service.getSnapshot();
     } catch (error) {
-      this.errorMessage = this.messageOf(error, "Không thể tải lại ma trận năng lực.");
+      const detail = this.messageOf(error, "Không thể tải lại ma trận năng lực.");
+      this.refreshErrorMessage = "Đã lưu năng lực nhưng chưa thể làm mới dữ liệu. " + detail;
     }
   }
 

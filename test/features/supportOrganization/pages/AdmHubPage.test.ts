@@ -29,12 +29,23 @@ jest.mock('@core/ui/AccessDenied', () => {
 
 jest.mock('@core/hooks', () => ({ useIsMobile: () => false }));
 jest.mock('@features/layout/dynamicActions', () => ({ useRegisterMobileActions: jest.fn() }));
+
+let mockInitialSearchParams = 'tab=employees';
+const mockSearchParamsUpdates: Array<{ value: string; replace: boolean }> = [];
+
 jest.mock('react-router-dom', () => {
   const React = require('react');
   return {
     useSearchParams: () => {
-      const [params, setParams] = React.useState(new URLSearchParams('tab=employees'));
-      return [params, (next: any) => setParams(next instanceof URLSearchParams ? next : new URLSearchParams(next))];
+      const [params, setParams] = React.useState(new URLSearchParams(mockInitialSearchParams));
+      return [params, (next: any, options?: { replace?: boolean }) => {
+        const value = next instanceof URLSearchParams ? next : new URLSearchParams(next);
+        mockSearchParamsUpdates.push({
+          value: value.toString(),
+          replace: options?.replace === true,
+        });
+        setParams(value);
+      }];
     },
   };
 });
@@ -143,6 +154,25 @@ jest.mock('../../../../src/features/supportOrganization/ui/components/EmployeeCa
   };
 });
 
+jest.mock('../../../../src/features/supportOrganization/ui/components/TeamCapabilityWorkspace', () => {
+  const React = require('react');
+  return {
+    TeamCapabilityWorkspace: (props: any) => React.createElement(
+      'team-capability-workspace',
+      props,
+      React.createElement('button', {
+        'aria-label': 'Mở Theo nhóm',
+        onClick: () => props.onViewChange('teams'),
+      }),
+      React.createElement('button', {
+        'aria-label': 'Mở Toàn bộ năng lực',
+        onClick: () => props.onViewChange('capabilities'),
+      }),
+      props.selectedView === 'teams' ? props.teams : props.capabilities,
+    ),
+  };
+});
+
 import { AdmHubPage } from '../../../../src/features/supportOrganization/pages/AdmHubPage';
 import { AdmAccessProvider } from '../../../../src/features/supportAccess/ui/AdmAccessContext';
 import { AdmAccessService, AuthorizationService } from '../../../../src/features/supportAccess/services';
@@ -153,6 +183,7 @@ import {
 } from '../../../../src/features/supportAccess/repositories/mock';
 import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
 import { SupportOrganizationTeamMembershipProvider } from '../../../../src/features/supportOrganization/services/PermissionPreviewPrincipalProviders';
+import { useRegisterMobileActions } from '@features/layout/dynamicActions';
 
 const flushPromises = (): Promise<void> =>
   new Promise((resolve) => setImmediate(resolve));
@@ -199,7 +230,9 @@ const openDataScope = async (renderer: ReactTestRenderer): Promise<void> => {
 
 const openCapabilities = async (renderer: ReactTestRenderer): Promise<void> => {
   await act(async () => {
-    renderer.root.findByProps({ 'aria-label': 'Mở Ma trận năng lực' }).props.onClick();
+    renderer.root.findByProps({ 'aria-label': 'Mở Nhóm và năng lực' }).props.onClick();
+    await flushPageEffects();
+    renderer.root.findByProps({ 'aria-label': 'Mở Toàn bộ năng lực' }).props.onClick();
     await flushPageEffects();
   });
 };
@@ -214,13 +247,66 @@ const findDataScopePreview = (renderer: ReactTestRenderer) =>
   renderer.root.find((node) => (node.type as any) === 'data-scope-preview-panel');
 
 describe('AdmHubPage Support Team assignment integration', () => {
-  it('adds the protected Ma trận năng lực tab and composes its management panel', async () => {
+  beforeEach(() => {
+    mockInitialSearchParams = 'tab=employees';
+    mockSearchParamsUpdates.length = 0;
+  });
+
+  it('uses one protected team and capability tab and composes both inner views', async () => {
     const renderer = await renderPage();
     const tabs = renderer.root.findByType('responsive-pivot-header' as any).props.items;
 
-    expect(tabs.map((item: any) => item.headerText)).toContain('Ma trận năng lực');
+    expect(tabs.map((item: any) => item.headerText)).toContain('Nhóm và năng lực');
+    expect(tabs.map((item: any) => item.headerText)).not.toContain('Nhóm Hỗ trợ');
+    expect(tabs.map((item: any) => item.headerText)).not.toContain('Ma trận năng lực');
+
+    await act(async () => {
+      renderer.root.findByProps({ 'aria-label': 'Mở Nhóm và năng lực' }).props.onClick();
+      await flushPageEffects();
+    });
+    expect(renderer.root.findByType('team-capability-workspace' as any).props.selectedView).toBe('teams');
+
     await openCapabilities(renderer);
-    expect(renderer.root.findByType('employee-capability-management-panel' as any).props.service).toBeTruthy();
+    const capabilityPanel = renderer.root.findByType('employee-capability-management-panel' as any);
+    expect(capabilityPanel.props.service).toBeTruthy();
+    expect(capabilityPanel.props.mobileActionOwnerKey).toBe('adm:teams:capabilities');
+  });
+
+  it('normalizes the legacy capability tab with replace navigation', async () => {
+    mockInitialSearchParams = 'tab=capabilities&ticketId=42';
+
+    const renderer = await renderPage();
+
+    expect(renderer.root.findByType('team-capability-workspace' as any).props.selectedView).toBe('capabilities');
+    expect(mockSearchParamsUpdates).toContainEqual({
+      value: 'tab=teams&ticketId=42&view=capabilities',
+      replace: true,
+    });
+  });
+
+  it('leaves the capability inner view as the sole owner of its mobile action', async () => {
+    const renderer = await renderPage();
+    await act(async () => {
+      renderer.root.findByProps({ 'aria-label': 'Mở Nhóm và năng lực' }).props.onClick();
+      await flushPageEffects();
+    });
+    const registerMobileActions = useRegisterMobileActions as jest.Mock;
+    registerMobileActions.mockClear();
+
+    await act(async () => {
+      renderer.root.findByProps({ 'aria-label': 'Mở Toàn bộ năng lực' }).props.onClick();
+      await flushPageEffects();
+    });
+    expect(registerMobileActions).not.toHaveBeenCalled();
+
+    await act(async () => {
+      renderer.root.findByProps({ 'aria-label': 'Mở Theo nhóm' }).props.onClick();
+      await flushPageEffects();
+    });
+    expect(registerMobileActions).toHaveBeenCalledWith(
+      'adm:teams',
+      expect.arrayContaining([expect.objectContaining({ id: 'adm:teams:create' })]),
+    );
   });
 
   it('passes only active repository teams to the assignment dialog', async () => {
@@ -228,8 +314,9 @@ describe('AdmHubPage Support Team assignment integration', () => {
     await openRbac(renderer);
 
     const dialog = findDialog(renderer);
-    expect(dialog.props.teamSuggestionState).toBe('empty');
-    expect(dialog.props.teamSuggestions).toEqual([]);
+    expect(dialog.props.teamSuggestionState).toBe('ready');
+    expect(dialog.props.teamSuggestions.length).toBeGreaterThan(0);
+    expect(dialog.props.teamSuggestions.some((team: any) => team.key === 'TEAM_LEGACY')).toBe(false);
     expect(typeof dialog.props.dataScopeCatalogProvider?.search).toBe('function');
   });
 

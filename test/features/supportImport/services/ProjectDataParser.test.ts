@@ -45,6 +45,34 @@ describe("ProjectDataParser", () => {
     expect(records[0]).toEqual(expect.objectContaining({ projectCode: "PRJ-01", supplier: "Cisco", partNumber: "PN-01" }));
   });
 
+  it("normalizes a Vietnamese-style dd/mm/yyyy text date to ISO so SharePoint's Edm.DateTimeOffset accepts it", async () => {
+    const csv = [
+      ["ProjectName", "StartDate", "EndDate", "StartDateSup", "EndDateSup"].join(","),
+      ["Dự án 1", "31/10/2025", "30/10/2027", "5/1/2026", "2027-12-20"].join(","),
+    ].join("\n");
+    const file = { name: "projects.csv", text: async () => csv } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.startDate).toBe("2025-10-31");
+    expect(record.endDate).toBe("2027-10-30");
+    expect(record.startDateSup).toBe("2026-01-05");
+    expect(record.endDateSup).toBe("2027-12-20"); // already ISO — left untouched
+  });
+
+  it("leaves a date field blank or unrecognized text unchanged instead of guessing", async () => {
+    const csv = [
+      ["ProjectName", "StartDate", "EndDate"].join(","),
+      ["Dự án 1", "", "not-a-date"].join(","),
+    ].join("\n");
+    const file = { name: "projects.csv", text: async () => csv } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.startDate).toBe("");
+    expect(record.endDate).toBe("not-a-date");
+  });
+
   it("reports a missing project name without discarding the source row", async () => {
     const [record] = await ProjectDataParser.parse(await createWorkbookFile());
 
@@ -165,5 +193,39 @@ describe("ProjectDataParser", () => {
       expect.objectContaining({ field: "projectCode", matchedHeader: "ProjectCode" }),
       expect.objectContaining({ field: "customer", matchedHeader: undefined }),
     ]));
+  });
+
+  it("normalizes the Updated Date column to an ISO date", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(["ProjectName", "Updated Date"]);
+    sheet.addRow(["Dự án 1", new Date(2026, 8, 4)]);
+    const buffer = await workbook.xlsx.writeBuffer();
+    const file = { name: "Project-Database.xlsx", arrayBuffer: async () => buffer } as unknown as File;
+
+    const [record] = await ProjectDataParser.parse(file);
+
+    expect(record.updatedDate).toBe("2026-09-04");
+  });
+
+  it.each([["Updated Date"], ["UpdatedDate"], ["Ngày cập nhật"], ["Ngay cap nhat"], ["Last Updated"]])(
+    "matches the update date column headed %s",
+    async (header: string) => {
+      const csv = [`ProjectName,${header}`, "Dự án 1,2026-09-04"].join("\n");
+      const file = { name: "projects.csv", text: async () => csv } as unknown as File;
+
+      const mapping = await ProjectDataParser.detectColumnMapping(file);
+
+      expect(mapping).toEqual(expect.arrayContaining([
+        expect.objectContaining({ field: "updatedDate", label: "Ngày cập nhật", matchedHeader: header }),
+      ]));
+    },
+  );
+
+  it("leaves the update date blank for files exported before the column existed", async () => {
+    const [record] = await ProjectDataParser.parse(await createWorkbookFile());
+
+    expect(record.updatedDate).toBe("");
+    expect(ProjectDataParser.getValidationErrors(record)).toEqual([]);
   });
 });

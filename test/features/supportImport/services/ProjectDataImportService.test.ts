@@ -3,17 +3,17 @@ import type { IProjectDataImportRepository } from "@features/supportImport/repos
 import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
 
 const record = (sourceRow: number, projectCode: string): IParsedProjectRecord => ({
-  sourceRow, id: String(sourceRow), projectCode, projectName: "Dự án", po: "PO-01", deviceName: "Router", partNumber: "PN-01",
+  sourceRow, projectCode, projectName: "Dự án", po: "PO-01", deviceName: "Router", partNumber: "PN-01",
   serialNumber: `SN-${sourceRow}`, customer: "KH-01", startDate: "2021-05-15", endDate: "2023-06-15", supplier: "Cisco",
   startDateSup: "", endDateSup: "", customerWarning: "Cảnh báo KH", vendorWarning: "Cảnh báo Vendor", snWarranty: "",
 });
 
 function createRepository(): jest.Mocked<IProjectDataImportRepository> {
   return {
-    findOrCreateCustomer: jest.fn().mockResolvedValue({ id: 1, conflicts: [] }),
-    findOrCreateVendor: jest.fn().mockResolvedValue({ id: 2, conflicts: [] }),
-    findOrCreateProjectPo: jest.fn().mockResolvedValue({ id: 3, conflicts: [] }),
-    findOrCreateDevice: jest.fn().mockResolvedValue({ id: 4, conflicts: [] }),
+    findOrCreateCustomer: jest.fn().mockResolvedValue({ id: 1, conflicts: [], created: true }),
+    findOrCreateVendor: jest.fn().mockResolvedValue({ id: 2, conflicts: [], created: true }),
+    findOrCreateProjectPo: jest.fn().mockResolvedValue({ id: 3, conflicts: [], created: true }),
+    findOrCreateDevice: jest.fn().mockResolvedValue({ id: 4, conflicts: [], created: true }),
     upsertProject: jest.fn().mockResolvedValue([]),
     getExistingSerialNumbers: jest.fn().mockResolvedValue(new Set<string>()),
   };
@@ -116,7 +116,7 @@ describe("ProjectDataImportService", () => {
 
   it("writes each project's device list once, batching every row that shares a project code", async () => {
     const repository = createRepository();
-    repository.findOrCreateDevice.mockImplementation((record: IParsedProjectRecord) => Promise.resolve({ id: Number(record.sourceRow) * 10, conflicts: [] }));
+    repository.findOrCreateDevice.mockImplementation((record: IParsedProjectRecord) => Promise.resolve({ id: Number(record.sourceRow) * 10, conflicts: [], created: true }));
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
     const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
     const rows = [record(2, "PRJ-01"), record(3, "PRJ-01"), record(4, "PRJ-01")];
@@ -162,6 +162,34 @@ describe("ProjectDataImportService", () => {
 
     expect(result.importedRows).toBe(12);
     expect(repository.upsertProject).toHaveBeenCalledTimes(12);
+    consoleInfo.mockRestore();
+  });
+
+  it("counts a row whose device already exists as skipped instead of imported", async () => {
+    const repository = createRepository();
+    repository.findOrCreateDevice.mockResolvedValue({ id: 4, conflicts: [], created: false });
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const result = await service.importData([record(2, "PRJ-01")], jest.fn());
+
+    expect(result).toEqual({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 1 });
+    consoleInfo.mockRestore();
+  });
+
+  it("splits imported vs skipped counts within the same project group by device newness", async () => {
+    const repository = createRepository();
+    repository.findOrCreateDevice.mockImplementation((row: IParsedProjectRecord) =>
+      Promise.resolve({ id: Number(row.sourceRow) * 10, conflicts: [], created: row.sourceRow !== 3 }),
+    );
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const rows = [record(2, "PRJ-01"), record(3, "PRJ-01"), record(4, "PRJ-01")];
+
+    const result = await service.importData(rows, jest.fn());
+
+    expect(result.importedRows).toBe(2);
+    expect(result.skippedRows).toBe(1);
     consoleInfo.mockRestore();
   });
 

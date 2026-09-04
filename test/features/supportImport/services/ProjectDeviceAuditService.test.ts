@@ -7,7 +7,6 @@ import type {
 
 const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRecord => ({
   sourceRow: 2,
-  id: "1",
   projectCode: "PRJ-01",
   projectName: "Dự án 1",
   po: "",
@@ -100,6 +99,37 @@ describe("ProjectDeviceAuditService", () => {
       expect.objectContaining({ code: "SHAREPOINT_DEVICE_MISSING", serialNumber: "EXCEL-ONLY", sourceRows: [9] }),
       expect.objectContaining({ code: "SHAREPOINT_ONLY", serialNumber: "SP-ONLY", sharePointId: 99 }),
     ]));
+  });
+
+  it("does not count new devices or SharePoint-only devices as attention-worthy — they are expected, not data problems", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ id: 99, serialNumber: "SP-ONLY", deviceCode: "SP-ONLY" }),
+    ]));
+
+    const result = await service.audit([record({ sourceRow: 9, serialNumber: "EXCEL-ONLY" })]);
+
+    expect(result.newDeviceCount).toBe(1);
+    expect(result.sharePointOnlyDeviceCount).toBe(1);
+    expect(result.attentionIssueCount).toBe(0);
+    expect(result.attentionDeviceCount).toBe(0);
+    expect(result.issues).toHaveLength(2);
+  });
+
+  it("still counts a real conflict as attention-worthy even alongside new and SharePoint-only devices", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ id: 99, serialNumber: "SP-ONLY", deviceCode: "SP-ONLY" }),
+    ]));
+
+    const result = await service.audit([
+      record({ sourceRow: 9, serialNumber: "EXCEL-ONLY" }),
+      record({ sourceRow: 13, serialNumber: "DUP", deviceName: "Thiết bị A" }),
+      record({ sourceRow: 14, serialNumber: "DUP", deviceName: "Thiết bị B" }),
+    ]);
+
+    expect(result.newDeviceCount).toBe(2); // EXCEL-ONLY and DUP both have no SharePoint counterpart yet
+    expect(result.sharePointOnlyDeviceCount).toBe(1);
+    expect(result.attentionDeviceCount).toBe(1); // only DUP has a real conflict
+    expect(result.attentionIssueCount).toBeGreaterThan(0);
   });
 
   it("exports a BOM-prefixed CSV and neutralizes spreadsheet formulas", async () => {

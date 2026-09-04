@@ -6,7 +6,6 @@ import {
 
 const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRecord => ({
   sourceRow: 2,
-  id: "1",
   projectCode: "PRJ-01",
   projectName: "Dự án",
   po: "",

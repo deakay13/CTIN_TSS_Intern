@@ -129,6 +129,7 @@ export interface IEmployeeCapabilityFormDialogProps {
   readonly isOpen: boolean;
   readonly snapshot: IEmployeeCapabilitySnapshot;
   readonly item?: IEmployeeCapability;
+  readonly initialValues?: IEmployeeCapabilityFormInitialValues;
   readonly isSaving: boolean;
   readonly errorMessage?: string;
   onDismiss(): void;
@@ -136,10 +137,17 @@ export interface IEmployeeCapabilityFormDialogProps {
   onSaveBatch?(draft: IEmployeeCapabilityBatchDraft): Promise<boolean>;
 }
 
+export interface IEmployeeCapabilityFormInitialValues {
+  readonly employeeId?: number;
+  readonly specializationIds?: readonly number[];
+  readonly region?: EmployeeCapabilityRegion;
+}
+
 export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialogProps> = ({
   isOpen,
   snapshot,
   item,
+  initialValues,
   isSaving,
   errorMessage,
   onDismiss,
@@ -157,9 +165,31 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const [isActive, setIsActive] = React.useState(true);
   const [errors, setErrors] = React.useState<IFieldErrors>(emptyErrors);
 
+  const initialSpecializationKey = (initialValues?.specializationIds || []).join(",");
+  const initialRows = React.useMemo<readonly ICapabilityFormRow[]>(() => {
+    if (item || !initialSpecializationKey) return [];
+    const activeDomainIds = new Set(
+      snapshot.domains.filter((domain) => domain.isActive).map((domain) => domain.id),
+    );
+    const requestedIds = new Set(
+      initialSpecializationKey.split(",").map((value) => Number(value)),
+    );
+    return snapshot.specializations
+      .filter((specialization) =>
+        requestedIds.has(specialization.id)
+        && specialization.isActive
+        && activeDomainIds.has(specialization.domainId))
+      .map((specialization) => ({
+        id: specialization.id,
+        domainId: specialization.domainId,
+        specializationId: specialization.id,
+        maxSupportLevel: UI_COMPATIBILITY_SUPPORT_LEVEL,
+      }));
+  }, [initialSpecializationKey, item, snapshot.domains, snapshot.specializations]);
+
   React.useEffect(() => {
     if (!isOpen) return;
-    setEmployeeId(item?.employeeId);
+    setEmployeeId(item?.employeeId ?? initialValues?.employeeId);
     setRows(item
       ? [{
         id: item.specializationId,
@@ -167,13 +197,19 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
         specializationId: item.specializationId,
         maxSupportLevel: item.maxSupportLevel,
       }]
-      : []);
-    setRegion(item?.region);
+      : initialRows);
+    setRegion(item?.region ?? initialValues?.region);
     setEffectiveFrom(dateInputValue(item?.effectiveFrom));
     setEffectiveTo(dateInputValue(item?.effectiveTo));
     setIsActive(item?.isActive !== false);
     setErrors(emptyErrors());
-  }, [isOpen, item]);
+  }, [
+    initialRows,
+    initialValues?.employeeId,
+    initialValues?.region,
+    isOpen,
+    item,
+  ]);
 
   const activeDomains = React.useMemo(
     () => snapshot.domains.filter((domain) => domain.isActive),

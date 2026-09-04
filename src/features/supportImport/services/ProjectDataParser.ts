@@ -2,7 +2,6 @@ import * as ExcelJS from "exceljs";
 
 export interface IParsedProjectRecord {
   sourceRow?: number;
-  id: string;
   projectCode: string;
   projectName: string;
   po: string;
@@ -18,26 +17,38 @@ export interface IParsedProjectRecord {
   customerWarning: string;
   vendorWarning: string;
   snWarranty: string;
+  updatedDate: string;
 }
 
 type ProjectRecordField = keyof Omit<IParsedProjectRecord, "sourceRow">;
 
 const FIELD_ALIASES: Record<ProjectRecordField, readonly string[]> = {
-  id: ["id"], projectCode: ["projectcode"], projectName: ["projectname"], po: ["po"],
+  projectCode: ["projectcode"], projectName: ["projectname"], po: ["po"],
   deviceName: ["devicename"], partNumber: ["partnumbet", "partnumber"], serialNumber: ["serialnumber"],
   customer: ["customer"], startDate: ["startdate"], endDate: ["enddate"], supplier: ["supplier"],
   startDateSup: ["startdatesup"], endDateSup: ["enddatesup"], customerWarning: ["customerwarning"],
   vendorWarning: ["vendorwarning"], snWarranty: ["snwarranty"],
+  // headerIndexes() strips every non-[a-z0-9] character, and Vietnamese diacritics are stripped
+  // along with them — so a "Ngày cập nhật" header normalizes to "ngycpnht", not "ngaycapnhat".
+  // Both spellings are listed so the column matches whether or not the customer types accents.
+  updatedDate: ["updateddate", "updatedate", "lastupdated", "ngaycapnhat", "ngycpnht"],
 };
 
 const FIELD_LABELS: Record<ProjectRecordField, string> = {
-  id: "ID", projectCode: "Mã dự án", projectName: "Tên dự án", po: "PO", deviceName: "Tên thiết bị",
+  projectCode: "Mã dự án", projectName: "Tên dự án", po: "PO", deviceName: "Tên thiết bị",
   partNumber: "Mã linh kiện", serialNumber: "Số serial", customer: "Khách hàng", startDate: "Ngày bắt đầu",
   endDate: "Ngày kết thúc", supplier: "Vendor", startDateSup: "Ngày bắt đầu vendor", endDateSup: "Ngày kết thúc vendor",
   customerWarning: "Cảnh báo khách hàng", vendorWarning: "Cảnh báo vendor", snWarranty: "S/N warranty",
+  updatedDate: "Ngày cập nhật",
 };
 
 export interface IColumnMapping { field: ProjectRecordField; label: string; matchedHeader?: string; }
+
+// SharePoint's Edm.DateTimeOffset only accepts ISO (yyyy-mm-dd or full ISO 8601). A date cell in
+// Excel is already converted via formatDate() below, but a date typed as plain text in the
+// Vietnamese dd/mm/yyyy convention (e.g. "31/10/2025") reaches here unchanged and gets rejected by
+// SharePoint with a cryptic InvalidClientQueryException — normalize it to ISO before that happens.
+const DATE_FIELDS: ReadonlySet<ProjectRecordField> = new Set<ProjectRecordField>(["startDate", "endDate", "startDateSup", "endDateSup"]);
 
 export class ProjectDataParser {
   public static async parse(file: File): Promise<IParsedProjectRecord[]> {
@@ -111,7 +122,8 @@ export class ProjectDataParser {
       const record = { sourceRow: index + 2 } as IParsedProjectRecord;
       (Object.keys(FIELD_ALIASES) as ProjectRecordField[]).forEach(field => {
         const column = FIELD_ALIASES[field].map(alias => headerIndexes[alias]).find(value => value !== undefined);
-        record[field] = column === undefined ? "" : this.toText(row[column]);
+        const text = column === undefined ? "" : this.toText(row[column]);
+        record[field] = DATE_FIELDS.has(field) ? this.normalizeDateText(text) : text;
       });
       return record;
     });
@@ -135,6 +147,14 @@ export class ProjectDataParser {
   private static formatDate(value: Date): string {
     if (isNaN(value.getTime())) return "";
     return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+  }
+
+  private static normalizeDateText(value: string): string {
+    const trimmed = value.trim();
+    const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
+    if (!match) return trimmed;
+    const [, day, month, year] = match;
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   }
 
   private static splitCsvLine(line: string): string[] {

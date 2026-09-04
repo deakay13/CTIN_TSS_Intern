@@ -81,6 +81,57 @@ describe("EmployeeCapabilityFormDialog", () => {
     await act(async () => renderer.root.findByType("modal-primary-button" as any).props.onClick());
   };
 
+  it("prefills employee, specialization and region without inferring role or effective date", async () => {
+    const onSave = jest.fn();
+    const renderer = renderDialog({
+      onSave,
+      initialValues: {
+        employeeId: 12,
+        specializationIds: [22],
+        region: "Miền Bắc",
+      },
+    });
+
+    expect(renderer.root.findByType(AdmEmployeePicker).props.value).toBe(12);
+    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([22]);
+    expect(findDropdown(renderer, "Khu vực").props.selectedKey).toBe("Miền Bắc");
+
+    await save(renderer);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByType(TextField)
+      .find((field) => field.props.label === "Ngày bắt đầu hiệu lực")?.props.errorMessage)
+      .toBe("Vui lòng chọn Ngày bắt đầu hiệu lực.");
+  });
+
+  it("keeps edit-item identity values ahead of create initial values", () => {
+    const renderer = renderDialog({
+      item: editItem,
+      initialValues: {
+        employeeId: 13,
+        specializationIds: [23],
+        region: "Miền Nam",
+      },
+    });
+
+    expect(renderer.root.findByType(AdmEmployeePicker).props.value).toBe(12);
+    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([22]);
+    expect(findDropdown(renderer, "Khu vực").props.selectedKey).toBe("Miền Bắc");
+  });
+
+  it("ignores inactive and unknown specialization initial values", () => {
+    const renderer = renderDialog({
+      initialValues: {
+        employeeId: 12,
+        specializationIds: [23, 999],
+        region: "Miền Bắc",
+      },
+    });
+
+    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([]);
+    expect(renderer.root.findAllByProps({ "data-testid": "capability-selection-row" })).toHaveLength(0);
+  });
+
   it("uses Vietnamese labels and only exposes active selector lineage", () => {
     const renderer = renderDialog();
     expect(renderer.root.findByType("side-panel" as any).props).toMatchObject({

@@ -247,4 +247,52 @@ describe('SupportTeamViewModel', () => {
     expect(updatedScope.scopeValueKey).toBe('PRJ_TEST_UPDATED');
     expect(updatedScope.priority).toBe(5);
   });
+
+  it('refreshes only the capability snapshot without reloading team data', async () => {
+    const capabilitySnapshot = {
+      capabilities: [],
+      employees: [],
+      domains: [],
+      specializations: [],
+      projects: [],
+    };
+    const capabilityService = {
+      getSnapshot: jest.fn().mockResolvedValue(capabilitySnapshot),
+    } as any;
+    const teamLoad = jest.spyOn(service, 'getAllTeams');
+    const viewModel = new SupportTeamViewModel(
+      service,
+      undefined,
+      undefined,
+      undefined,
+      capabilityService,
+    );
+
+    await expect(viewModel.refreshCapabilities()).resolves.toBe(true);
+
+    expect(viewModel.capabilitySnapshot).toBe(capabilitySnapshot);
+    expect(teamLoad).not.toHaveBeenCalled();
+    expect(viewModel.capabilityErrorMessage).toBeUndefined();
+  });
+
+  it('fails closed and preserves membership draft when capability refresh fails', async () => {
+    const capabilityService = {
+      getSnapshot: jest.fn().mockRejectedValue(new Error('Mất kết nối')),
+    } as any;
+    const viewModel = new SupportTeamViewModel(
+      service,
+      undefined,
+      undefined,
+      undefined,
+      capabilityService,
+    );
+    viewModel.createNewTeam();
+    viewModel.setFormData({ memberIds: ['NV001'] });
+
+    await expect(viewModel.refreshCapabilities()).resolves.toBe(false);
+
+    expect(viewModel.formData.memberIds).toEqual(['NV001']);
+    expect(viewModel.capabilitySnapshot).toBeUndefined();
+    expect(viewModel.capabilityErrorMessage).toBe('Mất kết nối');
+  });
 });
