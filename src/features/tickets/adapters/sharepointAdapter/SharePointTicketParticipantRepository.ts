@@ -28,8 +28,12 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
     if (existing.items.length > 1) throw new Error(`Duplicate TicketParticipant rows exist for ${participantKey}.`);
     if (existing.items[0]?.Id) {
       // Backfill both Person fields when reactivating a legacy row. The live
-      // list still requires `Participant` as well as canonical `ParticipantId`.
+      // list still requires `Title`, `Participant` and canonical `ParticipantId`.
       await this.updateItem(listTitle, existing.items[0].Id, {
+        // SharePoint keeps the built-in Title column required. Use the same
+        // deterministic key as the idempotency key so reactivation never
+        // changes the participant's business identity.
+        Title: participantKey,
         ParticipantId: participantId,
         ParticipantIdId: participantId,
         IsActive: true,
@@ -37,6 +41,9 @@ export default class SharePointTicketParticipantRepository extends ListRepositor
       return;
     }
     await this.addItem(listTitle, {
+      // The live list keeps the built-in Title column required even though it
+      // is not shown in the TKT UI.
+      Title: participantKey,
       TicketIdId: input.ticketId,
       // The live list still has the legacy required `Participant` Person
       // field alongside the canonical `ParticipantId` field.

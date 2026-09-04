@@ -205,6 +205,7 @@ describe("SharePointTicketParticipantRepository", () => {
     });
 
     expect(addItem).toHaveBeenCalledWith("TSS_TicketParticipants", {
+      Title: "101:27:Collaborator",
       TicketIdId: 101,
       ParticipantId: 27,
       ParticipantIdId: 27,
@@ -227,6 +228,7 @@ describe("SharePointTicketParticipantRepository", () => {
     });
 
     expect(updateItem).toHaveBeenCalledWith("TSS_TicketParticipants", 9, {
+      Title: "101:27:Collaborator",
       ParticipantId: 27,
       ParticipantIdId: 27,
       IsActive: true,

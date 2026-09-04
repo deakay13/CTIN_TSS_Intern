@@ -409,33 +409,36 @@ export const Tickets: React.FC<ITicketsProps> = ({
               placeholder="Mã phiếu, tiêu đề, người yêu cầu, dự án, serial..."
             />
           </div>
-          <DropdownField
-            label="Mức ưu tiên"
-            value={priorityFilter}
-            options={priorityOptions}
-            onChange={(value) => {
-              setPriorityFilter(value);
-              publishServerFilters({ priority: value });
-            }}
-          />
-          <DropdownField
-            label="Trạng thái"
-            value={statusFilter}
-            options={statusOptions}
-            onChange={(value) => {
-              setStatusFilter(value);
-              publishServerFilters({ status: value });
-            }}
-          />
-          {!isMobile && (
-            <ActionButton
-              aria-label="Mở bộ lọc thêm"
-              iconName="Filter"
-              label="Bộ lọc nâng cao"
-              onClick={openMoreFilters}
-              variant="ghost"
+          <div className={styles.quickFilterControls} role="group" aria-label="Bộ lọc nhanh">
+            <DropdownField
+              label="Mức ưu tiên"
+              value={priorityFilter}
+              options={priorityOptions}
+              onChange={(value) => {
+                setPriorityFilter(value);
+                publishServerFilters({ priority: value });
+              }}
             />
-          )}
+            <DropdownField
+              label="Trạng thái"
+              value={statusFilter}
+              options={statusOptions}
+              onChange={(value) => {
+                setStatusFilter(value);
+                publishServerFilters({ status: value });
+              }}
+            />
+            {!isMobile && (
+              <ActionButton
+                aria-label="Mở bộ lọc thêm"
+                className={styles.quickFilterButton}
+                iconName="Filter"
+                label="Bộ lọc nâng cao"
+                onClick={openMoreFilters}
+                variant="ghost"
+              />
+            )}
+          </div>
         </div>
 
         <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />

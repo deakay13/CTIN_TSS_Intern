@@ -167,6 +167,29 @@ describe("Tickets", () => {
     renderer.unmount();
   });
 
+  it("groups priority and status quick filters beside the advanced filter action", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const quickFilters = renderer.root.findByProps({
+      "aria-label": "Bộ lọc nhanh",
+    });
+    expect(quickFilters.findByProps({ label: "Mức ưu tiên" })).toBeDefined();
+    expect(quickFilters.findByProps({ label: "Trạng thái" })).toBeDefined();
+    const advancedFilterButton = quickFilters.findByProps({ label: "Bộ lọc nâng cao" });
+    expect(advancedFilterButton).toBeDefined();
+    expect(advancedFilterButton.props.className).toBe("quickFilterButton");
+    renderer.unmount();
+  });
+
   it("opens a workflow action immediately and accepts a newer Ticket version from the queue", async () => {
     const onRetry = jest.fn();
     const firstVersion = [{ ...tickets[0], version: '\"3\"', status: "InProgress" as const }];
