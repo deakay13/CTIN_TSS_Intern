@@ -69,7 +69,11 @@ class Employees implements IRmaEmployeeDirectoryPort {
 
 class Authorization implements IRmaAuthorizationPort {
   public denied = new Set<string>();
-  public async evaluate(_email: string, action: string): Promise<boolean> { return !this.denied.has(action); }
+  public readonly resources: any[] = [];
+  public async evaluate(_email: string, action: string, resource: any): Promise<boolean> {
+    this.resources.push({ action, resource });
+    return !this.denied.has(action);
+  }
   public async evaluateMany(_email: string, actions: readonly any[]): Promise<any> {
     return Object.fromEntries(actions.map((action) => [action, !this.denied.has(action)]));
   }
@@ -146,6 +150,36 @@ describe("RmaCaseService", () => {
       eligible: false,
       disabledReason: "RMA_TICKET_TERMINAL",
     });
+  });
+
+  test("keeps the active-RMA reason distinct from a missing operating device", async () => {
+    const fixture = createFixture();
+    jest.spyOn((fixture.service as any).mdm, "listEligibleDevices").mockResolvedValue([
+      { ...devices[2], status: "Đã thay thế" },
+    ]);
+
+    await expect(fixture.service.prepareCreate(42, command.actor)).resolves.toMatchObject({
+      eligible: false,
+      disabledReason: "RMA_DEVICE_PROJECT_MISMATCH",
+    });
+  });
+
+  test("passes customer/project keys to scoped authorization for Ticket and RMA resources", async () => {
+    const fixture = createFixture();
+    const created = await fixture.service.create(command);
+    await fixture.service.listPage({}, command.actor);
+
+    expect(fixture.auth.resources).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        action: "rma.create",
+        resource: expect.objectContaining({ customerKey: "CUS-02", projectKey: "PRJ-03" }),
+      }),
+      expect.objectContaining({
+        action: "rma.read",
+        resource: expect.objectContaining({ customerKey: "CUS-02", projectKey: "PRJ-03" }),
+      }),
+    ]));
+    expect(created.projectCode).toBe("PRJ-03");
   });
 
   test("creates idempotently with one case/event and safely retries idempotent post-commit effects", async () => {

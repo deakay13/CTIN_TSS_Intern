@@ -811,9 +811,14 @@ export class RmaWorkflowService {
       ticketId: rmaCase.ticketId,
       customerId: rmaCase.customerId,
       projectId: rmaCase.projectId,
+      customerKey: rmaCase.customerCode || ticket?.customerCode,
+      projectKey: rmaCase.projectCode || ticket?.projectCode,
       ownerId: rmaCase.ownerId,
       assignedTeamKey: ticket?.assignedTeamKey,
       regionKey: ticket?.regionKey,
+      createdByEmail: ticket?.createdByEmail,
+      primaryAssigneeEmail: ticket?.primaryAssigneeEmail || rmaCase.ownerEmail,
+      participantEmails: ticket?.participantEmails,
     };
   }
 

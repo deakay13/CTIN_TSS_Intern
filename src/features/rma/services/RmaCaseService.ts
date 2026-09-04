@@ -109,7 +109,14 @@ export class RmaCaseService {
 
     const ticketDevice = devices.find((device) => device.id === ticket.deviceId);
     const selectedDevice = ticketDevice || devices[0];
-    if (!selectedDevice) return this.disabled("RMA_ACTIVE_CASE_EXISTS", { devices, owners, vendors });
+    if (!selectedDevice) {
+      const allActiveCandidatesOccupied = activeCandidates.length > 0
+        && activeCandidates.every((device) => activeDeviceIds.has(device.id));
+      return this.disabled(
+        allActiveCandidatesOccupied ? "RMA_ACTIVE_CASE_EXISTS" : "RMA_DEVICE_PROJECT_MISMATCH",
+        { devices, owners, vendors },
+      );
+    }
 
     const assignee = ticket.primaryAssigneeEmail
       ? await this.employees.findByEmail(ticket.primaryAssigneeEmail)
@@ -222,6 +229,15 @@ export class RmaCaseService {
         RMA_PERMISSION_ACTION_CODES.read,
         await this.resourceFromCase(item),
       ),
+    })));
+    console.log("[RMA_LIST_VISIBILITY_DEBUG]", visibility.map(({ item, allowed }) => ({
+      id: item.id,
+      ticketId: item.ticketId,
+      customerId: item.customerId,
+      projectId: item.projectId,
+      customerCode: item.customerCode,
+      projectCode: item.projectCode,
+      allowed,
     })));
     const items = visibility.filter((entry) => entry.allowed).map((entry) => entry.item);
     return { items, nextLink: page.nextLink, visibleCount: items.length };
@@ -389,9 +405,14 @@ export class RmaCaseService {
       ticketId: rmaCase.ticketId,
       customerId: rmaCase.customerId,
       projectId: rmaCase.projectId,
+      customerKey: rmaCase.customerCode || ticket?.customerCode,
+      projectKey: rmaCase.projectCode || ticket?.projectCode,
       assignedTeamKey: ticket?.assignedTeamKey,
       regionKey: ticket?.regionKey,
       ownerId: rmaCase.ownerId,
+      createdByEmail: ticket?.createdByEmail,
+      primaryAssigneeEmail: ticket?.primaryAssigneeEmail || rmaCase.ownerEmail,
+      participantEmails: ticket?.participantEmails,
     };
   }
 
@@ -400,8 +421,13 @@ export class RmaCaseService {
       ticketId: ticket.id,
       customerId: ticket.customerId,
       projectId: ticket.projectId,
+      customerKey: ticket.customerCode,
+      projectKey: ticket.projectCode,
       assignedTeamKey: ticket.assignedTeamKey,
       regionKey: ticket.regionKey,
+      createdByEmail: ticket.createdByEmail,
+      primaryAssigneeEmail: ticket.primaryAssigneeEmail,
+      participantEmails: ticket.participantEmails,
     };
   }
 

@@ -31,27 +31,41 @@ export const TicketRmaExtension: React.FC<ITicketRmaExtensionProps> = ({ ticketI
   const [canCreate, setCanCreate] = React.useState<boolean>();
   const [canCorrect, setCanCorrect] = React.useState(false);
   const [disabledReason, setDisabledReason] = React.useState<string>();
+  const [eligibilityState, setEligibilityState] = React.useState<"loading" | "ready">("loading");
 
   React.useEffect(() => {
     let active = true;
+    setEligibilityState("loading");
     void runtime.accessService.resolve(runtime.actor.email).then(async (access) => {
       if (!active) return;
       const allowed = access.can("rma.create");
       setCanCreate(allowed);
       setCanCorrect(access.can("rma.correct"));
-      if (!allowed) return;
+      if (!allowed) {
+        setEligibilityState("ready");
+        return;
+      }
       try {
         const result = await runtime.caseService.prepareCreate(ticketId, runtime.actor);
-        if (active) setDisabledReason(result.eligible ? undefined : result.disabledReason);
+        if (active) {
+          setDisabledReason(result.eligible ? undefined : result.disabledReason);
+          setEligibilityState("ready");
+        }
       } catch {
-        if (active) setDisabledReason("RMA_OPERATION_FAILED");
+        if (active) {
+          setDisabledReason("RMA_OPERATION_FAILED");
+          setEligibilityState("ready");
+        }
       }
     });
     return () => { active = false; };
   }, [runtime, ticketId]);
 
-  if (canCreate !== true) return null;
+  if (canCreate !== true || eligibilityState !== "ready") return null;
   const reason = disabledReason ? eligibilityText[disabledReason] || "Chưa đủ điều kiện tạo RMA" : undefined;
+  if (disabledReason === "RMA_TICKET_TERMINAL") {
+    return <span role="status" title={reason}>RMA không khả dụng: {reason}</span>;
+  }
   return (
     <React.Fragment>
       <ActionButton

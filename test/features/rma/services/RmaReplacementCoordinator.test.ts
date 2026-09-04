@@ -161,8 +161,38 @@ describe("RmaReplacementCoordinator", () => {
     expect((await events.listPage(1)).items.map((item) => [item.eventType, item.persistenceState])).toEqual([
       ["ReplacementFinalized", "Completed"], ["InstallationVerified", "Completed"],
     ]);
+    expect(await events.listPage(1)).toEqual(expect.objectContaining({
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          eventType: "ReplacementFinalized",
+          statusBefore: "GoodDeviceReceived",
+          statusAfter: "InstalledAndVerified",
+        }),
+        expect.objectContaining({
+          eventType: "InstallationVerified",
+          statusBefore: "GoodDeviceReceived",
+          statusAfter: "InstalledAndVerified",
+        }),
+      ]),
+    }));
     expect(effects.keys.size).toBe(2);
     expect(await tickets.getById()).toEqual(ticketBefore);
+  });
+
+  test("reconciles membership, lineage and old-device status on a completed retry", async () => {
+    const { coordinator, cases, mdm, initial } = await makeFixture();
+    const completed = await coordinator.finalize(command(initial.version));
+    mdm.project = { ...mdm.project, deviceIds: [501] };
+    mdm.newDevice = { ...mdm.newDevice as any, projectIds: [] };
+    (mdm.oldDevice as any).status = "Đang hoạt động";
+
+    const retried = await coordinator.finalize(command(completed.version));
+    expect(retried.status).toBe("InstalledAndVerified");
+    expect(mdm.project.deviceIds.filter((id) => id === 777)).toHaveLength(1);
+    expect(mdm.newDevice?.projectIds).toEqual([3]);
+    expect(mdm.oldDevice.status).toBe("Thay thế");
+    expect(mdm.lineage).toMatchObject({ replacementKey: "RMA:1", newDeviceId: 777 });
+    expect((await cases.getById(initial.id))?.consistencyState).toBe("Consistent");
   });
 
   test("retries after a partial external side effect without duplicates", async () => {

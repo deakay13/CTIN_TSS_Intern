@@ -53,7 +53,7 @@ export class RmaReplacementCoordinator {
       existingFinalized
     ) {
       await this.assertAllowed(command.actor.email, await this.resource(current));
-      await this.verifyResolution(current, current.newDeviceId, current.newSerialCandidate);
+      await this.reconcileCommittedReplacement(current);
       const finalized = existingFinalized.persistenceState === "Completed"
         ? existingFinalized
         : await this.events.markCompleted(existingFinalized.id, existingFinalized.version);
@@ -291,15 +291,87 @@ export class RmaReplacementCoordinator {
     }
   }
 
+  /**
+   * A completed Case can still have a partial external write after a legacy
+   * deployment or an interrupted post-commit step. Re-run the deterministic
+   * MDM ensures and read-backs before treating an idempotent retry as done.
+   */
+  private async reconcileCommittedReplacement(rmaCase: IRmaCase): Promise<void> {
+    const ticket = await this.tickets.getById(rmaCase.ticketId);
+    const oldDevice = await this.mdm.getDeviceById(rmaCase.oldDeviceId);
+    const project = await this.mdm.getProjectById(rmaCase.projectId);
+    if (!ticket || !oldDevice || !project) {
+      throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Không tìm thấy Ticket, thiết bị cũ hoặc dự án.");
+    }
+    if (project.customerId !== rmaCase.customerId || project.deviceIds.indexOf(oldDevice.id) < 0) {
+      throw new RmaDomainError("RMA_DEVICE_PROJECT_MISMATCH", "Thiết bị cũ không còn thuộc đúng dự án của RMA.");
+    }
+
+    const normalizedSerial = this.mdm.normalizeSerial(rmaCase.newSerialCandidate || "");
+    const installedAt = this.requiredDate(rmaCase.customerInstalledAt, "CustomerInstalledAt");
+    if (!normalizedSerial || !rmaCase.newDeviceId) {
+      throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiếu dữ liệu xác minh thiết bị thay thế.");
+    }
+
+    const ensuredDevice = await this.mdm.ensureReplacementDevice({
+      rmaCaseId: rmaCase.id,
+      deviceCode: `RMA-${rmaCase.id}`,
+      deviceName: oldDevice.name,
+      normalizedSerial,
+      sourceDeviceId: oldDevice.id,
+      partNumber: oldDevice.partNumber,
+      installationLocation: oldDevice.installationLocation,
+      vendorId: rmaCase.vendorId,
+      status: "Operating",
+      warrantyStartAt: undefined,
+      warrantyEndAt: undefined,
+    });
+    const newDevice = ensuredDevice.value;
+    assertReplacementDevice(newDevice, rmaCase.id, normalizedSerial);
+    if (newDevice.id !== rmaCase.newDeviceId) {
+      throw new RmaDomainError("RMA_OPERATION_FAILED", "Thiết bị thay thế trong Case không khớp Device chuẩn.");
+    }
+
+    const membership = await this.mdm.ensureProjectDeviceMembership({
+      projectId: rmaCase.projectId,
+      deviceId: newDevice.id,
+    });
+    assertReplacementMembership(membership.value, rmaCase, newDevice.id, project.deviceIds);
+
+    const lineage = await this.mdm.ensureReplacementLineage({
+      replacementKey: buildReplacementKey(rmaCase.id),
+      rmaCaseId: rmaCase.id,
+      ticketId: rmaCase.ticketId,
+      oldDeviceId: rmaCase.oldDeviceId,
+      newDeviceId: newDevice.id,
+      ownerId: rmaCase.ownerId,
+      replacementAt: installedAt,
+      receiveDate: this.requiredDate(rmaCase.goodDeviceReceivedAt, "GoodDeviceReceivedAt"),
+      rmaCreatedDate: rmaCase.rmaCreatedAt,
+      rmaCaseNumber: rmaCase.vendorRmaNumber || rmaCase.code,
+      newSerial: newDevice.serialNumber,
+    });
+    assertReplacementLineage(lineage.value, rmaCase, newDevice.id);
+
+    const replaced = await this.mdm.ensureOldDeviceReplaced(oldDevice.id);
+    assertOldDeviceReplaced(replaced.value, oldDevice.id);
+    await this.verifyResolution(rmaCase, newDevice.id, normalizedSerial);
+  }
+
   private async resource(rmaCase: IRmaCase): Promise<IRmaAuthorizationResource> {
     const ticket = await this.tickets.getById(rmaCase.ticketId);
     return {
       ticketId: rmaCase.ticketId,
       customerId: rmaCase.customerId,
       projectId: rmaCase.projectId,
+      customerKey: rmaCase.customerCode || ticket?.customerCode,
+      projectKey: rmaCase.projectCode || ticket?.projectCode,
       ownerId: rmaCase.ownerId,
       assignedTeamKey: ticket?.assignedTeamKey,
       regionKey: ticket?.regionKey,
+      createdByEmail: ticket?.createdByEmail,
+      primaryAssigneeEmail: ticket?.primaryAssigneeEmail || rmaCase.ownerEmail,
+      participantEmails: ticket?.participantEmails,
     };
   }
 
