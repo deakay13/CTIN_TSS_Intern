@@ -29,6 +29,13 @@ const taxonomy: ITeamScopeTaxonomySnapshot = {
 };
 
 describe('TeamRoutingProfilePolicy', () => {
+  it.each([TEAM_REGIONS.NORTH, TEAM_REGIONS.ALL, undefined])('ignores legacy Region %s but still rejects inactive teams', (region) => {
+    const resolved = TeamRoutingProfilePolicy.resolveContext({
+      region: TEAM_REGIONS.SOUTH, domainKey: 'NET', specializationKey: 'NET-DCN',
+    }, taxonomy).value!;
+    expect(TeamRoutingProfilePolicy.evaluate({ ...team, region }, [], taxonomy, resolved).eligible).toBe(true);
+    expect(TeamRoutingProfilePolicy.evaluate({ ...team, region, status: 'Inactive' }, [], taxonomy, resolved).eligible).toBe(false);
+  });
   it('resolves the Ticket Domain/Specialization lineage and preserves Project', () => {
     const result = TeamRoutingProfilePolicy.resolveContext({
       region: TEAM_REGIONS.SOUTH,
@@ -56,7 +63,7 @@ describe('TeamRoutingProfilePolicy', () => {
     expect(result.error).toContain('không thuộc Lĩnh vực');
   });
 
-  it('matches only the team Region; Domain is not a team-level constraint', () => {
+  it('ignores legacy team Region; capability routing determines coverage', () => {
     const resolved = TeamRoutingProfilePolicy.resolveContext({
       region: TEAM_REGIONS.SOUTH,
       domainKey: 'NET',
@@ -71,7 +78,7 @@ describe('TeamRoutingProfilePolicy', () => {
       [],
       taxonomy,
       resolved,
-    ).eligible).toBe(false);
+    ).eligible).toBe(true);
   });
 
   it('lets a nationwide team match a regional Ticket', () => {

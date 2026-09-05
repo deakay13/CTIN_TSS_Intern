@@ -276,7 +276,10 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
   ): Promise<ISupportTeam> {
     const now = new Date().toISOString();
     const newTeam: ISupportTeam = {
-      ...team,
+      teamCode: team.teamCode,
+      teamName: team.teamName,
+      description: team.description,
+      status: team.status,
       id: `team-${Date.now()}`,
       createdDate: now,
       modifiedDate: now,
@@ -296,6 +299,7 @@ export class SupportTeamRepositoryMock implements ISupportTeamRepository {
     const updated: ISupportTeam = {
       ...this._teams[index],
       ...updates,
+      region: this._teams[index].region,
       modifiedDate: new Date().toISOString(),
     };
     this._teams[index] = updated;

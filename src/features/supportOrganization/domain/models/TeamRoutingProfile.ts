@@ -1,5 +1,3 @@
-import type { TeamRegion } from '../../constants';
-
 /**
  * A team's routing coverage is derived from the active capability matrix of
  * its active members. The Domain relationship is retained on each
@@ -7,6 +5,8 @@ import type { TeamRegion } from '../../constants';
  * a team-level constraint or a displayed Team Scope.
  */
 export interface ITeamRoutingCoverageSpecialization {
+  /** Each row keeps the specialization/region pair from actual capabilities. */
+  readonly region: string;
   readonly id: number;
   readonly code: string;
   readonly name: string;
@@ -26,7 +26,6 @@ export interface ITeamRoutingCoverageProject {
 export interface ITeamRoutingCoverage {
   readonly teamId: string;
   readonly teamCode: string;
-  readonly region: TeamRegion;
   readonly activeMemberCount: number;
   readonly activeCapabilityCount: number;
   readonly specializations: readonly ITeamRoutingCoverageSpecialization[];

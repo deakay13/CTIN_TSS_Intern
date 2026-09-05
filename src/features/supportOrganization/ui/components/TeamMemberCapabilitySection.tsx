@@ -17,7 +17,6 @@ import {
 import type { IUserInfo } from "@core/models";
 import { useIsMobile } from "@core/hooks";
 
-import { formatTeamRegionText } from "../../constants";
 import type {
   EmployeeCapabilityRole,
   IEmployeeCapabilitySnapshot,
@@ -133,7 +132,7 @@ const toUserInfo = (
   const specializations = uniqueSpecializationTitles(
     employee,
     viewModel.capabilitySnapshot,
-    { region: viewModel.formData.region },
+    {},
   );
   return {
     id: employee.employeeId,
@@ -284,7 +283,6 @@ export const TeamMemberCapabilitySection: React.FC<
       memberFilter.technologyKey,
       viewModel.availableEmployees,
       viewModel.capabilitySnapshot,
-      viewModel.formData.region,
     ],
   );
 
@@ -293,7 +291,6 @@ export const TeamMemberCapabilitySection: React.FC<
       employee,
       viewModel.capabilitySnapshot,
       {
-        region: viewModel.formData.region,
         domainId: memberFilter.domainId,
         specializationId: memberFilter.specializationId,
       },
@@ -341,7 +338,6 @@ export const TeamMemberCapabilitySection: React.FC<
     .map((employeeId) => toUserInfo(employeeId, viewModel));
 
   const activeFilterLabels = [
-    "Khu vực: " + formatTeamRegionText(viewModel.formData.region),
     selectedDomain ? "Lĩnh vực: " + selectedDomain.text : undefined,
     selectedSpecialization ? "Chuyên môn: " + selectedSpecialization.text : undefined,
     selectedTechnology ? "Công nghệ: " + selectedTechnology.text : undefined,
@@ -373,8 +369,7 @@ export const TeamMemberCapabilitySection: React.FC<
     specializationIds: memberFilter.specializationId === undefined
       ? []
       : [memberFilter.specializationId],
-    region: viewModel.formData.region,
-  }), [memberFilter.specializationId, viewModel.formData.region]);
+  }), [memberFilter.specializationId]);
 
   const retryCapabilities = async (): Promise<void> => {
     const request = viewModel.refreshCapabilities();
@@ -588,7 +583,7 @@ export const TeamMemberCapabilitySection: React.FC<
             && memberFilter.specializationId !== undefined
             && eligibleEmployees.length === 0 && (
               <MessageBar messageBarType={MessageBarType.warning} role="status">
-                Không tìm thấy nhân sự đang hoạt động có Chuyên môn phù hợp với Khu vực của nhóm.
+                Không tìm thấy nhân sự đang hoạt động có Chuyên môn phù hợp với bộ lọc.
               </MessageBar>
             )}
 
@@ -690,7 +685,7 @@ export const TeamMemberCapabilitySection: React.FC<
             ? TeamMemberEligibilityPolicy.getMatchingCapabilities(
               employee,
               viewModel.capabilitySnapshot,
-              { region: viewModel.formData.region },
+              {},
             )
             : [];
           return (
@@ -725,7 +720,7 @@ export const TeamMemberCapabilitySection: React.FC<
 
                 {capabilities.length === 0 ? (
                   <span role="status" style={{ color: "#b45309", fontSize: "13px" }}>
-                    Không còn đủ điều kiện năng lực cho Khu vực của nhóm.
+                    Không còn năng lực đang hiệu lực phù hợp.
                   </span>
                 ) : capabilities.map((capability) => (
                   <div

@@ -137,7 +137,7 @@ describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
     ['mobile', ResponsiveMode.small],
     ['tablet', ResponsiveMode.medium],
     ['desktop', ResponsiveMode.large],
-  ])('renders the region field and does not render a team Domain field at the %s checkpoint', async (_label, mode) => {
+  ])('does not render team Region or Domain fields at the %s checkpoint', async (_label, mode) => {
     setResponsiveMode(mode);
     const employeeRepo = new TssEmployeeRepositoryMock();
     const teamRepo = new SupportTeamRepositoryMock();
@@ -166,7 +166,7 @@ describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
 
     const labeledFields = component.root.findAll((node: any) =>
       node.props?.label === 'Khu vực' || node.props?.label === 'Lĩnh vực hỗ trợ' || node.props?.label === 'Chuyên môn hỗ trợ');
-    expect(labeledFields.some((node: any) => node.props.label === 'Khu vực' && node.props.required)).toBe(true);
+    expect(labeledFields.some((node: any) => node.props.label === 'Khu vực' && node.props.required)).toBe(false);
     expect(labeledFields.some((node: any) => node.props.label === 'Lĩnh vực hỗ trợ')).toBe(false);
     expect(labeledFields.some((node: any) => node.props.label === 'Chuyên môn hỗ trợ')).toBe(false);
   });

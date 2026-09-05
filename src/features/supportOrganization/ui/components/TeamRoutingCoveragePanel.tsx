@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { Icon, MessageBar, MessageBarType, Spinner, SpinnerSize, Stack, Text } from '@fluentui/react';
 import type { ITeamRoutingCoverage } from '../../domain/models/TeamRoutingProfile';
-import { formatTeamRegionText } from '../../constants';
 
 export interface ITeamRoutingCoveragePanelProps {
   readonly coverage?: ITeamRoutingCoverage;
@@ -37,6 +36,8 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
           flex-wrap: wrap;
           gap: 6px;
         }
+        .team-routing-coverage-grid > div { min-width: 0; }
+        .team-routing-coverage-chips > span { max-width: 100%; overflow-wrap: anywhere; }
         @media (max-width: 1024px) {
           .team-routing-coverage-grid { grid-template-columns: 1fr; gap: 10px; }
         }
@@ -54,7 +55,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
           </Text>
         </Stack>
         <Text styles={{ root: { color: '#475569', fontSize: '12px', lineHeight: 1.5 } }}>
-          Hệ thống tự suy ra phạm vi nhận Ticket từ Chuyên môn và Dự án của thành viên đang hoạt động.
+          Hệ thống tự suy ra phạm vi nhận Ticket từ Chuyên môn, Khu vực hỗ trợ và Dự án của thành viên đang hoạt động.
         </Text>
       </Stack>
 
@@ -75,10 +76,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
         <div className="team-routing-coverage-grid">
           <div>
             <Text variant="smallPlus" styles={{ root: { color: '#64748b', fontWeight: 600 } }}>
-              Khu vực
-            </Text>
-            <Text block styles={{ root: { color: '#0f172a', fontWeight: 600, marginTop: 4 } }}>
-              {formatTeamRegionText(coverage.region)}
+              Năng lực thành viên
             </Text>
             <Text block styles={{ root: { color: '#64748b', fontSize: '12px', marginTop: 6 } }}>
               {coverage.activeMemberCount} thành viên · {coverage.activeCapabilityCount} năng lực đang hiệu lực
@@ -92,7 +90,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
             {coverage.specializations.length > 0 ? (
               <Stack tokens={{ childrenGap: 8 }} style={{ marginTop: 6 }}>
                 {coverage.specializations.map((specialization) => (
-                  <div key={`${specialization.domainId}:${specialization.id}`}>
+                  <div key={`${specialization.domainId}:${specialization.id}:${specialization.region}`}>
                     <div className="team-routing-coverage-chips">
                       <span
                         style={{
@@ -105,7 +103,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
                           fontWeight: 600,
                         }}
                       >
-                        {specialization.code} · {specialization.name}
+                        {specialization.code} · {specialization.name} · {specialization.region}
                       </span>
                       <span style={{ color: '#64748b', fontSize: '11px', alignSelf: 'center' }}>
                         {specialization.memberCount} thành viên · {specialization.appliesToAllProjects
@@ -120,7 +118,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
               </Stack>
             ) : (
               <Text block styles={{ root: { color: '#92400e', fontSize: '12px', marginTop: 6 } }}>
-                Chưa có Chuyên môn đang hiệu lực phù hợp với Khu vực của nhóm.
+                Chưa có Chuyên môn đang hiệu lực của thành viên.
               </Text>
             )}
           </div>

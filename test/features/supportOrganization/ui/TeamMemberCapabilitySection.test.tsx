@@ -211,7 +211,7 @@ describe("TeamMemberCapabilitySection", () => {
     ]));
   });
 
-  it("opens explicit capability creation with selected specialization and team region", async () => {
+  it("opens capability creation with specialization but no implicit team region", async () => {
     const viewModel = createViewModel();
     const renderer = await renderSection(viewModel);
     const domain = renderer.root.findAllByType(Dropdown)
@@ -230,7 +230,6 @@ describe("TeamMemberCapabilitySection", () => {
     );
     expect(quickCreate.props.initialValues).toEqual({
       specializationIds: [11],
-      region: "Miền Bắc",
     });
 
     await act(async () => quickCreate.props.onCreated());

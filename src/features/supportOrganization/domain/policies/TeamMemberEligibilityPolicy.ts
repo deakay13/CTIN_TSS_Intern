@@ -17,7 +17,7 @@ export interface ITeamMemberEligibilityFilter {
 /**
  * Resolves the employees that can be suggested while a support team is being
  * configured. A team has no Domain field of its own; when the capability
- * matrix is available, any active capability matching the team's Region makes
+ * matrix is available, any effective capability matching explicit filters makes
  * an employee eligible. This allows one team to contain members from several
  * Domains and Specializations.
  */
@@ -75,6 +75,7 @@ export class TeamMemberEligibilityPolicy {
   }
 
   private static matchesTeamRegion(capabilityRegion?: string, teamRegion?: string): boolean {
+    if (!teamRegion) return true;
     if (normalizeTeamRegionKey(teamRegion) === TEAM_REGIONS.ALL) return true;
     return isRegionMatch(capabilityRegion, teamRegion);
   }

@@ -29,6 +29,21 @@ const ticket = {
 } as const;
 
 describe("SharePointSlaRecipientResolver", () => {
+  it.each(['Miền Nam', undefined])('uses ticket region %s, never legacy team region for leadership', async (region) => {
+    const assignments = { getAllAssignments: jest.fn().mockResolvedValue(
+      ['North', 'South'].map((key, id) => ({
+        id, principalKey: `${key}@ctin.vn`, principalType: 'User', isActive: true,
+        permissionSetCode: 'REP_LEADERSHIP_VIEWER',
+        dataScopeJson: JSON.stringify({ scopeType: 'Region', keys: [key] }),
+      })),
+    ) };
+    const teams = { getTeamByCode: jest.fn().mockResolvedValue({ region: 'Miền Bắc' }) };
+    const resolver = new SharePointSlaRecipientResolver(assignments as never, teams as never,
+      { getAll: jest.fn().mockResolvedValue([employee('north', 'North@ctin.vn'), employee('south', 'South@ctin.vn')]) } as never);
+    const result = await resolver.resolve({ ...ticket, region }, ['Leadership']);
+    expect(result.targets.Leadership).toEqual(region ? ['south@ctin.vn'] : []);
+    expect(teams.getTeamByCode).not.toHaveBeenCalled();
+  });
   it("resolves assignee, the active primary leader of the assigned Team, and scoped leadership", async () => {
     const assignments = {
       getAllAssignments: jest.fn().mockResolvedValue([

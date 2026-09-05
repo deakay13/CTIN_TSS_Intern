@@ -7,7 +7,6 @@ import { TEAM_REGIONS } from '../../../../src/features/supportOrganization/const
 const coverage: ITeamRoutingCoverage = {
   teamId: 'team-south',
   teamCode: 'TEAM_SOUTH',
-  region: TEAM_REGIONS.SOUTH,
   activeMemberCount: 2,
   activeCapabilityCount: 3,
   appliesToAllProjects: true,
@@ -15,6 +14,7 @@ const coverage: ITeamRoutingCoverage = {
   specializations: [
     {
       id: 11,
+      region: TEAM_REGIONS.NORTH,
       code: 'NET-DCN',
       name: 'Data Center Network',
       domainId: 1,
@@ -24,6 +24,7 @@ const coverage: ITeamRoutingCoverage = {
     },
     {
       id: 12,
+      region: TEAM_REGIONS.SOUTH,
       code: 'APP-ERP',
       name: 'ERP',
       domainId: 2,

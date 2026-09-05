@@ -1,4 +1,4 @@
-import { TEAM_REGIONS, normalizeTeamRegionKey } from '../../constants';
+import { normalizeTeamRegionKey } from '../../constants';
 import type { ISupportTeam } from '../models/SupportTeam';
 import type { ITicketRoutingContext } from '../models/RoutingContext';
 import type { ITeamScopeTaxonomySnapshot } from '../models/TeamScopeReference';
@@ -67,7 +67,7 @@ export class TeamRoutingProfilePolicy {
   }
 
   /**
-   * A team contributes only its Region at team level. The actual
+   * A team contributes its active status at team level. The actual
    * Domain/Specialization/Project coverage is evaluated against the active
    * capabilities of the team's active members by TeamMemberRoutingPolicy.
    * The unused arguments remain in the signature so callers can migrate
@@ -83,17 +83,10 @@ export class TeamRoutingProfilePolicy {
       return { eligible: false, matchReasons: [], reason: 'Nhóm đã ngừng hoạt động.' };
     }
 
-    const teamRegion = normalizeTeamRegionKey(team.region);
-    const regionMatches = teamRegion === TEAM_REGIONS.ALL || teamRegion === context.region;
-    if (!regionMatches) {
-      return { eligible: false, matchReasons: [], reason: 'Khu vực của Nhóm không khớp Ticket.' };
-    }
-
     return {
       eligible: true,
       matchReasons: [
-        `Khớp Khu vực: ${team.region}`,
-        'Phạm vi Lĩnh vực/Chuyên môn/Dự án được suy ra từ ma trận năng lực thành viên.',
+        'Phạm vi Khu vực/Lĩnh vực/Chuyên môn/Dự án được suy ra từ ma trận năng lực thành viên.',
         `Cần thành viên có Chuyên môn: ${context.specializationCode} · ${context.specializationName}`,
       ],
     };

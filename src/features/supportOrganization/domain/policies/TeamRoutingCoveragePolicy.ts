@@ -1,5 +1,3 @@
-import { isRegionMatch } from '@features/supportCore';
-import { TEAM_REGIONS, normalizeTeamRegionKey } from '../../constants';
 import type { IEmployeeCapability, IEmployeeCapabilitySnapshot } from '../models/EmployeeCapability';
 import type { ITeamRoutingCoverage, ITeamRoutingCoverageProject, ITeamRoutingCoverageSpecialization } from '../models/TeamRoutingProfile';
 import type { ISupportTeam } from '../models/SupportTeam';
@@ -36,12 +34,11 @@ export class TeamRoutingCoveragePolicy {
         this.getEmployeeCapabilities(employee, snapshot)
           .filter((capability) => this.isEffective(capability))
           .filter((capability) => this.isActiveTaxonomyCapability(capability, snapshot))
-          .filter((capability) => this.matchesTeamRegion(capability.region, team.region))
           .forEach((capability) => {
             activeCapabilityCount += 1;
             coveredMemberIds.add(member.employeeId);
 
-            const specializationKey = `${capability.domainId}:${capability.specializationId}`;
+            const specializationKey = `${capability.domainId}:${capability.specializationId}:${capability.region}`;
             const existingSpecialization = specializationMap.get(specializationKey);
             if (existingSpecialization) {
               existingSpecialization.memberIds.add(member.employeeId);
@@ -83,6 +80,7 @@ export class TeamRoutingCoveragePolicy {
     const specializations: ITeamRoutingCoverageSpecialization[] = Array.from(specializationMap.values())
       .map(({ capability, memberIds, projects: specializationProjects, appliesToAllProjects: specializationAppliesToAllProjects }) => ({
         id: capability.specializationId,
+        region: capability.region,
         code: capability.specializationCode,
         name: capability.specializationTitle,
         domainId: capability.domainId,
@@ -98,7 +96,6 @@ export class TeamRoutingCoveragePolicy {
     return {
       teamId: team.id,
       teamCode: team.teamCode,
-      region: team.region,
       activeMemberCount: coveredMemberIds.size,
       activeCapabilityCount,
       specializations,
@@ -176,8 +173,4 @@ export class TeamRoutingCoveragePolicy {
     return Boolean(specialization?.isActive && domain?.isActive && projectIsActive);
   }
 
-  private static matchesTeamRegion(capabilityRegion?: string, teamRegion?: string): boolean {
-    if (normalizeTeamRegionKey(teamRegion) === TEAM_REGIONS.ALL) return true;
-    return isRegionMatch(capabilityRegion, teamRegion);
-  }
 }

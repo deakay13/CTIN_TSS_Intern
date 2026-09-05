@@ -15,13 +15,13 @@ describe('SharePointDataScopeCatalogSearchProvider', () => {
       items: [{
         key: 'TEAM_NORTH_L1',
         label: 'Đội L1 miền Bắc',
-        description: 'Khu vực: Miền Bắc',
+        description: 'Mã nhóm: TEAM_NORTH_L1',
       }],
       continuationToken: 'https://site/_api/next-page',
     });
 
     expect(getItems).toHaveBeenCalledWith('TSS_SupportTeams', {
-      select: ['TeamCode', 'TeamName', 'Region', 'IsActive'],
+      select: ['TeamCode', 'TeamName', 'IsActive'],
       filter: "IsActive eq true and (startswith(TeamCode,'north') or startswith(TeamName,'north'))",
       top: 30,
     }, undefined);
@@ -61,7 +61,7 @@ describe('SharePointDataScopeCatalogSearchProvider', () => {
     });
 
     await expect(repository.resolveKeys('Team', [' team_a ', 'TEAM_A', 'MISSING'])).resolves.toEqual({
-      items: [{ key: 'TEAM_A', label: 'Đội A', description: 'Khu vực: Miền Nam' }],
+      items: [{ key: 'TEAM_A', label: 'Đội A', description: 'Mã nhóm: TEAM_A' }],
       unavailableKeys: ['MISSING'],
     });
   });

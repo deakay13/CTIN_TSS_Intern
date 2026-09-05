@@ -3,6 +3,19 @@ import { SharePointTssEmployeeRepository } from '../../../../src/features/suppor
 import { TSS_ROLES } from '../../../../src/features/supportOrganization/constants';
 
 describe('SharePointSupportTeamRepository', () => {
+  it('creates without Region and never overwrites historical Region on update', async () => {
+    const repository = new SharePointSupportTeamRepository({} as any);
+    const raw = { Id: 10, TeamCode: 'TEAM', TeamName: 'Nhóm', IsActive: true };
+    const add = jest.spyOn(repository as any, 'addItem').mockResolvedValue(raw);
+    const created = await repository.addTeam({ teamCode: 'TEAM', teamName: 'Nhóm', status: 'Active' });
+    expect(add.mock.calls[0][1]).not.toHaveProperty('Region');
+    expect(created.region).toBeUndefined();
+    const update = jest.spyOn(repository as any, 'updateItem').mockResolvedValue(undefined);
+    jest.spyOn(repository as any, 'getItemById').mockResolvedValue({ ...raw, Region: 'Miền Bắc' });
+    const updated = await repository.updateTeam('10', { teamName: 'Nhóm mới', region: 'Miền Nam' });
+    expect(update.mock.calls[0][2]).not.toHaveProperty('Region');
+    expect(updated.region).toBe('Miền Bắc');
+  });
   afterEach(() => {
     jest.restoreAllMocks();
   });

@@ -8,8 +8,7 @@ import { RoutingService } from '../../services/RoutingService';
 import { ITeamScopeRepository } from '../../repositories/ITeamScopeRepository';
 import { ISupportTeamRepository } from '../../repositories/ISupportTeamRepository';
 import { MockTeamScopeRepository } from '../../repositories/MockTeamScopeRepository';
-import { TEAM_MEMBER_ROLES, TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
-import { isRegionMatch } from '@features/supportCore';
+import { TEAM_MEMBER_ROLES } from '../../constants';
 import { PERMISSION_ACTION_CODES } from '../../../supportAccess/constants';
 import type { IAdmActionAuthorizer } from '../../../supportAccess/services/AdmAccessService';
 import type { EmployeeCapabilityService } from '../../services/EmployeeCapabilityService';
@@ -24,7 +23,6 @@ import { TeamRoutingCoveragePolicy } from '../../domain/policies/TeamRoutingCove
 export interface ISupportTeamFormData {
   teamCode: string;
   teamName: string;
-  region: TeamRegion;
   description?: string;
   status: 'Active' | 'Inactive';
   primaryLeaderId: string;
@@ -44,7 +42,6 @@ export class SupportTeamViewModel {
   public isCapabilityLoading: boolean = false;
   public capabilityErrorMessage: string | undefined = undefined;
   public searchQuery: string = '';
-  public regionFilter: string = 'ALL';
   public statusFilter: string = 'ALL';
   public isEditing: boolean = false;
   public isSaving: boolean = false;
@@ -59,7 +56,6 @@ export class SupportTeamViewModel {
   public formData: ISupportTeamFormData = {
     teamCode: '',
     teamName: '',
-    region: TEAM_REGIONS.NORTH,
     description: '',
     status: 'Active',
     primaryLeaderId: '',
@@ -159,7 +155,6 @@ export class SupportTeamViewModel {
       this.availableEmployees,
       this.capabilitySnapshot,
       {
-        region: this.formData.region,
         requireCapability: Boolean(this.capabilityService),
         ...filter,
       },
@@ -246,7 +241,6 @@ export class SupportTeamViewModel {
         this.formData = {
           teamCode: team.teamCode,
           teamName: team.teamName,
-          region: team.region,
           description: team.description || '',
           status: team.status,
           primaryLeaderId: primary ? this.resolveToEmployeeKey(primary.employeeId) : '',
@@ -294,7 +288,6 @@ export class SupportTeamViewModel {
     this.formData = {
       teamCode: '',
       teamName: '',
-      region: TEAM_REGIONS.NORTH,
       description: '',
       status: 'Active',
       primaryLeaderId: '',
@@ -316,24 +309,10 @@ export class SupportTeamViewModel {
     if (patch.teamName !== undefined) this.teamNameError = undefined;
     if (patch.primaryLeaderId !== undefined) this.primaryLeaderError = undefined;
 
-    if (patch.region !== undefined && this.capabilitySnapshot) {
-      const eligibleIds = new Set(this.getEligibleEmployees().map((employee) => employee.employeeId));
-      const isEligible = (employeeId: string): boolean => eligibleIds.has(employeeId);
-      const memberIds = this.formData.memberIds.filter(isEligible);
-      const backupIds = this.formData.backupIds.filter(isEligible);
-      const primaryLeaderId = this.formData.primaryLeaderId && isEligible(this.formData.primaryLeaderId)
-        ? this.formData.primaryLeaderId
-        : '';
-      this.formData = { ...this.formData, primaryLeaderId, memberIds, backupIds };
-    }
   }
 
   public setSearchQuery(query: string): void {
     this.searchQuery = query;
-  }
-
-  public setRegionFilter(region: string): void {
-    this.regionFilter = region;
   }
 
   public setStatusFilter(status: string): void {
@@ -375,7 +354,7 @@ export class SupportTeamViewModel {
       ].filter(Boolean);
       const invalidAssignedIds = assignedIds.filter((id) => !eligibleIds.has(id));
       if (invalidAssignedIds.length > 0) {
-        this.errorMessage = 'Mọi nhân sự trong nhóm phải có ít nhất một Chuyên môn đang hiệu lực khớp Khu vực của nhóm.';
+        this.errorMessage = 'Mọi nhân sự trong nhóm phải có ít nhất một Chuyên môn đang hiệu lực.';
         hasValidationError = true;
       }
     }
@@ -476,7 +455,6 @@ export class SupportTeamViewModel {
           {
             teamCode: this.formData.teamCode,
             teamName: this.formData.teamName,
-            region: this.formData.region,
           description: this.formData.description,
           status: 'Inactive',
         },
@@ -491,7 +469,6 @@ export class SupportTeamViewModel {
           {
             teamCode: this.formData.teamCode,
             teamName: this.formData.teamName,
-            region: this.formData.region,
             description: this.formData.description,
             status: 'Inactive',
           },
@@ -513,10 +490,6 @@ export class SupportTeamViewModel {
             timestamp: new Date().toISOString(),
             selectedTeamId: this.selectedTeamId,
             resultTeam: createdResult,
-            regionInfo: {
-              rawSavedValueInDb: createdResult?.region,
-              formattedVietnameseDisplay: formatTeamRegionText(createdResult?.region),
-            },
             message: msg,
           },
           null,
@@ -576,10 +549,6 @@ export class SupportTeamViewModel {
         if (!codeMatch && !nameMatch && !descMatch) {
           return false;
         }
-      }
-
-      if (!isRegionMatch(t.region, this.regionFilter)) {
-        return false;
       }
 
       if (this.statusFilter && this.statusFilter !== 'ALL') {

@@ -190,7 +190,6 @@ export class SharePointDataScopeCatalogSearchProvider
           select: [
             DATA_SCOPE_CATALOG_FIELDS.team.code,
             DATA_SCOPE_CATALOG_FIELDS.team.name,
-            DATA_SCOPE_CATALOG_FIELDS.team.region,
             DATA_SCOPE_CATALOG_FIELDS.team.isActive,
           ],
         };
@@ -228,7 +227,7 @@ export class SharePointDataScopeCatalogSearchProvider
         return {
           key: this.readString(item[DATA_SCOPE_CATALOG_FIELDS.team.code]),
           label: this.readString(item[DATA_SCOPE_CATALOG_FIELDS.team.name]),
-          description: `Khu vực: ${this.toRegionLabel(this.readString(item[DATA_SCOPE_CATALOG_FIELDS.team.region]))}`,
+          description: `Mã nhóm: ${this.readString(item[DATA_SCOPE_CATALOG_FIELDS.team.code])}`,
         };
       case 'Project': {
         const customer = item[DATA_SCOPE_CATALOG_FIELDS.project.customer];

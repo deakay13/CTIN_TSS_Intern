@@ -5,7 +5,7 @@ import { ITicketRoutingContext, ITeamMatchScore, ITeamRoutingResult } from '../d
 import { TeamScopeMatcher, ISupportTeamSimple } from '../domain/policies/TeamScopeMatcher';
 import { RoutingConflictDetector } from '../domain/policies/RoutingConflictDetector';
 import { RoutingPriorityPolicy } from '../domain/policies/RoutingPriorityPolicy';
-import { normalizeTeamRegionKey, TEAM_REGIONS } from '../constants';
+import { normalizeTeamRegionKey } from '../constants';
 import type { IRoutingSuggestionProvider } from './IRoutingSuggestionProvider';
 import { TeamScopeReferenceService } from './TeamScopeReferenceService';
 import { TeamRoutingProfilePolicy } from '../domain/policies/TeamRoutingProfilePolicy';
@@ -81,7 +81,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
       });
 
       if (eligibleTeamIds.size === 0) {
-        return this.manualResult('Không tìm thấy Nhóm active có cùng Khu vực và ít nhất một nhân sự đúng Chuyên môn Ticket trong ma trận năng lực.');
+        return this.manualResult('Không tìm thấy nhóm đang hoạt động có nhân sự đủ năng lực theo Chuyên môn, Khu vực và Dự án của Ticket.');
       }
 
       const eligibleMemberIdsByTeam = new Map<string, readonly string[]>();
@@ -288,12 +288,6 @@ export class RoutingService implements IRoutingSuggestionProvider {
         const existingTeam = teamsById.get(s.teamId);
         const candidateTeam = teamsById.get(scope.teamId);
         if (existingTeam && candidateTeam) {
-          const existingRegion = normalizeTeamRegionKey(existingTeam.region);
-          const candidateRegion = normalizeTeamRegionKey(candidateTeam.region);
-          const regionsOverlap = existingRegion === candidateRegion
-            || existingRegion === TEAM_REGIONS.ALL
-            || candidateRegion === TEAM_REGIONS.ALL;
-          if (!regionsOverlap) return false;
           if (scope.priority !== undefined && s.priority !== scope.priority) return false;
         }
       }

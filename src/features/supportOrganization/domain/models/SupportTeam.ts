@@ -4,7 +4,8 @@ export interface ISupportTeam {
   id: string;
   teamCode: string;
   teamName: string;
-  region: TeamRegion;
+  /** @deprecated Historical value only; never a routing constraint. */
+  region?: TeamRegion;
   description?: string;
   status: 'Active' | 'Inactive';
   createdDate: string;

@@ -69,10 +69,23 @@ const snapshot: IEmployeeCapabilitySnapshot = {
 };
 
 describe('TeamRoutingCoveragePolicy', () => {
+  it('preserves specialization-region pairs across regions without inventing cross products', () => {
+    const coverage = TeamRoutingCoveragePolicy.build(team, members, employees, {
+      ...snapshot,
+      capabilities: snapshot.capabilities.map((capability, index) => ({
+        ...capability,
+        region: index === 0 ? TEAM_REGIONS.NORTH : TEAM_REGIONS.SOUTH,
+      })),
+    });
+    expect(coverage.activeCapabilityCount).toBe(2);
+    expect(coverage.specializations.map((row) => [row.code, row.region])).toEqual([
+      ['APP-ERP', TEAM_REGIONS.SOUTH], ['NET-DCN', TEAM_REGIONS.NORTH],
+    ]);
+  });
   it('derives multiple Specializations across multiple Domains without a team Domain', () => {
     const coverage = TeamRoutingCoveragePolicy.build(team, members, employees, snapshot);
 
-    expect(coverage.region).toBe(TEAM_REGIONS.SOUTH);
+    expect(coverage).not.toHaveProperty('region');
     expect(coverage.activeMemberCount).toBe(2);
     expect(coverage.activeCapabilityCount).toBe(2);
     expect(coverage.specializations.map((item) => item.code)).toEqual(['APP-ERP', 'NET-DCN']);
@@ -84,7 +97,7 @@ describe('TeamRoutingCoveragePolicy', () => {
       .toEqual(['PRJ-CRM']);
   });
 
-  it('ignores inactive, expired, and wrong-region capabilities', () => {
+  it('ignores inactive and expired capabilities', () => {
     const coverage = TeamRoutingCoveragePolicy.build(team, members, employees, {
       ...snapshot,
       capabilities: snapshot.capabilities.map((capability, index) => ({

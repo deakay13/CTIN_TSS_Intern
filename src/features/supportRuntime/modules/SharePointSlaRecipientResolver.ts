@@ -138,10 +138,8 @@ export default class SharePointSlaRecipientResolver {
         return (!!ticket.assignedTeamId && keys.indexOf(String(ticket.assignedTeamId)) >= 0) ||
           (!!ticket.assignedTeamCode && keys.indexOf(ticket.assignedTeamCode.toLowerCase()) >= 0);
       case "Region": {
-        if (!ticket.assignedTeamCode) return false;
-        const team = await this.getTeam(ticket.assignedTeamCode);
-        if (!team?.region) return false;
-        const expected = this.normalizeRegion(String(team.region));
+        if (!ticket.region) return false;
+        const expected = this.normalizeRegion(ticket.region);
         return keys.some((key) => this.normalizeRegion(key) === expected);
       }
       default:

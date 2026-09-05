@@ -28,7 +28,6 @@ import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
 import { ISupportTeam } from '../../domain/models';
-import { TEAM_REGIONS, TeamRegion, formatTeamRegionText } from '../../constants';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { useToast } from '@core/ui/Toast';
 import { useIsMobile } from '@core/hooks';
@@ -49,21 +48,6 @@ export interface ISupportTeamMasterDetailPanelProps {
   employeeCapabilityService?: EmployeeCapabilityService;
   permissionSets?: any[]; // using any[] to avoid importing PermissionSet if not already imported
 }
-
-const REGION_OPTIONS: IDropdownOption[] = [
-  { key: 'ALL', text: 'Tất cả khu vực' },
-  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc' },
-  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung' },
-  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam' },
-  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc' },
-];
-
-const FORM_REGION_OPTIONS: IDropdownOption[] = [
-  { key: TEAM_REGIONS.NORTH, text: 'Miền Bắc' },
-  { key: TEAM_REGIONS.CENTRAL, text: 'Miền Trung' },
-  { key: TEAM_REGIONS.SOUTH, text: 'Miền Nam' },
-  { key: TEAM_REGIONS.ALL, text: 'Toàn quốc' },
-];
 
 const STATUS_OPTIONS: IDropdownOption[] = [
   { key: 'ALL', text: 'Tất cả trạng thái' },
@@ -438,13 +422,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     forceUpdate();
   };
 
-  const handleRegionFilterChange = (_: unknown, option?: IDropdownOption) => {
-    if (option) {
-      viewModel.setRegionFilter(String(option.key));
-      forceUpdate();
-    }
-  };
-
   const handleStatusFilterChange = (_: unknown, option?: IDropdownOption) => {
     if (option) {
       viewModel.setStatusFilter(String(option.key));
@@ -748,12 +725,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
 
         <Stack horizontal={!isMobile} tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
           <Dropdown
-            selectedKey={viewModel.regionFilter}
-            options={REGION_OPTIONS}
-            onChange={handleRegionFilterChange}
-            styles={DROPDOWN_STYLES}
-          />
-          <Dropdown
             selectedKey={viewModel.statusFilter}
             options={STATUS_OPTIONS}
             onChange={handleStatusFilterChange}
@@ -842,11 +813,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                <Icon iconName="Tag" style={{ fontSize: '12px', color: '#8b5cf6' }} />
                                <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{team.teamCode}</span>
-                            </div>
-                            <span style={{ color: '#c8c6c4' }}>•</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                               <Icon iconName="POI" style={{ fontSize: '12px', color: '#10b981' }} />
-                               <span>{formatTeamRegionText(team.region)}</span>
                             </div>
                           </div>
                           
@@ -1002,8 +968,8 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               <Pivot aria-label="Support Team Details" styles={PANEL_PIVOT_STYLES}>
               <PivotItem headerText="Thông tin chung" itemIcon="Info">
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
-                  <Stack horizontal tokens={{ childrenGap: 12 }}>
-                    <div style={{ flex: 1 }}>
+                  <Stack horizontal={!isMobile} tokens={{ childrenGap: 12 }} data-testid="team-general-fields">
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <TextField
                         label="Mã Nhóm"
                         required
@@ -1017,7 +983,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         }}
                       />
                     </div>
-                    <div style={{ flex: 2 }}>
+                    <div style={{ flex: 2, minWidth: 0 }}>
                       <TextField
                         label="Tên Nhóm Hỗ trợ"
                         required
@@ -1034,22 +1000,6 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   </Stack>
 
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
-                    <div style={{ flex: 1 }}>
-                      <Dropdown
-                        label="Khu vực"
-                        required
-                        disabled={!viewModel.isEditing}
-                        selectedKey={viewModel.formData.region}
-                        options={FORM_REGION_OPTIONS}
-                        styles={FORM_DROPDOWN_STYLES}
-                        onChange={(_, opt) => {
-                          if (opt) {
-                            viewModel.setFormData({ region: opt.key as TeamRegion });
-                            forceUpdate();
-                          }
-                        }}
-                      />
-                    </div>
                     <div style={{ flex: 1 }}>
                       <Dropdown
                         label="Trạng thái"

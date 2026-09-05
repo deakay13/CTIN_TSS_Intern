@@ -3,7 +3,7 @@ import { SupportOrganizationService } from '../../../../src/features/supportOrga
 import { TssEmployeeRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/TssEmployeeRepositoryMock';
 import { SupportTeamRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/SupportTeamRepositoryMock';
 import { HrmReadRepositoryMock } from '../../../../src/features/supportOrganization/repositories/mocks/HrmReadRepositoryMock';
-import { TEAM_REGIONS, TEAM_MEMBER_ROLES } from '../../../../src/features/supportOrganization/constants';
+import { TEAM_MEMBER_ROLES } from '../../../../src/features/supportOrganization/constants';
 import { MockTeamScopeRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeRepository';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
 
@@ -38,6 +38,7 @@ describe('SupportTeamViewModel', () => {
     expect(vm.teamMembers.length).toBeGreaterThan(0);
     expect(vm.formData.teamCode).toBe('TEAM_NET_HN');
     expect(vm.formData.primaryLeaderId).toBe('NV002');
+    expect(vm.formData).not.toHaveProperty('region');
   });
 
   it('should prepare form for creating team', () => {
@@ -69,7 +70,6 @@ describe('SupportTeamViewModel', () => {
     vm.setFormData({
       teamCode: 'TEAM_DEV_HCM',
       teamName: 'Đội Phát triển HCM',
-      region: TEAM_REGIONS.SOUTH,
       status: 'Active',
       primaryLeaderId: 'NV001',
       memberIds: ['NV003'],
@@ -79,6 +79,8 @@ describe('SupportTeamViewModel', () => {
     expect(result).toBe(true);
     expect(vm.successMessage).toBe('Tạo mới nhóm hỗ trợ thành công.');
     expect(vm.teams.some((t) => t.teamCode === 'TEAM_DEV_HCM')).toBe(true);
+    expect(vm.formData).not.toHaveProperty('region');
+    expect(vm.teams.find((t) => t.teamCode === 'TEAM_DEV_HCM')?.region).toBeUndefined();
   });
 
   it('should deactivate team', async () => {
@@ -156,14 +158,10 @@ describe('SupportTeamViewModel', () => {
     expect(vm.errorMessage).toBe('Thành viên không được gán trùng lặp ở nhiều vai trò khác nhau trong cùng một nhóm.');
   });
 
-  it('should filter teams correctly by region and status', async () => {
+  it('filters by status without excluding teams by legacy region', async () => {
     await vm.loadData();
 
-    vm.setRegionFilter(TEAM_REGIONS.NORTH);
-    expect(vm.filteredTeams.length).toBeGreaterThan(0);
-    expect(vm.filteredTeams.every((t) => t.region === TEAM_REGIONS.NORTH || t.region === TEAM_REGIONS.ALL)).toBe(true);
-
-    vm.setRegionFilter('ALL');
+    expect(vm.filteredTeams).toHaveLength(vm.teams.length);
     vm.setStatusFilter('Active');
     expect(vm.filteredTeams.length).toBeGreaterThan(0);
     expect(vm.filteredTeams.every((t) => t.status === 'Active')).toBe(true);

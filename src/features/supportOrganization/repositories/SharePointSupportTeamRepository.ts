@@ -54,7 +54,6 @@ export class SharePointSupportTeamRepository
     const payload = {
       [SUPPORT_TEAM_FIELDS.teamCode]: team.teamCode,
       [SUPPORT_TEAM_FIELDS.teamName]: team.teamName,
-      [SUPPORT_TEAM_FIELDS.region]: team.region,
       [SUPPORT_TEAM_FIELDS.isActive]: team.status === "Active",
       [SUPPORT_TEAM_FIELDS.description]: team.description || "",
     };
@@ -96,7 +95,6 @@ export class SharePointSupportTeamRepository
     const payload: Record<string, unknown> = {};
     if (updates.teamCode !== undefined) payload[SUPPORT_TEAM_FIELDS.teamCode] = updates.teamCode;
     if (updates.teamName !== undefined) payload[SUPPORT_TEAM_FIELDS.teamName] = updates.teamName;
-    if (updates.region !== undefined) payload[SUPPORT_TEAM_FIELDS.region] = updates.region;
     if (updates.status !== undefined) payload[SUPPORT_TEAM_FIELDS.isActive] = updates.status === "Active";
     if (updates.description !== undefined) payload[SUPPORT_TEAM_FIELDS.description] = updates.description;
 
@@ -238,7 +236,7 @@ export class SharePointSupportTeamRepository
       id: String(item[SUPPORT_TEAM_FIELDS.id]),
       teamCode: String(item[SUPPORT_TEAM_FIELDS.teamCode] || item[SUPPORT_TEAM_FIELDS.title] || ""),
       teamName: String(item[SUPPORT_TEAM_FIELDS.teamName] || ""),
-      region: (item[SUPPORT_TEAM_FIELDS.region] as any) || "Miền Bắc",
+      region: (item[SUPPORT_TEAM_FIELDS.region] as ISupportTeam["region"]) || undefined,
       description: String(item[SUPPORT_TEAM_FIELDS.description] || ""),
       status: isActive ? "Active" : "Inactive",
       createdDate: createdStr,

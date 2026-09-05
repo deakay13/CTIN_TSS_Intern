@@ -62,6 +62,24 @@ describe('RoutingService', () => {
   });
 
   describe('suggestTeamForTicket', () => {
+    it('routes a South ticket to a legacy North team only when the actual member supports South', async () => {
+      const data = await createCapabilityGateway(teamRepo).getSnapshot();
+      const gateway: ITeamRoutingCapabilityGateway = { getSnapshot: async () => ({
+        ...data,
+        capabilitySnapshot: { ...data.capabilitySnapshot, capabilities: data.capabilitySnapshot.capabilities.map((capability) => ({
+          ...capability, region: 'Miền Nam',
+        })) },
+      }) };
+      const taxonomy = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+      const context = { region: 'Miền Nam', domainKey: 'INFRA', specializationKey: 'SYS-SRV-OS' };
+      const result = await new RoutingService(scopeRepo, teamRepo, taxonomy, gateway).suggestTeamForTicket(context);
+      expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
+      expect(result.suggestedTeam?.eligibleMemberIds).toContain('nv002');
+      const noSouthCapability = await new RoutingService(scopeRepo, teamRepo, taxonomy, createCapabilityGateway(teamRepo))
+        .suggestTeamForTicket(context);
+      expect(noSouthCapability.suggestedTeam).toBeUndefined();
+      expect(noSouthCapability.requiresManualDispatch).toBe(true);
+    });
     it('exposes suggestion through the read-only provider contract', async () => {
       const provider: IRoutingSuggestionProvider = routingService;
 
@@ -104,7 +122,7 @@ describe('RoutingService', () => {
       expect(result.suggestedTeam?.totalScore).toBe(50); // Region score = 50
     });
 
-    it('requires Ticket taxonomy and uses the team Region plus member capability in strict mode', async () => {
+    it('requires Ticket taxonomy and member capability in strict mode', async () => {
       const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
       const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService, createCapabilityGateway(teamRepo));
       await scopeRepo.addScope({
@@ -124,7 +142,6 @@ describe('RoutingService', () => {
 
       expect(result.suggestedTeam?.teamCode).toBe('TEAM_NET_HN');
       expect(result.suggestedTeam?.matchReasons).toEqual(expect.arrayContaining([
-        expect.stringContaining('Khớp Khu vực'),
         expect.stringContaining('ma trận năng lực'),
         expect.stringContaining('Cần thành viên có Chuyên môn: SYS-SRV-OS'),
       ]));
@@ -534,7 +551,7 @@ describe('RoutingService', () => {
       expect(check.hasConflict).toBe(false);
     });
 
-    it('allows the same Specialization for teams in different Regions', async () => {
+    it('detects equal-priority specialization conflicts irrespective of legacy team Regions', async () => {
       const taxonomyService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
       const strictService = new RoutingService(scopeRepo, teamRepo, taxonomyService);
       await scopeRepo.addScope({
@@ -555,7 +572,7 @@ describe('RoutingService', () => {
         isActive: true,
       });
 
-      expect(check.hasConflict).toBe(false);
+      expect(check.hasConflict).toBe(true);
     });
   });
 });

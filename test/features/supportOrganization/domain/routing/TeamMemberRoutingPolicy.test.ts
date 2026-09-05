@@ -74,6 +74,40 @@ const context: IResolvedTeamRoutingContext = {
 };
 
 describe('TeamMemberRoutingPolicy', () => {
+  beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2026-09-05T00:00:00Z')); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it.each([101, 102])('does not combine skills and regions from separate capability records (owner %s)', (secondOwner) => {
+    const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, {
+      ...snapshot,
+      capabilities: [
+        { ...snapshot.capabilities[0], region: TEAM_REGIONS.NORTH },
+        { ...snapshot.capabilities[1], employeeId: secondOwner },
+      ],
+    }, context);
+    expect(result.eligible).toBe(false);
+    expect(result.eligibleMemberIds).toEqual([]);
+  });
+
+  it.each([
+    { isActive: false },
+    { effectiveFrom: '2027-01-01' },
+    { effectiveTo: '2025-01-01' },
+    { region: TEAM_REGIONS.NORTH },
+  ])('rejects ineligible capability %p', (overrides) => {
+    expect(TeamMemberRoutingPolicy.evaluate(team, members, employees, {
+      ...snapshot, capabilities: [{ ...snapshot.capabilities[0], ...overrides }],
+    }, context).eligible).toBe(false);
+  });
+
+  it('allows cross-region staff and nationwide capability, but never inactive members', () => {
+    const northEmployees = employees.map((employee) => ({ ...employee, region: TEAM_REGIONS.NORTH }));
+    const nationwide = { ...snapshot, capabilities: [{ ...snapshot.capabilities[0], region: TEAM_REGIONS.ALL }] };
+    expect(TeamMemberRoutingPolicy.evaluate({ ...team, region: TEAM_REGIONS.NORTH }, members, northEmployees, nationwide, context).eligibleMemberIds)
+      .toContain('nv-101');
+    expect(TeamMemberRoutingPolicy.evaluate(team, members.map((member) => ({ ...member, status: 'Inactive' as const })), northEmployees, nationwide, context).eligible)
+      .toBe(false);
+  });
   it('returns only members with the exact Ticket specialization', () => {
     const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, snapshot, context);
 

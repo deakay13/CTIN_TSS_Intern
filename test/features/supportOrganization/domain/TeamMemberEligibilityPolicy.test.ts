@@ -45,6 +45,14 @@ const snapshot = (capabilityOverrides: Partial<IEmployeeCapabilitySnapshot['capa
 });
 
 describe('TeamMemberEligibilityPolicy', () => {
+  it('accepts capabilities in any region when configuring a team without a region filter', () => {
+    expect(TeamMemberEligibilityPolicy.isEligible(employee({ region: 'Miền Bắc' }), snapshot(), {
+      requireCapability: true,
+    })).toBe(true);
+    expect(TeamMemberEligibilityPolicy.isEligible(employee(), snapshot({ isActive: false }), {
+      requireCapability: true,
+    })).toBe(false);
+  });
   it('keeps active employees in the selected region when no taxonomy filter is selected', () => {
     expect(TeamMemberEligibilityPolicy.filterEmployees(
       [employee(), employee({ id: '102', employeeId: 'NV-102', displayName: 'Trần Thị Bình', region: 'Miền Bắc' })],
