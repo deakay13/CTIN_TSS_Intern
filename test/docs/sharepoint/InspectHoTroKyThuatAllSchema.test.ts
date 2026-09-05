@@ -148,6 +148,43 @@ describe("inspectHoTroKyThuatAllSchema", () => {
     expect(result.fieldRows).toEqual([expect.objectContaining({ listTitle: "Good", internalName: "Title" })]);
   });
 
+  test("uses an explicitly provided site URL for registry, fields and result", async () => {
+    const inspector = loadInspector();
+    const testSiteUrl = "https://ctinhn.sharepoint.com/sites/TestSite/";
+    const listId = "11111111-1111-1111-1111-111111111111";
+    const fetchedUrls: string[] = [];
+    const fetchImpl = jest.fn(async (url: string) => {
+      fetchedUrls.push(url);
+      if (url.includes("/_api/web/lists?")) return okJson({ value: [makeList(listId, "TestOnly")] });
+      if (url.includes(listId)) return okJson({ value: [] });
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const result = await inspector.inspectHoTroKyThuatAllSchema({
+      siteUrl: testSiteUrl,
+      fetchImpl,
+      saveToFile: false,
+      consoleImpl: { log: jest.fn(), warn: jest.fn(), error: jest.fn(), table: jest.fn() }
+    });
+
+    expect(result.siteUrl).toBe("https://ctinhn.sharepoint.com/sites/TestSite");
+    expect(fetchedUrls).toHaveLength(2);
+    expect(fetchedUrls.every((url) => url.startsWith(`${result.siteUrl}/_api/`))).toBe(true);
+    expect(fetchedUrls.every((url) => !url.includes("/sites/ho-tro-ky-thuat/"))).toBe(true);
+  });
+
+  test("rejects a non-HTTPS or non-site URL before making a request", async () => {
+    const inspector = loadInspector();
+    const fetchImpl = jest.fn();
+
+    await expect(inspector.inspectHoTroKyThuatAllSchema({
+      siteUrl: "TestSite",
+      fetchImpl,
+      saveToFile: false
+    })).rejects.toThrow(/siteUrl/i);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   test("keeps successful lists when another list GET fails", async () => {
     const inspector = loadInspector();
     const failedId = "11111111-1111-1111-1111-111111111111";

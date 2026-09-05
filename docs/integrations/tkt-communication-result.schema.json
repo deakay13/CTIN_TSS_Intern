@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ctin.vn/schemas/tkt-communication-result.schema.json",
+  "title": "TKT Communication transport result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "idempotencyKey", "outcome", "correlationId"],
+  "properties": {
+    "contractVersion": { "const": "1.0" },
+    "idempotencyKey": { "type": "string", "minLength": 1 },
+    "outcome": { "enum": ["Accepted", "Sent", "Received", "Failed", "NeedsReview"] },
+    "messageKey": { "type": "string", "minLength": 1 },
+    "deliveryStatus": { "enum": ["Received", "Pending", "Processing", "Sent", "Failed", "DeadLetter"] },
+    "safeErrorCode": {
+      "enum": [
+        "TKT_COMM_THREAD_NOT_FOUND",
+        "TKT_COMM_PROFILE_NOT_FOUND",
+        "TKT_COMM_PROFILE_AMBIGUOUS",
+        "TKT_COMM_RECIPIENT_INVALID",
+        "TKT_COMM_AUDIENCE_MIXED",
+        "TKT_COMM_PERMISSION_DENIED",
+        "TKT_COMM_CONCURRENCY_CONFLICT",
+        "TKT_COMM_DUPLICATE_OPERATION",
+        "TKT_COMM_DELIVERY_FAILED",
+        "TKT_COMM_DELIVERY_UNCERTAIN",
+        "TKT_COMM_ARCHIVE_WARNING",
+        "TKT_COMM_INBOUND_AMBIGUOUS",
+        "TKT_COMM_RMA_MISMATCH"
+      ]
+    },
+    "correlationId": { "type": "string", "minLength": 1 }
+  }
+}

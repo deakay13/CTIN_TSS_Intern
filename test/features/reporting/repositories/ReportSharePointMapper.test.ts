@@ -266,6 +266,17 @@ describe("ReportSharePointMapper", () => {
     })).toThrow("TSS_TicketActivities.ActivityType");
   });
 
+  it("does not map Communication evidence as a status fact", () => {
+    expect(() => mapper.mapStatusActivity({
+      Id: 35,
+      TicketIdId: 7,
+      ActivityType: "Communication",
+      OccurredAt: "2026-09-02T08:00:00.000Z",
+      PreviousValueJson: "{}",
+      NewValueJson: JSON.stringify({ messageKey: "MSG-1" }),
+    })).toThrow("TSS_TicketActivities.ActivityType");
+  });
+
   it.each([
     [{ Id: 31, ActivityType: "Status", OccurredAt: "2026-07-03T01:02:03.000Z", PreviousValueJson: "{\"status\":\"Assigned\"}", NewValueJson: "{\"status\":\"Closed\"}" }, "TSS_TicketActivities.TicketId"],
     [{ Id: 31, TicketIdId: 7, ActivityType: "Status", PreviousValueJson: "{\"status\":\"Assigned\"}", NewValueJson: "{\"status\":\"Closed\"}" }, "TSS_TicketActivities.OccurredAt"],

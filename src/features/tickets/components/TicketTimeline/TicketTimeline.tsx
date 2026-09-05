@@ -27,6 +27,7 @@ const EVENT_LABELS: Readonly<Record<string, string>> = {
 const eventLabel = (event: ITicketEvent): string => {
   if (event.activityType === "Worklog") return "Nhật ký xử lý";
   if (event.activityType === "WorklogCorrection") return "Correction Worklog";
+  if (event.activityType === "Communication") return "Trao đổi email";
   const content = event.changes.content;
   if (event.type === "StatusChanged" && typeof content === "string" && /^Created by\s+/i.test(content)) {
     return EVENT_LABELS.Created;

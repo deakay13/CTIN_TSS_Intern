@@ -62,6 +62,18 @@ export const ENV_TSS_TICKETS_LIST_TITLE = "TSS_Tickets";
 export const ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE = "TSS_TicketActivities";
 export const ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE =
   "TSS_TicketParticipants";
+export const ENV_TSS_TICKET_COMM_THREADS_LIST_TITLE =
+  "TSS_TicketCommunicationThreads";
+export const ENV_TSS_TICKET_COMM_MESSAGES_LIST_TITLE =
+  "TSS_TicketCommunicationMessages";
+export const ENV_TSS_VENDOR_COMM_PROFILES_LIST_TITLE =
+  "TSS_VendorCommunicationProfiles";
+export const ENV_TSS_TICKET_COMM_ARCHIVE_LIBRARY_TITLE =
+  "TSS_TicketCommunicationArchive";
+export const ENV_TSS_TICKET_COMM_COMMAND_URL = "";
+export const ENV_TSS_TICKET_COMM_COMMAND_RESOURCE =
+  "https://service.flow.microsoft.com/";
+export const ENV_TSS_CUSTOMER_COMM_MAILBOX = "flow.erp@ctin.vn";
 export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";
 
 export const ENV_TSS_INTEGRATION_LOGS_LIST_TITLE = "TSS_IntegrationLogs";

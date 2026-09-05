@@ -1990,7 +1990,7 @@ Runbook order:
 
 1. Back up/export current permission/schema audit.
 2. Deploy app package containing backward-compatible code with Communication integration disabled/unavailable by default.
-3. Complete the separately approved TKT Communication schema/library/runtime/public read API and permission migration; verify `RmaCaseId` is optional/indexed on Vendor thread and no reverse RMA lookup was added.
+3. Complete the separately approved TKT Communication schema migration/library/runtime/public read API and permission migration; verify `RmaCaseId` is optional/indexed on Vendor thread and no reverse RMA lookup was added.
 4. Dry-run RMA schema migration.
 5. Authorized RMA apply and empty verification plan.
 6. Dry-run RMA permission migration.

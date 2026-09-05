@@ -45,7 +45,11 @@ export interface ITicketCommunicationReadApi {
 
 /** Read-only anti-corruption layer around TKT Vendor Communication. */
 export class RmaVendorCommunicationAdapter implements IRmaVendorCommunicationPort {
-  public constructor(private readonly api?: ITicketCommunicationReadApi) {}
+  public constructor(private api?: ITicketCommunicationReadApi) {}
+
+  public setApi(api?: ITicketCommunicationReadApi): void {
+    this.api = api;
+  }
 
   public async getLinkedThread(input: {
     rmaCaseId: number;

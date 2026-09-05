@@ -1,6 +1,6 @@
 # TKT Customer & Vendor Communication Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` to implement this plan task-by-task. Track progress with the checkbox (`- [ ]`) syntax below; do not apply tenant migrations automatically.
+> **For agentic workers:** Use `superpowers:executing-plans` to implement this plan task-by-task. Track progress with the checkbox (`- [ ]`) syntax below; do not run tenant migration apply automatically.
 
 **Goal:** Xây dựng hai luồng giao tiếp email độc lập trên Ticket — Khách hàng và Hãng — có mailbox/profile đúng theo từng audience, inbound/outbound idempotent, lưu `.eml`/body/attachment, RBAC/Data Scope, Ticket Activity summary và tích hợp RMA read-only.
 
@@ -9,6 +9,8 @@
 **Tech Stack:** SPFx 1.20, React 17, TypeScript 4.7, Fluent UI v8, SharePoint REST, Jest 29, Power Automate, Office 365 Outlook connector, Microsoft Graph v1.0 khi cần MIME/immutable message ID.
 
 **Spec:** `docs/superpowers/specs/2026-08-30-tkt-customer-vendor-communication-design.md`
+
+**Cập nhật triển khai 2026-09-03:** Migration schema TKT Communication đã được apply và được người vận hành xác minh trên SharePoint. Các checkbox bên dưới chỉ được đánh dấu cho phạm vi schema/config/test đã có bằng chứng; permission, Power Automate, mailbox/profile, evidence ảnh chụp và UAT vẫn để mở.
 
 ## Global Constraints
 
@@ -24,7 +26,7 @@
 - Không dùng OData `ne`, không `$top >= 5000`; query bằng indexed filters và đi tiếp bằng `nextLink`.
 - Components không tự tính RBAC/workflow, không biết SharePoint internal field names và không tự dựng file URL.
 - UI phải có loading, retryable error, empty, forbidden, sending/disabled states; visible labels, validation summary, focus visible và checkpoint mobile/tablet/desktop.
-- Không chạy apply migration, sửa Power Automate tenant, gán quyền, commit, push hoặc tạo PR trong quá trình implementation local nếu chưa có yêu cầu riêng.
+- Không chạy migration apply, sửa Power Automate tenant, gán quyền, commit, push hoặc tạo PR trong quá trình implementation local nếu chưa có yêu cầu riêng. Migration schema mặc định dry-run; tenant apply cần approval và confirmation riêng.
 
 ---
 
@@ -85,9 +87,10 @@
 ### Configuration, migration and operations
 
 - Modify `.env` and `.env.staging` with identical non-secret key names.
-- Create `.docs/knowledge/sharepoint/TKT/communication/migrate-tkt-communication-schema.js`.
-- Create `.docs/knowledge/sharepoint/TKT/communication/audit-tkt-communication-schema.js`.
+- Create `.docs/knowledge/sharepoint/TKT/communication/migrate-tkt-communication-schema.js` — guarded additive migration, dry-run by default.
+- Create `.docs/knowledge/sharepoint/TKT/communication/audit-tkt-communication-schema.js` — read-only schema/permission/versioning audit.
 - Create `.docs/knowledge/sharepoint/TKT/communication/README.md`.
+- Create `.docs/knowledge/sharepoint/TKT/communication/manual-create-tkt-communication-schema.md` — retained manual SharePoint UI fallback procedure.
 - Modify `.docs/knowledge/sharepoint/ADM/permission/migrate-tss-permissions.js` additively.
 - Create `docs/integrations/tkt-communication-command.schema.json`.
 - Create `docs/integrations/tkt-communication-ingest.schema.json`.
@@ -117,6 +120,7 @@
 - Create `test/webparts/tss/composition/ticketCommunication/TicketCommunicationRuntime.test.ts`.
 - Create `test/webparts/tss/composition/ticketCommunication/TicketCommunicationReadApiCompatibility.test.ts`.
 - Create `test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts`.
+- Create `test/docs/sharepoint/tkt/TicketCommunicationManualSetup.test.ts`.
 - Modify `test/docs/sharepoint/TssPermissionMigration.test.ts`.
 - Modify `test/features/tickets/adapters/TicketUiAdapters.test.ts`.
 - Create `test/features/tickets/components/TicketTimeline.test.tsx`.
@@ -241,7 +245,7 @@ Suggested commit message only: `feat(tkt): define communication contracts and pu
 
 ---
 
-### Task 2: Add SharePoint schema, archive library and environment configuration
+### Task 2: Add SharePoint schema migration, audit and environment configuration
 
 **Files:**
 
@@ -250,13 +254,43 @@ Suggested commit message only: `feat(tkt): define communication contracts and pu
 - Modify: `.env.staging`
 - Create: `.docs/knowledge/sharepoint/TKT/communication/migrate-tkt-communication-schema.js`
 - Create: `.docs/knowledge/sharepoint/TKT/communication/audit-tkt-communication-schema.js`
+- Create: `.docs/knowledge/sharepoint/TKT/communication/manual-create-tkt-communication-schema.md`
 - Create: `test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts`
+- Create: `test/docs/sharepoint/tkt/TicketCommunicationManualSetup.test.ts`
 
-**Interfaces:** Additive/idempotent schema only. Migration produces a plan by default and requires an explicit apply flag for tenant mutation.
+**Interfaces:** Additive/idempotent schema only. Migration produces a plan by default and requires the exact confirmation token before tenant mutation; the manual guide remains an alternative procedure.
 
-- [ ] **Step 1: Write migration tests first**
+- [x] **Step 1: Confirm prerequisite lists and target fields**
 
-Assert exact TO-BE contract from spec section 14:
+Before creating anything, confirm the following lists and lookup target fields exist on the staging site:
+
+- `TSS_Tickets.TicketCode`;
+- `TSS_TicketActivities.ActivityType`;
+- `TSS_NotificationLogs.Title`;
+- `TSS_Vendor.VendorID`;
+- `TSS_RMACases.Title`.
+
+- [x] **Step 2: Run migration in dry-run mode**
+
+Load `migrate-tkt-communication-schema.js`, then `audit-tkt-communication-schema.js` in the target site's browser console and run `await migrateTicketCommunicationSchema()`. Review `listsToCreate`, `fieldsToCreate`, `fieldsToUpdate`, `choicesToExtend`, `foldersToCreate` and `conflicts`. A plan with conflicts stops the process; do not force incompatible types or lookup targets.
+
+- [x] **Step 3: Apply only after approval and audit**
+
+After the dry-run is approved, run the exact confirmation and then read-back audit:
+
+```js
+await migrateTicketCommunicationSchema({
+  apply: true,
+  confirm: "APPLY_20260902_TKT_COMMUNICATION_V1"
+});
+await auditTicketCommunicationSchema();
+```
+
+The migration creates the three generic lists, archive library/folder, fields, lookups, indexes, versioning and additive `Communication` Choice. It never seeds profile, recipient, mailbox, message or attachment data.
+
+- [x] **Step 4: Keep manual fallback and verify contract**
+
+Use [manual-create-tkt-communication-schema.md](../../../.docs/knowledge/sharepoint/TKT/communication/manual-create-tkt-communication-schema.md) when browser-console execution is unavailable. In either path, check exact TO-BE contract from spec section 14:
 
 - lists `TSS_TicketCommunicationThreads`, `TSS_TicketCommunicationMessages`, `TSS_VendorCommunicationProfiles`;
 - library `TSS_TicketCommunicationArchive`;
@@ -266,7 +300,7 @@ Assert exact TO-BE contract from spec section 14:
 - no `CommunicationThreadId` is added to `TSS_Tickets`, `TSS_RMACases` or `TSS_RMAEvents`;
 - no body/binary field is added to list schemas.
 
-- [ ] **Step 2: Add non-secret environment keys in both env files**
+- [x] **Step 5: Add non-secret environment keys in both env files**
 
 ```dotenv
 TSS_TICKET_COMM_THREADS_LIST_TITLE=TSS_TicketCommunicationThreads
@@ -280,28 +314,21 @@ TSS_CUSTOMER_COMM_MAILBOX=flow.erp@ctin.vn
 
 `TSS_TICKET_COMM_COMMAND_URL` may contain only the non-secret OAuth endpoint approved for the environment. Never paste a signed URL. Do not edit `src/config/EnvConfig.ts`; regenerate it with the existing Gulp pipeline.
 
-- [ ] **Step 3: Implement idempotent migration and audit**
+- [ ] **Step 6: Capture evidence**
 
-The migration must:
+Save migration plan, audit read-back and screenshots of List settings, lookup target, Choice values, indexed columns, versioning and archive folder. Do not include production recipients, body or binary data.
 
-1. inspect before create/update;
-2. create fields/indexes/library folders additively;
-3. preserve existing Choice values;
-4. fail closed on incompatible field type/lookup target;
-5. emit no-op on second plan/apply run;
-6. never seed guessed production recipient/mailbox data.
+Trạng thái 2026-09-03: đã có xác nhận migration và verification từ người vận hành; raw audit output và ảnh chụp chi tiết chưa được lưu vào tài liệu.
 
-The audit reports list/library IDs, fields, indexes, permissions, versioning and archive folder policy without exposing message content.
-
-- [ ] **Step 4: Run schema tests in plan mode**
+- [x] **Step 7: Run documentation checks**
 
 ```powershell
-.\node_modules\.bin\jest test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts test/config/envParity.test.ts --runInBand
+.\node_modules\.bin\jest test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts test/docs/sharepoint/tkt/TicketCommunicationManualSetup.test.ts test/config/envParity.test.ts --runInBand
 ```
 
-Expected: PASS and no SharePoint mutation.
+Expected: PASS; tests validate both guarded script contracts and the manual guide without mutating SharePoint.
 
-- [ ] **Step 5: Prepare a review boundary**
+- [ ] **Step 8: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add communication schema migration and config`.
 
@@ -844,7 +871,7 @@ Suggested commit message only: `feat(tkt): expose read-only communication api fo
 - [ ] **Step 1: Run focused Communication suite**
 
 ```powershell
-.\node_modules\.bin\jest test/features/ticketCommunication test/webparts/tss/composition/ticketCommunication test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
+.\node_modules\.bin\jest test/features/ticketCommunication test/webparts/tss/composition/ticketCommunication test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts test/docs/sharepoint/tkt/TicketCommunicationManualSetup.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
 ```
 
 - [ ] **Step 2: Run affected regressions**
@@ -883,7 +910,7 @@ Suggested commit message only: `test(tkt): verify communication integration and 
 
 - Use: `.docs/knowledge/sharepoint/TKT/communication/README.md`
 - Use: `docs/runbooks/tkt-communication-operations.md`
-- Use: migration/audit and Power Automate documents from prior tasks.
+- Use: migration/audit scripts, the manual SharePoint schema fallback, operations runbook and Power Automate documents from prior tasks.
 
 **Interfaces:** This task requires separate explicit approval and authorized tenant operators. It is not part of local code execution.
 
@@ -891,9 +918,12 @@ Suggested commit message only: `test(tkt): verify communication integration and 
 
 Verify approved addendum, mailbox/profile matrix, Exchange/Graph rights, OAuth transport, Permission Set assignments, DLP/retention and sanitized UAT fixtures. A failed gate stops apply/enable.
 
-- [ ] **Step 2: Apply additive schema and permissions**
+- [ ] **Step 2: Apply additive schema migration and configure permissions**
 
-Run migration plan, review exact diff, then explicit apply. Rerun plan/audit and require no incompatible drift. Do not assign `ADM_SYS_ADMIN` merely to make UAT pass.
+Run the migration dry-run, review exact diff, then run explicit apply and audit read-back. The manual guide may be used instead when script execution is unavailable. Configure permission actions/assignments only after schema evidence is accepted. Do not assign `ADM_SYS_ADMIN` merely to make UAT pass.
+
+- [x] Phần additive schema migration và verification đã hoàn tất theo xác nhận của người vận hành ngày 2026-09-03.
+- [ ] Phần permission action mapping/assignment chưa được xác nhận hoàn tất, vì vậy checkbox tổng của Step 2 vẫn để mở.
 
 - [ ] **Step 3: Deploy disabled application package and Power Platform Solution**
 
@@ -932,7 +962,7 @@ Disable panel/dispatcher/trigger/profile or RMA adapter while retaining lists, a
 
 - [ ] **Step 8: Record final acceptance**
 
-Attach migration audit, Power Automate solution version, connection-owner verification, UAT evidence, AC traceability, remaining risks and named operational owners.
+Attach migration audit (or manual schema evidence), Power Automate solution version, connection-owner verification, UAT evidence, AC traceability, remaining risks and named operational owners.
 
 ---
 
@@ -947,7 +977,7 @@ Attach migration audit, Power Automate solution version, connection-owner verifi
 
 - All `AC-COMM-01..18` have passing automated or approved UAT evidence.
 - Customer/Vendor threads, recipients and sender profiles are isolated by both domain policy and tests.
-- Three lists, archive library, Activity Choice and permission actions match audited TO-BE schema; second migration plan is no-op.
+- Three lists, archive library, Activity Choice and permission actions match the audited TO-BE schema and retained evidence; a second dry-run is a no-op.
 - Every active mailbox/profile has verified owner, listener, send permission and reconciliation cursor.
 - Duplicate/replay/uncertain-send tests prove idempotent message/outbox/external delivery behavior.
 - `.eml`, sanitized body and attachments remain Communication-owned and permission-safe; lists/logs contain no binary/full body/secret.

@@ -130,6 +130,18 @@ describe("ReportSourceFilterQueryBuilder", () => {
     expect(builder.slaEventsByTicketIds([1], cutoff)).toBe("TicketId/Id eq 1 and OccurredAt lt '2026-08-01T00:00:00.000Z'");
   });
 
+  it("keeps Communication activities outside status reconstruction", () => {
+    const clause = builder.statusActivitiesByTicketIds(
+      [1, 2],
+      "2026-07-01T00:00:00.000Z",
+      cutoff,
+    );
+
+    expect(clause).toContain("ActivityType eq 'Status'");
+    expect(clause).not.toContain("Communication");
+    expect(clause).not.toContain("Worklog");
+  });
+
   it("uses enumerated active statuses instead of a non-indexed not-equal snapshot filter", () => {
     const clause = builder.ticketCurrentSnapshot(emptyFilter(), cutoff, allScope);
     expect(clause).toContain("Status eq 'InProgress'");

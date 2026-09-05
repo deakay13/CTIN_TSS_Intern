@@ -11,6 +11,16 @@ const RMA_ACTIONS = [
   "rma.correct"
 ];
 
+const TICKET_COMMUNICATION_ACTIONS = [
+  "ticket.communication.view",
+  "ticket.communication.customer.send",
+  "ticket.communication.vendor.send",
+  "ticket.communication.vendor.open-case",
+  "ticket.communication.retry",
+  "ticket.communication.link-rma",
+  "ticket.communication.configure-profile"
+];
+
 type AnyRecord = Record<string, any>;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -173,6 +183,20 @@ describe("TSS permission migration manifest", () => {
     expect(actionsOf("REP_LEADERSHIP_VIEWER")).toContain("rma.read");
     expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(RMA_ACTIONS));
     expect(actionsOf("ADM_COORDINATOR")).not.toContain("rma.read");
+  });
+
+  test("grants Communication actions only to the approved MVP permission sets", () => {
+    const actionsOf = (permissionSetCode: string): string[] =>
+      migration.MANIFEST.permissionSets.find((set: any) => set.code === permissionSetCode)?.actions || [];
+
+    expect(actionsOf("ADM_SYS_ADMIN")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS));
+    expect(actionsOf("TKT_TEAM_LEAD")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS.slice(0, 6)));
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).toEqual(expect.arrayContaining(TICKET_COMMUNICATION_ACTIONS.slice(0, 6)));
+    expect(actionsOf("TKT_DISPATCHER").filter((code) => code.startsWith("ticket.communication.")))
+      .toEqual(["ticket.communication.view"]);
+    expect(actionsOf("TKT_TEAM_LEAD")).not.toContain("ticket.communication.configure-profile");
+    expect(actionsOf("TKT_SUPPORT_ENGINEER")).not.toContain("ticket.communication.configure-profile");
+    expect(actionsOf("ADM_COORDINATOR")).not.toContain("ticket.communication.view");
   });
 
   test("grants exactly the REP actions defined for each actor permission set", () => {

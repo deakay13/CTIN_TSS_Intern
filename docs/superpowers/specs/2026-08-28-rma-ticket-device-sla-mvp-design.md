@@ -1151,7 +1151,7 @@ Không dùng ADM_SYS_ADMIN như workaround. Trước UAT phải gán Permission 
 
 ### 22.6. TKT Communication là dependency TO-BE
 
-Không provision `TSS_TicketCommunicationThreads` hoặc Document Library Communication trong RMA schema migration. RMA core hoạt động khi integration chưa bật; deployment chỉ bật card sau khi TKT Communication migration/runtime và permission đã sẵn sàng. Không tạo RMA-local conversation store làm fallback.
+Không provision `TSS_TicketCommunicationThreads` hoặc Document Library Communication trong RMA schema migration. RMA core hoạt động khi integration chưa bật; deployment chỉ bật card sau khi TKT Communication schema migration/runtime và permission đã sẵn sàng. Không tạo RMA-local conversation store làm fallback.
 
 ### 22.7. Evidence link và archive có vòng đời riêng
 

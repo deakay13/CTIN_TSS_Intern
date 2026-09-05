@@ -1054,7 +1054,8 @@ export class TicketDetailAdapter implements ITicketDetailDataSource {
       case "Worklog":
       case "Approval":
       case "Approve":
-      case "Reject":
+      case "Reject": return "StatusChanged";
+      case "Communication": return "CustomerUpdated";
       default: return "StatusChanged";
     }
   }
