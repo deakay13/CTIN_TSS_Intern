@@ -2,9 +2,12 @@ import {
   plainTextEmailBodyToHtml,
   PlainTextPowerAutomateEmailSender,
 } from "@features/supportRuntime/modules/PlainTextPowerAutomateEmailSender";
+import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
 import type { IEmailNotificationPayload } from "@core/services";
 
 describe("plain text Power Automate email sender", () => {
+  const ticketDeepLinkBase = `https://teams.microsoft.com/l/entity/${ENV_TEAMS_APP_ID_TSS}/${ENV_WEBPART_ID}?context=`;
+
   it("normalizes line endings and preserves blank lines", () => {
     expect(plainTextEmailBodyToHtml("Dòng 1\r\nDòng 2\rDòng 3\n\nDòng 5"))
       .toBe("Dòng 1<br/>Dòng 2<br/>Dòng 3<br/><br/>Dòng 5");
@@ -40,7 +43,9 @@ describe("plain text Power Automate email sender", () => {
     expect(forwarded.emailContent).toContain("TKT-0084");
     expect(forwarded.emailContent).toContain("Dòng 1");
     expect(forwarded.emailContent).toContain("Dòng 2");
-    expect(forwarded.emailContent).toContain("ticketId=84");
+    expect(forwarded.emailContent).toContain(ticketDeepLinkBase);
+    expect(forwarded.emailContent).toContain("ticketDetail%3A84");
+    expect(forwarded.emailContent).not.toContain("?ticketId=");
   });
 
   it("passes through standard HTML email content without double-escaping", async () => {

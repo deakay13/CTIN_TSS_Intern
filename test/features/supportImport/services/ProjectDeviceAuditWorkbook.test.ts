@@ -27,16 +27,27 @@ async function readReport(records: IParsedProjectRecord[], issues: IProjectDevic
 }
 
 describe("ProjectDeviceAuditWorkbook", () => {
-  it("fits explicit newlines and wrapped paragraphs and places instructions beside the issue", async () => {
-    const message = "Cùng serial nhưng khác tên thiết bị.\n- dòng 3: Tên A\n- dòng 20: Tên B\n" + "Xác minh và sửa tên thiết bị trong file gốc. ".repeat(4);
-    const workbook = await readReport([record(3, "DA-A", "Tên A")], [issue({ sourceRows: [3], message })]);
+  it("groups all issues and preserves every source value including groups larger than five rows", async () => {
+    const records = Array.from({ length: 8 }, (_, i) => ({ ...record(10 + i, "DA-A", `Tên ${i}`), partNumber: `PN-${i}` }));
+    const sourceRows = records.map(item => item.sourceRow!);
+    const workbook = await readReport(records, [
+      issue({ sourceRows, field: "ProjectSerial" }),
+      issue({ sourceRows, message: "Only five values in audit message" }),
+      issue({ sourceRows, field: "PartNumber", fieldLabel: "Mã linh kiện" }),
+    ]);
     const sheet = workbook.getWorksheet("Cần xử lý")!;
-    expect(sheet.getCell("J6").text).toBe(message);
-    expect(sheet.getRow(6).height).toBeGreaterThanOrEqual(7 * 16 + 8);
-    expect(sheet.getCell("D5").text).toBe("Nội dung cần xử lý");
-    expect(sheet.getCell("E5").text).toBe("Hướng dẫn xử lý");
-    expect(sheet.getCell("F6").text).toBe("Tên thiết bị");
-    expect(sheet.getCell("G6").text).toBe("Tên A");
+    expect(sheet.rowCount).toBe(6);
+    expect(sheet.getCell("C6").text).toBe(sourceRows.join(", "));
+    records.forEach((item, i) => {
+      expect(sheet.getCell("E6").text).toContain(`Dòng ${item.sourceRow}: Tên ${i}`);
+      expect(sheet.getCell("E6").text).toContain(`Dòng ${item.sourceRow}: PN-${i}`);
+    });
+    expect(sheet.getCell("D6").text).toContain("Trùng SN trong cùng dự án");
+    expect(sheet.getCell("D6").text).toContain("Tên thiết bị");
+    expect(sheet.getCell("D6").text).toContain("Mã linh kiện");
+    expect(sheet.getRow(6).height).toBeGreaterThanOrEqual(312);
+    expect(workbook.getWorksheet("Tổng quan")!.getCell("B6").value).toBe(8);
+    expect(workbook.getWorksheet("Tổng quan")!.getCell("C6").value).toBe(1);
   });
 
   it("counts unique source rows per project, sorts by workload and links to the correct detail row", async () => {
@@ -47,8 +58,8 @@ describe("ProjectDeviceAuditWorkbook", () => {
     const summary = workbook.getWorksheet("Tổng quan")!;
     expect(workbook.worksheets[0]).toBe(summary);
     expect(summary.getCell("A3").text).toContain("3 dòng file gốc");
-    expect(summary.getCell("A3").text).toContain("1 mục chưa rõ dòng gốc");
-    expect(summary.getRow(6).values).toEqual([undefined, "DA-B", 2, 3, 0, expect.objectContaining({ hyperlink: "#'Cần xử lý'!A7" })]);
+    expect(summary.getCell("A3").text).toContain("1 nhóm chưa rõ dòng gốc");
+    expect(summary.getRow(6).values).toEqual([undefined, "DA-B", 2, 1, 0, expect.objectContaining({ hyperlink: "#'Cần xử lý'!A7" })]);
     expect(summary.getCell("B7").value).toBe(1);
     expect(summary.getCell("D8").value).toBe(1);
     expect(summary.autoFilter).toBeTruthy();
@@ -65,9 +76,12 @@ describe("ProjectDeviceAuditWorkbook", () => {
     expect(sheet.getCell("A1").text).toContain("nguon.xlsx");
     expect(sheet.getCell("A2").text).toContain("Không nhập lại báo cáo này");
     expect(sheet.rowCount).toBe(7);
-    expect(sheet.getRow(6).values).toEqual(expect.arrayContaining([3, "DA-A", "001234567890123456", "Tên A"]));
-    expect(sheet.getRow(7).values).toEqual(expect.arrayContaining([20, "DA-B", "Tên B"]));
-    expect(sheet.getCell("C6").type).toBe(ExcelJS.ValueType.String);
+    expect(sheet.getRow(6).values).toEqual(expect.arrayContaining(["3", "DA-A", "001234567890123456"]));
+    expect(sheet.getRow(7).values).toEqual(expect.arrayContaining(["20", "DA-B"]));
+    expect(sheet.getCell("E6").text).toContain("Dòng 3: Tên A");
+    expect(sheet.getCell("E6").text).not.toContain("Tên B");
+    expect(sheet.getCell("E7").text).toContain("Dòng 20: Tên B");
+    expect(sheet.getCell("B6").type).toBe(ExcelJS.ValueType.String);
     expect(sheet.views[0]).toMatchObject({ state: "frozen", xSplit: 3, ySplit: 5 });
     expect(sheet.autoFilter).toBeTruthy();
     expect(sheet.getCell("G6").alignment.wrapText).toBe(true);
@@ -91,14 +105,32 @@ describe("ProjectDeviceAuditWorkbook", () => {
       issue({ code: "SHAREPOINT_MISSING_SERIAL", sourceRows: [], sharePointId: 123 }),
     ]);
     const sheet = workbook.getWorksheet("Cần xử lý")!;
-    expect(sheet.rowCount).toBe(8);
-    expect(sheet.getCell("B6").value).toBe("=1+1");
-    expect(sheet.getCell("A8").value).toBe("Không có");
-    expect(sheet.getCell("I8").value).toBe(123);
+    expect(sheet.rowCount).toBe(7);
+    expect(sheet.getCell("A6").value).toBe("=1+1");
+    expect(sheet.getCell("C7").value).toBe("Không có");
+    expect(sheet.getCell("G7").value).toBe("123");
     const overview = workbook.getWorksheet("Tổng quan")!;
     expect(overview.getCell("A11").text).toBe("Dòng thiếu số serial");
     expect(overview.getCell("B11").value).toBe(1);
     sheet.eachRow(row => row.eachCell(cell => expect(cell.type).not.toBe(ExcelJS.ValueType.Formula)));
+  });
+
+  it("normalizes group keys, formats dates and keeps unidentified system records separate", async () => {
+    const workbook = await readReport([
+      { ...record(3, "DA-A", "A"), serialNumber: "sn-1", startDateSup: "2023-01-08" },
+      { ...record(20, " da-a ", "A"), serialNumber: " SN-1 ", startDateSup: "2023-02-08" },
+    ], [
+      issue({ field: "SupportStartAt", fieldLabel: "Ngày bắt đầu hỗ trợ" }),
+      issue({ sourceRows: [], serialNumber: "", code: "SHAREPOINT_MISSING_SERIAL", sharePointId: 100 }),
+      issue({ sourceRows: [], serialNumber: "", code: "SHAREPOINT_MISSING_SERIAL", sharePointId: 101 }),
+    ]);
+    const sheet = workbook.getWorksheet("Cần xử lý")!;
+    expect(sheet.rowCount).toBe(8);
+    expect(sheet.getCell("C6").text).toBe("3, 20");
+    expect(sheet.getCell("E6").text).toContain("Dòng 3: 08/01/2023");
+    expect(sheet.getCell("E6").text).toContain("Dòng 20: 08/02/2023");
+    expect(sheet.getCell("G7").text).toBe("100");
+    expect(sheet.getCell("G8").text).toBe("101");
   });
 
   it("shows an explicit empty state and summarizes automatic updates without changing the supplied audit", async () => {

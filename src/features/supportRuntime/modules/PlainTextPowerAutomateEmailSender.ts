@@ -1,5 +1,6 @@
 import type { IEmailNotificationPayload } from "@core/services";
-import { ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
+import { generateDeepLinkWithParams } from "@core/helper/teamsDeepLinkHelper";
 import {
   isStandardEmailHtml,
   renderStandardEmailHtml,
@@ -47,12 +48,26 @@ export class PlainTextPowerAutomateEmailSender implements IEmailSender {
           ? [{ label: "Mã phiếu", value: payload.ticketCode }]
           : undefined,
         contentText: payload.emailContent,
-        cta: ENV_TSS_TARGET_SITE_URL ? {
+        cta: {
           label: payload.ticketId ? "Xem chi tiết phiếu" : "Mở cổng hỗ trợ TSS",
           url: payload.ticketId
-            ? `${ENV_TSS_TARGET_SITE_URL}?ticketId=${payload.ticketId}`
-            : ENV_TSS_TARGET_SITE_URL,
-        } : undefined,
+            ? generateDeepLinkWithParams(
+              ENV_WEBPART_ID,
+              "ticketDetail",
+              ENV_TEAMS_APP_ID_TSS,
+              payload.ticketId,
+              undefined,
+              "Xem chi tiết phiếu",
+            )
+            : generateDeepLinkWithParams(
+              ENV_WEBPART_ID,
+              "tickets",
+              ENV_TEAMS_APP_ID_TSS,
+              undefined,
+              undefined,
+              "Mở cổng hỗ trợ TSS",
+            ),
+        },
       });
 
     return this.sender.sendEmail({

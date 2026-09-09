@@ -1,7 +1,9 @@
 import { PowerAutomateEmailService } from "@core/services";
+import { generateDeepLinkWithParams } from "@core/helper/teamsDeepLinkHelper";
 import {
   ENV_DISABLE_NOTIFICATIONS,
-  ENV_TSS_TARGET_SITE_URL,
+  ENV_TEAMS_APP_ID_TSS,
+  ENV_WEBPART_ID,
 } from "@config/EnvConfig";
 import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
 
@@ -74,10 +76,17 @@ implements ISlaNotificationTransport {
           value: "Vui lòng kiểm tra và xử lý phiếu kịp thời để tránh tiếp tục vi phạm SLA.",
         },
       ],
-      cta: ENV_TSS_TARGET_SITE_URL ? {
+      cta: {
         label: "Xem chi tiết phiếu",
-        url: `${ENV_TSS_TARGET_SITE_URL}?ticketId=${record.ticketId}`,
-      } : undefined,
+        url: generateDeepLinkWithParams(
+          ENV_WEBPART_ID,
+          "ticketDetail",
+          ENV_TEAMS_APP_ID_TSS,
+          record.ticketId,
+          undefined,
+          "Xem chi tiết phiếu",
+        ),
+      },
     });
 
     const sent = await PowerAutomateEmailService.sendDirectEmail({

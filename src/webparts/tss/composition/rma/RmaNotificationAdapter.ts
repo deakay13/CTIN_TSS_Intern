@@ -7,7 +7,10 @@ import {
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_RMA_CASES_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
+  ENV_TEAMS_APP_ID_TSS,
+  ENV_WEBPART_ID,
 } from "@config/EnvConfig";
+import { generateDeepLinkWithParams } from "@core/helper/teamsDeepLinkHelper";
 import ListRepository from "@core/repositories/ListRepository";
 import { PowerAutomateEmailService, type IEmailNotificationPayload } from "@core/services";
 import { renderStandardEmailHtml } from "@features/supportCore/email/standardEmailRenderer";
@@ -258,12 +261,26 @@ export class RmaNotificationAdapter extends ListRepository implements IRmaNotifi
         label: "Hướng dẫn",
         value: "Vui lòng mở ứng dụng TSS để xem chi tiết tiến trình RMA và thực hiện các bước tiếp theo.",
       }),
-      cta: ENV_TSS_TARGET_SITE_URL ? {
+      cta: {
         label: "Mở ứng dụng TSS",
         url: ticketId
-          ? `${ENV_TSS_TARGET_SITE_URL}?ticketId=${ticketId}`
-          : ENV_TSS_TARGET_SITE_URL,
-      } : undefined,
+          ? generateDeepLinkWithParams(
+            ENV_WEBPART_ID,
+            "ticketDetail",
+            ENV_TEAMS_APP_ID_TSS,
+            ticketId,
+            undefined,
+            "Mở ứng dụng TSS",
+          )
+          : generateDeepLinkWithParams(
+            ENV_WEBPART_ID,
+            "tickets",
+            ENV_TEAMS_APP_ID_TSS,
+            undefined,
+            undefined,
+            "Mở ứng dụng TSS",
+          ),
+      },
     });
   }
 

@@ -49,6 +49,46 @@ export interface IEmployeeCapabilityBatchRowDraft {
   readonly maxSupportLevel: EmployeeCapabilityLevel;
 }
 
+export type IEmployeeCapabilityImportOutcome = "new" | "duplicate" | "invalid";
+
+export interface IEmployeeCapabilityImportIssue {
+  readonly rowNumber: number;
+  readonly message: string;
+}
+
+export interface IEmployeeCapabilityImportPreviewRow {
+  readonly rowNumber: number;
+  readonly employeeCode: string;
+  readonly employeeTitle: string;
+  readonly domainTitle: string;
+  readonly specializationCode?: string;
+  readonly specializationTitle?: string;
+  readonly technologyCode?: string;
+  readonly technologyTitle?: string;
+  readonly maxSupportLevel: EmployeeCapabilityLevel;
+  readonly region: EmployeeCapabilityRegion;
+  readonly effectiveFrom: string;
+  readonly effectiveTo?: string;
+  readonly status: "Hoạt động" | "Ngừng hoạt động";
+  readonly outcome: IEmployeeCapabilityImportOutcome;
+  readonly issues: readonly IEmployeeCapabilityImportIssue[];
+  readonly draft?: IEmployeeCapabilityDraft;
+}
+
+export interface IEmployeeCapabilityImportPreview {
+  readonly totalRows: number;
+  readonly newRows: number;
+  readonly duplicateRows: number;
+  readonly errorRows: number;
+  readonly rows: readonly IEmployeeCapabilityImportPreviewRow[];
+}
+
+export interface IEmployeeCapabilityImportArtifact {
+  readonly fileName: string;
+  readonly mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  readonly bytes: Uint8Array;
+}
+
 export interface IEmployeeCapabilityBatchDraft {
   readonly employeeId: number;
   readonly rows: readonly IEmployeeCapabilityBatchRowDraft[];

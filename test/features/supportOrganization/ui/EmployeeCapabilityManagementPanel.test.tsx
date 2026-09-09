@@ -5,8 +5,11 @@ import { act, create, ReactTestRenderer } from "react-test-renderer";
 import { DataTable, PaginationControls, ModalPrimaryButton } from "@core/ui";
 import { EmployeeCapabilityManagementPanel } from "@features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel";
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
+import { EmployeeCapabilityImportDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityImportDialog";
 import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
 import { MobileActionProvider, useMobileActions } from "@features/layout/dynamicActions";
+
+jest.mock("file-saver", () => ({ saveAs: jest.fn() }));
 
 let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
@@ -160,6 +163,17 @@ describe("EmployeeCapabilityManagementPanel", () => {
     expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isOpen).toBe(true);
   });
 
+  it("shows Excel actions in the toolbar and opens the import preview", async () => {
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+    const buttons = renderer.root.findAllByType(DefaultButton);
+    const importButton = buttons.find((button) => button.props.text === "Nhập Excel");
+
+    expect(buttons.some((button) => button.props.text === "Tải file mẫu")).toBe(true);
+    expect(importButton?.props.styles.root.backgroundColor).toBe("#107c41");
+    act(() => importButton?.props.onClick());
+    expect(renderer.root.findByType(EmployeeCapabilityImportDialog).props.isOpen).toBe(true);
+  });
+
   it("uses the paginated table on tablet/desktop and cards on mobile", async () => {
     const service = { getSnapshot: jest.fn().mockResolvedValue(snapshot) };
     const desktop = await renderPanel(service);
@@ -273,7 +287,7 @@ describe("EmployeeCapabilityManagementPanel", () => {
     const columns = desktop.root.findByType(DataTable).props.columns;
 
     expect(columns.map((column: any) => column.title)).toEqual([
-      "Nhân sự", "Lĩnh vực", "Chuyên môn", "Khu vực", "Hiệu lực", "Trạng thái", "Thao tác",
+      "Nhân sự", "Lĩnh vực", "Chuyên môn", "Công nghệ", "Khu vực", "Hiệu lực", "Trạng thái", "Thao tác",
     ]);
     expect(columns.some((column: any) => column.title === "Vai trò" || column.title === "Dự án")).toBe(false);
 
@@ -523,6 +537,10 @@ describe("EmployeeCapabilityManagementPanel", () => {
       const statusButton = cards[0].findAllByType(DefaultButton).find((b) => b.props.text === "Ngừng hoạt động");
       expect(resolveStyleProperty(statusButton?.props.styles.root, "minHeight")).toBe("44px");
       expect(resolveStyleProperty(statusButton?.props.styles.root, "height")).toBe("44px");
+
+      const importButton = renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === "Nhập Excel");
+      expect(resolveStyleProperty(importButton?.props.styles.root, "minHeight")).toBe("44px");
+      expect(resolveStyleProperty(importButton?.props.styles.root, "width")).toBe("100%");
     });
 
     it("checkpoint at 900px (tablet): renders DataTable with 300px sticky actions", async () => {

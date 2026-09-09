@@ -1,8 +1,11 @@
 import SlaNotificationPowerAutomateTransport from "@features/supportSla/services/SlaNotificationPowerAutomateTransport";
+import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
 import { PowerAutomateEmailService } from "@core/services";
 import type { ISlaNotificationOutboxRecord } from "@features/supportSla/models/ISlaNotification";
 
 describe("SlaNotificationPowerAutomateTransport", () => {
+  const ticketDeepLinkBase = `https://teams.microsoft.com/l/entity/${ENV_TEAMS_APP_ID_TSS}/${ENV_WEBPART_ID}?context=`;
+
   const sampleRecord: ISlaNotificationOutboxRecord = {
     id: 88,
     ticketId: 105,
@@ -55,7 +58,9 @@ describe("SlaNotificationPowerAutomateTransport", () => {
     expect(payload.emailContent).toContain("Phản hồi đầu tiên");
     expect(payload.emailContent).toContain("Gửi cảnh báo");
     expect(payload.emailContent).toContain("Xem chi tiết phiếu");
-    expect(payload.emailContent).toContain("ticketId=105");
+    expect(payload.emailContent).toContain(ticketDeepLinkBase);
+    expect(payload.emailContent).toContain("ticketDetail%3A105");
+    expect(payload.emailContent).not.toContain("?ticketId=");
   });
 
   it("throws error when Power Automate fails to deliver", async () => {

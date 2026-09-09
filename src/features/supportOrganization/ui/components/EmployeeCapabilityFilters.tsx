@@ -26,6 +26,7 @@ export interface IEmployeeCapabilityFiltersProps {
   readonly hasActiveFilters: boolean;
   readonly onFiltersChanged: () => void;
   readonly onResetFilters: () => void;
+  readonly actionButtons?: React.ReactNode;
 }
 
 interface IActiveFilterChip {
@@ -159,6 +160,7 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
   hasActiveFilters,
   onFiltersChanged,
   onResetFilters,
+  actionButtons,
 }) => {
   const [isPanelOpen, setIsPanelOpen] = React.useState(false);
   const advancedFilterCount = [
@@ -230,6 +232,11 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
         <div style={{ width: isMobile ? "100%" : "auto", marginLeft: isMobile ? 0 : "auto", alignSelf: isMobile ? undefined : "center" }}>
           <DefaultButton text={triggerText} iconProps={{ iconName: "Filter" }} ariaLabel={`${triggerText}. Mở bảng chọn bộ lọc`} styles={filterTriggerButtonStyles(isMobile)} onClick={() => setIsPanelOpen(true)} />
         </div>
+        {actionButtons && (
+          <Stack horizontal={!isMobile} wrap tokens={{ childrenGap: 8 }} style={{ width: isMobile ? "100%" : "auto" }}>
+            {actionButtons}
+          </Stack>
+        )}
       </Stack>
 
       {activeFilterChips.length > 0 && (

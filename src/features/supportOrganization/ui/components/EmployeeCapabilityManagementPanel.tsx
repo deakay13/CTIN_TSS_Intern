@@ -21,6 +21,7 @@ import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/S
 import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
+import { saveAs } from "file-saver";
 
 import {
   type IEmployeeCapabilityBatchDraft,
@@ -28,9 +29,11 @@ import {
   type IEmployeeCapability,
 } from "../../domain/models/EmployeeCapability";
 import { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
+import { EmployeeCapabilityExcelService } from "../../services/EmployeeCapabilityExcelService";
 import { EmployeeCapabilityViewModel } from "../viewModels/EmployeeCapabilityViewModel";
 import { EmployeeCapabilityFormDialog } from "./EmployeeCapabilityFormDialog";
 import { EmployeeCapabilityFilters } from "./EmployeeCapabilityFilters";
+import { EmployeeCapabilityImportDialog } from "./EmployeeCapabilityImportDialog";
 import { AdmTabHeader } from "./AdmTabHeader";
 
 export interface IEmployeeCapabilityManagementPanelProps {
@@ -238,6 +241,24 @@ const MOBILE_ACTION_HISTORY_BUTTON_STYLES = {
 
 const EMPLOYEE_CAPABILITY_PAGE_SIZE = 10;
 
+const excelActionStyles = (isMobile: boolean, isPrimary = false): IButtonStyles => ({
+  root: {
+    width: isMobile ? "100%" : "auto",
+    minHeight: isMobile ? "44px" : "36px",
+    height: isMobile ? "44px" : "36px",
+    borderRadius: "8px",
+    borderColor: "#107c41",
+    backgroundColor: isPrimary ? "#107c41" : "#ffffff",
+    color: isPrimary ? "#ffffff" : "#107c41",
+    selectors: {
+      ":hover": { borderColor: "#0b6a37", backgroundColor: isPrimary ? "#0b6a37" : "#f0f9f4", color: isPrimary ? "#ffffff" : "#0b6a37" },
+      ":focus": { boxShadow: "0 0 0 3px rgba(16,124,65,0.18)" },
+    },
+  },
+  label: { fontSize: "13px", fontWeight: 600 },
+  icon: { color: isPrimary ? "#ffffff" : "#107c41" },
+});
+
 const auditFields: Record<string, string> = {
   EmployeeId: "Nhân sự",
   SpecializationId: "Chuyên môn",
@@ -291,6 +312,9 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   const [revision, setRevision] = React.useState(0);
   const [formItem, setFormItem] = React.useState<IEmployeeCapability>();
   const [isFormOpen, setIsFormOpen] = React.useState(false);
+  const [isImportOpen, setIsImportOpen] = React.useState(false);
+  const [importSuccessMessage, setImportSuccessMessage] = React.useState<string>();
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = React.useState(false);
   const [statusConfirmation, setStatusConfirmation] = React.useState<IStatusConfirmation>();
   const [mobileCurrentPage, setMobileCurrentPage] = React.useState(1);
   const [mobilePageSize, setMobilePageSize] = React.useState(EMPLOYEE_CAPABILITY_PAGE_SIZE);
@@ -363,6 +387,27 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     forceRender();
     return saved;
   }, [forceRender, viewModel]);
+  const importMany = React.useCallback(async (drafts: readonly IEmployeeCapabilityDraft[]): Promise<number | undefined> => {
+    if (viewModel.isSaving) return undefined;
+    const request = viewModel.importMany(drafts);
+    forceRender();
+    const count = await request;
+    forceRender();
+    return count;
+  }, [forceRender, viewModel]);
+  const downloadTemplate = React.useCallback(async (): Promise<void> => {
+    if (isDownloadingTemplate) return;
+    setIsDownloadingTemplate(true);
+    try {
+      const artifact = await EmployeeCapabilityExcelService.buildTemplate(viewModel.snapshot);
+      saveAs(new Blob([artifact.bytes], { type: artifact.mimeType }), artifact.fileName);
+    } catch (error) {
+      viewModel.errorMessage = error instanceof Error ? error.message : "Không thể tạo file Excel mẫu.";
+      forceRender();
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  }, [forceRender, isDownloadingTemplate, viewModel]);
   const retryRefresh = React.useCallback(async (): Promise<void> => {
     const request = viewModel.retryRefresh();
     forceRender();
@@ -519,12 +564,36 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </MessageBar>
       )}
 
+      {importSuccessMessage && (
+        <MessageBar messageBarType={MessageBarType.success} role="status" dismissButtonAriaLabel="Đóng thông báo" onDismiss={() => setImportSuccessMessage(undefined)}>
+          {importSuccessMessage}
+        </MessageBar>
+      )}
+
       <EmployeeCapabilityFilters
         viewModel={viewModel}
         isMobile={isMobile}
         hasActiveFilters={hasActiveFilters}
         onFiltersChanged={handleFiltersChanged}
         onResetFilters={handleResetFilters}
+        actionButtons={(
+          <>
+            <DefaultButton
+              text={isDownloadingTemplate ? "Đang tạo file..." : "Tải file mẫu"}
+              iconProps={{ iconName: "Download" }}
+              disabled={isDownloadingTemplate || viewModel.isSaving}
+              styles={excelActionStyles(isMobile)}
+              onClick={() => void downloadTemplate()}
+            />
+            <DefaultButton
+              text="Nhập Excel"
+              iconProps={{ iconName: "ExcelDocument" }}
+              disabled={viewModel.isSaving}
+              styles={excelActionStyles(isMobile, true)}
+              onClick={() => setIsImportOpen(true)}
+            />
+          </>
+        )}
       />
 
       {records.length === 0 ? (
@@ -653,6 +722,18 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
       )}
 
       {isFormOpen && <EmployeeCapabilityFormDialog isOpen snapshot={viewModel.snapshot} item={formItem} isSaving={viewModel.isSaving} errorMessage={viewModel.errorMessage} onDismiss={() => setIsFormOpen(false)} onSave={saveForm} onSaveBatch={saveBatch} />}
+
+      {isImportOpen && (
+        <EmployeeCapabilityImportDialog
+          isOpen
+          snapshot={viewModel.snapshot}
+          isSaving={viewModel.isSaving}
+          errorMessage={viewModel.errorMessage}
+          onDismiss={() => setIsImportOpen(false)}
+          onImport={importMany}
+          onImported={(count) => setImportSuccessMessage(`Đã nhập thành công ${count} năng lực từ Excel.`)}
+        />
+      )}
 
       <ConfirmDialog
         open={!!statusConfirmation}

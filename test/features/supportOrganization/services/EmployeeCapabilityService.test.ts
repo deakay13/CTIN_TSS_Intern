@@ -172,4 +172,19 @@ describe("EmployeeCapabilityService", () => {
       isActive: false,
     });
   });
+
+  test("imports valid new rows in one repository call and skips duplicates", async () => {
+    const repository = repositoryFake(snapshot([existing]));
+    const service = new EmployeeCapabilityService(repository, authorizer());
+    const newDraft: IEmployeeCapabilityDraft = { ...draft, region: "Miền Nam" };
+
+    const created = await service.importMany([draft, newDraft, newDraft]);
+
+    expect(created).toEqual([existing]);
+    expect(repository.getSnapshot).toHaveBeenCalledTimes(1);
+    expect(repository.createMany).toHaveBeenCalledTimes(1);
+    expect(repository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ draft: expect.objectContaining({ region: "Miền Nam", domainId: 3 }) }),
+    ]);
+  });
 });

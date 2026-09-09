@@ -2,8 +2,11 @@ import { RmaDirectoryAdapter } from "../../../../../src/webparts/tss/composition
 import { RmaNotificationAdapter } from "../../../../../src/webparts/tss/composition/rma/RmaNotificationAdapter";
 import { RmaTicketAdapter } from "../../../../../src/webparts/tss/composition/rma/RmaTicketAdapter";
 import { RmaMdmAdapter } from "../../../../../src/webparts/tss/composition/rma/RmaMdmAdapter";
+import { ENV_TEAMS_APP_ID_TSS, ENV_WEBPART_ID } from "@config/EnvConfig";
 
 describe("RMA composition adapters", () => {
+  const ticketDeepLinkBase = `https://teams.microsoft.com/l/entity/${ENV_TEAMS_APP_ID_TSS}/${ENV_WEBPART_ID}?context=`;
+
   test("maps Ticket snapshots and appends an absolute idempotent Worklog link", async () => {
     const store = {
       getById: jest.fn().mockResolvedValue({
@@ -133,6 +136,9 @@ describe("RMA composition adapters", () => {
     expect(payload.emailContent).not.toContain("GoodDeviceReceived");
     expect(payload.emailContent).not.toContain("RMA:31:receive:TICKET");
     expect(payload.emailContent).toContain("tss-standard-email");
+    expect(payload.emailContent).toContain(ticketDeepLinkBase);
+    expect(payload.emailContent).toContain("ticketDetail%3A42");
+    expect(payload.emailContent).not.toContain("?ticketId=");
     expect(update).toHaveBeenCalledWith("TSS_NotificationLogs", 72, expect.objectContaining({ Status: "Sent" }));
   });
 

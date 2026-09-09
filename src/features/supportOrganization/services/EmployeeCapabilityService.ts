@@ -70,6 +70,36 @@ export class EmployeeCapabilityService {
     return this.withDuplicateMessage(() => this.repository.createMany(items.map(({ draft, capabilityKey }) => ({ draft, capabilityKey }))));
   }
 
+  public async importMany(drafts: readonly IEmployeeCapabilityDraft[]): Promise<readonly IEmployeeCapability[]> {
+    this.requireManagePermission();
+    if (!drafts.length) return [];
+
+    const snapshot = await this.repository.getSnapshot();
+    const identities = new Set(snapshot.capabilities.map((item) => this.identityOf(item)));
+    const items: Array<{ draft: IEmployeeCapabilityDraft; capabilityKey: string }> = [];
+    drafts.forEach((draft) => {
+      EmployeeCapabilityPolicy.validateChoiceValues(draft);
+      EmployeeCapabilityPolicy.validateEffectivePeriod(draft.effectiveFrom, draft.effectiveTo);
+      const lineage = EmployeeCapabilityPolicy.validateReferenceLineage(snapshot, draft);
+      const normalizedDraft: IEmployeeCapabilityDraft = { ...draft, domainId: lineage.domain.id };
+      const identity = this.identityOf(normalizedDraft);
+      if (identities.has(identity)) return;
+      identities.add(identity);
+      items.push({
+        draft: normalizedDraft,
+        capabilityKey: EmployeeCapabilityPolicy.buildCapabilityKey({
+          employeeId: normalizedDraft.employeeId,
+          domainId: lineage.domain.id,
+          specializationCode: lineage.specialization?.code,
+          technologyId: lineage.technology?.id,
+          region: normalizedDraft.region,
+        }),
+      });
+    });
+    if (!items.length) return [];
+    return this.withDuplicateMessage(() => this.repository.createMany(items));
+  }
+
   public async update(id: number, draft: IEmployeeCapabilityDraft): Promise<IEmployeeCapability> {
     this.requireManagePermission();
     EmployeeCapabilityPolicy.validateChoiceValues(draft);
@@ -128,6 +158,10 @@ export class EmployeeCapabilityService {
       && existing.technologyId === draft.technologyId
       && (draft.domainId === undefined || existing.domainId === draft.domainId)
       && existing.region === draft.region;
+  }
+
+  private identityOf(draft: IEmployeeCapabilityDraft): string {
+    return [draft.employeeId, draft.domainId ?? "", draft.specializationId ?? "", draft.technologyId ?? "", draft.region].join("|");
   }
 
   private async withDuplicateMessage<T>(operation: () => Promise<T>): Promise<T> {

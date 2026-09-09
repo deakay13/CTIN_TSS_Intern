@@ -102,6 +102,22 @@ export class EmployeeCapabilityViewModel {
     }
   }
 
+  public async importMany(drafts: readonly IEmployeeCapabilityDraft[]): Promise<number | undefined> {
+    this.isSaving = true;
+    this.errorMessage = undefined;
+    this.refreshErrorMessage = undefined;
+    try {
+      const created = await this.service.importMany(drafts);
+      await this.reloadAfterMutation();
+      return created.length;
+    } catch (error) {
+      this.errorMessage = this.messageOf(error, "Không thể nhập năng lực từ Excel.");
+      return undefined;
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
   public async setActive(id: number, isActive: boolean): Promise<boolean> {
     this.changingStatusId = id;
     this.errorMessage = undefined;
