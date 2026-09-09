@@ -1,4 +1,6 @@
 import * as ExcelJS from "exceljs";
+import { isValidProjectUpdatedDate, normalizeProjectUpdatedDate } from "./ProjectUpdatedDate";
+import { formatImportValue, formatSourceRows } from "./ProjectImportMessages";
 
 export interface IParsedProjectRecord {
   sourceRow?: number;
@@ -37,8 +39,8 @@ const FIELD_ALIASES: Record<ProjectRecordField, readonly string[]> = {
 const FIELD_LABELS: Record<ProjectRecordField, string> = {
   projectCode: "Mã dự án", projectName: "Tên dự án", po: "PO", deviceName: "Tên thiết bị",
   partNumber: "Mã linh kiện", serialNumber: "Số serial", customer: "Khách hàng", startDate: "Ngày bắt đầu",
-  endDate: "Ngày kết thúc", supplier: "Vendor", startDateSup: "Ngày bắt đầu vendor", endDateSup: "Ngày kết thúc vendor",
-  customerWarning: "Cảnh báo khách hàng", vendorWarning: "Cảnh báo vendor", snWarranty: "S/N warranty",
+  endDate: "Ngày kết thúc", supplier: "Nhà cung cấp", startDateSup: "Ngày bắt đầu hỗ trợ", endDateSup: "Ngày kết thúc hỗ trợ",
+  customerWarning: "Cảnh báo khách hàng", vendorWarning: "Cảnh báo nhà cung cấp", snWarranty: "Bảo hành theo số serial",
   updatedDate: "Ngày cập nhật",
 };
 
@@ -72,22 +74,29 @@ export class ProjectDataParser {
     const requiredFields: Array<[keyof IParsedProjectRecord, string]> = [
       ["projectName", "Tên dự án"],
     ];
-    return requiredFields.filter(([field]) => !record[field]).map(([, label]) => `Thiếu ${label}.`);
+    const location = `Excel, ${formatSourceRows([record.sourceRow || 0])}, dự án ${record.projectCode || "Trống"}`;
+    const errors = requiredFields.filter(([field]) => !record[field]).map(([, label]) => `${location}: ${label} đang trống. Vui lòng bổ sung ${label.toLocaleLowerCase("vi-VN")}.`);
+    if (!isValidProjectUpdatedDate(record.updatedDate)) {
+      errors.push(`${location}: Ngày cập nhật “${formatImportValue(record.updatedDate, "date")}” không hợp lệ. Nhập ngày có thực theo định dạng dd/MM/yyyy hoặc để trống nếu chưa có thông tin.`);
+    }
+    return errors;
   }
 
   private static async parseXlsx(file: File): Promise<IParsedProjectRecord[]> {
     const { headers, worksheet } = await this.loadXlsxWorksheet(file);
     const rows: unknown[][] = [];
+    const sourceRows: number[] = [];
     worksheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      if (rowNumber > 1) rows.push(this.rowValues(row.values));
+      if (rowNumber > 1) { rows.push(this.rowValues(row.values)); sourceRows.push(rowNumber); }
     });
-    return this.mapRows(headers, rows);
+    return this.mapRows(headers, rows, sourceRows);
   }
 
   private static async parseCsv(file: File): Promise<IParsedProjectRecord[]> {
     const text = await file.text();
-    const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
-    return lines.length === 0 ? [] : this.mapRows(this.splitCsvLine(lines[0]), lines.slice(1).map(line => this.splitCsvLine(line)));
+    const lines = text.split(/\r?\n/).map((value, index) => ({ value, sourceRow: index + 1 })).filter(line => line.value.trim() !== "");
+    return lines.length === 0 ? [] : this.mapRows(this.splitCsvLine(lines[0].value),
+      lines.slice(1).map(line => this.splitCsvLine(line.value)), lines.slice(1).map(line => line.sourceRow));
   }
 
   private static async loadXlsxWorksheet(file: File): Promise<{ headers: unknown[]; worksheet: ExcelJS.Worksheet }> {
@@ -116,14 +125,16 @@ export class ProjectDataParser {
     }, {});
   }
 
-  private static mapRows(headers: readonly unknown[], rows: readonly unknown[][]): IParsedProjectRecord[] {
+  private static mapRows(headers: readonly unknown[], rows: readonly unknown[][], sourceRows: readonly number[]): IParsedProjectRecord[] {
     const headerIndexes = this.headerIndexes(headers);
     return rows.map((row, index) => {
-      const record = { sourceRow: index + 2 } as IParsedProjectRecord;
+      const record = { sourceRow: sourceRows[index] } as IParsedProjectRecord;
       (Object.keys(FIELD_ALIASES) as ProjectRecordField[]).forEach(field => {
         const column = FIELD_ALIASES[field].map(alias => headerIndexes[alias]).find(value => value !== undefined);
         const text = column === undefined ? "" : this.toText(row[column]);
-        record[field] = DATE_FIELDS.has(field) ? this.normalizeDateText(text) : text;
+        record[field] = field === "updatedDate"
+          ? normalizeProjectUpdatedDate(text)
+          : DATE_FIELDS.has(field) ? this.normalizeDateText(text) : text;
       });
       return record;
     });

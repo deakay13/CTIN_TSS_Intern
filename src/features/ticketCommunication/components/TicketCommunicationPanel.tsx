@@ -15,6 +15,7 @@ import { useTicketCommunicationVM } from "../viewmodels/useTicketCommunicationVM
 import { CommunicationComposeForm, type ICommunicationComposeDraft } from "./CommunicationComposeForm";
 import { CommunicationThreadList } from "./CommunicationThreadList";
 import { CommunicationThreadView } from "./CommunicationThreadView";
+import { VendorCommunicationProfileManager } from "./VendorCommunicationProfileManager";
 import styles from "../styles/TicketCommunication.module.scss";
 
 export interface ITicketCommunicationPanelProps {
@@ -56,17 +57,31 @@ export const TicketCommunicationPanel: React.FC<ITicketCommunicationPanelProps> 
       )}
 
       {vm.audience === "Vendor" && (
-        <div className={styles.vendorOpenBar}>
-          <Dropdown
-            label="Cấu hình email hãng"
-            placeholder="Chọn cấu hình đã duyệt"
-            selectedKey={profileId}
-            options={vm.profiles.map((item) => ({ key: item.id, text: `${item.profileName} · ${item.senderMailbox}` }))}
-            onChange={(_, option) => setProfileId(option ? Number(option.key) : undefined)}
-            disabled={!vm.permissions.canOpenVendor || vm.sending}
-          />
-          {vm.permissions.canOpenVendor && <DefaultButton iconProps={{ iconName: "Add" }} text="Mở luồng Hãng" onClick={() => profileId && void vm.openVendor(profileId)} disabled={!profileId || vm.sending} />}
-        </div>
+        <>
+          <div className={styles.vendorOpenBar}>
+            <Dropdown
+              label="Cấu hình email hãng"
+              placeholder="Chọn cấu hình đã duyệt"
+              selectedKey={profileId}
+              options={vm.profiles.map((item) => ({ key: item.id, text: `${item.profileName} · ${item.senderMailbox}` }))}
+              onChange={(_, option) => setProfileId(option ? Number(option.key) : undefined)}
+              disabled={!vm.permissions.canOpenVendor || vm.sending}
+            />
+            {vm.permissions.canOpenVendor && <DefaultButton iconProps={{ iconName: "Add" }} text="Mở luồng Hãng" onClick={() => profileId && void vm.openVendor(profileId)} disabled={!profileId || vm.sending} />}
+          </div>
+          {vm.permissions.canConfigureProfile && runtime.profileService && vm.ticketScope && (
+            <VendorCommunicationProfileManager
+              service={runtime.profileService}
+              actorEmail={runtime.actorEmail}
+              ticketScope={vm.ticketScope}
+              profiles={vm.profiles}
+              selectedProfileId={profileId ?? (vm.selectedThread?.audience === "Vendor" ? vm.selectedThread.mailboxProfileId : undefined)}
+              onProfileSaved={(newId) => setProfileId(newId)}
+              onReloadOverview={vm.reload}
+              disabled={vm.sending}
+            />
+          )}
+        </>
       )}
 
       <div className={styles.workspace}>
@@ -78,6 +93,8 @@ export const TicketCommunicationPanel: React.FC<ITicketCommunicationPanelProps> 
           </aside>
         )}
         <div className={styles.detailPane}>
+          {vm.reconciliationNotice && <MessageBar messageBarType={MessageBarType.info}>{vm.reconciliationNotice}</MessageBar>}
+          {vm.reconciliationError && <MessageBar messageBarType={MessageBarType.error}>{vm.reconciliationError}</MessageBar>}
           <CommunicationThreadView
             thread={vm.audience === "Customer" ? vm.customerThread : vm.selectedThread}
             messages={vm.messages}
@@ -87,6 +104,9 @@ export const TicketCommunicationPanel: React.FC<ITicketCommunicationPanelProps> 
             canRetryMessage={canSend}
             retryingMessageKey={vm.retryingMessageKey}
             onRetryMessage={(messageKey) => void vm.retry(messageKey)}
+            reconcilableMessageKeys={vm.reconcilableMessageKeys}
+            reconcilingMessageKey={vm.reconcilingMessageKey}
+            onReconcileMessage={(messageKey) => void vm.reconcile(messageKey)}
           />
           {vm.selectedThread && canSend && (
             <CommunicationComposeForm

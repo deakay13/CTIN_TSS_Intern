@@ -21,6 +21,39 @@ const ticket: ITicket = {
 };
 
 describe("useTicketAssignmentVM", () => {
+  it("preserves a valid proposed assignment across criteria refresh without preventing initial suggestions or ticket resets", () => {
+    let vm: ReturnType<typeof useTicketAssignmentVM>;
+    const freshTicket = { ...ticket, id: 201, assignedTeamId: undefined, assigneeEmail: undefined, participants: undefined };
+    const teams = [{ value: "7", label: "Nhóm 7" }, { value: "8", label: "Nhóm 8" }];
+    const members = [
+      { userId: "agent@ctin.vn", userName: "Agent", teamId: 7, activeTicketCount: 0 },
+      { userId: "support@ctin.vn", userName: "Support", teamId: 7, activeTicketCount: 0 },
+      { userId: "other@ctin.vn", userName: "Other", teamId: 8, activeTicketCount: 0 },
+    ];
+    const onSubmit = jest.fn();
+    const Harness: React.FC<{ region: string; teamId?: number; assignee?: string; currentTicket?: ITicket }> = ({ region, teamId, assignee, currentTicket }) => {
+      vm = useTicketAssignmentVM({ ticket: currentTicket || freshTicket, availableTeams: teams, teamMembers: members,
+        routingCriteriaKey: region, proposedTeamId: teamId, proposedAssigneeId: assignee, onSubmitAssignment: onSubmit });
+      return null;
+    };
+    let renderer: ReturnType<typeof create>;
+    act(() => { renderer = create(<Harness region="" />); });
+    try {
+      expect(vm!.values.assignedTeamId).toBe("");
+      act(() => renderer!.update(<Harness region="Miền Bắc" teamId={7} assignee="agent@ctin.vn" />));
+      expect(vm!.values).toMatchObject({ assignedTeamId: 7, primaryAssigneeId: "agent@ctin.vn" });
+      act(() => vm!.updateField("collaboratorIds", ["support@ctin.vn"]));
+      act(() => renderer!.update(<Harness region="Miền Nam" />));
+      expect(vm!.values).toMatchObject({ assignedTeamId: 7, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: ["support@ctin.vn"] });
+      act(() => renderer!.update(<Harness region="Miền Nam" teamId={8} assignee="other@ctin.vn" />));
+      expect(vm!.values).toMatchObject({ assignedTeamId: 7, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: ["support@ctin.vn"] });
+      act(() => renderer!.update(<Harness region="Miền Nam" teamId={8} assignee="other@ctin.vn" currentTicket={{ ...freshTicket, id: 202 }} />));
+      expect(vm!.values).toMatchObject({ assignedTeamId: 8, primaryAssigneeId: "other@ctin.vn", collaboratorIds: [] });
+    } finally {
+      act(() => renderer!.unmount());
+    }
+  });
+
   it("loads active collaborators and clears them when the assigned Team changes", () => {
     let vm: ReturnType<typeof useTicketAssignmentVM> | undefined;
     const Harness: React.FC = () => {

@@ -30,13 +30,15 @@ export class EmployeeCapabilityService {
     const lineage = EmployeeCapabilityPolicy.validateReferenceLineage(snapshot, draft);
     const capabilityKey = EmployeeCapabilityPolicy.buildCapabilityKey({
       employeeId: draft.employeeId,
-      specializationCode: lineage.specialization.code,
+      domainId: lineage.domain.id,
+      specializationCode: lineage.specialization?.code,
+      technologyId: lineage.technology?.id,
       region: draft.region,
     });
     if (snapshot.capabilities.some((item) => this.hasSameIdentity(item, draft))) {
       throw new Error("Capability đã tồn tại. Hãy sửa hoặc kích hoạt lại bản ghi hiện có.");
     }
-    return this.withDuplicateMessage(() => this.repository.create(draft, capabilityKey));
+    return this.withDuplicateMessage(() => this.repository.create({ ...draft, domainId: lineage.domain.id }, capabilityKey));
   }
 
   public async createMany(batch: IEmployeeCapabilityBatchDraft): Promise<readonly IEmployeeCapability[]> {
@@ -51,10 +53,12 @@ export class EmployeeCapabilityService {
       const lineage = lineages[index];
       const capabilityKey = EmployeeCapabilityPolicy.buildCapabilityKey({
         employeeId: draft.employeeId,
-        specializationCode: lineage.specialization.code,
+        domainId: lineage.domain.id,
+        specializationCode: lineage.specialization?.code,
+        technologyId: lineage.technology?.id,
         region: draft.region,
       });
-      return { draft, capabilityKey, specializationTitle: lineage.specialization.title };
+      return { draft, capabilityKey, specializationTitle: lineage.technology?.title || lineage.specialization?.title || lineage.domain.title };
     });
     const duplicateTitles = items
       .filter(({ draft: itemDraft }) => snapshot.capabilities.some((item) => this.hasSameIdentity(item, itemDraft)))
@@ -107,7 +111,9 @@ export class EmployeeCapabilityService {
   private toDraft(batch: IEmployeeCapabilityBatchDraft, row: IEmployeeCapabilityBatchRowDraft): IEmployeeCapabilityDraft {
     return {
       employeeId: batch.employeeId,
+      domainId: row.domainId,
       specializationId: row.specializationId,
+      technologyId: row.technologyId,
       region: batch.region,
       maxSupportLevel: row.maxSupportLevel,
       effectiveFrom: batch.effectiveFrom,
@@ -119,6 +125,8 @@ export class EmployeeCapabilityService {
   private hasSameIdentity(existing: IEmployeeCapability, draft: IEmployeeCapabilityDraft): boolean {
     return existing.employeeId === draft.employeeId
       && existing.specializationId === draft.specializationId
+      && existing.technologyId === draft.technologyId
+      && (draft.domainId === undefined || existing.domainId === draft.domainId)
       && existing.region === draft.region;
   }
 

@@ -5,7 +5,9 @@ import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeReques
 import type IntakeService from "../services/IntakeService";
 import type { IIntakeNotificationSummary } from "../services/IntakeService";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
-import { hasCreatedTicket, isActionableIntake } from "../helpers/intakeStatus";
+import { hasCreatedTicket, isActionableIntake, isNeedsReviewIntake } from "../helpers/intakeStatus";
+import { intakeDiagnosticError, intakeDiagnosticFilter, logIntakeDiagnostic, nextIntakeDiagnosticId } from "../helpers/intakeDiagnostics";
+
 
 export function useIntakeList(service: IntakeService) {
   const [isLoading, setIsLoading] = React.useState(true);
@@ -68,6 +70,9 @@ export function useIntakeList(service: IntakeService) {
   }, [requests, currentPage, totalPages, pageSize]);
 
   const loadData = React.useCallback(async () => {
+    const viewLoadId = nextIntakeDiagnosticId();
+    const startedAt = Date.now();
+    logIntakeDiagnostic("view_load_start", { viewLoadId, filters: intakeDiagnosticFilter(activeFilter) });
     setIsLoading(true);
     setError(undefined);
     try {
@@ -85,7 +90,10 @@ export function useIntakeList(service: IntakeService) {
       setAllRawRequests(rawData);
       setSummary(notifSummary);
       setIntegrationLogs(logs);
+      logIntakeDiagnostic("view_load_complete", { viewLoadId, rawCount: rawData.length, visibleCount: data.length,
+        integrationLogCount: logs.length, durationMs: Date.now() - startedAt });
     } catch (err) {
+      logIntakeDiagnostic("view_load_failure", { viewLoadId, error: intakeDiagnosticError(err), durationMs: Date.now() - startedAt });
       setError(err instanceof Error ? err.message : "Không thể tải danh sách tiếp nhận.");
     } finally {
       setIsLoading(false);
@@ -114,6 +122,11 @@ export function useIntakeList(service: IntakeService) {
       hasCreatedTicket(r) && !r.isReplied
     ).length;
 
+    // INT-EMAIL-02: items waiting for manual review in the "Chờ xem xét" tab
+    const needsReviewCount = allRawRequests.filter((r) =>
+      isNeedsReviewIntake(r)
+    ).length;
+
     return {
       all,
       confirmedPending: confirmedPendingCount,
@@ -122,8 +135,10 @@ export function useIntakeList(service: IntakeService) {
       duplicate: duplicateCount,
       needsInfo: needsInfoCount,
       unreplied: unrepliedCount,
+      needsReview: needsReviewCount,
     };
   }, [allRawRequests]);
+
 
   const resetFilters = () => {
     setSelectedStatus("All");

@@ -12,14 +12,15 @@ import type {
   IIntakeLogRepository,
 } from "../models/IIntakeRepositories";
 import type { INotificationLog } from "../models/IIntakeRequest";
+import {
+  isValidIntakeEmailAddress,
+  resolveIntakeEmailReplyRecipients,
+  splitIntakeEmailRecipients,
+} from "../email/policies/IntakeEmailReplyRecipientPolicy";
 
 const isValidRecipientList = (value: string): boolean => {
-  const addresses = value
-    .split(/[,;]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return addresses.length > 0 && addresses.every((address) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address));
+  const addresses = splitIntakeEmailRecipients(value);
+  return addresses.length > 0 && addresses.every(isValidIntakeEmailAddress);
 };
 
 const errorMessage = (error: unknown): string =>
@@ -43,19 +44,27 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
   public async send(
     input: IIntakeEmailReplySendInput,
   ): Promise<IntakeEmailReplySendResult> {
+    const recipients = resolveIntakeEmailReplyRecipients(
+      input.recipientEmail, input.context.sourceCcRecipients,
+    );
     this.validate(input);
+    if (!recipients.cc.every(isValidIntakeEmailAddress)) {
+      throw new Error("Danh sách CC của email gốc không hợp lệ. Vui lòng kiểm tra dữ liệu thư nhận.");
+    }
+    const normalizedInput = { ...input, recipientEmail: recipients.to.join(";") };
 
     try {
       const sent = await this.sender.send({
-        recipientEmail: input.recipientEmail.trim(),
+        recipientEmail: normalizedInput.recipientEmail,
         recipientName: input.recipientName.trim() || input.recipientEmail.trim(),
+        ccRecipients: recipients.cc,
         subject: input.subject.trim(),
         body: input.body,
       });
       if (!sent) throw new Error("Dịch vụ gửi email không xác nhận thành công.");
     } catch (error) {
       const detail = errorMessage(error);
-      await this.safeLog(this.logPayload(input, "Failed", detail));
+      await this.safeLog(this.logPayload(normalizedInput, recipients.cc, "Failed", detail));
       throw new Error(`Không thể gửi email phản hồi. ${detail}`);
     }
 
@@ -68,7 +77,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
       }
     }
 
-    await this.safeLog(this.logPayload(input, "Success", trackingError));
+    await this.safeLog(this.logPayload(normalizedInput, recipients.cc, "Success", trackingError));
 
     if (trackingError) {
       return {
@@ -95,6 +104,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
 
   private logPayload(
     input: IIntakeEmailReplySendInput,
+    ccRecipients: readonly string[],
     status: "Success" | "Failed",
     lastError?: string,
   ): Partial<INotificationLog> {
@@ -110,6 +120,7 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
       actionType: "SendEmailReply",
       recipientsJson: JSON.stringify({
         to: input.recipientEmail.trim(),
+        cc: ccRecipients,
         subject: input.subject.trim(),
         templateKey: input.selectedTemplateKey,
       }),

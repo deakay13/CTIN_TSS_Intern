@@ -248,6 +248,7 @@ export const useTktPageModule = (
                     routingProjectKey: values.routingProjectKey,
                     routingDomainKey: values.routingDomainKey,
                     routingSpecializationKey: values.routingSpecializationKey,
+                    routingTechnologyKey: values.routingTechnologyKey,
                   });
                 },
                 onChangeStatus: async (ticketId, status, note, waitingReason, expectedVersion) => {
@@ -410,6 +411,7 @@ export const useTktPageModule = (
                 routingProjectKey: values.routingProjectKey,
                 routingDomainKey: values.routingDomainKey,
                 routingSpecializationKey: values.routingSpecializationKey,
+                routingTechnologyKey: values.routingTechnologyKey,
               }),
               onChangeStatus: async (status, note, waitingReason, expectedVersion) => ticketCommands.changeStatus({
                 ticketId,

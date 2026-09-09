@@ -11,6 +11,7 @@ import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { activityLogger } from "@core/services/ActivityLogger";
 import { ENV_TSS_ALLOW_MOCK_USER } from "../../config/EnvConfig";
 import { MOCK_USER_SESSION_KEY } from "@features/mockUser/constants";
+import { registerTssOAuthTest } from "./diagnostics/registerTssOAuthTest";
 
 export interface ITssWebPartProps {
   description?: string;
@@ -18,6 +19,7 @@ export interface ITssWebPartProps {
 
 export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> {
   private _currentUser: ICurrentUser | undefined;
+  private _disposeOAuthTest: (() => void) | undefined;
 
   public async onInit(): Promise<void> {
     initializeIcons(undefined, { disableWarnings: true });
@@ -27,7 +29,10 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
     // This must run before React renders so safe-area values are immediately available.
     this._ensureViewportMeta();
 
-    return super.onInit();
+    await super.onInit();
+    if (typeof window !== "undefined") {
+      this._disposeOAuthTest = registerTssOAuthTest(this.context);
+    }
   }
 
   private _ensureViewportMeta(): void {
@@ -64,6 +69,7 @@ export default class TssWebPart extends BaseClientSideWebPart<ITssWebPartProps> 
   }
 
   protected onDispose(): void {
+    this._disposeOAuthTest?.();
     activityLogger.uninstall();
     ReactDom.unmountComponentAtNode(this.domElement);
   }

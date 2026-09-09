@@ -27,6 +27,9 @@ export class TicketAssignmentCoordinator {
       return this.failure("Forbidden", "Actor cannot assign this ticket.");
     }
     if (!command.teamId || !command.assigneeId.trim()) return this.failure("ValidationFailed", "Team and assignee are required.");
+    if (command.routingDomainKey !== undefined && !command.routingDomainKey.trim()) {
+      return this.failure("ValidationFailed", "Lĩnh vực là bắt buộc khi phân bổ nhân sự.");
+    }
     if (!command.expectedVersion || command.expectedVersion !== current.version) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!this.eligibility) return this.failure("NotConfigured", "Ticket assignment eligibility is not configured.");
     try {
@@ -34,10 +37,11 @@ export class TicketAssignmentCoordinator {
         teamId: command.teamId,
         assigneeId: command.assigneeId,
         collaboratorIds: command.collaboratorIds || [],
-        routingRegion: command.routingRegion || current.regionKey,
-        routingProjectKey: command.routingProjectKey || current.projectSnapshot?.code || String(current.projectId),
-        routingDomainKey: command.routingDomainKey || current.domainKey,
-        routingSpecializationKey: command.routingSpecializationKey || current.specializationKey,
+        routingRegion: command.routingRegion !== undefined ? command.routingRegion : current.regionKey,
+        routingProjectKey: command.routingProjectKey !== undefined ? command.routingProjectKey : (current.projectSnapshot?.code || String(current.projectId)),
+        routingDomainKey: command.routingDomainKey !== undefined ? command.routingDomainKey : current.domainKey,
+        routingSpecializationKey: command.routingSpecializationKey !== undefined ? command.routingSpecializationKey : current.specializationKey,
+        routingTechnologyKey: command.routingTechnologyKey !== undefined ? command.routingTechnologyKey : undefined,
       });
       if (!decision.allowed) return this.failure("ValidationFailed", decision.reason || "Ticket assignment is not eligible.");
     } catch (error) {

@@ -395,4 +395,353 @@ describe("useTicketFormVM create classification", () => {
     expect(vm.values.severityId).toBeUndefined();
     expect(resolveSlaConfiguration).not.toHaveBeenCalledWith(11, 1);
   });
+
+  it("exposes routing connection status and supports retryRouting", async () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue({
+      suggestedTeam: {
+        teamId: 7,
+        teamCode: "TEAM-07",
+        teamName: "Đội Kỹ thuật",
+        totalScore: 100,
+        highestPriority: 10,
+        matchReasons: ["Khớp Dự án: PRJ-01"],
+      },
+      rankedTeams: [],
+      isConflict: false,
+      requiresManualDispatch: false,
+    });
+
+    const onSubmit = jest.fn();
+
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(resolveRoutingRecommendation).toHaveBeenCalledTimes(1);
+      expect(vm.resolution.hasRoutingConnection).toBe(true);
+      expect(vm.resolution.recommendedTeam).toBe("Đội Kỹ thuật (TEAM-07)");
+
+      await act(async () => {
+        vm.retryRouting();
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(resolveRoutingRecommendation).toHaveBeenCalledTimes(2);
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("exposes SLA loading and pending routing presentation while SLA is resolving", async () => {
+    const resolveSlaConfiguration = jest.fn().mockReturnValue(new Promise(() => undefined));
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue(undefined);
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => { await Promise.resolve(); });
+
+      expect(vm.resolution.isResolvingSla).toBe(true);
+      expect(vm.resolution.hasEnoughData).toBe(false);
+      expect(vm.resolution.routingPresentation?.state).toBe("loading");
+      expect(vm.resolution.routingPresentation?.statusBadgeText).toBe("Đang kiểm tra SLA...");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("exposes SLA error in resolution even when hasEnoughData is false", async () => {
+    const resolveSlaConfiguration = jest.fn().mockRejectedValue(new Error("Lỗi mạng SLA"));
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue(undefined);
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(vm.resolution.slaResolutionError).toBe("Lỗi mạng SLA");
+      expect(vm.resolution.hasEnoughData).toBe(false);
+      expect(vm.resolution.routingPresentation?.state).toBe("error");
+      expect(vm.resolution.routingPresentation?.statusBadgeText).toBe("Lỗi cấu hình SLA");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("generates accurate missing-input prompt naming only missing Project", async () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue(undefined);
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          supportProjectId: undefined,
+          projectId: undefined,
+        },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => { await Promise.resolve(); });
+
+      expect(vm.resolution.routingPresentation?.state).toBe("missing-input");
+      expect(vm.resolution.routingPresentation?.missingFields).toEqual(["Dự án"]);
+      expect(vm.resolution.routingPresentation?.explanation).toContain("Vui lòng chọn: Dự án để hệ thống xác định nhóm hỗ trợ đề xuất.");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("identifies missing catalog code as missing prerequisite and does not call resolver", async () => {
+    const resolveRoutingRecommendation = jest.fn();
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const onSubmit = jest.fn();
+    const projectsWithoutCode = [
+      { id: 10, customerId: 1, label: "Project Without Code", isActive: true },
+    ];
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projectsWithoutCode as any,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(resolveRoutingRecommendation).not.toHaveBeenCalled();
+      expect(vm.resolution.routingPresentation?.state).toBe("missing-input");
+      expect(vm.resolution.routingPresentation?.statusBadgeText).toBe("Thiếu mã danh mục điều phối");
+      expect(vm.resolution.routingPresentation?.missingFields).toEqual(["Dự án"]);
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("keeps loading state while routing recommendation is resolving with ready prerequisites", async () => {
+    const resolveRoutingRecommendation = jest.fn().mockReturnValue(new Promise(() => undefined));
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(vm.resolution.isResolvingRouting).toBe(true);
+      expect(vm.resolution.routingPresentation?.state).toBe("loading");
+      expect(vm.resolution.routingPresentation?.statusBadgeText).toBe("Đang tính gợi ý ADM...");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("retains manual dispatch with real custom conflictReason", async () => {
+    const customReason = "Nhóm chuyên trách ngoài ca trực. Điều phối viên cần chỉ định thủ công.";
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue({
+      suggestedTeam: {
+        teamId: 5,
+        teamCode: "TEAM-ONCALL",
+        teamName: "Đội Trực Ca",
+        totalScore: 70,
+        highestPriority: 10,
+        matchReasons: ["Khớp Ngoài giờ"],
+      },
+      rankedTeams: [],
+      isConflict: false,
+      requiresManualDispatch: true,
+      conflictReason: customReason,
+    });
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      expect(vm.resolution.routingPresentation?.state).toBe("manual");
+      expect(vm.resolution.routingPresentation?.explanation).toBe(customReason);
+      expect(vm.resolution.routingPresentation?.statusBadgeText).toBe("Đội Trực Ca (TEAM-ONCALL)");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("caps candidates to first 3 in ADM order and does not pick a winner during conflict", async () => {
+    const candidates = [
+      { teamId: 1, teamCode: "C1", teamName: "Đội 1", totalScore: 80, highestPriority: 10, matchReasons: ["Khớp 1"] },
+      { teamId: 2, teamCode: "C2", teamName: "Đội 2", totalScore: 80, highestPriority: 10, matchReasons: ["Khớp 2"] },
+      { teamId: 3, teamCode: "C3", teamName: "Đội 3", totalScore: 70, highestPriority: 20, matchReasons: ["Khớp 3"] },
+      { teamId: 4, teamCode: "C4", teamName: "Đội 4", totalScore: 60, highestPriority: 30, matchReasons: ["Khớp 4"] },
+    ];
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue({
+      rankedTeams: candidates,
+      isConflict: true,
+      requiresManualDispatch: true,
+      conflictReason: "Xung đột đồng hạng giữa Đội 1 và Đội 2.",
+    });
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: validInitialValues,
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      await act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+
+      const pres = vm.resolution.routingPresentation;
+      expect(pres?.state).toBe("conflict");
+      expect(pres?.candidates).toHaveLength(3);
+      expect(pres?.candidates[0].teamCode).toBe("C1");
+      expect(pres?.candidates[1].teamCode).toBe("C2");
+      expect(pres?.candidates[2].teamCode).toBe("C3");
+      expect(pres?.candidates[0].isRecommended).toBe(false);
+      expect(pres?.candidates[1].isRecommended).toBe(false);
+      expect(pres?.candidates[2].isRecommended).toBe(false);
+    } finally {
+      renderer.unmount();
+    }
+  });
+
+  it("does not mark scope as InScope or project as inactive when scope is incomplete", () => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01" });
+    const resolveRoutingRecommendation = jest.fn().mockResolvedValue(undefined);
+    const onSubmit = jest.fn();
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          customerId: 1,
+          supportProjectId: undefined,
+          projectId: undefined,
+          scopeStatus: undefined,
+        },
+        supportCustomers: customers,
+        supportProjects: [{ id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: false }],
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        resolveRoutingRecommendation,
+        onSubmit,
+      });
+      return null;
+    };
+
+    const renderer = create(<Harness />);
+    try {
+      expect(vm.values.scopeStatus).toBeUndefined();
+      expect(vm.resolution.hasEnoughData).toBe(false);
+      expect(vm.resolution.routingPresentation?.state).toBe("missing-input");
+      expect(vm.resolution.routingPresentation?.missingFields).toEqual(["Dự án"]);
+    } finally {
+      renderer.unmount();
+    }
+  });
 });

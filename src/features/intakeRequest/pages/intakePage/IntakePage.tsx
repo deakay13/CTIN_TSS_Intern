@@ -27,6 +27,7 @@ import { useIntakeVM } from "../../viewmodels/useIntakeVM";
 import { useIntakeAccess } from "../../components/IntakeAccessContext";
 import type { IIntakeEmailReplyRuntime } from
   "../../contracts/IIntakeEmailReply";
+import type { IIntakeEmailReviewRuntime } from "../../email";
 import { createIntakeEmailReplyContext } from
   "../../helpers/intakeEmailReplyContext";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
@@ -38,6 +39,7 @@ export interface IIntakePageProps {
   context?: WebPartContext;
   dataSource?: unknown;
   emailReplyRuntime?: IIntakeEmailReplyRuntime;
+  reviewRuntime?: IIntakeEmailReviewRuntime;
 }
 
 const unavailableEmailReplyRuntime: IIntakeEmailReplyRuntime = {
@@ -49,6 +51,7 @@ const unavailableEmailReplyRuntime: IIntakeEmailReplyRuntime = {
 export const IntakePage: React.FC<IIntakePageProps> = ({
   context,
   emailReplyRuntime = unavailableEmailReplyRuntime,
+  reviewRuntime,
 }) => {
   const navigate = useNavigate();
   const vm = useIntakeVM({ context });
@@ -221,6 +224,8 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
         onOpenEdit={vm.openEditModal}
         onOpenReply={vm.openReplyModal}
         isLoading={vm.isDetailLoading}
+        reviewRuntime={reviewRuntime}
+        onReviewCompleted={() => void vm.refresh()}
       />
 
       <IntakeEditModal

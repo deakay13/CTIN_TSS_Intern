@@ -14,12 +14,22 @@ const mockResolveContact = jest.fn().mockResolvedValue({
   phone: "0901000000",
   found: true,
 });
+const mockGetTicketById = jest.fn();
 
 jest.mock(
   "../../../../../src/webparts/tss/composition/intake/SharePointIntakeEmailContactResolver",
   () => ({
     SharePointIntakeEmailContactResolver: jest.fn().mockImplementation(() => ({
       resolve: mockResolveContact,
+    })),
+  }),
+);
+jest.mock(
+  "../../../../../src/features/tickets/adapters/sharepointAdapter/SharePointTicketStore",
+  () => ({
+    __esModule: true,
+    default: jest.fn().mockImplementation(() => ({
+      getById: mockGetTicketById,
     })),
   }),
 );
@@ -78,6 +88,8 @@ describe("FrmIntakeEmailTemplateGateway", () => {
 
   beforeEach(() => {
     consoleInfo = jest.spyOn(console, "info").mockImplementation();
+    mockResolveContact.mockClear();
+    mockGetTicketById.mockClear();
   });
 
   afterEach(() => {
@@ -217,6 +229,34 @@ describe("FrmIntakeEmailTemplateGateway", () => {
 
 describe("createIntakeEmailReplyRuntime", () => {
   const context = {} as WebPartContext;
+  const replyContextWithoutAssignee: IIntakeEmailReplyContext = {
+    ...replyContext,
+    assigneeName: undefined,
+    assigneeEmail: undefined,
+  };
+  const createRuntime = () => {
+    const runtimeEmailService = createRuntimeEmailService();
+    const frm: IFrmRuntime = {
+      mode: "sharepoint",
+      status: "ready",
+      services: { runtimeEmailService } as never,
+      retry: jest.fn(),
+    };
+    const runtime = createIntakeEmailReplyRuntime(context, frm);
+    return { runtime, runtimeEmailService };
+  };
+
+  const setResolvedAssigneeFromTicket = (assignee?: Partial<{
+    primaryAssigneeId: string;
+    primaryAssigneeName: string;
+  }>): void => {
+    mockGetTicketById.mockResolvedValue(assignee);
+  };
+
+  beforeEach(() => {
+    mockResolveContact.mockClear();
+    mockGetTicketById.mockReset();
+  });
 
   it("maps loading and error FRM states without constructing a reply service", () => {
     const retry = jest.fn();
@@ -240,20 +280,114 @@ describe("createIntakeEmailReplyRuntime", () => {
   });
 
   it("constructs the ready INT service from the FRM runtime service", async () => {
-    const runtimeEmailService = createRuntimeEmailService();
-    const frm: IFrmRuntime = {
-      mode: "sharepoint",
-      status: "ready",
-      services: { runtimeEmailService } as never,
-      retry: jest.fn(),
-    };
-
-    const runtime = createIntakeEmailReplyRuntime(context, frm);
-
+    const { runtime, runtimeEmailService } = createRuntime();
     expect(runtime.status).toBe("ready");
     expect(runtime.service).toBeDefined();
     await expect(runtime.service!.prepare(replyContext)).resolves.toEqual(
       expect.objectContaining({ recommendedKey: "EMAIL_TEMPLATE_ID::3" }),
+    );
+    expect(mockGetTicketById).not.toHaveBeenCalled();
+    expect(runtimeEmailService.prepareChoices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({
+          AssigneeEmail: "agent@ctin.vn",
+        }),
+      }),
+      undefined,
+    );
+  });
+
+  it("keeps context assignee as source of truth and skips ticket lookup when present", async () => {
+    const { runtime, runtimeEmailService } = createRuntime();
+    setResolvedAssigneeFromTicket({
+      primaryAssigneeId: "wrong@ctin.vn",
+      primaryAssigneeName: "Wrong Agent",
+    });
+
+    await runtime.service!.prepare(replyContext);
+
+    expect(mockGetTicketById).not.toHaveBeenCalled();
+    expect(mockResolveContact).toHaveBeenCalledWith({
+      email: "agent@ctin.vn",
+      fallbackName: "Trần Văn B",
+    }, undefined);
+    expect(runtimeEmailService.prepareChoices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({
+          AssigneeEmail: "agent@ctin.vn",
+        }),
+      }),
+      undefined,
+    );
+  });
+
+  it("resolves assignee from Ticket when context is missing assigneeEmail and assigneeName", async () => {
+    setResolvedAssigneeFromTicket({
+      primaryAssigneeId: "ticket.agent@ctin.vn",
+      primaryAssigneeName: "Kỹ sư A",
+    });
+    const { runtime, runtimeEmailService } = createRuntime();
+
+    await runtime.service!.prepare(replyContextWithoutAssignee);
+
+    expect(mockGetTicketById).toHaveBeenCalledWith(replyContext.ticketId);
+    expect(mockResolveContact).toHaveBeenCalledWith({
+      email: "ticket.agent@ctin.vn",
+      fallbackName: "Kỹ sư A",
+    }, undefined);
+    expect(runtimeEmailService.prepareChoices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variables: expect.objectContaining({
+          AssigneeEmail: "ticket.agent@ctin.vn",
+        }),
+      }),
+      undefined,
+    );
+  });
+
+  it("returns existing blocking message when context and ticket are missing assignee info", async () => {
+    const { runtime } = createRuntime();
+    const contextWithoutTicket = {
+      ...replyContextWithoutAssignee,
+      ticketId: undefined,
+      assigneeName: undefined,
+      assigneeEmail: undefined,
+    };
+    await expect(runtime.service!.prepare(contextWithoutTicket)).rejects.toThrow(
+      "Phiếu chưa được phân công kỹ sư xử lý. Vui lòng phân công trước khi gửi email.",
+    );
+    expect(mockGetTicketById).not.toHaveBeenCalled();
+  });
+
+  it("returns existing blocking message when linked ticket is missing primary assignee", async () => {
+    const { runtime } = createRuntime();
+    mockGetTicketById.mockResolvedValue({});
+
+    await expect(runtime.service!.prepare(replyContextWithoutAssignee)).rejects.toThrow(
+      "Phiếu chưa được phân công kỹ sư xử lý. Vui lòng phân công trước khi gửi email.",
+    );
+  });
+
+  it("returns existing blocking message when linked ticket is missing", async () => {
+    const { runtime } = createRuntime();
+    mockGetTicketById.mockResolvedValue(undefined);
+
+    await expect(runtime.service!.prepare(replyContextWithoutAssignee)).rejects.toThrow(
+      "Phiếu chưa được phân công kỹ sư xử lý. Vui lòng phân công trước khi gửi email.",
+    );
+    expect(mockGetTicketById).toHaveBeenCalledWith(replyContext.ticketId);
+  });
+
+  it("returns a load error when lookup Ticket fails", async () => {
+    const { runtime } = createRuntime();
+    mockGetTicketById.mockRejectedValue(
+      new Error("Network error while loading ticket"),
+    );
+
+    await expect(
+      runtime.service!.prepare(replyContextWithoutAssignee),
+    ).rejects.toThrow(
+      "Không thể tải thông tin kỹ sư xử lý cho phiếu liên quan. Vui lòng thử lại sau.",
     );
   });
 });

@@ -2,7 +2,7 @@
 
 **Ngày:** 2026-08-30
 
-**Trạng thái:** Thiết kế MVP đã được chốt trong trao đổi; chưa triển khai source, SharePoint migration hoặc Power Automate tenant
+**Trạng thái (rà soát 2026-09-08):** Thiết kế MVP đã được chốt; source mới triển khai một phần contracts/policy/projection và hiển thị NeedsReview. Có script migration/audit cục bộ nhưng chưa có bằng chứng apply INT trên tenant. Runtime phân loại, manual review, CC và các Flow chưa hoàn tất; **chưa Done**. Theo dõi phần đã làm, lỗi còn mở và các Task 0–11 tại [kế hoạch triển khai](../plans/2026-08-30-int-email-intake-classification.md#trạng-thái-thực-tế--rà-soát-ngày-2026-09-08).
 
 **Phạm vi:** Shared Mailbox `flow.erp@ctin.vn`, ba yêu cầu INT-EMAIL-01 đến INT-EMAIL-03, Intake Queue và outbound reply của INT
 
@@ -22,14 +22,14 @@ Không dùng subject hoặc `ConversationId` làm bằng chứng duy nhất. Kh�
 
 - SRS INT hiện hành là baseline: `INT-FR-01`, `INT-FR-03`, `INT-FR-05` đến `INT-FR-10`, `INT-BR-01` đến `INT-BR-09` và `INT-FL-01` đến `INT-FL-05`.
 - [Phân tích INT và TKT Communication](../../../.docs/analysis/2026-08-28-int-email-intake-and-tkt-communication-analysis.md) chứa quyết định nghiệp vụ đã chốt ngày 2026-08-29/30.
-- [Full SharePoint schema](../../../.docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json) là inventory AS-IS ngày 2026-08-28; không được sửa để giả lập tenant migration.
+- [Full SharePoint schema](../../../.docs/knowledge/sharepoint/full-schema/ho-tro-ky-thuat-sharepoint-schema-full.json) là inventory AS-IS; lần rà soát 2026-09-08 đọc snapshot có `checkedAt=2026-09-06T08:04:12.514Z`, chưa có `MatchedTicketId`/`IntakeIdempotencyKey` trên Intake. Không sửa snapshot để giả lập tenant migration và không coi snapshot là audit tenant thời gian thực.
 - Spec này là thiết kế TO-BE. Các field, Choice và permission mới phải được BA/Owner phản ánh vào SRS/addendum trước nghiệm thu chính thức.
 - Spec cũ `.docs/superpowers/specs/2026-08-10-intake-email-flow-design.md` chỉ là note ban đầu cho ingest cơ bản và được thay thế về mặt thiết kế bởi tài liệu này.
 
 ## 3. Mục tiêu
 
 - Nhận email từ `flow.erp@ctin.vn` idempotently và không bỏ mất metadata khi attachment/archive lỗi.
-- Carry-forward CC của email inbound đang được nhân viên trả lời; không có system CC cố định trong MVP.
+- Carry-forward CC của email inbound đang được nhân viên trả lời và luôn bổ sung system CC `flow.erp@ctin.vn`.
 - Phân biệt reply đáng tin cậy với yêu cầu mới trong conversation cũ.
 - Đưa trường hợp nghi ngờ vào tab `Chờ xem xét`, không tự gắn Ticket.
 - Ghi Intake thành công trước khi move vào Exchange folder `TSS-NeedsReview`.
@@ -271,10 +271,10 @@ export interface IIntakeEmailReplySendInput {
 Policy:
 
 - `To` mặc định là requester/sender hợp lệ của email inbound hiện tại.
-- `CC` mặc định lấy đúng `CcRecipientsJson` của inbound email đang được trả lời.
-- Loại địa chỉ trùng `To`, trùng nhau và `flow.erp@ctin.vn`.
-- Inbound không có CC thì outbound không tự thêm CC.
-- MVP cho người dùng bỏ địa chỉ CC trước khi gửi; thêm recipient mới không thuộc CC inbound đi qua validation/cảnh báo và được audit là manual addition.
+- `CC` lấy từ `CcRecipientsJson` của inbound email đang được trả lời và luôn bổ sung `flow.erp@ctin.vn`.
+- Loại địa chỉ trùng `To` và trùng nhau; system CC chỉ xuất hiện một lần nếu chưa nằm trong `To`.
+- Inbound không có CC thì outbound vẫn thêm `flow.erp@ctin.vn`.
+- MVP hiển thị danh sách CC đã phân giải ở chế độ chỉ đọc trước khi gửi; thay đổi recipient phải đi qua policy và được audit.
 - Không thêm Customer/Vendor recipient vào cùng một reply.
 - VM sinh `operationKey` một lần khi mở draft; validation/network retry giữ nguyên key.
 - Delivery log lưu exact To/CC cuối cùng, sender mailbox, template key và message operation key. `TSS_NotificationLogs.Status` dùng `Pending/Processing/Sent/Failed/DeadLetter`, không dùng `Success`.
@@ -457,8 +457,8 @@ Flow scopes dùng Try/Catch/Finally, retry policy có giới hạn và correlati
 - AC-INT-04: mail nghi ngờ hiện trong `Chờ xem xét` trước khi move folder.
 - AC-INT-05: SharePoint create lỗi giữ email Inbox; move lỗi giữ Intake và có retry.
 - AC-INT-06: reconciliation phục hồi email bị trigger bỏ sót mà không tạo trùng.
-- AC-INT-07: outbound prefill đúng inbound CC, loại trùng/mailbox và audit exact To/CC cuối cùng.
-- AC-INT-08: inbound không CC thì outbound không thêm CC.
+- AC-INT-07: outbound prefill đúng inbound CC, loại trùng, thêm một lần `flow.erp@ctin.vn` và audit exact To/CC cuối cùng.
+- AC-INT-08: inbound không CC thì outbound vẫn gửi với `flow.erp@ctin.vn` trong CC.
 - AC-INT-09: manual review action kiểm tra permission, Data Scope, ETag và idempotency.
 - AC-INT-10: attachment lỗi không làm mất Intake; binary chỉ ở Document Library.
 - AC-INT-11: không acknowledgement tự động trước Ticket confirm/convert.

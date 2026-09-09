@@ -107,4 +107,23 @@ describe("IntakeCardItem", () => {
 
     expect(mockOnOpenDetail).toHaveBeenCalledWith(mockItem);
   });
+
+  it("shows a clear reason for an email waiting for manual review", () => {
+    const root = create(
+      <IntakeCardItem
+        item={{
+          ...mockItem,
+          status: "NeedsReview",
+          classificationReason: "INT_EMAIL_REPLY_SIGNAL_NO_MATCH",
+        } as any}
+        onOpenDetail={mockOnOpenDetail}
+      />
+    ).root;
+
+    const reason = "Có tín hiệu phản hồi nhưng chưa tìm thấy liên kết Ticket đáng tin cậy.";
+    expect(root.findByProps({ title: `Lý do: ${reason}` })).toBeTruthy();
+    expect(root.findByProps({
+      "aria-label": `Lý do chờ xem xét: ${reason}`,
+    })).toBeTruthy();
+  });
 });

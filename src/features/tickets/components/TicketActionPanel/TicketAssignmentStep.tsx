@@ -4,459 +4,252 @@ import { DropdownField } from "@core/ui/fields";
 import CustomTextField from "@core/ui/fields/CustomTextField";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
-import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
-import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
-import type {
-  ITicketRoutingContext,
-  ITicketRoutingRegionOption,
-  ITicketRoutingSpecializationOption,
-} from "../../contracts/ITicketDependencyGateways";
-import type { ITicket } from "../../models/ITicket";
-import {
-  buildTicketRoutingContext,
-  resolveTicketRoutingDomainKey,
-} from "../../services/policies/TicketRoutingContextPolicy";
-import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
-import { TicketMemberWorkloadCard, type ITeamMemberWorkload } from "./TicketMemberWorkloadCard";
-import { useTicketAssignmentVM, type IAssignmentFormValues } from "../../viewmodels/useTicketAssignmentVM";
-import { useTicketScopeRecommendationVM } from "../../viewmodels/useTicketScopeRecommendationVM";
-import { useTicketRoutingTaxonomyVM } from "../../viewmodels/useTicketRoutingTaxonomyVM";
+import { ChoiceGroup, type IChoiceGroupOption } from "@fluentui/react";
+import { Icon } from "@fluentui/react/lib/Icon";
+import { TicketMemberWorkloadCard } from "./TicketMemberWorkloadCard";
+import { useTicketAssignmentSelectionVM, type ITicketAssignmentStepProps } from "../../viewmodels/useTicketAssignmentSelectionVM";
 import styles from "../../styles/TicketActionPanel.module.scss";
+export type { ITicketAssignmentStepProps } from "../../viewmodels/useTicketAssignmentSelectionVM";
 
-const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
-
-interface IAssignmentRoutingSelection {
-  region: string;
-  domainKey: string;
-  specializationKey: string;
-}
-
-const normalizeKey = (value: string | undefined): string => value?.trim() || "";
-
-const sameKey = (left: string | undefined, right: string | undefined): boolean =>
-  Boolean(left && right && left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase());
-
-const memberMatchesIdentity = (member: ITeamMemberWorkload, identities: readonly string[]): boolean => {
-  const normalized = new Set(identities.map((identity) => identity.trim().toLocaleLowerCase()).filter(Boolean));
-  return [String(member.userId), member.userEmail || ""]
-    .map((identity) => identity.trim().toLocaleLowerCase())
-    .some((identity) => normalized.has(identity));
-};
-
-const getMemberEmail = (member: ITeamMemberWorkload): string => {
-  const email = member.userEmail?.trim();
-  if (email) return email;
-  const identity = String(member.userId).trim();
-  return identity.includes("@") ? identity : "";
-};
-
-const isPrimaryLeader = (member: ITeamMemberWorkload): boolean => {
-  const role = member.roleInTeam?.trim().toLocaleLowerCase();
-  return role === "primaryleader" || role === "primary leader" || role === "leader";
-};
-
-const sortMembersForSuggestion = (left: ITeamMemberWorkload, right: ITeamMemberWorkload): number =>
-  Number(!isPrimaryLeader(left)) - Number(!isPrimaryLeader(right))
-  || (left.slaRiskCount || 0) - (right.slaRiskCount || 0)
-  || left.activeTicketCount - right.activeTicketCount
-  || left.userName.localeCompare(right.userName);
-
-export interface ITicketAssignmentStepProps {
-  ticket: ITicket;
-  availableTeams: readonly { value: string; label: string }[];
-  teamMembers?: readonly ITeamMemberWorkload[];
-  catalogAdapter?: TicketCatalogAdapter;
-  routingAdapter?: TicketRoutingAdapter;
-  routingContext: ITicketRoutingContext;
-  isRoutingContextReady?: boolean;
-  onBackToTriage(): void;
-  onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
-}
-
-export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
-  ticket,
-  availableTeams,
-  teamMembers: fallbackMembers = EMPTY_TEAM_MEMBERS,
-  catalogAdapter,
-  routingAdapter,
-  routingContext,
-  isRoutingContextReady,
-  onBackToTriage,
-  onSubmitAssignment,
-}) => {
-  const isOutOfScope = ticket.scopeResolutionState === "OutOfScope" || ticket.scopeStatus === "OutOfScope";
-  const assignmentRoutingAdapter = isOutOfScope ? undefined : routingAdapter;
-  const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
-  const [loadedMembers, setLoadedMembers] = React.useState<readonly ITeamMemberWorkload[]>(fallbackMembers);
-  const [isLoadingMembers, setIsLoadingMembers] = React.useState(false);
-  const [memberError, setMemberError] = React.useState<string>();
-  const [routingSelection, setRoutingSelection] = React.useState<IAssignmentRoutingSelection>(() => ({
-    region: normalizeKey(routingContext.region),
-    domainKey: normalizeKey(routingContext.domainKey),
-    specializationKey: normalizeKey(routingContext.specializationKey),
-  }));
-  const memberRequestRef = React.useRef(0);
-
-  const routingTaxonomy = useTicketRoutingTaxonomyVM({ routingAdapter: assignmentRoutingAdapter });
+export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = (props) => {
+  const { ticket, onBackToTriage, onInitialLoadComplete } = props;
+  const { vm, isOutOfScope, isConfirmOpen, setIsConfirmOpen, routingTaxonomy, routing,
+    assignmentRoutingAdapter, hasValidRoutingSelection, routingSelection,
+    routingSpecializationOptions, routingTechnologyOptions,
+    handleSpecializationChange, handleTechnologyChange, teamOptions,
+    assigneeOptions, memberError, isLoadingMembers, selectedScopeLabel, suggested, suggestedAssignee,
+    effectiveRegionLabel, assigneeSupportRegionLabel, assigneeSupportRegionHint, collaboratorEmptyMessage,
+    collaboratorPlaceholderHint, recommendationPrompt, routingConflictMessage,
+    suggestedAssigneeIsLeader,
+    isAssignmentReady, selectedTeamLabel, selectedAssigneeLabel, selectedCollaboratorNames,
+    employeeFirst, selectedEmployee, employeeOptions, handleEmployeeChange, handleTeamChange, handleModeChange,
+    handleAssigneeChange, handleWorkloadChange, isCollaboratorSelected, handleCollaboratorChange,
+    domainOptions, handleDomainChange, candidatesVM, selectionNotice, selectionError, eligibilityMessage,
+    waitingForEmployee, showAssignmentDetails, showTeamDetails,
+    blockingReason, recommendationTitle, showNoMatchingTeams, domainError, specializationError, technologyError, isInitialLoading,
+  } = useTicketAssignmentSelectionVM(props);
 
   React.useEffect(() => {
-    setRoutingSelection({
-      region: normalizeKey(routingContext.region),
-      domainKey: normalizeKey(routingContext.domainKey),
-      specializationKey: normalizeKey(routingContext.specializationKey),
-    });
-  }, [ticket.id, routingContext.region, routingContext.domainKey, routingContext.specializationKey]);
+    if (!isInitialLoading) onInitialLoadComplete?.();
+  }, [isInitialLoading, onInitialLoadComplete]);
 
-  const selectedRegion = React.useMemo(
-    () => (routingTaxonomy.taxonomy?.regions || []).find((region) => sameKey(region.value, routingSelection.region)),
-    [routingSelection.region, routingTaxonomy.taxonomy],
-  );
+  const detailsRef = React.useRef<HTMLDetailsElement | null>(null);
+  const isPointerTriggeredRef = React.useRef(false);
 
-  const selectedSpecialization = React.useMemo(
-    () => routingTaxonomy.taxonomy?.specializations.find((specialization) => sameKey(specialization.value, routingSelection.specializationKey)),
-    [routingSelection.specializationKey, routingTaxonomy.taxonomy],
-  );
-  const resolvedDomainKey = React.useMemo(
-    () => resolveTicketRoutingDomainKey(routingSelection.specializationKey, routingTaxonomy.taxonomy)
-      || routingSelection.domainKey,
-    [routingSelection.domainKey, routingSelection.specializationKey, routingTaxonomy.taxonomy],
-  );
-  const selectedDomain = React.useMemo(
-    () => routingTaxonomy.taxonomy?.domains.find((domain) => sameKey(domain.value, resolvedDomainKey)),
-    [resolvedDomainKey, routingTaxonomy.taxonomy],
-  );
-  const specializationOptions = React.useMemo<readonly ITicketRoutingSpecializationOption[]>(() => {
-    return routingTaxonomy.taxonomy?.specializations || [];
-  }, [routingTaxonomy.taxonomy]);
-  const hasValidRoutingSelection = Boolean(
-    routingSelection.region
-      && selectedDomain
-      && selectedSpecialization
-      && selectedSpecialization.domainValue.toLocaleLowerCase() === selectedDomain.value.toLocaleLowerCase(),
-  );
-  const effectiveRoutingContext = React.useMemo(() => buildTicketRoutingContext({
-    ...routingContext,
-    region: routingSelection.region || undefined,
-    domainKey: resolvedDomainKey || undefined,
-    specializationKey: routingSelection.specializationKey || undefined,
-  }), [resolvedDomainKey, routingContext, routingSelection.region, routingSelection.specializationKey]);
-  const canUseRoutingRecommendation = !assignmentRoutingAdapter
-    || (!routingTaxonomy.isLoading && (!routingTaxonomy.taxonomy || hasValidRoutingSelection));
+  const handleSummaryPointerDown = React.useCallback(() => {
+    isPointerTriggeredRef.current = true;
+  }, []);
 
-  React.useEffect(() => {
-    if (!routingTaxonomy.taxonomy) return;
-    const inferredDomainKey = resolveTicketRoutingDomainKey(
-      routingSelection.specializationKey,
-      routingTaxonomy.taxonomy,
-    );
-    if (!inferredDomainKey) {
-      if (routingSelection.domainKey) {
-        setRoutingSelection((previous) => ({ ...previous, domainKey: "" }));
-      }
-      return;
+  const handleSummaryKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+      isPointerTriggeredRef.current = false;
     }
-    if (!sameKey(routingSelection.domainKey, inferredDomainKey)) {
-      setRoutingSelection((previous) => ({ ...previous, domainKey: inferredDomainKey }));
+  }, []);
+
+  const handleSummaryClick = React.useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const details = detailsRef.current;
+    if (!details) return;
+    const isOpening = !details.open;
+    const isPointerActivation = (e.detail > 0 || isPointerTriggeredRef.current) && e.detail !== 0;
+    isPointerTriggeredRef.current = false;
+
+    if (isOpening && isPointerActivation) {
+      details.setAttribute("data-animated", "true");
+    } else {
+      details.removeAttribute("data-animated");
     }
-  }, [routingSelection.domainKey, routingSelection.specializationKey, routingTaxonomy.taxonomy]);
+  }, []);
 
-  const routing = useTicketScopeRecommendationVM({
-    catalogAdapter,
-    routingAdapter: assignmentRoutingAdapter,
-    routingContext: effectiveRoutingContext,
-    isRoutingContextReady: isRoutingContextReady !== false && canUseRoutingRecommendation,
-  });
+  const handleDetailsToggle = React.useCallback((e: React.SyntheticEvent<HTMLDetailsElement>) => {
+    if (!e.currentTarget.open) {
+      e.currentTarget.removeAttribute("data-animated");
+    }
+  }, []);
 
-  const routingEligibleMemberIdsByTeam = React.useMemo<Readonly<Record<string, readonly string[]>>>(() => {
-    const matches = routing.recommendation?.rankedTeams || [];
-    return matches.reduce<Record<string, readonly string[]>>((result, match) => {
-      if (match.eligibleMemberIds) result[String(match.teamId)] = match.eligibleMemberIds;
-      return result;
-    }, {});
-  }, [routing.recommendation]);
-  const enforceRoutingEligibility = Boolean(
-    hasValidRoutingSelection
-      && routing.recommendation
-      && !routing.error
-      && !routing.recommendation.requiresManualDispatch,
+  const handleCriteriaAnimationEnd = React.useCallback(() => {
+    detailsRef.current?.removeAttribute("data-animated");
+  }, []);
+
+  const deduplicatedReasons = React.useMemo(() => {
+    if (!suggested?.matchReasons) return [];
+    return Array.from(new Set(suggested.matchReasons.filter(Boolean)));
+  }, [suggested?.matchReasons]);
+  const teamField = (
+    <div className={employeeFirst ? styles.fullWidth : styles.fieldBlock}>
+      <DropdownField
+        disabled={vm.isSubmitting}
+        error={vm.errors.assignedTeamId}
+        label="Nhóm phụ trách"
+        onChange={handleTeamChange}
+        options={[...teamOptions]}
+        placeholder="Chọn nhóm phụ trách..."
+        required
+        searchable
+        value={String(vm.values.assignedTeamId)}
+      />
+    </div>
+  );
+  const capabilityFields = (
+    <>
+      <div className={styles.fullWidth}>
+        <div className={styles.routingScopeHeader}>
+          <div className={styles.routingScopeTitleGroup}>
+            <strong>Tiêu chí tìm nhân sự</strong>
+            {effectiveRegionLabel && (
+              <span className={styles.ticketScopeBadge}>
+                Phạm vi phiếu: {effectiveRegionLabel}
+              </span>
+            )}
+          </div>
+          <span>{employeeFirst
+            ? "Chọn lĩnh vực để lọc nhân sự phù hợp."
+            : "Chọn lĩnh vực; thêm chuyên môn hoặc công nghệ để thu hẹp kết quả."}</span>
+        </div>
+      </div>
+      <div className={styles.fullWidth}>
+        <DropdownField disabled={vm.isSubmitting} label="Lĩnh vực" required error={domainError}
+          value={routingSelection.domainKey} onChange={handleDomainChange}
+          options={domainOptions} searchable placeholder="Chọn lĩnh vực..." />
+      </div>
+      <div className={styles.fieldBlock}>
+        <DropdownField
+          disabled={vm.isSubmitting}
+          label="Chuyên môn (tùy chọn)"
+          error={specializationError}
+          onChange={handleSpecializationChange}
+          options={[{ value: "", label: "Không lọc chuyên môn" }, ...routingSpecializationOptions]}
+          placeholder={routingTaxonomy.isLoading ? "Đang tải chuyên môn..." : "Chọn chuyên môn..."}
+          searchable
+          value={routingSelection.specializationKey}
+        />
+      </div>
+      <div className={styles.fieldBlock}>
+        <DropdownField
+          disabled={vm.isSubmitting || !routingSelection.specializationKey}
+          label="Công nghệ (tùy chọn)"
+          error={technologyError}
+          onChange={handleTechnologyChange}
+          options={[{ value: "", label: "Không lọc công nghệ" }, ...routingTechnologyOptions]}
+          placeholder={!routingSelection.specializationKey ? "Chọn chuyên môn trước" : "Chọn công nghệ..."}
+          searchable
+          value={routingSelection.technologyKey}
+        />
+        {!routingSelection.specializationKey && <div className={styles.routingScopeHint}>Chọn chuyên môn trước để lọc theo công nghệ.</div>}
+      </div>
+    </>
   );
 
-  const routingRecommendationTeams = React.useMemo(() => {
-    const matches = [...(routing.recommendation?.rankedTeams || [])];
-    const suggestedTeam = routing.recommendation?.suggestedTeam;
-    if (suggestedTeam && !matches.some((team) => String(team.teamId) === String(suggestedTeam.teamId))) {
-      matches.unshift(suggestedTeam);
-    }
-    return matches;
-  }, [routing.recommendation]);
-
-  const rankedTeamOrder = React.useMemo(() => {
-    const order = new Map<string, number>();
-    let rank = 0;
-    const allowsManualDispatch = Boolean(routing.recommendation?.requiresManualDispatch);
-    routingRecommendationTeams.forEach((team) => {
-      if (allowsManualDispatch || team.eligibleMemberIds?.length) order.set(String(team.teamId), rank++);
-    });
-    return order;
-  }, [routing.recommendation?.requiresManualDispatch, routingRecommendationTeams]);
-  const shouldFilterTeamOptions = enforceRoutingEligibility;
-  const baseTeamOptions = React.useMemo(() => {
-    const optionsById = new Map<string, { value: string; label: string }>();
-    availableTeams.forEach((team) => optionsById.set(String(team.value), team));
-    routingRecommendationTeams.forEach((team) => {
-      const key = String(team.teamId);
-      if (!optionsById.has(key)) {
-        optionsById.set(key, {
-          value: key,
-          label: `${team.teamName} (${team.teamCode})`,
-        });
-      }
-    });
-    return Array.from(optionsById.values());
-  }, [availableTeams, routingRecommendationTeams]);
-  const teamOptions = React.useMemo(() => {
-    const teams = shouldFilterTeamOptions
-      ? baseTeamOptions.filter((team) => rankedTeamOrder.has(String(team.value)))
-      : baseTeamOptions;
-
-    return [...teams]
-      .map((team) => {
-      const match = routingRecommendationTeams.find((candidate) => String(candidate.teamId) === String(team.value));
-      const rank = rankedTeamOrder.get(String(team.value));
-      return {
-        ...team,
-        label: match && rank !== undefined
-          ? `${team.label} · Hạng ${rank + 1} · Ưu tiên ${match.highestPriority}`
-          : team.label,
-        rank: rank === undefined ? Number.MAX_SAFE_INTEGER : rank,
-      };
-      })
-      .sort((left, right) => left.rank - right.rank || left.label.localeCompare(right.label))
-      .map(({ rank: _rank, ...team }) => team);
-  }, [baseTeamOptions, rankedTeamOrder, routing.error, routingRecommendationTeams, shouldFilterTeamOptions]);
-
-  const suggestedAssignee = React.useMemo(() => {
-    if (routing.suggestedMember) return routing.suggestedMember;
-    const suggestedTeamId = routing.recommendation?.suggestedTeam?.teamId;
-    if (!suggestedTeamId) return undefined;
-    const allowedIds = routingEligibleMemberIdsByTeam[String(suggestedTeamId)] || [];
-    const candidates = loadedMembers.filter((member) => String(member.teamId || member.supportTeamId) === String(suggestedTeamId));
-    const eligibleCandidates = enforceRoutingEligibility
-      ? candidates.filter((member) => memberMatchesIdentity(member, allowedIds))
-      : candidates;
-    return [...eligibleCandidates].sort(sortMembersForSuggestion)[0];
-  }, [enforceRoutingEligibility, loadedMembers, routing.recommendation, routing.suggestedMember, routingEligibleMemberIdsByTeam]);
-
-  const vm = useTicketAssignmentVM({
-    ticket,
-    availableTeams: teamOptions,
-    teamMembers: loadedMembers,
-    proposedTeamId: routing.recommendation?.suggestedTeam?.teamId,
-    proposedAssigneeId: suggestedAssignee
-      ? getMemberEmail(suggestedAssignee) || suggestedAssignee.userId
-      : undefined,
-    routingEligibleMemberIdsByTeam,
-    enforceRoutingEligibility,
-    onSubmitAssignment: (values) => onSubmitAssignment({
-      ...values,
-      routingRegion: effectiveRoutingContext.region,
-      routingProjectKey: effectiveRoutingContext.projectKey,
-      routingDomainKey: effectiveRoutingContext.domainKey,
-      routingSpecializationKey: effectiveRoutingContext.specializationKey,
-    }),
-  });
-
-  const clearAssignmentForRoutingChange = React.useCallback(() => {
-    vm.resetAssignmentForRoutingChange();
-  }, [vm]);
-
-  const handleRegionChange = React.useCallback((value: string) => {
-    if (!sameKey(value, routingSelection.region)) clearAssignmentForRoutingChange();
-    setRoutingSelection((previous) => ({ ...previous, region: value }));
-  }, [clearAssignmentForRoutingChange, routingSelection.region]);
-
-  const handleSpecializationChange = React.useCallback((value: string) => {
-    const inferredDomainKey = resolveTicketRoutingDomainKey(value, routingTaxonomy.taxonomy);
-    if (!sameKey(value, routingSelection.specializationKey)) clearAssignmentForRoutingChange();
-    setRoutingSelection((previous) => ({
-      ...previous,
-      domainKey: inferredDomainKey || "",
-      specializationKey: value,
-    }));
-  }, [clearAssignmentForRoutingChange, routingSelection.specializationKey, routingTaxonomy.taxonomy]);
-
-  React.useEffect(() => {
-    const requestId = memberRequestRef.current + 1;
-    memberRequestRef.current = requestId;
-    const teamId = Number(vm.values.assignedTeamId);
-    setMemberError(undefined);
-    if (!teamId || !catalogAdapter) {
-      setLoadedMembers(teamId ? fallbackMembers : []);
-      setIsLoadingMembers(false);
-      return;
-    }
-    setLoadedMembers([]);
-    setIsLoadingMembers(true);
-    void catalogAdapter.loadTeamMembers(teamId).then((members) => {
-      if (memberRequestRef.current === requestId) setLoadedMembers(members);
-    }).catch((error: unknown) => {
-      if (memberRequestRef.current === requestId) {
-        setMemberError(toTicketUserMessage(error, "Không thể tải thành viên của nhóm hỗ trợ."));
-      }
-    }).finally(() => {
-      if (memberRequestRef.current === requestId) setIsLoadingMembers(false);
-    });
-  }, [catalogAdapter, fallbackMembers, vm.values.assignedTeamId]);
-
-  const assigneeOptions = React.useMemo(() => [...vm.filteredTeamMembers]
-    .sort(sortMembersForSuggestion)
-    .map((member) => {
-      const email = getMemberEmail(member);
-      const roleLabel = isPrimaryLeader(member) ? " · Trưởng nhóm" : "";
-      return {
-        value: email || String(member.userId),
-        label: `${member.userName}${email ? ` (${email})` : ""}${roleLabel}`,
-      };
-    }), [vm.filteredTeamMembers]);
-  const selectedTeamLabel = teamOptions.find((team) => String(team.value) === String(vm.values.assignedTeamId))?.label || "Chưa chọn";
-  const selectedAssignee = loadedMembers.find((member) => memberMatchesIdentity(member, [String(vm.values.primaryAssigneeId)]));
-  const selectedAssigneeLabel = selectedAssignee
-    ? `${selectedAssignee.userName}${getMemberEmail(selectedAssignee) ? ` (${getMemberEmail(selectedAssignee)})` : ""}`
-    : "Chưa chọn";
-  const selectedCollaboratorNames = loadedMembers
-    .filter((member) => vm.values.collaboratorIds.some((id) => memberMatchesIdentity(member, [String(id)])))
-    .map((member) => member.userName)
-    .join(", ") || "Chưa chọn";
-
-  const handleSelectAssignee = (member: ITeamMemberWorkload): void => {
-    const assigneeId = getMemberEmail(member) || String(member.userId);
-    vm.updateField("primaryAssigneeId", assigneeId);
-  };
-
-  const regionOptions = React.useMemo<readonly ITicketRoutingRegionOption[]>(() => {
-    const configuredRegions = routingTaxonomy.taxonomy?.regions || [];
-    if (routingSelection.region && !configuredRegions.some((region) => sameKey(region.value, routingSelection.region))) {
-      return [
-        { value: routingSelection.region, label: `${routingSelection.region} (theo Ticket)` },
-        ...configuredRegions,
-      ];
-    }
-    return configuredRegions;
-  }, [routingSelection.region, routingTaxonomy.taxonomy]);
-  const routingRegionOptions = regionOptions.map((region) => ({
-    value: region.value,
-    label: region.label,
-  }));
-  const routingSpecializationOptions = specializationOptions.map((specialization) => ({
-    value: specialization.value,
-    label: `${specialization.label} (${specialization.value})`,
-  }));
-  const isRoutingScopeBlocking = Boolean(
-    assignmentRoutingAdapter && (
-      routingTaxonomy.isLoading
-        || (routingTaxonomy.taxonomy && !hasValidRoutingSelection)
-    ),
-  );
-  const isAssignmentReady = vm.isValidToSubmit && !isRoutingScopeBlocking;
-  const selectedScopeLabel = routingSelection.region && selectedDomain && selectedSpecialization
-    ? `${selectedRegion?.label || routingSelection.region} · ${selectedSpecialization.label}`
-    : "Chưa chọn";
-  const suggested = routing.recommendation?.suggestedTeam;
+  const modeOptions: IChoiceGroupOption[] = [
+    { key: "specialization", text: "Theo lĩnh vực" },
+    { key: "employee", text: "Theo nhân viên" },
+  ];
 
   return (
-    <div className={styles.stepContentBox}>
+    <div className={`${styles.stepContentBox} ${styles.assignmentStepBox}`}>
       <div className={styles.triageStepCard}>
-        <h5>2. Phân bổ nhân sự</h5>
-
         <div className={styles.formGrid}>
-          {isOutOfScope ? (
+          {isOutOfScope && (
             <div className={styles.fullWidth}>
-              <InlineAlert
-                type="info"
-                message="Ticket ngoài phạm vi vẫn được phép xử lý. Hãy phân bổ thủ công Nhóm xử lý và Người xử lý chính; không yêu cầu Khu vực hoặc Chuyên môn."
-              />
+              <InlineAlert type="info"
+                message="Phiếu ngoài phạm vi vẫn cần chọn Lĩnh vực để tìm nhân sự phù hợp. Việc phân bổ không thay đổi phạm vi hoặc SLA." />
             </div>
-          ) : (
-            <>
-              <div className={styles.fullWidth}>
-                <div className={styles.routingScopeHeader}>
-                  <strong>Phạm vi Ticket</strong>
-                  <span>Chọn Khu vực và Chuyên môn để tự động tìm Nhóm ưu tiên và nhân sự phù hợp.</span>
-                </div>
-              </div>
-              <div className={styles.fieldBlock}>
-                <DropdownField
-                  disabled={vm.isSubmitting}
-                  label="Khu vực Ticket"
-                  onChange={handleRegionChange}
-                  options={[...routingRegionOptions]}
-                  placeholder={routingTaxonomy.isLoading ? "Đang tải khu vực..." : "Chọn khu vực..."}
-                  required
-                  searchable
-                  value={routingSelection.region}
-                />
-              </div>
-              <div className={styles.fieldBlock}>
-                <DropdownField
-                  disabled={vm.isSubmitting}
-                  label="Chuyên môn Ticket"
-                  onChange={handleSpecializationChange}
-                  options={[...routingSpecializationOptions]}
-                  placeholder={routingTaxonomy.isLoading ? "Đang tải chuyên môn..." : "Chọn chuyên môn..."}
-                  required
-                  searchable
-                  value={routingSelection.specializationKey}
-                />
-              </div>
-            </>
           )}
-          <div className={styles.fieldBlock}>
-            <DropdownField
+          <div className={styles.fullWidth}>
+            <ChoiceGroup
+              label="Cách chọn nhân sự"
+              selectedKey={employeeFirst ? "employee" : "specialization"}
               disabled={vm.isSubmitting}
-              error={vm.errors.assignedTeamId}
-              label="Nhóm xử lý chính"
-              onChange={(value) => vm.updateField("assignedTeamId", value || "")}
-              options={[...teamOptions]}
-              placeholder="Chọn nhóm hỗ trợ xử lý..."
-              required
-              searchable
-              value={String(vm.values.assignedTeamId)}
+              onChange={(_ev, option) => handleModeChange(option?.key || "specialization")}
+              options={modeOptions}
+              styles={{ flexContainer: { display: 'flex', flexWrap: 'wrap', columnGap: '16px' } }}
             />
           </div>
-          <div className={styles.fieldBlock}>
-            <DropdownField
-              error={vm.errors.primaryAssigneeId || memberError}
-              label="Người xử lý chính"
-              onChange={(value) => {
-                const member = vm.filteredTeamMembers.find((candidate) => memberMatchesIdentity(candidate, [value]));
-                if (member) handleSelectAssignee(member);
-                else vm.updateField("primaryAssigneeId", value || "");
-              }}
-              options={[...assigneeOptions]}
-              placeholder={isLoadingMembers ? "Đang tải thành viên..." : "Chọn người xử lý chính..."}
-              required
-              searchable
-              searchPlaceholder="Tìm theo tên hoặc email..."
-              value={String(vm.values.primaryAssigneeId || "")}
-            />
-          </div>
-          {hasValidRoutingSelection && (
-            <div className={`${styles.fullWidth} ${styles.routingScopeHint}`} aria-live="polite">
-              Đang lọc định tuyến theo: <strong>{selectedScopeLabel}</strong>
+          {employeeFirst && (
+            <div className={styles.fullWidth}>
+              <DropdownField label="Tìm nhân viên" searchable required
+                disabled={vm.isSubmitting || candidatesVM.isLoading}
+                value={selectedEmployee} options={employeeOptions} onChange={handleEmployeeChange}
+                error={selectionError || vm.errors.primaryAssigneeId} searchPlaceholder="Tìm theo tên hoặc email..."
+                placeholder={candidatesVM.isLoading ? "Đang tải nhân viên..." : "Chọn nhân viên từ các nhóm hỗ trợ..."} />
+              {waitingForEmployee && (
+                <div className={styles.routingScopeHint} role="status">
+                  Chọn nhân viên để xem nhóm tham gia và chuyên môn phù hợp.
+                </div>
+              )}
+              {selectedEmployee && (
+                <div className={styles.routingScopeHint}>Nhân viên đã chọn sẽ phụ trách xử lý phiếu.</div>
+              )}
+              {!candidatesVM.isLoading && !candidatesVM.error && employeeOptions.length === 0 && (
+                <InlineAlert type="info" message="Không có nhân viên khả dụng theo tiêu chí hiện tại. Hãy đổi tiêu chí hoặc chọn nhóm trước." />
+              )}
             </div>
+          )}
+          {routingTaxonomy.error && (
+            <div className={styles.fullWidth}>
+              <InlineAlert type="warning" message={routingTaxonomy.error} />
+              <ActionButton iconName="Refresh" label="Thử lại tải danh mục" onClick={routingTaxonomy.retry} variant="ghost" />
+            </div>
+          )}
+          {selectionNotice && (
+            <div className={styles.fullWidth}>
+              <div className={styles.compactSelectionNotice} role="status">
+                <Icon iconName="Info" className={styles.compactNoticeIcon} />
+                <span>{selectionNotice}</span>
+              </div>
+            </div>
+          )}
+          {eligibilityMessage && <div className={styles.fullWidth}><InlineAlert type="warning" message={eligibilityMessage} /></div>}
+          {Object.keys(vm.errors).length > 0 && <div className={styles.fullWidth} role="alert">
+            <InlineAlert type="error" message={Object.values(vm.errors).filter(Boolean).join(' ')} />
+          </div>}
+          {candidatesVM.isLoading && <div className={styles.fullWidth}><InlineAlert type="info" message="Đang kiểm tra nhân sự và năng lực theo tiêu chí..." /></div>}
+          {candidatesVM.error && <div className={styles.fullWidth}>
+            <InlineAlert type="error" message={candidatesVM.error} />
+            <ActionButton label="Thử lại tải nhân sự" iconName="Refresh" variant="ghost" onClick={candidatesVM.retry} />
+          </div>}
+          {showAssignmentDetails && (
+            <>
+              {showNoMatchingTeams && (
+                <div className={styles.fullWidth}>
+                  <InlineAlert type="info" message="Không có nhóm phù hợp. Hãy kiểm tra nhân viên và tiêu chí đã chọn." />
+                </div>
+              )}
+              {employeeFirst ? (
+                <>{teamField}{capabilityFields}</>
+              ) : (
+                <>
+                  {capabilityFields}
+                  {teamField}
+                  <div className={styles.fieldBlock}>
+                    <DropdownField
+                      disabled={vm.isSubmitting || isLoadingMembers}
+                      error={vm.errors.primaryAssigneeId || memberError}
+                      label="Nhân viên phụ trách"
+                      onChange={handleAssigneeChange}
+                      options={[...assigneeOptions]}
+                      placeholder={isLoadingMembers ? "Đang tải thành viên..." : "Chọn nhân viên phụ trách..."}
+                      required
+                      searchable
+                      searchPlaceholder="Tìm theo tên hoặc email..."
+                      value={String(vm.values.primaryAssigneeId || "")}
+                    />
+                  </div>
+                </>
+              )}
+            </>
           )}
 
           {memberError && <div className={styles.fullWidth}><InlineAlert type="error" message={memberError} /></div>}
-          {vm.isTeamChanged && (
+          {showAssignmentDetails && vm.isTeamChanged && (
             <div className={styles.fullWidth}>
-              <InlineAlert type="warning" message="Bạn đang chọn nhóm khác với gợi ý định tuyến ADM." />
+              <InlineAlert type="warning" message="Bạn đang chọn nhóm khác với gợi ý phân bổ." />
               <div style={{ marginTop: 8 }}>
                 <CustomTextField
                   disabled={vm.isSubmitting}
                   error={vm.errors.teamChangeReason}
                   label="Lý do thay đổi nhóm"
                   onChange={(value) => vm.updateField("teamChangeReason", value)}
-                  placeholder="Nhập lý do chọn nhóm khác với gợi ý ADM..."
+                  placeholder="Nhập lý do chọn nhóm khác với gợi ý phân bổ..."
                   required
                   value={vm.values.teamChangeReason || ""}
                 />
@@ -464,110 +257,161 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
             </div>
           )}
 
-          <div className={styles.fullWidth}>
-            <label className={styles.fieldLabel}>Người phối hợp</label>
-            <div className={styles.collaboratorBox}>
-              {vm.availableCollaborators.length === 0 ? (
-                <div className={styles.emptyCollaboratorText}>Không có thành viên khả dụng khác trong nhóm.</div>
-              ) : (
-                <div className={styles.collaboratorCheckGrid}>
-                  {vm.availableCollaborators.map((member) => {
-                    const checked = vm.values.collaboratorIds.some((id) => memberMatchesIdentity(member, [String(id)]));
-                    return (
-                      <label key={member.userId} className={`${styles.collaboratorCheckItem} ${checked ? styles.collaboratorChecked : ""}`}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={vm.isSubmitting}
-                          onChange={(event) => vm.updateField("collaboratorIds", event.target.checked
-                            ? [...vm.values.collaboratorIds, getMemberEmail(member) || member.userId]
-                            : vm.values.collaboratorIds.filter((id) => !memberMatchesIdentity(member, [String(id)])))}
-                        />
-                        <span>{member.userName}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+          {showAssignmentDetails && (
+            <div className={styles.fieldBlock}>
+              <label className={styles.fieldLabel}>Khu vực hỗ trợ của nhân viên</label>
+              <div className={styles.staticRegionText} role="status">
+                {assigneeSupportRegionLabel}
+              </div>
+              {assigneeSupportRegionHint && <span className={styles.helperText}>{assigneeSupportRegionHint}</span>}
             </div>
-          </div>
+          )}
+          {showTeamDetails && <div className={styles.fieldBlock}>
+            <label className={styles.fieldLabel}>Người phối hợp</label>
+            {!vm.values.assignedTeamId ? (
+              <>
+                <div className={styles.staticRegionText} role="status">
+                  —
+                </div>
+                {collaboratorPlaceholderHint && <span className={styles.helperText}>{collaboratorPlaceholderHint}</span>}
+              </>
+            ) : (
+              <div className={styles.collaboratorBox}>
+                {vm.availableCollaborators.length === 0 ? (
+                  <div className={styles.emptyCollaboratorText}>{collaboratorEmptyMessage}</div>
+                ) : (
+                  <div className={styles.collaboratorCheckGrid}>
+                    {vm.availableCollaborators.map((member) => {
+                      const checked = isCollaboratorSelected(member);
+                      return (
+                        <label key={member.userId} className={`${styles.collaboratorCheckItem} ${checked ? styles.collaboratorChecked : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={vm.isSubmitting}
+                            onChange={(event) => handleCollaboratorChange(member, event.target.checked)}
+                          />
+                          <span>{member.userName}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>}
         </div>
 
-        <TicketMemberWorkloadCard
+        {showTeamDetails && <TicketMemberWorkloadCard
           members={vm.filteredTeamMembers}
           selectedPrimaryAssigneeId={vm.values.primaryAssigneeId}
-          onSelectMember={(userId) => {
-            const member = vm.filteredTeamMembers.find((candidate) => String(candidate.userId) === String(userId));
-            if (member) handleSelectAssignee(member);
-          }}
-        />
+          onSelectMember={handleWorkloadChange}
+        />}
 
-        <div className={styles.admRecommendationBox} aria-live="polite">
-          <div className={styles.recommendHeader}>
-            <span>Gợi ý định tuyến ADM:</span>
-            <strong>
-              {routingTaxonomy.isLoading
-                ? "Đang tải danh mục..."
-                : routingTaxonomy.taxonomy && !hasValidRoutingSelection
-                  ? "Chọn Khu vực và Chuyên môn"
-                  : routing.isLoading
-                    ? "Đang tính..."
-                    : suggested
-                      ? `${suggested.teamName} (${suggested.teamCode})`
-                      : "Cần phân bổ thủ công"}
-            </strong>
-          </div>
+        {showAssignmentDetails && <div className={recommendationPrompt ? `${styles.admRecommendationBox} ${styles.recommendationPlaceholder}` : styles.admRecommendationBox} aria-live="polite">
+          {recommendationPrompt ? <div className={styles.recommendHeader}>
+            <Icon iconName="Info" aria-hidden="true" />
+            <span>{recommendationPrompt}</span>
+          </div> : <div className={styles.recommendHeader}>
+            <span>Gợi ý phân bổ:</span>
+            {suggested ? (
+              <strong
+                key={`suggested-group-${suggested.teamId}`}
+                className={styles.recommendResultFade}
+              >
+                {recommendationTitle}
+              </strong>
+            ) : (
+              <strong>
+                {recommendationTitle}
+              </strong>
+            )}
+          </div>}
           {suggested && (
             <>
-              <div style={{ fontSize: 12, color: "#616161", marginTop: 6 }}>
-                Điểm {suggested.totalScore} · Ưu tiên {suggested.highestPriority}
-                {suggested.eligibleMemberCount !== undefined && ` · ${suggested.eligibleMemberCount} người đúng Chuyên môn`}
-              </div>
-              {suggested.matchReasons.length > 0 && (
-                <ul className={styles.recommendCriteria}>
-                  {suggested.matchReasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
+              {suggested.eligibleMemberCount !== undefined && (
+                <div className={styles.recommendMeta}>
+                  {suggested.eligibleMemberCount} nhân sự phù hợp
+                </div>
               )}
-              {suggestedAssignee && (
+              {deduplicatedReasons.length > 0 && (
+                <details
+                  ref={detailsRef}
+                  className={styles.recommendDetails}
+                  onToggle={handleDetailsToggle}
+                >
+                  <summary
+                    className={styles.recommendSummary}
+                    onPointerDown={handleSummaryPointerDown}
+                    onKeyDown={handleSummaryKeyDown}
+                    onClick={handleSummaryClick}
+                  >
+                    Xem lý do gợi ý
+                  </summary>
+                  <ul
+                    className={styles.recommendCriteria}
+                    onAnimationEnd={handleCriteriaAnimationEnd}
+                  >
+                    {deduplicatedReasons.map((reason) => <li key={reason}>{reason}</li>)}
+                  </ul>
+                </details>
+              )}
+              {!employeeFirst && suggestedAssignee && (
                 <div className={styles.recommendedMember}>
-                  Tự điền người xử lý: <strong>{suggestedAssignee.userName}</strong>
-                  {isPrimaryLeader(suggestedAssignee) && " · Trưởng nhóm đủ Chuyên môn"}
+                  <span
+                    key={`suggested-assignee-${suggestedAssignee.userId}`}
+                    className={styles.recommendResultFade}
+                  >
+                    Tự điền nhân viên phụ trách: <strong>{suggestedAssignee.userName}</strong>
+                    {suggestedAssigneeIsLeader && " · Trưởng nhóm phù hợp"}
+                  </span>
                 </div>
               )}
             </>
           )}
-          {routing.recommendation?.conflictReason && <InlineAlert type="warning" message={routing.recommendation.conflictReason} />}
-          {routingTaxonomy.taxonomy && !hasValidRoutingSelection && (
-            <InlineAlert type="warning" message="Chọn đúng Khu vực và Chuyên môn để hệ thống lọc Nhóm cùng năng lực." />
+          {hasValidRoutingSelection && !routing.isLoading && !routing.error && routing.recommendation?.isConflict && routingConflictMessage && (
+            <InlineAlert type="warning" message={routingConflictMessage} />
           )}
-          {routingTaxonomy.error && (
-            <div>
-              <InlineAlert type="warning" message={`${routingTaxonomy.error} Có thể phân bổ thủ công theo danh sách hiện có.`} />
-              <ActionButton iconName="Refresh" label="Thử lại tải danh mục" onClick={routingTaxonomy.retry} variant="ghost" />
-            </div>
-          )}
+          {hasValidRoutingSelection && !routing.isLoading && !routing.error && !routing.recommendation?.isConflict
+            && routing.recommendation?.conflictReason && <InlineAlert type="warning" message={routing.recommendation.conflictReason} />}
           {assignmentRoutingAdapter && !routingTaxonomy.isLoading && !routingTaxonomy.taxonomy && !routingTaxonomy.error && (
-            <InlineAlert type="warning" message="Chưa có nguồn danh mục Chuyên môn; hệ thống chỉ có thể gợi ý theo tiêu chí định tuyến cũ." />
+            <InlineAlert type="warning" message="Chưa có danh mục lĩnh vực để phân bổ nhân sự." />
           )}
-          {routing.error && (
+          {hasValidRoutingSelection && routing.error && (
             <div>
-              <InlineAlert type="warning" message={`${routing.error} Bạn vẫn có thể chọn nhóm thủ công.`} />
+              <InlineAlert type="warning" message={routing.error} />
               <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={routing.retry} variant="ghost" />
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
-      <div className={styles.stickyFooter}>
-        <ActionButton disabled={vm.isSubmitting} iconName="Edit" label="Điều chỉnh phân loại" onClick={onBackToTriage} variant="ghost" />
-        <ActionButton
-          disabled={!isAssignmentReady || vm.isSubmitting}
-          iconName="AddGroup"
-          label={vm.isSubmitting ? "Đang phân bổ..." : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Xác nhận phân bổ"}
-          loading={vm.isSubmitting}
-          onClick={() => setIsConfirmOpen(true)}
-          variant="full"
-        />
+      <div className={`${styles.stickyFooter} ${styles.assignmentFooter}`}>
+        <div className={styles.assignmentFooterContent}>
+          {!isAssignmentReady && blockingReason && (
+            <div className={styles.assignmentBlockingReason} role="status">
+              {blockingReason}
+            </div>
+          )}
+          <div className={styles.assignmentFooterActions}>
+            <ActionButton
+              className={styles.backToTriageButton}
+              disabled={vm.isSubmitting}
+              iconName="Edit"
+              label="Điều chỉnh phân loại"
+              onClick={onBackToTriage}
+              variant="ghost"
+            />
+            <ActionButton
+              disabled={!isAssignmentReady || vm.isSubmitting}
+              iconName="AddGroup"
+              label={vm.isSubmitting ? "Đang phân bổ..." : ticket.assigneeEmail ? "Cập nhật phân bổ" : "Xác nhận phân bổ"}
+              loading={vm.isSubmitting}
+              onClick={() => setIsConfirmOpen(true)}
+              variant="full"
+            />
+          </div>
+        </div>
       </div>
 
       {isConfirmOpen && (
@@ -576,19 +420,19 @@ export const TicketAssignmentStep: React.FC<ITicketAssignmentStepProps> = ({
             <dl className={styles.confirmDetails}>
               <div className={styles.confirmRow}><dt>Mã phiếu:</dt><dd>{ticket.ticketNumber || `#${ticket.id}`}</dd></div>
               <div className={styles.confirmRow}><dt>Phạm vi định tuyến:</dt><dd>{selectedScopeLabel}</dd></div>
-              <div className={styles.confirmRow}><dt>Nhóm xử lý:</dt><dd>{selectedTeamLabel}</dd></div>
+              <div className={styles.confirmRow}><dt>Nhóm phụ trách:</dt><dd>{selectedTeamLabel}</dd></div>
               {vm.isTeamChanged && <div className={styles.confirmRow}><dt>Lý do đổi nhóm:</dt><dd>{vm.values.teamChangeReason}</dd></div>}
-              <div className={styles.confirmRow}><dt>Người xử lý chính:</dt><dd>{selectedAssigneeLabel}</dd></div>
+              <div className={styles.confirmRow}><dt>Nhân viên phụ trách:</dt><dd>{selectedAssigneeLabel}</dd></div>
               <div className={styles.confirmRow}><dt>Người phối hợp:</dt><dd>{selectedCollaboratorNames}</dd></div>
             </dl>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 16 }}>
               <ActionButton disabled={vm.isSubmitting} iconName="Undo" label="Quay lại" onClick={() => setIsConfirmOpen(false)} variant="ghost" />
               <ActionButton
-                disabled={vm.isSubmitting}
+                disabled={vm.isSubmitting || !isAssignmentReady}
                 iconName="CheckMark"
                 label={vm.isSubmitting ? "Đang xử lý..." : "Xác nhận phân bổ"}
                 loading={vm.isSubmitting}
-                onClick={() => { setIsConfirmOpen(false); void vm.submitAssignment(); }}
+                onClick={() => { if (isAssignmentReady) { setIsConfirmOpen(false); void vm.submitAssignment(); } }}
                 variant="full"
               />
             </div>

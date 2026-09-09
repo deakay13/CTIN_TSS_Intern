@@ -60,6 +60,34 @@ describe("useIntakeList", () => {
     jest.clearAllMocks();
   });
 
+  it("logs the visible and raw counts without email contents", async () => {
+    const spy = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    try {
+      mockService.fetchIntakeRequests.mockResolvedValue([
+        { id: 1, status: "New", subject: "Private subject", senderEmail: "private@example.com" },
+      ]);
+      await useIntakeList(mockService).loadData();
+      const log = spy.mock.calls.map(([line]) => JSON.parse(String(line).replace(/^\[TSS_INTAKE\] /, "")));
+      expect(log).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "view_load_complete", rawCount: 1, visibleCount: 1 }),
+      ]));
+      expect(JSON.stringify(log)).not.toMatch(/Private subject|private@example.com/);
+    } finally { spy.mockRestore(); }
+  });
+
+  it("records a load failure instead of a successful empty view", async () => {
+    const spy = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    try {
+      mockService.fetchIntakeRequests.mockRejectedValue(new Error("Mã lỗi 403"));
+      await useIntakeList(mockService).loadData();
+      const log = spy.mock.calls.map(([line]) => JSON.parse(String(line).replace(/^\[TSS_INTAKE\] /, "")));
+      expect(log).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "view_load_failure", error: expect.objectContaining({ status: 403 }) }),
+      ]));
+      expect(log.some((event) => event.event === "view_load_complete")).toBe(false);
+    } finally { spy.mockRestore(); }
+  });
+
   it("calculates totalPages based on requests length and pageSize", () => {
     // Generate 20 mock requests
     const mockRequests = Array.from({ length: 20 }).map((_, i) => ({ id: i + 1, status: "New" } as IIntakeRequest));

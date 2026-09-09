@@ -94,6 +94,12 @@ const SPIN_ANIMATION_STYLE = `
   width: 5px !important;
   height: 5px !important;
 }
+.custom-scrollbar::-webkit-scrollbar-button,
+.custom-scrollbar *::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
 .custom-scrollbar::-webkit-scrollbar-track,
 .custom-scrollbar *::-webkit-scrollbar-track {
   background: transparent !important;

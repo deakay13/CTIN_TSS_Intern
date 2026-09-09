@@ -3,6 +3,7 @@ import type { ITeamRoutingCoverage, ITeamRoutingCoverageProject, ITeamRoutingCov
 import type { ISupportTeam } from '../models/SupportTeam';
 import type { ITeamMember } from '../models/TeamMember';
 import type { ITssEmployee } from '../models/TssEmployee';
+import { EmployeeCapabilityPolicy } from './EmployeeCapabilityPolicy';
 
 /** Pure projection of the effective capability matrix into team coverage. */
 export class TeamRoutingCoveragePolicy {
@@ -78,8 +79,9 @@ export class TeamRoutingCoveragePolicy {
     }
 
     const specializations: ITeamRoutingCoverageSpecialization[] = Array.from(specializationMap.values())
+      .filter(({ capability }) => capability.specializationId !== undefined)
       .map(({ capability, memberIds, projects: specializationProjects, appliesToAllProjects: specializationAppliesToAllProjects }) => ({
-        id: capability.specializationId,
+        id: capability.specializationId!,
         region: capability.region,
         code: capability.specializationCode,
         name: capability.specializationTitle,
@@ -99,6 +101,12 @@ export class TeamRoutingCoveragePolicy {
       activeMemberCount: coveredMemberIds.size,
       activeCapabilityCount,
       specializations,
+      domains: Array.from(specializationMap.values())
+        .filter(({ capability }) => capability.specializationId === undefined)
+        .map(({ capability, memberIds, projects: scopedProjects, appliesToAllProjects: allProjects }) => ({
+          id: capability.domainId, name: capability.domainTitle, region: capability.region,
+          memberCount: memberIds.size, projects: Array.from(scopedProjects.values()), appliesToAllProjects: allProjects,
+        })).sort((left, right) => left.name.localeCompare(right.name) || left.region.localeCompare(right.region)),
       projects,
       appliesToAllProjects,
     };
@@ -166,11 +174,7 @@ export class TeamRoutingCoveragePolicy {
     capability: IEmployeeCapability,
     snapshot: IEmployeeCapabilitySnapshot,
   ): boolean {
-    const specialization = snapshot.specializations.find((item) => item.id === capability.specializationId);
-    const domain = snapshot.domains.find((item) => item.id === capability.domainId);
-    const projectIsActive = capability.projectId === undefined
-      || snapshot.projects.some((item) => item.id === capability.projectId && item.isActive);
-    return Boolean(specialization?.isActive && domain?.isActive && projectIsActive);
+    return EmployeeCapabilityPolicy.isActiveTaxonomyCapability(capability, snapshot);
   }
 
 }

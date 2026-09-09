@@ -117,10 +117,10 @@ const filterTriggerButtonStyles = (isMobile: boolean): IButtonStyles => ({
     minHeight: isMobile ? "44px" : "36px",
     padding: "0 14px",
     borderRadius: "8px",
-    borderColor: "#94a3b8",
+    borderColor: "#cbd5e1",
     backgroundColor: "#ffffff",
-    color: "#334155",
-    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.06)",
+    color: "#1e293b",
+    boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
     selectors: {
       ":hover": { borderColor: "#0078d4", backgroundColor: "#eff6ff", color: "#1d4ed8" },
       ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
@@ -190,9 +190,9 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
     activeFilterChips.push({ id: "status", label: `Trạng thái: ${viewModel.statusFilter === "Active" ? "Đang hoạt động" : "Đã ngừng"}`, onRemove: () => { viewModel.setStatusFilter("ALL"); onFiltersChanged(); } });
   }
 
-  const renderDomainFilter = (): React.ReactElement => (
-    <div className={formControlStyles.fieldGroup} style={isMobile ? undefined : { flex: "0 0 175px", minWidth: "160px" }}>
-      <label className={formControlStyles.fieldLabel}>Lĩnh vực</label>
+  const renderDomainFilter = (showLabel: boolean = true): React.ReactElement => (
+    <div className={showLabel ? formControlStyles.fieldGroup : undefined} style={isMobile ? undefined : { flex: "0 0 175px", minWidth: "160px" }}>
+      {showLabel && <label className={formControlStyles.fieldLabel}>Lĩnh vực</label>}
       <Dropdown
         ariaLabel="Lọc theo lĩnh vực"
         placeholder="Tất cả lĩnh vực"
@@ -205,9 +205,9 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
     </div>
   );
 
-  const renderSpecializationFilter = (): React.ReactElement => (
-    <div className={formControlStyles.fieldGroup} style={isMobile ? undefined : { flex: "0 0 190px", minWidth: "170px" }}>
-      <label className={formControlStyles.fieldLabel}>Chuyên môn</label>
+  const renderSpecializationFilter = (showLabel: boolean = true): React.ReactElement => (
+    <div className={showLabel ? formControlStyles.fieldGroup : undefined} style={isMobile ? undefined : { flex: "0 0 190px", minWidth: "170px" }}>
+      {showLabel && <label className={formControlStyles.fieldLabel}>Chuyên môn</label>}
       <Dropdown
         ariaLabel="Lọc theo chuyên môn"
         placeholder="Tất cả chuyên môn"
@@ -222,13 +222,12 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
 
   return (
     <>
-      <Stack horizontal={!isMobile} wrap verticalAlign="end" tokens={{ childrenGap: 12 }} style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-        <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? undefined : "1 1 260px", minWidth: isMobile ? undefined : "220px", width: isMobile ? "100%" : undefined }}>
-          <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
+      <Stack horizontal={!isMobile} wrap verticalAlign="center" tokens={{ childrenGap: 12 }} style={{ padding: "12px 16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+        <div style={{ flex: isMobile ? undefined : "1 1 260px", minWidth: isMobile ? undefined : "220px", width: isMobile ? "100%" : undefined }}>
           <SearchBox ariaLabel="Tìm kiếm ma trận năng lực" placeholder="Tìm theo nhân sự, mã hoặc chuyên môn" value={viewModel.searchQuery} styles={SEARCH_BOX_STYLES} onChange={(_, value) => { viewModel.setSearchQuery(value || ""); onFiltersChanged(); }} />
         </div>
-        {!isMobile && <>{renderDomainFilter()}{renderSpecializationFilter()}</>}
-        <div style={{ width: isMobile ? "100%" : "auto", marginLeft: isMobile ? 0 : "auto", alignSelf: "flex-end" }}>
+        {!isMobile && <>{renderDomainFilter(false)}{renderSpecializationFilter(false)}</>}
+        <div style={{ width: isMobile ? "100%" : "auto", marginLeft: isMobile ? 0 : "auto", alignSelf: isMobile ? undefined : "center" }}>
           <DefaultButton text={triggerText} iconProps={{ iconName: "Filter" }} ariaLabel={`${triggerText}. Mở bảng chọn bộ lọc`} styles={filterTriggerButtonStyles(isMobile)} onClick={() => setIsPanelOpen(true)} />
         </div>
       </Stack>
@@ -258,7 +257,7 @@ export const EmployeeCapabilityFilters: React.FC<IEmployeeCapabilityFiltersProps
         )}
       >
         <Stack tokens={{ childrenGap: 16 }}>
-          {isMobile && <>{renderDomainFilter()}{renderSpecializationFilter()}</>}
+          {isMobile && <>{renderDomainFilter(true)}{renderSpecializationFilter(true)}</>}
           <div className={formControlStyles.fieldGroup}>
             <label className={formControlStyles.fieldLabel}>Khu vực</label>
             <Dropdown ariaLabel="Lọc theo khu vực" placeholder="Tất cả khu vực" selectedKey={viewModel.regionFilter} options={[{ key: "", text: "Tất cả khu vực" }].concat(EMPLOYEE_CAPABILITY_REGIONS.map((item) => ({ key: item, text: item })))} styles={dropdownStyles("100%", 200)} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => { viewModel.setRegionFilter(option?.key === "" ? undefined : option?.key as EmployeeCapabilityRegion); onFiltersChanged(); }} />

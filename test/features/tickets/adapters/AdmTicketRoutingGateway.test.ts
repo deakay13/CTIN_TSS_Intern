@@ -3,6 +3,30 @@ import type { ITeamRoutingResult } from "@features/supportOrganization/domain/mo
 import { RoutingService } from "@features/supportOrganization/services/RoutingService";
 
 describe("AdmTicketRoutingGateway", () => {
+  it('maps candidate membership IDs and only valid canonical specialization/domain pairs', async () => {
+    const service = {
+      getAssignmentCandidates: jest.fn().mockResolvedValue([{ teamId: '7', employeeId: 'NV1',
+        employeeName: 'Nguyễn Văn Minh', email: 'minh@example.com', domainIds: [1], specializationIds: [11, 99],
+        supportCapabilities: [
+          { domainId: 1, specializationId: 11, region: 'Miền Nam' },
+          { domainId: 1, region: 'Miền Bắc' },
+          { domainId: 99, specializationId: 11, region: 'Miền Trung' },
+          { domainId: 1, specializationId: 99, region: 'Miền Trung' },
+        ] }]),
+      getActiveRoutingTaxonomy: jest.fn().mockResolvedValue({ technologies: [], domains: [{ id: 1, key: 'INFRA', text: 'Hạ tầng' }],
+        specializations: [{ id: 11, key: 'NET', text: 'Mạng', domainId: 1, domainCode: 'INFRA' }] }),
+    };
+    await expect(new AdmTicketRoutingGateway(service as any).getAssignmentCandidates({ region: 'Miền Nam' })).resolves.toEqual([
+      { teamId: 7, userId: 'NV1', userName: 'Nguyễn Văn Minh', userEmail: 'minh@example.com',
+        domains: [{ id: 1, value: 'INFRA', label: 'Hạ tầng' }],
+        supportCapabilities: [
+          { domainKey: 'INFRA', specializationKey: 'NET', region: 'Miền Nam' },
+          { domainKey: 'INFRA', specializationKey: undefined, region: 'Miền Bắc' },
+        ],
+        specializations: [{ id: 11, value: 'NET', label: 'Mạng', domainValue: 'INFRA', domainLabel: 'Hạ tầng' }] },
+    ]);
+    expect(service.getAssignmentCandidates).toHaveBeenCalledWith({ region: 'Miền Nam' });
+  });
   it("exposes active ADM domains and specializations for the TKT assignment cascade", async () => {
     const routingService = {
       getActiveRoutingTaxonomy: jest.fn().mockResolvedValue({
@@ -18,7 +42,7 @@ describe("AdmTicketRoutingGateway", () => {
       }),
     } as unknown as RoutingService;
 
-    await expect(new AdmTicketRoutingGateway(routingService).getRoutingTaxonomy()).resolves.toEqual({
+    await expect(new AdmTicketRoutingGateway(routingService).getRoutingTaxonomy()).resolves.toEqual({ technologies: [],
       regions: [
         { value: "Miền Bắc", label: "Miền Bắc" },
         { value: "Miền Trung", label: "Miền Trung" },
@@ -181,6 +205,21 @@ describe("AdmTicketRoutingGateway", () => {
     await expect(new AdmTicketRoutingGateway(routingService).listActiveRoutingScopes()).resolves.toEqual([
       { type: "Customer", value: "CUST-01", label: "CUST-01", priority: 10 },
       { type: "Project", value: "PRJ-01", label: "PRJ-01", priority: 20 },
+    ]);
+  });
+
+  it("excludes legacy Domain and the new DomainRouting rules from the legacy option list", async () => {
+    const routingService = {
+      suggestTeamForTicket: jest.fn(),
+      getActiveTeamScopes: jest.fn().mockResolvedValue([
+        { scopeType: "Domain", scopeValueKey: "INFRA", priority: 35 },
+        { scopeType: "DomainRouting", scopeValueKey: "INFRA", priority: 45 },
+        { scopeType: "Region", scopeValueKey: "North", priority: 50 },
+      ]),
+    } as unknown as RoutingService;
+
+    await expect(new AdmTicketRoutingGateway(routingService).listActiveRoutingScopes()).resolves.toEqual([
+      { type: "Region", value: "North", label: "North", priority: 50 },
     ]);
   });
 });

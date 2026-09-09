@@ -13,6 +13,7 @@ export interface IAssignmentFormValues {
   routingProjectKey?: string;
   routingDomainKey?: string;
   routingSpecializationKey?: string;
+  routingTechnologyKey?: string;
 }
 
 export interface IUseTicketAssignmentVMOptions {
@@ -23,6 +24,7 @@ export interface IUseTicketAssignmentVMOptions {
   proposedAssigneeId?: number | string;
   routingEligibleMemberIdsByTeam?: Readonly<Record<string, readonly string[]>>;
   enforceRoutingEligibility?: boolean;
+  routingCriteriaKey?: string;
   onSubmitAssignment(values: IAssignmentFormValues): Promise<void> | void;
 }
 
@@ -54,6 +56,7 @@ export const useTicketAssignmentVM = ({
   proposedAssigneeId,
   routingEligibleMemberIdsByTeam,
   enforceRoutingEligibility = false,
+  routingCriteriaKey,
   onSubmitAssignment,
 }: IUseTicketAssignmentVMOptions) => {
   const manualTeamOverrideRef = React.useRef(false);
@@ -63,6 +66,7 @@ export const useTicketAssignmentVM = ({
   const previousTicketIdRef = React.useRef(ticket.id);
   const previousProposedTeamIdRef = React.useRef<number | string | undefined>(proposedTeamId);
   const previousProposedAssigneeIdRef = React.useRef<number | string | undefined>(proposedAssigneeId);
+  const previousRoutingCriteriaKeyRef = React.useRef(routingCriteriaKey);
 
   const [values, setValues] = React.useState<IAssignmentFormValues>(() => ({
     assignedTeamId: ticket.assignedTeamId || proposedTeamId || "",
@@ -80,6 +84,7 @@ export const useTicketAssignmentVM = ({
   // the panel is opened for an already assigned Ticket.
   React.useEffect(() => {
     const ticketChanged = previousTicketIdRef.current !== ticket.id;
+    const criteriaChanged = previousRoutingCriteriaKeyRef.current !== routingCriteriaKey;
     if (ticketChanged) {
       previousTicketIdRef.current = ticket.id;
       manualTeamOverrideRef.current = false;
@@ -89,6 +94,7 @@ export const useTicketAssignmentVM = ({
       previousProposedTeamIdRef.current = undefined;
       previousProposedAssigneeIdRef.current = undefined;
     }
+    previousRoutingCriteriaKeyRef.current = routingCriteriaKey;
 
     const previousProposedTeamId = previousProposedTeamIdRef.current;
     const previousProposedAssigneeId = previousProposedAssigneeIdRef.current;
@@ -102,6 +108,11 @@ export const useTicketAssignmentVM = ({
           proposedTeamId,
           teamChangeReason: "",
         };
+      }
+
+      if (criteriaChanged) {
+        if (prev.assignedTeamId) manualTeamOverrideRef.current = true;
+        if (prev.primaryAssigneeId) manualAssigneeOverrideRef.current = true;
       }
 
       const next = { ...prev, proposedTeamId };
@@ -124,7 +135,7 @@ export const useTicketAssignmentVM = ({
     });
     previousProposedTeamIdRef.current = proposedTeamId;
     previousProposedAssigneeIdRef.current = proposedAssigneeId;
-  }, [proposedAssigneeId, proposedTeamId, ticket.assignedTeamId, ticket.assigneeEmail, ticket.id]);
+  }, [proposedAssigneeId, proposedTeamId, ticket.assignedTeamId, ticket.assigneeEmail, ticket.id, routingCriteriaKey]);
 
   const resetAssignmentForRoutingChange = React.useCallback((): void => {
     manualTeamOverrideRef.current = false;

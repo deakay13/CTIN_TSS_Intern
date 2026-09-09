@@ -8,6 +8,13 @@ jest.mock("react-dom", () => {
   };
 });
 
+// React 17 Scheduler treats our window stub as a browser and opens a Node
+// MessagePort that keeps Jest alive. Select its setTimeout fallback before
+// creating the stub or loading React; leave real DOM test environments alone.
+if (typeof global.window === "undefined") {
+  global.MessageChannel = undefined;
+}
+
 if (typeof global.document === "undefined") {
   const createElement = (tagName) => {
     const childNodes = [];

@@ -7,7 +7,7 @@
   "required": ["contractVersion", "operation", "idempotencyKey", "messageKey", "threadKey", "audience", "correlationId"],
   "properties": {
     "contractVersion": { "const": "1.0" },
-    "operation": { "enum": ["SendOutbound", "RetryOutbound"] },
+    "operation": { "enum": ["SendOutbound", "RetryOutbound", "ReconcileOutbound"] },
     "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 160 },
     "messageKey": { "type": "string", "minLength": 1, "maxLength": 160 },
     "threadKey": { "type": "string", "minLength": 1, "maxLength": 160 },

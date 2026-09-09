@@ -1,11 +1,13 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import {
+  ENV_POWER_AUTOMATE_FLOW_URL,
   ENV_TSS_CUSTOMER_COMM_MAILBOX,
   ENV_TSS_DATA_SOURCE,
-  ENV_TSS_TICKET_COMM_COMMAND_RESOURCE,
-  ENV_TSS_TICKET_COMM_COMMAND_URL,
+  ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_TICKET_COMM_ARCHIVE_LIBRARY_TITLE,
 } from "@config/EnvConfig";
 import type { ICurrentUser } from "@core/models";
+import { PowerAutomateEmailService } from "@core/services";
 import { AuthorizationService } from "@features/supportAccess/services";
 import {
   SharePointPermissionActionRepository,
@@ -29,7 +31,7 @@ import type {
   IVendorCommunicationMailboxReadinessPort,
 } from "@features/ticketCommunication/contracts/TicketCommunicationPorts";
 import type { ITicketCommunicationMessage, ITicketCommunicationTicketSnapshot, ITicketCommunicationTransportResult } from "@features/ticketCommunication/contracts/TicketCommunicationContracts";
-import { TICKET_COMMUNICATION_ACTION_CODES } from "@features/ticketCommunication/contracts/TicketCommunicationContracts";
+import { TICKET_COMMUNICATION_ACTION_CODES, TicketCommunicationError } from "@features/ticketCommunication/contracts/TicketCommunicationContracts";
 import type { ITicketCommunicationOverview, ITicketCommunicationUiRuntime } from "@features/ticketCommunication/contracts/TicketCommunicationUiRuntime";
 import {
   InMemoryCommunicationMessageRepository,
@@ -41,11 +43,15 @@ import { SharePointCommunicationMessageRepository } from "@features/ticketCommun
 import { SharePointCommunicationThreadRepository } from "@features/ticketCommunication/repositories/SharePointCommunicationThreadRepository";
 import { SharePointVendorCommunicationProfileRepository } from "@features/ticketCommunication/repositories/SharePointVendorCommunicationProfileRepository";
 import { TicketCommunicationMessageService } from "@features/ticketCommunication/services/TicketCommunicationMessageService";
+import { TicketCommunicationReconciliationService } from "@features/ticketCommunication/services/TicketCommunicationReconciliationService";
 import { TicketCommunicationReadApiService } from "@features/ticketCommunication/services/TicketCommunicationReadApiService";
 import { TicketCommunicationThreadService } from "@features/ticketCommunication/services/TicketCommunicationThreadService";
 import { VendorCommunicationProfileService } from "@features/ticketCommunication/services/VendorCommunicationProfileService";
 
-import { AuthenticatedTicketCommunicationTransport } from "./AuthenticatedTicketCommunicationTransport";
+import {
+  PowerAutomateTicketCommunicationTransport,
+  validateTicketCommunicationEmailConfig,
+} from "./PowerAutomateTicketCommunicationTransport";
 import { TicketCommunicationAuthorizationAdapter } from "./TicketCommunicationAuthorizationAdapter";
 import { TicketCommunicationNotificationAdapter } from "./TicketCommunicationNotificationAdapter";
 import { TicketCommunicationRmaAdapter } from "./TicketCommunicationRmaAdapter";
@@ -72,7 +78,9 @@ class TicketCommunicationUiFacade implements ITicketCommunicationUiRuntime {
     private readonly archive: ITicketCommunicationArchivePort,
     private readonly threadService: TicketCommunicationThreadService,
     private readonly messageService: TicketCommunicationMessageService,
+    private readonly reconciliationService: TicketCommunicationReconciliationService,
     private readonly initialization: Promise<void>,
+    public readonly profileService?: VendorCommunicationProfileService,
   ) {}
 
   public async loadOverview(ticketId: number): Promise<ITicketCommunicationOverview> {
@@ -87,6 +95,8 @@ class TicketCommunicationUiFacade implements ITicketCommunicationUiRuntime {
       TICKET_COMMUNICATION_ACTION_CODES.customerSend,
       TICKET_COMMUNICATION_ACTION_CODES.vendorOpenCase,
       TICKET_COMMUNICATION_ACTION_CODES.vendorSend,
+      TICKET_COMMUNICATION_ACTION_CODES.retry,
+      TICKET_COMMUNICATION_ACTION_CODES.configureProfile,
     ].map((action) => this.authorization.can({ actorEmail: this.actorEmail, action, ticket })));
     const vendorProfiles = ticket.vendorId ? await this.profiles.listActiveByVendorId(ticket.vendorId) : [];
     return {
@@ -94,8 +104,13 @@ class TicketCommunicationUiFacade implements ITicketCommunicationUiRuntime {
       customerThread: all.find((item) => item.audience === "Customer"),
       vendorThreads: all.filter((item) => item.audience === "Vendor"),
       vendorProfiles,
-      canOpenCustomer: actions[0], canOpenVendor: actions[1] && vendorProfiles.length > 0,
-      canSendCustomer: actions[0], canSendVendor: actions[2],
+      canOpenCustomer: actions[0],
+      canOpenVendor: actions[1] && vendorProfiles.length > 0,
+      canSendCustomer: actions[0],
+      canSendVendor: actions[2],
+      canReconcileMessages: actions[3],
+      canConfigureProfile: actions[4],
+      ticketScope: ticket,
     };
   }
 
@@ -147,18 +162,53 @@ class TicketCommunicationUiFacade implements ITicketCommunicationUiRuntime {
     })));
   }
 
-  public openCustomer(ticketId: number, operationKey: string) { return this.threadService.openCustomer({ ticketId, actorEmail: this.actorEmail, operationKey }); }
-  public openVendor(command: Parameters<ITicketCommunicationUiRuntime["openVendor"]>[0]) { return this.threadService.openVendor({ ...command, actorEmail: this.actorEmail }); }
-  public send(command: Parameters<ITicketCommunicationUiRuntime["send"]>[0]) { return this.messageService.send({ ...command, actorEmail: this.actorEmail }); }
-  public retry(input: Parameters<ITicketCommunicationUiRuntime["retry"]>[0]) {
+  private async ensureReady() {
+    await this.initialization;
+    if (!this.enabled) {
+      throw new TicketCommunicationError("TKT_COMM_DELIVERY_FAILED", this.disabledReason);
+    }
+  }
+
+  public async openCustomer(ticketId: number, operationKey: string) {
+    await this.ensureReady();
+    return this.threadService.openCustomer({ ticketId, actorEmail: this.actorEmail, operationKey });
+  }
+  public async openVendor(command: Parameters<ITicketCommunicationUiRuntime["openVendor"]>[0]) {
+    await this.ensureReady();
+    return this.threadService.openVendor({ ...command, actorEmail: this.actorEmail });
+  }
+  public async send(command: Parameters<ITicketCommunicationUiRuntime["send"]>[0]) {
+    await this.ensureReady();
+    return this.messageService.send({ ...command, actorEmail: this.actorEmail });
+  }
+  public async retry(input: Parameters<ITicketCommunicationUiRuntime["retry"]>[0]) {
+    await this.ensureReady();
     return this.messageService.retry({ ...input, actorEmail: this.actorEmail, operationKey: `retry:${input.messageKey}` });
   }
-  public markRead(input: Parameters<ITicketCommunicationUiRuntime["markRead"]>[0]) {
+  public async markRead(input: Parameters<ITicketCommunicationUiRuntime["markRead"]>[0]) {
+    await this.ensureReady();
     return this.threadService.markRead({ ...input, actorEmail: this.actorEmail });
   }
 
+  public async reconcile(input: Parameters<ITicketCommunicationUiRuntime["reconcile"]>[0]) {
+    await this.ensureReady();
+    return this.reconciliationService.reconcile({ ...input, actorEmail: this.actorEmail });
+  }
+
   private empty(state: "Forbidden" | "Unavailable", reason: string): ITicketCommunicationOverview {
-    return { state, vendorThreads: [], vendorProfiles: [], canOpenCustomer: false, canOpenVendor: false, canSendCustomer: false, canSendVendor: false, reason };
+    return {
+      state,
+      vendorThreads: [],
+      vendorProfiles: [],
+      canOpenCustomer: false,
+      canOpenVendor: false,
+      canSendCustomer: false,
+      canSendVendor: false,
+      canReconcileMessages: false,
+      canConfigureProfile: false,
+      ticketScope: undefined,
+      reason,
+    };
   }
 }
 
@@ -248,7 +298,15 @@ export const createTicketCommunicationRuntime = (
     );
     archive = new SharePointCommunicationArchiveRepository(context);
     notifications = new TicketCommunicationNotificationAdapter(context);
-    transport = new AuthenticatedTicketCommunicationTransport(context, ENV_TSS_TICKET_COMM_COMMAND_URL, ENV_TSS_TICKET_COMM_COMMAND_RESOURCE);
+    transport = new PowerAutomateTicketCommunicationTransport(
+      context,
+      messages,
+      tickets,
+      archive,
+      new PowerAutomateEmailService(context),
+      ENV_TSS_TARGET_SITE_URL,
+      ENV_TSS_TICKET_COMM_ARCHIVE_LIBRARY_TITLE,
+    );
     // Mailbox/profile administration stays fail-closed until an approved
     // mailbox health catalog adapter is provisioned at the composition root.
     mailboxReadiness = new FeatureGatedMailboxReadiness([]);
@@ -266,13 +324,17 @@ export const createTicketCommunicationRuntime = (
       senderMailbox: "vendor.support@ctin.vn", scopeType: "Global", priority: 1, isActive: true,
     }).then(() => undefined);
   }
-  const enabled = !live || Boolean(ENV_TSS_TICKET_COMM_COMMAND_URL.trim());
+  const configStatus = live ? validateTicketCommunicationEmailConfig(ENV_POWER_AUTOMATE_FLOW_URL) : { valid: true, reason: "" };
+  const enabled = configStatus.valid;
+  const disabledReason = configStatus.reason || "Chức năng Email chưa được cấu hình hợp lệ.";
+
   const rma = new TicketCommunicationRmaAdapter(rmaRuntime);
   const threadService = new TicketCommunicationThreadService(threads, profiles, tickets, authorization, ENV_TSS_CUSTOMER_COMM_MAILBOX, rma);
   const messageService = new TicketCommunicationMessageService(threads, messages, profiles, tickets, authorization, archive, notifications, transport);
+  const reconciliationService = new TicketCommunicationReconciliationService(threads, messages, tickets, authorization, transport);
   const profileService = new VendorCommunicationProfileService(profiles, authorization, mailboxReadiness);
   const readDelegate = new TicketCommunicationReadApiService(threads, messages, tickets, authorization, archive, (ticketId, threadKey) => `${appPageUrl(context)}#/tickets/${ticketId}?communicationThread=${encodeURIComponent(threadKey)}`);
   const readApi = new FeatureGatedReadApi(enabled, readDelegate);
-  const ui = new TicketCommunicationUiFacade(actorEmail, enabled, "Chức năng Email đang chờ cấu hình endpoint OAuth và migration SharePoint.", threads, messages, profiles, tickets, authorization, archive, threadService, messageService, initialization);
+  const ui = new TicketCommunicationUiFacade(actorEmail, enabled, disabledReason, threads, messages, profiles, tickets, authorization, archive, threadService, messageService, reconciliationService, initialization, profileService);
   return { ui, readApi, threadService, messageService, profileService };
 };

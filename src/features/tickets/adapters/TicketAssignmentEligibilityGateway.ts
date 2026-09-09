@@ -5,6 +5,7 @@ import type {
   ITicketTeamMemberOption,
   ITicketRoutingGateway,
 } from "../contracts/ITicketDependencyGateways";
+import { validateAssignmentCapability } from './validateAssignmentCapability';
 
 type AssignmentCatalog = Pick<ITicketCatalogGateway, "getSupportTeams" | "getTeamMembers">;
 
@@ -30,6 +31,7 @@ export class TicketAssignmentEligibilityGateway implements ITicketAssignmentElig
     readonly routingProjectKey?: string;
     readonly routingDomainKey?: string;
     readonly routingSpecializationKey?: string;
+    readonly routingTechnologyKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision> {
     if (!this.catalog.getSupportTeams || !this.catalog.getTeamMembers) {
       throw new Error("Ticket assignment eligibility catalog is not configured.");
@@ -54,7 +56,9 @@ export class TicketAssignmentEligibilityGateway implements ITicketAssignmentElig
       return { allowed: false, reason: `Collaborator '${invalidCollaborator}' is not an active member of the selected Team.` };
     }
 
-    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey && input.routingSpecializationKey);
+    const capabilityDecision = await validateAssignmentCapability(this.routingGateway, input);
+    if (capabilityDecision) return capabilityDecision;
+    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey);
     if (hasRoutingContext) {
       if (!this.routingGateway) {
         return { allowed: false, reason: "Nguồn định tuyến để kiểm tra Chuyên môn Ticket chưa được cấu hình." };
@@ -64,16 +68,17 @@ export class TicketAssignmentEligibilityGateway implements ITicketAssignmentElig
         projectKey: input.routingProjectKey,
         domainKey: input.routingDomainKey,
         specializationKey: input.routingSpecializationKey,
+        technologyKey: input.routingTechnologyKey,
       });
-      if (recommendation.requiresManualDispatch) return { allowed: true };
+      if (recommendation.requiresManualDispatch) return { allowed: false, reason: recommendation.conflictReason || "Chưa xác minh được năng lực theo tiêu chí đã chọn." };
       const match = recommendation.rankedTeams.find((team) => team.teamId === input.teamId);
       if (!match || !match.eligibleMemberIds?.length) {
-        return { allowed: false, reason: "Nhóm được chọn không có nhân sự đúng Lĩnh vực và Chuyên môn của Ticket." };
+        return { allowed: false, reason: "Nhóm được chọn không có nhân sự đủ năng lực Lĩnh vực/Chuyên môn theo yêu cầu của Ticket." };
       }
       const eligibleIdentities = new Set(match.eligibleMemberIds.map(normalizeIdentity));
       const assigneeIdentity = normalizeIdentity(input.assigneeId);
       if (!eligibleIdentities.has(assigneeIdentity)) {
-        return { allowed: false, reason: `Nhân sự '${assigneeIdentity}' không có đúng Chuyên môn của Ticket trong nhóm được chọn.` };
+        return { allowed: false, reason: `Nhân sự '${assigneeIdentity}' không đủ năng lực xử lý Lĩnh vực/Chuyên môn của Ticket trong nhóm được chọn.` };
       }
     }
 

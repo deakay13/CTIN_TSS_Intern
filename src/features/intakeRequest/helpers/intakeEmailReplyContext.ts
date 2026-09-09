@@ -18,6 +18,7 @@ export const createIntakeEmailReplyContext = (
     : item.requestNumber || item.intakeCode,
   recipientEmail: item.senderEmail || "",
   recipientName: item.senderName || "",
+  sourceCcRecipients: item.emailCcRecipients,
   customerKey: item.suggestedCustomerCode,
   projectKey: item.suggestedProjectCode,
   ticketTypeKey: item.ticketType,

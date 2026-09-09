@@ -1,0 +1,112 @@
+import * as ExcelJS from "exceljs";
+import { ProjectDeviceAuditWorkbook } from "@features/supportImport/services/ProjectDeviceAuditWorkbook";
+import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
+import type { IProjectDeviceAuditIssue, IProjectDeviceAuditResult } from "@features/supportImport/services/ProjectDeviceAuditService";
+
+const record = (sourceRow: number, projectCode: string, deviceName: string): IParsedProjectRecord => ({
+  sourceRow, projectCode, deviceName, serialNumber: "001234567890123456", projectName: "", po: "", customer: "",
+  partNumber: "", supplier: "", startDate: "", endDate: "", startDateSup: "", endDateSup: "",
+  customerWarning: "", vendorWarning: "", snWarranty: "", updatedDate: "",
+});
+const issue = (overrides: Partial<IProjectDeviceAuditIssue>): IProjectDeviceAuditIssue => ({
+  code: "EXCEL_CONFLICT", serialNumber: "001234567890123456", sourceRows: [20, 3], field: "DeviceName",
+  fieldLabel: "Tên thiết bị", excelValue: "Tên A | Tên B", sharePointValue: "", suggestedValue: "",
+  message: "Hai dòng có tên khác nhau.", ...overrides,
+});
+const audit = (issues: IProjectDeviceAuditIssue[]): IProjectDeviceAuditResult => ({
+  devices: [], excelRowCount: 2, excelSerialCount: 1, sharePointDeviceCount: 0, existingSourceRowCount: 0,
+  matchedDeviceCount: 0, affectedDeviceCount: 1, newDeviceCount: 1, sharePointOnlyDeviceCount: 0,
+  attentionDeviceCount: 1, attentionIssueCount: 1, issues,
+});
+async function readReport(records: IParsedProjectRecord[], issues: IProjectDeviceAuditIssue[]): Promise<ExcelJS.Workbook> {
+  const artifact = await ProjectDeviceAuditWorkbook.create("nguon.xlsx", records, audit(issues));
+  expect(artifact.fileName).toMatch(/^doi-soat-thiet-bi-.*\.xlsx$/);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await artifact.blob.arrayBuffer());
+  return workbook;
+}
+
+describe("ProjectDeviceAuditWorkbook", () => {
+  it("fits explicit newlines and wrapped paragraphs and places instructions beside the issue", async () => {
+    const message = "Cùng serial nhưng khác tên thiết bị.\n- dòng 3: Tên A\n- dòng 20: Tên B\n" + "Xác minh và sửa tên thiết bị trong file gốc. ".repeat(4);
+    const workbook = await readReport([record(3, "DA-A", "Tên A")], [issue({ sourceRows: [3], message })]);
+    const sheet = workbook.getWorksheet("Cần xử lý")!;
+    expect(sheet.getCell("J6").text).toBe(message);
+    expect(sheet.getRow(6).height).toBeGreaterThanOrEqual(7 * 16 + 8);
+    expect(sheet.getCell("D5").text).toBe("Nội dung cần xử lý");
+    expect(sheet.getCell("E5").text).toBe("Hướng dẫn xử lý");
+    expect(sheet.getCell("F6").text).toBe("Tên thiết bị");
+    expect(sheet.getCell("G6").text).toBe("Tên A");
+  });
+
+  it("counts unique source rows per project, sorts by workload and links to the correct detail row", async () => {
+    const workbook = await readReport([record(3, "DA-A", "A"), record(20, "DA-B", "B"), record(21, "DA-B", "C")], [
+      issue({ sourceRows: [3, 20, 21] }), issue({ sourceRows: [20], code: "EXCEL_MISSING_REQUIRED_VALUE", field: "VendorId" }),
+      issue({ sourceRows: [], code: "SHAREPOINT_MISSING_SERIAL" }),
+    ]);
+    const summary = workbook.getWorksheet("Tổng quan")!;
+    expect(workbook.worksheets[0]).toBe(summary);
+    expect(summary.getCell("A3").text).toContain("3 dòng file gốc");
+    expect(summary.getCell("A3").text).toContain("1 mục chưa rõ dòng gốc");
+    expect(summary.getRow(6).values).toEqual([undefined, "DA-B", 2, 3, 0, expect.objectContaining({ hyperlink: "#'Cần xử lý'!A7" })]);
+    expect(summary.getCell("B7").value).toBe(1);
+    expect(summary.getCell("D8").value).toBe(1);
+    expect(summary.autoFilter).toBeTruthy();
+  });
+
+  it("keeps only actionable rows in the workbook and summarizes automatic work in the overview", async () => {
+    const workbook = await readReport([record(20, "DA-B", "Tên B"), record(3, "DA-A", "Tên A")], [
+      issue({}), issue({ code: "SHAREPOINT_DEVICE_MISSING" }),
+      issue({ code: "SHAREPOINT_MISSING_VALUE", field: "SupportEndAt", fieldLabel: "Ngày kết thúc hỗ trợ", excelValue: "2023-01-08" }),
+      issue({ code: "SHAREPOINT_MISSING_VALUE", field: "VendorId", fieldLabel: "Nhà cung cấp", excelValue: "LG" }),
+    ]);
+    expect(workbook.worksheets.map(sheet => sheet.name)).toEqual(["Tổng quan", "Cần xử lý"]);
+    const sheet = workbook.getWorksheet("Cần xử lý")!;
+    expect(sheet.getCell("A1").text).toContain("nguon.xlsx");
+    expect(sheet.getCell("A2").text).toContain("Không nhập lại báo cáo này");
+    expect(sheet.rowCount).toBe(7);
+    expect(sheet.getRow(6).values).toEqual(expect.arrayContaining([3, "DA-A", "001234567890123456", "Tên A"]));
+    expect(sheet.getRow(7).values).toEqual(expect.arrayContaining([20, "DA-B", "Tên B"]));
+    expect(sheet.getCell("C6").type).toBe(ExcelJS.ValueType.String);
+    expect(sheet.views[0]).toMatchObject({ state: "frozen", xSplit: 3, ySplit: 5 });
+    expect(sheet.autoFilter).toBeTruthy();
+    expect(sheet.getCell("G6").alignment.wrapText).toBe(true);
+    const overview = workbook.getWorksheet("Tổng quan")!;
+    expect(overview.getCell("A9").text).toBe("Dữ liệu hệ thống sẽ tự xử lý khi nhập thành công");
+    expect(overview.getCell("A11").text).toBe("Thiết bị mới");
+    expect(overview.getCell("B11").value).toBe(1);
+    expect(overview.getCell("A12").text).toBe("Bổ sung ô trống hệ thống — Ngày kết thúc hỗ trợ");
+    expect(overview.getCell("B12").value).toBe(1);
+    expect(overview.getCell("A13").text).toBe("Bổ sung ô trống hệ thống — Nhà cung cấp");
+    expect(overview.getCell("B13").value).toBe(1);
+    expect(overview.getRow(11).height).toBeGreaterThanOrEqual(64);
+    expect(overview.getCell("C11").alignment.vertical).toBe("top");
+  });
+
+  it("keeps missing serials, system problems and value differences visible, without formulas or invented source rows", async () => {
+    const workbook = await readReport([record(8, "=1+1", "@danger")], [
+      issue({ code: "EXCEL_MISSING_SERIAL", sourceRows: [8], serialNumber: "", field: "SerialNumber" }),
+      issue({ code: "EXCEL_MISSING_REQUIRED_VALUE", sourceRows: [8], field: "VendorId" }),
+      issue({ code: "VALUE_MISMATCH", sourceRows: [8], excelValue: "@danger", sharePointValue: "=2+2" }),
+      issue({ code: "SHAREPOINT_MISSING_SERIAL", sourceRows: [], sharePointId: 123 }),
+    ]);
+    const sheet = workbook.getWorksheet("Cần xử lý")!;
+    expect(sheet.rowCount).toBe(9);
+    expect(sheet.getCell("B6").value).toBe("=1+1");
+    expect(sheet.getCell("A9").value).toBe("Không có");
+    expect(sheet.getCell("I9").value).toBe(123);
+    sheet.eachRow(row => row.eachCell(cell => expect(cell.type).not.toBe(ExcelJS.ValueType.Formula)));
+  });
+
+  it("shows an explicit empty state and summarizes automatic updates without changing the supplied audit", async () => {
+    const sourceIssue = issue({ code: "SHAREPOINT_MISSING_VALUE", sourceRows: [40], field: "SupportEndAt", fieldLabel: "Ngày kết thúc hỗ trợ", excelValue: "2023-01-08" });
+    const before = JSON.stringify(sourceIssue);
+    const workbook = await readReport([], [sourceIssue]);
+    expect(workbook.getWorksheet("Cần xử lý")!.getCell("A6").text).toContain("Không có mục cần xử lý");
+    const overview = workbook.getWorksheet("Tổng quan")!;
+    expect(overview.getCell("A8").text).toBe("Dữ liệu hệ thống sẽ tự xử lý khi nhập thành công");
+    expect(overview.getCell("A10").text).toBe("Bổ sung ô trống hệ thống — Ngày kết thúc hỗ trợ");
+    expect(overview.getCell("B10").value).toBe(1);
+    expect(JSON.stringify(sourceIssue)).toBe(before);
+  });
+});

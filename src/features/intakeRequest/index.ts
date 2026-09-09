@@ -32,3 +32,4 @@ export * from "./components/IntakeEmailReplyModal/IntakeEmailReplyModal";
 
 export { IntakePage } from "./pages/intakePage/IntakePage";
 export { IntakeRoutePage } from "./pages/intakePage/IntakeRoutePage";
+export * from "./email";

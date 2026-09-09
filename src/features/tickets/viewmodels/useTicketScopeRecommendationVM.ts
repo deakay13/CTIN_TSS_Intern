@@ -30,6 +30,7 @@ export const useTicketScopeRecommendationVM = ({
     routingContext.severity,
     routingContext.domainKey,
     routingContext.specializationKey,
+    routingContext.technologyKey,
   ].join("|");
   const stableRoutingContext = React.useMemo(() => routingContext, [routingContextKey]);
   const [recommendation, setRecommendation] = React.useState<ITicketRoutingRecommendation>();
@@ -44,6 +45,7 @@ export const useTicketScopeRecommendationVM = ({
     setRecommendation(undefined);
     setRecommendationContextKey(undefined);
     setMembers([]);
+    setError(undefined);
     if (!isRoutingContextReady) {
       setIsLoading(true);
       return () => { disposed = true; };

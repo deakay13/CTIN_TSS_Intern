@@ -4,6 +4,7 @@ export interface IIntakeEmailReplyContext {
   readonly referenceCode: string;
   readonly recipientEmail: string;
   readonly recipientName: string;
+  readonly sourceCcRecipients?: readonly string[];
   readonly customerKey?: string;
   readonly projectKey?: string;
   readonly ticketTypeKey?: string;
@@ -42,6 +43,7 @@ export interface IIntakeEmailTemplateGateway {
 export interface IIntakeEmailSenderPayload {
   readonly recipientEmail: string;
   readonly recipientName: string;
+  readonly ccRecipients: readonly string[];
   readonly subject: string;
   readonly body: string;
 }

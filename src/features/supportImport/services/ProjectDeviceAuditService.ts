@@ -1,4 +1,8 @@
 import type { IParsedProjectRecord } from "./ProjectDataParser";
+import { deviceConflictMessage, formatImportValue, formatSourceRows, missingDeviceFieldMessage } from "./ProjectImportMessages";
+import { normalizeProjectSharePointDate } from "./ProjectSharePointDate";
+import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
+import { prepareProjectDeviceSource } from "./ProjectDeviceSourcePolicy";
 import type {
   IProjectDeviceAuditRepository,
   IProjectDeviceAuditSharePointItem,
@@ -28,6 +32,8 @@ export interface IProjectDeviceAuditIssue {
 }
 
 export interface IProjectDeviceAuditResult {
+  /** Reuse the same read for the row preview; do not scan devices twice. */
+  devices: readonly IProjectDeviceAuditSharePointItem[];
   excelRowCount: number;
   excelSerialCount: number;
   sharePointDeviceCount: number;
@@ -71,7 +77,7 @@ const AUDIT_FIELDS: readonly IAuditField[] = [
   { key: "DeviceCode", label: "Mã thiết bị", required: true, excelValues: group => [group.serialNumber], sharePointValue: item => item.deviceCode },
   { key: "DeviceName", label: "Tên thiết bị", required: true, excelValues: group => group.records.map(record => record.deviceName), sharePointValue: item => item.deviceName },
   { key: "PartNumber", label: "Mã linh kiện", required: true, excelValues: group => group.records.map(record => record.partNumber), sharePointValue: item => item.partNumber },
-  { key: "VendorId", label: "Vendor", required: true, excelValues: group => group.records.map(record => record.supplier), sharePointValue: item => item.vendorCode },
+  { key: "VendorId", label: "Nhà cung cấp", required: false, excelValues: group => group.records.map(record => record.supplier), sharePointValue: item => item.vendorCode },
   { key: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.startDateSup), sharePointValue: item => item.supportStartAt },
   { key: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.endDateSup), sharePointValue: item => item.supportEndAt },
 ];
@@ -84,6 +90,8 @@ export class ProjectDeviceAuditService {
 
   public async audit(records: readonly IParsedProjectRecord[]): Promise<IProjectDeviceAuditResult> {
     const devices = await this.repository.getAllDevices();
+    const preservedSupplierSerials = new Set(prepareProjectDeviceSource(records, devices).records
+      .filter(record => record.preserveExistingSupplier).map(record => this.normalizeText(record.serialNumber)));
     const issues: IProjectDeviceAuditIssue[] = [];
     const groups = this.groupRecords(records, issues);
     const sharePointBySerial = new Map<string, IProjectDeviceAuditSharePointItem>();
@@ -113,6 +121,10 @@ export class ProjectDeviceAuditService {
       const conflictedFields = new Set<string>();
 
       AUDIT_FIELDS.forEach(field => {
+        if (field.key === "VendorId" && preservedSupplierSerials.has(group.serialKey)) {
+          conflictedFields.add(field.key);
+          return;
+        }
         const values = this.distinct(field.excelValues(group), field.kind);
         if (values.length > 1) {
           conflictedFields.add(field.key);
@@ -125,7 +137,8 @@ export class ProjectDeviceAuditService {
             fieldLabel: field.label,
             excelValue: values.join(" | "),
             sharePointValue: sharePointItem ? field.sharePointValue(sharePointItem) : "",
-            message: `${field.label} có nhiều giá trị khác nhau trong Excel.`,
+            message: deviceConflictMessage(field.label, group.serialNumber, values,
+              field.excelValues(group).map((value, index) => ({ value, sourceRow: group.sourceRows[index] })), field.kind),
           }));
           return;
         }
@@ -140,7 +153,7 @@ export class ProjectDeviceAuditService {
             field: field.key,
             fieldLabel: field.label,
             sharePointValue: sharePointItem ? field.sharePointValue(sharePointItem) : "",
-            message: `${field.label} chưa có giá trị chuẩn trong Excel.`,
+            message: missingDeviceFieldMessage(field.label, group.serialNumber, group.sourceRows),
           }));
         }
       });
@@ -164,6 +177,9 @@ export class ProjectDeviceAuditService {
         const expected = expectedByField.get(field.key) || "";
         if (!expected) return;
         const actual = field.sharePointValue(sharePointItem);
+        const expectedIsUnknownVendor = field.key === "VendorId" && this.isUnknownVendor(expected);
+        const actualIsUnknownVendor = field.key === "VendorId" && this.isUnknownVendor(actual);
+        if (expectedIsUnknownVendor && actual && !actualIsUnknownVendor) return;
         if (!actual) {
           issues.push(this.issue({
             code: "SHAREPOINT_MISSING_VALUE",
@@ -174,7 +190,20 @@ export class ProjectDeviceAuditService {
             fieldLabel: field.label,
             excelValue: expected,
             suggestedValue: expected,
-            message: `${field.label} đang trống trên SharePoint.`,
+            message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: ${field.label} đang trống. Giá trị trong Excel: “${formatImportValue(expected, field.kind)}”. Ô trống sẽ được bổ sung khi nhập thành công.`,
+          }));
+        } else if (actualIsUnknownVendor && !expectedIsUnknownVendor) {
+          issues.push(this.issue({
+            code: "SHAREPOINT_MISSING_VALUE",
+            serialNumber: group.serialNumber,
+            sharePointId: sharePointItem.id,
+            sourceRows: group.sourceRows,
+            field: field.key,
+            fieldLabel: field.label,
+            excelValue: expected,
+            sharePointValue: actual,
+            suggestedValue: expected,
+            message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: Nhà cung cấp đang là UNKNOWN. Khi nhập thành công, hệ thống sẽ thay bằng “${formatImportValue(expected)}” từ Excel.`,
           }));
         } else if (this.normalize(actual, field.kind) !== this.normalize(expected, field.kind)) {
           issues.push(this.issue({
@@ -187,7 +216,7 @@ export class ProjectDeviceAuditService {
             excelValue: expected,
             sharePointValue: actual,
             suggestedValue: expected,
-            message: `${field.label} trên SharePoint khác dữ liệu Excel.`,
+            message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: ${field.label} khác dữ liệu. SharePoint: “${formatImportValue(actual, field.kind)}”; Excel: “${formatImportValue(expected, field.kind)}” (${formatSourceRows(group.sourceRows)}). Khi nhập, giữ giá trị SharePoint.`,
           }));
         }
       });
@@ -225,6 +254,7 @@ export class ProjectDeviceAuditService {
     const existingSourceRowCount = records.filter(record => sharePointSerials.has(this.normalizeText(record.serialNumber))).length;
 
     return {
+      devices,
       excelRowCount: records.length,
       excelSerialCount: groups.size,
       sharePointDeviceCount: devices.length,
@@ -275,7 +305,7 @@ export class ProjectDeviceAuditService {
           sourceRows: [sourceRow],
           field: "SerialNumber",
           fieldLabel: "Số serial",
-          message: "Dòng Excel chưa có số serial nên không thể đối soát thiết bị.",
+          message: `Excel, ${formatSourceRows([sourceRow])}, dự án ${record.projectCode || "Trống"}: chưa có số serial thiết bị. Vui lòng bổ sung số serial để đối soát.`,
         }));
         return;
       }
@@ -299,15 +329,16 @@ export class ProjectDeviceAuditService {
 
   private normalize(value: string, kind?: "date"): string {
     const trimmed = String(value || "").trim();
-    if (kind === "date") {
-      const date = trimmed.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-      if (date) return date;
-    }
+    if (kind === "date") return normalizeProjectSharePointDate(trimmed);
     return this.normalizeText(trimmed);
   }
 
   private normalizeText(value: string): string {
     return String(value || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  }
+
+  private isUnknownVendor(value: string): boolean {
+    return this.normalizeText(value) === this.normalizeText(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE);
   }
 
   private issue(input: Partial<IProjectDeviceAuditIssue> & Pick<IProjectDeviceAuditIssue, "code" | "field" | "fieldLabel" | "message">): IProjectDeviceAuditIssue {

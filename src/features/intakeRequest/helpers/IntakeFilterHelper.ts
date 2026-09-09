@@ -20,6 +20,9 @@ export class IntakeFilterHelper {
           if (!isActionableIntake(item)) return false;
         } else if (filter.status === "TicketCreated") {
           if (!hasCreatedTicket(item)) return false;
+        } else if (filter.status === "NeedsReview") {
+          // INT-EMAIL-02: match the exact SharePoint Choice value "NeedsReview"
+          if (!/^needsreview$/i.test(itemStatus)) return false;
         } else if (filter.status === "InReview") {
           if (!/inreview|in_review|processing|acknowledged|đang xem xét|đang xử lý/i.test(itemStatus)) return false;
         } else if (filter.status === "Confirmed") {
@@ -34,6 +37,7 @@ export class IntakeFilterHelper {
           return false;
         }
       }
+
       if (filter.fromDate) {
         const itemTime = new Date(item.receivedAt).getTime();
         const fromTime = new Date(filter.fromDate).getTime();

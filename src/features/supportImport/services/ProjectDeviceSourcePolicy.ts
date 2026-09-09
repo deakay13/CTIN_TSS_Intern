@@ -1,4 +1,7 @@
 import type { IParsedProjectRecord } from "./ProjectDataParser";
+import type { IProjectDeviceAuditSharePointItem } from "../repositories/ProjectDeviceAuditRepository";
+import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
+import { deviceConflictMessage, formatSourceRows, missingDeviceFieldMessage } from "./ProjectImportMessages";
 
 export type ProjectDeviceSourceIssueCode =
   | "EXCEL_MISSING_SERIAL"
@@ -15,8 +18,13 @@ export interface IProjectDeviceSourceIssue {
   message: string;
 }
 
+export interface IPreparedProjectRecord extends IParsedProjectRecord {
+  /** Internal import intent; revalidated against SharePoint before any writes. */
+  preserveExistingSupplier?: boolean;
+}
+
 export interface IProjectDeviceSourcePreparation {
-  records: IParsedProjectRecord[];
+  records: IPreparedProjectRecord[];
   issues: IProjectDeviceSourceIssue[];
 }
 
@@ -33,7 +41,7 @@ interface IDeviceFieldPolicy {
 const DEVICE_FIELDS: readonly IDeviceFieldPolicy[] = [
   { recordField: "deviceName", field: "DeviceName", label: "Tên thiết bị", required: true },
   { recordField: "partNumber", field: "PartNumber", label: "Mã linh kiện", required: true },
-  { recordField: "supplier", field: "VendorId", label: "Vendor", required: true },
+  { recordField: "supplier", field: "VendorId", label: "Nhà cung cấp", required: false },
   { recordField: "startDateSup", field: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", required: false, kind: "date" },
   { recordField: "endDateSup", field: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", required: false, kind: "date" },
 ];
@@ -45,11 +53,17 @@ export function isBlockingProjectDeviceSourceIssueCode(code: string): code is Pr
 }
 
 export function prepareProjectDeviceSource(
-  records: readonly IParsedProjectRecord[],
+  records: readonly IPreparedProjectRecord[],
+  devices: readonly IProjectDeviceAuditSharePointItem[] = [],
 ): IProjectDeviceSourcePreparation {
   const issues: IProjectDeviceSourceIssue[] = [];
   const preparedRecords = records.map(record => ({ ...record }));
-  const groups = new Map<string, IParsedProjectRecord[]>();
+  const groups = new Map<string, IPreparedProjectRecord[]>();
+  const devicesBySerial = new Map<string, IProjectDeviceAuditSharePointItem[]>();
+  devices.forEach(device => {
+    const key = device.serialNumber.trim().toLocaleLowerCase();
+    devicesBySerial.set(key, [...(devicesBySerial.get(key) || []), device]);
+  });
 
   preparedRecords.forEach(record => {
     const serialKey = normalizeText(record.serialNumber);
@@ -61,7 +75,7 @@ export function prepareProjectDeviceSource(
         field: "SerialNumberNormalized",
         fieldLabel: "Số serial",
         values: [],
-        message: "Dòng dữ liệu chưa có số serial thiết bị.",
+        message: `Excel, ${formatSourceRows([record.sourceRow || 0])}, dự án ${record.projectCode || "Trống"}: chưa có số serial thiết bị. Vui lòng bổ sung số serial để đối soát.`,
       });
       return;
     }
@@ -81,7 +95,19 @@ export function prepareProjectDeviceSource(
         fieldPolicy.kind,
       );
 
-      if (distinctValues.length > 1) {
+      const preserveSupplier = fieldPolicy.recordField === "supplier" && group.some(record => record.preserveExistingSupplier);
+      if (distinctValues.length > 1 || preserveSupplier) {
+        if (fieldPolicy.recordField === "supplier") {
+          const matches = devicesBySerial.get(serialNumber.toLocaleLowerCase()) || [];
+          const supplier = matches.length === 1 ? matches[0].vendorCode.trim() : "";
+          if (supplier && normalizeText(supplier) !== normalizeText(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE)
+            && group.every(record => record.serialNumber.trim().toLocaleLowerCase() === serialNumber.toLocaleLowerCase())) {
+            // Keep original Excel values for reporting; never pick a supplier from this group.
+            group.forEach(record => { record.preserveExistingSupplier = true; });
+            return;
+          }
+          group.forEach(record => { delete record.preserveExistingSupplier; });
+        }
         issues.push({
           code: "EXCEL_CONFLICT",
           serialNumber,
@@ -89,7 +115,10 @@ export function prepareProjectDeviceSource(
           field: fieldPolicy.field,
           fieldLabel: fieldPolicy.label,
           values: distinctValues,
-          message: `${fieldPolicy.label} có nhiều giá trị khác nhau cho cùng một số serial.`,
+          message: preserveSupplier
+            ? `Serial ${serialNumber}: không còn xác định được duy nhất một thiết bị có nhà cung cấp cụ thể trên SharePoint. Vui lòng đối soát lại nhà cung cấp trước khi nhập.`
+            : deviceConflictMessage(fieldPolicy.label, serialNumber, distinctValues,
+            group.map(record => ({ sourceRow: record.sourceRow, value: record[fieldPolicy.recordField] })), fieldPolicy.kind),
         });
         return;
       }
@@ -104,7 +133,7 @@ export function prepareProjectDeviceSource(
             field: fieldPolicy.field,
             fieldLabel: fieldPolicy.label,
             values: [],
-            message: `${fieldPolicy.label} chưa có giá trị chuẩn cho thiết bị.`,
+            message: missingDeviceFieldMessage(fieldPolicy.label, serialNumber, sourceRows),
           });
         }
         return;

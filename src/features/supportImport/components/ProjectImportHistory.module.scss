@@ -1,0 +1,203 @@
+.legacyNotice {
+  margin-bottom: 14px;
+}
+
+.fileCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-weight: 600;
+    color: var(--color-neutral-800);
+  }
+}
+
+.fileCode {
+  color: var(--color-neutral-500);
+  font-size: 12px;
+}
+
+.fileMeta {
+  color: var(--color-neutral-500);
+  font-size: 12px;
+}
+
+.statsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.statChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-600);
+  border: 1px solid var(--color-neutral-200);
+}
+
+.statChipTotal {
+  background: var(--color-surface-muted);
+  color: var(--color-neutral-700);
+  border-color: var(--color-border-base);
+}
+
+.statChipNew {
+  background: rgba(var(--color-primary-600-rgb), 0.1);
+  color: var(--color-primary-700);
+  border-color: rgba(var(--color-primary-600-rgb), 0.28);
+}
+
+.statChipDanger {
+  background: rgba(var(--color-danger-500-rgb), 0.1);
+  color: var(--color-danger-700);
+  border-color: rgba(var(--color-danger-500-rgb), 0.3);
+}
+
+.statChipWarning {
+  background: rgba(var(--color-accent-600-rgb), 0.14);
+  color: var(--color-accent-700);
+  border-color: rgba(var(--color-accent-600-rgb), 0.32);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.statusIcon {
+  font-size: 11px;
+}
+
+.statusCompleted {
+  background-color: #dcfce7;
+  color: var(--color-success-600);
+  border-color: #86efac;
+}
+
+.statusPartiallyFailed {
+  background-color: #fef3c7;
+  color: var(--color-warning-600);
+  border-color: #fde68a;
+}
+
+.statusFailed {
+  background-color: #fee2e2;
+  color: var(--color-danger-700);
+  border-color: #fca5a5;
+}
+
+.loadMoreRow {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+  width: auto;
+}
+
+.loadMoreRowMobile {
+  justify-content: stretch;
+  width: 100%;
+}
+
+.fullWidthAction {
+  width: 100%;
+  min-height: 44px;
+}
+
+.tableCard {
+  background: var(--color-surface-base, #fff);
+  border: 1px solid var(--color-border-base);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mobileList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobileCard {
+  padding: 14px;
+  border: 1px solid var(--color-border-base);
+  border-radius: 8px;
+  background: var(--color-surface-base);
+}
+
+.mobileCardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+
+  > div {
+    min-width: 0;
+    flex: 1 1 160px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.mobileCardFileName {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--color-neutral-800);
+}
+
+.mobileCardCode {
+  margin-top: 4px;
+  color: var(--color-neutral-500);
+  font-size: 12px;
+}
+
+.mobileCardMeta {
+  margin-top: 8px;
+  color: var(--color-neutral-500);
+  font-size: 12px;
+}
+
+.mobileCardUser {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-neutral-700);
+  font-size: 14px;
+  font-weight: 600;
+
+  i {
+    color: var(--color-primary-600, #0078d4);
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+}
+
+.mobileCardStats {
+  margin-top: 8px;
+}
+
+.legacyTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-neutral-500);
+}
+
+.mobileLegacyTag {
+  margin-top: 8px;
+}

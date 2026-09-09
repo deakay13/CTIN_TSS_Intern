@@ -1,5 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
-import { ENV_TSS_DEVICES_LIST_TITLE, ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
+import { ENV_TSS_CUSTOMERS_LIST_TITLE, ENV_TSS_DEVICES_LIST_TITLE, ENV_TSS_PROJECTS_LIST_TITLE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import type { ITicketActor, ITicketQueryService, ITicketReadModel } from "@features/tickets/contracts/ITicketContracts";
 import type { ITicketCommunicationTicketPort } from "@features/ticketCommunication/contracts/TicketCommunicationPorts";
@@ -30,25 +30,38 @@ export class TicketCommunicationTicketAdapter extends ListRepository implements 
     if (actorEmail.trim().toLowerCase() !== this.actor.email.trim().toLowerCase()) return undefined;
     const ticket = await this.ticketQueries.getDetail(ticketId, this.actor);
     if (!ticket) return undefined;
-    const vendorId = await this.resolveVendorId(ticket);
+    const customerId = ticket.customerId || ticket.customerSnapshot?.id;
+    const [vendorId, regionKey] = await Promise.all([
+      this.resolveVendorId(ticket),
+      customerId ? this.resolveRegionKey(customerId) : Promise.resolve(ticket.regionKey),
+    ]);
     const requesterDomain = ticket.requesterEmail?.split("@")[1]?.trim().toLowerCase();
     return {
       ticketId: ticket.id,
       ticketCode: ticket.ticketCode,
       requesterName: ticket.requesterName,
       requesterEmail: ticket.requesterEmail,
-      customerId: ticket.customerId || ticket.customerSnapshot?.id,
+      customerId,
       customerKey: ticket.customerSnapshot?.code,
       customerDomains: requesterDomain ? [requesterDomain] : [],
       projectId: ticket.projectId || ticket.projectSnapshot?.id,
       projectKey: ticket.projectSnapshot?.code,
       deviceId: ticket.deviceId || ticket.deviceSnapshot?.id,
       vendorId,
-      regionKey: ticket.regionKey,
+      regionKey,
       assignedTeamKey: ticket.assignedTeamKey,
       ownerEmail: ticket.primaryAssigneeId,
       participantEmails: (ticket.participants || []).filter((item) => item.isActive).map((item) => item.email),
     };
+  }
+
+  /** Mirrors TicketScopeResourceResolver.regionForCustomer: RBAC data scope needs the live catalog value, not a stale ticket-level snapshot. */
+  private async resolveRegionKey(customerId: number): Promise<string | undefined> {
+    const rows = await this.getAllItems<{ Region?: unknown }>(ENV_TSS_CUSTOMERS_LIST_TITLE, {
+      select: ["Id", "Region"], filter: `Id eq ${customerId}`, top: 1,
+    });
+    const region = rows[0]?.Region;
+    return typeof region === "string" && region.trim() ? region.trim() : undefined;
   }
 
   public async appendCommunicationActivity(input: {

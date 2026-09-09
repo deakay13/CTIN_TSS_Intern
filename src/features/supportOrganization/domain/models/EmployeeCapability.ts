@@ -34,9 +34,18 @@ export interface IEmployeeCapabilityProjectReference {
   readonly isActive: boolean;
 }
 
+export interface IEmployeeCapabilityTechnologyReference {
+  readonly id: number;
+  readonly code: string;
+  readonly title: string;
+  readonly specializationId: number;
+  readonly isActive: boolean;
+}
+
 export interface IEmployeeCapabilityBatchRowDraft {
   readonly domainId: number;
-  readonly specializationId: number;
+  readonly specializationId?: number;
+  readonly technologyId?: number;
   readonly maxSupportLevel: EmployeeCapabilityLevel;
 }
 
@@ -56,7 +65,10 @@ export interface IEmployeeCapabilityCreateInput {
 
 export interface IEmployeeCapabilityDraft {
   readonly employeeId: number;
-  readonly specializationId: number;
+  /** Legacy specialization-only callers may omit this; new records persist it. */
+  readonly domainId?: number;
+  readonly specializationId?: number;
+  readonly technologyId?: number;
   readonly region: EmployeeCapabilityRegion;
   readonly maxSupportLevel: EmployeeCapabilityLevel;
   readonly effectiveFrom: string;
@@ -72,6 +84,8 @@ export interface IEmployeeCapability extends IEmployeeCapabilityDraft {
   readonly specializationCode: string;
   readonly domainId: number;
   readonly domainTitle: string;
+  readonly technologyTitle?: string;
+  readonly technologyCode?: string;
   /** Persisted fields retained for reading legacy capability records. */
   readonly capabilityRole?: EmployeeCapabilityRole;
   readonly projectId?: number;
@@ -89,5 +103,6 @@ export interface IEmployeeCapabilitySnapshot {
   readonly employees: readonly IEmployeeCapabilityEmployeeReference[];
   readonly domains: readonly IEmployeeCapabilityDomainReference[];
   readonly specializations: readonly IEmployeeCapabilitySpecializationReference[];
+  readonly technologies?: readonly IEmployeeCapabilityTechnologyReference[];
   readonly projects: readonly IEmployeeCapabilityProjectReference[];
 }

@@ -12,7 +12,9 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { DataTable, PaginationControls, type Column } from "@core/ui";
 import { ConfirmDialog } from "@core/ui/fields";
 import { PageState } from "@core/ui/page/PageState";
-import { AuditHistoryPanel, AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
+import { AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
+import { EmployeeCapabilityHistoryPanel } from "./EmployeeCapabilityHistoryPanel";
+import { formatDisplayDate } from "../helpers/capabilityDateHelpers";
 import { AuditService } from "@core/audit/services/AuditService";
 import { MockAuditRepository } from "@core/audit/repositories/mock/MockAuditRepository";
 import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
@@ -49,7 +51,7 @@ const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
     fontSize: "12px",
     fontWeight: 600,
     color: "#0078d4",
-    borderColor: "#93c5fd",
+    borderColor: "#0078d4",
     borderRadius: "6px",
     backgroundColor: "#ffffff",
     boxShadow: "0 1px 2px rgba(0, 120, 212, 0.08)",
@@ -60,8 +62,8 @@ const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
     selectors: {
       ":hover": {
         backgroundColor: "#eff6ff",
-        borderColor: "#0078d4",
-        color: "#1d4ed8",
+        borderColor: "#106ebe",
+        color: "#106ebe",
         boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
       },
       ":active": {
@@ -81,30 +83,39 @@ const ACTION_DEACTIVATE_BUTTON_STYLES: IButtonStyles = {
     padding: "0 10px",
     fontSize: "12px",
     fontWeight: 600,
-    color: "#dc2626",
-    borderColor: "#fca5a5",
+    color: "#ffffff",
+    borderColor: "#e11d48",
     borderRadius: "6px",
-    backgroundColor: "#ffffff",
-    boxShadow: "0 1px 2px rgba(220, 38, 38, 0.08)",
+    backgroundColor: "#e11d48",
+    boxShadow: "0 2px 4px rgba(225, 29, 72, 0.2)",
     transition: "all 0.15s ease-in-out",
     whiteSpace: "nowrap",
     minWidth: "auto",
     flexShrink: 0,
     selectors: {
-      ":hover": {
-        backgroundColor: "#fef2f2",
-        borderColor: "#dc2626",
-        color: "#991b1b",
-        boxShadow: "0 2px 4px rgba(220, 38, 38, 0.18)",
-      },
       ":active": {
-        backgroundColor: "#fee2e2",
+        backgroundColor: "#9f1239",
       },
     },
   },
+  rootHovered: {
+    backgroundColor: "#be123c",
+    borderColor: "#be123c",
+    color: "#ffffff",
+    boxShadow: "0 4px 6px rgba(225, 29, 72, 0.3)",
+  },
+  rootDisabled: {
+    backgroundColor: "#e11d48 !important",
+    borderColor: "#e11d48 !important",
+    color: "#ffffff !important",
+    opacity: 0.75,
+  },
   icon: {
-    color: "#dc2626 !important",
+    color: "#ffffff !important",
     fontSize: "13px",
+  },
+  iconDisabled: {
+    color: "#ffffff !important",
   },
 };
 
@@ -114,30 +125,39 @@ const ACTION_ACTIVATE_BUTTON_STYLES: IButtonStyles = {
     padding: "0 10px",
     fontSize: "12px",
     fontWeight: 600,
-    color: "#16a34a",
-    borderColor: "#86efac",
+    color: "#ffffff",
+    borderColor: "#0078d4",
     borderRadius: "6px",
-    backgroundColor: "#ffffff",
-    boxShadow: "0 1px 2px rgba(22, 163, 74, 0.08)",
+    backgroundColor: "#0078d4",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.2)",
     transition: "all 0.15s ease-in-out",
     whiteSpace: "nowrap",
     minWidth: "auto",
     flexShrink: 0,
     selectors: {
-      ":hover": {
-        backgroundColor: "#f0fdf4",
-        borderColor: "#16a34a",
-        color: "#15803d",
-        boxShadow: "0 2px 4px rgba(22, 163, 74, 0.18)",
-      },
       ":active": {
-        backgroundColor: "#dcfce7",
+        backgroundColor: "#005a9e",
       },
     },
   },
+  rootHovered: {
+    backgroundColor: "#106ebe",
+    borderColor: "#106ebe",
+    color: "#ffffff",
+    boxShadow: "0 4px 6px rgba(0, 120, 212, 0.3)",
+  },
+  rootDisabled: {
+    backgroundColor: "#0078d4 !important",
+    borderColor: "#0078d4 !important",
+    color: "#ffffff !important",
+    opacity: 0.75,
+  },
   icon: {
-    color: "#16a34a !important",
+    color: "#ffffff !important",
     fontSize: "13px",
+  },
+  iconDisabled: {
+    color: "#ffffff !important",
   },
 };
 
@@ -169,11 +189,60 @@ const ACTION_HISTORY_BUTTON_STYLES = {
   },
 };
 
+const MOBILE_ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
+  ...ACTION_EDIT_BUTTON_STYLES,
+  root: [
+    ACTION_EDIT_BUTTON_STYLES.root,
+    {
+      height: "44px",
+      minHeight: "44px",
+    },
+  ],
+};
+
+const MOBILE_ACTION_ACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  ...ACTION_ACTIVATE_BUTTON_STYLES,
+  root: [
+    ACTION_ACTIVATE_BUTTON_STYLES.root,
+    {
+      height: "44px",
+      minHeight: "44px",
+    },
+  ],
+};
+
+const MOBILE_ACTION_DEACTIVATE_BUTTON_STYLES: IButtonStyles = {
+  ...ACTION_DEACTIVATE_BUTTON_STYLES,
+  root: [
+    ACTION_DEACTIVATE_BUTTON_STYLES.root,
+    {
+      height: "44px",
+      minHeight: "44px",
+    },
+  ],
+};
+
+const MOBILE_ACTION_HISTORY_BUTTON_STYLES = {
+  ...ACTION_HISTORY_BUTTON_STYLES,
+  root: {
+    ...ACTION_HISTORY_BUTTON_STYLES.root,
+    height: "44px",
+    minHeight: "44px",
+    width: "44px",
+    minWidth: "44px",
+  },
+  icon: {
+    fontSize: "16px",
+  },
+};
+
 const EMPLOYEE_CAPABILITY_PAGE_SIZE = 10;
 
 const auditFields: Record<string, string> = {
   EmployeeId: "Nhân sự",
   SpecializationId: "Chuyên môn",
+  DomainId: "Lĩnh vực",
+  TechnologyId: "Công nghệ",
   CapabilityKey: "Mã định danh năng lực",
   Region: "Khu vực",
   EffectiveFrom: "Ngày bắt đầu hiệu lực",
@@ -183,20 +252,34 @@ const auditFields: Record<string, string> = {
 
 const statusBadge = (isActive: boolean): React.ReactElement => (
   <span
-    aria-label={`Trạng thái: ${isActive ? "Đang hoạt động" : "Đã ngừng"}`}
+    aria-label={`Trạng thái: ${isActive ? "Hoạt động" : "Ngừng hoạt động"}`}
     style={{
-      display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 999, padding: "3px 8px",
-      fontSize: 12, fontWeight: 600, whiteSpace: "nowrap",
-      border: `1px solid ${isActive ? "#9fd7aa" : "#cbd5e1"}`,
-      background: isActive ? "#f0f9f2" : "#f8fafc", color: isActive ? "#107c41" : "#475569",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "5px",
+      padding: "3px 10px",
+      borderRadius: "12px",
+      fontSize: "12px",
+      fontWeight: 600,
+      backgroundColor: isActive ? "#f0fdf4" : "#fff1f2",
+      color: isActive ? "#15803d" : "#be123c",
+      border: `1px solid ${isActive ? "#bbf7d0" : "#fecdd3"}`,
+      whiteSpace: "nowrap",
     }}
   >
-    <Icon aria-hidden="true" iconName={isActive ? "CompletedSolid" : "Blocked2"} styles={{ root: { fontSize: 12 } }} />
-    {isActive ? "Đang hoạt động" : "Đã ngừng"}
+    <span
+      style={{
+        width: "6px",
+        height: "6px",
+        borderRadius: "50%",
+        backgroundColor: isActive ? "#22c55e" : "#f43f5e",
+      }}
+    />
+    {isActive ? "Hoạt động" : "Ngừng hoạt động"}
   </span>
 );
 
-const formatDate = (value?: string): string => value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
+const formatDate = (value?: string): string => formatDisplayDate(value);
 const hiddenCapabilityAuditFields = ["CapabilityRole", "ProjectId"];
 
 export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityManagementPanelProps> = ({
@@ -265,12 +348,18 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
     setIsFormOpen(true);
   }, []);
   const saveForm = React.useCallback(async (draft: IEmployeeCapabilityDraft): Promise<boolean> => {
-    const saved = await viewModel.save(draft, formItem?.id);
+    if (viewModel.isSaving) return false;
+    const request = viewModel.save(draft, formItem?.id);
+    forceRender();
+    const saved = await request;
     forceRender();
     return saved;
   }, [forceRender, formItem, viewModel]);
   const saveBatch = React.useCallback(async (draft: IEmployeeCapabilityBatchDraft): Promise<boolean> => {
-    const saved = await viewModel.saveBatch(draft);
+    if (viewModel.isSaving) return false;
+    const request = viewModel.saveBatch(draft);
+    forceRender();
+    const saved = await request;
     forceRender();
     return saved;
   }, [forceRender, viewModel]);
@@ -318,20 +407,37 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
   }, [mobileCurrentPage, mobileTotalPages]);
 
   const columns = React.useMemo<Column<IEmployeeCapability>[]>(() => [
-    { id: "employee", title: "Nhân sự", width: "165px", wrapText: true, render: (item) => item.employeeTitle },
+    {
+      id: "employee",
+      title: "Nhân sự",
+      width: "180px",
+      wrapText: true,
+      render: (item) => (
+        <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
+          <Icon iconName="ContactList" style={{ color: "#0078d4", fontSize: "14px", flexShrink: 0 }} />
+          <span style={{ fontWeight: 600, color: "#0f172a", fontSize: "13px", lineHeight: "1.3" }}>
+            {item.employeeTitle || "---"}
+          </span>
+        </Stack>
+      ),
+    },
     { id: "domain", title: "Lĩnh vực", width: "135px", wrapText: true, render: (item) => item.domainTitle },
-    { id: "specialization", title: "Chuyên môn", width: "220px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
+    { id: "specialization", title: "Chuyên môn", width: "220px", wrapText: true, render: (item) => <Stack tokens={{ childrenGap: 2 }}><span style={{ fontWeight: 600 }}>{item.specializationTitle || "Chưa khai báo"}</span><span style={{ color: "#475569", fontSize: 12 }}>{item.specializationCode}</span></Stack> },
+    { id: "technology", title: "Công nghệ", width: "160px", wrapText: true, render: (item) => item.technologyTitle || "Chưa khai báo" },
     { id: "region", title: "Khu vực", width: "120px", render: (item) => item.region },
     { id: "effective", title: "Hiệu lực", width: "175px", wrapText: true, render: (item) => `${formatDate(item.effectiveFrom)} — ${formatDate(item.effectiveTo)}` },
     { id: "status", title: "Trạng thái", width: "145px", render: (item) => statusBadge(item.isActive) },
     {
-      id: "actions", title: "Thao tác", width: isTabletOrSmaller ? "245px" : "280px",
+      id: "actions",
+      title: "Thao tác",
+      width: "300px",
+      sticky: "right",
       render: (item) => (
         <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
           <DefaultButton text="Sửa" iconProps={{ iconName: "Edit" }} styles={ACTION_EDIT_BUTTON_STYLES} onClick={() => openEdit(item)} />
           <DefaultButton
             text={item.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
-            iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
+            iconProps={{ iconName: item.isActive ? "BlockContact" : "CheckMark" }}
             styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
             disabled={viewModel.changingStatusId === item.id}
             onClick={() => setStatusConfirmation({ item, nextIsActive: !item.isActive })}
@@ -346,7 +452,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         </Stack>
       ),
     },
-  ], [isTabletOrSmaller, openAudit, openEdit, viewModel.changingStatusId]);
+  ], [openAudit, openEdit, viewModel.changingStatusId]);
 
   if (viewModel.isLoading && viewModel.snapshot.capabilities.length === 0) {
     return <PageState kind="loading" message="Đang tải ma trận năng lực..." />;
@@ -492,25 +598,26 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
                 {statusBadge(item.isActive)}
               </Stack>
               <span>Lĩnh vực: {item.domainTitle}</span>
-              <span>Chuyên môn: {item.specializationTitle}</span>
+              <span>Chuyên môn: {item.specializationTitle || "Chưa khai báo"}</span>
+              <span>Công nghệ: {item.technologyTitle || "Chưa khai báo"}</span>
               <span>Khu vực: {item.region}</span>
               <span>Hiệu lực: {formatDate(item.effectiveFrom)} — {formatDate(item.effectiveTo)}</span>
               <Stack horizontal wrap tokens={{ childrenGap: 8 }}>
                 <DefaultButton
                   text="Sửa"
                   iconProps={{ iconName: "Edit" }}
-                  styles={ACTION_EDIT_BUTTON_STYLES}
+                  styles={MOBILE_ACTION_EDIT_BUTTON_STYLES}
                   onClick={() => openEdit(item)}
                 />
                 <DefaultButton
                   text={item.isActive ? "Ngừng hoạt động" : "Kích hoạt"}
-                  iconProps={{ iconName: item.isActive ? "Blocked2" : "CheckMark" }}
-                  styles={item.isActive ? ACTION_DEACTIVATE_BUTTON_STYLES : ACTION_ACTIVATE_BUTTON_STYLES}
+                  iconProps={{ iconName: item.isActive ? "BlockContact" : "CheckMark" }}
+                  styles={item.isActive ? MOBILE_ACTION_DEACTIVATE_BUTTON_STYLES : MOBILE_ACTION_ACTIVATE_BUTTON_STYLES}
                   onClick={() => setStatusConfirmation({ item, nextIsActive: !item.isActive })}
                 />
                 <IconButton
                   iconProps={{ iconName: "History" }}
-                  styles={ACTION_HISTORY_BUTTON_STYLES}
+                  styles={MOBILE_ACTION_HISTORY_BUTTON_STYLES}
                   title="Xem lịch sử"
                   ariaLabel={`Xem lịch sử thay đổi ${item.employeeTitle}`}
                   onClick={() => void openAudit(item)}
@@ -562,7 +669,7 @@ export const EmployeeCapabilityManagementPanel: React.FC<IEmployeeCapabilityMana
         onCancel={() => setStatusConfirmation(undefined)}
       />
 
-      <AuditHistoryPanel state={auditViewModel} onDismiss={() => { auditViewModel.close(); forceRender(); }} />
+      <EmployeeCapabilityHistoryPanel state={auditViewModel} onDismiss={() => { auditViewModel.close(); forceRender(); }} />
     </Stack>
   );
 };

@@ -43,6 +43,7 @@ export class SharePointTeamScopeRepository
   }
 
   public async addScope(scope: Omit<ITeamScope, "id"> | ITeamScope): Promise<ITeamScope> {
+    await this.assertScopeChoiceConfigured(scope.scopeType, scope.scopeValueKey);
     const parsedTeamId = Number(scope.teamId);
     const payload: Record<string, unknown> = {
       [TEAM_SCOPE_FIELDS.scopeType]: scope.scopeType,
@@ -80,6 +81,7 @@ export class SharePointTeamScopeRepository
   }
 
   public async updateScope(id: string, scope: Partial<ITeamScope>): Promise<ITeamScope> {
+    await this.assertScopeChoiceConfigured(scope.scopeType, scope.scopeValueKey);
     const payload: Record<string, unknown> = {};
     if (scope.teamId !== undefined) {
       const parsedTeamId = Number(scope.teamId);
@@ -114,6 +116,49 @@ export class SharePointTeamScopeRepository
       return item ? this.mapScope(item) : null;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * DomainRouting and Specialization are Choice values added by the ADM
+   * rollout migration; older sites may not have them configured yet. Reads
+   * fresh metadata on every call (no cache) so a save retried right after an
+   * admin adds the missing Choice succeeds without requiring app reload.
+   */
+  private async assertScopeChoiceConfigured(scopeType?: ITeamScope["scopeType"], scopeValueKey?: string): Promise<void> {
+    if ((scopeType !== "DomainRouting" && scopeType !== "Specialization") || !scopeValueKey) {
+      return;
+    }
+
+    const choices = await this.fetchScopeTypeChoices();
+    if (!choices) {
+      throw new Error(
+        `Không thể xác minh danh sách lựa chọn của cột ${TEAM_SCOPE_FIELDS.scopeType} trong danh sách ${this.scopesListTitle}. Vui lòng thử lại hoặc liên hệ quản trị viên.`
+      );
+    }
+
+    if (!choices.includes(scopeType)) {
+      const label = scopeType === "DomainRouting" ? "Lĩnh vực" : "Chuyên môn";
+      throw new Error(
+        `Cột ${TEAM_SCOPE_FIELDS.scopeType} trong danh sách ${this.scopesListTitle} chưa được cấu hình lựa chọn "${scopeType}" (${label}). Vui lòng bổ sung Choice này trên SharePoint rồi thử lưu lại.`
+      );
+    }
+  }
+
+  private async fetchScopeTypeChoices(): Promise<string[] | undefined> {
+    try {
+      const sanitizedTitle = (this.scopesListTitle ?? "").trim().replace(/'/g, "''");
+      const sanitizedField = TEAM_SCOPE_FIELDS.scopeType.replace(/'/g, "''");
+      const endpoint = `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${sanitizedTitle}')/fields?$filter=InternalName eq '${sanitizedField}'&$select=Choices,TypeAsString&$top=5`;
+      const result = await this.getItemsByUrl<{ Choices?: { results?: string[] } | string[]; TypeAsString?: string }>(endpoint);
+      const field = result.items[0];
+      if (!field || field.TypeAsString !== "Choice") {
+        return undefined;
+      }
+      const choices = Array.isArray(field.Choices) ? field.Choices : field.Choices?.results;
+      return Array.isArray(choices) ? choices : undefined;
+    } catch {
+      return undefined;
     }
   }
 

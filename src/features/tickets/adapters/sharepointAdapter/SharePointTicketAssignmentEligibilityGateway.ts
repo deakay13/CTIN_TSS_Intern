@@ -7,6 +7,7 @@ import {
   ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
+import { validateAssignmentCapability } from '../validateAssignmentCapability';
 
 import type {
   ITicketAssignmentEligibilityDecision,
@@ -35,6 +36,7 @@ implements ITicketAssignmentEligibilityGateway {
     readonly routingProjectKey?: string;
     readonly routingDomainKey?: string;
     readonly routingSpecializationKey?: string;
+    readonly routingTechnologyKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision> {
     const teams = await this.getItems<ITeamRow>(this.list(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE, "TSS_SUPPORT_TEAMS_LIST_TITLE"), {
       select: ["Id", "IsActive"], filter: `Id eq ${input.teamId} and IsActive eq 1`, top: 2,
@@ -59,7 +61,9 @@ implements ITicketAssignmentEligibilityGateway {
     const invalid = requested.find((email) => !eligible.has(email));
     if (invalid) return { allowed: false, reason: `Assignment user '${invalid}' is not an active member of the selected Team.` };
 
-    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey && input.routingSpecializationKey);
+    const capabilityDecision = await validateAssignmentCapability(this.routingGateway, input);
+    if (capabilityDecision) return capabilityDecision;
+    const hasRoutingContext = Boolean(input.routingRegion && input.routingDomainKey);
     if (hasRoutingContext) {
       if (!this.routingGateway) {
         return { allowed: false, reason: "Nguồn định tuyến để kiểm tra Chuyên môn Ticket chưa được cấu hình." };
@@ -69,16 +73,17 @@ implements ITicketAssignmentEligibilityGateway {
         projectKey: input.routingProjectKey,
         domainKey: input.routingDomainKey,
         specializationKey: input.routingSpecializationKey,
+        technologyKey: input.routingTechnologyKey,
       });
-      if (recommendation.requiresManualDispatch) return { allowed: true };
+      if (recommendation.requiresManualDispatch) return { allowed: false, reason: recommendation.conflictReason || "Chưa xác minh được năng lực theo tiêu chí đã chọn." };
       const match = recommendation.rankedTeams.find((team) => team.teamId === input.teamId);
       if (!match || !match.eligibleMemberIds?.length) {
-        return { allowed: false, reason: "Nhóm được chọn không có nhân sự đúng Lĩnh vực và Chuyên môn của Ticket." };
+        return { allowed: false, reason: "Nhóm được chọn không có nhân sự đủ năng lực Lĩnh vực/Chuyên môn theo yêu cầu của Ticket." };
       }
       const eligibleIdentities = new Set(match.eligibleMemberIds.map((value) => this.email(value)));
       const assigneeIdentity = this.email(input.assigneeId);
       if (!eligibleIdentities.has(assigneeIdentity)) {
-        return { allowed: false, reason: `Nhân sự '${assigneeIdentity}' không có đúng Chuyên môn của Ticket trong nhóm được chọn.` };
+        return { allowed: false, reason: `Nhân sự '${assigneeIdentity}' không đủ năng lực xử lý Lĩnh vực/Chuyên môn của Ticket trong nhóm được chọn.` };
       }
     }
 

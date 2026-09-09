@@ -171,4 +171,56 @@ describe('SupportTeamMasterDetailPanel - Routing Simulator Integration', () => {
     expect(labeledFields.some((node: any) => node.props.label === 'Chuyên môn hỗ trợ')).toBe(false);
   });
 
+  it('renders responsive detail container with boxSizing border-box, minWidth 0, and horizontal scrollable tabs', async () => {
+    const employeeRepo = new TssEmployeeRepositoryMock();
+    const teamRepo = new SupportTeamRepositoryMock();
+    const service = new SupportOrganizationService(employeeRepo, teamRepo, new HrmReadRepositoryMock());
+    const scopeRepo = new MockTeamScopeRepository();
+    const referenceService = new TeamScopeReferenceService(new MockTeamScopeReferenceRepository());
+    const vm = new SupportTeamViewModel(
+      service,
+      new RoutingService(scopeRepo, teamRepo, referenceService),
+      scopeRepo,
+    );
+    vm.createNewTeam();
+
+    let component: any;
+    await act(async () => {
+      component = create(React.createElement(
+        ToastProvider,
+        null,
+        React.createElement(SupportTeamMasterDetailPanel, {
+          viewModel: vm,
+          scopeReferenceService: referenceService,
+          canManageRouting: true,
+        }),
+      ));
+    });
+
+    const detailPanel = component.root.findByProps({ className: 'support-team-detail' });
+    expect(detailPanel.props.style.boxSizing).toBe('border-box');
+    expect(detailPanel.props.style.minWidth).toBe(0);
+    expect(detailPanel.props.style.maxWidth).toBe('100%');
+
+    // Find ResponsivePivotHeader tab scroll container (which hides scrollbar and allows horizontal swipe/drag)
+    const scrollableTabWrapper = component.root.findAll((node: any) =>
+      node.props?.className === 'adm-tab-scroll-container' && node.props?.style?.overflowX === 'auto'
+    );
+    expect(scrollableTabWrapper.length).toBeGreaterThan(0);
+
+    // Verify detail tab items
+    const generalTabBtn = component.root.findByProps({ 'data-tab-key': 'general' });
+    const membersTabBtn = component.root.findByProps({ 'data-tab-key': 'members' });
+    expect(generalTabBtn).toBeDefined();
+    expect(membersTabBtn).toBeDefined();
+
+    // Verify initial tab is general
+    expect(component.root.findAllByProps({ 'data-testid': 'team-general-fields' }).length).toBeGreaterThan(0);
+
+    // Switch to members tab
+    await act(async () => {
+      membersTabBtn.props.onClick();
+    });
+    expect(component.root.findAllByProps({ 'data-testid': 'team-general-fields' })).toHaveLength(0);
+  });
 });

@@ -1,21 +1,23 @@
 import { SPHttpClient, ISPHttpClientOptions } from "@microsoft/sp-http";
 import type { IParsedProjectRecord } from "../services/ProjectDataParser";
+import { normalizeProjectSharePointDate } from "../services/ProjectSharePointDate";
 import { SUPPORT_ASSET_STATUS } from "@features/supportCore";
 
 export interface IProjectImportConflict { entity: string; field: string; existingValue: string; importValue: string; }
 export interface IProjectImportResolution { id: number; conflicts: IProjectImportConflict[]; created: boolean; }
 export interface IProjectImportDevice { id: number; vendorId: number; supportStartAt: string; supportEndAt: string; }
 export interface IProjectImportReferenceIds { customerId: number; poId?: number; deviceIds: number[]; }
+export interface IProjectImportDeviceVendorReference { id: number; unknownId: number; preserveExisting?: boolean; }
 export interface IProjectDataImportRepository {
   findOrCreateCustomer(customerCode: string): Promise<IProjectImportResolution>;
   findOrCreateVendor(vendorCode: string): Promise<IProjectImportResolution>;
   findOrCreateProjectPo(poCode: string): Promise<IProjectImportResolution>;
-  findOrCreateDevice(record: IParsedProjectRecord, vendorId?: number): Promise<IProjectImportResolution>;
+  findOrCreateDevice(record: IParsedProjectRecord, vendor: IProjectImportDeviceVendorReference): Promise<IProjectImportResolution>;
   upsertProject(record: IParsedProjectRecord, references: IProjectImportReferenceIds): Promise<IProjectImportConflict[]>;
   getExistingSerialNumbers(): Promise<Set<string>>;
 }
 interface ISharePointItem { Id: number; [field: string]: unknown; }
-interface IFieldInput { name: string; label: string; value: unknown; kind?: "date"; }
+interface IFieldInput { name: string; label: string; value: unknown; kind?: "date"; placeholderValue?: unknown; }
 
 class ThrottledError extends Error {
   public constructor(public readonly retryAfterMs?: number) {
@@ -52,22 +54,25 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
     return this.resolve("TSS_ProjectPOs", "POCode", code, ["Title", "Status"], [{ name: "Title", label: "Tiêu đề PO", value: code }], key => ({ Title: key, POCode: key, Status: "Active" }));
   }
 
-  public findOrCreateDevice(record: IParsedProjectRecord, vendorId?: number): Promise<IProjectImportResolution> {
+  public findOrCreateDevice(record: IParsedProjectRecord, vendor: IProjectImportDeviceVendorReference): Promise<IProjectImportResolution> {
     return this.resolve("TSS_Devices", "SerialNumberNormalized", record.serialNumber, ["DeviceCode", "DeviceName", "PartNumber", "VendorIdId", "SupportStartAt", "SupportEndAt"], [
       { name: "DeviceCode", label: "Mã thiết bị", value: record.serialNumber }, { name: "DeviceName", label: "Tên thiết bị", value: record.deviceName },
       { name: "PartNumber", label: "Mã linh kiện", value: record.partNumber },
-      ...(vendorId === undefined ? [] : [{ name: "VendorIdId", label: "Vendor", value: vendorId }]),
+      ...(vendor.preserveExisting ? [] : [{ name: "VendorIdId", label: "Nhà cung cấp", value: vendor.id, placeholderValue: vendor.unknownId }]),
       { name: "SupportStartAt", label: "Bắt đầu hỗ trợ", value: record.startDateSup, kind: "date" }, { name: "SupportEndAt", label: "Kết thúc hỗ trợ", value: record.endDateSup, kind: "date" },
-    ], key => ({
-      DeviceCode: key,
-      SerialNumberNormalized: key,
-      DeviceName: record.deviceName,
-      PartNumber: record.partNumber,
-      Status: SUPPORT_ASSET_STATUS.operating,
-      ...(vendorId === undefined ? {} : { VendorIdId: vendorId }),
-      SupportStartAt: record.startDateSup || null,
-      SupportEndAt: record.endDateSup || "",
-    }));
+    ], key => {
+      if (vendor.preserveExisting) throw new Error(`Thiết bị ${key} không còn tồn tại. Vui lòng đối soát lại nhà cung cấp trước khi nhập.`);
+      return {
+        DeviceCode: key,
+        SerialNumberNormalized: key,
+        DeviceName: record.deviceName,
+        PartNumber: record.partNumber,
+        Status: SUPPORT_ASSET_STATUS.operating,
+        VendorIdId: vendor.id,
+        SupportStartAt: record.startDateSup || null,
+        SupportEndAt: record.endDateSup || "",
+      };
+    });
   }
 
   public async findDeviceBySerialNumber(serialNumber: string): Promise<IProjectImportDevice | undefined> {
@@ -143,8 +148,20 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
       // SharePoint always reads a DateTimeOffset field back with a full "yyyy-mm-ddTHH:mm:ssZ"
       // timestamp, even when only a date was written — comparing that raw text against a plain
       // "yyyy-mm-dd" from the file would flag every re-import as a conflict on an unchanged date.
-      else if (this.compareText(field, currentText) !== this.compareText(field, this.valueText(field.value))) {
-        conflicts.push({ entity, field: field.label, existingValue: currentText, importValue: this.valueText(field.value) });
+      else {
+        const currentComparable = this.compareText(field, currentText);
+        const importText = this.valueText(field.value);
+        const importComparable = this.compareText(field, importText);
+        if (currentComparable === importComparable) return;
+        if (field.placeholderValue !== undefined) {
+          const placeholderComparable = this.compareText(field, this.valueText(field.placeholderValue));
+          if (currentComparable === placeholderComparable && importComparable !== placeholderComparable) {
+            patch[field.name] = field.value;
+            return;
+          }
+          if (importComparable === placeholderComparable && currentComparable !== placeholderComparable) return;
+        }
+        conflicts.push({ entity, field: field.label, existingValue: currentText, importValue: importText });
       }
     });
     return { patch, conflicts };
@@ -152,7 +169,7 @@ export class ProjectDataImportRepository implements IProjectDataImportRepository
 
   private compareText(field: IFieldInput, text: string): string {
     if (field.kind !== "date") return text;
-    return /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0] || text;
+    return normalizeProjectSharePointDate(text);
   }
 
   private async findExisting(list: string, keyField: string, key: string, fields: readonly string[]): Promise<ISharePointItem | undefined> {

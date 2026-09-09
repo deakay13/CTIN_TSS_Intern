@@ -1,7 +1,10 @@
 import { SPHttpClient } from "@microsoft/sp-http";
 import { ProjectDataImportRepository, type IProjectDataImportRepository, type IProjectImportConflict } from "../repositories/ProjectDataImportRepository";
 import { IParsedProjectRecord, ProjectDataParser } from "./ProjectDataParser";
-import { prepareProjectDeviceSource } from "./ProjectDeviceSourcePolicy";
+import { prepareProjectDeviceSource, type IPreparedProjectRecord } from "./ProjectDeviceSourcePolicy";
+import { ProjectDeviceAuditRepository, type IProjectDeviceAuditRepository } from "../repositories/ProjectDeviceAuditRepository";
+import { buildProjectImportPreview } from "./ProjectImportComparison";
+import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
 
 export interface IProjectDataImportFailure {
   sourceRow: number;
@@ -30,17 +33,20 @@ const DEFAULT_IMPORT_CONCURRENCY = 5;
 
 export class ProjectDataImportService {
   private readonly repository: IProjectDataImportRepository;
+  private readonly deviceReader: IProjectDeviceAuditRepository;
 
   public constructor(
     spHttpClient: SPHttpClient,
     siteUrl: string,
     repository?: IProjectDataImportRepository,
+    deviceReader?: IProjectDeviceAuditRepository,
   ) {
     this.repository = repository || new ProjectDataImportRepository(spHttpClient, siteUrl);
+    this.deviceReader = deviceReader || new ProjectDeviceAuditRepository(spHttpClient, siteUrl);
   }
 
   public async importData(
-    records: readonly IParsedProjectRecord[],
+    records: readonly IPreparedProjectRecord[],
     onProgress: (message: string, percent: number) => void,
     concurrency: number = DEFAULT_IMPORT_CONCURRENCY,
   ): Promise<IProjectDataImportResult> {
@@ -49,23 +55,41 @@ export class ProjectDataImportService {
     let importedRows = 0;
 
     onProgress("Đang kiểm tra tính nhất quán của dữ liệu thiết bị...", 2);
-    const sourcePreparation = prepareProjectDeviceSource(records);
-    if (sourcePreparation.issues.length > 0) {
-      const affectedRows = new Set(sourcePreparation.issues.flatMap(issue => issue.sourceRows));
-      throw new Error(
-        `Không thể nhập dữ liệu vì có ${sourcePreparation.issues.length} lỗi thiết bị tại ${affectedRows.size} dòng. `
-        + "Hãy tải báo cáo đối soát để kiểm tra và sửa tập tin Excel.",
-      );
+
+    // Reuse pure preview check to find duplicate rows, project conflicts, date issues, etc.
+    const initialSource = prepareProjectDeviceSource(records);
+    const needsSupplierRead = records.some(record => record.preserveExistingSupplier)
+      || initialSource.issues.some(issue => issue.code === "EXCEL_CONFLICT" && issue.field === "VendorId");
+    const devices = needsSupplierRead ? await this.deviceReader.getAllDevices() : [];
+    const preview = buildProjectImportPreview(records, devices, []);
+
+    // Check parser basic validation errors
+    const hasParserErrors = records.some(r => ProjectDataParser.getValidationErrors(r).length > 0);
+
+    const hasMissingProjectCode = records.some(r => !r.projectCode.trim());
+
+    // If any row is marked invalid by the preview logic (which includes duplicate keys, project field conflicts, missing names)
+    // or has basic parser errors, reject the whole batch to prevent dirty writes.
+    const hasPreviewErrors = preview.some(r => r.status === "invalid");
+
+    if (hasParserErrors || hasPreviewErrors || hasMissingProjectCode) {
+      throw new Error("Không thể nhập dữ liệu vì danh sách được chọn chứa dòng lỗi hoặc mâu thuẫn dữ liệu dự án. Vui lòng kiểm tra lại quá trình phân nhóm hợp lệ.");
     }
 
+    const sourcePreparation = prepareProjectDeviceSource(records, devices);
     const rowsToImport = sourcePreparation.records;
     let skippedRows = 0;
     onProgress(`Dữ liệu thiết bị hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 
+    if (rowsToImport.length === 0) return { importedRows, failedRows, conflicts, skippedRows };
+
+    const unknownVendor = await this.importStage(rowsToImport[0].sourceRow || 0, rowsToImport[0], "vendor", () =>
+      this.repository.findOrCreateVendor(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE));
+
     // Phase 1: resolve customer/vendor/po/device per row (cheap, one-off writes — safe to run per row).
     const resolvedRows: IResolvedRow[] = [];
     let resolvedCount = 0;
-    const resolveRow = async (record: IParsedProjectRecord): Promise<void> => {
+    const resolveRow = async (record: IPreparedProjectRecord): Promise<void> => {
       const sourceRow = record.sourceRow || 0;
       const validationErrors = ProjectDataParser.getValidationErrors(record);
       if (validationErrors.length > 0) {
@@ -74,10 +98,23 @@ export class ProjectDataImportService {
       } else {
         try {
           const customer = await this.importStage(sourceRow, record, "customer", () => this.repository.findOrCreateCustomer(record.customer));
-          const vendor = record.supplier ? await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(record.supplier)) : undefined;
+          const supplierCode = record.supplier.trim();
+          const usesUnknownVendor = record.preserveExistingSupplier || !supplierCode || supplierCode.toLocaleUpperCase() === PROJECT_IMPORT_UNKNOWN_VENDOR_CODE;
+          const vendor = usesUnknownVendor
+            ? unknownVendor
+            : await this.importStage(sourceRow, record, "vendor", () => this.repository.findOrCreateVendor(supplierCode));
           const po = record.po ? await this.importStage(sourceRow, record, "po", () => this.repository.findOrCreateProjectPo(record.po)) : undefined;
-          const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, vendor?.id));
-          conflicts.push(...[...customer.conflicts, ...(vendor ? vendor.conflicts : []), ...(po ? po.conflicts : []), ...device.conflicts].map(conflict => ({ ...conflict, sourceRow })));
+          const device = await this.importStage(sourceRow, record, "device", () => this.repository.findOrCreateDevice(record, {
+            id: vendor.id,
+            unknownId: unknownVendor.id,
+            ...(record.preserveExistingSupplier ? { preserveExisting: true } : {}),
+          }));
+          conflicts.push(...[
+            ...customer.conflicts,
+            ...(usesUnknownVendor ? [] : vendor.conflicts),
+            ...(po ? po.conflicts : []),
+            ...device.conflicts,
+          ].map(conflict => ({ ...conflict, sourceRow })));
           resolvedRows.push({ sourceRow, record, customerId: customer.id, poId: po?.id, deviceId: device.id, isNewDevice: device.created });
         } catch (error) {
           failedRows.push({ sourceRow, message: error instanceof Error ? error.message : String(error) });

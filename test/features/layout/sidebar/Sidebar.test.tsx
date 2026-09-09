@@ -50,19 +50,25 @@ describe("Sidebar", () => {
     expect(activeButtons[0].props["aria-label"]).toBe("Quản lý SLA");
   });
 
-  it("shows the capability matrix in System administration", () => {
+  it.each([
+    "/adm?tab=teams",
+    "/adm?tab=teams&view=capabilities",
+  ])("groups team and capability navigation for %s", (entry) => {
     const renderer = create(
-      <MemoryRouter initialEntries={["/adm?tab=capabilities"]}>
+      <MemoryRouter initialEntries={[entry]}>
         <Sidebar />
       </MemoryRouter>,
     );
 
     const renderedMenu = JSON.stringify(renderer.toJSON());
-    const administrationPosition = renderedMenu.indexOf("Quản trị hệ thống");
-    const capabilityPosition = renderedMenu.indexOf("Ma trận năng lực");
+    const groupedButton = renderer.root.findAllByType("button").find((button) =>
+      button.findAll((node) => node.type === "span" && node.children.includes("Nhóm và năng lực")).length > 0,
+    );
 
-    expect(administrationPosition).toBeGreaterThanOrEqual(0);
-    expect(capabilityPosition).toBeGreaterThan(administrationPosition);
+    expect(renderedMenu).toContain("Nhóm và năng lực");
+    expect(renderedMenu).not.toContain("Nhóm hỗ trợ");
+    expect(renderedMenu).not.toContain("Ma trận năng lực");
+    expect(groupedButton?.props.className).toContain("active");
   });
 
   it.each([

@@ -7,7 +7,10 @@ export type IntakeRequestStatus =
   | "Rejected"
   | "Duplicate"
   | "Completed"
-  | "Archived";
+  | "Archived"
+  // INT-EMAIL-02 additive statuses
+  | "NeedsReview"  // Requires manual Intake-employee review; surfaced in "Chờ xem xét" tab
+  | "Routed";      // Reliable ExistingTicketReply – linked to Ticket via TKT port
 
 export type IntakeRequestFilterStatus =
   | IntakeRequestStatus
@@ -78,6 +81,8 @@ export interface IIntakeRequest {
 
   senderName: string;
   senderEmail: string;
+  /** CC from the received email; undefined means it was not captured or could not be read. */
+  emailCcRecipients?: readonly string[];
   senderPhone?: string;
 
   subject: string;
@@ -99,9 +104,32 @@ export interface IIntakeRequest {
   
   isReplied?: boolean; // Cờ đánh dấu đã gửi email phản hồi
 
+  // -------------------------------------------------------------------------
+  // INT-EMAIL-02: Email classification projection fields (optional, email-only)
+  // Read from SharePoint; never written by UI components.
+  // Source: TSS_IntakeRequests columns added by the email migration.
+  // -------------------------------------------------------------------------
+  /** IntakeIdempotencyKey – primary deduplication key for inbound email */
+  intakeIdempotencyKey?: string;
+  /** Classification result: NewCase | ExistingTicketReply | NeedsReview | Duplicate | LoopSuppressed */
+  emailClassification?: string;
+  /** Safe reason code (e.g. INT_EMAIL_REPLY_SIGNAL_NO_MATCH) – no body/header values */
+  classificationReason?: string;
+  /** Classification workflow status: Pending | Processed | Failed */
+  classificationStatus?: string;
+  /** Current Exchange folder (Inbox | TSS-NeedsReview) */
+  mailboxFolder?: string;
+  /** Mailbox move status: NotRequired | Pending | Succeeded | Failed */
+  moveStatus?: string;
+  /** Lookup ID of matched Ticket (only after resolver/review validation) */
+  matchedTicketId?: number;
+  /** Thread key projection (no cross-repo lookup) */
+  matchedThreadKey?: string;
+
   attachments?: readonly IIntakeAttachment[];
   alerts?: readonly string[]; // Các cảnh báo như "Có từ khóa khẩn cấp"
 }
+
 
 /**
  * Filter object dùng cho repository

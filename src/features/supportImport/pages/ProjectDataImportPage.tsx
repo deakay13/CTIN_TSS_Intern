@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Icon, Spinner, SpinnerSize } from "@fluentui/react";
+import { PROJECT_IMPORT_MAX_FILE_SIZE_MB } from "../constants";
+import { Icon, Spinner, SpinnerSize, Pivot, PivotItem } from "@fluentui/react";
 import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import { InlineAlert } from "@core/ui/InlineAlert";
@@ -9,17 +10,17 @@ import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useIsMobile } from "@core/hooks";
 import { useProjectDataImportVM } from "../viewmodels/useProjectDataImportVM";
 import { ProjectImportProgressModal } from "../components/ProjectImportProgressModal";
-import { SPHttpClient } from "@microsoft/sp-http";
 import { useMdmAccess, MDM_PERMISSION_ACTION_CODES } from "@features/supportCatalog";
 import { saveAs } from "file-saver";
-import type { ProjectDeviceAuditService } from "../services/ProjectDeviceAuditService";
+import type { IProjectDataImportDependencies } from "../models/IProjectDataImportDependencies";
+import { ProjectImportComparisonTable } from "../components/ProjectImportComparisonTable";
+import { ProjectImportHistory } from "../components/ProjectImportHistory";
+import { Modal } from "@core/ui/Modal";
 import { ProjectDataTemplateService } from "../services/ProjectDataTemplateService";
 import type { IProjectDataImportCurrentUser } from "../viewmodels/useProjectDataImportVM";
 
 export interface IProjectDataImportPageProps {
-  spHttpClient: SPHttpClient;
-  siteUrl: string;
-  deviceAuditService: ProjectDeviceAuditService;
+  dependencies: IProjectDataImportDependencies;
   currentUser?: IProjectDataImportCurrentUser;
 }
 
@@ -35,6 +36,14 @@ const CARD_STYLE: React.CSSProperties = {
 // Hover/focus/active feedback and liveness cues that inline styles alone can't express
 // (:hover, :focus-visible, @keyframes). Respects prefers-reduced-motion.
 const PAGE_ANIMATION_STYLE = `
+.tss-import-full-action { width: 100%; min-height: 44px; }
+@keyframes tssImportTabFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tss-import-tab-content {
+  animation: tssImportTabFade 150ms ease-out;
+}
 @keyframes tssImportFadeUp {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -91,6 +100,7 @@ const PAGE_ANIMATION_STYLE = `
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .tss-import-tab-content { animation: none !important; }
   .tss-import-card { animation: none !important; }
   .tss-progress-fill.is-active { animation: none !important; }
   .tss-import-dropzone { transition: none !important; }
@@ -195,9 +205,10 @@ const ColumnMappingGrid: React.FC<{ mapping: { field: string; label: string; mat
   </div>
 );
 
-const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpClient, siteUrl, deviceAuditService, currentUser }) => {
-  const vm = useProjectDataImportVM({ spHttpClient, siteUrl, deviceAuditService, currentUser });
+const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependencies, currentUser }) => {
   const { isLoading: isAccessLoading, access } = useMdmAccess();
+  const canImport = access.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const vm = useProjectDataImportVM({ dependencies, currentUser, enabled: !isAccessLoading && canImport });
   const isMobile = useIsMobile(768);
   const isTabletOrSmaller = useIsMobile(1024);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -205,7 +216,9 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const [isMappingCollapsed, setIsMappingCollapsed] = React.useState(false);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = React.useState(false);
 
-  const canImport = access.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE);
+  const [activeTab, setActiveTab] = React.useState("import");
+  const [confirmImport, setConfirmImport] = React.useState(false);
+  React.useEffect(() => setConfirmImport(false), [vm.file]);
 
   const conflictRows: IIssueRow[] = React.useMemo(
     () =>
@@ -217,7 +230,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   );
 
   const validRowCount = vm.records.length - vm.previewErrors.length;
-  const newRowCount = vm.existingRowCount !== null ? Math.max(0, validRowCount - vm.existingRowCount) : null;
+  const newRowCount = vm.existingRowCount !== null ? Math.max(0, vm.records.length - vm.existingRowCount) : null;
+  const hasAuditWarning = (vm.deviceAuditResult?.attentionIssueCount || 0) > 0 || vm.blockingComparisonIssueCount > 0;
   const matchedColumnCount = vm.columnMapping.filter((m) => !!m.matchedHeader).length;
   const auditLayout = isMobile ? "mobile" : isTabletOrSmaller ? "tablet" : "desktop";
 
@@ -242,18 +256,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
   const getImportButtonLabel = (): string => {
     if (vm.isWorking) return "Đang xử lý...";
     if (vm.isCheckingExisting) return "Đang đối soát dữ liệu...";
-    if (vm.blockingDeviceIssueCount > 0) {
-      return `Không thể nhập (${vm.blockingDeviceIssueCount.toLocaleString("vi-VN")} lỗi dữ liệu)`;
-    }
-    return `Xác nhận nhập (${validRowCount.toLocaleString("vi-VN")} dòng)`;
-  };
-
-  const downloadDeviceAuditReport = (): void => {
-    if (!vm.deviceAuditArtifact) return;
-    saveAs(
-      new Blob([vm.deviceAuditArtifact.content], { type: vm.deviceAuditArtifact.mimeType }),
-      vm.deviceAuditArtifact.fileName,
-    );
+    const count = vm.importPlan?.eligibleRecords.length || 0;
+    return count > 0 ? `Nhập ${count.toLocaleString("vi-VN")} dòng đủ điều kiện` : "Chưa có nhóm dữ liệu đủ điều kiện nhập";
   };
 
   const downloadTemplate = async (): Promise<void> => {
@@ -291,6 +295,9 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
           <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
         ) : (
           <>
+            <Pivot styles={{ root: { borderBottom: "1px solid #e2e8f0" } }} selectedKey={activeTab} onLinkClick={item => { if (!vm.isWorking && item?.props.itemKey) setActiveTab(item.props.itemKey); }}>
+              <PivotItem headerText="Nhập dữ liệu" itemKey="import" headerButtonProps={{ disabled: vm.isWorking }}>
+                <div className="tss-import-tab-content" style={{ display: "flex", flexDirection: "column", gap: 16, paddingTop: 16 }}>
             <ProjectImportProgressModal
             isOpen={vm.isCheckingModalOpen}
             file={vm.file}
@@ -309,6 +316,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
             aria-label="Chọn tập tin dữ liệu dự án"
             onChange={(e) => {
               const f = e.target.files?.[0];
+              e.target.value = "";
               if (f) void vm.handleFileChange(f);
             }}
             disabled={vm.isWorking}
@@ -403,12 +411,27 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
               <div style={{ fontSize: 15, fontWeight: 600, color: "#323130", marginBottom: 4 }}>
                 {isDragging ? "Thả tập tin vào đây để tải lên" : "Chọn hoặc kéo thả tập tin vào đây"}
               </div>
-              <div style={{ fontSize: 13, color: "#605e5c", marginBottom: 14 }}>Hỗ trợ định dạng .xlsx, .csv (tối đa 10 MB)</div>
+              <div style={{ fontSize: 13, color: "#605e5c", marginBottom: 14 }}>Hỗ trợ định dạng .xlsx, .csv (tối đa {PROJECT_IMPORT_MAX_FILE_SIZE_MB} MB)</div>
               <ActionButton variant="full" iconName="OpenFile" label="Chọn tập tin từ máy tính" onClick={() => fileInputRef.current?.click()} />
             </div>
           )}
 
-          {vm.error && <InlineAlert type="error" message={vm.error} />}
+          {vm.error && <div>
+            <InlineAlert type="error" message={vm.error} />
+            {vm.file && <ActionButton variant="ghost" iconName="Refresh" label="Đối soát lại tập tin" disabled={vm.isWorking}
+              onClick={() => vm.file ? vm.handleFileChange(vm.file) : undefined} />}
+          </div>}
+
+          {vm.importPlan && <section aria-label="Phạm vi nhập dữ liệu" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20 }}>
+            <InlineAlert type="info" message={`Đủ điều kiện: ${vm.importPlan.eligibleRecords.length.toLocaleString("vi-VN")} dòng thuộc ${vm.importPlan.eligibleProjectCount.toLocaleString("vi-VN")} dự án. Tạm giữ: ${vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng thuộc ${vm.importPlan.heldProjectCount.toLocaleString("vi-VN")} dự án.`} />
+            <p style={{ color: "#605e5c", lineHeight: 1.5 }}>Phạm vi được xét trên toàn bộ tập tin. Dự án có lỗi được tạm giữ cả nhóm; bộ lọc và trang đang xem không thay đổi số dòng sẽ nhập.</p>
+            {vm.importPlan.heldRows.length > 0 && <ActionButton
+              variant="full" iconName="Download" label="Tải các nhóm tạm giữ để sửa"
+              className={isMobile ? "tss-import-full-action" : undefined}
+              disabled={vm.isWorking || vm.isExportingHeld} loading={vm.isExportingHeld}
+              onClick={vm.exportHeldRows} />}
+            {vm.exportError && <InlineAlert type="error" message={`${vm.exportError} Bạn có thể bấm tải lại các nhóm tạm giữ.`} />}
+          </section>}
 
           {/* Reading/parsing file — shown before preview data is available */}
           {vm.isWorking && vm.records.length === 0 && !vm.error && (
@@ -469,7 +492,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                       fontWeight: 600,
                     }}
                   >
-                    {`Hợp lệ: ${validRowCount.toLocaleString("vi-VN")}`}
+                    {`Đạt kiểm tra cơ bản: ${validRowCount.toLocaleString("vi-VN")}`}
                   </div>
 
                   <div
@@ -483,7 +506,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                       fontWeight: 600,
                     }}
                   >
-                    {`Lỗi: ${vm.previewErrors.length.toLocaleString("vi-VN")}`}
+                    {`Lỗi kiểm tra cơ bản: ${vm.previewErrors.length.toLocaleString("vi-VN")}`}
                   </div>
 
                   <div
@@ -497,7 +520,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                       fontWeight: 600,
                     }}
                   >
-                    {`Đã có trên SharePoint: ${vm.isCheckingExisting ? "đang kiểm tra..." : (vm.existingRowCount ?? 0).toLocaleString("vi-VN")}`}
+                    {`Dòng có thiết bị trên SharePoint: ${vm.isCheckingExisting ? "đang kiểm tra..." : (vm.existingRowCount ?? 0).toLocaleString("vi-VN")}`}
                   </div>
 
                   {newRowCount !== null && !vm.isCheckingExisting && (
@@ -512,7 +535,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                         fontWeight: 700,
                       }}
                     >
-                      Dòng mới: {newRowCount.toLocaleString("vi-VN")}
+                      Dòng chưa có thiết bị trên SharePoint: {newRowCount.toLocaleString("vi-VN")}
                     </div>
                   )}
                 </div>
@@ -570,7 +593,7 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                 <ColumnMappingGrid mapping={vm.columnMapping} isMobile={isMobile} />
               )}
 
-              {vm.deviceAuditResult && vm.deviceAuditArtifact && (
+              {vm.deviceAuditResult && (
                 <section
                   aria-label="Kết quả đối soát thiết bị"
                   data-audit-layout={auditLayout}
@@ -578,19 +601,19 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                     marginTop: 16,
                     padding: isMobile ? 12 : 16,
                     borderRadius: 8,
-                    border: `1px solid ${vm.deviceAuditResult.attentionIssueCount > 0 ? "#f7d070" : "#9fd7aa"}`,
-                    backgroundColor: vm.deviceAuditResult.attentionIssueCount > 0 ? "#fff9e6" : "#f0f9f2",
+                    border: `1px solid ${hasAuditWarning ? "#f7d070" : "#9fd7aa"}`,
+                    backgroundColor: hasAuditWarning ? "#fff9e6" : "#f0f9f2",
                     display: "flex",
-                    flexDirection: isMobile ? "column" : "row",
-                    alignItems: isMobile ? "stretch" : "center",
+                    flexDirection: isTabletOrSmaller ? "column" : "row",
+                    alignItems: isTabletOrSmaller ? "stretch" : "center",
                     justifyContent: "space-between",
                     gap: isTabletOrSmaller ? 12 : 16,
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
                     <Icon
-                      iconName={vm.deviceAuditResult.attentionIssueCount > 0 ? "Warning" : "CompletedSolid"}
-                      style={{ color: vm.deviceAuditResult.attentionIssueCount > 0 ? "#8a6d00" : "#107c41", fontSize: 18, marginTop: 1 }}
+                      iconName={hasAuditWarning ? "Warning" : "CompletedSolid"}
+                      style={{ color: hasAuditWarning ? "#8a6d00" : "#107c41", fontSize: 18, marginTop: 1 }}
                     />
                     <div>
                       <div style={{ color: "#323130", fontSize: 14, fontWeight: 600 }}>
@@ -604,14 +627,14 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                       {(vm.deviceAuditResult.newDeviceCount > 0 || vm.deviceAuditResult.sharePointOnlyDeviceCount > 0) && (
                         <div style={{ color: "#605e5c", fontSize: 12.5, lineHeight: 1.5, marginTop: 2 }}>
                           {vm.deviceAuditResult.newDeviceCount > 0
-                            && `${vm.deviceAuditResult.newDeviceCount.toLocaleString("vi-VN")} thiết bị mới sẽ được tạo. `}
+                            && `${vm.deviceAuditResult.newDeviceCount.toLocaleString("vi-VN")} thiết bị chưa có trên SharePoint; dự kiến tạo sau khi xử lý lỗi và xác nhận nhập. `}
                           {vm.deviceAuditResult.sharePointOnlyDeviceCount > 0
                             && `${vm.deviceAuditResult.sharePointOnlyDeviceCount.toLocaleString("vi-VN")} thiết bị đã có trên SharePoint không xuất hiện trong file này.`}
                         </div>
                       )}
-                      {vm.blockingDeviceIssueCount > 0 && (
+                      {(vm.blockingDeviceIssueCount > 0 || vm.blockingComparisonIssueCount > 0) && (
                         <div role="alert" style={{ color: "#a4262c", fontSize: 13, fontWeight: 600, lineHeight: 1.5, marginTop: 4 }}>
-                          Cần sửa {vm.blockingDeviceIssueCount.toLocaleString("vi-VN")} lỗi dữ liệu trong tập tin Excel trước khi nhập.
+                          Có {vm.reviewRowCount.toLocaleString("vi-VN")} dòng cần xử lý; các dự án liên quan được tạm giữ. Những nhóm đủ điều kiện vẫn có thể nhập. Mở “Xem chi tiết” để biết nguyên nhân.
                         </div>
                       )}
                     </div>
@@ -619,15 +642,19 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                   <ActionButton
                     variant="full"
                     iconName="Download"
-                    label="Tải báo cáo đối soát CSV"
-                    onClick={downloadDeviceAuditReport}
+                    label={vm.isExportingAudit ? "Đang tạo báo cáo..." : "Tải báo cáo đối soát Excel"}
+                    onClick={vm.exportDeviceAudit}
+                    disabled={!vm.canExportAudit}
+                    loading={vm.isExportingAudit}
+                    className={isTabletOrSmaller ? "tss-import-full-action" : undefined}
                   />
                 </section>
               )}
+              {vm.auditExportError && <InlineAlert type="error" message={vm.auditExportError} />}
 
               {vm.previewErrors.length > 0 && (
                 <IssueRowsTable
-                  title="Các dòng có lỗi (sẽ bị bỏ qua khi nhập)"
+                  title="Các dòng có lỗi (tạm giữ cả dự án liên quan)"
                   icon="ErrorBadge"
                   tone="error"
                   rows={vm.previewErrors}
@@ -635,14 +662,17 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
                 />
               )}
 
-              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
+              {vm.isReady && <ProjectImportComparisonTable rows={vm.comparisonRows} heldRows={vm.importPlan?.heldRows} />}
+
+              <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", marginTop: 20 }}>
                 <ActionButton
                   variant="full"
                   iconName="CloudImportExport"
                   label={getImportButtonLabel()}
-                  disabled={vm.isWorking || vm.isCheckingExisting || validRowCount === 0 || vm.blockingDeviceIssueCount > 0}
+                  disabled={!vm.canStartImport}
+                  className={isMobile ? "tss-import-full-action" : undefined}
                   loading={vm.isWorking}
-                  onClick={() => vm.startImport()}
+                  onClick={() => setConfirmImport(true)}
                 />
               </div>
             </section>
@@ -669,8 +699,10 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
             <section className="tss-import-card" style={{ ...CARD_STYLE, padding: isMobile ? 16 : 20 }}>
               <InlineAlert
                 type={vm.result.failedRows.length > 0 ? "warning" : "success"}
-                message={`Đã nhập thành công ${vm.result.importedRows} dòng dữ liệu.${vm.result.skippedRows > 0 ? ` Bỏ qua ${vm.result.skippedRows} dòng đã có sẵn trên SharePoint.` : ""}${vm.result.failedRows.length > 0 ? ` ${vm.result.failedRows.length} dòng cần kiểm tra.` : ""}`}
+                message={`Đã xử lý thành công ${vm.result.importedRows + vm.result.skippedRows} dòng: ${vm.result.importedRows} dòng tạo thiết bị mới, ${vm.result.skippedRows} dòng sử dụng thiết bị đã có trên SharePoint. Các dòng dùng thiết bị đã có vẫn được xử lý liên kết dự án và bổ sung ô trống theo quy tắc.${vm.result.failedRows.length > 0 ? ` ${vm.result.failedRows.length} dòng xử lý không thành công; xem chi tiết bên dưới.` : ""}`}
               />
+
+              {!!vm.importPlan?.heldRows.length && <InlineAlert type="warning" message={`${vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng được tạm giữ để sửa, chưa được gửi nhập trong lần này. Phần tạm giữ được tính riêng với các dòng thất bại khi ghi dữ liệu.`} />}
 
               {vm.result.failedRows.length > 0 && (
                 <IssueRowsTable
@@ -693,6 +725,25 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ spHttpCl
               )}
             </section>
           )}
+          {vm.historyWarning && <InlineAlert type="warning" message={vm.historyWarning} />}
+          {vm.result && vm.file && !vm.isWorking && <ActionButton variant="ghost" iconName="Refresh" label="Đối soát lại trước khi nhập lần nữa"
+            onClick={() => vm.file ? vm.handleFileChange(vm.file) : undefined} />}
+                </div>
+              </PivotItem>
+              <PivotItem headerText="Lịch sử nhập" itemKey="history" headerButtonProps={{ disabled: vm.isWorking }}>
+                {activeTab === "history" && <div className="tss-import-tab-content"><ProjectImportHistory service={dependencies.historyService} /></div>}
+              </PivotItem>
+            </Pivot>
+            <Modal isOpen={confirmImport} onClose={() => setConfirmImport(false)} title="Xác nhận nhập dữ liệu" size="small"
+              footer={<div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: 12 }}>
+                <ActionButton variant="ghost" iconName="Cancel" label="Quay lại kiểm tra" onClick={() => setConfirmImport(false)} />
+                <ActionButton variant="full" iconName="CloudImportExport" label="Đồng ý nhập dữ liệu" disabled={!vm.canStartImport}
+                  onClick={() => { setConfirmImport(false); return vm.startImport(); }} />
+              </div>}>
+              <p>Nhập {(vm.importPlan?.eligibleRecords.length || 0).toLocaleString("vi-VN")} dòng đủ điều kiện thuộc {(vm.importPlan?.eligibleProjectCount || 0).toLocaleString("vi-VN")} dự án từ tập tin <strong>{vm.file?.name}</strong>?</p>
+              {!!vm.importPlan?.heldRows.length && <p>Tạm giữ {vm.importPlan.heldRows.length.toLocaleString("vi-VN")} dòng thuộc {vm.importPlan.heldProjectCount.toLocaleString("vi-VN")} dự án để xử lý sau. Phần này chưa được gửi nhập.</p>}
+              <p>Hệ thống sẽ tạo dữ liệu mới, bổ sung ô trống và liên kết dự án. Giá trị đã có được giữ nguyên khi khác tập tin.</p>
+            </Modal>
         </>
       )}
     </PageLayout>

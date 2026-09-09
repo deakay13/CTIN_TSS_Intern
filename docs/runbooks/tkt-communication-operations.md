@@ -1,78 +1,73 @@
 # Runbook vận hành TKT Communication
 
-## Trạng thái bàn giao hiện tại
+Cập nhật: **2026-09-08**. Luồng gửi hiện hành là **Send email endpoint - Anyone**. Chi tiết payload và giới hạn nằm trong [hướng dẫn gửi email](../integrations/power-automate/send-email-anyone.md).
 
-Source và tài liệu triển khai đã được chuẩn bị local. Schema Communication đã được migrate lên SharePoint và được người vận hành xác minh ngày 2026-09-03. Chưa tạo/enable flow, chưa activate mailbox/profile và chưa thay đổi permission assignment. Endpoint command để trống thì runtime live trả `Unavailable` theo feature gate.
+## Chọn môi trường
 
-## Điều kiện trước cutover
+- `pnpm run serve` → `.env` → SharePoint **ho-tro-ky-thuat**.
+- `pnpm run serve:staging` → `.env.staging` → SharePoint **TestSite**.
+- Cả hai dùng chung `POWER_AUTOMATE_FLOW_URL` của **Send email endpoint - Anyone**; staging vẫn gửi thư thật.
+- `TSS_TICKET_COMM_COMMAND_URL` và `TSS_TICKET_COMM_COMMAND_RESOURCE` để trống.
+- Sau đổi cấu hình: dừng/chạy lại dev server, Ctrl+F5 trình duyệt. Không sửa trực tiếp `EnvConfig.ts`.
 
-Tất cả Gate A–H trong `.docs/knowledge/sharepoint/TKT/communication/README.md` phải có owner và bằng chứng phê duyệt. Đặc biệt:
+## Dữ liệu và quyền cần có
 
-- BA/Owner duyệt TO-BE schema và recipient/profile matrix.
-- Exchange Admin xác minh Full Access và Send As/Send on Behalf cho connection owner.
-- Security duyệt OAuth endpoint, DLP, archive access, retention và malware policy.
-- Permission Set mappings và UAT assignments được duyệt riêng; không cấp `ADM_SYS_ADMIN` để vượt lỗi UAT.
-- Dữ liệu test đã sanitize.
+Schema Communication đã được người vận hành xác nhận migrate/verify ngày 2026-09-03. Permission assignment cho user/team ở hai site được người dùng xác nhận ngày 2026-09-05; đây là các xác nhận lịch sử.
 
-## Thứ tự triển khai
+Trước khi thử gửi tại một site, kiểm tra:
 
-1. [x] Load `migrate-tkt-communication-schema.js`, rồi `audit-tkt-communication-schema.js` trong browser console của đúng site; chạy `await migrateTicketCommunicationSchema()` để dry-run; không chạy `apply` khi chưa review.
-2. [x] Review plan, display/internal name, lookup target, Choice, required/indexed/unique flags, versioning, library permission và folder policy. Migration không cần đọc ACL; nếu audit trả `permissionsError`, nhờ SharePoint owner bổ sung evidence quyền riêng. Dừng nếu có drift hoặc conflict. [Hướng dẫn tạo thủ công](../../.docs/knowledge/sharepoint/TKT/communication/manual-create-tkt-communication-schema.md) vẫn là phương án thay thế.
-3. [x] Sau approval, chạy `await migrateTicketCommunicationSchema({ apply: true, confirm: "APPLY_20260902_TKT_COMMUNICATION_V1" })`, rồi chạy `await auditTicketCommunicationSchema()` và dry-run lại; người vận hành xác nhận đã verify migration ngày 2026-09-03.
-4. [ ] Chụp evidence và ghi change record; không seed profile, recipient, mailbox hoặc dữ liệu email trong bước schema. Hiện chưa lưu raw audit output/ảnh chụp trong repository.
-5. [ ] Cấu hình Permission Set/action mapping và assignment theo phê duyệt riêng; không cấp `ADM_SYS_ADMIN` để vượt UAT.
-6. [ ] Deploy package với endpoint/profile/listener disabled.
-7. [ ] Import Solution Power Automate, bind connection references, bật Secure Inputs/Outputs và xác minh OAuth audience.
-8. [ ] Enable Customer mailbox trước; sau UAT mới enable từng Vendor mailbox/profile một.
-9. [ ] Giữ RMA link disabled cho tới khi RMA runtime, `rma.read`/link permission và read API compatibility đều pass.
+- Ticket, thread, Message và archive thuộc đúng site.
+- Người dùng có quyền xem/gửi hoặc retry trong phạm vi Ticket.
+- Thư viện `TSS_TicketCommunicationArchive` và các list Communication truy cập được.
+- `DISABLE_NOTIFICATIONS=false` và shared endpoint có cấu hình.
+- Flow chung đang On, connection gửi còn hoạt động; kiểm tra From thực tế trong action gửi.
 
-## Kiểm tra sau deploy
+[Tài liệu schema](../../.docs/knowledge/sharepoint/TKT/communication/README.md) giữ công cụ audit/migration và hướng dẫn tạo thủ công. Việc đổi đường gửi không yêu cầu tạo lại list hoặc import ZIP outbound riêng.
 
-- Customer và Vendor không dùng chung thread/profile/recipient.
-- Duplicate outbound/inbound chỉ có một MessageKey/outbox/activity.
-- Inbound ambiguous vào INT `NeedsReview`, không gắn Ticket.
-- Email inbound không đổi Ticket status, SLA hoặc RMA.
-- `.eml`, body và attachment nằm trong archive; list/log không có binary/full body.
-- Reporting status query chỉ nhận `ActivityType eq 'Status'`; workload chỉ nhận Worklog/WorklogCorrection.
-- Mobile/tablet/desktop và forbidden/unavailable/error/empty/loading states đạt UAT.
+## Thử gửi từ UI
 
-## Sự cố thường gặp
+1. Mở Ticket → **Trao đổi email** → chọn audience → mở/chọn thread.
+2. Nhập To/CC, tiêu đề và nội dung thử; bắt đầu với email không tệp.
+3. Kiểm tra màn hình xác nhận, đặc biệt người nhận, rồi bấm **Xác nhận gửi**.
+4. Kiểm tra Message/Activity ở đúng site và run tương ứng của **Send email endpoint - Anyone**.
+5. Kiểm tra Inbox/Junk tại tài khoản người nhận. Nhãn `Sent` chỉ xác nhận kết quả tích hợp mà ứng dụng nhận được.
+6. Thử tiếp một tệp nhỏ và nhiều To/CC; xác nhận thư nhận đủ nội dung/tệp.
+7. Thực hiện riêng trên hai môi trường; ghi site, thời gian, tiêu đề thử, MessageKey và run ID nếu có, tránh chép signed URL hoặc nội dung thật.
 
-### Mailbox trả 401/403 hoặc đổi connection owner
+## Xử lý sự cố
 
-Disable listener/profile liên quan, giữ outbox pending, xác minh lại connection reference và quyền Exchange. Không chuyển tự động sang mailbox khác. Sau khi health check pass, enable listener rồi chạy reconciliation overlap; không advance cursor thủ công khi chưa audit.
+### Chức năng không khả dụng
 
-### Delivery timeout hoặc trạng thái không chắc chắn
+Kiểm tra `POWER_AUTOMATE_FLOW_URL` trong đúng file môi trường, HTTP URL đầy đủ, HTTPS, restart serve và tải lại trang. Hai biến command cũ không bật/tắt chức năng gửi hiện tại.
 
-Không nhấn resend bằng key mới. Reconcile provider/immutable/InternetMessageId với MessageKey cũ. Chỉ retry external send khi đã loại trừ email đã gửi.
+### SharePoint 400/403/404 hoặc archive lỗi
 
-### Dead-letter tăng
+Kiểm tra response của request thất bại, site đích, internal field name, kiểu cột và quyền list/library. GET folder 404 có thể là bước kiểm tra trước khi tạo thư mục; xem POST tạo folder và upload sau đó có thành công không. Khi thiếu body hoặc không đọc được tệp đã archive thành công, adapter dừng gửi.
 
-Phân loại 403/recipient/DLP/payload/429/5xx; sửa nguyên nhân, giữ nguyên MessageKey và requeue bằng action `ticket.communication.retry`. Không sửa trực tiếp status list để bỏ qua service policy.
+Attachment archive lỗi không nằm trong payload hiện tại. Xử lý cảnh báo lưu trữ trước khi xác nhận email đã gửi đủ tệp; không xóa lịch sử để thử lại.
 
-### Archive Pending/Failed
+### HTTP gửi 401/403 hoặc flow Failed
 
-Retry đúng artifact key; không resend email và không xóa Message/Activity đã hoàn thành. Nếu permission/library/retention lỗi, dừng công bố link và báo Security/SharePoint owner.
+Kiểm tra app đã nhận shared endpoint mới chưa, flow On và connection/action gửi trong run history. Phân biệt lỗi ở HTTP trigger, SharePoint và Outlook. Không dùng bài test tài khoản minhnv/OAuth để chẩn đoán đường gửi Anyone.
 
-### Cursor không tiến hoặc trigger bỏ sót
+### Timeout, Failed hoặc chưa rõ email đã gửi
 
-Giữ cursor cuối thành công, chọn `replayFromUtc` được duyệt và chạy reconciliation có overlap. Theo dõi duplicate count; idempotency phải giữ message/outbox/activity duy nhất.
+Service chung có thể trả Failed khi lỗi mạng dù phía flow đã nhận request. Trước khi retry, kiểm tra run history và hộp thư; không đổi key hoặc tạo email mới chỉ để thử.
 
-### Profile không hợp lệ hoặc bị disable
+**Gửi lại email** dùng MessageKey và IdempotencyKey cũ. Chống trùng phía flow chưa được chứng minh chỉ bằng việc truyền key.
 
-Ngừng mở/gửi Vendor thread mới bằng profile đó. Thread cũ giữ `SenderMailbox` snapshot cho audit; không tự thay recipient/mailbox. Owner sửa profile, readiness check pass rồi mới activate.
+**Kiểm tra kết quả gửi** đọc lại trạng thái trong TSS và không gửi thêm email. Adapter hiện trả NeedsReview, không tự đối soát Graph/provider hoặc sửa trạng thái từ run history.
 
-### Defender Quarantine
+### Có Sent nhưng không nhận thư
 
-TSS không liệt kê hay release Quarantine. Security/Exchange xử lý trong công cụ Microsoft 365 được phê duyệt; email sau release đi lại qua trigger/reconciliation bình thường và giữ idempotency. Không ingest thủ công để bypass scan.
+Kiểm tra đúng To/CC, `DISABLE_NOTIFICATIONS=false`, run history, action gửi và Inbox/Junk. From thực tế phụ thuộc connection/action; trường sender trong payload không bảo đảm quyền Send As. Không kết luận đã đến Inbox chỉ từ HTTP 2xx.
 
-## Rollback
+## Inbound, profile và RMA
 
-- Tắt endpoint/feature flag, triggers, dispatcher và profiles; giữ nguyên evidence/outbox để điều tra.
-- Không xóa list/library, Choice `Communication`, action catalog hoặc message data trong rollback ứng dụng.
-- Không rollback email đã gửi. Reconciliation phân loại trạng thái thực tế trước khi mở lại.
-- Mọi thao tác dữ liệu/permission tenant cần change record, owner approval và audit sau thay đổi.
+Luồng nhận email Intake, Communication inbound, profile/mailbox readiness và RMA có phạm vi riêng. Xem [mẫu inbound](../../.docs/knowledge/sharepoint/TKT/communication/tkt-communication-inbound-trigger-template.md) và [child ingest](../../.docs/knowledge/sharepoint/TKT/communication/tkt-communication-ingest-child-flow.md).
 
-## Bằng chứng nghiệm thu tối thiểu
+Adapter gửi hiện tại chưa cung cấp In-Reply-To/References, token thread hay provider ID cho correlation tự động. Email khách dùng lại để mở case mới không được tự gắn Ticket chỉ theo subject/ConversationId; cần quy trình classification/review riêng.
 
-Khung fixture đã sanitize nằm tại `docs/integrations/fixtures/tkt-communication/flow-contract-fixtures.json`. Khi UAT tenant, bổ sung migration plan/audit read-back (hoặc bằng chứng schema thủ công), 403, timeout/uncertain send và cursor replay từ môi trường đã duyệt. Validate input/output bằng ba JSON schema trong `docs/integrations`; record MessageKey, ThreadKey, outcome và correlation ID, không lưu body/recipient thật vào ticket vận hành.
+## Dừng thử nghiệm
+
+Giữ Message, archive và Activity để tra cứu. Flow Anyone đang dùng chung cho nhiều chức năng; không tắt flow chung chỉ để dừng thử TKT. Dừng thao tác gửi trong ứng dụng và xử lý nguyên nhân dựa trên run history/site tương ứng.

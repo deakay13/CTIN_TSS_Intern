@@ -1,44 +1,26 @@
 import * as React from "react";
+import { saveAs } from "file-saver";
+import { PROJECT_IMPORT_MAX_FILE_SIZE_MB } from "../constants";
 import { ProjectDataParser, IParsedProjectRecord, IColumnMapping } from "../services/ProjectDataParser";
-import { ProjectDataImportService, IProjectDataImportResult } from "../services/ProjectDataImportService";
-import { SPHttpClient } from "@microsoft/sp-http";
-import { ProjectDataImportRepository } from "../repositories/ProjectDataImportRepository";
-import {
-  IProjectDeviceAuditCsvArtifact,
-  IProjectDeviceAuditResult,
-  ProjectDeviceAuditService,
-} from "../services/ProjectDeviceAuditService";
+import type { IProjectDataImportResult } from "../services/ProjectDataImportService";
+import type { IProjectDeviceAuditResult } from "../services/ProjectDeviceAuditService";
+import { ProjectDeviceAuditWorkbook } from "../services/ProjectDeviceAuditWorkbook";
 import { isBlockingProjectDeviceSourceIssueCode } from "../services/ProjectDeviceSourcePolicy";
-import { buildImportBatchIssuesCsv } from "../services/ImportBatchIssuesCsvBuilder";
-import { ImportBatchLogRepository, type IImportBatchLogRepository } from "../repositories/ImportBatchLogRepository";
-import type { ImportBatchLogStatus } from "../models/IImportBatchLog";
+import type { IProjectDataImportDependencies } from "../models/IProjectDataImportDependencies";
+import type { IProjectImportComparisonRow, IProjectImportPlan } from "../models/IProjectImportComparison";
+import { createProjectImportPlan } from "../services/ProjectImportPlan";
+import { ProjectImportHeldWorkbook } from "../services/ProjectImportHeldWorkbook";
 
-export interface IProjectDataImportCurrentUser {
-  email: string;
-  displayName?: string;
-}
-
+export interface IProjectDataImportCurrentUser { email: string; displayName?: string; }
 export interface IProjectDataImportVMOptions {
-  spHttpClient: SPHttpClient;
-  siteUrl: string;
-  deviceAuditService: ProjectDeviceAuditService;
+  dependencies: IProjectDataImportDependencies;
   currentUser?: IProjectDataImportCurrentUser;
-  importBatchLogRepository?: IImportBatchLogRepository;
+  enabled?: boolean;
 }
-
 export interface IProjectDataRowPreview { sourceRow: number; message: string; }
-
 export type ImportCheckStepId = "parse" | "mapping" | "reconcile";
 export type ImportCheckStepStatus = "pending" | "in_progress" | "completed" | "error";
-
-export interface IImportCheckStep {
-  id: ImportCheckStepId;
-  title: string;
-  status: ImportCheckStepStatus;
-  detail?: string;
-}
-
-const MAX_IMPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+export interface IImportCheckStep { id: ImportCheckStepId; title: string; status: ImportCheckStepStatus; detail?: string; }
 
 const INITIAL_CHECK_STEPS: IImportCheckStep[] = [
   { id: "parse", title: "Đọc dữ liệu tập tin", status: "pending" },
@@ -51,228 +33,218 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
   const [records, setRecords] = React.useState<IParsedProjectRecord[]>([]);
   const [columnMapping, setColumnMapping] = React.useState<IColumnMapping[]>([]);
   const [previewErrors, setPreviewErrors] = React.useState<IProjectDataRowPreview[]>([]);
+  const [comparisonRows, setComparisonRows] = React.useState<readonly IProjectImportComparisonRow[]>([]);
+  const [importPlan, setImportPlan] = React.useState<IProjectImportPlan | null>(null);
   const [isWorking, setIsWorking] = React.useState(false);
+  const [isReady, setIsReady] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
   const [statusMessage, setStatusMessage] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+  const [historyWarning, setHistoryWarning] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<IProjectDataImportResult | null>(null);
   const [isCheckingExisting, setIsCheckingExisting] = React.useState(false);
   const [existingRowCount, setExistingRowCount] = React.useState<number | null>(null);
   const [isCheckingModalOpen, setIsCheckingModalOpen] = React.useState(false);
   const [checkSteps, setCheckSteps] = React.useState<IImportCheckStep[]>(INITIAL_CHECK_STEPS);
   const [deviceAuditResult, setDeviceAuditResult] = React.useState<IProjectDeviceAuditResult | null>(null);
-  const [deviceAuditArtifact, setDeviceAuditArtifact] = React.useState<IProjectDeviceAuditCsvArtifact | null>(null);
-  const blockingDeviceIssueCount = deviceAuditResult?.issues.filter(issue =>
-    isBlockingProjectDeviceSourceIssueCode(issue.code)
-  ).length || 0;
+  const [isExportingAudit, setIsExportingAudit] = React.useState(false);
+  const [auditExportError, setAuditExportError] = React.useState<string | null>(null);
+  const [isExportingHeld, setIsExportingHeld] = React.useState(false);
 
-  const repositoryRef = React.useRef<ProjectDataImportRepository | null>(null);
-  const getRepository = (): ProjectDataImportRepository => {
-    if (!repositoryRef.current) repositoryRef.current = new ProjectDataImportRepository(options.spHttpClient, options.siteUrl);
-    return repositoryRef.current;
-  };
-  const batchLogRepositoryRef = React.useRef<IImportBatchLogRepository | null>(null);
-  const getBatchLogRepository = (): IImportBatchLogRepository => {
-    if (!batchLogRepositoryRef.current) {
-      batchLogRepositoryRef.current = options.importBatchLogRepository || new ImportBatchLogRepository(options.spHttpClient, options.siteUrl);
-    }
-    return batchLogRepositoryRef.current;
-  };
+  const busy = React.useRef(false);
+  const mounted = React.useRef(true);
+  const permitted = React.useRef(options.enabled !== false);
+  const permissionRevision = React.useRef(0);
+  const previewConsumed = React.useRef(true);
+  if (permitted.current && options.enabled === false) permissionRevision.current++;
+  permitted.current = options.enabled !== false;
+  React.useEffect(() => () => { mounted.current = false; }, []);
+  React.useEffect(() => { if (options.enabled === false) setIsReady(false); }, [options.enabled]);
 
-  /**
-   * Best-effort audit log: TSS_ImportBatches lets the customer compare successive uploads
-   * (new vs already-there rows, per run). Logging failures must never surface to the user or
-   * override the import's own success/error state — this is a secondary record, not the result.
-   */
-  const logImportBatch = async (
-    sourceFile: File,
-    totalRows: number,
-    outcome: { newRows: number; skippedRows: number; failedRows: readonly { sourceRow: number; message: string }[]; conflicts: readonly { sourceRow: number; entity: string; field: string; existingValue: string; importValue: string }[] } | { errorMessage: string },
-  ): Promise<void> => {
-    try {
-      const isFailure = "errorMessage" in outcome;
-      const failedRows = isFailure ? [] : outcome.failedRows;
-      const conflicts = isFailure ? [] : outcome.conflicts;
-      const status: ImportBatchLogStatus = isFailure ? "Failed" : failedRows.length > 0 ? "PartiallyFailed" : "Completed";
-      const hasIssues = failedRows.length > 0 || conflicts.length > 0;
-      await getBatchLogRepository().logBatch(
-        {
-          fileName: sourceFile.name,
-          importedAt: new Date(),
-          importedByEmail: options.currentUser?.email || "",
-          importedByName: options.currentUser?.displayName,
-          totalRows,
-          newRows: isFailure ? 0 : outcome.newRows,
-          skippedRows: isFailure ? 0 : outcome.skippedRows,
-          failedRows: failedRows.length,
-          conflictRows: conflicts.length,
-          status,
-          errorSummary: isFailure ? outcome.errorMessage : undefined,
-        },
-        hasIssues ? { fileName: "chi-tiet-loi.csv", content: buildImportBatchIssuesCsv(failedRows, conflicts) } : undefined,
-      );
-    } catch (logError) {
-      console.error(JSON.stringify({ event: "project-data-import-batch-log-failed", error: logError instanceof Error ? logError.message : String(logError) }));
-    }
-  };
-  const closeCheckingModal = React.useCallback(() => {
-    setIsCheckingModalOpen(false);
-  }, []);
+  const blockingDeviceIssueCount = deviceAuditResult?.issues.filter(issue => isBlockingProjectDeviceSourceIssueCode(issue.code)).length || 0;
+  const validationRows = new Set(previewErrors.map(row => row.sourceRow));
+  const blockingComparisonIssueCount = comparisonRows.filter(row => row.status === "invalid" && !validationRows.has(row.sourceRow)).length;
+  const reviewRows = new Set(previewErrors.map(row => row.sourceRow));
+  comparisonRows.forEach(row => { if (row.status === "invalid") reviewRows.add(row.sourceRow); });
+  deviceAuditResult?.issues.forEach(issue => {
+    if (isBlockingProjectDeviceSourceIssueCode(issue.code)) issue.sourceRows.forEach(row => reviewRows.add(row));
+  });
+  const reviewRowCount = reviewRows.size;
 
-  const handleFileChange = async (selectedFile: File) => {
-    if (selectedFile.size > MAX_IMPORT_FILE_SIZE_BYTES) {
-      setError("Tập tin vượt quá dung lượng tối đa 10 MB.");
-      return;
-    }
+  const canStartImport = isReady && !isWorking && !isExportingHeld && !isExportingAudit && permitted.current && !!importPlan && importPlan.eligibleRecords.length > 0;
+  const canExportAudit = !!deviceAuditResult && !!file && permitted.current && !isWorking && !isExportingHeld && !isExportingAudit;
+  const closeCheckingModal = React.useCallback(() => setIsCheckingModalOpen(false), []);
+
+  const handleFileChange = async (selectedFile: File): Promise<void> => {
+    if (busy.current || !mounted.current || !permitted.current) return;
+    busy.current = true;
+    previewConsumed.current = true;
+    const revision = permissionRevision.current;
     setFile(selectedFile);
-    setIsWorking(true);
+    setIsReady(false);
     setError(null);
+    setExportError(null);
+    setHistoryWarning(null);
     setResult(null);
     setRecords([]);
     setColumnMapping([]);
     setPreviewErrors([]);
+    setComparisonRows([]);
+    setImportPlan(null);
     setExistingRowCount(null);
     setDeviceAuditResult(null);
-    setDeviceAuditArtifact(null);
+    setAuditExportError(null);
     setProgress(0);
-    setStatusMessage("Đang đọc tập tin...");
-
-    setCheckSteps([
-      { id: "parse", title: "Đọc dữ liệu tập tin", status: "in_progress", detail: "Đang đọc và phân tích cấu trúc tập tin..." },
-      { id: "mapping", title: "Kiểm tra cấu trúc và ánh xạ cột", status: "pending" },
-      { id: "reconcile", title: "Đối soát dữ liệu với SharePoint", status: "pending" },
-    ]);
-    setIsCheckingModalOpen(true);
-
-    let activeStep: ImportCheckStepId = "parse";
-    try {
-      activeStep = "parse";
-      const parsed = await ProjectDataParser.parse(selectedFile);
-      setRecords(parsed);
-      const parseDetail = `Đã đọc ${parsed.length.toLocaleString("vi-VN")} dòng dữ liệu`;
-      setCheckSteps(prev =>
-        prev.map(step => {
-          if (step.id === "parse") return { ...step, status: "completed", detail: parseDetail };
-          if (step.id === "mapping") return { ...step, status: "in_progress", detail: "Đang kiểm tra tiêu đề cột và dòng dữ liệu..." };
-          return step;
-        })
-      );
-
-      activeStep = "mapping";
-      const mapping = await ProjectDataParser.detectColumnMapping(selectedFile);
-      const rowErrors: IProjectDataRowPreview[] = [];
-      parsed.forEach(record => {
-        const errors = ProjectDataParser.getValidationErrors(record);
-        if (errors.length === 0) return;
-        const sourceRow = record.sourceRow || 0;
-        rowErrors.push({ sourceRow, message: errors.join(" ") });
-        console.warn(JSON.stringify({ event: "project-data-import-validation", sourceRow, errors, record }));
-      });
-      setColumnMapping(mapping);
-      setPreviewErrors(rowErrors);
-
-      const matchedCount = mapping.filter(m => !!m.matchedHeader).length;
-      const mappingDetail = `Đã khớp ${matchedCount}/${mapping.length} cột${rowErrors.length > 0 ? ` (${rowErrors.length} dòng lỗi)` : ""}`;
-      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi. Kiểm tra ánh xạ cột bên dưới trước khi nhập.`);
-
-      setCheckSteps(prev =>
-        prev.map(step => {
-          if (step.id === "mapping") return { ...step, status: "completed", detail: mappingDetail };
-          if (step.id === "reconcile") return { ...step, status: "in_progress", detail: "Đang kiểm tra danh sách thiết bị trên SharePoint..." };
-          return step;
-        })
-      );
-
-      activeStep = "reconcile";
-      setIsCheckingExisting(true);
-      const auditService = options.deviceAuditService;
-      const auditResult = await auditService.audit(parsed);
-      const count = auditResult.existingSourceRowCount;
-      setDeviceAuditResult(auditResult);
-      setDeviceAuditArtifact(auditService.createCsv(auditResult));
-      setExistingRowCount(count);
-      setIsCheckingExisting(false);
-
-      const reconcileDetail = `Đã đối soát xong (${count} dòng đã có thiết bị, ${auditResult.attentionDeviceCount} thiết bị cần kiểm tra)`;
-
-      setCheckSteps(prev =>
-        prev.map(step => (step.id === "reconcile" ? { ...step, status: "completed", detail: reconcileDetail } : step))
-      );
-
-      await new Promise(resolve => setTimeout(resolve, 600));
-      setIsCheckingModalOpen(false);
-    } catch (err) {
-      setIsCheckingExisting(false);
-      const errMsg = err instanceof Error ? err.message : String(err);
-      setError("Không thể đọc tập tin. " + errMsg);
-      setCheckSteps(prev =>
-        prev.map(step => (step.id === activeStep ? { ...step, status: "error", detail: errMsg } : step))
-      );
-    } finally {
-      setIsWorking(false);
-    }
-  };
-
-  const startImport = async () => {
-    if (!records.length) return;
-    if (blockingDeviceIssueCount > 0) {
-      setError(
-        `Không thể nhập dữ liệu vì còn ${blockingDeviceIssueCount} lỗi dữ liệu thiết bị. `
-        + "Hãy tải báo cáo đối soát và sửa tập tin Excel trước khi thử lại.",
-      );
+    if (selectedFile.size > PROJECT_IMPORT_MAX_FILE_SIZE_MB * 1024 * 1024) {
+      setError(`Tập tin vượt quá dung lượng tối đa ${PROJECT_IMPORT_MAX_FILE_SIZE_MB} MB.`);
+      busy.current = false;
       return;
     }
     setIsWorking(true);
-    setError(null);
-    setProgress(0);
-    setResult(null);
-
-    const repository = getRepository();
-    const service = new ProjectDataImportService(options.spHttpClient, options.siteUrl, repository);
-
+    setStatusMessage("Đang đọc tập tin...");
+    setCheckSteps(INITIAL_CHECK_STEPS.map(step => ({ ...step, status: step.id === "parse" ? "in_progress" : "pending" })));
+    setIsCheckingModalOpen(true);
+    let activeStep: ImportCheckStepId = "parse";
+    const active = (): boolean => mounted.current && permitted.current && revision === permissionRevision.current;
     try {
-      const importResult = await service.importData(records, (msg, pct) => {
-        setStatusMessage(msg);
-        setProgress(pct);
+      const parsed = await ProjectDataParser.parse(selectedFile);
+      if (!active()) return;
+      setRecords(parsed);
+      activeStep = "mapping";
+      setCheckSteps(prev => prev.map(step => step.id === "parse"
+        ? { ...step, status: "completed", detail: `Đã đọc ${parsed.length} dòng dữ liệu` }
+        : step.id === "mapping" ? { ...step, status: "in_progress" } : step));
+      const mapping = await ProjectDataParser.detectColumnMapping(selectedFile);
+      if (!active()) return;
+      const rowErrors = parsed.flatMap(record => {
+        const errors = ProjectDataParser.getValidationErrors(record);
+        return errors.length ? [{ sourceRow: record.sourceRow || 0, message: errors.join(" ") }] : [];
       });
-      setResult(importResult);
-      setStatusMessage(importResult.failedRows.length > 0 ? "Đã nhập xong, có dòng cần kiểm tra." : "Đã nhập dữ liệu thành công.");
-      if (file) {
-        await logImportBatch(file, records.length, {
-          newRows: importResult.importedRows,
-          skippedRows: importResult.skippedRows,
-          failedRows: importResult.failedRows,
-          conflicts: importResult.conflicts,
-        });
-      }
-    } catch (err) {
-      const errMsg = String(err);
-      setError("Không thể nhập dữ liệu. " + errMsg);
-      if (file) await logImportBatch(file, records.length, { errorMessage: errMsg });
+      setColumnMapping(mapping);
+      setPreviewErrors(rowErrors);
+      setStatusMessage(`Đã tìm thấy ${parsed.length} dòng dữ liệu, ${rowErrors.length} dòng có lỗi.`);
+      activeStep = "reconcile";
+      setIsCheckingExisting(true);
+      setCheckSteps(prev => prev.map(step => step.id === "mapping"
+        ? { ...step, status: "completed", detail: `Đã khớp ${mapping.filter(m => m.matchedHeader).length}/${mapping.length} cột` }
+        : step.id === "reconcile" ? { ...step, status: "in_progress" } : step));
+      const audit = await options.dependencies.deviceAuditService.audit(parsed);
+      if (!active()) return;
+      const preview = await options.dependencies.previewService.preview(parsed, audit);
+      if (!active()) return;
+      
+      const plan = createProjectImportPlan(parsed, preview, audit.issues, audit.devices);
+      
+      setDeviceAuditResult(audit);
+      setComparisonRows(preview);
+      setImportPlan(plan);
+      setExistingRowCount(audit.existingSourceRowCount);
+      setCheckSteps(prev => prev.map(step => step.id === "reconcile"
+        ? { ...step, status: "completed", detail: `Đã đối soát xong (${audit.existingSourceRowCount} dòng đã có thiết bị, ${audit.attentionDeviceCount} thiết bị cần kiểm tra)` } : step));
+      setIsReady(true);
+      previewConsumed.current = false;
+      setIsCheckingModalOpen(false);
+    } catch (failure) {
+      if (!active()) return;
+      const message = failure instanceof Error ? failure.message : String(failure);
+      setError("Không thể đọc hoặc đối soát tập tin. " + message);
+      setCheckSteps(prev => prev.map(step => step.id === activeStep ? { ...step, status: "error", detail: message } : step));
     } finally {
-      setIsWorking(false);
+      busy.current = false;
+      if (mounted.current) { setIsWorking(false); setIsCheckingExisting(false); }
+    }
+  };
+
+  const startImport = async (): Promise<void> => {
+    if (busy.current || !mounted.current || !permitted.current || previewConsumed.current || !file || !isReady || !importPlan) return;
+    if (importPlan.eligibleRecords.length === 0) return;
+    
+    busy.current = true;
+    previewConsumed.current = true;
+    setIsReady(false);
+    setIsWorking(true);
+    setError(null);
+    setHistoryWarning(null);
+    setResult(null);
+    setProgress(0);
+    let importResult: IProjectDataImportResult | undefined;
+    let errorMessage: string | undefined;
+    try {
+      importResult = await options.dependencies.importService.importData(importPlan.eligibleRecords, (message, percent) => {
+        if (mounted.current) { setStatusMessage(message); setProgress(percent); }
+      });
+      if (mounted.current) {
+        setResult(importResult);
+        setProgress(100);
+        setStatusMessage(importResult.failedRows.length ? "Đã nhập xong, có dòng cần kiểm tra." : "Đã nhập dữ liệu thành công.");
+      }
+    } catch (failure) {
+      errorMessage = failure instanceof Error ? failure.message : String(failure);
+      if (mounted.current) setError("Không thể nhập dữ liệu. " + errorMessage);
+    }
+    try {
+      await options.dependencies.historyService.save({ fileName: file.name, records, currentUser: options.currentUser, result: importResult, errorMessage, heldRows: importPlan.heldRows });
+    } catch (failure) {
+      console.error(JSON.stringify({ event: "project-data-import-batch-log-failed", error: failure instanceof Error ? failure.message : String(failure) }));
+      if (mounted.current) setHistoryWarning(`Không lưu đầy đủ lịch sử nhập: ${failure instanceof Error ? failure.message : "Không nhận được phản hồi hợp lệ từ hệ thống."} Kết quả nhập ở trên không thay đổi.`);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setIsWorking(false);
+    }
+  };
+
+  const [exportError, setExportError] = React.useState<string | null>(null);
+
+  const exportDeviceAudit = async (): Promise<void> => {
+    if (busy.current || !mounted.current || !canExportAudit || !permitted.current || !deviceAuditResult || !file) return;
+    const revision = permissionRevision.current;
+    const active = (): boolean => mounted.current && permitted.current && revision === permissionRevision.current;
+    busy.current = true;
+    setIsExportingAudit(true);
+    setAuditExportError(null);
+    try {
+      const artifact = await ProjectDeviceAuditWorkbook.create(file.name, records, deviceAuditResult);
+      if (!active()) return;
+      saveAs(artifact.blob, artifact.fileName);
+    } catch (failure) {
+      if (active()) setAuditExportError(`Không thể tải báo cáo đối soát: ${failure instanceof Error ? failure.message : String(failure)}. Bấm tải báo cáo để thử lại.`);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setIsExportingAudit(false);
+    }
+  };
+
+  const exportHeldRows = async (): Promise<void> => {
+    if (busy.current || !mounted.current || !permitted.current || !importPlan || !file || importPlan.heldRows.length === 0 || isWorking || isExportingHeld) return;
+    
+    const revision = permissionRevision.current;
+    const active = (): boolean => mounted.current && permitted.current && revision === permissionRevision.current;
+    
+    busy.current = true;
+    setIsExportingHeld(true);
+    setExportError(null);
+    try {
+      const artifact = await ProjectImportHeldWorkbook.create(file.name, records, importPlan.heldRows);
+      if (!active()) return;
+      saveAs(artifact.blob, artifact.fileName);
+    } catch (failure) {
+      if (active()) {
+        setExportError(`Không thể tải file tạm giữ: ${failure instanceof Error ? failure.message : String(failure)}`);
+      }
+    } finally {
+      busy.current = false;
+      if (mounted.current) {
+        setIsExportingHeld(false);
+      }
     }
   };
 
   return {
-    file,
-    records,
-    columnMapping,
-    previewErrors,
-    isWorking,
-    progress,
-    statusMessage,
-    error,
-    result,
-    isCheckingExisting,
-    existingRowCount,
-    isCheckingModalOpen,
-    checkSteps,
-    deviceAuditResult,
-    deviceAuditArtifact,
-    blockingDeviceIssueCount,
-    closeCheckingModal,
-    handleFileChange,
-    startImport
+    file, records, columnMapping, previewErrors, comparisonRows, importPlan, isWorking, isReady, canStartImport,
+    progress, statusMessage, error, exportError, historyWarning, result, isCheckingExisting, existingRowCount,
+    isCheckingModalOpen, checkSteps, deviceAuditResult, isExportingHeld,
+    isExportingAudit, auditExportError, canExportAudit, exportDeviceAudit,
+    blockingDeviceIssueCount, blockingComparisonIssueCount, reviewRowCount,
+    exportHeldRows, closeCheckingModal, handleFileChange, startImport,
   };
 }

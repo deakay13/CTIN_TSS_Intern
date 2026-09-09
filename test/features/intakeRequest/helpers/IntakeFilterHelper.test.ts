@@ -38,4 +38,13 @@ describe("IntakeFilterHelper", () => {
 
     expect(result).toHaveLength(0);
   });
+
+  it("shows only items awaiting employee review in the NeedsReview filter", () => {
+    const result = IntakeFilterHelper.filterList([
+      { ...intakeAt("2026-01-07T12:00:00.000Z"), id: 1, status: "NeedsReview" },
+      { ...intakeAt("2026-01-07T12:00:00.000Z"), id: 2, status: "Confirmed" },
+    ], { status: "NeedsReview" });
+
+    expect(result.map((item) => item.id)).toEqual([1]);
+  });
 });

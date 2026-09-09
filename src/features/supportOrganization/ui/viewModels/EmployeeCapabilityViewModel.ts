@@ -126,8 +126,9 @@ export class EmployeeCapabilityViewModel {
       if (this.regionFilter && capability.region !== this.regionFilter) return false;
       if (this.statusFilter !== "ALL" && (capability.isActive ? "Active" : "Inactive") !== this.statusFilter) return false;
       if (!search) return true;
-      return [capability.employeeTitle, capability.specializationCode, capability.specializationTitle]
-        .some((value) => value.toLocaleLowerCase().includes(search));
+      return [capability.employeeTitle, capability.domainTitle, capability.specializationCode, capability.specializationTitle,
+        capability.technologyTitle, capability.technologyCode]
+        .some((value) => value?.toLocaleLowerCase().includes(search));
     });
   }
 

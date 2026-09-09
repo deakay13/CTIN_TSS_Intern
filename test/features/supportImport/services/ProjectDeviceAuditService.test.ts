@@ -72,7 +72,7 @@ describe("ProjectDeviceAuditService", () => {
       device({
         deviceName: "Thiết bị cân bằng tải",
         partNumber: "F5 BIG-IP 2000 Series",
-        supportStartAt: "2023-05-15T00:00:00Z",
+        supportStartAt: "2023-05-14T17:00:00Z",
         supportEndAt: "2024-05-14",
       }),
     ]));
@@ -82,6 +82,39 @@ describe("ProjectDeviceAuditService", () => {
     expect(result.issues).toEqual([]);
     expect(result.matchedDeviceCount).toBe(1);
     expect(result.affectedDeviceCount).toBe(0);
+  });
+
+  it("accepts a blank Excel supplier when SharePoint already uses UNKNOWN or a real vendor", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ id: 15, serialNumber: "SN-UNKNOWN", deviceCode: "SN-UNKNOWN", vendorCode: "UNKNOWN", deviceName: "Thiết bị cân bằng tải", partNumber: "F5 BIG-IP 2000 Series", supportStartAt: "2023-05-14T17:00:00Z", supportEndAt: "2024-05-14" }),
+      device({ id: 16, serialNumber: "SN-REAL", deviceCode: "SN-REAL", vendorCode: "Cisco", deviceName: "Thiết bị cân bằng tải", partNumber: "F5 BIG-IP 2000 Series", supportStartAt: "2023-05-14T17:00:00Z", supportEndAt: "2024-05-14" }),
+    ]));
+
+    const result = await service.audit([
+      record({ serialNumber: "SN-UNKNOWN", supplier: "" }),
+      record({ sourceRow: 3, serialNumber: "SN-REAL", supplier: "" }),
+    ]);
+
+    expect(result.issues).toEqual([]);
+    expect(result.matchedDeviceCount).toBe(2);
+  });
+
+  it("suggests replacing UNKNOWN when Excel provides a real supplier", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ vendorCode: "UNKNOWN", deviceName: "Thiết bị cân bằng tải", partNumber: "F5 BIG-IP 2000 Series", supportStartAt: "2023-05-14T17:00:00Z", supportEndAt: "2024-05-14" }),
+    ]));
+
+    const result = await service.audit([record({ supplier: "Cisco" })]);
+
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: "SHAREPOINT_MISSING_VALUE",
+        field: "VendorId",
+        sharePointValue: "UNKNOWN",
+        suggestedValue: "Cisco",
+        message: expect.stringContaining("hệ thống sẽ thay bằng “Cisco”"),
+      }),
+    ]);
   });
 
   it("reports rows without serial, missing SharePoint devices and SharePoint-only devices", async () => {

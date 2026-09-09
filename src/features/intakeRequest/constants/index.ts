@@ -1,3 +1,5 @@
+export const INTAKE_SYSTEM_CC_EMAIL = 'flow.erp@ctin.vn' as const;
+
 export const INTAKE_PERMISSION_ACTION_CODES = {
   INTAKE_CREATE: 'intake.create',
   INTAKE_READ: 'intake.read',

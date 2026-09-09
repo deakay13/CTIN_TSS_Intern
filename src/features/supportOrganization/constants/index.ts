@@ -8,6 +8,7 @@ export const ROUTING_PRIORITY_SUGGESTIONS: Readonly<Record<ScopeType, number>> =
   Customer: 20,
   Technology: 30,
   Specialization: 40,
+  DomainRouting: 45,
   Domain: 35,
   Region: 50,
   SLA: 60,
@@ -20,11 +21,14 @@ export const ROUTING_SCOPE_PRECEDENCE: Readonly<Record<ScopeType, number>> = {
   Customer: 1,
   Technology: 2,
   Specialization: 3,
+  DomainRouting: 4,
+  Region: 5,
+  SLA: 6,
+  Severity: 6,
+  Default: 7,
+  // Legacy group-profile rank; retained for model completeness only, it can
+  // never match or rank because routing always filters this scope type out.
   Domain: 3,
-  Region: 4,
-  SLA: 5,
-  Severity: 5,
-  Default: 6,
 };
 
 export const ROUTING_SCOPE_WEIGHTS: Readonly<
@@ -34,6 +38,7 @@ export const ROUTING_SCOPE_WEIGHTS: Readonly<
   Customer: 90,
   Technology: 70,
   Specialization: 60,
+  DomainRouting: 55,
   Domain: 80,
   Region: 50,
   SLA: 40,

@@ -4,6 +4,7 @@ import ViewButton from "@core/ui/buttons/ViewButton";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
 import { getIntakeStatusLabel, hasCreatedTicket, isActionableIntake } from "../../helpers/intakeStatus";
+import { getIntakeEmailClassificationReasonLabel } from "../../email/presentation/intakeEmailClassificationPresentation";
 import styles from "./IntakeList.module.scss";
 
 export interface IIntakeCardItemProps {
@@ -28,6 +29,7 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
   const displayNote = getIntakeNoteDisplay(item.note);
   const ticketCreated = hasCreatedTicket(item);
   const actionable = isActionableIntake(item);
+  const classificationReasonLabel = getIntakeEmailClassificationReasonLabel(item.classificationReason);
   const val = String(item.level || item.severityCode || "").trim();
   let severityInfo = SEVERITY_CONFIG.Medium;
   if (/P1|critical|svrt-04|svrt4/i.test(val)) severityInfo = SEVERITY_CONFIG.Critical;
@@ -38,7 +40,7 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
   return (
     <article className={styles.card} data-intake-id={item.id}>
       <div className={styles.cardHeader}>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
           <div className={styles.sourceBadge}>
             <Icon iconName={iconName} className={styles.sourceIcon} />
             <span>{item.source}</span>
@@ -55,6 +57,21 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
           {(item.status === "Rejected" || item.status === "Duplicate") && (
             <span style={{ padding: "2px 8px", background: "#fde7e9", color: "#a4262c", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #f6c0c6", whiteSpace: "nowrap" }}>{item.status === "Duplicate" ? "Trùng lặp" : "Từ chối"}</span>
           )}
+          {/* INT-EMAIL-02: NeedsReview – visible badge for intake employee */}
+          {item.status === "NeedsReview" && (
+            <span
+              style={{ padding: "2px 8px", background: "#fff4ce", color: "#b25400", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }}
+              aria-label="Chờ xem xét: yêu cầu cần xem xét thủ công"
+              title={`Lý do: ${classificationReasonLabel}`}
+            >
+              <Icon iconName="Info" style={{ marginRight: "3px", fontSize: "10px" }} />
+              Chờ xem xét
+            </span>
+          )}
+          {item.status === "Routed" && (
+            <span style={{ padding: "2px 8px", background: "#dff6dd", color: "#107c10", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #c1e4be", whiteSpace: "nowrap" }}>Đã chuyển Ticket</span>
+          )}
+
           {actionable && (!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedDeviceId || !item.suggestedSerial) && (
             <span style={{ padding: "2px 8px", background: "#fff4ce", color: "#d29200", fontSize: "11px", fontWeight: 600, borderRadius: "12px", border: "1px solid #fce8a6", whiteSpace: "nowrap" }} title="Cần bổ sung Khách hàng, Dự án, Thiết bị hoặc Số Serial">Thiếu thông tin</span>
           )}
@@ -117,6 +134,18 @@ export const IntakeCardItem: React.FC<IIntakeCardItemProps> = ({ item, onOpenDet
           {displayNote && (
             <div className={styles.noteBox}>
               <strong>Ghi chú:</strong> {displayNote}
+            </div>
+          )}
+
+          {/* INT-EMAIL-02: Classification reason – visible for NeedsReview items only */}
+          {item.status === "NeedsReview" && item.classificationReason && (
+            <div
+              className={styles.noteBox}
+              role="status"
+              aria-label={`Lý do chờ xem xét: ${classificationReasonLabel}`}
+            >
+              <Icon iconName="Warning" style={{ marginRight: "4px", color: "#b25400", fontSize: "12px" }} />
+              <strong>Lý do xem xét:</strong> {classificationReasonLabel}
             </div>
           )}
         </div>

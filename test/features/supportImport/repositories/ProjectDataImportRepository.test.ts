@@ -102,16 +102,63 @@ describe("ProjectDataImportRepository", () => {
     expect(conflicts).toEqual([expect.objectContaining({ field: "Ngày bắt đầu", existingValue: "2021-05-16T07:00:00Z", importValue: "2021-05-15" })]);
   });
 
-  it("does not flag a device support date as conflicting just because SharePoint echoes it back with a time-of-day suffix", async () => {
+  it("does not flag a device support date as conflicting when SharePoint stores the Vietnam date as a UTC timestamp", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
       Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 2,
-      SupportStartAt: "2026-07-01T00:00:00Z", SupportEndAt: "2026-12-31T00:00:00Z",
+      SupportStartAt: "2026-06-30T17:00:00Z", SupportEndAt: "2026-12-31",
     }] }));
     const repository = new ProjectDataImportRepository({ get, post: jest.fn() } as any, "https://example.test");
 
-    const device = await repository.findOrCreateDevice({ ...record, startDateSup: "2026-07-01", endDateSup: "2026-12-31" }, 2);
+    const device = await repository.findOrCreateDevice(
+      { ...record, startDateSup: "2026-07-01", endDateSup: "2026-12-31" },
+      { id: 2, unknownId: 35 },
+    );
 
     expect(device.conflicts).toEqual([]);
+  });
+
+  it("keeps a real SharePoint vendor when the import uses UNKNOWN as its fallback", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 2,
+      SupportStartAt: "", SupportEndAt: "",
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice({ ...record, supplier: "" }, { id: 35, unknownId: 35 });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(device.conflicts).toEqual([]);
+  });
+
+  it("replaces the UNKNOWN lookup when Excel provides a real vendor", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 35,
+      SupportStartAt: "", SupportEndAt: "",
+    }] }));
+    const post = jest.fn().mockResolvedValue(jsonResponse({}));
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice(record, { id: 2, unknownId: 35 });
+
+    expect(JSON.parse(post.mock.calls[0][2].body as string)).toEqual({ VendorIdId: 2 });
+    expect(device.conflicts).toEqual([]);
+  });
+
+  it("preserves a different real SharePoint vendor and reports the conflict", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 4, SerialNumberNormalized: "SN-01", DeviceCode: "SN-01", DeviceName: "Router", PartNumber: "PN-01", VendorIdId: 3,
+      SupportStartAt: "", SupportEndAt: "",
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    const device = await repository.findOrCreateDevice(record, { id: 2, unknownId: 35 });
+
+    expect(post).not.toHaveBeenCalled();
+    expect(device.conflicts).toEqual([
+      expect.objectContaining({ field: "Nhà cung cấp", existingValue: "3", importValue: "2" }),
+    ]);
   });
 
   it("uses an array when filling an empty multi-value device lookup", async () => {

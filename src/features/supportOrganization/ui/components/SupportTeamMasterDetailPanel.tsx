@@ -13,9 +13,6 @@ import {
   SpinnerSize,
   ProgressIndicator,
   Stack,
-  Pivot,
-  PivotItem,
-  type IPivotStyles,
   CommandBar,
   ICommandBarItemProps,
   IconButton,
@@ -27,6 +24,7 @@ import { RoutingSimulatorViewModel } from '../viewModels/RoutingSimulatorViewMod
 import { TeamScopeListPanel } from './TeamScopeListPanel';
 import { RoutingSimulatorPanel } from './RoutingSimulatorPanel';
 import { HrmSyncPanel } from './HrmSyncPanel';
+import { ResponsivePivotHeader, type IPivotTabItem } from './ResponsivePivotHeader';
 import { ISupportTeam } from '../../domain/models';
 import { AuditHistoryPanel, AuditHistoryViewModel } from '@core/ui/AuditHistoryPanel';
 import { useToast } from '@core/ui/Toast';
@@ -318,50 +316,6 @@ const DANGER_BUTTON_STYLES = {
   },
 };
 
-const PANEL_PIVOT_STYLES: Partial<IPivotStyles> = {
-  root: {
-    borderBottom: '1px solid #e2e8f0',
-    width: '100%',
-    boxSizing: 'border-box',
-    display: 'flex',
-    position: 'relative',
-  },
-  link: {
-    height: '44px',
-    lineHeight: '44px',
-    marginBottom: '-1px',
-    borderBottom: '3px solid transparent',
-    boxSizing: 'border-box',
-    selectors: {
-      ':hover': {
-        backgroundColor: '#f8fafc',
-        color: '#0078d4',
-      },
-      ':before': {
-        display: 'none',
-      },
-    },
-  },
-  linkIsSelected: {
-    height: '44px',
-    lineHeight: '44px',
-    marginBottom: '-1px',
-    borderBottom: '3px solid #0078d4 !important',
-    color: '#0078d4',
-    fontWeight: 600,
-    boxSizing: 'border-box',
-    selectors: {
-      ':before': {
-        display: 'none !important',
-      },
-      ':hover': {
-        backgroundColor: '#f8fafc',
-        color: '#0078d4',
-      },
-    },
-  },
-};
-
 export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPanelProps> = ({
   context,
   scopeReferenceService,
@@ -397,6 +351,25 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
     return new AuditHistoryViewModel(auditService);
   }, [auditRepo]);
 
+  const [selectedDetailTab, setSelectedDetailTab] = React.useState<string>('general');
+
+  const detailTabItems = React.useMemo<IPivotTabItem[]>(() => {
+    const items: IPivotTabItem[] = [
+      { key: 'general', headerText: 'Thông tin chung', itemIcon: 'Info' },
+      { key: 'members', headerText: 'Thành viên và năng lực', itemIcon: 'People' },
+    ];
+    if (viewModel.selectedTeam) {
+      items.push({ key: 'scopes', headerText: 'Phạm vi nhận Ticket', itemIcon: 'BranchMerge' });
+    }
+    return items;
+  }, [viewModel.selectedTeam]);
+
+  React.useEffect(() => {
+    if (selectedDetailTab === 'scopes' && !viewModel.selectedTeam) {
+      setSelectedDetailTab('general');
+    }
+  }, [viewModel.selectedTeam, selectedDetailTab]);
+
   React.useEffect(() => {
     setIsInitialLoading(true);
     void viewModel.loadData().finally(() => {
@@ -408,12 +381,14 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
   const handleSelectTeam = async (teamId: string) => {
     await viewModel.selectTeam(teamId);
     setMobileView('detail');
+    setSelectedDetailTab('general');
     forceUpdate();
   };
 
   const handleCreateNew = () => {
     viewModel.createNewTeam();
     setMobileView('detail');
+    setSelectedDetailTab('general');
     forceUpdate();
   };
 
@@ -480,27 +455,69 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
       <style>{`
         /* Custom Modern Scrollbar Standard (Scroll Dọc & Scroll Ngang) */
         .custom-scrollbar::-webkit-scrollbar,
-        .custom-scrollbar *::-webkit-scrollbar {
+        .custom-scrollbar *::-webkit-scrollbar,
+        .support-team-detail::-webkit-scrollbar,
+        .support-team-detail *::-webkit-scrollbar,
+        .support-team-master::-webkit-scrollbar,
+        .support-team-master *::-webkit-scrollbar,
+        .support-team-container::-webkit-scrollbar,
+        .support-team-container *::-webkit-scrollbar {
           width: 5px !important;
           height: 5px !important;
         }
+        .custom-scrollbar::-webkit-scrollbar-button,
+        .custom-scrollbar *::-webkit-scrollbar-button,
+        .support-team-detail::-webkit-scrollbar-button,
+        .support-team-detail *::-webkit-scrollbar-button,
+        .support-team-master::-webkit-scrollbar-button,
+        .support-team-master *::-webkit-scrollbar-button,
+        .support-team-container::-webkit-scrollbar-button,
+        .support-team-container *::-webkit-scrollbar-button {
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
+        }
         .custom-scrollbar::-webkit-scrollbar-track,
-        .custom-scrollbar *::-webkit-scrollbar-track {
+        .custom-scrollbar *::-webkit-scrollbar-track,
+        .support-team-detail::-webkit-scrollbar-track,
+        .support-team-detail *::-webkit-scrollbar-track,
+        .support-team-master::-webkit-scrollbar-track,
+        .support-team-master *::-webkit-scrollbar-track,
+        .support-team-container::-webkit-scrollbar-track,
+        .support-team-container *::-webkit-scrollbar-track {
           background: transparent !important;
           border-radius: 4px !important;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb,
-        .custom-scrollbar *::-webkit-scrollbar-thumb {
+        .custom-scrollbar *::-webkit-scrollbar-thumb,
+        .support-team-detail::-webkit-scrollbar-thumb,
+        .support-team-detail *::-webkit-scrollbar-thumb,
+        .support-team-master::-webkit-scrollbar-thumb,
+        .support-team-master *::-webkit-scrollbar-thumb,
+        .support-team-container::-webkit-scrollbar-thumb,
+        .support-team-container *::-webkit-scrollbar-thumb {
           background: #cbd5e1 !important;
           border-radius: 4px !important;
           transition: background 0.2s ease !important;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover,
-        .custom-scrollbar *::-webkit-scrollbar-thumb:hover {
+        .custom-scrollbar *::-webkit-scrollbar-thumb:hover,
+        .support-team-detail::-webkit-scrollbar-thumb:hover,
+        .support-team-detail *::-webkit-scrollbar-thumb:hover,
+        .support-team-master::-webkit-scrollbar-thumb:hover,
+        .support-team-master *::-webkit-scrollbar-thumb:hover,
+        .support-team-container::-webkit-scrollbar-thumb:hover,
+        .support-team-container *::-webkit-scrollbar-thumb:hover {
           background: #0078d4 !important;
         }
         .custom-scrollbar,
-        .custom-scrollbar * {
+        .custom-scrollbar *,
+        .support-team-detail,
+        .support-team-detail *,
+        .support-team-master,
+        .support-team-master *,
+        .support-team-container,
+        .support-team-container * {
           scrollbar-width: thin !important;
           scrollbar-color: #cbd5e1 transparent !important;
         }
@@ -616,30 +633,40 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             grid-template-columns: 1fr;
           }
         }
+        .support-team-container,
+        .support-team-master,
+        .support-team-detail,
+        .support-team-detail-content {
+          box-sizing: border-box !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+        }
         @media (max-width: 768px) {
           .support-team-container {
             flex-direction: column !important;
+            gap: 12px !important;
           }
           .support-team-master {
             width: 100% !important;
           }
           .support-team-detail {
             width: 100% !important;
+            padding: 14px 12px !important;
           }
         }
         @media (min-width: 769px) and (max-width: 1024px) {
           .support-team-master {
-            flex: 4 !important;
-            width: auto !important;
+            width: 300px !important;
+            flex-shrink: 0 !important;
           }
           .support-team-detail {
-            flex: 6 !important;
-            width: auto !important;
+            flex: 1 !important;
+            padding: 16px 14px !important;
           }
         }
         @media (min-width: 1025px) and (max-width: 1366px) {
           .support-team-master {
-            width: 390px !important;
+            width: 360px !important;
             flex-shrink: 0 !important;
           }
           .support-team-detail {
@@ -648,7 +675,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         }
         @media (min-width: 1367px) and (max-width: 1600px) {
           .support-team-master {
-            width: 430px !important;
+            width: 400px !important;
             flex-shrink: 0 !important;
           }
           .support-team-detail {
@@ -657,7 +684,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         }
         @media (min-width: 1601px) {
           .support-team-master {
-            width: 470px !important;
+            width: 440px !important;
             flex-shrink: 0 !important;
           }
           .support-team-detail {
@@ -837,11 +864,14 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
         className="support-team-detail"
         style={{
           display: isMobile && mobileView === 'master' ? 'none' : 'block',
-          padding: '20px',
+          padding: isMobile ? '14px 12px' : '20px',
           border: '1px solid #e5e7eb',
           borderRadius: '8px',
           backgroundColor: '#ffffff',
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+          boxSizing: 'border-box',
+          minWidth: 0,
+          maxWidth: '100%',
         }}
       >
         {isMobile && (
@@ -897,9 +927,16 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
             className="support-team-detail-content"
             tokens={{ childrenGap: 16 }}
           >
-            <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
-              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
-                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
+            <Stack
+              horizontal
+              wrap
+              horizontalAlign="space-between"
+              verticalAlign="center"
+              tokens={{ childrenGap: 8 }}
+              style={{ rowGap: 8, width: '100%' }}
+            >
+              <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }} style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, wordBreak: 'break-word' }}>
                   {viewModel.selectedTeamId
                     ? viewModel.isEditing
                       ? `Chỉnh sửa: ${viewModel.selectedTeam?.teamName}`
@@ -926,7 +963,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                 />
               </Stack>
               {viewModel.selectedTeamId && !viewModel.isEditing && (
-                <Stack horizontal tokens={{ childrenGap: 8 }}>
+                <Stack horizontal wrap tokens={{ childrenGap: 8 }} style={{ rowGap: 8 }}>
                   {viewModel.selectedTeam?.status === 'Active' && (
                     <DefaultButton
                       text={viewModel.isSaving ? 'Đang xử lý...' : 'Vô hiệu hóa'}
@@ -964,12 +1001,26 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
               </MessageBar>
             )}
 
-            <div style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
-              <Pivot aria-label="Support Team Details" styles={PANEL_PIVOT_STYLES}>
-              <PivotItem headerText="Thông tin chung" itemIcon="Info">
+            <ResponsivePivotHeader
+              selectedKey={selectedDetailTab}
+              items={detailTabItems}
+              onSelectTab={(key) => {
+                setSelectedDetailTab(key);
+                forceUpdate();
+              }}
+            />
+
+            <div>
+              {selectedDetailTab === 'general' && (
                 <Stack tokens={{ childrenGap: 16 }} style={{ paddingTop: '12px' }}>
-                  <Stack horizontal={!isMobile} tokens={{ childrenGap: 12 }} data-testid="team-general-fields">
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                  <Stack
+                    horizontal={!isMobile}
+                    wrap={!isMobile}
+                    tokens={{ childrenGap: 12 }}
+                    style={{ rowGap: 12, width: '100%' }}
+                    data-testid="team-general-fields"
+                  >
+                    <div style={{ flex: isMobile ? '1' : '1 1 160px', minWidth: 0 }}>
                       <TextField
                         label="Mã Nhóm"
                         required
@@ -983,7 +1034,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                         }}
                       />
                     </div>
-                    <div style={{ flex: 2, minWidth: 0 }}>
+                    <div style={{ flex: isMobile ? '1' : '2 1 220px', minWidth: 0 }}>
                       <TextField
                         label="Tên Nhóm Hỗ trợ"
                         required
@@ -1000,7 +1051,7 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                   </Stack>
 
                   <Stack horizontal tokens={{ childrenGap: 12 }}>
-                    <div style={{ flex: 1 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <Dropdown
                         label="Trạng thái"
                         required
@@ -1030,53 +1081,51 @@ export const SupportTeamMasterDetailPanel: React.FC<ISupportTeamMasterDetailPane
                       forceUpdate();
                     }}
                   />
-
                 </Stack>
-              </PivotItem>
-
-              <PivotItem headerText="Thành viên và năng lực" itemIcon="People">
-                <TeamMemberCapabilitySection
-                  viewModel={viewModel}
-                  scopeReferenceService={scopeReferenceService}
-                  employeeCapabilityService={employeeCapabilityService}
-                  canManageCapabilities={employeeCapabilityService !== undefined}
-                  onChanged={forceUpdate}
-                />
-              </PivotItem>
-
-              {viewModel.selectedTeam && (
-                <PivotItem headerText="Phạm vi nhận Ticket" itemIcon="BranchMerge">
-                  <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
-                    <TeamScopeListPanel
-                      context={context}
-                      referenceService={scopeReferenceService}
-                      teamId={viewModel.selectedTeam.id}
-                      teamCode={viewModel.selectedTeam.teamCode}
-                      scopes={viewModel.currentTeamScopes}
-                      onAddScope={async (scope) => {
-                        await viewModel.saveTeamScope(scope);
-                        forceUpdate();
-                      }}
-                      onDeleteScope={async (scopeId) => {
-                        await viewModel.deleteTeamScope(scopeId);
-                        forceUpdate();
-                      }}
-                    />
-                  </Stack>
-                </PivotItem>
               )}
 
-            </Pivot>
+              {selectedDetailTab === 'members' && (
+                <div style={{ paddingTop: '12px' }}>
+                  <TeamMemberCapabilitySection
+                    viewModel={viewModel}
+                    employeeCapabilityService={employeeCapabilityService}
+                    canManageCapabilities={employeeCapabilityService !== undefined}
+                    onChanged={forceUpdate}
+                  />
+                </div>
+              )}
+
+              {selectedDetailTab === 'scopes' && viewModel.selectedTeam && (
+                <Stack tokens={{ childrenGap: 12 }} style={{ paddingTop: '12px' }}>
+                  <TeamScopeListPanel
+                    context={context}
+                    referenceService={scopeReferenceService}
+                    teamId={viewModel.selectedTeam.id}
+                    teamCode={viewModel.selectedTeam.teamCode}
+                    scopes={viewModel.currentTeamScopes}
+                    onAddScope={async (scope) => {
+                      await viewModel.saveTeamScope(scope);
+                      forceUpdate();
+                    }}
+                    onDeleteScope={async (scopeId) => {
+                      await viewModel.deleteTeamScope(scopeId);
+                      forceUpdate();
+                    }}
+                  />
+                </Stack>
+              )}
             </div>
 
             {viewModel.isEditing && (
               <Stack
                 horizontal
+                wrap
                 tokens={{ childrenGap: 12 }}
                 style={{
                   paddingTop: '20px',
                   marginTop: '16px',
                   borderTop: '1px solid #e2e8f0',
+                  rowGap: 8,
                 }}
                 verticalAlign="center"
               >

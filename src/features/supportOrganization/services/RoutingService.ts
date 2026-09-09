@@ -74,14 +74,14 @@ export class RoutingService implements IRoutingSuggestionProvider {
             eligibleTeamIds!.add(team.id);
             capabilityReasons.set(team.id, [
               ...decision.matchReasons,
-              `Có ${memberDecision.eligibleMemberCount} nhân sự đúng Chuyên môn Ticket.`,
+              `Có ${memberDecision.eligibleMemberCount} nhân sự phù hợp ${resolvedContext.value.specializationId !== undefined ? 'Chuyên môn' : 'Lĩnh vực'} của phiếu.`,
             ]);
           }
         }
       });
 
       if (eligibleTeamIds.size === 0) {
-        return this.manualResult('Không tìm thấy nhóm đang hoạt động có nhân sự đủ năng lực theo Chuyên môn, Khu vực và Dự án của Ticket.');
+        return this.manualResult('Không tìm thấy nhóm đang hoạt động có nhân sự đủ năng lực theo lĩnh vực, chuyên môn đã chọn, khu vực và dự án của phiếu.');
       }
 
       const eligibleMemberIdsByTeam = new Map<string, readonly string[]>();
@@ -169,6 +169,16 @@ export class RoutingService implements IRoutingSuggestionProvider {
     return this.scopeRepo.getActiveTeamScopes();
   }
 
+  public async getAssignmentCandidates(context: ITicketRoutingContext) {
+    if (!this.capabilityGateway) throw new Error('Chưa cấu hình nguồn năng lực nhân sự.');
+    const [teams, data] = await Promise.all([
+      this.teamRepo.getAllTeams(), this.capabilityGateway.getSnapshot(true),
+    ]);
+    return teams.flatMap((team) => TeamMemberRoutingPolicy.listAssignmentCandidates(
+      team, data.members, data.employees, data.capabilitySnapshot, context,
+    ));
+  }
+
   /** Read-only taxonomy boundary for consumers such as the TKT assignment UI. */
   public async getActiveRoutingTaxonomy(): Promise<ITeamScopeTaxonomySnapshot> {
     if (!this.referenceService) {
@@ -212,6 +222,7 @@ export class RoutingService implements IRoutingSuggestionProvider {
         teamCode: normalizedScope.teamCode || normalizedScope.teamId,
         scopeType: normalizedScope.scopeType,
         scopeValueKey: normalizedScope.scopeValueKey,
+        priority: normalizedScope.priority,
         isActive: normalizedScope.isActive !== false,
       };
       const conflictResult = await this.validateScopeConflict(scopeToValidate, id);
@@ -261,7 +272,10 @@ export class RoutingService implements IRoutingSuggestionProvider {
       return { hasConflict: false };
     }
 
-    const teamsById = scope.scopeType === 'Specialization'
+    const isTechnicalScopeType = scope.scopeType === 'Technology'
+      || scope.scopeType === 'Specialization'
+      || scope.scopeType === 'DomainRouting';
+    const teamsById = isTechnicalScopeType
       ? new Map((await this.teamRepo.getAllTeams()).map((team) => [team.id, team]))
       : undefined;
 
@@ -275,8 +289,11 @@ export class RoutingService implements IRoutingSuggestionProvider {
       if (s.scopeType !== scope.scopeType) {
         return false;
       }
-      // Domain is a team profile and can legitimately be shared by teams in
-      // the same region; ranking rules decide between those teams later.
+      // Domain is a legacy team profile and can legitimately be shared by
+      // teams in the same region; ranking rules decide between those teams
+      // later. This branch stays unreachable via write APIs because
+      // assertSupplementalScopeType blocks Domain writes, but is preserved
+      // for legacy-model compatibility.
       if (scope.scopeType === 'Domain') {
         return false;
       }
@@ -284,7 +301,10 @@ export class RoutingService implements IRoutingSuggestionProvider {
         return false;
       }
 
-      if (scope.scopeType === 'Specialization' && teamsById) {
+      // Technical rules (Technology/Specialization/DomainRouting) may be
+      // duplicated across teams as long as their Priority differs; ranking
+      // then decides between them instead of blocking the save outright.
+      if (isTechnicalScopeType && teamsById) {
         const existingTeam = teamsById.get(s.teamId);
         const candidateTeam = teamsById.get(scope.teamId);
         if (existingTeam && candidateTeam) {
@@ -314,7 +334,10 @@ export class RoutingService implements IRoutingSuggestionProvider {
       return scope;
     }
 
-    if (scope.scopeType === 'Domain' || scope.scopeType === 'Specialization' || scope.scopeType === 'Technology') {
+    if (
+      scope.scopeType === 'Domain' || scope.scopeType === 'DomainRouting' ||
+      scope.scopeType === 'Specialization' || scope.scopeType === 'Technology'
+    ) {
       if (!shouldValidateTaxonomy) {
         return scope;
       }

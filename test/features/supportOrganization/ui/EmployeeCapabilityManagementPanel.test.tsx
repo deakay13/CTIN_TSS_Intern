@@ -2,7 +2,7 @@ import * as React from "react";
 import { DefaultButton, Dropdown, MessageBar, PrimaryButton } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
-import { DataTable, PaginationControls } from "@core/ui";
+import { DataTable, PaginationControls, ModalPrimaryButton } from "@core/ui";
 import { EmployeeCapabilityManagementPanel } from "@features/supportOrganization/ui/components/EmployeeCapabilityManagementPanel";
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
 import type { IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
@@ -11,6 +11,21 @@ import { MobileActionProvider, useMobileActions } from "@features/layout/dynamic
 let viewportWidth = 1440;
 let registeredMobileActions: readonly { id: string; label: string; onInvoke: () => void | Promise<void> }[] = [];
 let registeredMobileActionOwner: string | null = null;
+
+const resolveStyleProperty = (style: any, prop: string): any => {
+  if (!style) return undefined;
+  if (Array.isArray(style)) {
+    for (let i = style.length - 1; i >= 0; i--) {
+      const val = resolveStyleProperty(style[i], prop);
+      if (val !== undefined) return val;
+    }
+    return undefined;
+  }
+  if (typeof style === "object") {
+    return style[prop];
+  }
+  return undefined;
+};
 jest.mock("@core/hooks", () => ({ useIsMobile: (breakpoint = 768) => viewportWidth <= breakpoint }));
 jest.mock("@core/ui", () => {
   const React = require("react");
@@ -30,14 +45,21 @@ jest.mock("@core/ui/AuditHistoryPanel", () => {
   }
   return { AuditHistoryPanel: () => React.createElement("audit-history-panel"), AuditHistoryViewModel };
 });
+jest.mock("@features/supportOrganization/ui/components/EmployeeCapabilityHistoryPanel", () => {
+  const React = require("react");
+  return {
+    EmployeeCapabilityHistoryPanel: (props: any) =>
+      props.state?.isOpen ? React.createElement("employee-capability-history-panel", props) : null,
+  };
+});
 jest.mock("@core/audit/services/AuditService", () => ({ AuditService: class AuditService {} }));
 jest.mock("@core/audit/repositories/mock/MockAuditRepository", () => ({ MockAuditRepository: class MockAuditRepository {} }));
 jest.mock("@core/audit/repositories/sharepoint/SharePointAuditRepository", () => ({ SharePointAuditRepository: class SharePointAuditRepository {} }));
 jest.mock("@core/ui/SidePanel", () => {
   const React = require("react");
   return {
-    SidePanel: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen
-      ? React.createElement("side-panel", null, children)
+    SidePanel: ({ isOpen, children, footer }: { isOpen: boolean; children: React.ReactNode; footer?: React.ReactNode }) => isOpen
+      ? React.createElement("side-panel", null, children, footer)
       : null,
   };
 });
@@ -48,6 +70,7 @@ const emptySnapshot: IEmployeeCapabilitySnapshot = {
 
 const snapshot: IEmployeeCapabilitySnapshot = {
   ...emptySnapshot,
+  employees: [{ id: 12, title: "Nguyễn Văn An", isActive: true }],
   domains: [{ id: 3, title: "Hạ tầng", isActive: true }],
   specializations: [{ id: 22, title: "Định tuyến mạng", code: "NETWORK-ROUTING", domainId: 3, isActive: true }],
   capabilities: [{
@@ -300,5 +323,228 @@ describe("EmployeeCapabilityManagementPanel", () => {
 
     expect(service.getSnapshot).toHaveBeenCalledTimes(3);
     expect(service.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("guards against duplicate submission while save is pending with unresolved promise", async () => {
+    let resolveSave!: (value: any) => void;
+    const pendingPromise = new Promise((resolve) => {
+      resolveSave = resolve;
+    });
+    const service = {
+      getSnapshot: jest.fn().mockResolvedValue(snapshot),
+      create: jest.fn().mockReturnValue(pendingPromise),
+    };
+
+    const renderer = await renderPanel(service);
+    act(() => renderer.root.findByType(PrimaryButton).props.onClick());
+    const form = renderer.root.findByType(EmployeeCapabilityFormDialog);
+
+    const draft = {
+      employeeId: 12,
+      specializationId: 22,
+      region: "Miền Bắc" as const,
+      maxSupportLevel: "L2" as const,
+      effectiveFrom: "2026-09-04T00:00:00.000Z",
+      isActive: true,
+    };
+
+    // First submission starts
+    let savePromise1!: Promise<boolean>;
+    act(() => {
+      savePromise1 = form.props.onSave(draft);
+    });
+
+    // Verify dialog is immediately in saving state
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(true);
+
+    // Concurrent second submission is blocked
+    let savePromise2!: Promise<boolean>;
+    act(() => {
+      savePromise2 = form.props.onSave(draft);
+    });
+    const secondSaved = await savePromise2;
+    expect(secondSaved).toBe(false);
+    expect(service.create).toHaveBeenCalledTimes(1);
+
+    // Resolve initial save
+    await act(async () => {
+      resolveSave({ id: 100 });
+      await savePromise1;
+    });
+
+    expect(await savePromise1).toBe(true);
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(false);
+  });
+
+  it("guards against duplicate submission while batch create is pending with unresolved createMany promise and allows retry after failure", async () => {
+    let resolveBatch!: (value: any) => void;
+    let rejectBatch!: (reason?: any) => void;
+    let pendingBatchPromise = new Promise((resolve, reject) => {
+      resolveBatch = resolve;
+      rejectBatch = reject;
+    });
+    const service = {
+      getSnapshot: jest.fn().mockResolvedValue(snapshot),
+      createMany: jest.fn().mockImplementation(() => pendingBatchPromise),
+    };
+
+    const renderer = await renderPanel(service);
+    act(() => renderer.root.findByType(PrimaryButton).props.onClick());
+    const form = renderer.root.findByType(EmployeeCapabilityFormDialog);
+    expect(form.props.onSaveBatch).toBeDefined();
+
+    const batchDraft = {
+      employeeId: 12,
+      rows: [{ domainId: 3, specializationId: 22, maxSupportLevel: "L1" as const }],
+      region: "Miền Bắc" as const,
+      effectiveFrom: "2026-09-04T00:00:00.000Z",
+      isActive: true,
+    };
+
+    // First batch submission starts
+    let batchPromise1!: Promise<boolean>;
+    act(() => {
+      batchPromise1 = form.props.onSaveBatch!(batchDraft);
+    });
+
+    // Verify dialog and actual submit button are immediately in saving/loading/disabled state
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(true);
+    const submitButtonPending = renderer.root.findByType(ModalPrimaryButton);
+    expect(submitButtonPending.props.loading).toBe(true);
+    expect(submitButtonPending.props.disabled).toBe(true);
+
+    // Duplicate batch submission is blocked while pending
+    let batchPromise2!: Promise<boolean>;
+    act(() => {
+      batchPromise2 = form.props.onSaveBatch!(batchDraft);
+    });
+    const secondBatchSaved = await batchPromise2;
+    expect(secondBatchSaved).toBe(false);
+    expect(service.createMany).toHaveBeenCalledTimes(1);
+
+    // Reject initial batch save to test failure reset & retry
+    await act(async () => {
+      rejectBatch(new Error("Lỗi lưu hàng loạt"));
+      await batchPromise1;
+    });
+
+    expect(await batchPromise1).toBe(false);
+    // After rejection, isSaving is reset to false and submit button resets to enabled
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(false);
+    const submitButtonAfterFail = renderer.root.findByType(ModalPrimaryButton);
+    expect(submitButtonAfterFail.props.loading).toBe(false);
+    expect(submitButtonAfterFail.props.disabled).toBe(false);
+
+    // User can retry after failure
+    pendingBatchPromise = Promise.resolve({ count: 1 });
+    let retryPromise!: Promise<boolean>;
+    act(() => {
+      retryPromise = renderer.root.findByType(EmployeeCapabilityFormDialog).props.onSaveBatch!(batchDraft);
+    });
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(true);
+    const submitButtonRetrying = renderer.root.findByType(ModalPrimaryButton);
+    expect(submitButtonRetrying.props.loading).toBe(true);
+    expect(submitButtonRetrying.props.disabled).toBe(true);
+
+    await act(async () => {
+      await retryPromise;
+    });
+    expect(await retryPromise).toBe(true);
+    expect(service.createMany).toHaveBeenCalledTimes(2);
+    expect(renderer.root.findByType(EmployeeCapabilityFormDialog).props.isSaving).toBe(false);
+    const submitButtonAfterSuccess = renderer.root.findByType(ModalPrimaryButton);
+    expect(submitButtonAfterSuccess.props.loading).toBe(false);
+    expect(submitButtonAfterSuccess.props.disabled).toBe(false);
+  });
+
+  it("aligns table presentation to TssEmployeeListPanel: employee ContactList icon, sticky right actions, and status badge palette", async () => {
+    const desktop = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+    const table = desktop.root.findByType(DataTable);
+    const columns = table.props.columns;
+
+    // Sticky right actions column with approved 'Thao tác' label
+    const actionsCol = columns.find((c: any) => c.id === "actions");
+    expect(actionsCol).toBeDefined();
+    expect(actionsCol.title).toBe("Thao tác");
+    expect(actionsCol.sticky).toBe("right");
+
+    // Employee column with ContactList icon & typography
+    const employeeCol = columns.find((c: any) => c.id === "employee");
+    expect(employeeCol).toBeDefined();
+    expect(employeeCol.title).toBe("Nhân sự");
+    const renderedEmployee = employeeCol.render(snapshot.capabilities[0]);
+    expect(renderedEmployee.props.children).toBeDefined();
+
+    // Status badge has palette and 'Hoạt động' label
+    const statusCol = columns.find((c: any) => c.id === "status");
+    expect(statusCol).toBeDefined();
+    const renderedStatus = statusCol.render(snapshot.capabilities[0]);
+    expect(renderedStatus.props["aria-label"]).toBe("Trạng thái: Hoạt động");
+  });
+
+  it("removes visible labels on main toolbar while retaining ariaLabel and SidePanel labels", async () => {
+    const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+    // Assert main toolbar has NO visible <label> tags before SidePanel opens
+    const labelsBeforePanelOpens = renderer.root.findAll((node) => node.type === "label");
+    expect(labelsBeforePanelOpens).toHaveLength(0);
+
+    // Main toolbar SearchBox has no preceding <label> tag, has ariaLabel
+    const searchBox = renderer.root.findByProps({ ariaLabel: "Tìm kiếm ma trận năng lực" });
+    expect(searchBox).toBeDefined();
+
+    // Advanced trigger has #cbd5e1 border
+    const trigger = renderer.root.findAllByType(DefaultButton).find((btn) => btn.props.text === "Bộ lọc nâng cao");
+    expect(trigger).toBeDefined();
+    expect(trigger?.props.styles.root.borderColor).toBe("#cbd5e1");
+
+    // Inside SidePanel, dropdowns have visible labels
+    act(() => trigger?.props.onClick());
+    const labelsAfterPanelOpens = renderer.root.findAll((node) => node.type === "label");
+    expect(labelsAfterPanelOpens.length).toBeGreaterThan(0);
+    const labelTexts = labelsAfterPanelOpens.map((l) => l.props.children);
+    expect(labelTexts).toContain("Khu vực");
+    expect(labelTexts).toContain("Trạng thái");
+  });
+
+  describe("Layout checkpoints (375px, 900px, 1280px)", () => {
+    it("checkpoint at 375px (mobile): renders card layout with min 44px action buttons", async () => {
+      viewportWidth = 375;
+      const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+      const cards = renderer.root.findAllByProps({ "data-testid": "employee-capability-card" });
+      expect(cards.length).toBeGreaterThan(0);
+
+      // Edit and status buttons on mobile have min 44px touch targets
+      const editButton = cards[0].findAllByType(DefaultButton).find((b) => b.props.text === "Sửa");
+      expect(resolveStyleProperty(editButton?.props.styles.root, "minHeight")).toBe("44px");
+      expect(resolveStyleProperty(editButton?.props.styles.root, "height")).toBe("44px");
+
+      const statusButton = cards[0].findAllByType(DefaultButton).find((b) => b.props.text === "Ngừng hoạt động");
+      expect(resolveStyleProperty(statusButton?.props.styles.root, "minHeight")).toBe("44px");
+      expect(resolveStyleProperty(statusButton?.props.styles.root, "height")).toBe("44px");
+    });
+
+    it("checkpoint at 900px (tablet): renders DataTable with 300px sticky actions", async () => {
+      viewportWidth = 900;
+      const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+      const table = renderer.root.findByType(DataTable);
+      expect(table).toBeDefined();
+      const actionsCol = table.props.columns.find((c: any) => c.id === "actions");
+      expect(actionsCol.sticky).toBe("right");
+      expect(actionsCol.width).toBe("300px");
+    });
+
+    it("checkpoint at 1280px (desktop): renders full DataTable with 300px sticky actions", async () => {
+      viewportWidth = 1280;
+      const renderer = await renderPanel({ getSnapshot: jest.fn().mockResolvedValue(snapshot) });
+
+      const table = renderer.root.findByType(DataTable);
+      expect(table).toBeDefined();
+      const actionsCol = table.props.columns.find((c: any) => c.id === "actions");
+      expect(actionsCol.sticky).toBe("right");
+      expect(actionsCol.width).toBe("300px");
+    });
   });
 });

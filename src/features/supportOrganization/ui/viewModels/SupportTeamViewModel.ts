@@ -354,7 +354,7 @@ export class SupportTeamViewModel {
       ].filter(Boolean);
       const invalidAssignedIds = assignedIds.filter((id) => !eligibleIds.has(id));
       if (invalidAssignedIds.length > 0) {
-        this.errorMessage = 'Mọi nhân sự trong nhóm phải có ít nhất một Chuyên môn đang hiệu lực.';
+        this.errorMessage = this.buildIneligibleMembersErrorMessage(invalidAssignedIds);
         hasValidationError = true;
       }
     }
@@ -522,6 +522,63 @@ export class SupportTeamViewModel {
     } finally {
       this.isSaving = false;
     }
+  }
+
+  private buildIneligibleMembersErrorMessage(invalidAssignedIds: string[]): string {
+    const seenIds = new Set<string>();
+    const missingCodes: string[] = [];
+    const inactiveNames: string[] = [];
+    const unqualifiedNames: string[] = [];
+
+    for (const rawId of invalidAssignedIds) {
+      if (seenIds.has(rawId)) {
+        continue;
+      }
+      seenIds.add(rawId);
+
+      const emp = this.availableEmployees.find(
+        (e) => e.employeeId === rawId
+      );
+
+      if (!emp) {
+        missingCodes.push(rawId);
+      } else if (emp.status !== 'Active') {
+        const displayName = (emp.displayName || '').trim();
+        const code = emp.employeeId;
+        inactiveNames.push(displayName ? `${displayName} (${code})` : code);
+      } else {
+        const displayName = (emp.displayName || '').trim();
+        unqualifiedNames.push(displayName || emp.employeeId);
+      }
+    }
+
+    const errorParts: string[] = [];
+
+    if (unqualifiedNames.length > 0) {
+      errorParts.push(
+        `Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: ${unqualifiedNames.join(', ')}. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.`
+      );
+    }
+
+    if (inactiveNames.length > 0) {
+      const prefix = errorParts.length === 0
+        ? 'Không thể lưu nhóm vì các nhân sự sau đã ngừng hoạt động: '
+        : 'Các nhân sự sau đã ngừng hoạt động: ';
+      errorParts.push(
+        `${prefix}${inactiveNames.join(', ')}. Vui lòng kiểm tra trạng thái nhân sự hoặc xóa khỏi nhóm.`
+      );
+    }
+
+    if (missingCodes.length > 0) {
+      const prefix = errorParts.length === 0
+        ? 'Không thể lưu nhóm vì không tìm thấy nhân sự có mã: '
+        : 'Không tìm thấy nhân sự có mã: ';
+      errorParts.push(
+        `${prefix}${missingCodes.join(', ')}. Vui lòng kiểm tra hoặc chọn lại nhân sự.`
+      );
+    }
+
+    return errorParts.join(' ');
   }
 
   public async deactivateTeam(teamId: string): Promise<void> {

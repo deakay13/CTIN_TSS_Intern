@@ -13,6 +13,11 @@ export class TicketRoutingAdapter {
     return this.gateway.suggestTeam(context);
   }
 
+  public async loadAssignmentCandidates(context: ITicketRoutingContext) {
+    if (!this.gateway.getAssignmentCandidates) return undefined;
+    return this.gateway.getAssignmentCandidates(context);
+  }
+
   public listActiveRoutingScopes() {
     return this.gateway.listActiveRoutingScopes();
   }

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import { toTicketSerialLookupMessage } from "./ticketSerialLookupMessage";
+import { deriveTicketRoutingPresentation } from "./ticketRoutingRecommendationPresentation";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
@@ -140,9 +141,14 @@ export const useTicketFormVM = ({
   const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
   const routingRequestRef = React.useRef(0);
   const serialLookupRequestRef = React.useRef(0);
+  const initialSerialRef = React.useRef((initialValues.serial || "").trim());
   const [serialLookupStatus, setSerialLookupStatus] = React.useState<"idle" | "checking" | "found" | "notFound" | "error">("idle");
   const [serialLookupMessage, setSerialLookupMessage] = React.useState<string | undefined>();
   const [serialProjectIds, setSerialProjectIds] = React.useState<readonly number[]>([]);
+
+  React.useEffect(() => () => {
+    serialLookupRequestRef.current += 1;
+  }, []);
 
   React.useEffect(() => {
     if (severityConfigurationMessage) {
@@ -510,6 +516,15 @@ export const useTicketFormVM = ({
     }
   }, [onSerialResolved, resolveSerial, values.serial]);
 
+  React.useEffect(() => {
+    // Intake prefill must pass the same lookup as a manually selected serial.
+    // Consume it once; rerenders and later user edits must not restart it.
+    if (!initialSerialRef.current || !resolveSerial || serialLookupRequestRef.current !== 0) return;
+    const serialNumber = initialSerialRef.current;
+    initialSerialRef.current = "";
+    void checkSerial(serialNumber);
+  }, [checkSerial, resolveSerial]);
+
   const updateField = <K extends TicketFormField>(field: K, value: ITicketFormValues[K]): void => {
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => {
@@ -525,6 +540,27 @@ export const useTicketFormVM = ({
     const cust = supportCustomers.find((c) => c.id === values.customerId);
     const proj = supportProjects.find((p) => p.id === (values.supportProjectId ?? values.projectId));
     const dev = supportDevices.find((d) => d.id === values.deviceId);
+    const sev = severityOptions.find((s) => s.id === values.severityId);
+
+    const routingPresentation = deriveTicketRoutingPresentation({
+      scopeResolutionState: currentScopeState,
+      scopeStatus: values.scopeStatus,
+      hasRoutingResolver: Boolean(resolveRoutingRecommendation),
+      hasCustomerSelection: values.customerId !== undefined,
+      customerCode: cust?.code,
+      hasProjectSelection: selectedProjectId !== undefined,
+      projectCode: proj?.code,
+      hasSeveritySelection: values.severityId !== undefined,
+      severityCode: sev?.code,
+      isResolvingSla,
+      slaResolutionError,
+      slaNotConfigured: slaResolution?.state === "NotConfigured",
+      slaPolicyCode: slaResolution?.policyCode,
+      isResolvingRouting,
+      routingError,
+      routingRecommendation,
+    });
+
     const formatTarget = (minutes: number | undefined, dueAt?: Date): string | undefined => {
       if (dueAt) return `Hạn ${dueAt.toLocaleString("vi-VN")}`;
       if (minutes === undefined) return undefined;
@@ -545,6 +581,7 @@ export const useTicketFormVM = ({
         ? `${routingRecommendation.suggestedTeam.teamName} (${routingRecommendation.suggestedTeam.teamCode})`
         : undefined,
       routingRecommendation,
+      routingPresentation,
       isProjectActive: currentScopeState === "OutOfScope" ? true : Boolean(proj && proj.isActive !== false),
       hasEnoughData: currentScopeState === "OutOfScope"
         ? Boolean(values.serial.trim() && slaResolution?.policyCode && values.priority && values.ticketType
@@ -554,8 +591,9 @@ export const useTicketFormVM = ({
       slaResolutionError,
       isResolvingRouting,
       routingError,
+      hasRoutingConnection: Boolean(resolveRoutingRecommendation),
     };
-  }, [values, supportCustomers, supportProjects, supportDevices, slaResolution, isResolvingSla, slaResolutionError, routingRecommendation, isResolvingRouting, routingError]);
+  }, [values, supportCustomers, supportProjects, supportDevices, severityOptions, selectedProjectId, resolveRoutingRecommendation, slaResolution, isResolvingSla, slaResolutionError, routingRecommendation, isResolvingRouting, routingError, currentScopeState]);
 
   // Confirm Summary
   const confirmSummary = React.useMemo<ITicketConfirmSummary>(() => {

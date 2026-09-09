@@ -21,7 +21,9 @@ import { Modal, ModalPrimaryButton, ModalSecondaryButton, useToast } from '@core
 import { ROUTING_PRIORITY_SUGGESTIONS } from '../../constants';
 import { ITeamScope, ScopeType } from '../../domain/models/TeamScope';
 import { RoutingPriorityPolicy } from '../../domain/policies/RoutingPriorityPolicy';
+import { TeamScopeTaxonomyPolicy } from '../../domain/policies/TeamScopeTaxonomyPolicy';
 import { useTeamScopeReferenceData } from '../hooks/useTeamScopeReferenceData';
+import { TeamScopeTaxonomyFields } from './TeamScopeTaxonomyFields';
 import type { TeamScopeReferenceService } from '../../services/TeamScopeReferenceService';
 
 export interface ITeamScopeFormDialogProps {
@@ -37,8 +39,7 @@ export interface ITeamScopeFormDialogProps {
 const SCOPE_TYPE_OPTIONS: IDropdownOption[] = [
   { key: 'Project', text: 'Theo dự án', data: { iconName: 'ProjectCollection' } },
   { key: 'Customer', text: 'Theo khách hàng', data: { iconName: 'Contact' } },
-  { key: 'Technology', text: 'Theo công nghệ', data: { iconName: 'Code' } },
-  { key: 'Specialization', text: 'Theo chuyên môn', data: { iconName: 'DependencyAdd' } },
+  { key: 'DomainRouting', text: 'Theo Lĩnh vực / Chuyên môn / Công nghệ', data: { iconName: 'BulletedList' } },
   { key: 'Region', text: 'Theo khu vực địa lý', data: { iconName: 'Globe' } },
   { key: 'SLA', text: 'Theo cam kết SLA', data: { iconName: 'Clock' } },
   { key: 'Severity', text: 'Theo mức độ sự cố', data: { iconName: 'Warning' } },
@@ -165,6 +166,7 @@ const SCOPE_ICON_MAP: Record<ScopeType, string> = {
   Technology: 'Code',
   Specialization: 'DependencyAdd',
   Domain: 'BulletedList',
+  DomainRouting: 'BulletedList',
   Region: 'Globe',
   SLA: 'Clock',
   Severity: 'Warning',
@@ -243,10 +245,17 @@ const PLACEHOLDER_BY_SCOPE: Record<ScopeType, string> = {
   Technology: 'Chọn công nghệ từ danh mục ADM',
   Specialization: 'Chọn chuyên môn từ danh mục ADM',
   Domain: 'Chọn lĩnh vực từ danh mục ADM',
+  DomainRouting: 'Chọn Lĩnh vực, Chuyên môn và Công nghệ từ danh mục ADM',
   Region: 'Ví dụ: NORTH, CENTRAL, SOUTH, ALL...',
   SLA: 'Ví dụ: SLA-247, SLA-BASIC...',
   Severity: 'Ví dụ: SEV1, SEV2, CRITICAL...',
   Default: 'Quy tắc mặc định không cần nhập giá trị',
+};
+
+const suggestTaxonomyPriority = (specializationKey: string, technologyKey: string): number => {
+  if (technologyKey) return ROUTING_PRIORITY_SUGGESTIONS.Technology;
+  if (specializationKey) return ROUTING_PRIORITY_SUGGESTIONS.Specialization;
+  return ROUTING_PRIORITY_SUGGESTIONS.DomainRouting;
 };
 
 export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
@@ -261,62 +270,180 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
   const [scopeType, setScopeType] = React.useState<ScopeType>('Project');
   const [scopeValueKey, setScopeValueKey] = React.useState<string>('');
   const [scopeValueError, setScopeValueError] = React.useState<string | undefined>();
+  const [domainKey, setDomainKey] = React.useState<string>('');
+  const [specializationKey, setSpecializationKey] = React.useState<string>('');
+  const [technologyKey, setTechnologyKey] = React.useState<string>('');
+  const [taxonomyValidationError, setTaxonomyValidationError] = React.useState<string | undefined>();
   const [priorityInput, setPriorityInput] = React.useState<string>('10');
   const [priorityError, setPriorityError] = React.useState<string | undefined>();
   const priorityWasEditedRef = React.useRef<boolean>(false);
   const [isActive, setIsActive] = React.useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const [saveError, setSaveError] = React.useState<string | undefined>();
   const scopeValueComboBoxRef = React.useRef<IComboBox>(null);
+  const openGenerationRef = React.useRef<number>(0);
+  const hydratedScopeIdRef = React.useRef<string | undefined>(undefined);
 
   const toast = useToast();
 
-  const { options, isLoading, error: fetchError, reload } = useTeamScopeReferenceData(scopeType, referenceService);
-  const isTaxonomyScope = scopeType === 'Domain' || scopeType === 'Technology' || scopeType === 'Specialization';
+  const { options, taxonomy, isLoading, error: fetchError, reload } = useTeamScopeReferenceData(scopeType, referenceService);
+  const isTechnicalMode = scopeType === 'DomainRouting';
 
   React.useEffect(() => {
-    if (isOpen) {
-      setPriorityError(undefined);
-      setScopeValueError(undefined);
-      setIsSubmitting(false);
-      if (initialScope) {
+    if (!isOpen) return;
+    setPriorityError(undefined);
+    setScopeValueError(undefined);
+    setTaxonomyValidationError(undefined);
+    setSaveError(undefined);
+    setIsSubmitting(false);
+    // Every open (including reopening the same record id) starts a new
+    // generation so a late result from a previous session is never applied.
+    openGenerationRef.current += 1;
+
+    if (initialScope) {
+      priorityWasEditedRef.current = true;
+      setPriorityInput(String(initialScope.priority));
+      setIsActive(initialScope.isActive);
+      setDomainKey('');
+      setSpecializationKey('');
+      setTechnologyKey('');
+      if (TeamScopeTaxonomyPolicy.isTechnical(initialScope.scopeType)) {
+        setScopeType('DomainRouting');
+        setScopeValueKey('');
+        hydratedScopeIdRef.current = undefined;
+      } else {
         setScopeType(initialScope.scopeType);
         setScopeValueKey(initialScope.scopeValueKey || '');
-        priorityWasEditedRef.current = true;
-        setPriorityInput(String(initialScope.priority));
-        setIsActive(initialScope.isActive);
-      } else {
-        setScopeType('Project');
-        setScopeValueKey('');
-        priorityWasEditedRef.current = false;
-        setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS.Project));
-        setIsActive(true);
       }
+    } else {
+      setScopeType('Project');
+      setScopeValueKey('');
+      setDomainKey('');
+      setSpecializationKey('');
+      setTechnologyKey('');
+      priorityWasEditedRef.current = false;
+      setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS.Project));
+      setIsActive(true);
+      hydratedScopeIdRef.current = undefined;
     }
-  }, [isOpen, initialScope]);
+  }, [isOpen, initialScope, teamId]);
+
+  // Restores the full Domain/Specialization/Technology chain for an existing
+  // technical record only after the taxonomy is ready, and only once per
+  // record so a slow fetch never re-applies stale values.
+  React.useEffect(() => {
+    if (!isOpen || !initialScope || !taxonomy) return;
+    if (!TeamScopeTaxonomyPolicy.isTechnical(initialScope.scopeType)) return;
+    if (hydratedScopeIdRef.current === initialScope.id) return;
+
+    try {
+      const selection = TeamScopeTaxonomyPolicy.hydrateSelection(initialScope, taxonomy);
+      setDomainKey(selection.domainKey);
+      setSpecializationKey(selection.specializationKey);
+      setTechnologyKey(selection.technologyKey);
+      setTaxonomyValidationError(undefined);
+      // Only lock on success; a failed hydration retries automatically the
+      // next time a fresh taxonomy snapshot arrives (e.g. after Tải lại).
+      hydratedScopeIdRef.current = initialScope.id;
+    } catch (err) {
+      setDomainKey('');
+      setSpecializationKey('');
+      setTechnologyKey('');
+      setTaxonomyValidationError(err instanceof Error ? err.message : String(err));
+    }
+  }, [isOpen, initialScope, taxonomy]);
+
+  const handleDomainChange = (key: string) => {
+    setDomainKey(key);
+    setSpecializationKey('');
+    setTechnologyKey('');
+    setTaxonomyValidationError(undefined);
+    setSaveError(undefined);
+    if (!priorityWasEditedRef.current) {
+      setPriorityInput(String(suggestTaxonomyPriority('', '')));
+    }
+  };
+
+  const handleSpecializationChange = (key: string) => {
+    setSpecializationKey(key);
+    setTechnologyKey('');
+    setTaxonomyValidationError(undefined);
+    setSaveError(undefined);
+    if (!priorityWasEditedRef.current) {
+      setPriorityInput(String(suggestTaxonomyPriority(key, '')));
+    }
+  };
+
+  const handleTechnologyChange = (key: string) => {
+    setTechnologyKey(key);
+    setTaxonomyValidationError(undefined);
+    setSaveError(undefined);
+    if (!priorityWasEditedRef.current) {
+      setPriorityInput(String(suggestTaxonomyPriority(specializationKey, key)));
+    }
+  };
 
   const handleSave = async () => {
+    if (isSubmitting) return;
+    const savingGeneration = openGenerationRef.current;
+    setSaveError(undefined);
+
     const parsedPriority = Number(priorityInput);
     const nextPriorityError = RoutingPriorityPolicy.getError(parsedPriority);
-    let hasError = false;
+    const errors: string[] = [];
 
     if (nextPriorityError) {
       setPriorityError(nextPriorityError);
-      hasError = true;
+      errors.push(nextPriorityError);
     } else {
       setPriorityError(undefined);
     }
 
-    if (scopeType !== 'Default' && !scopeValueKey.trim()) {
-      setScopeValueError('Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.');
-      hasError = true;
-    } else if (isTaxonomyScope && !options.some((option) => String(option.key) === scopeValueKey.trim())) {
-      setScopeValueError('Vui lòng chọn một giá trị đang hoạt động trong danh mục ADM.');
-      hasError = true;
-    } else {
+    let resolvedTaxonomy: { scopeType: ScopeType; scopeValueKey: string } | undefined;
+
+    if (isTechnicalMode) {
       setScopeValueError(undefined);
+      if (isLoading) {
+        const msg = 'Danh mục đang tải. Vui lòng đợi trước khi lưu.';
+        setTaxonomyValidationError(msg);
+        errors.push(msg);
+      } else if (fetchError) {
+        const msg = 'Không thể tải danh mục. Vui lòng thử lại trước khi lưu.';
+        setTaxonomyValidationError(msg);
+        errors.push(msg);
+      } else if (!taxonomy || taxonomy.domains.length === 0) {
+        const msg = 'Danh mục Lĩnh vực/Chuyên môn/Công nghệ đang trống. Vui lòng bổ sung danh mục trước khi lưu.';
+        setTaxonomyValidationError(msg);
+        errors.push(msg);
+      } else {
+        try {
+          resolvedTaxonomy = TeamScopeTaxonomyPolicy.resolveSelection({ domainKey, specializationKey, technologyKey }, taxonomy);
+          setTaxonomyValidationError(undefined);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setTaxonomyValidationError(msg);
+          errors.push(msg);
+        }
+      }
+    } else {
+      setTaxonomyValidationError(undefined);
+      if (scopeType !== 'Default' && (isLoading || fetchError)) {
+        const msg = 'Danh mục đang tải hoặc lỗi. Vui lòng thử lại trước khi lưu.';
+        setScopeValueError(msg);
+        errors.push(msg);
+      } else if (scopeType !== 'Default' && !scopeValueKey.trim()) {
+        const msg = 'Vui lòng nhập Mã giá trị cho loại phạm vi đã chọn.';
+        setScopeValueError(msg);
+        errors.push(msg);
+      } else {
+        setScopeValueError(undefined);
+      }
     }
 
-    if (hasError) {
+    if (errors.length > 0) {
+      setSaveError(errors.length > 1
+        ? `Vui lòng sửa ${errors.length} lỗi: ${errors.join(' ')}`
+        : errors[0]);
       return;
     }
 
@@ -326,28 +453,35 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
         id: initialScope?.id,
         teamId,
         teamCode,
-        scopeType,
-        scopeValueKey: scopeType === 'Default' ? undefined : scopeValueKey.trim(),
+        scopeType: resolvedTaxonomy ? resolvedTaxonomy.scopeType : scopeType,
+        scopeValueKey: scopeType === 'Default'
+          ? undefined
+          : resolvedTaxonomy
+            ? resolvedTaxonomy.scopeValueKey
+            : scopeValueKey.trim(),
         priority: parsedPriority,
         isActive,
       });
     } catch (err) {
+      if (openGenerationRef.current !== savingGeneration) return;
       const msg = err instanceof Error ? err.message : String(err);
+      setSaveError(msg);
       toast.error(msg, { title: 'Lỗi' });
     } finally {
-      setIsSubmitting(false);
+      if (openGenerationRef.current === savingGeneration) setIsSubmitting(false);
     }
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onDismiss}
+      onClose={() => { if (!isSubmitting) onDismiss(); }}
       title={initialScope ? 'Chỉnh sửa quy tắc phạm vi' : 'Thêm quy tắc phạm vi mới'}
       headerIcon="Filter"
       size="medium"
       closeOnOverlayClick={!isSubmitting}
       closeOnEscape={!isSubmitting}
+      showCloseButton={!isSubmitting}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', width: '100%' }}>
           <ModalSecondaryButton onClick={onDismiss} disabled={isSubmitting}>
@@ -355,7 +489,11 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           </ModalSecondaryButton>
           <ModalPrimaryButton
             loading={isSubmitting}
-            disabled={isSubmitting || (scopeType !== 'Default' && (isLoading || Boolean(fetchError)))}
+            disabled={
+              isSubmitting ||
+              (scopeType !== 'Default' && (isLoading || Boolean(fetchError))) ||
+              (isTechnicalMode && (Boolean(taxonomyValidationError) || !taxonomy?.domains.length))
+            }
             onClick={handleSave}
           >
             {initialScope ? 'Cập nhật' : 'Lưu quy tắc'}
@@ -369,10 +507,17 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
           <strong style={{ fontSize: '13px', color: '#0f172a' }}>{teamCode}</strong>
         </div>
 
+        {saveError && (
+          <MessageBar messageBarType={MessageBarType.error} aria-label="Lỗi lưu quy tắc phạm vi">
+            {saveError}
+          </MessageBar>
+        )}
+
         <Dropdown
           aria-label="Loại phạm vi"
           label="Loại phạm vi"
           required
+          disabled={isSubmitting}
           selectedKey={scopeType}
           options={SCOPE_TYPE_OPTIONS}
           styles={FORM_DROPDOWN_STYLES}
@@ -420,24 +565,45 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             if (option) {
               const newType = option.key as ScopeType;
               setScopeType(newType);
+              setScopeValueError(undefined);
+              setTaxonomyValidationError(undefined);
               if (!priorityWasEditedRef.current) {
                 setPriorityInput(String(ROUTING_PRIORITY_SUGGESTIONS[newType]));
               }
-              if (newType === 'Default') {
+              if (newType === 'Default' || newType === 'DomainRouting') {
                 setScopeValueKey('');
               }
+              setDomainKey('');
+              setSpecializationKey('');
+              setTechnologyKey('');
             }
           }}
         />
 
-        {scopeType !== 'Default' ? (
+        {scopeType === 'DomainRouting' ? (
+          <TeamScopeTaxonomyFields
+            taxonomy={taxonomy}
+            isLoading={isLoading}
+            error={fetchError}
+            onReload={reload}
+            domainKey={domainKey}
+            specializationKey={specializationKey}
+            technologyKey={technologyKey}
+            validationError={taxonomyValidationError}
+            disabled={isSubmitting}
+            comboBoxStyles={FORM_COMBO_BOX_STYLES}
+            onDomainChange={handleDomainChange}
+            onSpecializationChange={handleSpecializationChange}
+            onTechnologyChange={handleTechnologyChange}
+          />
+        ) : scopeType !== 'Default' ? (
           <div>
             <ComboBox
               aria-label="Mã giá trị phạm vi"
               label="Mã giá trị"
               required
               componentRef={scopeValueComboBoxRef}
-              allowFreeform={!isTaxonomyScope}
+              allowFreeform
               autoComplete="on"
               options={options}
               useComboBoxAsMenuWidth={true}
@@ -454,7 +620,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
               selectedKey={scopeValueKey || undefined}
               errorMessage={scopeValueError}
               placeholder={isLoading ? "Đang tải dữ liệu..." : PLACEHOLDER_BY_SCOPE[scopeType]}
-              disabled={isLoading || !!fetchError}
+              disabled={isSubmitting || isLoading || !!fetchError}
               onClick={() => {
                 if (!isLoading && !fetchError) {
                   scopeValueComboBoxRef.current?.focus(true);
@@ -541,6 +707,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             min={1}
             max={999}
             step={1}
+            disabled={isSubmitting}
             errorMessage={priorityError}
             styles={FORM_TEXT_FIELD_STYLES}
             onChange={(_, val) => {
@@ -565,6 +732,7 @@ export const TeamScopeFormDialog: React.FC<ITeamScopeFormDialogProps> = ({
             onText="Kích hoạt"
             offText="Tắt"
             checked={isActive}
+            disabled={isSubmitting}
             onChange={(_, checked) => setIsActive(!!checked)}
           />
         </div>

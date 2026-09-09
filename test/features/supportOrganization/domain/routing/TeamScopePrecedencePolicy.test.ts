@@ -24,11 +24,26 @@ describe('TeamScopePrecedencePolicy', () => {
       Customer: 1,
       Technology: 2,
       Specialization: 3,
-      Region: 4,
-      SLA: 5,
-      Severity: 5,
-      Default: 6,
+      DomainRouting: 4,
+      Region: 5,
+      SLA: 6,
+      Severity: 6,
+      Default: 7,
+      // Legacy group-profile rank; never matches or ranks in routing.
+      Domain: 3,
     });
+  });
+
+  it('ranks DomainRouting between Specialization and Region at the same Priority', () => {
+    const decisive = TeamScopePrecedencePolicy.getDecisiveScope([
+      scope('domain-routing', 'DomainRouting', 10),
+      scope('region', 'Region', 10),
+    ]);
+
+    expect(decisive).toMatchObject({ id: 'domain-routing', scopeType: 'DomainRouting' });
+    expect(TeamScopePrecedencePolicy.getRank('Specialization')).toBeLessThan(
+      TeamScopePrecedencePolicy.getRank('DomainRouting'),
+    );
   });
 
   it('uses the smallest Priority before scope precedence without mutating the input', () => {
@@ -59,8 +74,8 @@ describe('TeamScopePrecedencePolicy', () => {
       scope('sla-z', 'SLA', 10, 'Z'),
     ]);
 
-    expect(TeamScopePrecedencePolicy.getRank('SLA')).toBe(5);
-    expect(TeamScopePrecedencePolicy.getRank('Severity')).toBe(5);
+    expect(TeamScopePrecedencePolicy.getRank('SLA')).toBe(6);
+    expect(TeamScopePrecedencePolicy.getRank('Severity')).toBe(6);
     expect(decisive).toMatchObject({ id: 'severity-a', scopeType: 'Severity' });
   });
 });

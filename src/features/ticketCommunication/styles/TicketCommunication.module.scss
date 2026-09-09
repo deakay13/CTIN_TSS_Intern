@@ -13,6 +13,7 @@
 .header { display: flex; justify-content: space-between; gap: 12px; h3 { margin: 0; } p { margin: 4px 0 12px; color: #605e5c; } }
 .workspace { display: grid; grid-template-columns: minmax(220px, 30%) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
 .listPane, .detailPane { min-width: 0; }
+.detailPane:only-child { grid-column: 1 / -1; }
 .threadList { display: grid; gap: 8px; }
 .threadButton, .threadButtonSelected { width: 100%; height: auto; padding: 10px; text-align: left; }
 .threadButtonSelected { border-color: #0078d4; background: #f3f9fd; }
@@ -29,10 +30,24 @@
 .fileLabel { display: grid; gap: 6px; font-weight: 600; input { font-weight: 400; } }
 .confirmation { display: grid; gap: 4px; padding: 12px; border: 1px solid #c7e0f4; border-radius: 4px; background: #f3f9fd; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.reconcileButton { min-height: 44px; height: auto; max-width: 100%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .profileForm { display: grid; gap: 12px; }
+.profileManagerBar { display: grid; gap: 8px; margin-top: 8px; }
+.profileActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.profileActionButton { border: 1px solid #8a8886; font-weight: 600; }
 
 @media (max-width: 1024px) {
   .workspace { grid-template-columns: minmax(180px, 36%) minmax(0, 1fr); }
+}
+
+@media (min-width: 1025px) {
+  .workspace { grid-template-columns: minmax(220px, 30%) minmax(0, 1fr); }
+  .profileActions { flex-direction: row; }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .workspace { grid-template-columns: minmax(180px, 36%) minmax(0, 1fr); }
+  .profileActions { flex-wrap: wrap; }
 }
 
 @media (max-width: 768px) {
@@ -41,4 +56,5 @@
   .vendorOpenBar { align-items: stretch; > div { min-width: 0; width: 100%; } }
   .messageList { max-height: none; }
   .actions > button { width: 100%; }
+  .profileActions { flex-direction: column; > button { width: 100%; } }
 }

@@ -11,12 +11,16 @@ export interface IResponsivePivotHeaderProps {
   selectedKey: string;
   onSelectTab: (key: string) => void;
   items: IPivotTabItem[];
+  style?: React.CSSProperties;
+  className?: string;
 }
 
 export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
   selectedKey,
   onSelectTab,
   items,
+  style,
+  className,
 }) => {
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
   const [isMouseDown, setIsMouseDown] = React.useState(false);
@@ -121,6 +125,7 @@ export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
 
   return (
     <div
+      className={className}
       style={{
         position: "relative",
         backgroundColor: "#ffffff",
@@ -131,15 +136,18 @@ export const ResponsivePivotHeader: React.FC<IResponsivePivotHeaderProps> = ({
         userSelect: "none",
         width: "100%",
         boxSizing: "border-box",
+        ...style,
       }}
     >
       <style>{`
         .adm-tab-scroll-container::-webkit-scrollbar {
-          display: none;
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
         }
         .adm-tab-scroll-container {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
+          -ms-overflow-style: none !important;
+          scrollbar-width: none !important;
         }
       `}</style>
 

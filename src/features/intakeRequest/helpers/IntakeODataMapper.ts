@@ -2,6 +2,7 @@ import { formatSupportText } from "@features/supportCore";
 import type { TicketSeverity, TicketSource } from "@features/supportCore";
 import type { IIntakeRequest, IntakeRequestStatus, IIntakeAttachment } from "../models/IIntakeRequest";
 import { formatCurrentIntakeEmailBody } from "./intakeEmailBodyPresentation";
+import { readIntakeEmailCc } from "./intakeEmailCcMapper";
 
 export class IntakeODataMapper {
   public static sanitizeText(raw?: unknown): string {
@@ -27,11 +28,15 @@ export class IntakeODataMapper {
     if (/duplicate|duplicated|trùng lặp/i.test(str)) return "Duplicate";
     if (/completed|hoàn tất/i.test(str)) return "Completed";
     if (/archived|lưu trữ/i.test(str)) return "Archived";
+    // INT-EMAIL-02 statuses – matched before the legacy Confirmed fallback
+    if (/^needsreview$|^needs_review$|^chờ xem xét$/i.test(str)) return "NeedsReview";
+    if (/^routed$/i.test(str)) return "Routed";
     // Intake is confirmed automatically when it is received. Keep legacy
     // New/InReview and other non-terminal values readable as the new
     // actionable Confirmed state.
     return "Confirmed";
   }
+
 
   public static getSeverityVal(rawItem: Record<string, unknown>): TicketSeverity {
     const candidateStrings: string[] = [];
@@ -167,6 +172,7 @@ export class IntakeODataMapper {
         contentHash: item.ContentHash ? String(item.ContentHash) : `gen-${Math.abs(Array.from(subjectVal + rawBody).reduce((hash, char) => (hash << 5) - hash + char.charCodeAt(0), 0) | 0).toString(16)}`,
         senderName: resolvedSenderName,
         senderEmail: senderEmailVal,
+        emailCcRecipients: readIntakeEmailCc(item.CcRecipientsJson),
         senderPhone: senderPhoneVal || undefined,
         subject: subjectVal,
         bodyOriginal: rawBody,
@@ -203,6 +209,15 @@ export class IntakeODataMapper {
         alerts: computedAlerts.length > 0 ? computedAlerts : [],
         sourceReferenceUrl: refUrlVal,
         attachments: [] as IIntakeAttachment[],
+        // INT-EMAIL-02: email classification projection (optional; absent on non-email rows)
+        intakeIdempotencyKey: item.IntakeIdempotencyKey ? String(item.IntakeIdempotencyKey) : undefined,
+        emailClassification: item.Classification ? String(item.Classification) : undefined,
+        classificationReason: item.ClassificationReason ? String(item.ClassificationReason) : undefined,
+        classificationStatus: item.ClassificationStatus ? String(item.ClassificationStatus) : undefined,
+        mailboxFolder: item.MailboxFolder ? String(item.MailboxFolder) : undefined,
+        moveStatus: item.MoveStatus ? String(item.MoveStatus) : undefined,
+        matchedTicketId: item.MatchedTicketIdId ? Number(item.MatchedTicketIdId) : undefined,
+        matchedThreadKey: item.MatchedThreadKey ? String(item.MatchedThreadKey) : undefined,
       };
     });
   }

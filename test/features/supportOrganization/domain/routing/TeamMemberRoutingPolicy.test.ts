@@ -4,7 +4,7 @@ import type { ISupportTeam } from '../../../../../src/features/supportOrganizati
 import type { ITeamMember } from '../../../../../src/features/supportOrganization/domain/models/TeamMember';
 import type { ITssEmployee } from '../../../../../src/features/supportOrganization/domain/models/TssEmployee';
 import type { IResolvedTeamRoutingContext } from '../../../../../src/features/supportOrganization/domain/policies/TeamRoutingProfilePolicy';
-import { TEAM_REGIONS, TEAM_MEMBER_ROLES, TSS_ROLES } from '../../../../../src/features/supportOrganization/constants';
+import { TEAM_REGIONS, TEAM_MEMBER_ROLES, TSS_ROLES, normalizeTeamRegionKey } from '../../../../../src/features/supportOrganization/constants';
 
 const team: ISupportTeam = {
   id: 'team-south',
@@ -74,8 +74,71 @@ const context: IResolvedTeamRoutingContext = {
 };
 
 describe('TeamMemberRoutingPolicy', () => {
+  it('accepts any active specialization in the Domain while retaining capability validity and region checks', () => {
+    const domainOnly = { ...context, specializationId: undefined, specializationCode: undefined, specializationName: undefined };
+    const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, snapshot, domainOnly);
+    expect(result.eligibleMemberCount).toBe(2);
+    for (const invalid of [{ isActive: false }, { effectiveTo: '2025-01-01' }, { region: TEAM_REGIONS.NORTH }, { domainId: 99 }]) {
+      const filtered = TeamMemberRoutingPolicy.evaluate(team, members, employees,
+        { ...snapshot, capabilities: [snapshot.capabilities[0], { ...snapshot.capabilities[1], ...invalid }] }, domainOnly);
+      expect(filtered.eligibleMemberCount).toBe(1);
+      expect(filtered.eligibleMemberIds).toContain('minh@example.com');
+      expect(filtered.eligibleMemberIds).not.toContain('an@example.com');
+    }
+  });
+  it.each([
+    ['All', ['NV-101', 'NV-102']],
+    ['Toàn quốc', ['NV-101', 'NV-102']],
+    ['Miền Bắc', ['NV-101', 'NV-102']],
+    ['North', ['NV-101', 'NV-102']],
+    ['Miền Nam', ['NV-102']],
+    ['South', ['NV-102']],
+  ])('keeps candidate capabilities consistent with resolved routing for region %s', (region, expectedEmployees) => {
+    const coverageSnapshot: IEmployeeCapabilitySnapshot = {
+      ...snapshot,
+      capabilities: [
+        { ...snapshot.capabilities[0], region: TEAM_REGIONS.NORTH },
+        { ...snapshot.capabilities[0], id: 203, employeeId: 102, region: TEAM_REGIONS.ALL },
+      ],
+    };
+    const candidates = TeamMemberRoutingPolicy.listAssignmentCandidates(team, members, employees, coverageSnapshot, { region: region as string });
+    const decision = TeamMemberRoutingPolicy.evaluate(team, members, employees, coverageSnapshot, {
+      ...context, region: normalizeTeamRegionKey(region as string)!,
+    });
+    expect(candidates.filter((candidate) => candidate.specializationIds.includes(11)).map((candidate) => candidate.employeeId).sort()).toEqual(expectedEmployees);
+    expect(decision.eligibleMemberIds.map((identity) => identity.toUpperCase()).filter((identity) => identity.startsWith('NV-')).sort()).toEqual(expectedEmployees);
+  });
+
+  it('projects each active employee and only their effective specialization IDs for the ticket region', () => {
+    const result = TeamMemberRoutingPolicy.listAssignmentCandidates(
+      { ...team, region: TEAM_REGIONS.NORTH }, members, employees,
+      { ...snapshot, capabilities: [snapshot.capabilities[0], { ...snapshot.capabilities[1], region: TEAM_REGIONS.NORTH }] },
+      { region: TEAM_REGIONS.SOUTH },
+    );
+    expect(result).toEqual([
+      expect.objectContaining({ email: 'minh@example.com', specializationIds: [11] }),
+      expect.objectContaining({ email: 'an@example.com', specializationIds: [] }),
+    ]);
+    expect(TeamMemberRoutingPolicy.listAssignmentCandidates(
+      { ...team, status: 'Inactive' }, members, employees, snapshot, {},
+    )).toEqual([]);
+  });
   beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2026-09-05T00:00:00Z')); });
   afterEach(() => { jest.useRealTimers(); });
+
+  it('candidate skills exclude expired, inactive and other-project capabilities without hiding manual members', () => {
+    for (const overrides of [{ effectiveTo: '2025-01-01' }, { effectiveFrom: '2027-01-01' },
+      { isActive: false }, { projectId: 99, projectCode: 'OTHER' }]) {
+      const result = TeamMemberRoutingPolicy.listAssignmentCandidates(team, members, employees,
+        { ...snapshot, capabilities: [{ ...snapshot.capabilities[0], ...overrides }] }, { projectKey: 'CURRENT' });
+      expect(result).toHaveLength(2);
+      expect(result.every((candidate) => candidate.specializationIds.length === 0)).toBe(true);
+    }
+    expect(TeamMemberRoutingPolicy.listAssignmentCandidates(team,
+      members.map((member) => ({ ...member, status: 'Inactive' })), employees, snapshot, {})).toEqual([]);
+    expect(TeamMemberRoutingPolicy.listAssignmentCandidates(team, members,
+      employees.map((employee) => ({ ...employee, status: 'Inactive' })), snapshot, {})).toEqual([]);
+  });
 
   it.each([101, 102])('does not combine skills and regions from separate capability records (owner %s)', (secondOwner) => {
     const result = TeamMemberRoutingPolicy.evaluate(team, members, employees, {

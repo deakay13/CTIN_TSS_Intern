@@ -18,14 +18,11 @@ import type {
 import type { IIntakeQueryRepository } from "../models/IIntakeRepositories";
 import { IntakeODataMapper } from "../helpers/IntakeODataMapper";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
+import { intakeDiagnosticError, intakeDiagnosticFilter, intakeDiagnosticUrl, logIntakeDiagnostic, nextIntakeDiagnosticId } from "../helpers/intakeDiagnostics";
 
 export const MOCK_INTAKE_REQUESTS: readonly IIntakeRequest[] = [];
 
-// Diagnostic-only counters/logs to detect duplicate Intake fetches within a
-// single page load. Each call to the SharePoint or bridge fetcher logs one
-// JSON line to the console; several entries with the same source close in
-// time reveal redundant calls (e.g. from list + notification summary both
-// requesting the full unfiltered set).
+// Correlate source fetches with their parent load and detect duplicate calls.
 let sharePointIntakeFetchCallCount = 0;
 let bridgeIntakeFetchCallCount = 0;
 const BRIDGE_REQUEST_TIMEOUT_MS = 750;
@@ -35,11 +32,14 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     super(context || ({} as WebPartContext), ENV_TSS_TARGET_SITE_URL);
   }
 
-  private async getBridgeIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+  private async getBridgeIntakeRequests(loadId?: string): Promise<readonly IIntakeRequest[]> {
     const callId = ++bridgeIntakeFetchCallCount;
     const startedAt = performance.now();
     let itemCount = 0;
     let outcome: "success" | "error" = "success";
+    let failure: Record<string, unknown> | undefined;
+    logIntakeDiagnostic("source_start", { loadId, source: "bridge", callId,
+      endpoint: intakeDiagnosticUrl(`${ENV_TSS_INTAKE_BRIDGE_URL}/api/intake/requests`) });
     try {
     const bridgeUrl = String(ENV_TSS_INTAKE_BRIDGE_URL || "").replace(/\/$/, "");
     if (!bridgeUrl) throw new Error("TSS_INTAKE_BRIDGE_URL chÆ°a Ä‘Æ°á»£c cÃ i Ä‘áº·t");
@@ -58,7 +58,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       const errorBody = body as { error?: { message?: unknown } };
-      throw new Error(String(errorBody?.error?.message || `Bridge tráº£ vá» HTTP ${response.status}`));
+      throw Object.assign(new Error(String(errorBody?.error?.message || `Bridge HTTP ${response.status}`)), { status: response.status });
     }
 
     const rawItems = Array.isArray((body as { items?: unknown[] })?.items)
@@ -74,17 +74,19 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     return mapped;
     } catch (error) {
       outcome = "error";
+      failure = intakeDiagnosticError(error);
       throw error;
     } finally {
-      console.log(JSON.stringify({
-        event: "IntakeFetchCall",
+      logIntakeDiagnostic("source_complete", {
+        loadId,
         source: "bridge",
         callId,
         outcome,
+        error: failure,
         itemCount,
         durationMs: Math.round(performance.now() - startedAt),
         timestamp: new Date().toISOString(),
-      }));
+      });
     }
   }
 
@@ -101,11 +103,15 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     }
   }
 
-  private async getSharePointIntakeRequests(): Promise<readonly IIntakeRequest[]> {
+  private async getSharePointIntakeRequests(loadId?: string): Promise<readonly IIntakeRequest[]> {
     const callId = ++sharePointIntakeFetchCallCount;
     const startedAt = performance.now();
     let itemCount = 0;
     let outcome: "success" | "error" | "no-context" = "success";
+    let failure: Record<string, unknown> | undefined;
+    logIntakeDiagnostic("source_start", { loadId, source: "sharepoint", callId,
+      siteUrl: intakeDiagnosticUrl(ENV_TSS_TARGET_SITE_URL || this.context?.pageContext?.web?.absoluteUrl),
+      listTitle: ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, hasClient: Boolean(this.context?.spHttpClient) });
     try {
     if (!this.context || !this.context.spHttpClient) {
       outcome = "no-context";
@@ -127,7 +133,8 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
         }
       }
     } catch (sevErr) {
-      console.error("[IntakeRepository] Unable to pre-fetch TSS_Severity list:", sevErr);
+      logIntakeDiagnostic("lookup_failure", { loadId, source: "sharepoint", listTitle: "TSS_Severity",
+        error: intakeDiagnosticError(sevErr) });
     }
 
     try {
@@ -136,6 +143,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
         select: [
           "*", 
           "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
+          "MatchedTicketId/Id",
           "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
           // ProjectName is a Note field in the live lookup list and cannot be
           // selected through a lookup expansion. Title remains a valid
@@ -144,13 +152,15 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
           "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
         ],
-        expand: ["ConfirmedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial"],
+        expand: ["ConfirmedTicketId", "MatchedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial"],
         orderBy: [{ field: "Created", ascending: false }]
       };
+      logIntakeDiagnostic("sharepoint_query", { loadId, callId, listTitle: ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+        select: queryOptions.select, expand: queryOptions.expand, pageSize: queryOptions.top });
       const queryResult = await this.getAllItems<Record<string, unknown>>(ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, queryOptions);
       items = queryResult || [];
     } catch (err) {
-      console.error("[IntakeRepository] Error fetching TSS_IntakeRequests from SharePoint:", err);
+      failure = intakeDiagnosticError(err);
       throw new Error(`Lỗi tải danh sách Intake từ SharePoint: ${err instanceof Error ? err.message : String(err)}`);
     }
 
@@ -162,17 +172,19 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
     return mapped;
     } catch (error) {
       if (outcome === "success") outcome = "error";
+      failure = failure || intakeDiagnosticError(error);
       throw error;
     } finally {
-      console.log(JSON.stringify({
-        event: "IntakeFetchCall",
+      logIntakeDiagnostic("source_complete", {
+        loadId,
         source: "sharepoint",
         callId,
         outcome,
+        error: failure,
         itemCount,
         durationMs: Math.round(performance.now() - startedAt),
         timestamp: new Date().toISOString(),
-      }));
+      });
     }
   }
 
@@ -215,50 +227,68 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
 
   public async getIntakeRequests(filter?: IIntakeFilter): Promise<readonly IIntakeRequest[]> {
     const dataSource = String(ENV_TSS_INTAKE_DATA_SOURCE || ENV_TSS_DATA_SOURCE).trim().toLowerCase();
+    const loadId = nextIntakeDiagnosticId();
+    logIntakeDiagnostic("load_start", { loadId, dataSource,
+      targetSiteUrl: intakeDiagnosticUrl(ENV_TSS_TARGET_SITE_URL || this.context?.pageContext?.web?.absoluteUrl),
+      pageSiteUrl: intakeDiagnosticUrl(this.context?.pageContext?.web?.absoluteUrl),
+      listTitle: ENV_TSS_INTAKE_REQUESTS_LIST_TITLE, filters: intakeDiagnosticFilter(filter) });
+    const finish = (items: readonly IIntakeRequest[], outcome: string): readonly IIntakeRequest[] => {
+      const filtered = IntakeFilterHelper.filterList(items, filter);
+      logIntakeDiagnostic("load_complete", { loadId, dataSource, outcome, rawCount: items.length,
+        emailCount: items.filter((item) => item.source === "Email" || item.sourceType === "Email").length,
+        filteredCount: filtered.length });
+      return filtered;
+    };
 
     if (dataSource === "bridge") {
       try {
-        return IntakeFilterHelper.filterList(await this.getBridgeIntakeRequests(), filter);
+        return finish(await this.getBridgeIntakeRequests(loadId), "success");
       } catch (bridgeError) {
         // The local Telegram bridge is optional. Keep the notification panel
         // usable by falling back to SharePoint instead of turning an empty or
         // unavailable bridge into a page-level error.
-        console.warn("[IntakeRepository] Telegram bridge unavailable; falling back to SharePoint.", bridgeError);
+        logIntakeDiagnostic("source_fallback", { loadId, from: "bridge", to: "sharepoint", error: intakeDiagnosticError(bridgeError) });
         try {
-          return IntakeFilterHelper.filterList(await this.getSharePointIntakeRequests(), filter);
+          return finish(await this.getSharePointIntakeRequests(loadId), "fallback");
         } catch (sharePointError) {
-          console.warn("[IntakeRepository] SharePoint Intake source unavailable; showing an empty list.", sharePointError);
-          return [];
+          logIntakeDiagnostic("sources_unavailable", { loadId, error: intakeDiagnosticError(sharePointError) });
+          return finish([], "unavailable");
         }
       }
     }
 
     if (dataSource === "hybrid" || dataSource === "bridge+sharepoint") {
       const [bridgeResult, sharePointResult] = await Promise.allSettled([
-        this.getBridgeIntakeRequests(),
-        this.getSharePointIntakeRequests(),
+        this.getBridgeIntakeRequests(loadId),
+        this.getSharePointIntakeRequests(loadId),
       ]);
       const bridgeItems = bridgeResult.status === "fulfilled" ? bridgeResult.value : [];
       const sharePointItems = sharePointResult.status === "fulfilled" ? sharePointResult.value : [];
 
       if (bridgeResult.status === "rejected") {
-        console.warn("[IntakeRepository] Telegram JSON source unavailable; showing SharePoint data only.", bridgeResult.reason);
+        logIntakeDiagnostic("source_fallback", { loadId, from: "bridge", to: "sharepoint", error: intakeDiagnosticError(bridgeResult.reason) });
       }
       if (sharePointResult.status === "rejected") {
-        console.warn("[IntakeRepository] SharePoint source unavailable; showing Telegram JSON data only.", sharePointResult.reason);
+        logIntakeDiagnostic("source_fallback", { loadId, from: "sharepoint", to: "bridge", error: intakeDiagnosticError(sharePointResult.reason) });
       }
       if (bridgeResult.status === "rejected" && sharePointResult.status === "rejected") {
-        console.warn("[IntakeRepository] Telegram JSON and SharePoint sources unavailable; showing an empty Intake list.");
-        return [];
+        logIntakeDiagnostic("sources_unavailable", { loadId });
+        return finish([], "unavailable");
       }
       if (bridgeResult.status === "rejected" && sharePointResult.status === "rejected") {
         throw new Error("Không thể đọc dữ liệu Intake từ Telegram JSON hoặc SharePoint.");
       }
 
-      return IntakeFilterHelper.filterList(this.mergeIntakeRequests(bridgeItems, sharePointItems), filter);
+      return finish(this.mergeIntakeRequests(bridgeItems, sharePointItems),
+        bridgeResult.status === "rejected" || sharePointResult.status === "rejected" ? "partial" : "success");
     }
 
-    return IntakeFilterHelper.filterList(await this.getSharePointIntakeRequests(), filter);
+    try {
+      return finish(await this.getSharePointIntakeRequests(loadId), "success");
+    } catch (error) {
+      logIntakeDiagnostic("load_failure", { loadId, error: intakeDiagnosticError(error) });
+      throw error;
+    }
   }
 
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {

@@ -5,6 +5,7 @@ import SharePointRepository from "../../../repositories/SharePointRepository";
 import { fetchWithRetryAndTimeout } from "../../../helper/httpHelper";
 import { IAuditVersion } from "../../models/IAuditVersion";
 import { IAuditRepository } from "../IAuditRepository";
+import { SharePointAuditActorResolver } from "./SharePointAuditActorResolver";
 
 export class SharePointAuditRepository
   extends SharePointRepository
@@ -176,6 +177,12 @@ export class SharePointAuditRepository
         null,
         2
       )
+    );
+
+    await SharePointAuditActorResolver.enrichActorNames(
+      mapped,
+      this.httpClient,
+      this.webAbsoluteUrl
     );
 
     return mapped;

@@ -18,8 +18,7 @@ import type { IRmaRuntime } from "@features/rma";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
-import { ProjectDeviceAuditRepository } from "@features/supportImport/repositories/ProjectDeviceAuditRepository";
-import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
+import { createProjectDataImportDependencies } from "./createProjectDataImportDependencies";
 
 import { ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
 import { RmaAssetsRoute } from "../rma/RmaAssetsRoute";
@@ -81,10 +80,10 @@ export const useMdmPageModule = (
     if (invalidateDeviceData) invalidateDeviceData.call(catalog, projectId);
   }), [catalog, rmaRuntime]);
 
-  const projectDeviceAuditService = React.useMemo<ProjectDeviceAuditService | undefined>(() => {
+  const projectImportDependencies = React.useMemo(() => {
     if (!context) return undefined;
     const siteUrl = ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl;
-    return new ProjectDeviceAuditService(new ProjectDeviceAuditRepository(context.spHttpClient, siteUrl));
+    return createProjectDataImportDependencies(context.spHttpClient, siteUrl);
   }, [context]);
 
   return React.useMemo(
@@ -142,11 +141,9 @@ export const useMdmPageModule = (
             message="Bạn không có quyền thực hiện import dữ liệu."
           >
             <MdmPageShell>
-              {context && projectDeviceAuditService ? (
+              {context && projectImportDependencies ? (
                 <ProjectDataImportPage
-                  spHttpClient={context.spHttpClient}
-                  siteUrl={ENV_TSS_TARGET_SITE_URL || context.pageContext.web.absoluteUrl}
-                  deviceAuditService={projectDeviceAuditService}
+                  dependencies={projectImportDependencies}
                   currentUser={{ email: context.pageContext.user?.email || "", displayName: context.pageContext.user?.displayName }}
                 />
               ) : (
@@ -162,7 +159,7 @@ export const useMdmPageModule = (
       runtime.platform.operationsRuntime,
       rmaRuntime,
       context,
-      projectDeviceAuditService,
+      projectImportDependencies,
       runtime.adm.access,
     ],
   );

@@ -6,6 +6,56 @@ import { HrmReadRepositoryMock } from '../../../../src/features/supportOrganizat
 import { TEAM_MEMBER_ROLES } from '../../../../src/features/supportOrganization/constants';
 import { MockTeamScopeRepository } from '../../../../src/features/supportOrganization/repositories/MockTeamScopeRepository';
 import { RoutingService } from '../../../../src/features/supportOrganization/services/RoutingService';
+import type { IEmployeeCapabilitySnapshot } from '../../../../src/features/supportOrganization/domain/models/EmployeeCapability';
+import type { ITssEmployee } from '../../../../src/features/supportOrganization/domain/models/TssEmployee';
+import { EmployeeCapabilityService } from '../../../../src/features/supportOrganization/services/EmployeeCapabilityService';
+import type { IEmployeeCapabilityRepository } from '../../../../src/features/supportOrganization/repositories/IEmployeeCapabilityRepository';
+
+const createEmployee = (overrides: Partial<ITssEmployee> = {}): ITssEmployee => ({
+  id: '101',
+  employeeId: 'NV-101',
+  upn: 'nv101@ctin.vn',
+  displayName: 'Nguyễn Văn An',
+  email: 'nv101@ctin.vn',
+  jobTitle: 'Support Engineer',
+  departmentId: 'NET',
+  departmentName: 'Mạng',
+  isTssAllocated: true,
+  tssRole: 'SupportAgent',
+  status: 'Active',
+  region: 'Miền Nam',
+  createdDate: '2026-01-01T00:00:00.000Z',
+  modifiedDate: '2026-01-01T00:00:00.000Z',
+  ...overrides,
+});
+
+const createSnapshot = (
+  capabilityOverrides: Partial<IEmployeeCapabilitySnapshot['capabilities'][number]> = {},
+  snapshotOverrides: Partial<IEmployeeCapabilitySnapshot> = {}
+): IEmployeeCapabilitySnapshot => ({
+  employees: [{ id: 101, title: 'Nguyễn Văn An', employeeCode: 'NV-101', isActive: true }],
+  domains: [{ id: 1, title: 'Mạng máy tính', isActive: true }],
+  specializations: [{ id: 11, code: 'ROUTING', title: 'Routing', domainId: 1, isActive: true }],
+  projects: [],
+  capabilities: [{
+    id: 501,
+    capabilityKey: 'EMP:101|SP:ROUTING|RG:Miền Nam|ROLE:Engineer|PRJ:ALL',
+    employeeId: 101,
+    employeeTitle: 'Nguyễn Văn An',
+    specializationId: 11,
+    specializationTitle: 'Routing',
+    specializationCode: 'ROUTING',
+    domainId: 1,
+    domainTitle: 'Mạng máy tính',
+    region: 'Miền Nam',
+    maxSupportLevel: 'L2',
+    capabilityRole: 'Engineer',
+    effectiveFrom: '2026-01-01T00:00:00.000Z',
+    isActive: true,
+    ...capabilityOverrides,
+  }],
+  ...snapshotOverrides,
+});
 
 describe('SupportTeamViewModel', () => {
   let service: SupportOrganizationService;
@@ -292,5 +342,410 @@ describe('SupportTeamViewModel', () => {
     expect(viewModel.formData.memberIds).toEqual(['NV001']);
     expect(viewModel.capabilitySnapshot).toBeUndefined();
     expect(viewModel.capabilityErrorMessage).toBe('Mất kết nối');
+  });
+
+  describe('saveTeam validation when assigned members are ineligible', () => {
+    it('fails validation when an active member has no capability in the snapshot', async () => {
+      const activeEligible = createEmployee();
+      const activeWithoutCap = createEmployee({
+        id: '102',
+        employeeId: 'NV-102',
+        displayName: 'Trần Thị Bình',
+      });
+      vm.availableEmployees = [activeEligible, activeWithoutCap];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+        memberIds: ['NV-102'],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Trần Thị Bình. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('fails validation when capability is expired', async () => {
+      const activeEmp = createEmployee();
+      vm.availableEmployees = [activeEmp];
+      vm.capabilitySnapshot = createSnapshot({
+        effectiveTo: '2020-01-01T00:00:00.000Z',
+      });
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Nguyễn Văn An. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('fails validation when capability is in the future', async () => {
+      const activeEmp = createEmployee();
+      vm.availableEmployees = [activeEmp];
+      vm.capabilitySnapshot = createSnapshot({
+        effectiveFrom: '2999-01-01T00:00:00.000Z',
+      });
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Nguyễn Văn An. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('fails validation when capability is inactive', async () => {
+      const activeEmp = createEmployee();
+      vm.availableEmployees = [activeEmp];
+      vm.capabilitySnapshot = createSnapshot({
+        isActive: false,
+      });
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Nguyễn Văn An. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('reports inactive personnel with displayName/code and instruction to check status or remove', async () => {
+      const activeEligible = createEmployee();
+      const inactiveEmp = createEmployee({
+        id: '102',
+        employeeId: 'NV-102',
+        displayName: 'Trần Thị Bình',
+        status: 'Inactive',
+      });
+      vm.availableEmployees = [activeEligible, inactiveEmp];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+        memberIds: ['NV-102'],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau đã ngừng hoạt động: Trần Thị Bình (NV-102). Vui lòng kiểm tra trạng thái nhân sự hoặc xóa khỏi nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('reports missing personnel with employee code and instruction to check or reselect', async () => {
+      const activeEligible = createEmployee();
+      vm.availableEmployees = [activeEligible];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+        memberIds: ['NV-999'],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì không tìm thấy nhân sự có mã: NV-999. Vui lòng kiểm tra hoặc chọn lại nhân sự.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('validates ineligibility across primary leader, members, and backups', async () => {
+      const activeEligible = createEmployee();
+      const emp2 = createEmployee({ id: '102', employeeId: 'NV-102', displayName: 'Trần Thị Bình' });
+      const emp3 = createEmployee({ id: '103', employeeId: 'NV-103', displayName: 'Lê Văn Cường' });
+      const emp4 = createEmployee({ id: '104', employeeId: 'NV-104', displayName: 'Phạm Minh Đức' });
+      vm.availableEmployees = [activeEligible, emp2, emp3, emp4];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+
+      // Ineligible primary leader
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-102',
+      });
+      let result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toContain('Trần Thị Bình');
+
+      // Ineligible backup member
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+        backupIds: ['NV-103'],
+      });
+      result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toContain('Lê Văn Cường');
+
+      // Ineligible across primary, member, and backup simultaneously
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-102',
+        memberIds: ['NV-103'],
+        backupIds: ['NV-104'],
+      });
+      result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Trần Thị Bình, Lê Văn Cường, Phạm Minh Đức. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('reports all groups without omission when reasons are mixed', async () => {
+      const activeEligible = createEmployee();
+      const inactiveEmp = createEmployee({
+        id: '102',
+        employeeId: 'NV-102',
+        displayName: 'Trần Thị Bình',
+        status: 'Inactive',
+      });
+      const activeWithoutCap = createEmployee({
+        id: '103',
+        employeeId: 'NV-103',
+        displayName: 'Lê Văn Cường',
+      });
+      vm.availableEmployees = [activeEligible, inactiveEmp, activeWithoutCap];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-103',
+        memberIds: ['NV-102'],
+        backupIds: ['NV-999'],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: Lê Văn Cường. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm. Các nhân sự sau đã ngừng hoạt động: Trần Thị Bình (NV-102). Vui lòng kiểm tra trạng thái nhân sự hoặc xóa khỏi nhóm. Không tìm thấy nhân sự có mã: NV-999. Vui lòng kiểm tra hoặc chọn lại nhân sự.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('blocks save and reports error when capabilityService is configured but snapshot is unavailable', async () => {
+      const mockCapRepo: IEmployeeCapabilityRepository = {
+        getSnapshot: jest.fn().mockRejectedValue(new Error('Lỗi kết nối')),
+        getByCapabilityKey: jest.fn(),
+        create: jest.fn(),
+        createMany: jest.fn(),
+        update: jest.fn(),
+      };
+      const capService = new EmployeeCapabilityService(mockCapRepo);
+      const vmWithCap = new SupportTeamViewModel(
+        service,
+        undefined,
+        undefined,
+        undefined,
+        capService,
+      );
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vmWithCap.createNewTeam();
+      vmWithCap.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'NV-101',
+      });
+
+      const result = await vmWithCap.saveTeam();
+      expect(result).toBe(false);
+      expect(vmWithCap.errorMessage).toBe(
+        'Chưa tải được ma trận năng lực nhân sự. Vui lòng tải lại trước khi lưu nhóm.'
+      );
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('blocks save and reports missing person for alias or noncanonical employee keys even if person has qualifying capability', async () => {
+      const activeEligible = createEmployee();
+      vm.availableEmployees = [activeEligible];
+      vm.capabilitySnapshot = createSnapshot();
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+      const updateSpy = jest.spyOn(service, 'updateSupportTeam');
+
+      vm.createNewTeam();
+      // Case alias 'nv-101' is not canonical 'NV-101'
+      vm.setFormData({
+        teamCode: 'TEAM_NEW',
+        teamName: 'Đội mới',
+        primaryLeaderId: 'nv-101',
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì không tìm thấy nhân sự có mã: nv-101. Vui lòng kiểm tra hoặc chọn lại nhân sự.'
+      );
+      expect(vm.errorMessage).not.toContain('Ma trận năng lực');
+      expect(vm.errorMessage).not.toContain('chưa có năng lực còn hiệu lực');
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+
+      // Numeric id alias '101'
+      vm.setFormData({
+        primaryLeaderId: '101',
+      });
+
+      const resultNumeric = await vm.saveTeam();
+      expect(resultNumeric).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì không tìm thấy nhân sự có mã: 101. Vui lòng kiểm tra hoặc chọn lại nhân sự.'
+      );
+      expect(vm.errorMessage).not.toContain('Ma trận năng lực');
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('falls back to employeeId when displayName is blank', async () => {
+      const unqualifiedBlankName = createEmployee({
+        id: '102',
+        employeeId: 'NV-102',
+        displayName: '   ',
+      });
+      const inactiveBlankName = createEmployee({
+        id: '103',
+        employeeId: 'NV-103',
+        displayName: '',
+        status: 'Inactive',
+      });
+      vm.availableEmployees = [unqualifiedBlankName, inactiveBlankName];
+      vm.capabilitySnapshot = createSnapshot();
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_BLANK',
+        teamName: 'Đội Tên Rỗng',
+        primaryLeaderId: 'NV-102',
+        memberIds: ['NV-103'],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(false);
+      expect(vm.errorMessage).toBe(
+        'Không thể lưu nhóm vì các nhân sự sau chưa có năng lực còn hiệu lực: NV-102. Vui lòng vào “Ma trận năng lực” để bổ sung hoặc cập nhật năng lực, sau đó lưu lại nhóm. Các nhân sự sau đã ngừng hoạt động: NV-103. Vui lòng kiểm tra trạng thái nhân sự hoặc xóa khỏi nhóm.'
+      );
+    });
+
+    it('succeeds when all assigned members have qualifying capabilities in the snapshot', async () => {
+      await vm.loadData();
+      const validEmployee = vm.availableEmployees.find((e) => e.employeeId === 'NV001');
+      expect(validEmployee).toBeDefined();
+
+      vm.capabilitySnapshot = {
+        employees: [{ id: 1, title: 'Admin CTIN', employeeCode: 'NV001', isActive: true }],
+        domains: [{ id: 1, title: 'Mạng máy tính', isActive: true }],
+        specializations: [{ id: 11, code: 'ROUTING', title: 'Routing', domainId: 1, isActive: true }],
+        projects: [],
+        capabilities: [{
+          id: 501,
+          capabilityKey: 'EMP:1|SP:ROUTING|RG:Toàn quốc|ROLE:Engineer|PRJ:ALL',
+          employeeId: 1,
+          employeeTitle: 'Admin CTIN',
+          specializationId: 11,
+          specializationTitle: 'Routing',
+          specializationCode: 'ROUTING',
+          domainId: 1,
+          domainTitle: 'Mạng máy tính',
+          region: 'Toàn quốc',
+          maxSupportLevel: 'L2',
+          capabilityRole: 'Engineer',
+          effectiveFrom: '2026-01-01T00:00:00.000Z',
+          isActive: true,
+        }],
+      };
+
+      const createSpy = jest.spyOn(service, 'createSupportTeam');
+
+      vm.createNewTeam();
+      vm.setFormData({
+        teamCode: 'TEAM_VALID_TEST',
+        teamName: 'Đội Hợp Lệ Test',
+        status: 'Active',
+        primaryLeaderId: 'NV001',
+        memberIds: [],
+        backupIds: [],
+      });
+
+      const result = await vm.saveTeam();
+      expect(result).toBe(true);
+      expect(vm.successMessage).toBe('Tạo mới nhóm hỗ trợ thành công.');
+      expect(createSpy).toHaveBeenCalled();
+    });
   });
 });

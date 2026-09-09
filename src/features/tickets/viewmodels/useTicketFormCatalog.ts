@@ -18,6 +18,8 @@ export interface IUseTicketFormCatalogOptions {
   isOutOfScope?: boolean;
   includeTeamMembers?: boolean;
   mode?: "create" | "triage" | "assignment" | "idle";
+  /** A new panel opening/ticket starts a fresh catalog load. */
+  requestKey?: string;
 }
 
 const normalizeDeviceSearchText = (value: string): string => value
@@ -43,6 +45,7 @@ export const useTicketFormCatalog = ({
   isOutOfScope = false,
   includeTeamMembers = false,
   mode = "create",
+  requestKey,
 }: IUseTicketFormCatalogOptions) => {
   const [customers, setCustomers] = React.useState<readonly ITicketCustomerOption[]>(supportCustomers);
   const [projects, setProjects] = React.useState<readonly ITicketScopeProjectOption[]>(supportProjects);
@@ -77,6 +80,13 @@ export const useTicketFormCatalog = ({
   const [severityConfigurationMessage, setSeverityConfigurationMessage] = React.useState<string | undefined>();
   const [error, setError] = React.useState<string | undefined>();
   const [reloadToken, setReloadToken] = React.useState(0);
+  const catalogRequestKey = JSON.stringify([mode, requestKey, reloadToken]);
+  const [catalogLoad, setCatalogLoad] = React.useState<{
+    key: string; adapter: TicketCatalogAdapter | undefined; pending: boolean;
+  }>();
+  const isLoadingCatalog = Boolean(catalogAdapter && mode !== "idle" && (
+    catalogLoad?.key !== catalogRequestKey || catalogLoad?.adapter !== catalogAdapter || catalogLoad?.pending
+  ));
   const activeProjectIdRef = React.useRef(activeProjectId);
   activeProjectIdRef.current = activeProjectId;
 
@@ -117,6 +127,8 @@ export const useTicketFormCatalog = ({
     if (!catalogAdapter || mode === "idle") return;
     let isMounted = true;
     setError(undefined);
+    setCatalogLoad({ key: catalogRequestKey, adapter: catalogAdapter, pending: true });
+    const requests: Promise<unknown>[] = [];
 
     const reportError = (reason: unknown): void => {
       if (!isMounted) return;
@@ -124,37 +136,41 @@ export const useTicketFormCatalog = ({
     };
 
     if ((mode === "create" || mode === "triage" || mode === "assignment") && customers.length === 0) {
-      void catalogAdapter.loadCustomers().then((loaded) => {
+      requests.push(catalogAdapter.loadCustomers().then((loaded) => {
         if (isMounted && loaded.length > 0) setCustomers(loaded);
-      }).catch(reportError);
+      }).catch(reportError));
     }
 
     if (mode === "create" || mode === "triage") {
-      void catalogAdapter.loadPriorities().then((loaded) => {
+      requests.push(catalogAdapter.loadPriorities().then((loaded) => {
         if (isMounted && loaded.length > 0) setPriorities(loaded);
-      }).catch(reportError);
+      }).catch(reportError));
 
-      void catalogAdapter.loadTicketTypes().then((loaded) => {
+      requests.push(catalogAdapter.loadTicketTypes().then((loaded) => {
         if (isMounted && loaded.length > 0) setTicketTypes(loaded);
-      }).catch(reportError);
+      }).catch(reportError));
     }
 
     if (mode === "triage" || mode === "assignment") {
-      void catalogAdapter.loadSupportTeams().then((loaded) => {
+      requests.push(catalogAdapter.loadSupportTeams().then((loaded) => {
         if (isMounted && loaded.length > 0) setSupportTeams(loaded);
-      }).catch(reportError);
+      }).catch(reportError));
     }
 
     if (mode === "assignment" && includeTeamMembers) {
-      void catalogAdapter.loadTeamMembers().then((loaded) => {
+      requests.push(catalogAdapter.loadTeamMembers().then((loaded) => {
         if (isMounted) setTeamMembers(loaded);
-      }).catch(reportError);
+      }).catch(reportError));
     }
+
+    void Promise.all(requests).then(() => {
+      if (isMounted) setCatalogLoad({ key: catalogRequestKey, adapter: catalogAdapter, pending: false });
+    });
 
     return () => {
       isMounted = false;
     };
-  }, [catalogAdapter, includeTeamMembers, mode, reloadToken]);
+  }, [catalogAdapter, includeTeamMembers, mode, reloadToken, requestKey]);
 
   // Create and in-scope Triage may only select severities covered by an effective
   // SLA mapping of the ticket's current Project. OutOfScope Triage deliberately
@@ -213,7 +229,7 @@ export const useTicketFormCatalog = ({
     });
 
     return () => { isMounted = false; };
-  }, [activeProjectId, catalogAdapter, isOutOfScope, mode, reloadToken]);
+  }, [activeProjectId, catalogAdapter, isOutOfScope, mode, reloadToken, requestKey]);
 
   // Project options are scoped to the currently selected customer.  Do not preload
   // every project and then rely on a stale initial form value for the cascade.
@@ -272,7 +288,7 @@ export const useTicketFormCatalog = ({
     return () => {
       isMounted = false;
     };
-  }, [activeCustomerId, catalogAdapter, mode, reloadToken, supportProjects.length]);
+  }, [activeCustomerId, catalogAdapter, mode, reloadToken, requestKey, supportProjects.length]);
 
   // Keep a device resolved by SN when the lookup activates its Project; discard only
   // options that belong to a different Project.
@@ -362,6 +378,7 @@ export const useTicketFormCatalog = ({
     ticketTypes,
     supportTeams,
     teamMembers,
+    isLoading: Boolean(catalogAdapter && mode !== "idle" && (isLoadingCatalog || isLoadingProjects || isLoadingSeverities)),
     isLoadingProjects,
     isLoadingDevices: false,
     isLoadingSeverities,
@@ -370,7 +387,7 @@ export const useTicketFormCatalog = ({
     loadDeviceOptions,
     searchSerialOptions: catalogAdapter ? searchSerialOptions : undefined,
     resolveSerial: catalogAdapter ? resolveSerial : undefined,
-    error,
+    error: catalogLoad?.key === catalogRequestKey && catalogLoad?.adapter === catalogAdapter ? error : undefined,
     retry: () => {
       setError(undefined);
       setReloadToken((value) => value + 1);

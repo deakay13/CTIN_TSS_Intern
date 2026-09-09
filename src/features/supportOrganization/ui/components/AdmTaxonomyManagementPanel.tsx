@@ -19,7 +19,8 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { DataTable, PaginationControls, type Column } from "@core/ui";
 import { ConfirmDialog } from "@core/ui/fields";
 import { PageState } from "@core/ui/page/PageState";
-import { AuditHistoryPanel, AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
+import { AuditHistoryViewModel } from "@core/ui/AuditHistoryPanel";
+import { EmployeeCapabilityHistoryPanel } from "./EmployeeCapabilityHistoryPanel";
 import { AuditService } from "@core/audit/services/AuditService";
 import { MockAuditRepository } from "@core/audit/repositories/mock/MockAuditRepository";
 import { SharePointAuditRepository } from "@core/audit/repositories/sharepoint/SharePointAuditRepository";
@@ -675,6 +676,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         id: "actions",
         title: "Thao tác",
         width: selectedChildKind ? (isTabletOrSmaller ? "360px" : "410px") : (isTabletOrSmaller ? "245px" : "290px"),
+        sticky: "right",
         render: (item) => (
           <Stack horizontal verticalAlign="center" tokens={{ childrenGap: 8 }}>
             <DefaultButton
@@ -754,6 +756,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
 
       <Pivot
         selectedKey={selectedKind}
+        styles={{ root: { borderBottom: '1px solid #e2e8f0' } }}
         onLinkClick={(item) => {
           const next = item?.props.itemKey as AdmTaxonomyKind | undefined;
           if (next) {
@@ -940,7 +943,7 @@ export const AdmTaxonomyManagementPanel: React.FC<IAdmTaxonomyManagementPanelPro
         onCancel={() => setStatusConfirmation(undefined)}
       />
 
-      <AuditHistoryPanel
+      <EmployeeCapabilityHistoryPanel
         state={auditViewModel}
         onDismiss={() => { auditViewModel.close(); forceRender(); }}
       />

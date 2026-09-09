@@ -10,11 +10,19 @@ export interface IVendorCommunicationProfileDrawerProps {
   readonly approvedMailboxes: readonly IApprovedCommunicationMailbox[];
   readonly saving: boolean;
   readonly error?: string;
+  readonly readiness?: { readonly ready: boolean; readonly reasons: readonly string[] };
   readonly onDismiss: () => void;
   readonly onSave: (profile: Omit<IVendorCommunicationProfile, "id" | "version"> & { readonly id?: number; readonly expectedVersion?: string }) => Promise<void>;
 }
 
-export const VendorCommunicationProfileDrawer: React.FC<IVendorCommunicationProfileDrawerProps> = ({ open, profile, approvedMailboxes, saving, error, onDismiss, onSave }) => {
+const SCOPE_OPTIONS: readonly { key: CommunicationProfileScopeType; text: string }[] = [
+  { key: "Global", text: "Toàn cục" },
+  { key: "Region", text: "Khu vực" },
+  { key: "Project", text: "Dự án" },
+  { key: "Service", text: "Dịch vụ" },
+];
+
+export const VendorCommunicationProfileDrawer: React.FC<IVendorCommunicationProfileDrawerProps> = ({ open, profile, approvedMailboxes, saving, error, readiness, onDismiss, onSave }) => {
   const [name, setName] = React.useState(profile?.profileName || "");
   const [key, setKey] = React.useState(profile?.profileKey || "");
   const [vendorId, setVendorId] = React.useState(String(profile?.vendorId || ""));
@@ -46,7 +54,7 @@ export const VendorCommunicationProfileDrawer: React.FC<IVendorCommunicationProf
   const save = async () => {
     const mailboxApproved = approvedMailboxes.some((item) => item.address.toLowerCase() === sender.trim().toLowerCase());
     if (!name.trim() || !key.trim() || !Number(vendorId) || !addresses(to).length || !mailboxApproved || (scopeType !== "Global" && !scopeKey.trim())) {
-      setValidation("Vui lòng nhập đủ tên, khóa, Vendor, To, mailbox gửi và phạm vi.");
+      setValidation("Vui lòng nhập đủ tên cấu hình, khóa cấu hình, mã hãng, địa chỉ đến, mailbox gửi và phạm vi.");
       return;
     }
     setValidation(undefined);
@@ -58,12 +66,17 @@ export const VendorCommunicationProfileDrawer: React.FC<IVendorCommunicationProf
   };
 
   return (
-    <Panel isOpen={open} onDismiss={onDismiss} type={PanelType.medium} headerText="Cấu hình email hãng" closeButtonAriaLabel="Đóng">
+    <Panel isOpen={open} onDismiss={onDismiss} type={PanelType.medium} headerText={profile ? "Sửa cấu hình email hãng" : "Cấu hình email hãng"} closeButtonAriaLabel="Đóng">
       <div className={styles.profileForm}>
         {(validation || error) && <MessageBar messageBarType={MessageBarType.error}>{validation || error}</MessageBar>}
+        {readiness && !readiness.ready && readiness.reasons.length > 0 && (
+          <MessageBar messageBarType={MessageBarType.warning}>
+            Cấu hình chưa sẵn sàng kích hoạt: {readiness.reasons.join("; ")}
+          </MessageBar>
+        )}
         <TextField label="Tên cấu hình" value={name} onChange={(_, value) => setName(value || "")} required />
         <TextField label="Khóa cấu hình" value={key} onChange={(_, value) => setKey(value || "")} required />
-        <TextField label="Vendor ID" value={vendorId} onChange={(_, value) => setVendorId(value || "")} required />
+        <TextField label="Mã hãng" value={vendorId} onChange={(_, value) => setVendorId(value || "")} required />
         <TextField label="Đến" value={to} onChange={(_, value) => setTo(value || "")} required />
         <TextField label="CC" value={cc} onChange={(_, value) => setCc(value || "")} />
         {approvedMailboxes.length === 0 && <MessageBar messageBarType={MessageBarType.warning}>Chưa có mailbox được phê duyệt và xác minh.</MessageBar>}
@@ -76,7 +89,7 @@ export const VendorCommunicationProfileDrawer: React.FC<IVendorCommunicationProf
           disabled={approvedMailboxes.length === 0}
           required
         />
-        <Dropdown label="Loại phạm vi" selectedKey={scopeType} options={["Global", "Region", "Project", "Service"].map((value) => ({ key: value, text: value }))} onChange={(_, option) => setScopeType((option?.key || "Global") as CommunicationProfileScopeType)} />
+        <Dropdown label="Loại phạm vi" selectedKey={scopeType} options={SCOPE_OPTIONS as any} onChange={(_, option) => setScopeType((option?.key || "Global") as CommunicationProfileScopeType)} />
         {scopeType !== "Global" && <TextField label="Khóa phạm vi" value={scopeKey} onChange={(_, value) => setScopeKey(value || "")} required />}
         <TextField label="Độ ưu tiên" type="number" value={priority} onChange={(_, value) => setPriority(value || "0")} />
         <Toggle label="Đang hoạt động" checked={active} onChange={(_, checked) => setActive(Boolean(checked))} />

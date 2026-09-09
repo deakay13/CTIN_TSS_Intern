@@ -18,6 +18,7 @@ const firstContext: IIntakeEmailReplyContext = {
   referenceCode: "INT-0001",
   recipientEmail: "first@example.com",
   recipientName: "Nguyễn Văn A",
+  sourceCcRecipients: ["support@example.com"],
   summary: "Yêu cầu thứ nhất",
 };
 
@@ -26,6 +27,7 @@ const secondContext: IIntakeEmailReplyContext = {
   referenceCode: "INT-0002",
   recipientEmail: "second@example.com",
   recipientName: "Nguyễn Văn B",
+  sourceCcRecipients: [],
   summary: "Yêu cầu thứ hai",
 };
 
@@ -78,6 +80,8 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().subject).toBe("Đã tiếp nhận INT-0001");
     expect(hook.getResult().body).toBe("Kính gửi Nguyễn Văn A");
     expect(hook.getResult().recipientEmail).toBe("first@example.com");
+    expect(hook.getResult().ccRecipients).toBe("support@example.com; flow.erp@ctin.vn");
+    expect(hook.getResult().ccWarning).toBeUndefined();
     hook.unmount();
   });
 
@@ -172,12 +176,14 @@ describe("useIntakeEmailReplyVM", () => {
       warning: "Email đã được gửi nhưng chưa cập nhật trạng thái.",
     });
     const onSent = jest.fn();
+    const onSendWarning = jest.fn();
     const hook = await renderHook(
       () => useIntakeEmailReplyVM({
         isOpen: true,
         context: firstContext,
         runtime: createRuntime(service),
         onSent,
+        onSendWarning,
       }),
       {},
     );
@@ -189,6 +195,9 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().isSendLocked).toBe(true);
     expect(hook.getResult().warning).toContain("đã được gửi");
     expect(onSent).not.toHaveBeenCalled();
+    expect(onSendWarning).toHaveBeenCalledWith(
+      "Email đã được gửi nhưng chưa cập nhật trạng thái.",
+    );
     await act(async () => {
       await hook.getResult().send();
     });
@@ -217,6 +226,29 @@ describe("useIntakeEmailReplyVM", () => {
     hook.unmount();
   });
 
+  it("notifies the caller with the send error message", async () => {
+    const service = createService();
+    service.send.mockRejectedValue(new Error("Dịch vụ gửi email không phản hồi."));
+    const onSendFailed = jest.fn();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: firstContext,
+        runtime: createRuntime(service),
+        onSendFailed,
+      }),
+      {},
+    );
+
+    await act(async () => {
+      await hook.getResult().send();
+    });
+
+    expect(hook.getResult().error).toBe("Dịch vụ gửi email không phản hồi.");
+    expect(onSendFailed).toHaveBeenCalledWith("Dịch vụ gửi email không phản hồi.");
+    hook.unmount();
+  });
+
   it("delegates retry to a failed runtime", async () => {
     const retry = jest.fn();
     const runtime: IIntakeEmailReplyRuntime = {
@@ -234,6 +266,22 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().error).toBe("Không thể kết nối FRM.");
     expect(hook.getResult().canRetry).toBe(true);
     expect(retry).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
+
+  it("warns when the original CC was not captured but still adds the system CC", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: { ...firstContext, sourceCcRecipients: undefined },
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    expect(hook.getResult().ccRecipients).toBe("flow.erp@ctin.vn");
+    expect(hook.getResult().ccWarning).toContain("chưa lưu hoặc chưa đọc được CC gốc");
     hook.unmount();
   });
 });

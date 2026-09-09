@@ -1,4 +1,5 @@
 import type { ITssEmployee } from '../models/TssEmployee';
+import { EmployeeCapabilityPolicy } from './EmployeeCapabilityPolicy';
 import type {
   IEmployeeCapability,
   IEmployeeCapabilitySnapshot,
@@ -117,10 +118,6 @@ export class TeamMemberEligibilityPolicy {
     capability: IEmployeeCapability,
     snapshot: IEmployeeCapabilitySnapshot,
   ): boolean {
-    const specialization = snapshot.specializations.find((item) => item.id === capability.specializationId);
-    const domain = snapshot.domains.find((item) => item.id === capability.domainId);
-    const projectIsActive = capability.projectId === undefined
-      || snapshot.projects.some((item) => item.id === capability.projectId && item.isActive);
-    return Boolean(specialization?.isActive && domain?.isActive && projectIsActive);
+    return EmployeeCapabilityPolicy.isActiveTaxonomyCapability(capability, snapshot);
   }
 }

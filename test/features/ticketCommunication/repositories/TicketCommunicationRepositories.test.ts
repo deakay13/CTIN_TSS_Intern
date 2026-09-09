@@ -6,7 +6,11 @@ import {
 } from "@features/ticketCommunication/config/ticketCommunicationSharePointSchema";
 import { mapCommunicationMessage, mapCommunicationThread } from "@features/ticketCommunication/repositories/TicketCommunicationMapper";
 import { TicketCommunicationQueryBuilder } from "@features/ticketCommunication/repositories/TicketCommunicationQueryBuilder";
-import { serializeMessageCreate, serializeThreadCreate } from "@features/ticketCommunication/repositories/TicketCommunicationSerializer";
+import {
+  serializeArchivePatch,
+  serializeMessageCreate,
+  serializeThreadCreate,
+} from "@features/ticketCommunication/repositories/TicketCommunicationSerializer";
 import { SharePointCommunicationArchiveRepository } from "@features/ticketCommunication/repositories/SharePointCommunicationArchiveRepository";
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
@@ -34,6 +38,29 @@ describe("Ticket Communication SharePoint contract", () => {
     expect(message).toMatchObject({ ThreadIdId: 2, TicketIdId: 1, FromAddress: "noc@ctin.vn", SentAt: null });
     expect(message).not.toHaveProperty("BodyHtml");
     expect(message).not.toHaveProperty("AttachmentContent");
+  });
+
+  it("serializes archive hyperlinks as SharePoint URL field values", () => {
+    expect(serializeArchivePatch({
+      id: 1,
+      expectedVersion: "1",
+      archiveStatus: "Succeeded",
+      originalEmlUrl: " /sites/tss/archive/original.eml ",
+      bodyContentUrl: "/sites/tss/archive/body.html",
+      attachments: [],
+      archiveRetryCount: 0,
+    })).toMatchObject({
+      OriginalEmlUrl: { Url: "/sites/tss/archive/original.eml", Description: "/sites/tss/archive/original.eml" },
+      BodyContentUrl: { Url: "/sites/tss/archive/body.html", Description: "/sites/tss/archive/body.html" },
+    });
+
+    expect(serializeArchivePatch({
+      id: 1,
+      expectedVersion: "1",
+      archiveStatus: "Failed",
+      attachments: [],
+      archiveRetryCount: 0,
+    })).toMatchObject({ OriginalEmlUrl: null, BodyContentUrl: null });
   });
 
   it("maps strict Customer/Vendor shapes and rejects corrupted recipient JSON", () => {

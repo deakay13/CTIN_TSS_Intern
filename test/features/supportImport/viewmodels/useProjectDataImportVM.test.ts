@@ -5,6 +5,9 @@ import * as ExcelJS from "exceljs";
 import { useProjectDataImportVM } from "@features/supportImport/viewmodels/useProjectDataImportVM";
 import { ProjectDeviceAuditRepository } from "@features/supportImport/repositories/ProjectDeviceAuditRepository";
 import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
+import { ProjectDataImportService } from "@features/supportImport/services/ProjectDataImportService";
+import { ImportBatchLogRepository } from "@features/supportImport/repositories/ImportBatchLogRepository";
+import { ProjectImportHistoryService } from "@features/supportImport/services/ProjectImportHistoryService";
 
 async function createWorkbookFile(): Promise<File> {
   const workbook = new ExcelJS.Workbook();
@@ -48,10 +51,15 @@ const ImportProbe: React.FC<{
     [client],
   );
   const vm = useProjectDataImportVM({
-    spHttpClient: client,
-    siteUrl: "https://example.test",
-    deviceAuditService: auditServiceOverride || defaultAuditService,
-    importBatchLogRepository,
+    dependencies: {
+      deviceAuditService: auditServiceOverride || defaultAuditService,
+      importService: new ProjectDataImportService(client, "https://example.test"),
+      previewService: { preview: async () => [] },
+      historyService: new ProjectImportHistoryService(
+        importBatchLogRepository || new ImportBatchLogRepository(client, "https://example.test"),
+        { list: async () => ({ items: [] }), read: async () => null },
+      ),
+    },
     currentUser,
   });
   React.useEffect(() => { onReady(vm); });
@@ -61,7 +69,7 @@ const ImportProbe: React.FC<{
 const noIssuesAuditService = {
   audit: async () => ({
     excelRowCount: 0, excelSerialCount: 0, sharePointDeviceCount: 0, existingSourceRowCount: 0,
-    matchedDeviceCount: 0, affectedDeviceCount: 0, newDeviceCount: 0, sharePointOnlyDeviceCount: 0,
+    devices: [], matchedDeviceCount: 0, affectedDeviceCount: 0, newDeviceCount: 0, sharePointOnlyDeviceCount: 0,
     attentionDeviceCount: 0, attentionIssueCount: 0, issues: [],
   }),
   createCsv: () => ({ fileName: "audit.csv", mimeType: "text/csv;charset=utf-8" as const, content: "" }),
@@ -108,7 +116,7 @@ describe("useProjectDataImportVM", () => {
 
     expect(latest!.existingRowCount).toBe(1);
     expect(latest!.deviceAuditResult?.existingSourceRowCount).toBe(1);
-    expect(latest!.deviceAuditArtifact?.fileName).toMatch(/^doi-soat-thiet-bi-/);
+    expect(latest!.canExportAudit).toBe(true);
     expect(latest!.blockingDeviceIssueCount).toBe(0);
     expect(post).not.toHaveBeenCalled();
 
@@ -128,7 +136,7 @@ describe("useProjectDataImportVM", () => {
 
     expect(latest!.blockingDeviceIssueCount).toBe(1);
     await act(async () => { await latest!.startImport(); });
-    expect(latest!.error).toContain("Không thể nhập dữ liệu vì còn 1 lỗi dữ liệu thiết bị");
+    expect(latest!.error).toContain("Chưa thể nhập: 2 dòng cần xử lý");
     expect(post).not.toHaveBeenCalled();
 
     renderer!.unmount();
@@ -209,7 +217,7 @@ describe("useProjectDataImportVM", () => {
       conflictRows: 0,
       status: "Completed",
     });
-    expect(attachment).toBeUndefined();
+    expect(attachment).toEqual(expect.arrayContaining([expect.objectContaining({ fileName: "du-lieu-nhap-v1.json" })]));
 
     renderer!.unmount();
   });
@@ -237,7 +245,7 @@ describe("useProjectDataImportVM", () => {
     const [entry, attachment] = logBatch.mock.calls[0];
     expect(entry).toMatchObject({ totalRows: 2, newRows: 0, skippedRows: 0, failedRows: 0, conflictRows: 0, status: "Failed" });
     expect(entry.errorSummary).toContain("lỗi thiết bị");
-    expect(attachment).toBeUndefined();
+    expect(attachment).toEqual(expect.arrayContaining([expect.objectContaining({ fileName: "du-lieu-nhap-v1.json" })]));
 
     renderer!.unmount();
   });
@@ -263,6 +271,7 @@ describe("useProjectDataImportVM", () => {
     expect(latest!.error).toBeNull();
     expect(latest!.result?.importedRows).toBe(1);
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("project-data-import-batch-log-failed"));
+    expect(latest!.historyWarning).toContain("Không lưu đầy đủ lịch sử nhập:");
 
     consoleError.mockRestore();
     renderer!.unmount();

@@ -1,7 +1,8 @@
 @import "../../core/ui/styles/variables.scss";
 
 :global(textarea),
-:global(.custom-scrollbar) {
+:global(.custom-scrollbar),
+:global(.support-team-detail) {
   scrollbar-width: thin !important;
   scrollbar-color: #cbd5e1 transparent !important;
 

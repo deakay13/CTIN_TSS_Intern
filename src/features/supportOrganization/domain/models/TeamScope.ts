@@ -1,4 +1,4 @@
-export type ScopeType = 'Project' | 'Customer' | 'Technology' | 'Specialization' | 'Domain' | 'Region' | 'SLA' | 'Severity' | 'Default';
+export type ScopeType = 'Project' | 'Customer' | 'Technology' | 'Specialization' | 'Domain' | 'DomainRouting' | 'Region' | 'SLA' | 'Severity' | 'Default';
 
 export const SCOPE_TYPE_LABELS: Record<ScopeType, string> = {
   Project: 'Dự án',
@@ -6,6 +6,7 @@ export const SCOPE_TYPE_LABELS: Record<ScopeType, string> = {
   Technology: 'Công nghệ',
   Specialization: 'Chuyên môn',
   Domain: 'Lĩnh vực',
+  DomainRouting: 'Lĩnh vực',
   Region: 'Khu vực',
   SLA: 'Cam kết SLA',
   Severity: 'Mức độ',

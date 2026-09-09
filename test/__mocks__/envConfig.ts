@@ -74,6 +74,8 @@ export const ENV_TSS_TICKET_COMM_COMMAND_URL = "";
 export const ENV_TSS_TICKET_COMM_COMMAND_RESOURCE =
   "https://service.flow.microsoft.com/";
 export const ENV_TSS_CUSTOMER_COMM_MAILBOX = "flow.erp@ctin.vn";
+export const ENV_POWER_AUTOMATE_FLOW_URL =
+  "https://flow.mock.example/invoke?sig=test";
 export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";
 
 export const ENV_TSS_INTEGRATION_LOGS_LIST_TITLE = "TSS_IntegrationLogs";

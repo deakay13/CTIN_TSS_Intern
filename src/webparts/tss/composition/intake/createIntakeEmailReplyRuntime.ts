@@ -3,12 +3,15 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
 import type { IIntakeEmailReplyRuntime } from "@features/intakeRequest";
 import {
+  type IIntakeEmailReplyContext,
   IntakeEmailReplyService,
   IntakeLogRepository,
   IntakeRequestRepository,
 } from "@features/intakeRequest";
 import { IntakeCommandRepository } from
   "@features/intakeRequest/repositories/IntakeCommandRepository";
+import SharePointTicketStore from
+  "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
 import type { IFrmRuntime } from
   "@features/supportRuntime/modules/frmRuntimeTypes";
 import { PlainTextPowerAutomateEmailSender } from
@@ -20,6 +23,42 @@ import { SharePointIntakeEmailContactResolver } from
   "./SharePointIntakeEmailContactResolver";
 
 const unavailableRetry = (): void => undefined;
+const ASSIGNEE_LOOKUP_ERROR_MESSAGE =
+  "Không thể tải thông tin kỹ sư xử lý cho phiếu liên quan. Vui lòng thử lại sau.";
+const ABORT_ERROR_MESSAGE = "The operation was aborted.";
+
+const createAbortError = (): Error => {
+  const error = new Error(ABORT_ERROR_MESSAGE);
+  error.name = "AbortError";
+  return error;
+};
+
+const resolveAssigneeContext = async (
+  context: IIntakeEmailReplyContext,
+  ticketStore: SharePointTicketStore,
+  signal?: AbortSignal,
+): Promise<IIntakeEmailReplyContext> => {
+  const explicitAssignee = context.assigneeEmail?.trim();
+  if (explicitAssignee) return context;
+  if (context.ticketId == null) return context;
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  let ticket: Awaited<ReturnType<SharePointTicketStore["getById"]>>;
+  try {
+    ticket = await ticketStore.getById(context.ticketId);
+  } catch {
+    if (signal?.aborted) throw createAbortError();
+    throw new Error(ASSIGNEE_LOOKUP_ERROR_MESSAGE);
+  }
+  if (!ticket?.primaryAssigneeId?.trim()) return context;
+  return {
+    ...context,
+    assigneeEmail: ticket.primaryAssigneeId,
+    assigneeName: context.assigneeName ?? ticket.primaryAssigneeName,
+  };
+};
 
 export const createIntakeEmailReplyRuntime = (
   context: WebPartContext,
@@ -52,14 +91,25 @@ export const createIntakeEmailReplyRuntime = (
   const queryRepository = new IntakeRequestRepository(context);
   const commandRepository = new IntakeCommandRepository(queryRepository);
   const logRepository = new IntakeLogRepository(context);
+  const ticketStore = new SharePointTicketStore(context);
   const emailService = new PlainTextPowerAutomateEmailSender(
     new PowerAutomateEmailService(context),
   );
+  const gateway = new FrmIntakeEmailTemplateGateway(
+    frm.services.runtimeEmailService,
+    new SharePointIntakeEmailContactResolver(context),
+  );
   const service = new IntakeEmailReplyService(
-    new FrmIntakeEmailTemplateGateway(
-      frm.services.runtimeEmailService,
-      new SharePointIntakeEmailContactResolver(context),
-    ),
+    {
+      prepare: async (replyContext, signal) => {
+        const resolvedContext = await resolveAssigneeContext(
+          replyContext,
+          ticketStore,
+          signal,
+        );
+        return gateway.prepare(resolvedContext, signal);
+      },
+    },
     {
       send: (payload) => emailService.sendEmail({
         receiver: {
@@ -67,6 +117,7 @@ export const createIntakeEmailReplyRuntime = (
           name: payload.recipientName || payload.recipientEmail,
         },
         subject: payload.subject,
+        cc: payload.ccRecipients.map((email) => ({ email, name: email })),
         emailContent: payload.body,
       }),
     },

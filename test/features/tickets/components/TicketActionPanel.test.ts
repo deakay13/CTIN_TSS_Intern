@@ -60,10 +60,13 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketTriageStep", () 
 jest.mock("@features/tickets/components/TicketActionPanel/TicketAssignmentStep", () => {
   const ReactRenderer = require("react");
   return {
-    TicketAssignmentStep: (props: { routingContext: unknown; onSubmitAssignment(values: unknown): Promise<void> | void }) => ReactRenderer.createElement(
+    TicketAssignmentStep: (props: { routingContext: unknown; onInitialLoadComplete?(): void; onSubmitAssignment(values: unknown): Promise<void> | void }) => {
+      ReactRenderer.useEffect(() => { props.onInitialLoadComplete?.(); }, [props.onInitialLoadComplete]);
+      return ReactRenderer.createElement(
       "assignment-step",
       { "data-component": "assignment-step", routingContext: props.routingContext, onSubmit: () => props.onSubmitAssignment({ assignedTeamId: 1, primaryAssigneeId: "agent@ctin.vn", collaboratorIds: [] }) },
-    ),
+      );
+    },
   };
 });
 jest.mock("@features/tickets/components/TicketActionPanel/TicketStatusChangeForm", () => {
@@ -98,6 +101,17 @@ const ticket: ITicket = {
 };
 
 describe("TicketActionPanel workflow feedback", () => {
+  it("reveals an immediately ready assignment without getting stuck on initial loading", async () => {
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(TicketActionPanel, {
+        isOpen: true, ticket, initialAction: "assign", onClose: jest.fn(), onSubmitAssignment: jest.fn(),
+      }));
+    });
+    expect(renderer.root.findAllByProps({ role: "status" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ hidden: true })).toHaveLength(0);
+    act(() => renderer.unmount());
+  });
   it("shows catalog ticket types before a new Ticket has classification", () => {
     const renderer = create(React.createElement(TicketActionPanel, {
       isOpen: true,
@@ -306,5 +320,54 @@ describe("TicketActionPanel workflow feedback", () => {
   it("explains the missing assignment prerequisite in Vietnamese", () => {
     expect(toTicketUserMessage(new Error("Assigned team and primary assignee are required before InProgress.")))
       .toBe("Cần phân công Nhóm hỗ trợ và Người xử lý chính trước khi chuyển phiếu sang Đang xử lý.");
+  });
+
+  it("omits duplicate ticket number in summary during triage and assign wizard while keeping it for other actions", () => {
+    // 1. In triage wizard mode (initialAction = "triage")
+    const triageRenderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      initialAction: "triage",
+      onClose: jest.fn(),
+    }));
+    const triageHeaders = triageRenderer.root.findAllByType("h3");
+    expect(triageHeaders.length).toBe(0);
+    triageRenderer.unmount();
+
+    // 2. In assign wizard mode (initialAction = "assign")
+    const assignRenderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      initialAction: "assign",
+      onClose: jest.fn(),
+    }));
+    const assignHeaders = assignRenderer.root.findAllByType("h3");
+    expect(assignHeaders.length).toBe(0);
+    assignRenderer.unmount();
+
+    // 3. In default / menu mode
+    const menuRenderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket,
+      onClose: jest.fn(),
+    }));
+    const menuHeaders = menuRenderer.root.findAllByType("h3");
+    expect(menuHeaders.length).toBe(1);
+    expect(menuHeaders[0].children).toContain(ticket.ticketNumber);
+    menuRenderer.unmount();
+  });
+
+  it("renders status as a pill badge with icon in the summary card", () => {
+    const triagedTicket: ITicket = { ...ticket, status: "Triage" as any };
+    const renderer = create(React.createElement(TicketActionPanel, {
+      isOpen: true,
+      ticket: triagedTicket,
+      initialAction: "triage",
+      onClose: jest.fn(),
+    }));
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain("Đã phân loại");
+    expect(json).toContain("CircleFill");
+    renderer.unmount();
   });
 });

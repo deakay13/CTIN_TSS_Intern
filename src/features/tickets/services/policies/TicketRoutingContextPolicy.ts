@@ -11,6 +11,7 @@ export interface ITicketRoutingContextInput {
   readonly severity?: string;
   readonly domainKey?: string;
   readonly specializationKey?: string;
+  readonly technologyKey?: string;
 }
 
 /**
@@ -39,6 +40,7 @@ export function buildTicketRoutingContext(input: ITicketRoutingContextInput): IT
     severity: normalize(input.severity),
     domainKey: normalize(input.domainKey),
     specializationKey: normalize(input.specializationKey),
+    technologyKey: normalize(input.technologyKey),
   };
 }
 

@@ -156,6 +156,7 @@ export interface IAssignTicketCommand extends ITicketCommandMeta {
   readonly routingProjectKey?: string;
   readonly routingDomainKey?: string;
   readonly routingSpecializationKey?: string;
+  readonly routingTechnologyKey?: string;
 }
 
 export interface ITicketResolutionContent {

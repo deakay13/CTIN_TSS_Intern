@@ -23,12 +23,23 @@ export interface ITeamRoutingCoverageProject {
   readonly name?: string;
 }
 
+/** Domain-only records are separate from specialization coverage. */
+export interface ITeamRoutingCoverageDomain {
+  readonly id: number;
+  readonly name: string;
+  readonly region: string;
+  readonly memberCount: number;
+  readonly projects: readonly ITeamRoutingCoverageProject[];
+  readonly appliesToAllProjects: boolean;
+}
+
 export interface ITeamRoutingCoverage {
   readonly teamId: string;
   readonly teamCode: string;
   readonly activeMemberCount: number;
   readonly activeCapabilityCount: number;
   readonly specializations: readonly ITeamRoutingCoverageSpecialization[];
+  readonly domains?: readonly ITeamRoutingCoverageDomain[];
   readonly projects: readonly ITeamRoutingCoverageProject[];
   /** True when at least one active capability has no project restriction. */
   readonly appliesToAllProjects: boolean;

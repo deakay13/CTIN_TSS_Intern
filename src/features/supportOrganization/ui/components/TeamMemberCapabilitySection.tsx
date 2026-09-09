@@ -1,8 +1,6 @@
 import * as React from "react";
 import {
   DefaultButton,
-  Dropdown,
-  type IDropdownOption,
   MessageBar,
   MessageBarType,
   Spinner,
@@ -21,26 +19,16 @@ import type {
   EmployeeCapabilityRole,
   IEmployeeCapabilitySnapshot,
 } from "../../domain/models/EmployeeCapability";
-import type { ITeamScopeTaxonomySnapshot } from "../../domain/models/TeamScopeReference";
-import {
-  TeamMemberEligibilityPolicy,
-  type ITeamMemberEligibilityFilter,
-} from "../../domain/policies/TeamMemberEligibilityPolicy";
+import { TeamMemberEligibilityPolicy } from "../../domain/policies/TeamMemberEligibilityPolicy";
 import type { EmployeeCapabilityService } from "../../services/EmployeeCapabilityService";
-import type { TeamScopeReferenceService } from "../../services/TeamScopeReferenceService";
 import type { SupportTeamViewModel } from "../viewModels/SupportTeamViewModel";
 import { EmployeeCapabilityQuickCreateDialog } from "./EmployeeCapabilityQuickCreateDialog";
 
 export interface ITeamMemberCapabilitySectionProps {
   readonly viewModel: SupportTeamViewModel;
-  readonly scopeReferenceService?: TeamScopeReferenceService;
   readonly employeeCapabilityService?: EmployeeCapabilityService;
   readonly canManageCapabilities: boolean;
   onChanged(): void;
-}
-
-interface ISupportTeamMemberFilter extends ITeamMemberEligibilityFilter {
-  readonly technologyKey?: string;
 }
 
 interface IAssignedTeamMember {
@@ -48,40 +36,12 @@ interface IAssignedTeamMember {
   readonly teamRoleLabel: string;
 }
 
-const EMPTY_TEAM_SCOPE_TAXONOMY: ITeamScopeTaxonomySnapshot = {
-  domains: [],
-  specializations: [],
-  technologies: [],
-};
-
 const CAPABILITY_ROLE_LABELS: Record<EmployeeCapabilityRole, string> = {
   Engineer: "Kỹ sư",
   SeniorEngineer: "Kỹ sư cao cấp",
   Support: "Hỗ trợ",
   DomainLead: "Phụ trách lĩnh vực",
   Specialist: "Chuyên viên",
-};
-
-const FORM_DROPDOWN_STYLES = {
-  root: { width: "100%" },
-  title: {
-    borderRadius: "6px",
-    border: "1px solid #d1d5db",
-    height: "36px",
-    lineHeight: "34px",
-    backgroundColor: "#ffffff",
-    fontSize: "13px",
-    color: "#374151",
-  },
-  subComponentStyles: {
-    label: {
-      root: {
-        fontSize: "13px",
-        fontWeight: 600 as const,
-        color: "#374151",
-      },
-    },
-  },
 };
 
 const OUTLINE_ACTION_STYLES = {
@@ -105,11 +65,10 @@ const OUTLINE_ACTION_STYLES = {
 const uniqueSpecializationTitles = (
   employee: Parameters<typeof TeamMemberEligibilityPolicy.getMatchingCapabilities>[0],
   snapshot: IEmployeeCapabilitySnapshot | undefined,
-  filter: ITeamMemberEligibilityFilter,
 ): string[] => {
   const titles = TeamMemberEligibilityPolicy
-    .getMatchingCapabilities(employee, snapshot, filter)
-    .map((capability) => capability.specializationTitle);
+    .getMatchingCapabilities(employee, snapshot, {})
+    .map((capability) => capability.specializationTitle).filter(Boolean);
   return Array.from(new Set(titles));
 };
 
@@ -132,7 +91,6 @@ const toUserInfo = (
   const specializations = uniqueSpecializationTitles(
     employee,
     viewModel.capabilitySnapshot,
-    {},
   );
   return {
     id: employee.employeeId,
@@ -149,151 +107,23 @@ export const TeamMemberCapabilitySection: React.FC<
   ITeamMemberCapabilitySectionProps
 > = ({
   viewModel,
-  scopeReferenceService,
   employeeCapabilityService,
   canManageCapabilities,
   onChanged,
 }) => {
   const isMobile = useIsMobile();
-  const isTabletOrSmaller = useIsMobile(1024);
-  const [memberFilter, setMemberFilter] = React.useState<ISupportTeamMemberFilter>({});
-  const [taxonomy, setTaxonomy] = React.useState<ITeamScopeTaxonomySnapshot>(
-    EMPTY_TEAM_SCOPE_TAXONOMY,
-  );
-  const [isTaxonomyLoading, setIsTaxonomyLoading] = React.useState(false);
-  const [taxonomyError, setTaxonomyError] = React.useState<string>();
-  const [taxonomyReloadVersion, setTaxonomyReloadVersion] = React.useState(0);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = React.useState(false);
 
   React.useEffect(() => {
-    let isMounted = true;
-    if (!scopeReferenceService) {
-      setTaxonomy(EMPTY_TEAM_SCOPE_TAXONOMY);
-      setTaxonomyError(undefined);
-      setIsTaxonomyLoading(false);
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    setIsTaxonomyLoading(true);
-    setTaxonomyError(undefined);
-    void scopeReferenceService.loadTaxonomy()
-      .then((snapshot) => {
-        if (isMounted) setTaxonomy(snapshot);
-      })
-      .catch((error) => {
-        if (isMounted) {
-          setTaxonomyError(error instanceof Error ? error.message : String(error));
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsTaxonomyLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [scopeReferenceService, taxonomyReloadVersion]);
-
-  React.useEffect(() => {
-    setMemberFilter({});
     setIsQuickCreateOpen(false);
   }, [viewModel.isEditing, viewModel.selectedTeamId]);
 
-  const selectedDomain = taxonomy.domains.find(
-    (domain) => domain.id === memberFilter.domainId,
-  );
-  const selectedSpecialization = taxonomy.specializations.find(
-    (specialization) => specialization.id === memberFilter.specializationId,
-  );
-  const selectedTechnology = taxonomy.technologies.find(
-    (technology) => technology.key === memberFilter.technologyKey,
-  );
-
-  const domainOptions: IDropdownOption[] = [
-    { key: "ALL", text: "Tất cả lĩnh vực" },
-    ...taxonomy.domains.map((domain) => ({
-      key: domain.id,
-      text: domain.key + " · " + domain.text,
-    })),
-  ];
-  const specializationOptions: IDropdownOption[] = [
-    { key: "ALL", text: "Tất cả chuyên môn" },
-    ...taxonomy.specializations
-      .filter((specialization) =>
-        memberFilter.domainId === undefined
-        || specialization.domainId === memberFilter.domainId)
-      .map((specialization) => ({
-        key: specialization.id,
-        text: specialization.key + " · " + specialization.text,
-      })),
-  ];
-  const technologyOptions: IDropdownOption[] = [
-    { key: "ALL", text: "Tất cả công nghệ" },
-    ...taxonomy.technologies
-      .filter((technology) =>
-        memberFilter.specializationId !== undefined
-        && technology.specializationId === memberFilter.specializationId)
-      .map((technology) => ({
-        key: technology.key,
-        text: technology.key + " · " + technology.text,
-      })),
-  ];
-
-  const handleMemberFilterChange = (
-    patch: Partial<ISupportTeamMemberFilter>,
-  ): void => {
-    const next = { ...memberFilter, ...patch };
-    if (Object.prototype.hasOwnProperty.call(patch, "domainId")) {
-      next.specializationId = undefined;
-      next.technologyKey = undefined;
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "specializationId")) {
-      if (patch.specializationId === undefined) {
-        next.technologyKey = undefined;
-      } else if (next.technologyKey) {
-        const technology = taxonomy.technologies.find(
-          (item) => item.key === next.technologyKey,
-        );
-        if (!technology || technology.specializationId !== patch.specializationId) {
-          next.technologyKey = undefined;
-        }
-      }
-    }
-    if (Object.prototype.hasOwnProperty.call(patch, "technologyKey")) {
-      const technology = patch.technologyKey
-        ? taxonomy.technologies.find((item) => item.key === patch.technologyKey)
-        : undefined;
-      if (technology) {
-        next.specializationId = technology.specializationId;
-        next.domainId = taxonomy.specializations.find(
-          (item) => item.id === technology.specializationId,
-        )?.domainId;
-      }
-    }
-    setMemberFilter(next);
-  };
-
-  const eligibleEmployees = React.useMemo(
-    () => viewModel.getEligibleEmployees(memberFilter),
-    [
-      memberFilter.domainId,
-      memberFilter.specializationId,
-      memberFilter.technologyKey,
-      viewModel.availableEmployees,
-      viewModel.capabilitySnapshot,
-    ],
-  );
+  const eligibleEmployees = viewModel.getEligibleEmployees();
 
   const leaderOptions: SearchableOption[] = eligibleEmployees.map((employee) => {
     const specializations = uniqueSpecializationTitles(
       employee,
       viewModel.capabilitySnapshot,
-      {
-        domainId: memberFilter.domainId,
-        specializationId: memberFilter.specializationId,
-      },
     );
     return {
       value: employee.employeeId,
@@ -317,7 +147,7 @@ export const TeamMemberCapabilitySection: React.FC<
       label: selectedLeader
         ? selectedLeader.displayName + " (" + selectedLeader.employeeId + ")"
         : selectedLeaderId,
-      subtitle: "Đang được chọn · Ngoài bộ lọc năng lực hiện tại",
+      subtitle: "Đang được chọn · Không còn đủ điều kiện năng lực",
       email: selectedLeader?.email,
     });
   }
@@ -336,12 +166,6 @@ export const TeamMemberCapabilitySection: React.FC<
     .map((employeeId) => toUserInfo(employeeId, viewModel));
   const selectedBackupsInfo = (viewModel.formData.backupIds || [])
     .map((employeeId) => toUserInfo(employeeId, viewModel));
-
-  const activeFilterLabels = [
-    selectedDomain ? "Lĩnh vực: " + selectedDomain.text : undefined,
-    selectedSpecialization ? "Chuyên môn: " + selectedSpecialization.text : undefined,
-    selectedTechnology ? "Công nghệ: " + selectedTechnology.text : undefined,
-  ].filter((item): item is string => Boolean(item));
 
   const assignedMembers = React.useMemo<IAssignedTeamMember[]>(() => {
     const assigned: IAssignedTeamMember[] = [];
@@ -365,24 +189,12 @@ export const TeamMemberCapabilitySection: React.FC<
     viewModel.formData.primaryLeaderId,
   ]);
 
-  const quickCreateInitialValues = React.useMemo(() => ({
-    specializationIds: memberFilter.specializationId === undefined
-      ? []
-      : [memberFilter.specializationId],
-  }), [memberFilter.specializationId]);
-
   const retryCapabilities = async (): Promise<void> => {
     const request = viewModel.refreshCapabilities();
     onChanged();
     await request;
     onChanged();
   };
-
-  const filterGridColumns = isMobile
-    ? "minmax(0, 1fr)"
-    : isTabletOrSmaller
-      ? "repeat(2, minmax(0, 1fr))"
-      : "repeat(3, minmax(0, 1fr))";
 
   return (
     <Stack
@@ -394,215 +206,68 @@ export const TeamMemberCapabilitySection: React.FC<
         overflowX: "hidden",
       }}
     >
-      <div
-        style={{
-          border: "1px solid #dbeafe",
-          borderRadius: "8px",
-          backgroundColor: "#f8fbff",
-          padding: isMobile ? "12px" : "16px",
-        }}
+      <Stack
+        horizontal
+        horizontalAlign="space-between"
+        verticalAlign="center"
+        wrap
+        tokens={{ childrenGap: 8 }}
       >
-        <Stack tokens={{ childrenGap: 12 }}>
-          <Stack horizontal horizontalAlign="space-between" verticalAlign="center" wrap>
-            <Stack tokens={{ childrenGap: 3 }}>
-              <span style={{ fontSize: "14px", fontWeight: 600, color: "#1e3a8a" }}>
-                Lọc nhân sự theo năng lực
-              </span>
-              <span style={{ fontSize: "12px", color: "#475569" }}>
-                Lĩnh vực và Chuyên môn chỉ dùng để tìm ứng viên, không được lưu vào thành viên nhóm.
-              </span>
-            </Stack>
-            <span
-              role="status"
-              aria-live="polite"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                color: "#0369a1",
-                fontSize: "12px",
-                fontWeight: 600,
-              }}
-            >
-              {viewModel.isCapabilityLoading && <Spinner size={SpinnerSize.xSmall} />}
-              {viewModel.isCapabilityLoading
-                ? "Đang tải năng lực..."
-                : eligibleEmployees.length + " ứng viên phù hợp"}
+        <span
+          role="status"
+          aria-live="polite"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            color: "#0369a1",
+            fontSize: "12px",
+            fontWeight: 600,
+          }}
+        >
+          {viewModel.isCapabilityLoading && <Spinner size={SpinnerSize.xSmall} />}
+          {viewModel.isCapabilityLoading
+            ? "Đang tải năng lực..."
+            : eligibleEmployees.length + " nhân sự đủ điều kiện"}
+        </span>
+        {employeeCapabilityService && canManageCapabilities && (
+          <DefaultButton
+            text="Bổ sung năng lực"
+            iconProps={{ iconName: "PeopleAdd" }}
+            disabled={!viewModel.isEditing || viewModel.isCapabilityLoading}
+            onClick={() => setIsQuickCreateOpen(true)}
+            styles={OUTLINE_ACTION_STYLES}
+          />
+        )}
+      </Stack>
+
+      {viewModel.capabilityErrorMessage && (
+        <MessageBar
+          messageBarType={MessageBarType.warning}
+          role="status"
+          aria-live="polite"
+        >
+          <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }}>
+            <span>
+              Chưa tải được ma trận năng lực. Danh sách nhân sự được khóa để tránh phân bổ sai.
             </span>
-          </Stack>
-
-          <div
-            data-testid="team-member-capability-filter-grid"
-            style={{
-              display: "grid",
-              gridTemplateColumns: filterGridColumns,
-              gap: "12px",
-              minWidth: 0,
-            }}
-          >
-            <Dropdown
-              label="Lĩnh vực"
-              placeholder={isTaxonomyLoading ? "Đang tải danh mục..." : "Chọn Lĩnh vực"}
-              selectedKey={memberFilter.domainId === undefined ? "ALL" : memberFilter.domainId}
-              options={domainOptions}
-              disabled={
-                !viewModel.isEditing
-                || isTaxonomyLoading
-                || taxonomy.domains.length === 0
-              }
-              styles={FORM_DROPDOWN_STYLES}
-              onChange={(_event, option) => {
-                handleMemberFilterChange({
-                  domainId: option?.key && option.key !== "ALL"
-                    ? Number(option.key)
-                    : undefined,
-                });
-              }}
-            />
-            <Dropdown
-              label="Chuyên môn"
-              placeholder="Chọn Chuyên môn"
-              selectedKey={
-                memberFilter.specializationId === undefined
-                  ? "ALL"
-                  : memberFilter.specializationId
-              }
-              options={specializationOptions}
-              disabled={
-                !viewModel.isEditing
-                || isTaxonomyLoading
-                || memberFilter.domainId === undefined
-              }
-              styles={FORM_DROPDOWN_STYLES}
-              onChange={(_event, option) => {
-                handleMemberFilterChange({
-                  specializationId: option?.key && option.key !== "ALL"
-                    ? Number(option.key)
-                    : undefined,
-                });
-              }}
-            />
-            <Dropdown
-              label="Công nghệ"
-              placeholder="Chọn Công nghệ"
-              selectedKey={
-                memberFilter.technologyKey === undefined
-                  ? "ALL"
-                  : memberFilter.technologyKey
-              }
-              options={technologyOptions}
-              disabled={
-                !viewModel.isEditing
-                || isTaxonomyLoading
-                || memberFilter.specializationId === undefined
-              }
-              styles={FORM_DROPDOWN_STYLES}
-              onChange={(_event, option) => {
-                handleMemberFilterChange({
-                  technologyKey: option?.key && option.key !== "ALL"
-                    ? String(option.key)
-                    : undefined,
-                });
-              }}
-            />
-          </div>
-
-          <div
-            aria-label="Phạm vi lọc đang áp dụng"
-            style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}
-          >
-            <span style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
-              Đang lọc:
-            </span>
-            {activeFilterLabels.map((label) => (
-              <span
-                key={label}
-                style={{
-                  border: "1px solid #bfdbfe",
-                  borderRadius: "999px",
-                  backgroundColor: "#eff6ff",
-                  color: "#1d4ed8",
-                  padding: "4px 8px",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                }}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-
-          {taxonomyError && (
-            <MessageBar messageBarType={MessageBarType.error} role="alert">
-              <Stack
-                horizontal
-                wrap
-                verticalAlign="center"
-                horizontalAlign="space-between"
-                tokens={{ childrenGap: 8 }}
-              >
-                <span>Không thể tải danh mục chuyên môn: {taxonomyError}</span>
-                <DefaultButton
-                  text="Thử lại"
-                  disabled={isTaxonomyLoading}
-                  onClick={() => setTaxonomyReloadVersion((version) => version + 1)}
-                  styles={OUTLINE_ACTION_STYLES}
-                />
-              </Stack>
-            </MessageBar>
-          )}
-
-          {viewModel.capabilityErrorMessage && (
-            <MessageBar
-              messageBarType={MessageBarType.warning}
-              role="status"
-              aria-live="polite"
-            >
-              <Stack horizontal wrap verticalAlign="center" tokens={{ childrenGap: 8 }}>
-                <span>
-                  Chưa tải được ma trận năng lực. Danh sách ứng viên được khóa để tránh phân bổ sai.
-                </span>
-                <DefaultButton
-                  text="Thử lại"
-                  disabled={viewModel.isCapabilityLoading}
-                  onClick={() => void retryCapabilities()}
-                  styles={OUTLINE_ACTION_STYLES}
-                />
-              </Stack>
-            </MessageBar>
-          )}
-
-          {memberFilter.technologyKey && (
-            <MessageBar messageBarType={MessageBarType.info}>
-              Công nghệ chỉ thu hẹp cây danh mục. Ma trận hiện chưa lưu Công nghệ như một chứng nhận của nhân viên.
-            </MessageBar>
-          )}
-
-          {!viewModel.isCapabilityLoading
-            && viewModel.capabilitySnapshot
-            && memberFilter.specializationId !== undefined
-            && eligibleEmployees.length === 0 && (
-              <MessageBar messageBarType={MessageBarType.warning} role="status">
-                Không tìm thấy nhân sự đang hoạt động có Chuyên môn phù hợp với bộ lọc.
-              </MessageBar>
-            )}
-
-          {employeeCapabilityService && canManageCapabilities && (
             <DefaultButton
-              text="Bổ sung năng lực"
-              iconProps={{ iconName: "PeopleAdd" }}
-              disabled={
-                !viewModel.isEditing
-                || isTaxonomyLoading
-                || viewModel.isCapabilityLoading
-                || memberFilter.specializationId === undefined
-              }
-              onClick={() => setIsQuickCreateOpen(true)}
+              text="Thử lại"
+              disabled={viewModel.isCapabilityLoading}
+              onClick={() => void retryCapabilities()}
               styles={OUTLINE_ACTION_STYLES}
             />
-          )}
-        </Stack>
-      </div>
+          </Stack>
+        </MessageBar>
+      )}
+
+      {!viewModel.isCapabilityLoading
+        && viewModel.capabilitySnapshot
+        && eligibleEmployees.length === 0 && (
+          <MessageBar messageBarType={MessageBarType.warning} role="status">
+            Không có nhân sự đang hoạt động với năng lực còn hiệu lực.
+          </MessageBar>
+        )}
 
       <SearchableDropdown
         label="Trưởng nhóm chính"
@@ -739,7 +404,9 @@ export const TeamMemberCapabilitySection: React.FC<
                       fontSize: "13px",
                     }}
                   >
-                    <span>Chuyên môn: {capability.specializationTitle}</span>
+                    <span>Lĩnh vực: {capability.domainTitle}</span>
+                    <span>Chuyên môn: {capability.specializationTitle || "Chưa khai báo"}</span>
+                    <span>Công nghệ: {capability.technologyTitle || "Chưa khai báo"}</span>
                     <span>Cấp hỗ trợ: {capability.maxSupportLevel}</span>
                     <span>Khu vực: {capability.region}</span>
                     <span>
@@ -762,7 +429,6 @@ export const TeamMemberCapabilitySection: React.FC<
         <EmployeeCapabilityQuickCreateDialog
           isOpen={isQuickCreateOpen}
           service={employeeCapabilityService}
-          initialValues={quickCreateInitialValues}
           onDismiss={() => setIsQuickCreateOpen(false)}
           onCreated={async () => {
             await viewModel.refreshCapabilities();

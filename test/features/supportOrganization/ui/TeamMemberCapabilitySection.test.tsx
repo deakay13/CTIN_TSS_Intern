@@ -1,6 +1,6 @@
 import * as React from "react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
-import { DefaultButton, Dropdown, MessageBar } from "@fluentui/react";
+import { DefaultButton, MessageBar } from "@fluentui/react";
 import { MembersPicker } from "@core/ui/fields";
 import { SearchableDropdown } from "@core/ui/SearchableDropdown";
 
@@ -97,25 +97,6 @@ const capabilitySnapshot = {
   }],
 } as any;
 
-const taxonomy = {
-  domains: [{ id: 1, key: "INFRA", text: "Hạ tầng" }],
-  specializations: [{
-    id: 11,
-    key: "ROUTING",
-    text: "Định tuyến mạng",
-    domainId: 1,
-    domainCode: "INFRA",
-  }],
-  technologies: [{
-    id: 21,
-    key: "CISCO",
-    text: "Cisco",
-    specializationId: 11,
-    specializationCode: "ROUTING",
-    domainCode: "INFRA",
-  }],
-};
-
 const createViewModel = (overrides: Record<string, unknown> = {}): any => {
   const formData = {
     region: "Miền Bắc",
@@ -131,8 +112,7 @@ const createViewModel = (overrides: Record<string, unknown> = {}): any => {
     capabilitySnapshot,
     availableEmployees: [employee],
     formData,
-    getEligibleEmployees: jest.fn((filter) =>
-      filter.specializationId === 11 ? [employee] : []),
+    getEligibleEmployees: jest.fn().mockReturnValue([employee]),
     setFormData: jest.fn((patch) => Object.assign(formData, patch)),
     refreshCapabilities: jest.fn().mockResolvedValue(true),
     ...overrides,
@@ -148,7 +128,6 @@ const renderSection = async (
     renderer = create(
       <TeamMemberCapabilitySection
         viewModel={viewModel}
-        scopeReferenceService={{ loadTaxonomy: jest.fn().mockResolvedValue(taxonomy) } as any}
         employeeCapabilityService={service}
         canManageCapabilities
         onChanged={jest.fn()}
@@ -165,27 +144,12 @@ describe("TeamMemberCapabilitySection", () => {
     mockViewportWidth = 1440;
   });
 
-  it("filters dependent selectors and keeps team and capability roles distinct", async () => {
+  it("shows all eligible employees and keeps team and capability roles distinct", async () => {
     const viewModel = createViewModel();
     const renderer = await renderSection(viewModel);
-    const domain = renderer.root.findAllByType(Dropdown)
-      .find((item) => item.props.label === "Lĩnh vực")!;
-    let specialization = renderer.root.findAllByType(Dropdown)
-      .find((item) => item.props.label === "Chuyên môn")!;
-    expect(specialization.props.disabled).toBe(true);
-
-    act(() => domain.props.onChange(undefined, { key: 1 }));
-    specialization = renderer.root.findAllByType(Dropdown)
-      .find((item) => item.props.label === "Chuyên môn")!;
-    expect(specialization.props.disabled).toBe(false);
-    act(() => specialization.props.onChange(undefined, { key: 11 }));
 
     expect(renderer.root.findByType(SearchableDropdown).props.options).toHaveLength(1);
-    expect(viewModel.getEligibleEmployees).toHaveBeenLastCalledWith({
-      domainId: 1,
-      specializationId: 11,
-      technologyKey: undefined,
-    });
+    expect(viewModel.getEligibleEmployees).toHaveBeenLastCalledWith();
     expect(renderer.root.findAllByType(MembersPicker)
       .every((picker) => picker.props.suggestions
         .every((suggestion: any) => suggestion.id !== "NV-101"))).toBe(true);
@@ -198,39 +162,34 @@ describe("TeamMemberCapabilitySection", () => {
     expect(text).toContain("PRJ-NET");
   });
 
-  it("keeps the selected leader visible when the capability filter excludes them", async () => {
-    const renderer = await renderSection();
+  it("keeps the selected leader visible when they are no longer eligible", async () => {
+    const renderer = await renderSection(createViewModel({
+      getEligibleEmployees: jest.fn().mockReturnValue([]),
+    }));
     const leader = renderer.root.findByType(SearchableDropdown);
 
     expect(leader.props.value).toBe("NV-101");
     expect(leader.props.options).toEqual(expect.arrayContaining([
       expect.objectContaining({
         value: "NV-101",
-        subtitle: "Đang được chọn · Ngoài bộ lọc năng lực hiện tại",
+        subtitle: "Đang được chọn · Không còn đủ điều kiện năng lực",
       }),
     ]));
   });
 
-  it("opens capability creation with specialization but no implicit team region", async () => {
+  it("opens capability creation without an implicit specialization or team region", async () => {
     const viewModel = createViewModel();
     const renderer = await renderSection(viewModel);
-    const domain = renderer.root.findAllByType(Dropdown)
-      .find((item) => item.props.label === "Lĩnh vực")!;
-    act(() => domain.props.onChange(undefined, { key: 1 }));
-    const specialization = renderer.root.findAllByType(Dropdown)
-      .find((item) => item.props.label === "Chuyên môn")!;
-    act(() => specialization.props.onChange(undefined, { key: 11 }));
     const addCapability = renderer.root.findAllByType(DefaultButton)
       .find((button) => button.props.text === "Bổ sung năng lực")!;
 
+    expect(addCapability.props.disabled).toBe(false);
     act(() => addCapability.props.onClick());
 
     const quickCreate = renderer.root.findByType(
       "employee-capability-quick-create-dialog" as any,
     );
-    expect(quickCreate.props.initialValues).toEqual({
-      specializationIds: [11],
-    });
+    expect(quickCreate.props.initialValues).toBeUndefined();
 
     await act(async () => quickCreate.props.onCreated());
     expect(viewModel.refreshCapabilities).toHaveBeenCalledTimes(1);
@@ -279,15 +238,14 @@ describe("TeamMemberCapabilitySection", () => {
 
   it.each([
     [375, "minmax(0, 1fr)"],
-    [768, "minmax(0, 1fr)"],
     [900, "repeat(2, minmax(0, 1fr))"],
-    [1024, "repeat(2, minmax(0, 1fr))"],
-    [1440, "repeat(3, minmax(0, 1fr))"],
-  ])("uses the member-filter grid expected at %ipx", async (width, columns) => {
+    [1440, "repeat(2, minmax(0, 1fr))"],
+  ])("keeps the capability summary responsive without filter controls at %ipx", async (width, columns) => {
     mockViewportWidth = width;
     const renderer = await renderSection();
+    expect(renderer.root.findAllByType("dropdown" as any)).toHaveLength(0);
     expect(renderer.root.findByProps({
-      "data-testid": "team-member-capability-filter-grid",
+      "data-testid": "team-member-capability-summary",
     }).props.style.gridTemplateColumns).toBe(columns);
   });
 });

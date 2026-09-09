@@ -10,8 +10,10 @@ import { IntakeEmailReplyModal } from
   "@features/intakeRequest/components/IntakeEmailReplyModal/IntakeEmailReplyModal";
 import { useIntakeEmailReplyVM } from
   "@features/intakeRequest/viewmodels/useIntakeEmailReplyVM";
+import { useToast } from "@core/ui/Toast/useToast";
 
 jest.mock("@features/intakeRequest/viewmodels/useIntakeEmailReplyVM");
+jest.mock("@core/ui/Toast/useToast");
 jest.mock("@core/ui/Modal/Modal", () => ({
   __esModule: true,
   default: (props: any) => (
@@ -58,6 +60,7 @@ jest.mock("@core/ui/fields/CustomTextField", () => ({
       type={props.type}
       value={props.value}
       disabled={props.disabled}
+      readOnly={props.readOnly}
       onChange={(event) => props.onChange(event.target.value)}
     />
   ),
@@ -85,6 +88,10 @@ const runtime: IIntakeEmailReplyRuntime = {
   retry: jest.fn(),
 };
 
+const toastSuccess = jest.fn();
+const toastError = jest.fn();
+const toastWarning = jest.fn();
+
 const vm = {
   choices: [{
     key: "template-1",
@@ -95,6 +102,9 @@ const vm = {
   }],
   selectedTemplateKey: "template-1",
   recipientEmail: "khachhang@example.com",
+  ccRecipients: "support@example.com; flow.erp@ctin.vn",
+  ccWarning: undefined as string | undefined,
+  ccError: undefined as string | undefined,
   subject: "Đã tiếp nhận",
   body: "Nội dung",
   isLoading: false,
@@ -118,6 +128,11 @@ describe("IntakeEmailReplyModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useIntakeEmailReplyVM as jest.Mock).mockReturnValue(vm);
+    (useToast as jest.Mock).mockReturnValue({
+      success: toastSuccess,
+      error: toastError,
+      warning: toastWarning,
+    });
   });
 
   it("renders Vietnamese form labels and the recommended FRM choice", () => {
@@ -133,6 +148,8 @@ describe("IntakeEmailReplyModal", () => {
     expect(renderer.root.findByProps({ "aria-label": "Mẫu email" }).props.value).toBe("template-1");
     expect(JSON.stringify(renderer.toJSON())).toContain("Mẫu xác nhận — Khách hàng: CUST-01");
     expect(renderer.root.findByProps({ "aria-label": "Email người nhận" }).props.type).toBe("email");
+    expect(renderer.root.findByProps({ "aria-label": "CC" }).props.value).toContain("flow.erp@ctin.vn");
+    expect(renderer.root.findByProps({ "aria-label": "CC" }).props.readOnly).toBe(true);
     expect(renderer.root.findByProps({ "aria-label": "Nội dung email" })).toBeDefined();
   });
 
@@ -148,6 +165,58 @@ describe("IntakeEmailReplyModal", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(vm.send).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("closes after successful send with onSent supplied: %s", (withOnSent) => {
+    const onClose = jest.fn();
+    const onSent = jest.fn();
+    create(
+      <IntakeEmailReplyModal
+        isOpen
+        onClose={onClose}
+        onSent={withOnSent ? onSent : undefined}
+        runtime={runtime}
+      />,
+    );
+
+    expect(onClose).not.toHaveBeenCalled();
+    const options = (useIntakeEmailReplyVM as jest.Mock).mock.calls[0][0];
+    act(() => options.onSent());
+
+    expect(toastSuccess).toHaveBeenCalledWith(
+      "Email phản hồi đã được gửi thành công.",
+      { title: "Thành công" },
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSent).toHaveBeenCalledTimes(withOnSent ? 1 : 0);
+  });
+
+  it("shows an error toast and keeps the modal open when sending fails", () => {
+    const onClose = jest.fn();
+    create(<IntakeEmailReplyModal isOpen onClose={onClose} runtime={runtime} />);
+
+    const options = (useIntakeEmailReplyVM as jest.Mock).mock.calls[0][0];
+    act(() => options.onSendFailed("Không thể kết nối dịch vụ gửi email."));
+
+    expect(toastError).toHaveBeenCalledWith(
+      "Không thể kết nối dịch vụ gửi email.",
+      { title: "Gửi email thất bại" },
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a warning toast and closes after email sends without tracking", () => {
+    const onClose = jest.fn();
+    create(<IntakeEmailReplyModal isOpen onClose={onClose} runtime={runtime} />);
+
+    const options = (useIntakeEmailReplyVM as jest.Mock).mock.calls[0][0];
+    act(() => options.onSendWarning("Email đã gửi nhưng chưa cập nhật trạng thái."));
+
+    expect(toastWarning).toHaveBeenCalledWith(
+      "Email đã gửi nhưng chưa cập nhật trạng thái.",
+      { title: "Cần kiểm tra" },
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("disables all input controls when no template choices are available", () => {

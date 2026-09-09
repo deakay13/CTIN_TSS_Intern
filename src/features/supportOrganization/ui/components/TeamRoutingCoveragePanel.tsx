@@ -8,7 +8,7 @@ export interface ITeamRoutingCoveragePanelProps {
   readonly errorMessage?: string;
 }
 
-/** Read-only capability-derived coverage. It intentionally does not render Domain. */
+/** Read-only coverage; domain-only records never stand in for specialization rows. */
 export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> = ({
   coverage,
   isLoading = false,
@@ -55,7 +55,7 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
           </Text>
         </Stack>
         <Text styles={{ root: { color: '#475569', fontSize: '12px', lineHeight: 1.5 } }}>
-          Hệ thống tự suy ra phạm vi nhận Ticket từ Chuyên môn, Khu vực hỗ trợ và Dự án của thành viên đang hoạt động.
+          Hệ thống tự suy ra phạm vi nhận Ticket từ năng lực, Khu vực hỗ trợ và Dự án của thành viên đang hoạt động.
         </Text>
       </Stack>
 
@@ -84,6 +84,13 @@ export const TeamRoutingCoveragePanel: React.FC<ITeamRoutingCoveragePanelProps> 
           </div>
 
           <div>
+            {(coverage.domains || []).length > 0 && <Stack tokens={{ childrenGap: 6 }} style={{ marginBottom: 12 }}>
+              <Text styles={{ root: { fontWeight: 600 } }}>Năng lực cấp Lĩnh vực</Text>
+              {coverage.domains!.map((domain) => <Text key={`${domain.id}:${domain.region}`} block>
+                {domain.name} · {domain.region} · {domain.memberCount} thành viên · Chưa khai báo Chuyên môn
+                {' · '}{domain.appliesToAllProjects ? 'Tất cả dự án' : `Dự án: ${domain.projects.map((project) => project.code).join(', ')}`}
+              </Text>)}
+            </Stack>}
             <Text variant="smallPlus" styles={{ root: { color: '#64748b', fontWeight: 600 } }}>
               Chuyên môn đang nhận
             </Text>

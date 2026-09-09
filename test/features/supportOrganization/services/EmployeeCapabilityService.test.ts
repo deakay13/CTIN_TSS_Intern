@@ -153,7 +153,7 @@ describe("EmployeeCapabilityService", () => {
     const service = new EmployeeCapabilityService(repository, authorizer());
 
     await expect(service.update(10, { ...draft, region: "Miền Nam" })).rejects.toThrow(
-      "Không thể thay đổi Nhân sự, Chuyên môn hoặc Khu vực của bản ghi đã tạo.",
+      "Không thể thay đổi Nhân sự, Lĩnh vực, Chuyên môn, Công nghệ hoặc Khu vực của bản ghi đã tạo.",
     );
     expect(repository.getSnapshot).toHaveBeenCalledTimes(1);
     expect(repository.update).not.toHaveBeenCalled();

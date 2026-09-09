@@ -104,6 +104,7 @@ export interface ITicketAssignmentEligibilityGateway {
     readonly routingProjectKey?: string;
     readonly routingDomainKey?: string;
     readonly routingSpecializationKey?: string;
+    readonly routingTechnologyKey?: string;
   }): Promise<ITicketAssignmentEligibilityDecision>;
 }
 
@@ -207,9 +208,37 @@ export interface ITicketRoutingSpecializationOption {
   readonly domainLabel: string;
 }
 
+export interface ITicketRoutingTechnologyOption {
+  readonly id: number;
+  readonly value: string;
+  readonly label: string;
+  readonly specializationValue: string;
+  readonly specializationLabel: string;
+  readonly domainValue: string;
+  readonly domainLabel: string;
+}
+
 export interface ITicketRoutingTaxonomy {
   readonly regions: readonly ITicketRoutingRegionOption[];
   readonly domains: readonly ITicketRoutingDomainOption[];
+  readonly specializations: readonly ITicketRoutingSpecializationOption[];
+  readonly technologies?: readonly ITicketRoutingTechnologyOption[];
+}
+
+/** One active employee/team membership; skills already respect ticket region/project. */
+export interface ITicketAssignmentCandidate {
+  readonly teamId: number;
+  readonly userId: string;
+  readonly userEmail: string;
+  readonly userName: string;
+  /** Effective domain coverage; legacy providers may supply only specializations. */
+  readonly domains?: readonly ITicketRoutingDomainOption[];
+  /** Effective capability pairs, including their support area (never the HRM location). */
+  readonly supportCapabilities?: readonly {
+    readonly domainKey: string;
+    readonly specializationKey?: string;
+    readonly region: string;
+  }[];
   readonly specializations: readonly ITicketRoutingSpecializationOption[];
 }
 
@@ -221,6 +250,7 @@ export interface ITicketRoutingContext {
   readonly severity?: string;
   readonly domainKey?: string;
   readonly specializationKey?: string;
+  readonly technologyKey?: string;
 }
 
 export interface ITicketRoutingTeamMatch {
@@ -298,6 +328,7 @@ export interface ITicketAccessGateway {
 }
 
 export interface ITicketRoutingGateway {
+  getAssignmentCandidates?(context: ITicketRoutingContext): Promise<readonly ITicketAssignmentCandidate[]>;
   listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]>;
   /** Optional read-only taxonomy used by the Ticket assignment cascade. */
   getRoutingTaxonomy?(): Promise<ITicketRoutingTaxonomy>;

@@ -117,8 +117,9 @@ describe("useMdmPageModule route authorization mapping", () => {
       mdm: { supportCatalog: {} },
       platform: { operationsRuntime: { rmaCases: [], rmaEventsByCaseId: {}, transitionRma: jest.fn() } },
     } as never;
+    const get = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ value: [] }) });
     const context = {
-      spHttpClient: {},
+      spHttpClient: { get },
       pageContext: { web: { absoluteUrl: "https://ctinhn.sharepoint.com" } },
     } as never;
     const hook = await renderHook(
@@ -130,7 +131,8 @@ describe("useMdmPageModule route authorization mapping", () => {
     const pageShell = routeGate.props.children as React.ReactElement;
     const importPage = pageShell.props.children as React.ReactElement;
 
-    expect(importPage.props.siteUrl).toBe(ENV_TSS_TARGET_SITE_URL);
+    await importPage.props.dependencies.deviceAuditService.audit([]);
+    expect(get.mock.calls[0][0]).toContain(ENV_TSS_TARGET_SITE_URL);
     hook.unmount();
   });
 

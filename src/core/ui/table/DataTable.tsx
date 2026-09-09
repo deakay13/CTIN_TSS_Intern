@@ -4,6 +4,7 @@ import { ListEmptyState } from "@core";
 import { PaginationControls } from "../pagination";
 import { useIsMobile, useResetScroll } from "@core/hooks";
 import styles from "./DataTable.module.scss";
+import { useHorizontalDragScroll } from "./useHorizontalDragScroll";
 
 export type Column<T> = {
   /** Stable identifier used by sorting, pinning, and user-defined column order. */
@@ -238,6 +239,9 @@ function DataTable<T>({
 
   // Tự động cuộn thân bảng về đầu trang khi dữ liệu thay đổi (chuyển trang, tìm kiếm, lọc)
   useResetScroll(wrapperRef, items);
+
+  // Kéo chuột ngang để cuộn bảng khi bị tràn (ẩn scrollbar)
+  useHorizontalDragScroll(wrapperRef, { disabled: loading });
 
   // Initialize pinned state from columns config
   // Check for mobile view (adjust breakpoint as needed, e.g., 768px)

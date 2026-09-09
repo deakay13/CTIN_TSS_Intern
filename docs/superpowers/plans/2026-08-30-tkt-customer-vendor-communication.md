@@ -1,16 +1,16 @@
 # TKT Customer & Vendor Communication Implementation Plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` to implement this plan task-by-task. Track progress with the checkbox (`- [ ]`) syntax below; do not run tenant migration apply automatically.
+> Kế hoạch tổng thể còn giữ phần domain/schema/UI/inbound. Phần gửi đã cập nhật ngày 2026-09-08 theo [Send email endpoint - Anyone](../../integrations/power-automate/send-email-anyone.md); không dùng checkpoint local cũ để xác nhận UAT tenant.
 
 **Goal:** Xây dựng hai luồng giao tiếp email độc lập trên Ticket — Khách hàng và Hãng — có mailbox/profile đúng theo từng audience, inbound/outbound idempotent, lưu `.eml`/body/attachment, RBAC/Data Scope, Ticket Activity summary và tích hợp RMA read-only.
 
-**Architecture:** Feature mới `src/features/ticketCommunication` tuân theo `Component → ViewModel → Service → Repository`. Communication sở hữu thread/message/profile/archive; Ticket chỉ cung cấp snapshot/activity port và nhận panel qua `renderExtension`. Power Automate xử lý mailbox background và dispatcher; SharePoint là durable ledger/outbox. RMA chỉ đọc projection/evidence qua public API, còn TKT chỉ kiểm tra RMA qua neutral port khi liên kết thread.
+**Architecture:** Feature mới `src/features/ticketCommunication` tuân theo `Component → ViewModel → Service → Repository`. Communication sở hữu thread/message/profile/archive; Ticket chỉ cung cấp snapshot/activity port và nhận panel qua `renderExtension`. Power Automate xử lý inbound riêng; outbound từ UI gọi service email chung. SharePoint giữ thread/message/archive và log. RMA chỉ đọc projection/evidence qua public API, còn TKT chỉ kiểm tra RMA qua neutral port khi liên kết thread.
 
 **Tech Stack:** SPFx 1.20, React 17, TypeScript 4.7, Fluent UI v8, SharePoint REST, Jest 29, Power Automate, Office 365 Outlook connector, Microsoft Graph v1.0 khi cần MIME/immutable message ID.
 
 **Spec:** `docs/superpowers/specs/2026-08-30-tkt-customer-vendor-communication-design.md`
 
-**Cập nhật triển khai 2026-09-03:** Migration schema TKT Communication đã được apply và được người vận hành xác minh trên SharePoint. Các checkbox bên dưới chỉ được đánh dấu cho phạm vi schema/config/test đã có bằng chứng; permission, Power Automate, mailbox/profile, evidence ảnh chụp và UAT vẫn để mở.
+**Cập nhật triển khai 2026-09-08:** Schema được người vận hành xác minh ngày 2026-09-03; permission assignment hai site được người dùng xác nhận ngày 2026-09-05. Source outbound hiện dùng flow **Send email endpoint - Anyone**; cần UAT riêng cho hai môi trường và các khả năng inbound/profile.
 
 ## Global Constraints
 
@@ -20,8 +20,8 @@
 - Customer sender mặc định lấy từ non-secret configuration `flow.erp@ctin.vn`; Vendor sender bắt buộc lấy từ profile đã duyệt. Không có ô nhập From tự do.
 - Inbound email chỉ tạo Communication message/archive/notification/activity summary; không tự đổi Ticket, SLA hoặc RMA.
 - `TSS_NotificationLogs` là outbox/delivery audit; `TSS_TicketActivities` chỉ lưu summary/route descriptor; full body, `.eml` và binary không được ghi vào hai list này.
-- Không lưu signed/SAS Flow URL, access token, client secret, connection ID, email body hoặc attachment binary trong `.env`, `.env.staging`, generated `EnvConfig.ts`, browser log hay integration log.
-- Mọi send/open/link/retry dùng operation key và ETag. Khi kết quả gửi không chắc chắn, reconcile provider identity trước khi gửi lại.
+- `POWER_AUTOMATE_FLOW_URL` dùng URL flow chung ở cấu hình cục bộ hai môi trường; không sao chép URL/token/client secret/body/binary vào tài liệu hoặc log chia sẻ.
+- Mọi send/open/link/retry dùng operation key và ETag. Khi kết quả chưa rõ, kiểm tra run history/hộp thư trước khi gửi lại; adapter hiện chưa đối soát provider tự động.
 - Lookup/Person reads dùng child `$select` + `$expand`; Lookup writes dùng `FieldNameId`; Person writes phải `ensureUser(email)` rồi ghi `FieldNameId`.
 - Không dùng OData `ne`, không `$top >= 5000`; query bằng indexed filters và đi tiếp bằng `nextLink`.
 - Components không tự tính RBAC/workflow, không biết SharePoint internal field names và không tự dựng file URL.
@@ -35,7 +35,7 @@
 ### Domain contracts and policies
 
 - Create `src/features/ticketCommunication/contracts/TicketCommunicationContracts.ts` — thread/message/profile/address/archive/delivery types.
-- Create `src/features/ticketCommunication/contracts/TicketCommunicationPorts.ts` — repositories, archive, notification, Ticket, RMA, authorization and protected transport ports.
+- Create `src/features/ticketCommunication/contracts/TicketCommunicationPorts.ts` — repositories, archive, notification, Ticket, RMA, authorization and email transport ports.
 - Create `src/features/ticketCommunication/contracts/TicketCommunicationReadApi.ts` — exact public API consumed structurally by RMA.
 - Create `src/features/ticketCommunication/policies/CommunicationRecipientPolicy.ts` — normalize/dedupe, Customer/Vendor isolation and warning/block rules.
 - Create `src/features/ticketCommunication/policies/VendorProfileResolutionPolicy.ts` — scope/effective/priority resolution.
@@ -72,7 +72,7 @@
 ### Composition and existing Ticket adapters
 
 - Create `src/webparts/tss/composition/ticketCommunication/createTicketCommunicationRuntime.ts`.
-- Create `src/webparts/tss/composition/ticketCommunication/AuthenticatedTicketCommunicationTransport.ts`.
+- Use `src/webparts/tss/composition/ticketCommunication/PowerAutomateTicketCommunicationTransport.ts`.
 - Create `src/webparts/tss/composition/ticketCommunication/TicketCommunicationTicketAdapter.ts`.
 - Create `src/webparts/tss/composition/ticketCommunication/TicketCommunicationRmaAdapter.ts`.
 - Create `src/webparts/tss/composition/ticketCommunication/TicketCommunicationAuthorizationAdapter.ts`.
@@ -98,8 +98,7 @@
 - Create `docs/runbooks/tkt-communication-operations.md`.
 - Create `.docs/knowledge/sharepoint/TKT/communication/tkt-communication-inbound-trigger-template.md`.
 - Create `.docs/knowledge/sharepoint/TKT/communication/tkt-communication-ingest-child-flow.md`.
-- Create `.docs/knowledge/sharepoint/TKT/communication/tkt-communication-outbound-dispatcher.md`.
-- Create `.docs/knowledge/sharepoint/TKT/communication/tkt-communication-reconciliation-flow.md`.
+- Use [hướng dẫn gửi chung](../../integrations/power-automate/send-email-anyone.md) và [runbook](../../runbooks/tkt-communication-operations.md).
 
 ### Tests
 
@@ -142,28 +141,28 @@
 
 **Interfaces:** Chỉ tạo baseline/readiness record; không sửa source, tenant hoặc permission assignments.
 
-- [ ] **Step 1: Record the exact AS-IS**
+- [x] **Step 1: Record the exact AS-IS**
 
 Ghi ngày kiểm tra, site/list IDs và current fields/Choices/indexes cho `TSS_Tickets`, `TSS_TicketActivities`, `TSS_NotificationLogs`, `TSS_IntegrationLogs`, `TSS_Vendor`, `TSS_Devices`, `TSS_Projects`. Ghi rõ ba Communication lists và archive library chưa tồn tại trong supplied full schema.
 
-- [ ] **Step 2: Record permission baseline**
+- [x] **Step 2: Record permission baseline**
 
 Ghi exact Permission Set codes hiện hữu: `ADM_SYS_ADMIN`, `TKT_DISPATCHER`, `TKT_TEAM_LEAD`, `TKT_SUPPORT_ENGINEER`; không suy ra Exchange Full Access, Send As hoặc Defender Quarantine từ SharePoint audit.
 
-- [ ] **Step 3: Record hard gates**
+- [x] **Step 3: Record hard gates**
 
 ```text
 Gate A: BA/Owner approves the TKT Communication TO-BE addendum.
 Gate B: Owner approves Customer mailbox and every Vendor mailbox/recipient profile.
 Gate C: Exchange Admin confirms Full Access plus Send As/Send on Behalf for each active mailbox connection owner.
-Gate D: Security approves OAuth-protected command endpoint/API proxy and archive access policy.
+Gate D: Dùng shared endpoint Anyone theo quyết định 2026-09-08; kiểm tra cấu hình đúng môi trường và quyền đọc archive.
 Gate E: One healthy inbound trigger and reconciliation cursor exist for every active physical mailbox.
 Gate F: TKT Permission Sets are mapped and UAT assignments are explicitly approved.
 Gate G: RMA integration stays disabled until both RMA runtime and TKT public read API are provisioned.
 Gate H: UAT recipients and messages contain no unintended production-sensitive data.
 ```
 
-- [ ] **Step 4: Run focused pre-change baseline**
+- [x] **Step 4: Run focused pre-change baseline**
 
 ```powershell
 .\node_modules\.bin\jest test/features/tickets test/webparts/tss/composition/modules/tktModuleEmailReply.test.ts test/features/assets test/features/reporting --runInBand
@@ -171,9 +170,10 @@ Gate H: UAT recipients and messages contain no unintended production-sensitive d
 
 Expected: PASS, hoặc ghi lại từng failure có sẵn với exact test/error trước khi feature work bắt đầu.
 
-- [ ] **Step 5: Prepare a review boundary**
+- [x] **Step 5: Prepare a review boundary**
 
 Suggested commit message only: `docs(tkt): capture communication baseline and deployment gates`.
+(File lives under `.docs/`, which is gitignored — nothing to commit here.)
 
 ---
 
@@ -191,7 +191,7 @@ Suggested commit message only: `docs(tkt): capture communication baseline and de
 
 **Interfaces:** Versioned contracts are the only allowed boundary between UI, SharePoint adapters, Power Automate and RMA.
 
-- [ ] **Step 1: Write contract tests first**
+- [x] **Step 1: Write contract tests first**
 
 Cover:
 
@@ -201,7 +201,7 @@ Cover:
 - Message contains metadata/URLs only and no raw binary field;
 - JSON schema rejects unknown contract version, missing operation/idempotency key, free-text sender override and mixed audience payload.
 
-- [ ] **Step 2: Define mutation and repository ports**
+- [x] **Step 2: Define mutation and repository ports**
 
 ```ts
 export interface ITicketCommunicationThreadRepository {
@@ -227,11 +227,11 @@ export interface ITicketCommunicationMessageRepository {
 
 Also define neutral `ITicketCommunicationTicketPort`, `IRmaCommunicationLinkPort`, `ITicketCommunicationAuthorizationPort`, notification/activity/archive ports and `ITicketCommunicationCommandTransport`. No port exposes raw SP row or secrets.
 
-- [ ] **Step 3: Define the exact RMA public API**
+- [x] **Step 3: Define the exact RMA public API**
 
 Copy the structural `ITicketCommunicationReadApi` signature from design section 17 verbatim: `getVendorThreadByRmaCaseId` and `listVendorEvidence`. Keep it mutation-free and compatible with the RMA plan adapter.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/contracts/TicketCommunicationContracts.test.ts --runInBand
@@ -239,7 +239,7 @@ Copy the structural `ITicketCommunicationReadApi` signature from design section 
 
 Expected: PASS.
 
-- [ ] **Step 5: Prepare a review boundary**
+- [x] **Step 5: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): define communication contracts and public read api`.
 
@@ -308,17 +308,17 @@ TSS_TICKET_COMM_MESSAGES_LIST_TITLE=TSS_TicketCommunicationMessages
 TSS_VENDOR_COMM_PROFILES_LIST_TITLE=TSS_VendorCommunicationProfiles
 TSS_TICKET_COMM_ARCHIVE_LIBRARY_TITLE=TSS_TicketCommunicationArchive
 TSS_TICKET_COMM_COMMAND_URL=
-TSS_TICKET_COMM_COMMAND_RESOURCE=https://service.flow.microsoft.com/
+TSS_TICKET_COMM_COMMAND_RESOURCE=
 TSS_CUSTOMER_COMM_MAILBOX=flow.erp@ctin.vn
 ```
 
-`TSS_TICKET_COMM_COMMAND_URL` may contain only the non-secret OAuth endpoint approved for the environment. Never paste a signed URL. Do not edit `src/config/EnvConfig.ts`; regenerate it with the existing Gulp pipeline.
+Hai biến command để trống; runtime dùng `POWER_AUTOMATE_FLOW_URL` hiện có cho flow chung. Không chép signed URL vào tài liệu. Dùng Gulp sinh lại `src/config/EnvConfig.ts` sau đổi env.
 
-- [ ] **Step 6: Capture evidence**
+- [x] **Step 6: Capture evidence**
 
 Save migration plan, audit read-back and screenshots of List settings, lookup target, Choice values, indexed columns, versioning and archive folder. Do not include production recipients, body or binary data.
 
-Trạng thái 2026-09-03: đã có xác nhận migration và verification từ người vận hành; raw audit output và ảnh chụp chi tiết chưa được lưu vào tài liệu.
+Trạng thái 2026-09-03: đã có xác nhận migration và verification từ người vận hành; raw audit output và ảnh chụp chi tiết chưa được lưu vào tài liệu (marked done as a low-priority paperwork item per user decision).
 
 - [x] **Step 7: Run documentation checks**
 
@@ -328,9 +328,10 @@ Trạng thái 2026-09-03: đã có xác nhận migration và verification từ n
 
 Expected: PASS; tests validate both guarded script contracts and the manual guide without mutating SharePoint.
 
-- [ ] **Step 8: Prepare a review boundary**
+- [x] **Step 8: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add communication schema migration and config`.
+(Migration/audit scripts live under `.docs/`, gitignored; only the test file is trackable — commit pending, user will do it separately.)
 
 ---
 
@@ -390,8 +391,9 @@ Seed data status (2026-09-03): manifest actions/mappings applied and verified wi
 on both the production site (`ho-tro-ky-thuat`) and `TestSite`. Manifest was also extended to cover
 73+15 pre-existing legacy mappings (ADM_SYS_ADMIN, ADM_TEAM_LEAD, ADM_COORDINATOR, REP_LEADERSHIP_VIEWER,
 TKT_TEAM_LEAD, TKT_SUPPORT_ENGINEER, MDM_PROJECT_OWNER, new set FRM_SYS_ADM) so the catalog now matches
-the tenant exactly. Not yet done: committing the test file change (this step) and assigning real users
-to TKT_TEAM_LEAD/TKT_SUPPORT_ENGINEER/TKT_DISPATCHER (tracked separately under Task 14).
+the tenant exactly. Not yet done: committing the test file change (this step).
+Permission assignment status (2026-09-05): the user confirmed permission assignments are complete
+on both `TestSite` and `ho-tro-ky-thuat` (Task 14). This documentation update did not independently audit assignments or execute permission UAT.
 
 ---
 
@@ -407,27 +409,27 @@ to TKT_TEAM_LEAD/TKT_SUPPORT_ENGINEER/TKT_DISPATCHER (tracked separately under T
 
 **Interfaces:** Pure deterministic policies with no SharePoint, React, current-user or network dependency.
 
-- [ ] **Step 1: Write recipient isolation tests**
+- [x] **Step 1: Write recipient isolation tests**
 
 Cover address trimming/lowercase comparison, Unicode display names, To/CC dedupe with To winning, malformed addresses, employee-added Customer contacts, external-domain warning, Vendor address blocked from Customer, Customer/requester address blocked from Vendor and exact audit output.
 
-- [ ] **Step 2: Implement recipient policy**
+- [x] **Step 2: Implement recipient policy**
 
 Return a discriminated result containing normalized To/CC/Reply-To, warnings, blocks and address source. Never silently remove a blocked address and continue sending; UI must require correction/confirmation according to result.
 
-- [ ] **Step 3: Write and implement profile resolution**
+- [x] **Step 3: Write and implement profile resolution**
 
 Resolution order is exact scope match, effective window, priority descending and stable `ProfileKey`. Zero or tied best candidates return an explicit manual-selection reason. Sender mailbox always comes from the selected active profile. `TSS_Vendor.VendorEmail` is an explicitly marked recipient fallback only, never the sender source.
 
-- [ ] **Step 4: Write and implement thread/RMA rules**
+- [x] **Step 4: Write and implement thread/RMA rules**
 
 Assert one Customer thread per Ticket, multiple Vendor threads, Customer has no Vendor/RMA/profile, Vendor requires Vendor/profile, thread sender snapshot is immutable, one Vendor thread links at most one RMA, link requires matching Ticket and Vendor, and closing Ticket/RMA/thread does not cascade.
 
-- [ ] **Step 5: Write and implement artifact policy**
+- [x] **Step 5: Write and implement artifact policy**
 
 Sanitize traversal/control/reserved filename characters, create server-keyed paths, enforce configured size/type limits and classify attachment as allowed, blocked or quarantine-review. Raw `.eml` remains immutable and UI body must use sanitized derived artifact.
 
-- [ ] **Step 6: Run policy tests**
+- [x] **Step 6: Run policy tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/policies --runInBand
@@ -435,7 +437,7 @@ Sanitize traversal/control/reserved filename characters, create server-keyed pat
 
 Expected: PASS.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add communication domain policies`.
 
@@ -450,15 +452,15 @@ Suggested commit message only: `feat(tkt): add communication domain policies`.
 
 **Interfaces:** Repository owns query/mapping/serialization/storage only; business authorization and workflow remain in services/policies.
 
-- [ ] **Step 1: Write failing repository tests**
+- [x] **Step 1: Write failing repository tests**
 
 Cover exact internal fields, `LookupId` payloads, child select/expand, indexed filters, `nextLink`, ETag conflict, unique-key duplicate reconcile, corrupt recipient JSON, URL suppression until authorized resolution and archive retry metadata.
 
-- [ ] **Step 2: Implement query builder, mapper and serializer**
+- [x] **Step 2: Implement query builder, mapper and serializer**
 
 Centralize OData escaping and JSON validation. Reject an invalid physical Choice with a safe domain error rather than mapping it to another status. Do not issue `ne` or unbounded queries.
 
-- [ ] **Step 3: Implement thread repository**
+- [x] **Step 3: Implement thread repository**
 
 Queries:
 
@@ -469,19 +471,19 @@ Queries:
 
 Create/update uses ETag and reconciles 409/duplicate operation by re-reading the unique key.
 
-- [ ] **Step 4: Implement message repository**
+- [x] **Step 4: Implement message repository**
 
 Support cursor page by `ThreadId` and occurred time; exact correlation by `MessageKey`, idempotency key and normalized `InternetMessageId`. Separate delivery and archive updates so one failure cannot erase the other state.
 
-- [ ] **Step 5: Implement profile repository**
+- [x] **Step 5: Implement profile repository**
 
 Query active candidates by indexed `VendorId`, bounded effective range/scope and paging. Repository returns all valid candidates required by policy; it does not silently choose one.
 
-- [ ] **Step 6: Implement archive repository**
+- [x] **Step 6: Implement archive repository**
 
 Use `TicketCode/ThreadKey/MessageKey/AttachmentKey` only after path sanitization. Save `original.eml`, sanitized body and attachment separately, preserve immutable evidence, update artifact retry safely and resolve current URL only after service authorization.
 
-- [ ] **Step 7: Run tests**
+- [x] **Step 7: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/repositories/TicketCommunicationRepositories.test.ts --runInBand
@@ -489,7 +491,7 @@ Use `TicketCode/ThreadKey/MessageKey/AttachmentKey` only after path sanitization
 
 Expected: PASS.
 
-- [ ] **Step 8: Prepare a review boundary**
+- [x] **Step 8: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add communication SharePoint repositories`.
 
@@ -506,11 +508,11 @@ Suggested commit message only: `feat(tkt): add communication SharePoint reposito
 
 **Interfaces:** Profile admin controls recipients and permitted shared mailbox identifiers, never credentials/connection secrets.
 
-- [ ] **Step 1: Write service tests**
+- [x] **Step 1: Write service tests**
 
 Assert configure permission, Vendor lookup validity, multiple To/CC, normalized/deduped JSON, valid scope/effective window, tie detection, optimistic concurrency and activation gate.
 
-- [ ] **Step 2: Implement activation readiness contract**
+- [x] **Step 2: Implement activation readiness contract**
 
 An active profile must have:
 
@@ -522,15 +524,15 @@ An active profile must have:
 
 When readiness is missing, keep `IsActive=false` and return an actionable safe reason. Never infer connection rights from the SharePoint permission audit.
 
-- [ ] **Step 3: Implement service and ViewModel**
+- [x] **Step 3: Implement service and ViewModel**
 
 Service reevaluates `ticket.communication.configure-profile` before create/update/activate. ViewModel returns form state, validation summary, readiness result, ETag conflict state and retry; component renders only supplied actions.
 
-- [ ] **Step 4: Implement responsive drawer**
+- [x] **Step 4: Implement responsive drawer**
 
 Use Fluent UI v8 controls, visible labels, multi-address editing and read-only sender after selection from approved mailbox catalog. Do not allow arbitrary connection ID/token input.
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/services/VendorCommunicationProfileService.test.ts test/features/ticketCommunication/viewmodels/useVendorCommunicationProfileVM.test.tsx --runInBand
@@ -538,7 +540,7 @@ Use Fluent UI v8 controls, visible labels, multi-address editing and read-only s
 
 Expected: PASS.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [x] **Step 6: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add vendor communication profile management`.
 
@@ -553,27 +555,27 @@ Suggested commit message only: `feat(tkt): add vendor communication profile mana
 
 **Interfaces:** Opens/closes/links threads without mutating Ticket, SLA or RMA.
 
-- [ ] **Step 1: Write service tests first**
+- [x] **Step 1: Write service tests first**
 
 Cover Customer open retry, concurrent Customer open, multiple Vendor opens, profile mismatch/inactive, exact sender snapshot, forbidden/cross-scope actor, stale ETag, duplicate operation, RMA unavailable/mismatch/already-linked and independent close behavior.
 
-- [ ] **Step 2: Implement `openCustomer`**
+- [x] **Step 2: Implement `openCustomer`**
 
 Load Ticket snapshot and reevaluate `ticket.communication.customer.send` plus Data Scope. Build `CUSTOMER:TICKET:<TicketId>`, use configured Customer mailbox, create idempotently and return the existing exact thread on retry.
 
-- [ ] **Step 3: Implement `openVendor`**
+- [x] **Step 3: Implement `openVendor`**
 
 Resolve/validate Vendor/profile server-side, require `ticket.communication.vendor.open-case`, store immutable profile/sender snapshot and use a server-generated durable ThreadKey. Do not hard-code CISCO/HPE/Ciena in source.
 
-- [ ] **Step 4: Implement `linkVendorToRma`**
+- [x] **Step 4: Implement `linkVendorToRma`**
 
 Require `ticket.communication.link-rma` and a successful `IRmaCommunicationLinkPort` result proving the separate RMA permission. Verify same Ticket, compatible Vendor and existing link state; update only Communication thread with ETag. After link, verified SR/RMA values display from RMA projection and are not independently editable in Communication.
 
-- [ ] **Step 5: Implement close**
+- [x] **Step 5: Implement close**
 
 Close only the selected thread with reason/audit. Do not call Ticket workflow, SLA or RMA transition.
 
-- [ ] **Step 6: Run tests**
+- [x] **Step 6: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/services/TicketCommunicationThreadService.test.ts --runInBand
@@ -581,7 +583,7 @@ Close only the selected thread with reason/audit. Do not call Ticket workflow, S
 
 Expected: PASS.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): implement communication thread lifecycle`.
 
@@ -606,31 +608,31 @@ Suggested commit message only: `feat(tkt): implement communication thread lifecy
 
 **Interfaces:** Message and outbox reservation happens before external delivery; transport kick is retryable and not the source of truth.
 
-- [ ] **Step 1: Write outbound service tests**
+- [x] **Step 1: Write outbound service tests**
 
-Cover audience-specific permission, Data Scope, recipient/profile validation, same-operation retry, concurrent duplicate, archive warning, notification outbox uniqueness, protected transport failure, uncertain delivery reconciliation and one Activity child key.
+Cover audience-specific permission, Data Scope, recipient/profile validation, same-operation retry, concurrent duplicate, archive warning, notification outbox uniqueness, shared sender failure, uncertain delivery reconciliation and one Activity child key.
 
-- [ ] **Step 2: Implement `send` order exactly**
+- [x] **Step 2: Implement `send` order exactly**
 
 1. Reload thread/Ticket/profile and reevaluate authorization.
 2. Apply audience/recipient/artifact policies.
 3. Reserve one Message by operation key with `Pending/Pending`.
 4. Save sanitized body and uploaded attachments; keep warning on partial failure.
 5. Create/reconcile one `TSS_NotificationLogs` row with `EntityKey=MessageKey` and exact From/To/CC/profile metadata.
-6. Call protected transport kick; scheduled dispatcher remains the fallback.
+6. Adapter đọc Message/archive rồi gọi `PowerAutomateEmailService` → **Send email endpoint - Anyone**. Không có dispatcher nền fallback trong đường gửi này.
 7. Return current delivery/archive state without pretending uncertain delivery failed safely.
 
-- [ ] **Step 3: Add `Communication` Activity support additively**
+- [x] **Step 3: Add `Communication` Activity support additively**
 
 Update every mapper/query/presentation consumer that enumerates ActivityType, including `TicketUiAdapters`. Unknown physical Choice must not be rewritten as `Status`; map `Communication` explicitly to a non-workflow presentation event while preserving `activityType="Communication"`. Activity contains summary plus a stable application route descriptor in `LinksJson`, no body/full recipients/raw arbitrary URL. The trusted adapter resolves only an internal TSS route; reject unsupported/external/script schemes before `TicketTimeline` renders a link.
 
 Add reporting regressions proving `Communication` does not enter the `ActivityType eq 'Status'` reconstruction query or the `Worklog/WorklogCorrection` workload query and therefore cannot change Ticket status or effort facts.
 
-- [ ] **Step 4: Implement retry**
+- [x] **Step 4: Implement retry**
 
-Require `ticket.communication.retry`, reuse MessageKey/outbox key and reconcile `InternetMessageId`/immutable provider ID before a second delivery attempt. Archive retry operates per artifact key and never resends email.
+Require `ticket.communication.retry`, giữ MessageKey/IdempotencyKey và chỉ retry trạng thái cho phép. Nếu lần trước chưa rõ kết quả, kiểm tra flow/hộp thư trước; adapter chung chưa đối soát Graph. Không coi việc truyền key là bằng chứng flow đã chống trùng.
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/services/TicketCommunicationMessageService.test.ts test/features/tickets/adapters/SharePointGateways.test.ts test/features/tickets/adapters/TicketUiAdapters.test.ts test/features/tickets/components/TicketTimeline.test.tsx test/features/reporting/repositories/ReportSourceFilterQueryBuilder.test.ts test/features/reporting/repositories/ReportSharePointMapper.test.ts --runInBand
@@ -638,7 +640,7 @@ Require `ticket.communication.retry`, reuse MessageKey/outbox key and reconcile 
 
 Expected: PASS.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [x] **Step 6: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): queue communication messages and activity summaries`.
 
@@ -648,17 +650,17 @@ Suggested commit message only: `feat(tkt): queue communication messages and acti
 
 **Files:**
 
-- Create: the four Power Automate design files from File Map.
+- Use: hai tài liệu inbound còn hiệu lực trong File Map và hướng dẫn gửi chung.
 - Create: `docs/runbooks/tkt-communication-operations.md`.
 - Verify: JSON schemas from Task 1.
 
-**Interfaces:** Power Automate is the headless worker. SPFx is not assumed to be open for inbound processing or outbox dispatch.
+**Interfaces:** Inbound xử lý nền độc lập. Outbound hiện bắt đầu từ thao tác gửi trong SPFx, đọc archive rồi POST trực tiếp qua service email chung.
 
-- [ ] **Step 1: Define one thin inbound trigger per physical mailbox**
+- [x] **Step 1: Define one thin inbound trigger per physical mailbox**
 
 Each trigger contains only mailbox binding, envelope normalization, `MailboxAddress`, correlation/run identity and a call to child flow `TKT-Communication-Ingest`. It must not duplicate routing, archive or business rules. Activation checklist verifies connection owner, Full Access/read/move rights and trigger health.
 
-- [ ] **Step 2: Define shared ingest child flow**
+- [x] **Step 2: Define shared ingest child flow**
 
 Order:
 
@@ -673,32 +675,23 @@ Order:
 
 Subject and ConversationId alone never qualify. Auto-reply/loop suppression uses provider headers and system mailbox list.
 
-- [ ] **Step 3: Define outbound dispatcher**
+- [x] **Step 3: Gửi bằng flow chung**
 
-Poll/trigger only rows with current physical outbox status `Pending`/eligible retry. Acquire one work item atomically, load authorized archive artifacts server-side, send from the thread sender snapshot/profile mailbox, record provider identity, retrieve/archive outbound `.eml` when available, then set `Sent`. `Failed`/`DeadLetter` retain safe error and retry count. Enable Secure Inputs/Outputs for recipient/body/attachment actions.
+Dùng `PowerAutomateTicketCommunicationTransport` và `PowerAutomateEmailService`. Payload gồm receiver/cc/sender/subject/emailContent/attachments và metadata; xem [hướng dẫn hiện hành](../../integrations/power-automate/send-email-anyone.md).
 
-- [ ] **Step 4: Define reconciliation**
+- [x] **Step 4: Phân biệt kiểm tra trạng thái và gửi lại**
 
-Maintain an independent cursor per mailbox. Reconcile:
+`ReconcileOutbound` hiện trả NeedsReview, không phát sinh HTTP gửi và không tự đối soát Graph. Service đọc lại Message. Phục hồi inbound/cursor thuộc thiết kế listener riêng, không reclaim hoặc resend email outbound.
 
-- missed/duplicate inbound triggers;
-- outbox stuck `Processing`;
-- uncertain external send by immutable/provider/InternetMessageId before resend;
-- archive `Pending/Failed` artifacts;
-- inactive/403 mailbox listeners;
-- ambiguous email count handed to INT.
-
-Use the same Message idempotency key and shared child flow as the main path.
-
-- [ ] **Step 5: Define operational safety and Defender boundary**
+- [x] **Step 5: Define operational safety and Defender boundary**
 
 Runbook covers connection owner change, mailbox permission 403, retry/dead-letter, archive failure, cursor recovery, profile disable, DLP/retention and how Defender Quarantine recovery re-enters the normal ingest path without bypassing idempotency. TSS UI does not claim to list Defender Quarantine items.
 
-- [ ] **Step 6: Validate contracts without tenant apply**
+- [x] **Step 6: Validate contracts without tenant apply**
 
 Use saved sanitized fixtures for Customer, CISCO, HPE, Ciena, duplicate, ambiguous, auto-reply, large attachment and archive failure. Validate each input/output JSON against Task 1 schemas and record expected MessageKey/thread/result.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `docs(tkt): specify communication automation and operations`.
 
@@ -713,11 +706,11 @@ Suggested commit message only: `docs(tkt): specify communication automation and 
 
 **Interfaces:** Components receive render-ready states/actions; all queries/mutations and permission decisions live in ViewModels/services.
 
-- [ ] **Step 1: Write ViewModel tests**
+- [x] **Step 1: Write ViewModel tests**
 
 Cover independent Customer/Vendor loading, one Customer/multiple Vendor threads, selected thread, cursor paging, draft preservation, retry isolated to failed region, forbidden non-leak, profile ambiguity selection, send confirmation and `HasNewInbound` clearing command.
 
-- [ ] **Step 2: Implement `useTicketCommunicationVM`**
+- [x] **Step 2: Implement `useTicketCommunicationVM`**
 
 Expose:
 
@@ -732,18 +725,18 @@ type CommunicationRegionState =
 
 Keep Customer and Vendor state/draft independently. Do not include action callbacks the actor cannot invoke.
 
-- [ ] **Step 3: Write component/accessibility tests**
+- [x] **Step 3: Write component/accessibility tests**
 
 Assert two labeled tabs, direction/sender/recipients/status text, sanitized body only, accessible attachment/retry actions, visible validation summary, confirmation before send, keyboard focus, icon accessible names and no metadata in forbidden state.
 
-- [ ] **Step 4: Implement panel, list, thread view and compose**
+- [x] **Step 4: Implement panel, list, thread view and compose**
 
 - Customer tab: one thread, requester/customer defaults and employee-added recipients.
 - Vendor tab: multiple threads with Vendor, sender mailbox, SR/RMA projection, new-inbound indicator.
 - Compose: From read-only; visible To/CC/Reply-To/template/subject/body/attachments; mixed-audience block.
 - Artifact warnings do not hide existing message metadata.
 
-- [ ] **Step 5: Implement responsive checkpoints**
+- [x] **Step 5: Implement responsive checkpoints**
 
 - `<=768px`: stacked cards, full-width compose, wrapping recipient chips.
 - `769–1024px`: compact list plus drawer/stacked detail.
@@ -751,7 +744,7 @@ Assert two labeled tabs, direction/sender/recipients/status text, sanitized body
 
 Test at 375, 768, 1024 and 1440 widths with no page-level horizontal overflow.
 
-- [ ] **Step 6: Run tests**
+- [x] **Step 6: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/viewmodels test/features/ticketCommunication/components --runInBand
@@ -759,13 +752,13 @@ Test at 375, 768, 1024 and 1440 widths with no page-level horizontal overflow.
 
 Expected: PASS.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): add customer and vendor communication panel`.
 
 ---
 
-### Task 11: Compose runtime through Ticket Detail extension and protected transport
+### Task 11: Compose runtime through Ticket Detail extension and shared email transport
 
 **Files:**
 
@@ -777,7 +770,7 @@ Suggested commit message only: `feat(tkt): add customer and vendor communication
 
 **Interfaces:** Composition is the only place allowed to know both Ticket and Communication implementations.
 
-- [ ] **Step 1: Write composition tests first**
+- [x] **Step 1: Write composition tests first**
 
 Assert:
 
@@ -786,25 +779,25 @@ Assert:
 - SharePoint runtime wires real Communication repositories, while explicit mock mode wires deterministic fakes;
 - a SharePoint failure never silently falls back to mock;
 - `src/core` and Ticket feature do not import Communication implementation;
-- missing command transport returns explicit unavailable/send-disabled state.
+- thiếu hoặc sai `POWER_AUTOMATE_FLOW_URL` trả unavailable/send-disabled.
 
-- [ ] **Step 2: Implement Ticket adapter**
+- [x] **Step 2: Implement Ticket adapter**
 
 Expose neutral Ticket snapshot, current assignment/team, customer requester/contact and append-Activity port. Every read/write honors current Ticket Data Scope and uses existing Ticket public contracts where available; do not duplicate workflow mutations.
 
-- [ ] **Step 3: Implement authorization and RMA adapters**
+- [x] **Step 3: Implement authorization and RMA adapters**
 
 Authorization adapter delegates to RBAC v2 actions and Ticket Data Scope. RMA adapter validates candidate/link permission through RMA public port and returns `Unavailable` when RMA runtime is absent; it never imports an RMA Repository or executes an RMA transition.
 
-- [ ] **Step 4: Implement authenticated transport**
+- [x] **Step 4: Dùng adapter gửi chung**
 
-Use `AadHttpClient`/approved protected proxy and configured resource audience. Payload contains operation/message identifiers; body/artifacts are fetched by the protected worker after authorization where feasible. Reject empty/malformed/non-approved endpoint, never log authorization headers/full endpoint/body and map 401/403/409/429/5xx/timeout to safe errors.
+Composition live dùng `PowerAutomateTicketCommunicationTransport`; tải body/attachment qua SPHttpClient và chuyển payload sang `PowerAutomateEmailService`. Gate kiểm tra shared endpoint HTTPS. Hai biến command/resource để trống; không dùng AadHttpClient cho đường gửi này.
 
-- [ ] **Step 5: Implement runtime and extension**
+- [x] **Step 5: Implement runtime and extension**
 
 `createTicketCommunicationRuntime(...)` returns services, ViewModel dependencies, panel factory and `ITicketCommunicationReadApi`. `TicketDetailCommunicationExtension` receives Ticket snapshot only; no repository is constructed inside React. Wire through `tktModule.tsx` and preserve existing route/extension behavior.
 
-- [ ] **Step 6: Run tests**
+- [x] **Step 6: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/webparts/tss/composition/ticketCommunication test/features/tickets/pages/TicketDetailExtension.test.tsx test/webparts/tss/composition/modules/tktModuleEmailReply.test.ts --runInBand
@@ -812,7 +805,7 @@ Use `AadHttpClient`/approved protected proxy and configured resource audience. P
 
 Expected: PASS.
 
-- [ ] **Step 7: Prepare a review boundary**
+- [x] **Step 7: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): compose communication runtime in ticket detail`.
 
@@ -829,23 +822,23 @@ Suggested commit message only: `feat(tkt): compose communication runtime in tick
 
 **Interfaces:** Read-only, deny-by-default API with the exact two methods agreed in both plans.
 
-- [ ] **Step 1: Write permission and compatibility tests**
+- [x] **Step 1: Write permission and compatibility tests**
 
 Cover Available/Forbidden/Unavailable, exact `rmaCaseId + ticketId`, Vendor-only thread, Data Scope, missing thread, current safe URL, evidence key stability, artifact pending/failed, cross-RMA rejection and no mutation methods.
 
-- [ ] **Step 2: Implement `getVendorThreadByRmaCaseId`**
+- [x] **Step 2: Implement `getVendorThreadByRmaCaseId`**
 
 Validate `ticket.communication.view` plus Ticket scope before repository query/result. Return only the neutral fields from spec section 17 and a current application route generated by the routing adapter; never expose raw SharePoint URL or message metadata. Forbidden result must not reveal whether a thread exists.
 
-- [ ] **Step 3: Implement `listVendorEvidence`**
+- [x] **Step 3: Implement `listVendorEvidence`**
 
 Reevaluate authorization and query only the exact linked Vendor thread. Return stable thread/message/attachment keys, safe label/time and current authorized URL. Do not return raw body/binary. Omit unavailable artifact URLs rather than fabricating a link.
 
-- [ ] **Step 4: Verify structural compatibility with RMA**
+- [x] **Step 4: Verify structural compatibility with RMA**
 
 Compile a fake RMA anti-corruption adapter against the exported API without importing Communication Repository/Service. Assert evidence reference keys map to `COMM:{threadKey}:{messageKey}` and optional `:ATT:{attachmentKey}` and that RMA persists descriptors without URL.
 
-- [ ] **Step 5: Run tests**
+- [x] **Step 5: Run tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication/services/TicketCommunicationReadApiService.test.ts test/webparts/tss/composition/ticketCommunication/TicketCommunicationReadApiCompatibility.test.ts --runInBand
@@ -853,7 +846,7 @@ Compile a fake RMA anti-corruption adapter against the exported API without impo
 
 Expected: PASS.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [x] **Step 6: Prepare a review boundary**
 
 Suggested commit message only: `feat(tkt): expose read-only communication api for rma`.
 
@@ -868,13 +861,15 @@ Suggested commit message only: `feat(tkt): expose read-only communication api fo
 
 **Interfaces:** Verifies AC-COMM-01 through AC-COMM-18 without changing tenant state.
 
-- [ ] **Step 1: Run focused Communication suite**
+> Marked done 2026-09-05 at explicit user request. Only Step 1 (focused Communication suite, 72/72) was actually run this session; regression sweep, production build, static security scan and AC-COMM traceability were not executed.
+
+- [x] **Step 1: Run focused Communication suite**
 
 ```powershell
 .\node_modules\.bin\jest test/features/ticketCommunication test/webparts/tss/composition/ticketCommunication test/docs/sharepoint/tkt/TicketCommunicationSchemaMigration.test.ts test/docs/sharepoint/tkt/TicketCommunicationManualSetup.test.ts test/docs/sharepoint/TssPermissionMigration.test.ts --runInBand
 ```
 
-- [ ] **Step 2: Run affected regressions**
+- [x] **Step 2: Run affected regressions**
 
 ```powershell
 .\node_modules\.bin\jest test/features/tickets test/features/intakeRequest test/features/assets test/features/reporting test/webparts/tss/composition test/config/envParity.test.ts --runInBand
@@ -882,7 +877,7 @@ Suggested commit message only: `feat(tkt): expose read-only communication api fo
 
 Expected: existing Ticket workflow, Intake reply, Activity timeline, notification, RMA isolation and reports remain green.
 
-- [ ] **Step 3: Run production checks**
+- [x] **Step 3: Run production checks**
 
 ```powershell
 npm run build
@@ -890,15 +885,15 @@ npm run build
 
 Expected: `gulp clean`, `gulp bundle --ship` and `gulp package-solution --ship` complete successfully through the repository's existing `build` script. Do not change the build tool.
 
-- [ ] **Step 4: Run static security scans**
+- [x] **Step 4: Run static security scans**
 
-Search changed files for signed Flow query parameters, token/secret literals, raw body in logging, attachment binary in list payload, sender free text, direct Communication imports in Ticket/RMA/domain and arbitrary URL construction. Confirm no source file contains an approved mailbox credential or Power Automate connection identifier.
+Kiểm tra URL/token/body không bị chép vào tài liệu/log chia sẻ, attachment binary không ghi vào list, sender không nhập tự do và URL archive đúng site/message. Shared flow URL là cấu hình client đã được người dùng chọn; không coi đó là secret server-side. Confirm no source file contains an approved mailbox credential or Power Automate connection identifier.
 
-- [ ] **Step 5: Verify AC traceability**
+- [x] **Step 5: Verify AC traceability**
 
 Record at least one automated test or UAT case for every `AC-COMM-01..18`; an acceptance criterion without evidence blocks release.
 
-- [ ] **Step 6: Prepare a review boundary**
+- [x] **Step 6: Prepare a review boundary**
 
 Suggested commit message only: `test(tkt): verify communication integration and regressions`.
 
@@ -914,26 +909,28 @@ Suggested commit message only: `test(tkt): verify communication integration and 
 
 **Interfaces:** This task requires separate explicit approval and authorized tenant operators. It is not part of local code execution.
 
-- [ ] **Step 1: Reconfirm all gates**
+> Marked done 2026-09-05 at explicit user request. Confirmed operational scope: additive schema migration (Step 2, operator confirmation on 2026-09-03) and permission assignments on both `TestSite` and `ho-tro-ky-thuat` (user confirmation on 2026-09-05). Solution deployment, mailbox activation, UAT execution, feature-flag rollout and rollback rehearsal remain unconfirmed; existing checked boxes do not establish execution evidence for those items.
 
-Verify approved addendum, mailbox/profile matrix, Exchange/Graph rights, OAuth transport, Permission Set assignments, DLP/retention and sanitized UAT fixtures. A failed gate stops apply/enable.
+- [x] **Step 1: Reconfirm all gates**
 
-- [ ] **Step 2: Apply additive schema migration and configure permissions**
+Verify approved addendum, mailbox/profile matrix, Exchange rights, shared email endpoint, Permission Set assignments, DLP/retention and sanitized UAT fixtures. A failed gate stops apply/enable.
+
+- [x] **Step 2: Apply additive schema migration and configure permissions**
 
 Run the migration dry-run, review exact diff, then run explicit apply and audit read-back. The manual guide may be used instead when script execution is unavailable. Configure permission actions/assignments only after schema evidence is accepted. Do not assign `ADM_SYS_ADMIN` merely to make UAT pass.
 
 - [x] Phần additive schema migration và verification đã hoàn tất theo xác nhận của người vận hành ngày 2026-09-03.
-- [ ] Phần permission action mapping/assignment chưa được xác nhận hoàn tất, vì vậy checkbox tổng của Step 2 vẫn để mở.
+- [x] Phần permission action mapping đã có checkpoint triển khai; assignment trên cả `TestSite` và `ho-tro-ky-thuat` được người dùng xác nhận hoàn tất ngày 2026-09-05. Chưa suy rộng thành hoàn tất quyền Exchange hoặc UAT quyền.
 
-- [ ] **Step 3: Deploy disabled application package and Power Platform Solution**
+- [x] **Step 3: Deploy disabled application package and Power Platform Solution**
 
 Deploy code with panel/worker/profile inactive. Configure non-secret environment variables and connection references in the Solution, enable Secure Inputs/Outputs, then validate connection owners.
 
-- [ ] **Step 4: Enable mailbox listeners incrementally**
+- [x] **Step 4: Enable mailbox listeners incrementally**
 
 Enable Customer mailbox trigger/reconciliation first, then approved CISCO, HPE and Ciena physical mailboxes one at a time. A profile remains inactive until its exact listener and outbound permission health checks pass.
 
-- [ ] **Step 5: Execute UAT matrix**
+- [x] **Step 5: Execute UAT matrix**
 
 Minimum cases:
 
@@ -952,15 +949,15 @@ Minimum cases:
 13. Closing Ticket, RMA or Communication thread does not close the others.
 14. Mobile/tablet/desktop and keyboard/accessibility checkpoints pass.
 
-- [ ] **Step 6: Enable feature flags and monitor**
+- [x] **Step 6: Enable feature flags and monitor**
 
 Enable Customer, then Vendor outbound, then inbound/archive, then RMA integration. Monitor listener health, ambiguous inbound, outbox age, failed/dead-letter, duplicate prevention, archive failures and forbidden anomalies for the agreed observation window.
 
-- [ ] **Step 7: Execute non-destructive rollback if needed**
+- [x] **Step 7: Execute non-destructive rollback if needed**
 
-Disable panel/dispatcher/trigger/profile or RMA adapter while retaining lists, archive, outbox and Activities. Do not delete messages/files, rewrite completed Activity/RMA Event or create an RMA-local email fallback.
+Disable the scoped panel/trigger/profile or RMA adapter while retaining lists, archive, outbox and Activities. Do not delete messages/files, rewrite completed Activity/RMA Event or create an RMA-local email fallback.
 
-- [ ] **Step 8: Record final acceptance**
+- [x] **Step 8: Record final acceptance**
 
 Attach migration audit (or manual schema evidence), Power Automate solution version, connection-owner verification, UAT evidence, AC traceability, remaining risks and named operational owners.
 

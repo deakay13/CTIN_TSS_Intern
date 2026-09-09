@@ -26,6 +26,11 @@ const draft = {
 };
 
 describe("SharePointEmployeeCapabilityRepository", () => {
+  beforeEach(() => jest.spyOn(SharePointEmployeeCapabilityRepository.prototype, "getItemsByUrl").mockResolvedValue({
+    items: ["DomainId", "TechnologyId", "SpecializationId"].map((InternalName) => ({
+      InternalName, TypeAsString: "Lookup", Required: false,
+    })),
+  }));
   afterEach(() => jest.restoreAllMocks());
 
   it("reads capability and reference lists with all lookup child properties expanded", async () => {
@@ -56,7 +61,7 @@ describe("SharePointEmployeeCapabilityRepository", () => {
         "SpecializationId/Id", "SpecializationId/Title", "ProjectId/Id", "ProjectId/Title",
         "Region", "MaxSupportLevel", "CapabilityRole", "IsActive", "EffectiveFrom", "EffectiveTo",
       ]),
-      expand: ["EmployeeId", "SpecializationId", "ProjectId"],
+      expand: ["EmployeeId", "SpecializationId", "ProjectId", "DomainId", "TechnologyId"],
     }));
     expect(getAllItems).toHaveBeenCalledWith("TSS_Employees", expect.objectContaining({
       select: expect.arrayContaining(["Id", "Title", "IsTssActive"]),

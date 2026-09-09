@@ -1,0 +1,25 @@
+{
+  "package": "C:\\Users\\ASUS\\Downloads\\CTINTSSCommunicationDraft_1_0_0_6.zip",
+  "version": "1.0.0.6",
+  "solution": "CTINTSSCommunicationDraft",
+  "flowId": "cc7353d2-52ba-5d96-a223-2080a712b552",
+  "state": "Off",
+  "authentication": "Specific users in my tenant (User)",
+  "pilotUser": {
+    "objectId": "eed1271d-d002-45f2-aa30-3e2bca11394d",
+    "email": "minhnv@ctin.vn"
+  },
+  "sourceTemplateSha256": "6968fd43a3fc1be7e55efd7fbb15d04e0d207168f42850cf0875cf726b90d86b",
+  "schemaSnapshotSha256": "4aa34ccc95313e494f99033a6b303d0c53ba6afe6c01be83ff615108cb11d8ec",
+  "packageSha256": "15b87f42f8eb0f55e2f341d7900ff2cfcf5b2bdf513af9687cd3bb87f02a2f03",
+  "importedIntoTenant": false,
+  "runtimeTested": false,
+  "isolatedOAuthProbe": "HTTP 200; fixed forged user headers did not change the minhnv identity",
+  "stage": "offline validated; import Off for tenant verification; real dispatch not tenant-tested",
+  "validation": {
+    "result": "PASS",
+    "checksPassed": 5808,
+    "actionCount": 431,
+    "maxActionDepth": 8
+  }
+}

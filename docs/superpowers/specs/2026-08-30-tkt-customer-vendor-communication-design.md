@@ -2,7 +2,7 @@
 
 **Ngày:** 2026-08-30
 
-**Trạng thái:** Thiết kế MVP đã được chốt trong trao đổi; source đã triển khai local; schema TKT Communication đã được migrate lên SharePoint và được người vận hành xác minh ngày 2026-09-03; Power Automate tenant, permission assignment, mailbox/profile activation và UAT chưa hoàn tất
+**Trạng thái (cập nhật 2026-09-08):** Giữ thiết kế domain/schema/UI; phần gửi sử dụng **Send email endpoint - Anyone** theo [hướng dẫn hiện hành](../../integrations/power-automate/send-email-anyone.md). Schema/permission đã có xác nhận lịch sử; UAT gửi TKT qua flow chung và inbound cần bằng chứng riêng.
 
 **Phạm vi:** Hai audience email độc lập trên Ticket, Vendor mailbox/profile, message archive, inbound/outbound, RMA link tùy chọn và RBAC
 
@@ -104,11 +104,11 @@ Power Automate / Graph inbound worker
   -> Message + archive metadata
   -> new-inbound notification
 
-Protected outbound dispatcher
-  -> Notification outbox EntityKey = MessageKey
-  -> load body/artifact by authorized server-side connection
-  -> send from selected shared mailbox
-  -> update delivery/archive/provider identity
+PowerAutomateTicketCommunicationTransport
+  -> read stored Message/body/attachments through SharePoint
+  -> PowerAutomateEmailService
+  -> Send email endpoint - Anyone
+  -> TSS records delivery status and Activity summary
 ```
 
 Office 365 Outlook shared-mailbox trigger binds to a configured mailbox. Vì MVP có thể dùng nhiều CTIN mailbox, triển khai một thin trigger Flow cho mỗi physical mailbox đang active; tất cả gọi chung child flow `TKT-Communication-Ingest`. Không sao chép correlation/archive/business rules vào từng trigger. Một Vendor profile chỉ được activate khi mailbox listener tương ứng có connection owner, quyền và health check hợp lệ.
@@ -121,9 +121,11 @@ Office 365 Outlook shared-mailbox trigger binds to a configured mailbox. Vì MVP
 - TKT Communication consumes RMA through a neutral link/read port. RMA consumes Communication through the public read API in section 17.
 - INT classification can route reliable replies through an inbound port; INT does not import Communication Repository.
 
-### 7.2. Transport security
+### 7.2. Transport gửi hiện hành
 
-Outbound HTTP trigger uses Entra ID authentication or an approved API proxy. Signed/SAS endpoint is not stored in SPFx-generated config. Power Platform Solution holds connection references and non-secret environment variables. Secure Inputs/Outputs is enabled for recipient/body/attachment actions.
+Dùng `POWER_AUTOMATE_FLOW_URL` trong cả hai file môi trường để gọi flow **Send email endpoint - Anyone**. Không triển khai OAuth/proxy riêng cho đường gửi này. TSS kiểm tra quyền/recipient và archive trước khi gọi; flow Anyone không tự xác minh actor TSS. Signed URL có trong cấu hình client nên không coi URL này là bí mật server-side hoặc chia sẻ nó trong tài liệu/log.
+
+Payload HTTP là `IEmailNotificationPayload`; contract command của Communication chỉ còn là giao tiếp bên trong ứng dụng. Chi tiết trường, status và giới hạn ở [hướng dẫn gửi](../../integrations/power-automate/send-email-anyone.md).
 
 ## 8. Core contracts
 
@@ -305,11 +307,11 @@ Order:
 3. Reserve idempotent `MessageKey` and create message `DeliveryStatus=Pending`, `ArchiveStatus=Pending`.
 4. Sanitize/persist outbound body and attachments in archive; failures become warning/retry state.
 5. Create/reconcile `TSS_NotificationLogs` outbox row with `EntityKey=MessageKey` and exact recipients.
-6. Dispatcher sends using profile mailbox. A retry reuses the same message/outbox key.
-7. Update delivery/provider identity, then archive `.eml` when available.
+6. Adapter đọc lại Message/archive và gọi service email chung; retry dùng MessageKey và IdempotencyKey cũ.
+7. TSS ánh xạ boolean của service thành Sent/Failed. Adapter chưa nhận provider identity hoặc archive `.eml` outbound từ flow chung.
 8. Append one `Communication` Ticket Activity summary by a child idempotency key.
 
-Send/archive/activity failure never rolls back Ticket. A 504/uncertain result is reconciled by provider message identity before resend to avoid duplicate external email.
+Lỗi gửi/archive/Activity không rollback Ticket. Khi kết quả chưa rõ, kiểm tra run history và hộp thư trước khi retry; adapter hiện không đối soát Graph tự động. Tệp archive lỗi bị loại khỏi payload; phải xử lý warning trước khi nghiệm thu đủ tệp.
 
 ## 12. Inbound correlation
 
@@ -317,7 +319,7 @@ Reliable mapping priority:
 
 1. Durable `InReplyTo`/`References` match to indexed outbound `InternetMessageId`.
 2. Provider/thread identity already mapped to `ThreadKey`.
-3. Validated TSS Ticket/thread token emitted by outbound transport, combined with non-conflicting headers.
+3. Validated TSS Ticket/thread token nếu một tích hợp đã được xác minh phát hành; adapter Anyone hiện chưa cung cấp token này.
 
 Subject and `ConversationId` alone never attach a message. Ambiguous inbound is handed to INT `NeedsReview`; no Communication message is attached to a Ticket until an authorized/deterministic decision exists.
 
@@ -585,14 +587,14 @@ Raw connector/Graph/SharePoint errors are sanitized before UI/log. Delivery/arch
 4. Seed permission actions without automatic user assignment.
 5. Seed Vendor profiles only from owner-approved mailbox/recipient mapping; no guessed production address.
 6. Deploy feature code with panel disabled/unavailable by default.
-7. Deploy Power Platform Solution and protected transport; verify connection owner rights.
+7. Xác minh flow **Send email endpoint - Anyone**, `POWER_AUTOMATE_FLOW_URL` ở hai môi trường và connection gửi; không import ZIP outbound riêng.
 8. Deploy/verify one thin inbound trigger per active physical shared mailbox, all calling the shared ingest child flow.
 9. Pilot Customer thread on test Ticket/profile.
 10. Pilot Vendor profiles for CISCO, HPE and Ciena with explicit UAT recipients.
 11. Enable inbound correlation/archive and then RMA read API/link integration.
 12. Run hardening/UAT; widen access only after permission/data-leak checks pass.
 
-**Cập nhật 2026-09-03:** Các bước migration schema tại mục 2–3 đã hoàn tất theo xác nhận của người vận hành. Phần permission, Power Automate, mailbox/profile, pilot và UAT tại các bước còn lại vẫn chưa được đánh dấu hoàn tất.
+**Cập nhật 2026-09-08:** Migration schema được người vận hành xác nhận ngày 2026-09-03; permission assignment hai site được người dùng xác nhận ngày 2026-09-05. Source gửi đã dùng flow chung; việc nhận thư TKT qua flow mới ở từng môi trường cần UAT riêng.
 
 Rollback is non-destructive: disable panel/worker/profile, retain lists/files/logs, and keep Ticket/RMA core usable. Do not delete messages or rewrite completed Activities/RMA Events.
 
@@ -603,7 +605,7 @@ Rollback is non-destructive: disable panel/worker/profile, retain lists/files/lo
 - AC-COMM-03: employee-added Customer recipients are validated, warned and audited exactly.
 - AC-COMM-04: Vendor profile resolves multiple To/CC and correct CTIN sender mailbox; no sender free text.
 - AC-COMM-05: CISCO/HPE/Ciena each use approved profile configuration without hard-coded component logic.
-- AC-COMM-06: retry same message operation creates one Message, one outbox row and at most one external delivery after reconciliation.
+- AC-COMM-06: retry dùng identity Message cũ; cần kiểm thử deduplication của flow chung trước khi xác nhận chỉ có một external delivery.
 - AC-COMM-07: inbound reply maps only by durable evidence; ambiguous email goes INT NeedsReview.
 - AC-COMM-08: `.eml`, sanitized body and attachment are archived; artifact failure keeps message with retry warning.
 - AC-COMM-09: Ticket timeline stores summary/link only, not full body/recipient archive.
@@ -613,7 +615,7 @@ Rollback is non-destructive: disable panel/worker/profile, retain lists/files/lo
 - AC-COMM-13: Vendor thread can exist without RMA and link at most one RMA.
 - AC-COMM-14: linked RMA shows verified SR/RMA source of truth without duplicate editable value.
 - AC-COMM-15: RMA public read API matches section 17 and exposes no mutation.
-- AC-COMM-16: no signed flow secret, body or binary is present in client config/list log.
+- AC-COMM-16 (quyết định 2026-09-08): outbound dùng signed URL trong cấu hình client; không ghi URL này/token/body/binary vào tài liệu/log chia sẻ. Quyền TSS vẫn kiểm tra trong ứng dụng.
 - AC-COMM-17: loading/error/empty/forbidden/send states and three responsive checkpoints pass.
 - AC-COMM-18: existing Ticket workflow, Intake reply, notification, timeline, RMA and reporting regressions pass.
 
@@ -624,13 +626,13 @@ Rollback is non-destructive: disable panel/worker/profile, retain lists/files/lo
 - Service: each permission/action, duplicate/concurrent send, uncertain delivery reconciliation, archive warning and activity idempotency.
 - Inbound: header mapping, reused subject/conversation, auto-reply/loop, ambiguous route, archive partial failure.
 - UI: two tabs, thread switching, draft preservation, validation summary, forbidden state, accessibility/responsive.
-- Integration: Power Automate OAuth rejection, shared mailbox send rights, `.eml` Graph MIME retrieval, Notification/Activity chain, RMA read API.
+- Integration: payload shared flow, To/CC, attachment, connection gửi, HTTP lỗi/timeout, Notification/Activity chain và RMA read API. Provider identity/MIME và inbound phải kiểm thử riêng khi được triển khai.
 - Regression: full Ticket focused tests, reporting Activity mapping, INT email routing, RMA isolation and production build.
 
 ## 25. Rủi ro còn lại
 
 - Mailbox/profile production mapping requires owner approval; documents do not prove Send As/Full Access.
-- Connector/Graph limitations can create uncertain delivery/archive; reconciliation and durable idempotency are mandatory.
+- HTTP 2xx/Sent trong TSS không chứng minh thư đã vào Inbox; mất response có thể cần kiểm tra run history/hộp thư. Deduplication, Reply-To và provider identity phía flow chung cần xác minh riêng.
 - Raw `.eml` and attachment may contain sensitive data; access/retention/DLP remain Microsoft 365 governance concerns.
 - `TSS_TicketActivities.ActivityType` expansion affects Ticket timeline/reporting consumers and needs regression.
 - RMA lists may not exist before RMA deployment; `RmaCaseId` lookup and public API stay feature-gated until dependency ready.
@@ -651,5 +653,5 @@ Rollback is non-destructive: disable panel/worker/profile, retain lists/files/lo
 - [Outlook immutable identifiers](https://learn.microsoft.com/en-us/graph/outlook-immutable-id).
 - [Get MIME content](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message).
 - [Message delta query](https://learn.microsoft.com/en-us/graph/delta-query-messages).
-- [OAuth authentication for HTTP request triggers](https://learn.microsoft.com/en-us/power-automate/oauth-authentication).
+- Cấu hình gửi TKT hiện hành: [Send email endpoint - Anyone](../../integrations/power-automate/send-email-anyone.md).
 - [Power Automate environment variables](https://learn.microsoft.com/en-us/power-automate/environment-variables).

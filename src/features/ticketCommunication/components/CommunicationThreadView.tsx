@@ -13,10 +13,14 @@ export interface ICommunicationThreadViewProps {
   readonly canRetryMessage?: boolean;
   readonly retryingMessageKey?: string;
   readonly onRetryMessage?: (messageKey: string) => void;
+  readonly reconcilableMessageKeys?: readonly string[];
+  readonly reconcilingMessageKey?: string;
+  readonly onReconcileMessage?: (messageKey: string) => void;
 }
 
 export const CommunicationThreadView: React.FC<ICommunicationThreadViewProps> = ({
   thread, messages, loading, error, onRetry, canRetryMessage, retryingMessageKey, onRetryMessage,
+  reconcilableMessageKeys = [], reconcilingMessageKey, onReconcileMessage,
 }) => {
   if (!thread) return <div className={styles.emptyState}>Chọn hoặc mở một luồng để xem lịch sử email.</div>;
   if (loading) return <Spinner label="Đang tải lịch sử email..." />;
@@ -36,12 +40,25 @@ export const CommunicationThreadView: React.FC<ICommunicationThreadViewProps> = 
           <time className={styles.meta} dateTime={message.occurredAt}>{new Date(message.occurredAt).toLocaleString("vi-VN")}</time>
           <p className={styles.bodyPreview}>{message.bodyPreview || "Không có nội dung xem trước."}</p>
           {message.archiveStatus === "Failed" && <MessageBar messageBarType={MessageBarType.warning}>Một phần nội dung lưu trữ chưa sẵn sàng.</MessageBar>}
+          {onReconcileMessage && reconcilableMessageKeys.indexOf(message.messageKey) >= 0 && (
+            <div className={styles.actions}>
+              <DefaultButton
+                className={styles.reconcileButton}
+                text={reconcilingMessageKey === message.messageKey ? "Đang kiểm tra..." : "Kiểm tra kết quả gửi"}
+                iconProps={{ iconName: "Search" }}
+                ariaLabel={`Kiểm tra kết quả gửi: ${message.subject}`}
+                aria-busy={reconcilingMessageKey === message.messageKey}
+                disabled={Boolean(reconcilingMessageKey || retryingMessageKey)}
+                onClick={() => onReconcileMessage(message.messageKey)}
+              />
+            </div>
+          )}
           {canRetryMessage && onRetryMessage && message.direction === "Outbound" && (message.deliveryStatus === "Failed" || message.deliveryStatus === "DeadLetter") && (
             <DefaultButton
               text={retryingMessageKey === message.messageKey ? "Đang gửi lại..." : "Gửi lại email"}
               iconProps={{ iconName: "Refresh" }}
               ariaLabel={`Gửi lại email: ${message.subject}`}
-              disabled={Boolean(retryingMessageKey)}
+              disabled={Boolean(retryingMessageKey || reconcilingMessageKey)}
               onClick={() => onRetryMessage(message.messageKey)}
             />
           )}

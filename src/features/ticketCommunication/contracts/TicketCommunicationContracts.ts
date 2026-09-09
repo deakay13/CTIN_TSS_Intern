@@ -323,7 +323,7 @@ export interface ITicketCommunicationSendResult {
 
 export interface ITicketCommunicationCommandEnvelope {
   readonly contractVersion: typeof TICKET_COMMUNICATION_CONTRACT_VERSION;
-  readonly operation: "SendOutbound" | "RetryOutbound";
+  readonly operation: "SendOutbound" | "RetryOutbound" | "ReconcileOutbound";
   readonly idempotencyKey: string;
   readonly messageKey: string;
   readonly threadKey: string;

@@ -16,6 +16,22 @@ async function createWorkbookFile(sheetName = "Tổng hợp"): Promise<File> {
 }
 
 describe("ProjectDataParser", () => {
+  it("preserves physical XLSX row numbers after empty rows", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(["ProjectCode", "ProjectName"]);
+    sheet.getRow(7).values = ["PRJ-07", ""];
+    const buffer = await workbook.xlsx.writeBuffer();
+    const rows = await ProjectDataParser.parse({ name: "gaps.xlsx", arrayBuffer: async () => buffer } as File);
+    expect(rows.map(row => row.sourceRow)).toEqual([7]);
+    expect(ProjectDataParser.getValidationErrors(rows[0])[0]).toContain("dòng 7, dự án PRJ-07");
+  });
+
+  it("preserves physical CSV line numbers after empty lines", async () => {
+    const rows = await ProjectDataParser.parse({ name: "gaps.csv", text: async () => "ProjectCode,ProjectName\n\nPRJ-03,\n\nPRJ-05," } as File);
+    expect(rows.map(row => row.sourceRow)).toEqual([3, 5]);
+  });
+
   it("maps the Tổng hợp XLSX worksheet by header and normalizes dates", async () => {
     const records = await ProjectDataParser.parse(await createWorkbookFile());
 
@@ -76,7 +92,7 @@ describe("ProjectDataParser", () => {
   it("reports a missing project name without discarding the source row", async () => {
     const [record] = await ProjectDataParser.parse(await createWorkbookFile());
 
-    expect(ProjectDataParser.getValidationErrors({ ...record, projectName: "" })).toEqual(["Thiếu Tên dự án."]);
+    expect(ProjectDataParser.getValidationErrors({ ...record, projectName: "" })).toEqual([expect.stringContaining("Tên dự án đang trống. Vui lòng bổ sung tên dự án.")]);
   });
 
   it("allows records without a PO", async () => {
@@ -162,7 +178,7 @@ describe("ProjectDataParser", () => {
     expect(mapping).toEqual(expect.arrayContaining([
       expect.objectContaining({ field: "projectCode", label: "Mã dự án", matchedHeader: "ProjectCode" }),
       expect.objectContaining({ field: "partNumber", label: "Mã linh kiện", matchedHeader: "PartNumbet" }),
-      expect.objectContaining({ field: "supplier", label: "Vendor", matchedHeader: "Supplier" }),
+      expect.objectContaining({ field: "supplier", label: "Nhà cung cấp", matchedHeader: "Supplier" }),
     ]));
   });
 
@@ -227,5 +243,17 @@ describe("ProjectDataParser", () => {
 
     expect(record.updatedDate).toBe("");
     expect(ProjectDataParser.getValidationErrors(record)).toEqual([]);
+  });
+
+  it("normalizes a Vietnamese text update date and rejects an impossible provided date", async () => {
+    const csv = ["ProjectName,Updated Date", "Dự án 1,5/9/2026", "Dự án 2,31/2/2026"].join("\n");
+    const file = { name: "projects.csv", text: async () => csv } as unknown as File;
+
+    const [validRecord, invalidRecord] = await ProjectDataParser.parse(file);
+
+    expect(validRecord.updatedDate).toBe("2026-09-05");
+    expect(ProjectDataParser.getValidationErrors(validRecord)).toEqual([]);
+    expect(invalidRecord.updatedDate).toBe("2026-02-31");
+    expect(ProjectDataParser.getValidationErrors(invalidRecord)).toEqual(expect.arrayContaining([expect.stringContaining("không hợp lệ. Nhập ngày có thực theo định dạng dd/MM/yyyy")]));
   });
 });

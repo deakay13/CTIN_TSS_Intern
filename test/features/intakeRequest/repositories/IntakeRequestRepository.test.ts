@@ -10,6 +10,62 @@ import { ENV_TSS_INTAKE_REQUESTS_LIST_TITLE } from "../../../../src/config/EnvCo
 import { IntakeRequestRepository } from "../../../../src/features/intakeRequest/repositories/IntakeRequestRepository";
 
 describe("IntakeRequestRepository", () => {
+  describe("JSON load diagnostics", () => {
+    let infoSpy: jest.SpyInstance;
+    const events = () => infoSpy.mock.calls.map(([line]) => JSON.parse(String(line).replace(/^\[TSS_INTAKE\] /, "")));
+
+    beforeEach(() => { infoSpy = jest.spyOn(console, "info").mockImplementation(() => undefined); });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    it("distinguishes unavailable sources from a successfully empty list", async () => {
+      const repository = new IntakeRequestRepository();
+      jest.spyOn(repository as any, "getBridgeIntakeRequests").mockRejectedValue(new Error("Failed to fetch"));
+      jest.spyOn(repository as any, "getSharePointIntakeRequests").mockRejectedValue(new Error("Mã lỗi 400. MatchedTicketId does not exist"));
+      await expect(repository.getIntakeRequests()).resolves.toEqual([]);
+      expect(events()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "load_complete", outcome: "unavailable", rawCount: 0 }),
+        expect.objectContaining({ event: "source_fallback", from: "sharepoint", error: expect.objectContaining({ status: 400, fieldMentioned: "MatchedTicketId" }) }),
+      ]));
+      expect(new Set(events().map((event) => event.loadId)).size).toBe(1);
+
+      infoSpy.mockClear();
+      (repository as any).getBridgeIntakeRequests.mockResolvedValue([]);
+      (repository as any).getSharePointIntakeRequests.mockResolvedValue([]);
+      await repository.getIntakeRequests();
+      expect(events()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "load_complete", outcome: "success", rawCount: 0 }),
+      ]));
+    });
+
+    it("shows that filtering hid a loaded email without exposing message content", async () => {
+      const repository = new IntakeRequestRepository();
+      jest.spyOn(repository as any, "getBridgeIntakeRequests").mockRejectedValue(new Error("Failed to fetch"));
+      jest.spyOn(repository as any, "getSharePointIntakeRequests").mockResolvedValue([
+        { id: 1, source: "Email", sourceType: "Email", status: "New", subject: "Private subject", senderEmail: "private@example.com", receivedAt: "2026-09-08" },
+      ]);
+      const data = await repository.getIntakeRequests({ source: "Hotline" });
+      expect(data).toEqual([]);
+      expect(events()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "load_complete", outcome: "partial", rawCount: 1, emailCount: 1, filteredCount: 0 }),
+      ]));
+      expect(JSON.stringify(events())).not.toMatch(/Private subject|private@example.com/);
+    });
+
+    it("logs effective site and a real SharePoint query failure before fallback handles it", async () => {
+      const repository = new IntakeRequestRepository({
+        spHttpClient: {}, pageContext: { web: { absoluteUrl: "https://example.com/sites/TestSite" } },
+      } as any);
+      jest.spyOn(repository as any, "getBridgeIntakeRequests").mockResolvedValue([]);
+      jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] } as any);
+      jest.spyOn(repository, "getAllItems").mockRejectedValue(new Error('Mã lỗi 400. {"error":{"code":"-1, Microsoft.SharePoint.SPException","message":"MatchedTicketId does not exist"}}'));
+      await repository.getIntakeRequests();
+      expect(events()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ event: "load_start", targetSiteUrl: "https://example.com/sites/TestSite", listTitle: "TSS_IntakeRequests" }),
+        expect.objectContaining({ event: "source_complete", source: "sharepoint", outcome: "error", error: expect.objectContaining({ status: 400, fieldMentioned: "MatchedTicketId" }) }),
+      ]));
+    });
+  });
+
   it("adds an abort signal when calling the optional Intake bridge", async () => {
     const repository = new IntakeRequestRepository();
     const fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new Error("Bridge unavailable"));

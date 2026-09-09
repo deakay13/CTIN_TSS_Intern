@@ -16,10 +16,11 @@ describe("useTicketCommunicationVM", () => {
       actorEmail: "agent@ctin.vn",
       loadOverview: jest.fn().mockResolvedValue({
         state: "Available", customerThread: thread, vendorThreads: [], vendorProfiles: [],
-        canOpenCustomer: true, canOpenVendor: false, canSendCustomer: true, canSendVendor: false,
+        canOpenCustomer: true, canOpenVendor: false, canSendCustomer: true, canSendVendor: false, canReconcileMessages: true,
       }),
       loadMessages: jest.fn().mockResolvedValue([]),
       openCustomer: jest.fn(), openVendor: jest.fn(), send: jest.fn(),
+      reconcile: jest.fn(),
       retry: jest.fn().mockResolvedValue({ messageKey: "MSG-1", deliveryStatus: "Sent" }),
       markRead: jest.fn().mockResolvedValue({ ...thread, version: "5", hasNewInbound: false }),
     };

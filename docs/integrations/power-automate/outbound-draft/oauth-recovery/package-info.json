@@ -1,0 +1,29 @@
+{
+  "package": "C:\\Users\\ASUS\\Downloads\\CTINTSSCommunicationOAuthPilot_1_0_0_6.zip",
+  "version": "1.0.0.6",
+  "solution": "CTINTSSCommunicationOAuthPilot",
+  "flowName": "TSS Communication - Outbound - OAuth Pilot",
+  "flowId": "59b5e305-de8c-55be-b6e3-d83261b751ad",
+  "state": "Off",
+  "newConnectionReferences": [
+    "ctin_TSSCommunicationOAuthPilotSharePoint",
+    "ctin_TSSCommunicationOAuthPilotOutlook"
+  ],
+  "canonicalChecksPassed": 5808,
+  "actionCount": 431,
+  "maxActionDepth": 8,
+  "identityRoundTrip": "PASS",
+  "runtimeDefinitionUnchanged": true,
+  "packageSha256": "b84c50aef75e83e20829e2141d8d59c6f88057df068a86202d8603edfe03eaab",
+  "importedIntoTenant": true,
+  "tenantObservation": {
+    "date": "2026-09-08",
+    "published": true,
+    "state": "On",
+    "flowCheckerErrors": 0,
+    "flowCheckerWarnings": 0,
+    "source": "User imported and published; Codex read the live designer and flow details. Top-level state describes the ZIP."
+  },
+  "runtimeTested": false,
+  "reason": "Existing Draft workflow import is blocked by ActiveUnpublished. This creates separate components."
+}

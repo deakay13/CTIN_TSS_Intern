@@ -1,14 +1,24 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 import { IntakeDetailModal } from "@features/intakeRequest/components/IntakeDetailModal/IntakeDetailModal";
+import { IntakeEmailNeedsReviewActionSurface } from "@features/intakeRequest/email/components/IntakeEmailNeedsReviewActionSurface";
 import type { IIntakeRequest } from "@features/intakeRequest/models/IIntakeRequest";
 
 jest.mock("@fluentui/react", () => {
   const ReactRuntime = require("react") as typeof React;
   return {
     Icon: (props: any) => ReactRuntime.createElement("span", null, props.children),
-    Modal: (props: any) => props.isOpen ? ReactRuntime.createElement("div", null, props.children) : null,
+    Modal: (props: any) => (props.isOpen ? ReactRuntime.createElement("div", null, props.children) : null),
     IconButton: (props: any) => ReactRuntime.createElement("button", { onClick: props.onClick }, props.ariaLabel),
+    PrimaryButton: (props: any) =>
+      ReactRuntime.createElement("button", { onClick: props.onClick, disabled: props.disabled }, props.text || props.children),
+    DefaultButton: (props: any) =>
+      ReactRuntime.createElement("button", { onClick: props.onClick, disabled: props.disabled }, props.text || props.children),
+    MessageBar: (props: any) => ReactRuntime.createElement("div", null, props.children),
+    TextField: (props: any) => ReactRuntime.createElement("input", { value: props.value }),
+    Spinner: (props: any) => ReactRuntime.createElement("span", null, props.label),
+    SpinnerSize: { small: 1 },
+    MessageBarType: { info: 0, error: 1, warning: 2, success: 3 },
   };
 });
 
@@ -27,8 +37,10 @@ jest.mock("@core/ui/SidePanel/SidePanel", () => ({
   default: (props: any) => <section>{props.children}{props.footer}</section>,
 }));
 
+let mockCanImpl = (_action: string) => true;
+
 jest.mock("@features/intakeRequest/components/IntakeAccessContext", () => ({
-  useIntakeAccess: () => ({ access: { can: () => true } }),
+  useIntakeAccess: () => ({ access: { can: (action: string) => mockCanImpl(action) } }),
 }));
 
 const makeItem = (extra: Partial<IIntakeRequest> = {}): IIntakeRequest => ({
@@ -66,6 +78,10 @@ const buttonLabels = (item: IIntakeRequest): string[] => {
 };
 
 describe("IntakeDetailModal", () => {
+  beforeEach(() => {
+    mockCanImpl = () => true;
+  });
+
   it("shows direct supplement, ticket, and reject actions without an acknowledge action", () => {
     const labels = buttonLabels(makeItem());
 
@@ -80,5 +96,85 @@ describe("IntakeDetailModal", () => {
     expect(labels).not.toContain("Bổ sung");
     expect(labels).not.toContain("Tạo Ticket");
     expect(labels).not.toContain("Từ chối");
+  });
+
+  it("renders IntakeEmailNeedsReviewActionSurface and suppresses standard footer actions for NeedsReview items", () => {
+    const needsReviewItem = makeItem({
+      status: "NeedsReview",
+      mailboxFolder: "TSS-NeedsReview",
+      classificationReason: "INT_EMAIL_REPLY_SIGNAL_NO_MATCH",
+      moveStatus: "Failed",
+    });
+
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={needsReviewItem}
+        onCreateTicket={jest.fn()}
+        onOpenReject={jest.fn()}
+        onOpenEdit={jest.fn()}
+      />,
+    ).root;
+
+    // Standard footer action buttons ("Bổ sung", "Từ chối") should NOT be present
+    const actionButtons = root.findAll((node) => node.props && node.props["data-testid"] === "needs-review-action-surface");
+    expect(actionButtons.length).toBe(1);
+
+    // Standard convert/reject buttons should not be in the footer
+    const labels = root.findAllByType("button").map((b) => b.children.join(""));
+    expect(labels).not.toContain("Bổ sung");
+    expect(labels).not.toContain("Từ chối");
+  });
+
+  it("does not render IntakeEmailNeedsReviewActionSurface for standard Confirmed items", () => {
+    const confirmedItem = makeItem({ status: "Confirmed" });
+
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={confirmedItem}
+        onCreateTicket={jest.fn()}
+        onOpenReject={jest.fn()}
+        onOpenEdit={jest.fn()}
+      />,
+    ).root;
+
+    const actionSurfaces = root.findAll((node) => node.props && node.props["data-testid"] === "needs-review-action-surface");
+    expect(actionSurfaces.length).toBe(0);
+  });
+
+  it("proves a NeedsReview user without intake.convert cannot invoke or see an enabled create action", () => {
+    mockCanImpl = (action: string) => action !== "intake.convert";
+    const onCreateTicket = jest.fn();
+
+    const needsReviewItem = makeItem({
+      status: "NeedsReview",
+      mailboxFolder: "TSS-NeedsReview",
+      classificationReason: "INT_EMAIL_REPLY_SIGNAL_NO_MATCH",
+      moveStatus: "Failed",
+    });
+
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={needsReviewItem}
+        onCreateTicket={onCreateTicket}
+      />,
+    ).root;
+
+    // Find the "Tạo Ticket mới" button inside the NeedsReview surface
+    const surface = root.findByProps({ "data-testid": "needs-review-action-surface" });
+    expect(surface).toBeDefined();
+    expect(root.findByType(IntakeEmailNeedsReviewActionSurface).props.onCreateTicketFallback).toBeUndefined();
+
+    const buttons = root.findAllByType("button");
+    const createBtn = buttons.find((b) => b.children.join("") === "Tạo Ticket mới");
+    expect(createBtn).toBeDefined();
+    expect(createBtn?.props.disabled).toBe(true);
+
+    expect(onCreateTicket).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,7 @@ describe("ProjectDataImportRepository device creation", () => {
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
     const vendor = await repository.findOrCreateVendor(record.supplier);
-    const device = await repository.findOrCreateDevice(record, vendor.id);
+    const device = await repository.findOrCreateDevice(record, { id: vendor.id, unknownId: 35 });
 
     expect(device).toEqual({ id: 4, conflicts: [], created: true });
     const devicePayload = JSON.parse(post.mock.calls[1][2].body as string);
@@ -37,16 +37,16 @@ describe("ProjectDataImportRepository device creation", () => {
     expect(devicePayload).not.toHaveProperty("Title");
   });
 
-  it("creates a device without VendorIdId when no vendor is resolved", async () => {
+  it("creates a device with the UNKNOWN lookup when the supplier is blank", async () => {
     const get = jest.fn().mockResolvedValueOnce(jsonResponse({ value: [] }));
     const post = jest.fn().mockResolvedValueOnce(jsonResponse({ Id: 4 }));
     const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
 
-    const device = await repository.findOrCreateDevice({ ...record, supplier: "" }, undefined);
+    const device = await repository.findOrCreateDevice({ ...record, supplier: "" }, { id: 35, unknownId: 35 });
 
     expect(device).toEqual({ id: 4, conflicts: [], created: true });
     const devicePayload = JSON.parse(post.mock.calls[0][2].body as string);
-    expect(devicePayload).not.toHaveProperty("VendorIdId");
+    expect(devicePayload).toHaveProperty("VendorIdId", 35);
   });
 
   it("reuses created references and appends devices to the same project", async () => {
@@ -64,12 +64,12 @@ describe("ProjectDataImportRepository device creation", () => {
 
     const customer = await repository.findOrCreateCustomer(first.customer);
     const vendor = await repository.findOrCreateVendor(first.supplier);
-    const firstDevice = await repository.findOrCreateDevice(first, vendor.id);
+    const firstDevice = await repository.findOrCreateDevice(first, { id: vendor.id, unknownId: 35 });
     await repository.upsertProject(first, { customerId: customer.id, deviceIds: [firstDevice.id] });
 
     const sameCustomer = await repository.findOrCreateCustomer(second.customer);
     const sameVendor = await repository.findOrCreateVendor(second.supplier);
-    const secondDevice = await repository.findOrCreateDevice(second, sameVendor.id);
+    const secondDevice = await repository.findOrCreateDevice(second, { id: sameVendor.id, unknownId: 35 });
     await repository.upsertProject(second, { customerId: sameCustomer.id, deviceIds: [secondDevice.id] });
 
     expect(sameCustomer.id).toBe(1);

@@ -9,6 +9,10 @@ import type {
 
 const has = (value: object, key: string): boolean => Object.prototype.hasOwnProperty.call(value, key);
 const nullable = (value?: string): string | null => value && value.trim() ? value.trim() : null;
+const hyperlink = (value?: string): { readonly Url: string; readonly Description: string } | null => {
+  const url = nullable(value);
+  return url ? { Url: url, Description: url } : null;
+};
 
 export const serializeThreadCreate = (input: ICreateCommunicationThreadRecord): Record<string, unknown> => ({
   Title: input.threadKey,
@@ -76,8 +80,8 @@ export const serializeDeliveryPatch = (input: IUpdateCommunicationDeliveryRecord
 
 export const serializeArchivePatch = (input: IUpdateCommunicationArchiveRecord): Record<string, unknown> => ({
   ArchiveStatus: input.archiveStatus,
-  OriginalEmlUrl: input.originalEmlUrl || null,
-  BodyContentUrl: input.bodyContentUrl || null,
+  OriginalEmlUrl: hyperlink(input.originalEmlUrl),
+  BodyContentUrl: hyperlink(input.bodyContentUrl),
   AttachmentsJson: JSON.stringify(input.attachments),
   ArchiveRetryCount: input.archiveRetryCount,
   ArchiveLastError: nullable(input.archiveLastError),

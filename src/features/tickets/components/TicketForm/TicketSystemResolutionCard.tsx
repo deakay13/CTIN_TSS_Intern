@@ -1,8 +1,9 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
-import { ActionButton } from "@core/ui/buttons";
 import type { ITicketRoutingRecommendation } from "../../contracts/ITicketDependencyGateways";
 import type { TicketScopeResolutionState, TicketScopeStatus } from "../../contracts/ITicketContracts";
+import { TicketRoutingRecommendation } from "./TicketRoutingRecommendation";
+import type { ITicketRoutingPresentation } from "../../viewmodels/ticketRoutingRecommendationPresentation";
 import styles from "../../styles/TicketForm.module.scss";
 
 export interface ITicketSystemResolutionValues {
@@ -17,6 +18,7 @@ export interface ITicketSystemResolutionValues {
   resolutionTarget?: string;
   recommendedTeam?: string;
   routingRecommendation?: ITicketRoutingRecommendation;
+  routingPresentation?: ITicketRoutingPresentation;
   isProjectActive?: boolean;
   hasEnoughData: boolean;
   isResolvingSla?: boolean;
@@ -24,6 +26,7 @@ export interface ITicketSystemResolutionValues {
   slaNotConfigured?: boolean;
   isResolvingRouting?: boolean;
   routingError?: string;
+  hasRoutingConnection?: boolean;
 }
 
 export interface ITicketSystemResolutionCardProps {
@@ -35,40 +38,107 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
   resolution,
   onRetryRouting,
 }) => {
-  const scopeState = resolution.scopeResolutionState || (resolution.scopeStatus === "InScope" ? "Matched" : resolution.scopeStatus);
+  const scopeState =
+    resolution.scopeResolutionState ||
+    (resolution.scopeStatus === "InScope" ? "Matched" : resolution.scopeStatus);
+
   if (!resolution.hasEnoughData) {
     const isOutOfScope = scopeState === "OutOfScope";
     return (
       <section className={styles.resolutionCardPlaceholder} aria-label="Thông tin kết quả đề xuất">
         <Icon iconName="Info" className={styles.placeholderIcon} />
-        <div>
+        <div style={{ flex: 1 }}>
           <strong>Thông tin dịch vụ và điều phối đề xuất</strong>
-          <p>{isOutOfScope
-            ? "Số sê-ri ngoài phạm vi. SLA Out of scope sẽ được áp dụng sau khi hoàn tất các thông tin phân loại bắt buộc."
-            : "Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn số sê-ri, Khách hàng, Dự án, mức độ nghiêm trọng và Loại phiếu."}</p>
+          <p>
+            {isOutOfScope
+              ? "Số sê-ri ngoài phạm vi. SLA Out of scope sẽ được áp dụng sau khi hoàn tất các thông tin phân loại bắt buộc."
+              : "Hoàn tất thông tin phiếu để xem đầy đủ thông tin dịch vụ."}
+          </p>
+
+          {resolution.isResolvingSla && (
+            <div className={`${styles.slaBadge} ${styles.slaBadgeDefault} ${styles.noticeMargin}`} role="status">
+              <Icon iconName="Sync" />
+              <span>Đang kiểm tra SLA...</span>
+            </div>
+          )}
+
+          {resolution.slaResolutionError && (
+            <div className={`${styles.unifiedNoticeBar} ${styles.noticeError}`} role="alert">
+              <div className={styles.noticeContent}>
+                <Icon iconName="Warning" className={styles.noticeIcon} />
+                <span>Lỗi cấu hình SLA: {resolution.slaResolutionError}</span>
+              </div>
+            </div>
+          )}
+
+          {resolution.slaNotConfigured && (
+            <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
+              <div className={styles.noticeContent}>
+                <Icon iconName="Warning" className={styles.noticeIcon} />
+                <span>Dự án chưa cấu hình SLA đã phát hành cho mức độ nghiêm trọng đã chọn.</span>
+              </div>
+            </div>
+          )}
+
+          {resolution.routingPresentation && (
+            <div className={styles.noticeMargin}>
+              <TicketRoutingRecommendation
+                presentation={resolution.routingPresentation}
+                onRetryRouting={onRetryRouting}
+              />
+            </div>
+          )}
         </div>
       </section>
     );
   }
 
-  if (resolution.isResolvingSla) {
-    return <section className={styles.resolutionCardPlaceholder}>Đang kiểm tra SLA đã phát hành từ SharePoint...</section>;
-  }
-
-  if (resolution.slaResolutionError) {
-    return <section className={styles.resolutionCardPlaceholder} role="alert">Lỗi cấu hình SLA: {resolution.slaResolutionError}</section>;
-  }
-
-  const recommendation = resolution.routingRecommendation;
-  const suggested = recommendation?.suggestedTeam;
-  const isDefaultRule = suggested?.matchReasons?.some(
-    (r) => r.toLowerCase().includes("mặc định") || r.toLowerCase().includes("dự phòng"),
-  );
   const isCriticalSla = resolution.slaName?.toUpperCase().includes("CRITICAL");
 
   const cleanTargetText = (target?: string): string => {
     if (!target) return "Chưa cấu hình";
     return target.replace(/^Hạn\s+/i, "");
+  };
+
+  const renderSlaBadge = (): React.ReactNode => {
+    if (resolution.isResolvingSla) {
+      return (
+        <div className={`${styles.slaBadge} ${styles.slaBadgeDefault}`} role="status">
+          <Icon iconName="Sync" />
+          <span>Đang kiểm tra SLA...</span>
+        </div>
+      );
+    }
+    if (resolution.slaResolutionError) {
+      return (
+        <div className={`${styles.slaBadge} ${styles.slaBadgeCritical}`} role="alert">
+          <Icon iconName="ErrorBadge" />
+          <span>Lỗi cấu hình SLA</span>
+        </div>
+      );
+    }
+    if (resolution.slaNotConfigured) {
+      return (
+        <div className={`${styles.slaBadge} ${styles.slaBadgeDefault}`}>
+          <Icon iconName="Shield" />
+          <span>Chưa cấu hình</span>
+        </div>
+      );
+    }
+    return (
+      <div
+        className={`${styles.slaBadge} ${
+          !resolution.slaName
+            ? styles.slaBadgeDefault
+            : isCriticalSla
+            ? styles.slaBadgeCritical
+            : styles.slaBadgeNormal
+        }`}
+      >
+        <Icon iconName="Shield" />
+        <span>{resolution.slaName || "Chưa xác định"}</span>
+      </div>
+    );
   };
 
   return (
@@ -81,14 +151,22 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
         </div>
         <div
           className={`${styles.serviceStatusPill} ${
-            resolution.isProjectActive !== false ? styles.serviceStatusActive : styles.serviceStatusInactive
+            scopeState === "OutOfScope"
+              ? styles.serviceStatusInactive
+              : resolution.isProjectActive !== false
+              ? styles.serviceStatusActive
+              : styles.serviceStatusInactive
           }`}
           data-testid="service-status-pill"
         >
           <span className={styles.statusDot} aria-hidden="true" />
-          <span>{scopeState === "OutOfScope"
-            ? "Ngoài phạm vi"
-            : resolution.isProjectActive !== false ? "Đang hoạt động" : "Đã ngừng hoạt động"}</span>
+          <span>
+            {scopeState === "OutOfScope"
+              ? "Ngoài phạm vi"
+              : resolution.isProjectActive !== false
+              ? "Đang hoạt động"
+              : "Đã ngừng hoạt động"}
+          </span>
         </div>
       </div>
 
@@ -105,7 +183,11 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
             <strong className={styles.itemValue} data-testid="scope-status-value">
               {scopeState === "OutOfScope"
                 ? "Ngoài phạm vi"
-                : scopeState === "NeedsReview" ? "Cần chọn lại Dự án" : scopeState === "Corrected" ? "Đã hiệu chỉnh" : "Trong phạm vi"}
+                : scopeState === "NeedsReview"
+                ? "Cần chọn lại Dự án"
+                : scopeState === "Corrected"
+                ? "Đã hiệu chỉnh"
+                : "Trong phạm vi"}
             </strong>
           </div>
           <div className={styles.resolutionItem}>
@@ -135,18 +217,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
           </div>
           <div className={styles.resolutionItem}>
             <span className={styles.itemLabel}>SLA áp dụng</span>
-            <div
-              className={`${styles.slaBadge} ${
-                !resolution.slaName
-                  ? styles.slaBadgeDefault
-                  : isCriticalSla
-                  ? styles.slaBadgeCritical
-                  : styles.slaBadgeNormal
-              }`}
-            >
-              <Icon iconName="Shield" />
-              <span>{resolution.slaName || "Chưa xác định"}</span>
-            </div>
+            {renderSlaBadge()}
           </div>
           <div className={styles.resolutionItem}>
             <span className={styles.itemLabel}>Thời hạn xử lý</span>
@@ -161,54 +232,18 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
               </div>
             </div>
           </div>
-          <div className={styles.resolutionItem}>
-            <span className={styles.itemLabel}>Nhóm hỗ trợ đề xuất (ADM)</span>
-            {resolution.isResolvingRouting ? (
-              <strong className={styles.itemValue}>Đang tính gợi ý ADM...</strong>
-            ) : (
-              <div className={styles.teamBadge}>
-                <Icon iconName="People" />
-                <span>{resolution.recommendedTeam || "Chưa có gợi ý"}</span>
-              </div>
-            )}
-            {suggested && (
-              <div className={styles.teamMeta}>
-                <div className={styles.teamScoreBadges}>
-                  <span className={styles.scoreMiniBadge}>
-                    Điểm: <strong>{suggested.totalScore}</strong>
-                  </span>
-                  <span className={styles.scoreMiniBadge}>
-                    Ưu tiên: <strong>{suggested.highestPriority}</strong>
-                  </span>
-                </div>
-                {suggested.matchReasons && suggested.matchReasons.length > 0 && (
-                  <div className={styles.matchReasonContainer}>
-                    {suggested.matchReasons.map((reason) => {
-                      const isDefault =
-                        reason.toLowerCase().includes("mặc định") ||
-                        reason.toLowerCase().includes("dự phòng");
-                      return (
-                        <div
-                          key={reason}
-                          className={isDefault ? styles.matchReasonDefaultTag : styles.matchReasonTag}
-                        >
-                          <Icon
-                            iconName={isDefault ? "Info" : "CheckMark"}
-                            className={isDefault ? styles.matchReasonDefaultIcon : styles.matchReasonIcon}
-                          />
-                          <span>{reason}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {resolution.routingPresentation && (
+            <div className={styles.resolutionItem}>
+              <TicketRoutingRecommendation
+                presentation={resolution.routingPresentation}
+                onRetryRouting={onRetryRouting}
+              />
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Unified Notice Bar */}
+      {/* Unified Notice Bar for scope/SLA notices */}
       {scopeState === "OutOfScope" ? (
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
           <div className={styles.noticeContent}>
@@ -216,15 +251,12 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
             <span>Số sê-ri không có trong danh mục. Ticket sẽ dùng SLA Out of scope; có thể gắn Khách hàng đã có trong danh mục, còn Dự án và Thiết bị bổ sung sau.</span>
           </div>
         </div>
-      ) : resolution.routingError ? (
+      ) : resolution.slaResolutionError ? (
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeError}`} role="alert">
           <div className={styles.noticeContent}>
             <Icon iconName="Warning" className={styles.noticeIcon} />
-            <span>Không thể lấy gợi ý ADM: {resolution.routingError}</span>
+            <span>Lỗi cấu hình SLA: {resolution.slaResolutionError}</span>
           </div>
-          {onRetryRouting && (
-            <ActionButton iconName="Refresh" label="Thử lại gợi ý" onClick={onRetryRouting} variant="ghost" />
-          )}
         </div>
       ) : resolution.slaNotConfigured ? (
         <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
@@ -233,28 +265,7 @@ export const TicketSystemResolutionCard: React.FC<ITicketSystemResolutionCardPro
             <span>Dự án chưa cấu hình SLA đã phát hành cho mức độ nghiêm trọng đã chọn. Không thể tạo và tự động phân loại phiếu cho đến khi cấu hình SLA hợp lệ.</span>
           </div>
         </div>
-      ) : recommendation?.conflictReason ? (
-        <div className={`${styles.unifiedNoticeBar} ${styles.noticeWarning}`}>
-          <div className={styles.noticeContent}>
-            <Icon iconName="Warning" className={styles.noticeIcon} />
-            <span>{recommendation.conflictReason}</span>
-          </div>
-        </div>
-      ) : isDefaultRule ? (
-        <div className={`${styles.unifiedNoticeBar} ${styles.noticeAmber}`}>
-          <div className={styles.noticeContent}>
-            <Icon iconName="InfoSolid" className={styles.noticeIcon} />
-            <span>Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.</span>
-          </div>
-        </div>
-      ) : (
-        <div className={`${styles.unifiedNoticeBar} ${styles.noticeInfo}`}>
-          <div className={styles.noticeContent}>
-            <Icon iconName="Info" className={styles.noticeIcon} />
-            <span>Nhóm hỗ trợ trên là đề xuất tự động. Sau khi tạo phiếu, điều phối viên cần xác nhận nhóm và chọn người xử lý chính để hoàn tất phân công.</span>
-          </div>
-        </div>
-      )}
+      ) : null}
     </section>
   );
 };

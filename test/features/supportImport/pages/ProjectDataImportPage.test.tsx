@@ -2,14 +2,18 @@
  * @jest-environment jsdom
  */
 import * as React from "react";
-import { initializeIcons } from "@fluentui/react";
+import { initializeIcons, Pivot, PivotItem } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
 import { useProjectDataImportVM } from "@features/supportImport/viewmodels/useProjectDataImportVM";
 import { saveAs } from "file-saver";
-import { ProjectDeviceAuditService } from "@features/supportImport/services/ProjectDeviceAuditService";
+import type { IProjectDataImportDependencies } from "@features/supportImport/models/IProjectDataImportDependencies";
 
 initializeIcons(undefined, { disableWarnings: true });
+
+jest.mock("@core/ui/Modal", () => ({
+  Modal: ({ isOpen, title, children, footer }: any) => isOpen ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null,
+}));
 
 let mockCanImport = true;
 let mockIsAccessLoading = false;
@@ -65,12 +69,15 @@ const createSampleRecord = (index: number) => ({
   customerWarning: "OK",
   vendorWarning: "OK",
   snWarranty: "12M",
+  updatedDate: "",
 });
 
 describe("ProjectDataImportPage", () => {
-  const dummySpHttpClient = {} as any;
-  const dummySiteUrl = "https://example.sharepoint.com/sites/tss";
-  const dummyDeviceAuditService = {} as ProjectDeviceAuditService;
+  const dummyDependencies: IProjectDataImportDependencies = {
+    importService: { importData: jest.fn() }, deviceAuditService: { audit: jest.fn(), createCsv: jest.fn() },
+    previewService: { preview: jest.fn() },
+    historyService: { list: jest.fn().mockResolvedValue({ items: [] }), read: jest.fn(), save: jest.fn() },
+  };
 
   const defaultVmState: ReturnType<typeof useProjectDataImportVM> = {
     file: null,
@@ -78,6 +85,12 @@ describe("ProjectDataImportPage", () => {
     columnMapping: [],
     previewErrors: [],
     isWorking: false,
+    isReady: false,
+    canStartImport: true,
+    comparisonRows: [],
+    historyWarning: null,
+    blockingComparisonIssueCount: 0,
+    reviewRowCount: 0,
     progress: 0,
     statusMessage: "",
     error: null,
@@ -91,7 +104,14 @@ describe("ProjectDataImportPage", () => {
       { id: "reconcile", title: "Đối soát dữ liệu với SharePoint", status: "pending" },
     ],
     deviceAuditResult: null,
-    deviceAuditArtifact: null,
+    canExportAudit: true,
+    isExportingAudit: false,
+    auditExportError: null,
+    exportDeviceAudit: jest.fn(),
+    importPlan: null,
+    isExportingHeld: false,
+    exportError: null,
+    exportHeldRows: jest.fn(),
     blockingDeviceIssueCount: 0,
     closeCheckingModal: jest.fn(),
     handleFileChange: jest.fn(),
@@ -111,9 +131,7 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -123,15 +141,26 @@ describe("ProjectDataImportPage", () => {
     expect(rootText).toContain("Nhập dữ liệu dự án");
   });
 
+  it("loads history only after opening its tab and shows snapshot-save warnings", async () => {
+    mockedUseVM.mockReturnValue({ ...defaultVmState, historyWarning: "Chưa lưu đầy đủ lịch sử." });
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />); });
+    expect(dummyDependencies.historyService.list).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa lưu đầy đủ lịch sử.");
+    const pivot = renderer.root.findByType(Pivot);
+    await act(async () => { pivot.props.onLinkClick!(<PivotItem itemKey="history" />); });
+    expect(dummyDependencies.historyService.list).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có lịch sử nhập dữ liệu dự án.");
+    renderer.unmount();
+  });
+
   it("renders access denied error when user lacks MDM_IMPORT_EXECUTE permission", () => {
     mockCanImport = false;
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -159,9 +188,7 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -190,16 +217,14 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
 
     // Preview stats checking indicator
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Đã có trên SharePoint: đang kiểm tra...");
+    expect(rootText).toContain("Dòng có thiết bị trên SharePoint: đang kiểm tra...");
 
     // ActionButton should be disabled and show "Đang đối soát dữ liệu..."
     const buttons = renderer.root.findAllByType("button");
@@ -228,15 +253,13 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Đã có trên SharePoint: 1");
+    expect(rootText).toContain("Dòng có thiết bị trên SharePoint: 1");
     expect(rootText).toContain("Xác nhận nhập (3 dòng)");
 
     const buttons = renderer.root.findAllByType("button");
@@ -246,10 +269,14 @@ describe("ProjectDataImportPage", () => {
     expect(confirmButton).toBeDefined();
     expect(confirmButton?.props.disabled).toBe(false);
 
-    // Clicking button triggers startImport
+    // Preview confirmation must precede the consequential write.
     act(() => {
       confirmButton?.props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
     });
+    expect(startImportMock).not.toHaveBeenCalled();
+    expect(renderer.root.findByProps({ role: "dialog" })).toBeDefined();
+    const finalConfirm = renderer.root.findByProps({ "aria-label": "Đồng ý nhập dữ liệu" });
+    act(() => { finalConfirm.props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() }); });
     expect(startImportMock).toHaveBeenCalledTimes(1);
   });
 
@@ -269,9 +296,7 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -294,16 +319,14 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
 
     const rootText = JSON.stringify(renderer.toJSON());
-    expect(rootText).toContain("Hợp lệ: 0");
-    expect(rootText).toContain("Lỗi: 1");
+    expect(rootText).toContain("Đạt kiểm tra cơ bản: 0");
+    expect(rootText).toContain("Lỗi kiểm tra cơ bản: 1");
 
     const buttons = renderer.root.findAllByType("button");
     const confirmButton = buttons.find((b) =>
@@ -330,9 +353,7 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -369,9 +390,7 @@ describe("ProjectDataImportPage", () => {
     act(() => {
       renderer = create(
         <ProjectDataImportPage
-          spHttpClient={dummySpHttpClient}
-          siteUrl={dummySiteUrl}
-          deviceAuditService={dummyDeviceAuditService}
+          dependencies={dummyDependencies}
         />
       );
     });
@@ -405,6 +424,7 @@ describe("ProjectDataImportPage", () => {
         excelSerialCount: 1,
         sharePointDeviceCount: 1,
         existingSourceRowCount: 1,
+        devices: [],
         matchedDeviceCount: 0,
         affectedDeviceCount: 1,
         newDeviceCount: 0,
@@ -424,28 +444,26 @@ describe("ProjectDataImportPage", () => {
           message: "Mã linh kiện đang trống trên SharePoint.",
         }],
       },
-      deviceAuditArtifact: {
-        fileName: "doi-soat-thiet-bi.csv",
-        mimeType: "text/csv;charset=utf-8",
-        content: "\uFEFFMã lỗi",
-      },
     });
 
     let renderer!: ReactTestRenderer;
     act(() => {
-      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
     });
 
     const auditSection = renderer.root.findByProps({ "aria-label": "Kết quả đối soát thiết bị" });
     expect(auditSection.props["data-audit-layout"]).toBe(layout);
+    expect(auditSection.props.style.flexDirection).toBe(layout === "desktop" ? "row" : "column");
     expect(JSON.stringify(renderer.toJSON())).toContain("Phát hiện 1 thiết bị cần kiểm tra");
 
+    const downloadButton = renderer.root.findByProps({ "aria-label": "Tải báo cáo đối soát Excel" });
+    expect(downloadButton.props.className.includes("tss-import-full-action")).toBe(layout !== "desktop");
+
     if (layout === "desktop") {
-      const downloadButton = renderer.root.findByProps({ "aria-label": "Tải báo cáo đối soát CSV" });
       await act(async () => {
         await downloadButton.props.onClick({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
       });
-      expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "doi-soat-thiet-bi.csv");
+      expect(defaultVmState.exportDeviceAudit).toHaveBeenCalledTimes(1);
     }
   });
 
@@ -456,11 +474,13 @@ describe("ProjectDataImportPage", () => {
       columnMapping: [{ field: "serialNumber", label: "Số serial", matchedHeader: "SerialNumber" }],
       existingRowCount: 0,
       blockingDeviceIssueCount: 1,
+      reviewRowCount: 2,
       deviceAuditResult: {
         excelRowCount: 2,
         excelSerialCount: 1,
         sharePointDeviceCount: 0,
         existingSourceRowCount: 0,
+        devices: [],
         matchedDeviceCount: 0,
         affectedDeviceCount: 1,
         newDeviceCount: 0,
@@ -479,21 +499,16 @@ describe("ProjectDataImportPage", () => {
           message: "Tên thiết bị có nhiều giá trị khác nhau trong Excel.",
         }],
       },
-      deviceAuditArtifact: {
-        fileName: "doi-soat-thiet-bi.csv",
-        mimeType: "text/csv;charset=utf-8",
-        content: "\uFEFFMã lỗi",
-      },
     });
 
     let renderer!: ReactTestRenderer;
     act(() => {
-      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
     });
 
     const blockingAlert = renderer.root.findByProps({ role: "alert" });
-    expect(blockingAlert.children.join("")).toBe("Cần sửa 1 lỗi dữ liệu trong tập tin Excel trước khi nhập.");
-    const confirmButton = renderer.root.findByProps({ "aria-label": "Không thể nhập (1 lỗi dữ liệu)" });
+    expect(blockingAlert.children.join("")).toContain("Chưa thể nhập: 2 dòng cần xử lý.");
+    const confirmButton = renderer.root.findByProps({ "aria-label": "Chưa thể nhập (2 dòng cần xử lý)" });
     expect(confirmButton.props.disabled).toBe(true);
   });
 
@@ -508,6 +523,7 @@ describe("ProjectDataImportPage", () => {
         excelSerialCount: 1,
         sharePointDeviceCount: 10536,
         existingSourceRowCount: 0,
+        devices: [],
         matchedDeviceCount: 0,
         affectedDeviceCount: 10537,
         newDeviceCount: 1,
@@ -528,21 +544,16 @@ describe("ProjectDataImportPage", () => {
           },
         ],
       },
-      deviceAuditArtifact: {
-        fileName: "doi-soat-thiet-bi.csv",
-        mimeType: "text/csv;charset=utf-8",
-        content: "\uFEFFMã lỗi",
-      },
     });
 
     let renderer!: ReactTestRenderer;
     act(() => {
-      renderer = create(<ProjectDataImportPage spHttpClient={dummySpHttpClient} siteUrl={dummySiteUrl} deviceAuditService={dummyDeviceAuditService} />);
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
     });
 
     const rendered = JSON.stringify(renderer.toJSON());
     expect(rendered).toContain("Đã kiểm tra 1 thiết bị, không phát hiện sai lệch.");
-    expect(rendered).toContain("1 thiết bị mới sẽ được tạo.");
+    expect(rendered).toContain("1 thiết bị chưa có trên SharePoint; dự kiến tạo sau khi xử lý lỗi và xác nhận nhập.");
     expect(rendered).toContain("10.536 thiết bị đã có trên SharePoint không xuất hiện trong file này.");
     expect(rendered).not.toContain("cần kiểm tra, gồm");
     const auditSection = renderer.root.findByProps({ "aria-label": "Kết quả đối soát thiết bị" });

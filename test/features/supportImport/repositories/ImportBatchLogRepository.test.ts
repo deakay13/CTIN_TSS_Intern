@@ -46,7 +46,7 @@ describe("ImportBatchLogRepository", () => {
       .mockResolvedValueOnce(jsonResponse({}));
     const repository = new ImportBatchLogRepository({ post } as any, "https://example.test");
 
-    await repository.logBatch(entry, { fileName: "chi-tiet-loi.csv", content: "Loại,Dòng Excel,Chi tiết" });
+    await repository.logBatch(entry, [{ fileName: "chi-tiet-loi.csv", content: "Loại,Dòng Excel,Chi tiết" }]);
 
     expect(post).toHaveBeenCalledTimes(2);
     const [attachmentUrl, , attachmentOptions] = post.mock.calls[1];
@@ -54,11 +54,11 @@ describe("ImportBatchLogRepository", () => {
     expect(attachmentOptions.body).toBe("Loại,Dòng Excel,Chi tiết");
   });
 
-  it("does not attempt an attachment upload when item creation returns no usable Id", async () => {
+  it("throws when attachments exist but item creation returns no usable Id", async () => {
     const post = jest.fn().mockResolvedValueOnce(jsonResponse({}));
     const repository = new ImportBatchLogRepository({ post } as any, "https://example.test");
 
-    await repository.logBatch(entry, { fileName: "chi-tiet-loi.csv", content: "x" });
+    await expect(repository.logBatch(entry, [{ fileName: "chi-tiet-loi.csv", content: "x" }])).rejects.toThrow("không trả về mã");
 
     expect(post).toHaveBeenCalledTimes(1);
   });
@@ -76,6 +76,23 @@ describe("ImportBatchLogRepository", () => {
       .mockResolvedValueOnce({ ok: false, text: async () => "Attachment rejected" });
     const repository = new ImportBatchLogRepository({ post } as any, "https://example.test");
 
-    await expect(repository.logBatch(entry, { fileName: "x.csv", content: "x" })).rejects.toThrow("Attachment rejected");
+    await expect(repository.logBatch(entry, [{ fileName: "x.csv", content: "x" }])).rejects.toThrow("Attachment rejected");
+  });
+
+  it("uploads every attachment with its declared content type", async () => {
+    const post = jest.fn()
+      .mockResolvedValueOnce(jsonResponse({ Id: 9 }))
+      .mockResolvedValueOnce(jsonResponse({}))
+      .mockResolvedValueOnce(jsonResponse({}));
+    const repository = new ImportBatchLogRepository({ post } as any, "https://example.test");
+
+    await repository.logBatch(entry, [
+      { fileName: "du-lieu-nhap-v1.json", content: "{}", mimeType: "application/json" },
+      { fileName: "chi-tiet-loi.csv", content: "x" },
+    ]);
+
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(post.mock.calls[1][2].headers).toEqual({ "Content-Type": "application/json" });
+    expect(post.mock.calls[2][2].headers).toEqual({ "Content-Type": "text/csv" });
   });
 });

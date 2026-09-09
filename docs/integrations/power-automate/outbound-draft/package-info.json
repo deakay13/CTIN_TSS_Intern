@@ -1,0 +1,16 @@
+{
+  "package": "C:\\Users\\ASUS\\Downloads\\CTINTSSCommunicationDraft_1_0_0_2.zip",
+  "solution": "CTINTSSCommunicationDraft",
+  "flowName": "TSS Communication - Outbound - Draft ZIP",
+  "flowId": "cc7353d2-52ba-5d96-a223-2080a712b552",
+  "version": "1.0.0.2",
+  "state": "Draft/Off",
+  "site": "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
+  "authentication": "Anyone (All)",
+  "stage": "outbound-dispatch-local-verified",
+  "sourceTemplateSha256": "64ce1791cad2a11f74009bcf1e1646434462a67604fcd0eeee57eaa140aad7cc",
+  "schemaSnapshotSha256": "4aa34ccc95313e494f99033a6b303d0c53ba6afe6c01be83ff615108cb11d8ec",
+  "packageSha256": "6968fd43a3fc1be7e55efd7fbb15d04e0d207168f42850cf0875cf726b90d86b",
+  "importedIntoTenant": false,
+  "runtimeTested": false
+}

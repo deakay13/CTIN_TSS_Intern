@@ -129,6 +129,10 @@ export class TeamScopeMatcher {
           ? `Khớp Chuyên môn: ${scope.scopeValueKey}`
           : undefined;
       case 'Domain':
+        // Legacy group-profile data; never rank on it, even if old records
+        // still carry an active flag in SharePoint.
+        return undefined;
+      case 'DomainRouting':
         return context.domainKey && scope.scopeValueKey?.toLowerCase() === context.domainKey.toLowerCase()
           ? `Khớp Lĩnh vực: ${scope.scopeValueKey}`
           : undefined;

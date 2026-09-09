@@ -86,16 +86,16 @@ describe("EmployeeCapabilityPolicy", () => {
       domains: [{ ...snapshot().domains[0], isActive: false }],
     };
     expect(() => EmployeeCapabilityPolicy.validateReferenceLineage(inactiveDomain, draft))
-      .toThrow("Lĩnh vực của Chuyên môn được chọn không còn hoạt động.");
+      .toThrow("Lĩnh vực được chọn không còn hoạt động.");
   });
 
   test("validates every batch row and confirms each specialization belongs to its selected domain", () => {
     expect(() => EmployeeCapabilityPolicy.validateBatchChoiceValues({ ...batchDraft, rows: [] }))
-      .toThrow("Vui lòng thêm ít nhất một Chuyên môn.");
+      .toThrow("Vui lòng thêm ít nhất một năng lực.");
     expect(() => EmployeeCapabilityPolicy.validateBatchChoiceValues({
       ...batchDraft,
       rows: [batchDraft.rows[0], batchDraft.rows[0]],
-    })).toThrow("Không thể chọn trùng Chuyên môn trong cùng một lần tạo.");
+    })).toThrow("Không thể chọn trùng năng lực trong cùng một lần tạo.");
 
     const crossDomainSnapshot: IEmployeeCapabilitySnapshot = {
       ...snapshot(),
@@ -131,6 +131,6 @@ describe("EmployeeCapabilityPolicy", () => {
     };
 
     expect(() => EmployeeCapabilityPolicy.validateUpdateIdentity(existing, { ...draft, region: "Miền Nam" }))
-      .toThrow("Không thể thay đổi Nhân sự, Chuyên môn hoặc Khu vực của bản ghi đã tạo.");
+      .toThrow("Không thể thay đổi Nhân sự, Lĩnh vực, Chuyên môn, Công nghệ hoặc Khu vực của bản ghi đã tạo.");
   });
 });

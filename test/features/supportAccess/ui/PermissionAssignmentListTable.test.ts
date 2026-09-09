@@ -20,13 +20,14 @@ jest.mock('@fluentui/react', () => {
     Stack: component('stack'),
     Icon: component('icon'),
     DefaultButton: (props: any) => React.createElement('default-button', props, props.text),
+    Dropdown: component('dropdown'),
     PrimaryButton: (props: any) => React.createElement('primary-button', props, props.text),
     Spinner: component('spinner'),
     SpinnerSize: { large: 2 },
   };
 });
 
-jest.mock('@core/hooks', () => ({ useIsMobile: jest.fn() }));
+jest.mock('@core/hooks', () => ({ useIsMobile: jest.fn(), useResetScroll: jest.fn() }));
 jest.mock('@core/ui/Modal', () => {
   const React = require('react');
   return {

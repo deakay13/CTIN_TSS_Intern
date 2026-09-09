@@ -45,6 +45,7 @@ const CONTEXT_KEY_BY_SCOPE_TYPE: Record<ManualRoutingScopeType, keyof ITicketRou
   Technology: 'technologyKey',
   Specialization: 'specializationKey',
   Domain: 'domainKey',
+  DomainRouting: 'domainKey',
 };
 
 export class RoutingSimulatorViewModel {

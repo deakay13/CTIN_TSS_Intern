@@ -1,8 +1,10 @@
 import * as React from "react";
+import { Icon } from "@fluentui/react/lib/Icon";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { SidePanel } from "@core/ui/SidePanel";
+import { Spinner } from "@core/ui/Spinner";
 import type { ITicketWorklogInput, TktStatus } from "../../contracts/ITicketContracts";
 import type { ITicketRoutingContext, ITicketWorkflowFormGateway } from "../../contracts/ITicketDependencyGateways";
 
@@ -34,15 +36,28 @@ import { TicketResolutionContentForm } from "./TicketResolutionContentForm";
 import { TicketScopeCorrectionForm, type ITicketScopeCorrectionValues } from "./TicketScopeCorrectionForm";
 import type { ITicketResolutionContent } from "../../contracts/ITicketContracts";
 import styles from "../../styles/TicketActionPanel.module.scss";
-import { getTicketStatusLabel } from "../ticketStatusPresentation";
+
+import { getTicketStatusLabel, getTicketStatusPresentation, type TicketStatusTone } from "../ticketStatusPresentation";
 import { getTicketStatusAction, type TicketStatusAction } from "./TicketStatusAction";
 import { getTicketActionAvailability, getTicketActionCatalogMode, hasTicketActionCapability } from "./ticketActionPanelPolicy";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../../services/policies/TicketRoutingContextPolicy";
 import { formatSupportContact } from "@features/supportCore";
 import { getTicketSeverityDisplay } from "../../ticketSeverityPresentation";
 
+const STATUS_TONE_CLASS: Record<TicketStatusTone, string> = {
+  purple: styles.statusTonePurple,
+  neutral: styles.statusToneNeutral,
+  info: styles.statusToneInfo,
+  primary: styles.statusTonePrimary,
+  warning: styles.statusToneWarning,
+  success: styles.statusToneSuccess,
+  danger: styles.statusToneDanger,
+  closed: styles.statusToneClosed,
+};
+
 const SUCCESS_MESSAGE_TIMEOUT_MS = 3000;
 const ASSIGNMENT_SUCCESS_CLOSE_DELAY_MS = 1500;
+const EMPTY_TEAM_MEMBERS: readonly ITeamMemberWorkload[] = [];
 
 export type TicketActionType = "menu" | "triage" | "assign" | "status" | "resolve" | "resolutionContent" | "correctScope" | "close" | "approve" | "reject" | "reopen" | "cancel" | "escalate" | "worklog" | "milestone";
 export interface ITicketAssignmentSubmissionResult { readonly warning?: string; }
@@ -111,7 +126,7 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   categoryOptions = [],
   priorityOptions = [],
   availableTeams = [],
-  teamMembers = [],
+  teamMembers = EMPTY_TEAM_MEMBERS,
   // No persisted TKT override contract exists in the current SharePoint
   // snapshot; fail closed until a real capability is injected.
   canOverrideSla = false,
@@ -136,6 +151,12 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   closureFormGateway,
 }) => {
   const [activeAction, setActiveAction] = React.useState<TicketActionType>(initialAction);
+  const [assignmentLoadedKey, setAssignmentLoadedKey] = React.useState<string>();
+  const panelRequestKey = JSON.stringify([isOpen, ticket?.id]);
+  const assignmentLoadKey = JSON.stringify([panelRequestKey, activeAction]);
+  const handleInitialAssignmentLoad = React.useCallback(() => {
+    setAssignmentLoadedKey(assignmentLoadKey);
+  }, [assignmentLoadKey]);
   const [currentWizardStep, setCurrentWizardStep] = React.useState<1 | 2>(1);
   const [error, setError] = React.useState<string | undefined>();
   const [successMessage, setSuccessMessage] = React.useState<string | undefined>();
@@ -161,8 +182,13 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
     activeCustomerId: ticket?.customerId,
     activeProjectId: ticket?.supportProjectId,
     isOutOfScope,
-    mode: catalogMode,
+    mode: isOpen ? catalogMode : "idle",
+    requestKey: panelRequestKey,
   });
+
+  React.useEffect(() => {
+    if (!isOpen || activeAction !== "assign" || catalog.isLoading) setAssignmentLoadedKey(undefined);
+  }, [isOpen, activeAction, catalog.isLoading]);
 
   const resolveSlaConfiguration = React.useCallback(
     (projectId: number, severityId: number) => {
@@ -380,35 +406,59 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
   const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
   const projectDisplay = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa gán";
   const primaryAssigneeDisplay = ticket.assigneeEmail || "Chưa gán";
+  const isWizard = activeAction === "triage" || activeAction === "assign";
+  const isPanelLoading = isWizard && !catalog.error && (
+    catalog.isLoading || (activeAction === "assign" && assignmentLoadedKey !== assignmentLoadKey)
+  );
+
+  const statusPresentation = getTicketStatusPresentation(currentStatusStr);
+  const statusToneClass = STATUS_TONE_CLASS[statusPresentation.tone] || styles.statusToneNeutral;
 
   return (
     <SidePanel isOpen={isOpen} title={panelTitle} onClose={onClose} width="wide" allowFullscreen={true}>
-      {/* Thông tin tóm tắt Ticket */}
-      <div className={styles.ticketMeta}>
-        <h3>{ticket.ticketNumber || `#${ticket.id}`}</h3>
-        <span>
-          Trạng thái: <strong>{getTicketStatusLabel(currentStatusStr)}</strong>
-        </span>
-      </div>
-      <p className={styles.ticketSubject}>{ticket.summary}</p>
-      <dl className={styles.gridInfo}>
-        <div>
-          <dt>Người yêu cầu:</dt>
-          <dd>{formatSupportContact(ticket.requesterName, ticket.requesterEmail)}</dd>
-        </div>
-        <div>
-          <dt>Khách hàng / Dự án:</dt>
-          <dd>{customerDisplay} / {projectDisplay}</dd>
-        </div>
-        <div>
-          <dt>Người xử lý chính:</dt>
-          <dd>{primaryAssigneeDisplay}</dd>
-        </div>
-        <div>
-          <dt>Mức độ nghiêm trọng:</dt>
-          <dd>{getTicketSeverityDisplay(ticket)}</dd>
-        </div>
-      </dl>
+      <div className={styles.panelContent} aria-busy={Boolean(isPanelLoading)}>
+        {isPanelLoading && (
+          <div className={styles.panelLoading} role="status" aria-live="polite">
+            <Spinner size="large" label="Đang tải thông tin phiếu..." />
+          </div>
+        )}
+        <div hidden={Boolean(isPanelLoading)}>
+          {/* Thông tin tóm tắt Ticket */}
+          <div className={styles.ticketSummaryCard}>
+            <div className={`${styles.ticketSummaryHeader} ${styles.ticketMeta}`}>
+              <div className={styles.ticketTitleBlock}>
+                {activeAction !== "triage" && activeAction !== "assign" && (
+                  <h3 className={styles.ticketNumberHeading}>{ticket.ticketNumber || `#${ticket.id}`}</h3>
+                )}
+                <div className={`${styles.ticketSubjectText} ${styles.ticketSubject}`}>{ticket.summary}</div>
+              </div>
+              <span className={`${styles.statusBadge} ${statusToneClass}`}>
+                <Icon aria-hidden="true" iconName="CircleFill" />
+                <span>{statusPresentation.label}</span>
+              </span>
+            </div>
+
+            <div className={styles.summaryDivider} />
+
+            <dl className={styles.gridInfo}>
+              <div>
+                <dt>Người yêu cầu:</dt>
+                <dd>{formatSupportContact(ticket.requesterName, ticket.requesterEmail)}</dd>
+              </div>
+              <div>
+                <dt>Khách hàng / Dự án:</dt>
+                <dd>{customerDisplay} / {projectDisplay}</dd>
+              </div>
+              <div>
+                <dt>Nhân viên phụ trách:</dt>
+                <dd>{primaryAssigneeDisplay}</dd>
+              </div>
+              <div>
+                <dt>Mức độ nghiêm trọng:</dt>
+                <dd>{getTicketSeverityDisplay(ticket)}</dd>
+              </div>
+            </dl>
+          </div>
 
       {error && <InlineAlert type="error" message={error} />}
       {catalog.error && (
@@ -417,7 +467,11 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           <ActionButton iconName="Refresh" label="Thử lại tải dữ liệu" onClick={catalog.retry} variant="ghost" />
         </div>
       )}
-      {successMessage && <InlineAlert type="success" message={successMessage} />}
+      {successMessage && (
+        <div className={styles.successAlertWrapper}>
+          <InlineAlert type="success" message={successMessage} />
+        </div>
+      )}
       {warningMessage && <InlineAlert type="warning" message={warningMessage} />}
 
       {/* Stepper điều hướng Phân loại → Phân bổ nhân sự */}
@@ -490,8 +544,10 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
       )}
 
       {/* Bước 2: Phân bổ nhân sự */}
-      {activeAction === "assign" && (
+      {isOpen && activeAction === "assign" && (!catalog.isLoading || catalog.error) && (
         <TicketAssignmentStep
+          key={assignmentLoadKey}
+          onInitialLoadComplete={handleInitialAssignmentLoad}
           availableTeams={effectiveAvailableTeams}
           catalogAdapter={catalogAdapter}
           routingAdapter={routingAdapter}
@@ -665,6 +721,8 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
           ticket={ticket}
         />
       )}
+        </div>
+      </div>
     </SidePanel>
   );
 };

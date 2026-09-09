@@ -14,14 +14,29 @@ import type {
   IEmployeeCapabilityProjectReference,
   IEmployeeCapabilitySnapshot,
   IEmployeeCapabilitySpecializationReference,
+  IEmployeeCapabilityDomainReference,
+  IEmployeeCapabilityTechnologyReference,
 } from "../domain/models/EmployeeCapability";
 import type { IEmployeeCapabilityRepository } from "./IEmployeeCapabilityRepository";
+
+interface ICapabilityLookupField {
+  readonly InternalName: string;
+  readonly TypeAsString: string;
+  readonly Required: boolean;
+}
+
+interface ICapabilityStorageSchema {
+  readonly hasDomain: boolean;
+  readonly hasTechnology: boolean;
+  readonly specializationRequired: boolean;
+}
 
 const LISTS = {
   capabilities: "TSS_EmployeeCapabilities",
   employees: "TSS_Employees",
   domains: "TSS_Domains",
   specializations: "TSS_Specializations",
+  technologies: "TSS_Technologies",
   projects: "TSS_Projects",
 } as const;
 
@@ -44,10 +59,16 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
   }
 
   public async getSnapshot(): Promise<IEmployeeCapabilitySnapshot> {
-    const [capabilityItems, employeeItems, domainItems, specializationItems] = await Promise.all([
+    const schema = await this.getStorageSchema();
+    const optionalLookups = [
+      ...(schema.hasDomain ? ["DomainId"] : []),
+      ...(schema.hasTechnology ? ["TechnologyId"] : []),
+    ];
+    const [capabilityItems, employeeItems, domainItems, specializationItems, technologyItems] = await Promise.all([
       this.getAllItems<any>(LISTS.capabilities, {
-        select: CAPABILITY_SELECT,
-        expand: ["EmployeeId", "SpecializationId", "ProjectId"],
+        select: [...CAPABILITY_SELECT, ...optionalLookups.reduce<string[]>((fields, name) => fields.concat(`${name}/Id`, `${name}/Title`), [])],
+        expand: ["EmployeeId", "SpecializationId", "ProjectId", ...optionalLookups],
+        top: 200,
         orderBy: [{ field: "Id", ascending: false }],
       }),
       this.getAllItems<any>(LISTS.employees, { select: EMPLOYEE_SELECT, orderBy: [{ field: "Title" }] }),
@@ -56,6 +77,10 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
         select: SPECIALIZATION_SELECT,
         expand: ["DomainId"],
         orderBy: [{ field: "Title" }],
+      }),
+      this.getAllItems<any>(LISTS.technologies, {
+        select: ["Id", "Title", "TechnologyCode", "SpecializationId/Id", "IsActive"],
+        expand: ["SpecializationId"], top: 200, orderBy: [{ field: "Title" }],
       }),
     ]);
     const projectItems = await this.getReferencedProjectItems(capabilityItems);
@@ -68,7 +93,13 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     }));
     const specializations = specializationItems.map((item) => this.mapSpecialization(item));
     const projects = projectItems.map((item) => this.mapProject(item));
-    const references = { employees, domains, specializations, projects };
+    const technologies: IEmployeeCapabilityTechnologyReference[] = technologyItems.map((item) => ({
+      id: this.requiredId(item, "Công nghệ"), code: this.requiredText(item.TechnologyCode, "Mã Công nghệ"),
+      title: this.requiredText(item.Title, "Tên Công nghệ"),
+      specializationId: this.requiredLookupId(item.SpecializationId, item.SpecializationIdId, "Chuyên môn"),
+      isActive: this.normalizeActivity(item.IsActive),
+    }));
+    const references = { employees, domains, specializations, technologies, projects };
 
     return {
       ...references,
@@ -91,16 +122,32 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
   public async createMany(items: readonly IEmployeeCapabilityCreateInput[]): Promise<readonly IEmployeeCapability[]> {
     if (items.length === 0) return [];
 
+    const schema = await this.getStorageSchema();
+    // Check the whole batch before writing; do not discard details that cannot be stored.
+    for (const { draft } of items) {
+      if (draft.specializationId === undefined && !schema.hasDomain) {
+        throw new Error("Chưa thể lưu năng lực chỉ có Lĩnh vực. Cần cập nhật cấu hình Ma trận năng lực để hỗ trợ Lĩnh vực độc lập.");
+      }
+      if (draft.specializationId === undefined && schema.specializationRequired) {
+        throw new Error("Cấu hình Ma trận năng lực hiện vẫn bắt buộc Chuyên môn. Cần cập nhật cấu hình trước khi lưu chỉ Lĩnh vực.");
+      }
+      if (draft.technologyId !== undefined && !schema.hasTechnology) {
+        throw new Error("Chưa thể lưu Công nghệ. Cần cập nhật cấu hình Ma trận năng lực để hỗ trợ Công nghệ.");
+      }
+    }
     const snapshot = await this.getSnapshot();
 
     const prepared = items.map(({ draft, capabilityKey }) => {
       const employee = snapshot.employees.find((item) => item.id === draft.employeeId);
       const specialization = snapshot.specializations.find((item) => item.id === draft.specializationId);
-      const domain = specialization && snapshot.domains.find((item) => item.id === specialization.domainId);
-      if (!employee || !specialization || !domain) {
+      const domain = snapshot.domains.find((item) => item.id === (draft.domainId ?? specialization?.domainId));
+      const technology = snapshot.technologies?.find((item) => item.id === draft.technologyId);
+      if (!employee || !domain || (draft.specializationId !== undefined && !specialization)
+        || (specialization && specialization.domainId !== domain.id)
+        || (draft.technologyId !== undefined && (!technology || !specialization || technology.specializationId !== specialization.id))) {
         throw new Error("Không thể xác định dữ liệu tham chiếu trước khi lưu năng lực.");
       }
-      return { draft, capabilityKey, employee, specialization, domain };
+      return { draft, capabilityKey, employee, specialization, domain, technology };
     });
 
     const existingKeys = new Set(snapshot.capabilities.map((item) => item.capabilityKey));
@@ -119,7 +166,7 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
       for (const item of prepared) {
         const created = await this.addItem<any>(
           LISTS.capabilities,
-          this.createPayload(item.draft, item.capabilityKey, item.employee, item.specialization),
+          this.createPayload(item.draft, item.capabilityKey, item.employee, item.domain, schema, item.specialization, item.technology),
         );
         const id = this.requiredId(created, "Năng lực");
         createdIds.push(id);
@@ -129,8 +176,11 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
           employeeId: item.draft.employeeId,
           employeeTitle: item.employee.title,
           specializationId: item.draft.specializationId,
-          specializationTitle: item.specialization.title,
-          specializationCode: item.specialization.code,
+          specializationTitle: item.specialization?.title || "",
+          specializationCode: item.specialization?.code || "",
+          technologyId: item.technology?.id,
+          technologyTitle: item.technology?.title,
+          technologyCode: item.technology?.code,
           domainId: item.domain.id,
           domainTitle: item.domain.title,
           region: item.draft.region,
@@ -190,17 +240,55 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     return projectBatches.reduce<any[]>((all, batch) => all.concat(batch), []);
   }
 
+  private getStorageSchema(): Promise<ICapabilityStorageSchema> {
+    const cacheKey = "employee-capability-storage-schema";
+    const cached = this.cache.get(cacheKey) as Promise<ICapabilityStorageSchema> | undefined;
+    if (cached) return cached;
+
+    const request = (async (): Promise<ICapabilityStorageSchema> => {
+      const filter = ["DomainId", "TechnologyId", "SpecializationId"].map((name) => `InternalName eq '${name}'`).join(" or ");
+      let page = await this.getItemsByUrl<ICapabilityLookupField>(
+        `${this.webAbsoluteUrl}/_api/web/lists/getByTitle('${LISTS.capabilities}')/fields?$select=InternalName,TypeAsString,Required&$filter=${encodeURIComponent(filter)}&$top=10`,
+      );
+      const fields = [...page.items];
+      while (page.nextLink) {
+        page = await this.getItemsByUrl<ICapabilityLookupField>(page.nextLink);
+        fields.push(...page.items);
+      }
+      const specialization = fields.find((field) => field.InternalName === "SpecializationId");
+      if (!specialization || fields.some((field) => field.TypeAsString !== "Lookup")) {
+        throw new Error("Cấu hình tham chiếu Ma trận năng lực không hợp lệ. Vui lòng kiểm tra cấu hình Lĩnh vực, Chuyên môn và Công nghệ.");
+      }
+      return {
+        hasDomain: fields.some((field) => field.InternalName === "DomainId"),
+        hasTechnology: fields.some((field) => field.InternalName === "TechnologyId"),
+        specializationRequired: specialization.Required,
+      };
+    })();
+    this.cache.set(cacheKey, request);
+    // Retry must re-read metadata after transient or permission errors.
+    void request.catch(() => {
+      if (this.cache.get(cacheKey) === request) this.cache.delete(cacheKey);
+    });
+    return request;
+  }
+
   private createPayload(
     draft: IEmployeeCapabilityDraft,
     capabilityKey: string,
     employee: IEmployeeCapabilityEmployeeReference,
-    specialization: IEmployeeCapabilitySpecializationReference,
+    domain: IEmployeeCapabilityDomainReference,
+    schema: ICapabilityStorageSchema,
+    specialization?: IEmployeeCapabilitySpecializationReference,
+    technology?: IEmployeeCapabilityTechnologyReference,
   ): Record<string, unknown> {
     const payload: Record<string, unknown> = {
-      Title: `${employee.title} — ${specialization.title}`,
+      Title: `${employee.title} — ${technology?.title || specialization?.title || domain.title}`,
       CapabilityKey: capabilityKey,
       EmployeeIdId: Number(draft.employeeId),
-      SpecializationIdId: Number(draft.specializationId),
+      ...(schema.hasDomain ? { DomainIdId: domain.id } : {}),
+      SpecializationIdId: specialization?.id ?? null,
+      ...(schema.hasTechnology ? { TechnologyIdId: technology?.id ?? null } : {}),
       Region: draft.region,
       MaxSupportLevel: draft.maxSupportLevel,
       IsActive: draft.isActive,
@@ -242,16 +330,23 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
 
   private mapCapability(
     item: any,
-    references: Pick<IEmployeeCapabilitySnapshot, "employees" | "domains" | "specializations" | "projects">,
+    references: Pick<IEmployeeCapabilitySnapshot, "employees" | "domains" | "specializations" | "technologies" | "projects">,
   ): IEmployeeCapability {
     const employeeId = this.requiredLookupId(item.EmployeeId, item.EmployeeIdId, "Nhân sự");
-    const specializationId = this.requiredLookupId(item.SpecializationId, item.SpecializationIdId, "Chuyên môn");
+    const specializationId = this.optionalLookupId(item.SpecializationId, item.SpecializationIdId);
+    const technologyId = this.optionalLookupId(item.TechnologyId, item.TechnologyIdId);
     const projectId = this.optionalLookupId(item.ProjectId, item.ProjectIdId);
     const employee = references.employees.find((record) => record.id === employeeId);
     const specialization = references.specializations.find((record) => record.id === specializationId);
-    const domain = specialization && references.domains.find((record) => record.id === specialization.domainId);
+    const domainId = this.optionalLookupId(item.DomainId, item.DomainIdId) ?? specialization?.domainId;
+    const domain = references.domains.find((record) => record.id === domainId);
+    const technology = references.technologies?.find((record) => record.id === technologyId);
     const project = projectId === undefined ? undefined : references.projects.find((record) => record.id === projectId);
-    if (!specialization || !domain) throw new Error("Capability có Chuyên môn hoặc Lĩnh vực tham chiếu không hợp lệ.");
+    if (!domain || (specializationId !== undefined && !specialization)
+      || (specialization && specialization.domainId !== domain.id)
+      || (technologyId !== undefined && (!technology || !specialization || technology.specializationId !== specialization.id))) {
+      throw new Error("Năng lực có Lĩnh vực, Chuyên môn hoặc Công nghệ tham chiếu không hợp lệ.");
+    }
 
     return {
       id: this.requiredId(item, "Năng lực"),
@@ -259,8 +354,11 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
       employeeId,
       employeeTitle: employee?.title || this.requiredText(item.EmployeeId?.Title, "Tên Nhân sự"),
       specializationId,
-      specializationTitle: specialization.title || this.requiredText(item.SpecializationId?.Title, "Tên Chuyên môn"),
-      specializationCode: specialization.code,
+      specializationTitle: specialization?.title || "",
+      specializationCode: specialization?.code || "",
+      technologyId,
+      technologyTitle: technology?.title,
+      technologyCode: technology?.code,
       domainId: domain.id,
       domainTitle: domain.title,
       projectId,
@@ -291,7 +389,7 @@ export class SharePointEmployeeCapabilityRepository extends ListRepository imple
     const value = lookup?.Id ?? lookup?.ID ?? fallback;
     if (value === undefined || value === null || value === "") return undefined;
     const id = Number(value);
-    if (!Number.isFinite(id) || id <= 0) throw new Error("Dự án tham chiếu không hợp lệ.");
+    if (!Number.isInteger(id) || id <= 0) throw new Error("Dữ liệu tham chiếu không hợp lệ.");
     return id;
   }
 

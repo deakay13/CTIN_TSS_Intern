@@ -38,10 +38,12 @@ export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> 
 }) => {
   const activeMembers = React.useMemo(() => members.filter((m) => m.isActive !== false), [members]);
 
-  const selectedMember = React.useMemo(
-    () => activeMembers.find((member) => matchesMemberIdentity(member, selectedPrimaryAssigneeId)),
-    [activeMembers, selectedPrimaryAssigneeId]
-  );
+  const handleKeyDown = (event: React.KeyboardEvent, userId: number | string) => {
+    if (event.key === "Enter" || event.key === " " || event.keyCode === 13 || event.keyCode === 32) {
+      event.preventDefault();
+      onSelectMember?.(userId);
+    }
+  };
 
   if (activeMembers.length === 0) return null;
 
@@ -51,50 +53,55 @@ export const TicketMemberWorkloadCard: React.FC<ITicketMemberWorkloadCardProps> 
       <div className={styles.workloadGrid}>
         {activeMembers.map((member) => {
           const isSelected = matchesMemberIdentity(member, selectedPrimaryAssigneeId);
+          const totalTickets = member.totalOpenTickets ?? (member.activeTicketCount + (member.waitingTicketCount ?? 0));
           return (
             <div
               key={member.userId}
               className={`${styles.workloadCard} ${isSelected ? styles.workloadCardSelected : ""}`}
               onClick={() => onSelectMember?.(member.userId)}
+              onKeyDown={(e) => handleKeyDown(e, member.userId)}
               tabIndex={0}
               role="button"
+              aria-pressed={isSelected}
+              aria-label={`${member.userName}, ${isSelected ? "đã chọn, " : ""}${member.activeTicketCount} phiếu đang xử lý`}
             >
-              <div className={styles.memberAvatar}>
-                <Icon iconName="Contact" />
+              <div className={styles.workloadCardHeader}>
+                <div className={styles.memberAvatar}>
+                  <Icon iconName="Contact" />
+                </div>
+                <div className={styles.memberInfo}>
+                  <strong className={styles.memberName}>{member.userName}</strong>
+                  {!isSelected && (
+                    <span className={styles.memberTickets}>
+                      {member.activeTicketCount} phiếu đang xử lý
+                      {member.slaRiskCount ? ` · ${member.slaRiskCount} rủi ro SLA` : ""}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className={styles.memberInfo}>
-                <strong className={styles.memberName}>{member.userName}</strong>
-                <span className={styles.memberTickets}>
-                  {member.activeTicketCount} phiếu đang xử lý
-                  {member.slaRiskCount ? ` · ${member.slaRiskCount} rủi ro SLA` : ""}
-                </span>
-              </div>
+              {isSelected && (
+                <div className={styles.cardWorkloadMetrics}>
+                  <div className={styles.metricItem}>
+                    <span>Đang xử lý:</span> <strong>{member.activeTicketCount}</strong>
+                  </div>
+                  <div className={styles.metricItem}>
+                    <span>Đang chờ:</span> <strong>{member.waitingTicketCount ?? 0}</strong>
+                  </div>
+                  <div className={styles.metricItem}>
+                    <span>Rủi ro SLA:</span>{" "}
+                    <strong className={member.slaRiskCount ? styles.textWarning : ""}>
+                      {member.slaRiskCount ?? 0}
+                    </strong>
+                  </div>
+                  <div className={styles.metricItem}>
+                    <span>Tổng:</span> <strong>{totalTickets}</strong>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
-
-      {selectedMember && (
-        <div className={styles.selectedWorkloadSummary}>
-          <div className={styles.summaryTitle}>
-            <Icon iconName="UserGauge" /> Khối lượng công việc hiện tại của <strong>{selectedMember.userName}</strong>:
-          </div>
-          <div className={styles.summaryMetrics}>
-            <div className={styles.metricItem}>
-              <span>Đang xử lý:</span> <strong>{selectedMember.activeTicketCount}</strong>
-            </div>
-            <div className={styles.metricItem}>
-              <span>Đang chờ:</span> <strong>{selectedMember.waitingTicketCount ?? 0}</strong>
-            </div>
-            <div className={styles.metricItem}>
-              <span>Rủi ro SLA:</span> <strong className={selectedMember.slaRiskCount ? styles.textWarning : ""}>{selectedMember.slaRiskCount ?? 0}</strong>
-            </div>
-            <div className={styles.metricItem}>
-              <span>Tổng phiếu đang mở:</span> <strong>{selectedMember.totalOpenTickets ?? selectedMember.activeTicketCount + (selectedMember.waitingTicketCount ?? 0)}</strong>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

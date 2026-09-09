@@ -12,7 +12,7 @@ export interface ITeamRoutingCapabilitySnapshot {
 }
 
 export interface ITeamRoutingCapabilityGateway {
-  getSnapshot(): Promise<ITeamRoutingCapabilitySnapshot>;
+  getSnapshot(refresh?: boolean): Promise<ITeamRoutingCapabilitySnapshot>;
 }
 
 /** Read-only capability source for routing; it intentionally has no ADM RBAC dependency. */
@@ -25,7 +25,8 @@ export class TeamRoutingCapabilityGateway implements ITeamRoutingCapabilityGatew
     private readonly capabilityRepository: IEmployeeCapabilityRepository,
   ) {}
 
-  public getSnapshot(): Promise<ITeamRoutingCapabilitySnapshot> {
+  public getSnapshot(refresh = false): Promise<ITeamRoutingCapabilitySnapshot> {
+    if (refresh) this.snapshotPromise = undefined;
     if (!this.snapshotPromise) {
       this.snapshotPromise = Promise.all([
         this.teamRepository.getAllMembers(),
@@ -35,7 +36,7 @@ export class TeamRoutingCapabilityGateway implements ITeamRoutingCapabilityGatew
         members,
         employees,
         capabilitySnapshot,
-      }));
+      })).catch((error: unknown) => { this.snapshotPromise = undefined; throw error; });
     }
     return this.snapshotPromise;
   }

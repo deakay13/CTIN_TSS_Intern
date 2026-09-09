@@ -13,7 +13,18 @@ import styles from "./IntakeFilter.module.scss";
 export interface IIntakeFilterProps {
   selectedStatus: IntakeRequestFilterStatus;
   onSelectStatus(status: IntakeRequestFilterStatus): void;
-  statusCounts: { all: number; confirmedPending: number; ticketCreated: number; rejected: number; duplicate: number; needsInfo?: number; unreplied?: number; };
+  statusCounts: {
+    all: number;
+    confirmedPending: number;
+    ticketCreated: number;
+    rejected: number;
+    duplicate: number;
+    /** INT-EMAIL-02: count of items in NeedsReview status */
+    needsReview?: number;
+    needsInfo?: number;
+    unreplied?: number;
+  };
+
   selectedSource: TicketSource | "All";
   onSelectSource(source: TicketSource | "All"): void;
   selectedLevel: string | "All";
@@ -69,7 +80,13 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
     { id: "TicketCreated", label: `Đã tạo Ticket (${statusCounts.ticketCreated})` },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
+    // INT-EMAIL-02: "Chờ xem xét" – items awaiting manual employee review
+    {
+      id: "NeedsReview",
+      label: `Chờ xem xét (${statusCounts.needsReview ?? 0})`,
+    },
   ], [statusCounts]);
+
 
   const hasActiveFilter = selectedStatus !== "All" || selectedSource !== "All" || selectedLevel !== "All" || dateRange[0] !== null || dateRange[1] !== null || searchKeyword.trim() !== "";
 

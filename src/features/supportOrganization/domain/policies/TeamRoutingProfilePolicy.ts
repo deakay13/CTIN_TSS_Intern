@@ -9,9 +9,12 @@ export interface IResolvedTeamRoutingContext {
   readonly domainId: number;
   readonly domainCode: string;
   readonly domainName: string;
-  readonly specializationId: number;
-  readonly specializationCode: string;
-  readonly specializationName: string;
+  /** Absent when the user selects Domain only without narrowing to a Specialization. */
+  readonly specializationId?: number;
+  readonly specializationCode?: string;
+  readonly specializationName?: string;
+  /** Optional technology used only for team-scope ranking; never proves employee expertise. */
+  readonly technologyKey?: string;
 }
 
 export interface ITeamRoutingEligibilityDecision {
@@ -24,9 +27,10 @@ const normalizeCode = (value?: string): string => (value || '').trim().toUpperCa
 
 export class TeamRoutingProfilePolicy {
   /**
-   * Resolves the Ticket taxonomy context. A team's Domain is intentionally
-   * not involved here: Domain remains the parent of the Ticket
-   * Specialization and the employee capability record.
+   * Resolves the Ticket taxonomy context. Domain + Region are required.
+   * Specialization is optional; when supplied it must belong to the Domain.
+   * Technology is optional; when supplied it must exist and belong to the
+   * selected Specialization and Domain.
    */
   public static resolveContext(
     context: ITicketRoutingContext,
@@ -36,20 +40,48 @@ export class TeamRoutingProfilePolicy {
     const projectKey = context.projectKey?.trim() || undefined;
     const domainCode = normalizeCode(context.domainKey);
     const specializationCode = normalizeCode(context.specializationKey);
+    const technologyKey = normalizeCode(context.technologyKey) || undefined;
 
-    if (!region || !domainCode || !specializationCode) {
-      return { error: 'Ticket phải có đủ Khu vực, Lĩnh vực và Chuyên môn trước khi định tuyến.' };
+    if (!region || !domainCode) {
+      return { error: 'Ticket phải có đủ Khu vực và Lĩnh vực trước khi định tuyến.' };
     }
 
     const domain = taxonomy.domains.find((item) => normalizeCode(item.key) === domainCode);
-    const specialization = taxonomy.specializations.find(
-      (item) => normalizeCode(item.key) === specializationCode,
-    );
-    if (!domain || !specialization) {
-      return { error: 'Lĩnh vực hoặc Chuyên môn của Ticket không tồn tại hoặc đã ngừng hoạt động.' };
+    if (!domain) {
+      return { error: 'Lĩnh vực của Ticket không tồn tại hoặc đã ngừng hoạt động.' };
     }
-    if (specialization.domainId !== domain.id) {
-      return { error: 'Chuyên môn của Ticket không thuộc Lĩnh vực đã chọn.' };
+
+    let specializationId: number | undefined;
+    let specializationName: string | undefined;
+    if (specializationCode) {
+      const specialization = taxonomy.specializations.find(
+        (item) => normalizeCode(item.key) === specializationCode,
+      );
+      if (!specialization) {
+        return { error: 'Chuyên môn của Ticket không tồn tại hoặc đã ngừng hoạt động.' };
+      }
+      if (specialization.domainId !== domain.id) {
+        return { error: 'Chuyên môn của Ticket không thuộc Lĩnh vực đã chọn.' };
+      }
+      specializationId = specialization.id;
+      specializationName = specialization.text;
+    }
+
+    if (technologyKey) {
+      if (!specializationCode) {
+        return { error: 'Vui lòng chọn Chuyên môn trước khi chọn Công nghệ.' };
+      }
+      const normalizedTechKey = normalizeCode(technologyKey);
+      const tech = taxonomy.technologies.find((item) => normalizeCode(item.key) === normalizedTechKey);
+      if (!tech) {
+        return { error: 'Công nghệ đã chọn không tồn tại hoặc đã ngừng hoạt động.' };
+      }
+      if (normalizeCode(tech.domainCode) !== domainCode) {
+        return { error: 'Công nghệ đã chọn không thuộc Lĩnh vực đã chọn.' };
+      }
+      if (tech.specializationId !== specializationId) {
+        return { error: 'Công nghệ đã chọn không thuộc Chuyên môn đã chọn.' };
+      }
     }
 
     return {
@@ -59,9 +91,10 @@ export class TeamRoutingProfilePolicy {
         domainId: domain.id,
         domainCode,
         domainName: domain.text,
-        specializationId: specialization.id,
-        specializationCode,
-        specializationName: specialization.text,
+        specializationId,
+        specializationCode: specializationCode || undefined,
+        specializationName,
+        technologyKey,
       },
     };
   }
@@ -83,12 +116,15 @@ export class TeamRoutingProfilePolicy {
       return { eligible: false, matchReasons: [], reason: 'Nhóm đã ngừng hoạt động.' };
     }
 
-    return {
-      eligible: true,
-      matchReasons: [
-        'Phạm vi Khu vực/Lĩnh vực/Chuyên môn/Dự án được suy ra từ ma trận năng lực thành viên.',
-        `Cần thành viên có Chuyên môn: ${context.specializationCode} · ${context.specializationName}`,
-      ],
-    };
+    const matchReasons: string[] = [
+      'Phạm vi Khu vực/Lĩnh vực/Chuyên môn/Dự án được suy ra từ ma trận năng lực thành viên.',
+    ];
+    if (context.specializationCode && context.specializationName) {
+      matchReasons.push(`Cần thành viên có Chuyên môn: ${context.specializationCode} · ${context.specializationName}`);
+    } else {
+      matchReasons.push(`Cần thành viên có năng lực thuộc Lĩnh vực: ${context.domainCode} · ${context.domainName}`);
+    }
+
+    return { eligible: true, matchReasons };
   }
 }

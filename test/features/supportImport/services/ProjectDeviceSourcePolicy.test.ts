@@ -25,6 +25,20 @@ const record = (overrides: Partial<IParsedProjectRecord> = {}): IParsedProjectRe
 });
 
 describe("ProjectDeviceSourcePolicy", () => {
+  it("shows conflicting values at their actual source rows, including Vietnamese dates", () => {
+    const result = prepareProjectDeviceSource([
+      record({ sourceRow: 3134, serialNumber: "FOC2001N0XM", deviceName: "PE_ASR9010C3003C", endDateSup: "2023-06-15" }),
+      record({ sourceRow: 22936, serialNumber: "FOC2001N0XM", deviceName: "AGG-BDGTAN12", endDateSup: "2023-06-30" }),
+    ]);
+    const deviceNameMsg = result.issues.find(issue => issue.field === "DeviceName")?.message ?? "";
+    expect(deviceNameMsg).toContain("FOC2001N0XM");
+    expect(deviceNameMsg).toContain('dòng 3134: "PE_ASR9010C3003C"');
+    expect(deviceNameMsg).toContain('dòng 22936: "AGG-BDGTAN12"');
+    const supportEndMsg = result.issues.find(issue => issue.field === "SupportEndAt")?.message ?? "";
+    expect(supportEndMsg).toContain('dòng 3134: "15/06/2023"');
+    expect(supportEndMsg).toContain('dòng 22936: "30/06/2023"');
+  });
+
   it("blocks duplicated serials whose device fields conflict", () => {
     const result = prepareProjectDeviceSource([
       record({
@@ -65,7 +79,7 @@ describe("ProjectDeviceSourcePolicy", () => {
     }));
   });
 
-  it("blocks rows with no serial or no required canonical device value", () => {
+  it("blocks rows with no serial or required device identity while allowing a blank supplier", () => {
     const result = prepareProjectDeviceSource([
       record({ sourceRow: 8, serialNumber: "" }),
       record({ sourceRow: 9, serialNumber: "SN-09", deviceName: "", partNumber: "", supplier: "" }),
@@ -75,7 +89,7 @@ describe("ProjectDeviceSourcePolicy", () => {
       expect.objectContaining({ code: "EXCEL_MISSING_SERIAL", sourceRows: [8] }),
       expect.objectContaining({ code: "EXCEL_MISSING_REQUIRED_VALUE", serialNumber: "SN-09", field: "DeviceName" }),
       expect.objectContaining({ code: "EXCEL_MISSING_REQUIRED_VALUE", serialNumber: "SN-09", field: "PartNumber" }),
-      expect.objectContaining({ code: "EXCEL_MISSING_REQUIRED_VALUE", serialNumber: "SN-09", field: "VendorId" }),
     ]));
+    expect(result.issues).not.toContainEqual(expect.objectContaining({ field: "VendorId" }));
   });
 });

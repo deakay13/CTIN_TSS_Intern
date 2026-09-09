@@ -18,6 +18,7 @@ const context: IIntakeEmailReplyContext = {
   referenceCode: "TKT-0084",
   recipientEmail: "khachhang@example.com",
   recipientName: "Nguyễn Văn A",
+  sourceCcRecipients: ["support@example.com", "KHACHHANG@example.com"],
   summary: "Không thể đăng nhập",
 };
 
@@ -102,6 +103,7 @@ describe("IntakeEmailReplyService", () => {
     expect(sender.send).toHaveBeenCalledWith({
       recipientEmail: "khachhang@example.com",
       recipientName: "Nguyễn Văn A",
+      ccRecipients: ["support@example.com", "flow.erp@ctin.vn"],
       subject: "Đã tiếp nhận TKT-0084",
       body: "Kính gửi Nguyễn Văn A",
     });
@@ -112,6 +114,7 @@ describe("IntakeEmailReplyService", () => {
         intakeId: 42,
         ticketId: 84,
         actionType: "SendEmailReply",
+        recipientsJson: expect.stringContaining("flow.erp@ctin.vn"),
       }),
     );
   });

@@ -6,6 +6,7 @@ import DropdownField from "@core/ui/fields/DropdownField";
 import Textarea from "@core/ui/fields/Textarea";
 import InlineAlert from "@core/ui/InlineAlert/InlineAlert";
 import Modal from "@core/ui/Modal/Modal";
+import { useToast } from "@core/ui/Toast/useToast";
 
 import type {
   IIntakeEmailReplyContext,
@@ -29,11 +30,30 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
   runtime,
   onSent,
 }) => {
+  const toast = useToast();
+
+  const handleSent = React.useCallback(() => {
+    toast.success("Email phản hồi đã được gửi thành công.", { title: "Thành công" });
+    onClose();
+    onSent?.();
+  }, [onClose, onSent, toast]);
+
+  const handleSendFailed = React.useCallback((message: string) => {
+    toast.error(message, { title: "Gửi email thất bại" });
+  }, [toast]);
+
+  const handleSendWarning = React.useCallback((message: string) => {
+    toast.warning(message, { title: "Cần kiểm tra" });
+    onClose();
+  }, [onClose, toast]);
+
   const vm = useIntakeEmailReplyVM({
     isOpen,
     context,
     runtime,
-    onSent,
+    onSent: handleSent,
+    onSendFailed: handleSendFailed,
+    onSendWarning: handleSendWarning,
   });
 
   const templateOptions = React.useMemo(() => vm.choices.map((choice) => ({
@@ -112,6 +132,16 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
           error={vm.fieldErrors.subject}
           required
         />
+        <CustomTextField
+          label="CC"
+          value={vm.ccRecipients}
+          readOnly
+          multiline
+          rows={2}
+          disabled={disabled}
+          error={vm.ccError}
+        />
+        <InlineAlert type="warning" message={vm.ccWarning} />
         <Textarea
           label="Nội dung email"
           type="textarea"

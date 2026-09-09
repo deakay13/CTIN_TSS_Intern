@@ -1,6 +1,7 @@
 import { ProjectDataImportService } from "@features/supportImport/services/ProjectDataImportService";
 import type { IProjectDataImportRepository } from "@features/supportImport/repositories/ProjectDataImportRepository";
 import type { IParsedProjectRecord } from "@features/supportImport/services/ProjectDataParser";
+import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "@features/supportImport/constants";
 
 const record = (sourceRow: number, projectCode: string): IParsedProjectRecord => ({
   sourceRow, projectCode, projectName: "Dự án", po: "PO-01", deviceName: "Router", partNumber: "PN-01",
@@ -11,7 +12,11 @@ const record = (sourceRow: number, projectCode: string): IParsedProjectRecord =>
 function createRepository(): jest.Mocked<IProjectDataImportRepository> {
   return {
     findOrCreateCustomer: jest.fn().mockResolvedValue({ id: 1, conflicts: [], created: true }),
-    findOrCreateVendor: jest.fn().mockResolvedValue({ id: 2, conflicts: [], created: true }),
+    findOrCreateVendor: jest.fn().mockImplementation((code: string) => Promise.resolve({
+      id: code === PROJECT_IMPORT_UNKNOWN_VENDOR_CODE ? 35 : 2,
+      conflicts: [],
+      created: true,
+    })),
     findOrCreateProjectPo: jest.fn().mockResolvedValue({ id: 3, conflicts: [], created: true }),
     findOrCreateDevice: jest.fn().mockResolvedValue({ id: 4, conflicts: [], created: true }),
     upsertProject: jest.fn().mockResolvedValue([]),
@@ -28,9 +33,13 @@ describe("ProjectDataImportService", () => {
     const result = await service.importData([record(2, "PRJ-01")], jest.fn());
 
     expect(repository.findOrCreateCustomer).toHaveBeenCalledWith("KH-01");
+    expect(repository.findOrCreateVendor).toHaveBeenCalledWith(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE);
     expect(repository.findOrCreateVendor).toHaveBeenCalledWith("Cisco");
     expect(repository.findOrCreateProjectPo).toHaveBeenCalledWith("PO-01");
-    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ serialNumber: "SN-2" }), 2);
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ serialNumber: "SN-2" }),
+      { id: 2, unknownId: 35 },
+    );
     expect(repository.upsertProject).toHaveBeenCalledWith(expect.objectContaining({ projectCode: "PRJ-01" }), { customerId: 1, poId: 3, deviceIds: [4] });
     expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
     expect(consoleInfo).toHaveBeenCalledWith(expect.stringContaining('"stage":"project"'));
@@ -73,14 +82,25 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
-  it("rejects a row missing Supplier before any SharePoint operation, instead of merging it into a blank Vendor", async () => {
+  it("imports a row with a blank supplier using the existing UNKNOWN vendor", async () => {
     const repository = createRepository();
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
 
-    await expect(service.importData([{ ...record(2, "PRJ-01"), supplier: "" }], jest.fn())).rejects.toThrow("Không thể nhập dữ liệu");
+    await expect(service.importData([{ ...record(2, "PRJ-01"), supplier: "" }], jest.fn())).resolves.toEqual({
+      importedRows: 1,
+      failedRows: [],
+      conflicts: [],
+      skippedRows: 0,
+    });
 
-    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
-    expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
+    expect(repository.findOrCreateVendor).toHaveBeenCalledTimes(1);
+    expect(repository.findOrCreateVendor).toHaveBeenCalledWith(PROJECT_IMPORT_UNKNOWN_VENDOR_CODE);
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(
+      expect.objectContaining({ supplier: "" }),
+      { id: 35, unknownId: 35 },
+    );
+    consoleInfo.mockRestore();
   });
 
   it("continues processing rows whose device already exists so project associations are preserved", async () => {
@@ -93,8 +113,8 @@ describe("ProjectDataImportService", () => {
 
     expect(repository.getExistingSerialNumbers).not.toHaveBeenCalled();
     expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(2);
-    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 2 }), 2);
-    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 3 }), 2);
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 2 }), { id: 2, unknownId: 35 });
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 3 }), { id: 2, unknownId: 35 });
     expect(result.skippedRows).toBe(0);
     expect(result.importedRows).toBe(2);
     consoleInfo.mockRestore();

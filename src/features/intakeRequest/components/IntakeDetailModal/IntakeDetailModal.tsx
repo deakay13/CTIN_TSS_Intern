@@ -15,6 +15,11 @@ import styles from "./IntakeDetailModal.module.scss";
 
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import CatalogLookupRepository from "@features/supportCatalog/repositories/CatalogLookupRepository";
+import type {
+  IIntakeEmailReviewCommandResult,
+  IIntakeEmailReviewRuntime,
+} from "../../email";
+import { IntakeEmailNeedsReviewActionSurface } from "../../email";
 
 export interface IIntakeDetailModalProps {
   isOpen: boolean;
@@ -26,6 +31,8 @@ export interface IIntakeDetailModalProps {
   onOpenEdit?(item: IIntakeRequest): void;
   onOpenReply?(item: IIntakeRequest): void;
   isLoading?: boolean;
+  reviewRuntime?: IIntakeEmailReviewRuntime;
+  onReviewCompleted?(result: IIntakeEmailReviewCommandResult): void;
 }
 
 export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
@@ -38,6 +45,8 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onOpenEdit,
   onOpenReply,
   isLoading,
+  reviewRuntime,
+  onReviewCompleted,
 }) => {
   const [previewImage, setPreviewImage] = React.useState<string | null>(null);
   const [mappedCustomer, setMappedCustomer] = React.useState<string>("");
@@ -215,6 +224,22 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
             </span>
           </div>
         </div>
+
+        {item.status === "NeedsReview" && (
+          <IntakeEmailNeedsReviewActionSurface
+            item={item}
+            runtime={reviewRuntime}
+            onCreateTicketFallback={
+              access.can('intake.convert') && onCreateTicket
+                ? (targetItem) => {
+                    onCreateTicket(targetItem);
+                    onClose();
+                  }
+                : undefined
+            }
+            onCompleted={onReviewCompleted}
+          />
+        )}
 
         <div className={styles.section}>
           <h4 className={styles.sectionTitle}>Thông tin người gửi</h4>

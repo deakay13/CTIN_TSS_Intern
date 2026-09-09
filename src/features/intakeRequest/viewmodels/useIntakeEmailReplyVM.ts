@@ -1,4 +1,9 @@
 import * as React from "react";
+import {
+  isValidIntakeEmailAddress,
+  resolveIntakeEmailReplyRecipients,
+  splitIntakeEmailRecipients,
+} from "../email/policies/IntakeEmailReplyRecipientPolicy";
 
 import type {
   IIntakeEmailReplyContext,
@@ -11,22 +16,21 @@ export interface IUseIntakeEmailReplyVMOptions {
   readonly context?: IIntakeEmailReplyContext;
   readonly runtime: IIntakeEmailReplyRuntime;
   readonly onSent?: () => void;
+  readonly onSendFailed?: (message: string) => void;
+  readonly onSendWarning?: (message: string) => void;
 }
 
 export interface IIntakeEmailReplyFieldErrors {
   readonly selectedTemplateKey?: string;
   readonly recipientEmail?: string;
+  readonly ccRecipients?: string;
   readonly subject?: string;
   readonly body?: string;
 }
 
 const isValidRecipientList = (value: string): boolean => {
-  const addresses = value
-    .split(/[,;]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-  return addresses.length > 0 && addresses.every((address) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address));
+  const addresses = splitIntakeEmailRecipients(value);
+  return addresses.length > 0 && addresses.every(isValidIntakeEmailAddress);
 };
 
 const getErrorMessage = (error: unknown, fallback: string): string =>
@@ -37,6 +41,8 @@ export const useIntakeEmailReplyVM = ({
   context,
   runtime,
   onSent,
+  onSendFailed,
+  onSendWarning,
 }: IUseIntakeEmailReplyVMOptions) => {
   const [choices, setChoices] = React.useState<readonly IIntakeEmailTemplateChoice[]>([]);
   const [selectedTemplateKey, setSelectedTemplateKey] = React.useState<string>();
@@ -55,6 +61,14 @@ export const useIntakeEmailReplyVM = ({
   const [loadAttempt, setLoadAttempt] = React.useState(0);
 
   const contextKey = context ? JSON.stringify(context) : "";
+  const ccRecipients = resolveIntakeEmailReplyRecipients(
+    recipientEmail, context?.sourceCcRecipients,
+  ).cc;
+  const ccError = ccRecipients.every(isValidIntakeEmailAddress)
+    ? undefined : "Danh sách CC của email gốc không hợp lệ. Vui lòng kiểm tra dữ liệu thư nhận.";
+  const ccWarning = context?.intakeId !== undefined && context.sourceCcRecipients === undefined
+    ? "Thư này chưa lưu hoặc chưa đọc được CC gốc. Danh sách bên dưới chỉ có email hệ thống; chưa thể tự lấy đủ CC của khách hàng."
+    : undefined;
 
   React.useEffect(() => {
     setChoices([]);
@@ -171,6 +185,7 @@ export const useIntakeEmailReplyVM = ({
     const nextErrors: IIntakeEmailReplyFieldErrors = {
       selectedTemplateKey: !selectedTemplateKey ? "Vui lòng chọn mẫu email." : undefined,
       recipientEmail: !isValidRecipientList(recipientEmail) ? "Địa chỉ email người nhận không hợp lệ." : undefined,
+      ccRecipients: ccError,
       subject: !subject.trim() ? "Vui lòng nhập tiêu đề email." : undefined,
       body: !body.trim() ? "Vui lòng nhập nội dung email." : undefined,
     };
@@ -179,6 +194,7 @@ export const useIntakeEmailReplyVM = ({
     if (
       nextErrors.selectedTemplateKey ||
       nextErrors.recipientEmail ||
+      nextErrors.ccRecipients ||
       nextErrors.subject ||
       nextErrors.body
     ) {
@@ -186,7 +202,7 @@ export const useIntakeEmailReplyVM = ({
       return false;
     }
     return true;
-  }, [body, recipientEmail, selectedTemplateKey, subject]);
+  }, [body, ccError, recipientEmail, selectedTemplateKey, subject]);
 
   const send = React.useCallback(async (): Promise<void> => {
     if (isSending || isSendLocked || !context || !runtime.service || !validate()) return;
@@ -205,12 +221,17 @@ export const useIntakeEmailReplyVM = ({
       });
       setIsSendLocked(true);
       setSuccess("Email phản hồi đã được gửi thành công.");
-      setWarning(result.status === "sent_with_tracking_error"
-        ? result.warning
-        : undefined);
-      if (result.status === "sent") onSent?.();
+      if (result.status === "sent_with_tracking_error") {
+        setWarning(result.warning);
+        onSendWarning?.(result.warning);
+      } else {
+        setWarning(undefined);
+        onSent?.();
+      }
     } catch (reason) {
-      setError(getErrorMessage(reason, "Không thể gửi email phản hồi."));
+      const message = getErrorMessage(reason, "Không thể gửi email phản hồi.");
+      setError(message);
+      onSendFailed?.(message);
     } finally {
       setIsSending(false);
     }
@@ -220,6 +241,8 @@ export const useIntakeEmailReplyVM = ({
     isSendLocked,
     isSending,
     onSent,
+    onSendFailed,
+    onSendWarning,
     recipientEmail,
     recipientName,
     runtime.service,
@@ -259,7 +282,10 @@ export const useIntakeEmailReplyVM = ({
     isLoading,
     isSending,
     isSendLocked,
-    canSend,
+    canSend: canSend && !ccError,
+    ccRecipients: ccRecipients.join("; "),
+    ccWarning,
+    ccError,
     error,
     warning,
     success,

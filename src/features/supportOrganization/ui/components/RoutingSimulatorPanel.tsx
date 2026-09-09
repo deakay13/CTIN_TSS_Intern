@@ -143,6 +143,7 @@ const scopeValuePlaceholderByType: Record<ManualRoutingScopeType, string> = {
   Technology: 'Chọn công nghệ đang hoạt động',
   Specialization: 'Chọn chuyên môn đang hoạt động',
   Domain: 'Chọn lĩnh vực đang hoạt động',
+  DomainRouting: 'Chọn lĩnh vực đang hoạt động',
   Region: 'Chọn khu vực',
   SLA: 'Ví dụ: SLA-24H',
   Severity: 'Ví dụ: High',
@@ -394,6 +395,14 @@ export const RoutingSimulatorPanel: React.FC<IRoutingSimulatorPanelProps> = ({
         .custom-scrollbar *::-webkit-scrollbar {
           width: 6px !important;
           height: 6px !important;
+        }
+        .routing-simulator-panel::-webkit-scrollbar-button,
+        .routing-simulator-panel *::-webkit-scrollbar-button,
+        .custom-scrollbar::-webkit-scrollbar-button,
+        .custom-scrollbar *::-webkit-scrollbar-button {
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
         }
         .routing-simulator-panel::-webkit-scrollbar-track,
         .routing-simulator-panel *::-webkit-scrollbar-track,

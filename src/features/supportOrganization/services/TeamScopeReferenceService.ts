@@ -15,7 +15,8 @@ export class TeamScopeReferenceService {
     switch (scopeType) {
       case 'Default':
         return [];
-      case 'Domain': {
+      case 'Domain':
+      case 'DomainRouting': {
         const taxonomy = await this.loadTaxonomy();
         return taxonomy.domains.map(({ key, text }) => ({ key, text }));
       }
@@ -46,12 +47,16 @@ export class TeamScopeReferenceService {
     }
 
     const trimmedValue = value?.trim();
-    if (scopeType !== 'Domain' && scopeType !== 'Specialization' && scopeType !== 'Technology') {
+    const isTaxonomyType =
+      scopeType === 'Domain' || scopeType === 'DomainRouting' ||
+      scopeType === 'Specialization' || scopeType === 'Technology';
+    if (!isTaxonomyType) {
       return trimmedValue;
     }
 
+    const taxonomyType: TeamScopeTaxonomyType = scopeType === 'DomainRouting' ? 'Domain' : (scopeType as TeamScopeTaxonomyType);
     const resolved = await this.repository.resolveActiveTaxonomyValue(
-      scopeType as TeamScopeTaxonomyType,
+      taxonomyType,
       trimmedValue || '',
     );
     if (resolved) {
@@ -59,7 +64,7 @@ export class TeamScopeReferenceService {
     }
 
     throw new Error(
-      scopeType === 'Domain'
+      scopeType === 'Domain' || scopeType === 'DomainRouting'
         ? 'Lĩnh vực không tồn tại hoặc đã ngừng hoạt động.'
         : scopeType === 'Specialization'
           ? 'Chuyên môn không tồn tại hoặc đã ngừng hoạt động.'

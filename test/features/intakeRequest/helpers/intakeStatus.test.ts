@@ -57,4 +57,12 @@ describe("intakeStatus", () => {
     expect(IntakeFilterHelper.filterList(items, { status: "TicketCreated" }).map((item) => item.id))
       .toEqual([4]);
   });
+
+  it("keeps NeedsReview outside the automatic conversion workflow", () => {
+    const item = intake(6, "NeedsReview");
+
+    expect(isActionableIntake(item)).toBe(false);
+    expect(getIntakeStatusLabel(item)).toBe("Chờ xem xét");
+    expect(IntakeFilterHelper.filterList([item], { status: "NeedsReview" })).toEqual([item]);
+  });
 });

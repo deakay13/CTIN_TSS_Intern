@@ -1,0 +1,450 @@
+import * as React from "react";
+import { Icon, SearchBox, type ISearchBoxStyles } from "@fluentui/react";
+import { useIsMobile } from "@core/hooks";
+import ActionButton from "@core/ui/buttons/ActionButton";
+import { Modal } from "@core/ui/Modal";
+import { PageState } from "@core/ui/page/PageState";
+import { PaginationControls } from "@core/ui/pagination";
+import DataTable, { type Column } from "@core/ui/table/DataTable";
+import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import type { IProjectImportComparisonRow, IProjectImportFieldComparison, IProjectImportHeldRow } from "../models/IProjectImportComparison";
+import { useProjectImportComparisonVM } from "../viewmodels/useProjectImportComparisonVM";
+
+export interface IProjectImportComparisonTableProps {
+  rows: readonly IProjectImportComparisonRow[];
+  heldRows?: readonly IProjectImportHeldRow[];
+}
+
+const PROJECT_FIELD_KEYS = new Set<string>([
+  "projectCode",
+  "projectName",
+  "po",
+  "customer",
+  "startDate",
+  "endDate",
+  "customerWarning",
+]);
+
+const SEARCH_STYLES: Partial<ISearchBoxStyles> = {
+  root: {
+    height: 46,
+    borderRadius: 8,
+    padding: "0 12px",
+    border: "1px solid #cbd5e1",
+    background: "#ffffff",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "border-color 220ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      "::after": { border: 0 },
+      ":hover": { borderColor: "#0078d4", boxShadow: "0 2px 4px -1px rgba(0, 120, 212, 0.1)" },
+      ":focus-within": {
+        borderColor: "#0078d4",
+        boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)",
+        background: "var(--color-surface-base)",
+      },
+      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+    },
+  },
+  field: {
+    fontSize: 14,
+    color: "var(--color-neutral-800)",
+    selectors: { "@media (max-width: 768px)": { fontSize: 16 } },
+  },
+  iconContainer: {
+    color: "#0078d4",
+    fontSize: 15,
+    transition: "width 220ms cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: { "@media (prefers-reduced-motion: reduce)": { transition: "none" } },
+  },
+  icon: {
+    transition: "opacity 220ms cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: { "@media (prefers-reduced-motion: reduce)": { transition: "none" } },
+  },
+  clearButton: { borderRadius: 6 },
+};
+
+const STATUS_COLORS: Record<string, { color: string; background: string; border: string }> = {
+  new: { color: "#0b6a0b", background: "#f0fdf4", border: "#a7d8ad" },
+  link: { color: "#005a9e", background: "#eff6ff", border: "#b4d6fa" },
+  unchanged: { color: "#605e5c", background: "#f3f2f1", border: "#d2d0ce" },
+  fill: { color: "#005a9e", background: "#eff6ff", border: "#b4d6fa" },
+  conflict: { color: "#8a3700", background: "#fff4ce", border: "#f2c94c" },
+  invalid: { color: "#a4262c", background: "#fff1f2", border: "#f3b2b6" },
+};
+
+export function formatProjectImportDate(value?: string): string {
+  if (!value) return "Chưa có";
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) return `${Number(dateOnly[3])}/${Number(dateOnly[2])}/${dateOnly[1]}`;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("vi-VN");
+}
+
+function useComparisonLayout(): { isMobile: boolean; isTablet: boolean } {
+  const isMobile = useIsMobile(768);
+  const isTabletOrMobile = useIsMobile(1024);
+  return { isMobile, isTablet: isTabletOrMobile && !isMobile };
+}
+
+function StatusBadge({ label, status }: { label: string; status: string }): JSX.Element {
+  const colors = STATUS_COLORS[status] || STATUS_COLORS.unchanged;
+  return <span style={{ display: "inline-block", padding: "3px 9px", borderRadius: 12, fontSize: 12, fontWeight: 600, color: colors.color, background: colors.background, border: `1px solid ${colors.border}` }}>{label}</span>;
+}
+
+function DetailResultBadge({ detail }: { detail: IProjectImportFieldComparison }): JSX.Element {
+  if (detail.previous === undefined || detail.incoming === undefined) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "3px 9px",
+          borderRadius: 12,
+          fontSize: 12,
+          fontWeight: 600,
+          color: "#64748b",
+          background: "#f8fafc",
+          border: "1px solid #e2e8f0",
+          whiteSpace: "normal",
+        }}
+      >
+        {detail.resultLabel || "Chưa có dữ liệu đối chiếu"}
+      </span>
+    );
+  }
+  if (!detail.changed) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "3px 9px",
+          borderRadius: 12,
+          fontSize: 12,
+          fontWeight: 600,
+          color: "#475569",
+          background: "#f1f5f9",
+          border: "1px solid #cbd5e1",
+          whiteSpace: "normal",
+        }}
+      >
+        {detail.resultLabel || "Khớp dữ liệu"}
+      </span>
+    );
+  }
+  const isFill = !detail.previous;
+  const badgeStyle = isFill
+    ? { color: "#15803d", background: "#f0fdf4", border: "1px solid #bbf7d0", text: "Bổ sung" }
+    : { color: "#005a9e", background: "#eff6ff", border: "1px solid #bfdbfe", text: "Khác dữ liệu — giữ giá trị SharePoint" };
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px 9px",
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: 600,
+        color: badgeStyle.color,
+        background: badgeStyle.background,
+        border: badgeStyle.border,
+        whiteSpace: "normal",
+      }}
+    >
+      {detail.resultLabel || badgeStyle.text}
+    </span>
+  );
+}
+
+function renderCellValue(value?: string, placeholder = "Chưa có dữ liệu đối chiếu", isHighlighted = false): JSX.Element {
+  if (value === undefined) {
+    return (
+      <span
+        title={placeholder}
+        aria-label={placeholder}
+        style={{
+          display: "inline-block",
+          color: "#94a3b8",
+          fontWeight: 400,
+          fontSize: 15,
+          letterSpacing: 2,
+        }}
+      >
+        —
+      </span>
+    );
+  }
+  if (value === "") {
+    return (
+      <span style={{ color: "#94a3b8", fontStyle: "italic", fontSize: 13 }}>
+        Trống
+      </span>
+    );
+  }
+  return (
+    <span
+      style={{
+        color: isHighlighted ? "#065f46" : "#1e293b",
+        fontWeight: isHighlighted ? 600 : 400,
+        wordBreak: "break-word",
+      }}
+    >
+      {value}
+    </span>
+  );
+}
+
+function SectionHeaderRow({ title, iconName }: { title: string; iconName: string }): JSX.Element {
+  return (
+    <tr>
+      <td
+        colSpan={4}
+        style={{
+          padding: "8px 12px",
+          background: "#f1f5f9",
+          borderTop: "1px solid #e2e8f0",
+          borderBottom: "1px solid #e2e8f0",
+          color: "#1e293b",
+          fontWeight: 700,
+          fontSize: 13,
+        }}
+      >
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <Icon iconName={iconName} style={{ fontSize: 14, color: "#0078d4" }} />
+          <span>{title}</span>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function DetailModal({
+  row,
+  onClose,
+  labelFor,
+  heldReason,
+  hasImportPlan,
+}: {
+  row?: IProjectImportComparisonRow;
+  onClose: () => void;
+  labelFor?: (status: string) => string;
+  heldReason?: string;
+  hasImportPlan?: boolean;
+}): JSX.Element {
+  const statusLabel = row && labelFor ? labelFor(row.status) : row ? row.status : "";
+
+  const renderDetailRows = (details: readonly IProjectImportFieldComparison[]) => {
+    return details.map(detail => {
+      const isChanged = detail.changed;
+      return (
+        <tr key={String(detail.field)} className="tss-comparison-detail-row">
+          <td
+            style={{
+              padding: "9px 12px",
+              borderBottom: "1px solid #edebe9",
+              fontWeight: 600,
+              color: "#1e293b",
+              verticalAlign: "middle",
+            }}
+          >
+            {detail.label}
+          </td>
+          <td
+            style={{
+              padding: "9px 12px",
+              borderBottom: "1px solid #edebe9",
+              verticalAlign: "middle",
+            }}
+          >
+            {renderCellValue(detail.previous, "Chưa có dữ liệu đối chiếu", false)}
+          </td>
+          <td
+            style={{
+              padding: "9px 12px",
+              borderBottom: "1px solid #edebe9",
+              verticalAlign: "middle",
+              background: isChanged ? "rgba(16, 185, 129, 0.08)" : undefined,
+            }}
+          >
+            {renderCellValue(detail.incoming, "Chưa có", isChanged)}
+          </td>
+          <td
+            style={{
+              padding: "9px 12px",
+              borderBottom: "1px solid #edebe9",
+              verticalAlign: "middle",
+            }}
+          >
+            <DetailResultBadge detail={detail} />
+          </td>
+        </tr>
+      );
+    });
+  };
+
+  const projectDetails = row ? row.details.filter(d => PROJECT_FIELD_KEYS.has(String(d.field))) : [];
+  const deviceDetails = row ? row.details.filter(d => !PROJECT_FIELD_KEYS.has(String(d.field))) : [];
+
+  return (
+    <Modal isOpen={!!row} onClose={onClose} title="Chi tiết đối chiếu" headerIcon="Compare" size="xlarge">
+      <style>{`
+        .tss-comparison-detail-row {
+          transition: background-color 0.15s ease;
+        }
+        .tss-comparison-detail-row:hover {
+          background-color: #f8fafc;
+        }
+      `}</style>
+      {row && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Summary Info Card */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: 12,
+              padding: "12px 16px",
+              background: "#f8fafc",
+              borderRadius: 8,
+              border: "1px solid #e2e8f0",
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Mã dự án</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{row.projectCode || "Trống"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Số serial</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{row.serialNumber || "Trống"}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Ngày cập nhật nguồn</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#334155" }}>
+                {formatProjectImportDate(row.updatedDate)}
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>Trạng thái dòng</div>
+              <div>
+                <StatusBadge status={row.status} label={statusLabel} />
+              </div>
+            </div>
+          </div>
+
+          {/* Comparison Table */}
+          {hasImportPlan && <div role="note" style={{ overflowWrap: "anywhere" }}>
+            <strong>{heldReason !== undefined ? "Tạm giữ" : "Đủ điều kiện nhập"}</strong>
+            {heldReason !== undefined && <div style={{ whiteSpace: "pre-line" }}>{heldReason}</div>}
+          </div>}
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
+              <thead>
+                <tr style={{ background: "#f8fafc" }}>
+                  <th style={{ textAlign: "left", padding: "10px 12px", width: "20%", borderBottom: "2px solid #cbd5e1", color: "#475569", fontWeight: 700, fontSize: 13 }}>
+                    Trường dữ liệu
+                  </th>
+                  <th style={{ textAlign: "left", padding: "10px 12px", width: "25%", borderBottom: "2px solid #cbd5e1", color: "#475569", fontWeight: 700, fontSize: 13 }}>
+                    Hiện có trên SharePoint
+                  </th>
+                  <th style={{ textAlign: "left", padding: "10px 12px", width: "25%", borderBottom: "2px solid #cbd5e1", color: "#475569", fontWeight: 700, fontSize: 13 }}>
+                    Trong Excel
+                  </th>
+                  <th style={{ textAlign: "left", padding: "10px 12px", width: "30%", borderBottom: "2px solid #cbd5e1", color: "#475569", fontWeight: 700, fontSize: 13 }}>
+                    Kết quả
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {projectDetails.length > 0 && (
+                  <>
+                    <SectionHeaderRow title="Thông tin dự án" iconName="FabricFolder" />
+                    {renderDetailRows(projectDetails)}
+                  </>
+                )}
+                {deviceDetails.length > 0 && (
+                  <>
+                    <SectionHeaderRow title="Thông tin thiết bị" iconName="Devices3" />
+                    {renderDetailRows(deviceDetails)}
+                  </>
+                )}
+                {projectDetails.length === 0 && deviceDetails.length === 0 && (
+                  renderDetailRows(row.details)
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Validation Messages Box */}
+          {row.messages.length > 0 && (
+            <div
+              role="note"
+              style={{
+                padding: "12px 16px",
+                borderRadius: 8,
+                background: "#fffbeb",
+                border: "1px solid #fcd34d",
+                display: "flex",
+                gap: 10,
+                alignItems: "flex-start",
+              }}
+            >
+              <Icon iconName="Warning" style={{ fontSize: 16, color: "#d97706", marginTop: 2, flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <strong style={{ color: "#92400e" }}>Thông tin kiểm tra</strong>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#78350f" }}>
+                  {row.messages.map((message, index) => (
+                    <li key={`${index}-${message}`} style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{message}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTableProps> = ({ rows, heldRows }) => {
+  const vm = useProjectImportComparisonVM(rows);
+  const heldBySourceRow = React.useMemo(() => new Map((heldRows || []).map(row => [row.sourceRow, row.message])), [heldRows]);
+  const { isMobile, isTablet } = useComparisonLayout();
+  const labelFor = React.useCallback((status: string) => vm.summary.find(item => item.key === status)?.label || status, [vm.summary]);
+  const detailsButton = (row: IProjectImportComparisonRow): JSX.Element => <ActionButton className={isMobile ? "tss-project-import-full-action" : undefined} variant="ghost" size="small" iconName="View" label="Xem chi tiết" onClick={() => vm.selectRow(row)} />;
+  const renderStatus = (row: IProjectImportComparisonRow): JSX.Element => <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start", minWidth: 0 }}>
+    <StatusBadge status={row.status} label={labelFor(row.status)} />
+    {heldRows !== undefined && <StatusBadge status={heldBySourceRow.has(row.sourceRow) ? "invalid" : "new"} label={heldBySourceRow.has(row.sourceRow) ? "Tạm giữ" : "Đủ điều kiện nhập"} />}
+  </div>;
+  const columns: Column<IProjectImportComparisonRow>[] = isTablet ? [
+    { id: "identity", title: "Dự án và thiết bị", width: "42%", wrapText: true, render: row => <div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div>Số serial: {row.serialNumber || "Trống"}</div><div style={{ color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"}</div></div> },
+    { id: "date", title: "Ngày nguồn", width: "18%", render: row => formatProjectImportDate(row.updatedDate) },
+    { id: "status", title: "Kết quả", width: "22%", render: renderStatus },
+    { id: "action", title: "Thao tác", width: "18%", render: detailsButton },
+  ] : [
+    { id: "project", title: "Mã dự án", width: "16%", render: row => row.projectCode || "Trống" },
+    { id: "serial", title: "Số serial", width: "17%", render: row => row.serialNumber || "Trống" },
+    { id: "name", title: "Tên thiết bị", width: "24%", wrapText: true, render: row => row.deviceName || "Trống" },
+    { id: "date", title: "Ngày nguồn", width: "14%", render: row => formatProjectImportDate(row.updatedDate) },
+    { id: "status", title: "Kết quả", width: "17%", render: renderStatus },
+    { id: "action", title: "Thao tác", width: "12%", render: detailsButton },
+  ];
+
+  return <section aria-label="Kết quả đối chiếu dữ liệu">
+    <style>{`.tss-project-import-full-action { width: 100%; min-height: 44px; }`}</style>
+    <p style={{ margin: "0 0 12px", color: "#605e5c" }}>Ngày cập nhật nguồn dùng để tra cứu. Khi nhập, hệ thống chỉ bổ sung ô trống và giữ nguyên giá trị đã có.</p>
+    {vm.summary.length > 0 && <div aria-label="Thống kê đối chiếu" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>{vm.summary.map(item => <StatusBadge key={item.key} status={item.key} label={`${item.label}: ${item.count}`} />)}</div>}
+    {vm.missingDateCount > 0 && <div role="note" style={{ padding: "10px 12px", marginBottom: 12, background: "#eff6ff", color: "#323130", border: "1px solid #b4d6fa", borderRadius: 6 }}>Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.</div>}
+    <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", gap: 12, alignItems: isMobile ? "stretch" : "flex-end", marginBottom: 16 }}>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 220px", minWidth: isMobile ? "100%" : 220 }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-search">Tìm kiếm</label><SearchBox id="project-import-search" styles={SEARCH_STYLES} ariaLabel="Tìm kiếm dự án hoặc thiết bị" value={vm.search} onChange={(_, value) => vm.setSearch(value || "")} placeholder="Nhập mã dự án, số serial hoặc tên thiết bị" /></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 180px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-status">Kết quả</label><select id="project-import-status" className={formControlStyles.inputControl} value={vm.status} onChange={event => vm.setStatus(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.summary.map(item => <option key={item.key} value={item.key}>{item.label} ({item.count})</option>)}</select></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-project">Dự án</label><select id="project-import-project" className={formControlStyles.inputControl} value={vm.project} onChange={event => vm.setProject(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.projects.map(value => <option key={value} value={`p:${value}`}>{value}</option>)}</select></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-date">Ngày nguồn</label><select id="project-import-date" className={formControlStyles.inputControl} value={vm.date} onChange={event => vm.setDate(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.missingDateCount > 0 && <option value="missing">Chưa có ngày</option>}{vm.dates.map(value => <option key={value} value={`d:${value}`}>{formatProjectImportDate(value)}</option>)}</select></div>
+    </div>
+    {vm.filteredRows.length === 0 ? <PageState kind="empty" message={rows.length === 0 ? "Chưa có dữ liệu đối chiếu." : "Không có dòng dữ liệu phù hợp với bộ lọc."} /> : isMobile ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{vm.pagination.paginatedItems.map(row => <article key={row.id} style={{ padding: 14, border: "1px solid #e1dfdd", borderRadius: 8, background: "#fff" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}><div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div style={{ marginTop: 3 }}>Số serial: {row.serialNumber || "Trống"}</div></div>{renderStatus(row)}</div><div style={{ marginTop: 10, color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"}</div><div style={{ marginTop: 6 }}>Ngày nguồn: {formatProjectImportDate(row.updatedDate)}</div><div style={{ marginTop: 12, width: "100%" }}>{detailsButton(row)}</div></article>)}</div> : <DataTable items={vm.pagination.paginatedItems} columns={columns} compact={isTablet} scrollMode="page" />}
+    <PaginationControls currentPage={vm.pagination.currentPage} totalPages={vm.pagination.totalPages} pageSize={vm.pagination.pageSize} totalItems={vm.filteredRows.length} onPageChange={vm.pagination.setCurrentPage} onPageSizeChange={vm.pagination.setPageSize} unit="dòng" />
+    <DetailModal row={vm.selectedRow} onClose={vm.closeDetails} labelFor={labelFor} hasImportPlan={heldRows !== undefined} heldReason={vm.selectedRow ? heldBySourceRow.get(vm.selectedRow.sourceRow) : undefined} />
+  </section>;
+};
+
+export default ProjectImportComparisonTable;

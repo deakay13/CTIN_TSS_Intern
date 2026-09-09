@@ -10,6 +10,47 @@
 
 **Spec:** `docs/superpowers/specs/2026-08-30-int-email-intake-classification-design.md`
 
+## Trạng thái thực tế — rà soát ngày 2026-09-08
+
+**IN PROGRESS — INT-EMAIL-01 đã Done; INT-EMAIL-02 và INT-EMAIL-03 vẫn chưa hoàn tất toàn bộ.** Trạng thái toàn kế hoạch chưa Done vì luồng classification, manual review và reconciliation còn mở.
+
+- **INT-EMAIL-01 — DONE (xác nhận UAT ngày 2026-09-08):** Flow inbound đã ghi CC gốc vào `TSS_IntakeRequests.CcRecipientsJson`; reply tự carry-forward `tester03@ctin.vn`, bổ sung `flow.erp@ctin.vn`, hiển thị trước khi gửi và email thực tế đến đúng To/CC. Source đã chuẩn hóa/loại trùng recipient và ghi To/CC vào delivery audit.
+- **INT-EMAIL-02 — Đã làm một phần:** có contracts/policy phân loại, projection và hiển thị `NeedsReview`; còn thiếu runtime/Flow gọi phân loại, resolver và thao tác quyết định thủ công. Chưa chứng minh được kịch bản khách dùng chuỗi email case A để mở case B từ đầu đến cuối.
+- **INT-EMAIL-03 — Chưa hoàn tất:** dùng chung được phần hiển thị/policy cơ bản; chưa có luồng move/retry/reconciliation và quy trình vận hành được kiểm chứng.
+
+### Các phần đã có bằng chứng
+
+- [x] Có kiểu envelope, năm kết quả classification, reason code và helper tạo idempotency key trong [IntakeEmailContracts.ts](../../../src/features/intakeRequest/email/contracts/IntakeEmailContracts.ts). Đây mới là một phần Task 1.
+- [x] Có [policy thuần](../../../src/features/intakeRequest/email/policies/IntakeEmailClassificationPolicy.ts) và unit test cho các nhánh chính, gồm không tự gắn Ticket chỉ từ subject/ConversationId. Các lỗi còn lại được ghi bên dưới.
+- [x] Có `NeedsReview`/`Routed` trong model/mapper; tab, số lượng, badge và lý do tiếng Việt trong Intake list. Chưa có panel xử lý quyết định.
+- [x] Có [migration additive](../../../.docs/knowledge/sharepoint/INT/email/migrate-int-email-intake-classification.js) và audit ở mức schema cho 14 field cùng hai Choice mới. Planner chạy với snapshot cục bộ trả 14 field cần tạo, một cập nhật Choice và không có conflict; đây không phải bằng chứng đã áp dụng lên tenant.
+- [x] Chạy lại nhóm kiểm thử hiện có ngày 2026-09-08: **8 suites / 64 tests PASS**. Phạm vi và giới hạn ở phần kiểm chứng bên dưới.
+- [x] UAT INT-EMAIL-01 ngày 2026-09-08: `CcRecipientsJson` có `tester03@ctin.vn`; modal hiển thị `tester03@ctin.vn; flow.erp@ctin.vn`; email thực tế gửi thành công và Outlook hiển thị đủ hai người nhận CC.
+
+### Các vấn đề còn mở cần xử lý trước bàn giao
+
+- [ ] **Luồng thực thi chưa được nối:** tìm trong `src` chỉ thấy định nghĩa `classifyEmail`, chưa có nơi gọi lúc nhận email. [Composition hiện tại](../../../src/webparts/tss/composition/intake/createIntakeEmailReplyRuntime.ts) mới tạo runtime trả lời email. File hướng dẫn child flow chưa phải Flow triển khai được.
+- [ ] **Chưa có đường xử lý NeedsReview:** [intakeStatus.ts](../../../src/features/intakeRequest/helpers/intakeStatus.ts) chặn thao tác confirm/convert thông thường cho trạng thái này, trong khi review policy/service/VM/panel chưa tồn tại. Cần hoàn tất đường tạo case mới/gắn Ticket cũ/Duplicate/Reject cùng quyền, lý do, actor và kiểm soát xử lý đồng thời.
+- [x] **Đã xử lý thiếu `MatchedTicketId` trên hai site ngày 2026-09-08:** người dùng chạy [migration Lookup riêng](../../../.docs/knowledge/sharepoint/INT/email/migrate-intake-matched-ticket-lookup.js) trên `TestSite` và `ho-tro-ky-thuat`; mỗi site trả `plan.createField=true`, `verificationPlan.createField=false`, `conflicts=[]`, `probe.succeeded=true`, `itemCount=1`. [IntakeRequestRepository.ts](../../../src/features/intakeRequest/repositories/IntakeRequestRepository.ts) vẫn select/expand cột này vô điều kiện nên site khác chưa migrate còn rủi ro HTTP 400. Chưa xác minh toàn bộ màn hình và email inbound sau migration.
+- [ ] **Hai nhánh policy sai đã tái hiện bằng fixture cục bộ:** thiếu `internetMessageId` nhưng có `email-fallback:...` trả `NewCase`; `resolverUnavailable=true` cùng một durable match vẫn trả `ExistingTicketReply`. Các trường hợp này phải được giữ lại để xem xét theo contract/thiết kế, không tự phân loại như kết quả hiện tại. Hai fixture này chưa có regression test trong 64 tests đang pass.
+- [ ] **Migration chưa đủ contract:** `IntakeIdempotencyKey` còn optional/non-unique, chưa backfill; thiếu review/recipient/attachment fields và thay đổi Integration Logs. Audit hiện tại chưa chứng minh đầy đủ index/unique, quyền, dữ liệu hoặc chống race; đọc fields chưa đi tiếp `nextLink`. `applied: true` chỉ cho biết đã chạy apply, không thay cho kiểm tra `verificationPlan` còn vấn đề hay không.
+
+### Kiểm chứng và giới hạn
+
+Lệnh đã chạy lại ngày 2026-09-08:
+
+```powershell
+.\node_modules\.bin\jest test/features/intakeRequest/email test/features/intakeRequest/helpers/IntakeFilterHelper.test.ts test/features/intakeRequest/helpers/intakeStatus.test.ts test/features/intakeRequest/components/IntakeTable.test.tsx test/features/intakeRequest/repositories/IntakeRequestRepository.test.ts test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts --runInBand
+```
+
+- Kết quả: 8 suites / 64 tests PASS. Repository test dùng mock; kết quả này không xác nhận schema tenant tương thích hay Flow đã hoạt động.
+- Lượt triển khai trước đã chạy `gulp bundle --ship` thành công. Lần rà soát này chỉ sửa tài liệu nên không chạy lại build; chưa có bằng chứng hoàn tất toàn bộ lệnh/regression/UAT của Task 11.
+- Hai fixture lỗi policy được gọi trực tiếp qua TypeScript transpilation trong Node, với địa chỉ và Ticket giả lập, không gọi mailbox/SharePoint.
+- Đã đối chiếu GitNexus cho repository hiện hữu và tìm trực tiếp trong worktree. Policy mới chưa có trong index; không coi kết quả impact không tìm thấy symbol là bằng chứng an toàn.
+- UAT tenant cho phạm vi **INT-EMAIL-01 đã được người dùng xác nhận ngày 2026-09-08**. Quyền `INT_PROCESSOR`, classification, review queue, reconciliation và UAT toàn bộ INT-EMAIL-02/03 vẫn chưa được xác minh hoàn tất.
+
+Các checkbox bên dưới chỉ được đánh dấu khi đủ phạm vi của chính bước đó; không suy ra cả Task đã Done từ việc có một file hoặc vài unit test.
+
 ## Global Constraints
 
 - SRS remains authoritative; TO-BE field/Choice/policy needs approved change control before official acceptance.
@@ -83,12 +124,14 @@
 - Create `test/features/intakeRequest/email/useIntakeEmailReviewVM.test.tsx`.
 - Create `test/features/intakeRequest/email/IntakeEmailReviewPanel.test.tsx`.
 - Create `test/webparts/tss/composition/intake/IntakeEmailGateways.test.ts`.
-- Create `test/docs/sharepoint/int/IntEmailIntakeSchemaMigration.test.ts`.
+- Create/extend `test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts`.
 - Modify existing Intake reply/list/component regression tests.
 
 ---
 
 ### Task 0: Capture baseline and deployment gates
+
+**Rà soát 2026-09-08: Một phần.** Có tài liệu thiết kế và snapshot schema; chưa đủ bộ baseline, audit quyền/mailbox/connection và xác nhận tất cả deployment gates. Không suy ra chưa được chấp thuận thiết kế chỉ vì thiếu bằng chứng triển khai tenant.
 
 **Files:**
 
@@ -132,6 +175,8 @@ Suggested commit message only: `docs(int): capture email intake baseline and gat
 ---
 
 ### Task 1: Define versioned envelope, classification and port contracts
+
+**Rà soát 2026-09-08: Một phần.** Có `IntakeEmailContracts.ts`, policy và tests; thiếu `IntakeEmailPorts.ts`, hai JSON Schema, public exports và validation đầy đủ tại integration boundary. Còn hai lỗi policy được ghi ở đầu tài liệu.
 
 **Files:**
 
@@ -189,7 +234,7 @@ export interface IIntakeExistingThreadResolver {
 
 Generate JSON Schema draft 2020-12 with `additionalProperties: false`, required identity/address/time/correlation fields and conditional requirement for Ticket/thread on `ExistingTicketReply`.
 
-- [ ] **Step 4: Run contract tests**
+- [x] **Step 4: Run contract tests** — chạy lại trong nhóm 64 tests ngày 2026-09-08; chỉ xác nhận các test contract hiện có.
 
 Expected: PASS.
 
@@ -205,11 +250,13 @@ Suggested commit message only: `feat(int): define email intake contracts`.
 
 ### Task 2: Build additive SharePoint schema migration and audit
 
+**Rà soát 2026-09-08: Một phần.** Script hiện có dùng browser-console API, mặc định dry-run; chưa có CLI `--dry-run/--apply/--verify`. Có test trong `IntakeEmailSchemaMigration.test.ts`, nhưng chưa đủ manifest/migration theo Spec §13, backfill/unique, attachments và logs. Đã có bằng chứng xác minh riêng `CcRecipientsJson` và tạo/xác minh `MatchedTicketId` trên cả `TestSite` và `ho-tro-ky-thuat`; chưa có audit sau apply cho toàn bộ contract. Node chạy file với `--dry-run` hiện chỉ nạp module, không thực hiện dry-run.
+
 **Files:**
 
 - Create: `.docs/knowledge/sharepoint/INT/email/migrate-int-email-intake-classification.js`
 - Create: `.docs/knowledge/sharepoint/INT/email/audit-int-email-intake-classification.js`
-- Create: `test/docs/sharepoint/int/IntEmailIntakeSchemaMigration.test.ts`
+- Create/extend: `test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts`
 - Modify: `.env`
 - Modify: `.env.staging`
 
@@ -233,7 +280,7 @@ Also assert metadata list `TSS_IntakeAttachments`, library `TSS_IntakeFiles`, un
 - [ ] **Step 2: Run test and verify red**
 
 ```powershell
-.\node_modules\.bin\jest test/docs/sharepoint/int/IntEmailIntakeSchemaMigration.test.ts --runInBand
+.\node_modules\.bin\jest test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts --runInBand
 ```
 
 - [ ] **Step 3: Implement migration modes**
@@ -260,12 +307,13 @@ TSS_EMAIL_COMMAND_RESOURCE=https://service.flow.microsoft.com/
 
 `TSS_EMAIL_COMMAND_URL` is a non-secret OAuth endpoint. Never place a URL containing `sig=` or SAS query in either env file.
 
-- [ ] **Step 5: Run tests and local dry-run**
+- [ ] **Step 5: Run tests and dry-run đầy đủ theo manifest TO-BE**
 
 ```powershell
-.\node_modules\.bin\jest test/docs/sharepoint/int/IntEmailIntakeSchemaMigration.test.ts --runInBand
-node .docs/knowledge/sharepoint/INT/email/migrate-int-email-intake-classification.js --dry-run
+.\node_modules\.bin\jest test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts --runInBand
 ```
+
+Script hiện tại hỗ trợ browser-console: sau khi nạp script trên SharePoint, gọi `await migrateIntakeEmailClassificationSchema()` để đọc schema và lập kế hoạch, không ghi dữ liệu. Xem [hướng dẫn script và giới hạn](../../../.docs/knowledge/sharepoint/INT/email/README.md). Dry-run planner trên snapshot cục bộ của manifest 14 field đã chạy; bước này vẫn mở cho đến khi manifest đầy đủ theo Spec §13 và được kiểm chứng. Không dùng `node ... --dry-run` làm bằng chứng vì script hiện chưa xử lý CLI arguments.
 
 Expected: PASS; dry-run lists additive actions only.
 
@@ -276,6 +324,8 @@ Suggested commit message only: `feat(int): prepare email intake schema migration
 ---
 
 ### Task 3: Implement email projection mapper and focused repositories
+
+**Rà soát 2026-09-08: Một phần.** Có field optional trong model/mapper hiện hữu và filter `NeedsReview`; chưa có focused email/attachment repository, cursor/ETag/unique-conflict handling theo task này. Cột `MatchedTicketId` mà query phụ thuộc đã được tạo và truy vấn tối thiểu thành công trên hai site; chưa có bằng chứng toàn bộ query/màn hình và email inbound thành công.
 
 **Files:**
 
@@ -343,6 +393,8 @@ Suggested commit message only: `feat(int): add email intake repositories`.
 ---
 
 ### Task 4: Implement review policy and idempotent decision service
+
+**Rà soát 2026-09-08: Chưa triển khai.** Chưa có review policy/service, kiểm tra quyền/scope, bốn disposition, actor/reason audit, idempotent decision và retry classification/move. Kiểu `IntakeEmailReviewDisposition` không phải implementation.
 
 **Files:**
 
@@ -412,6 +464,8 @@ Suggested commit message only: `feat(int): add email review service`.
 
 ### Task 5: Add NeedsReview ViewModel and UI
 
+**Rà soát 2026-09-08: Một phần.** Đã có tab/count/badge/lý do tiếng Việt và card test; chưa có review VM/panel/actions, validation/confirmation/conflict states và bằng chứng layout mobile/tablet/desktop. Bước tab/panel vẫn mở vì mới có phần tab.
+
 **Files:**
 
 - Create: `src/features/intakeRequest/email/viewmodels/useIntakeEmailReviewVM.ts`
@@ -480,23 +534,25 @@ Suggested commit message only: `feat(int): add needs-review email queue`.
 
 ### Task 6: Extend Intake reply with CC carry-forward and truthful delivery audit
 
+**Rà soát 2026-09-08: Phạm vi nghiệp vụ INT-EMAIL-01 đã Done và UAT thành công; Task 6 kỹ thuật vẫn còn phần hardening.** Source đã đọc `CcRecipientsJson`, carry-forward CC gốc, loại trùng, luôn bổ sung `flow.erp@ctin.vn`, hiển thị CC chỉ đọc trong modal, truyền CC sang flow gửi chung và ghi To/CC vào delivery audit. Flow inbound đã ghi `tester03@ctin.vn`; email thực tế hiển thị đủ `tester03@ctin.vn` và `flow.erp@ctin.vn` trong CC. Service còn dùng status `Success` và log key `Date.now()`, nên phần operation key/trạng thái delivery mở rộng của Task 6 vẫn mở và không làm thay đổi kết luận Done của INT-EMAIL-01.
+
 **Files:**
 
-- Create: `src/features/intakeRequest/email/policies/IntakeEmailRecipientPolicy.ts`
+- Create: `src/features/intakeRequest/email/policies/IntakeEmailReplyRecipientPolicy.ts`
 - Modify: `src/features/intakeRequest/contracts/IIntakeEmailReply.ts`
 - Modify: `src/features/intakeRequest/services/IntakeEmailReplyService.ts`
 - Modify: `src/features/intakeRequest/viewmodels/useIntakeEmailReplyVM.ts`
 - Modify: `src/features/intakeRequest/components/IntakeEmailReplyModal/IntakeEmailReplyModal.tsx`
 - Modify corresponding SCSS/generated TS
 - Modify: `src/features/intakeRequest/helpers/intakeEmailReplyContext.ts`
-- Test: `test/features/intakeRequest/email/IntakeEmailRecipientPolicy.test.ts`
+- Test: `test/features/intakeRequest/email/IntakeEmailReplyRecipientPolicy.test.ts`
 - Modify: `test/features/intakeRequest/services/IntakeEmailReplyService.test.ts`
 - Modify: `test/features/intakeRequest/viewmodels/useIntakeEmailReplyVM.test.tsx`
 - Modify: `test/features/intakeRequest/components/IntakeEmailReplyModal.test.tsx`
 
 **Interfaces:** Produces exact To/CC/sender/operation payload; consumes feature-local transport and existing template gateway.
 
-- [ ] **Step 1: Write recipient policy tests**
+- [x] **Step 1: Write recipient policy tests**
 
 ```ts
 expect(resolveIntakeReplyRecipients({
@@ -509,7 +565,10 @@ expect(resolveIntakeReplyRecipients({
   senderMailbox: "flow.erp@ctin.vn",
 })).toEqual({
   to: [{ address: "customer@example.com", source: "InboundSender" }],
-  cc: [{ address: "a@example.com", source: "InboundCarryForward" }],
+  cc: [
+    { address: "a@example.com", source: "InboundCarryForward" },
+    { address: "flow.erp@ctin.vn", source: "SystemRequired" },
+  ],
   senderMailbox: "flow.erp@ctin.vn",
   warnings: [],
 });
@@ -517,25 +576,25 @@ expect(resolveIntakeReplyRecipients({
 
 Test no inbound CC, duplicate To/CC, invalid syntax and manual addition warning.
 
-- [ ] **Step 2: Write service/VM tests**
+- [x] **Step 2: Write service/VM tests for CC propagation**
 
 Assert operation key survives validation/network retry; service logs `Sent`, not `Success`; `RecipientsJson` contains exact normalized To/CC/From/template/message key; send success plus tracking failure returns `sent_with_tracking_error` and prevents blind resend.
 
-- [ ] **Step 3: Run tests and verify red**
+- [x] **Step 3: Run focused CC tests**
 
 ```powershell
 .\node_modules\.bin\jest test/features/intakeRequest/email/IntakeEmailRecipientPolicy.test.ts test/features/intakeRequest/services/IntakeEmailReplyService.test.ts test/features/intakeRequest/viewmodels/useIntakeEmailReplyVM.test.tsx --runInBand
 ```
 
-- [ ] **Step 4: Implement backward-compatible contract**
+- [x] **Step 4: Implement backward-compatible CC contract**
 
 Add recipient arrays/operation key while keeping a compatibility mapper for existing single recipient callers during this task. Remove Date.now-based idempotency from service log; use caller operation key.
 
-- [ ] **Step 5: Implement modal**
+- [x] **Step 5: Implement modal CC preview**
 
-Show From read-only, To and CC with labels, auto-filled CC marker, remove action, manual-add warning, validation summary and disabled/loading send. Never append hidden recipients after confirm.
+Show To and resolved CC with labels, keep CC read-only, warn when the inbound record did not capture CC, and preserve disabled/loading send. The displayed list already includes required system CC; the sender does not append another hidden recipient after confirm.
 
-- [ ] **Step 6: Run focused tests**
+- [x] **Step 6: Run focused tests**
 
 Expected: PASS.
 
@@ -546,6 +605,8 @@ Suggested commit message only: `feat(int): carry inbound cc into email replies`.
 ---
 
 ### Task 7: Compose OAuth/protected classification and send gateways
+
+**Rà soát 2026-09-08: Chưa triển khai cho INT.** Chưa có classification gateway, authenticated transport, unavailable resolver hoặc review runtime trong composition intake. TKT Communication outbound là phạm vi riêng, không đánh dấu Done thay cho runtime INT.
 
 **Files:**
 
@@ -589,6 +650,8 @@ Suggested commit message only: `feat(int): secure email integration composition`
 ---
 
 ### Task 8: Build Power Automate main and classification child flows
+
+**Rà soát 2026-09-08: Mới có mô tả một phần.** Có `int-email-classification-child-flow.md` ở mức bản mô tả; chưa có main-flow guide/JSON Schema/fixture run evidence cho INT và chưa xác minh import/enable main/classification flows trên tenant.
 
 **Files:**
 
@@ -662,6 +725,8 @@ Suggested commit message only: `docs(int): define main intake and classification
 
 ### Task 9: Build reconciliation, archive retry and Defender runbook
 
+**Rà soát 2026-09-08: Chưa có tài liệu/artifact triển khai theo task này.** Thiếu reconciliation guide, operations runbook, checkpoint/retry/recovery evidence và pilot report-only. Chưa xác minh Flow đối soát trên tenant.
+
 **Files:**
 
 - Create: `.docs/knowledge/sharepoint/INT/email/int-email-reconciliation-flow.md`
@@ -702,11 +767,13 @@ Suggested commit message only: `docs(int): add email reconciliation and operatio
 
 ### Task 10: Provision permission assignments and verify isolation
 
+**Rà soát 2026-09-08: Chưa xác minh hoàn tất.** Audit INT hiện chỉ trả schema metadata. Chưa có bằng chứng access matrix của NeedsReview, assignment INT_PROCESSOR đúng UAT principal/scope hoặc audit quyền INT sau thay đổi; không suy ra quyền chưa được cấp chỉ từ việc thiếu bằng chứng.
+
 **Files:**
 
 - Modify only if required by audit: `.docs/knowledge/sharepoint/ADM/permission/migrate-tss-permissions.js`
 - Modify: `.docs/knowledge/sharepoint/INT/email/audit-int-email-intake-classification.js`
-- Test: `test/docs/sharepoint/int/IntEmailIntakeSchemaMigration.test.ts`
+- Test: `test/docs/sharepoint/int/IntakeEmailSchemaMigration.test.ts`
 
 **Interfaces:** Uses existing INT actions/set; does not map Exchange/Defender rights into TSS RBAC.
 
@@ -740,6 +807,8 @@ Suggested commit message only: `feat(int): provision email review access`.
 ---
 
 ### Task 11: Complete regression, security review, cutover and UAT
+
+**Rà soát 2026-09-08: Một phần kiểm thử cục bộ.** Nhóm hiện có 8 suites / 64 tests PASS và có kết quả bundle ở lượt trước; chưa đủ focused/affected/full regression của task này, UAT AC-INT-01…15, ba breakpoint và cutover tenant. Các lỗi mở đầu tài liệu còn chưa sửa.
 
 **Files:**
 

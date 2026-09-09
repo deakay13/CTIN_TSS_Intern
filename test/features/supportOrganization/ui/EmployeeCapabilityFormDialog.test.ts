@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Dropdown, TextField } from "@fluentui/react";
+import { DefaultButton, Dropdown } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
 let mockViewportWidth = 1025;
@@ -9,6 +9,7 @@ jest.mock("@core/hooks", () => ({
 
 import { EmployeeCapabilityFormDialog } from "@features/supportOrganization/ui/components/EmployeeCapabilityFormDialog";
 import { AdmEmployeePicker } from "@features/supportOrganization/ui/components/AdmEmployeePicker";
+import DateField from "@core/ui/DateField/DateField";
 import type { IEmployeeCapability, IEmployeeCapabilitySnapshot } from "@features/supportOrganization/domain/models/EmployeeCapability";
 
 jest.mock("@core/ui", () => {
@@ -77,6 +78,9 @@ describe("EmployeeCapabilityFormDialog", () => {
   const findDropdown = (renderer: ReactTestRenderer, label: string): any =>
     renderer.root.findAllByType(Dropdown).find((item) => item.props.label === label);
 
+  const findDateField = (renderer: ReactTestRenderer, label: string): any =>
+    renderer.root.findAllByType(DateField).find((item) => item.props.label === label);
+
   const save = async (renderer: ReactTestRenderer): Promise<void> => {
     await act(async () => renderer.root.findByType("modal-primary-button" as any).props.onClick());
   };
@@ -93,14 +97,13 @@ describe("EmployeeCapabilityFormDialog", () => {
     });
 
     expect(renderer.root.findByType(AdmEmployeePicker).props.value).toBe(12);
-    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([22]);
+    expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.selectedKey).toBe(22);
     expect(findDropdown(renderer, "Khu vực").props.selectedKey).toBe("Miền Bắc");
 
     await save(renderer);
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByType(TextField)
-      .find((field) => field.props.label === "Ngày bắt đầu hiệu lực")?.props.errorMessage)
+    expect(findDateField(renderer, "Ngày bắt đầu hiệu lực")?.props.error)
       .toBe("Vui lòng chọn Ngày bắt đầu hiệu lực.");
   });
 
@@ -115,8 +118,14 @@ describe("EmployeeCapabilityFormDialog", () => {
     });
 
     expect(renderer.root.findByType(AdmEmployeePicker).props.value).toBe(12);
-    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([22]);
+    expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.selectedKey).toBe(22);
     expect(findDropdown(renderer, "Khu vực").props.selectedKey).toBe("Miền Bắc");
+  });
+
+  it("prefills existing edit-item dates in dd/MM/yyyy without day shift", () => {
+    const renderer = renderDialog({ item: editItem });
+    const startDateField = findDateField(renderer, "Ngày bắt đầu hiệu lực");
+    expect(startDateField.props.value).toBe("25/08/2026");
   });
 
   it("ignores inactive and unknown specialization initial values", () => {
@@ -128,8 +137,8 @@ describe("EmployeeCapabilityFormDialog", () => {
       },
     });
 
-    expect(findDropdown(renderer, "Chuyên môn").props.selectedKeys).toEqual([]);
-    expect(renderer.root.findAllByProps({ "data-testid": "capability-selection-row" })).toHaveLength(0);
+    expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.selectedKey).toBe('');
+    expect(renderer.root.findAllByProps({ "data-testid": "capability-selection-row" })).toHaveLength(1);
   });
 
   it("uses Vietnamese labels and only exposes active selector lineage", () => {
@@ -138,24 +147,15 @@ describe("EmployeeCapabilityFormDialog", () => {
       width: "wide",
       isBlocking: false,
     });
-    const specialization = findDropdown(renderer, "Chuyên môn");
+    const specialization = findDropdown(renderer, "Chuyên môn (tùy chọn)");
     const employee = renderer.root.findByType(AdmEmployeePicker);
 
     expect(specialization).toBeTruthy();
-    expect(specialization.props.multiSelect).toBe(true);
-    expect(specialization.props.calloutProps).toMatchObject({
-      calloutMaxHeight: 280,
-      preventDismissOnScroll: true,
-    });
-    expect(specialization.props.styles.dropdownItemsWrapper).toMatchObject({
-      maxHeight: 250,
-      overflowY: "auto",
-    });
-    expect(specialization.props.styles.callout).toMatchObject({
-      maxHeight: 280,
-    });
+    expect(findDropdown(renderer, "Lĩnh vực").props.required).toBe(true);
+    expect(specialization.props.required).not.toBe(true);
+    expect(findDropdown(renderer, "Công nghệ (tùy chọn)").props.disabled).toBe(true);
     expect(employee.props.employees.map((item: any) => item.id)).toEqual([12]);
-    expect(specialization.props.options.map((item: any) => item.key)).toEqual(["domain-3", 22]);
+    expect(findDropdown(renderer, "Lĩnh vực").props.options.map((item: any) => item.key)).toEqual([3]);
     expect(renderer.root.findAllByType(Dropdown).some((item) => item.props.label === "Cấp hỗ trợ")).toBe(false);
   });
 
@@ -181,13 +181,19 @@ describe("EmployeeCapabilityFormDialog", () => {
     const employee = renderer.root.findByType(AdmEmployeePicker);
     act(() => employee.props.onChange(12));
 
-    const specialization = findDropdown(renderer, "Chuyên môn");
-    act(() => specialization.props.onChange(undefined, { key: 22, selected: true }));
-    act(() => findDropdown(renderer, "Chuyên môn").props.onChange(undefined, { key: 24, selected: true }));
+    const specialization = findDropdown(renderer, "Chuyên môn (tùy chọn)");
+    act(() => findDropdown(renderer, "Lĩnh vực").props.onChange(undefined, { key: 3 }));
+    act(() => findDropdown(renderer, "Chuyên môn (tùy chọn)").props.onChange(undefined, { key: 22 }));
+    act(() => renderer.root.findAllByType(DefaultButton).find((button) => button.props.text === 'Thêm dòng năng lực')!.props.onClick!());
+    const animatedRows = renderer.root.findAllByProps({ 'data-testid': 'capability-selection-row' });
+    expect(animatedRows[0].props.className).toBeUndefined();
+    expect(animatedRows[1].props.className).toBeTruthy();
+    act(() => renderer.root.findAllByType(Dropdown).filter((field) => field.props.label === 'Lĩnh vực')[1].props.onChange!(undefined as any, { key: 3, text: 'Hạ tầng' }));
+    act(() => renderer.root.findAllByType(Dropdown).filter((field) => field.props.label === 'Chuyên môn (tùy chọn)')[1].props.onChange!(undefined as any, { key: 24, text: 'Cơ sở dữ liệu' }));
     const region = findDropdown(renderer, "Khu vực");
     act(() => region.props.onChange(undefined, { key: "Miền Bắc" }));
-    const startDate = renderer.root.findAllByType(TextField).find((field) => field.props.label === "Ngày bắt đầu hiệu lực")!;
-    act(() => startDate.props.onChange(undefined, "2026-08-25"));
+    const startDate = findDateField(renderer, "Ngày bắt đầu hiệu lực")!;
+    act(() => startDate.props.onChange("25/08/2026"));
 
     await save(renderer);
 
@@ -198,40 +204,30 @@ describe("EmployeeCapabilityFormDialog", () => {
         { domainId: 3, specializationId: 22, maxSupportLevel: "L1" },
         { domainId: 3, specializationId: 24, maxSupportLevel: "L1" },
       ],
+      effectiveFrom: "2026-08-25T00:00:00.000Z",
     }));
     expect(onSaveBatch.mock.calls[0][0]).not.toHaveProperty("projectId");
     expect(onSaveBatch.mock.calls[0][0].rows[0]).not.toHaveProperty("capabilityRole");
   });
 
-  it.each([
-    [375, "minmax(0, 1fr)", 360],
-    [1024, "minmax(0, 1fr)", 320],
-    [1025, "minmax(0, 1fr)", 320],
-  ])("keeps the selected-specialization list compact at %ipx", (viewportWidth, gridTemplate, maxHeight) => {
-    mockViewportWidth = viewportWidth;
+  it.each([[375, 'minmax(0, 1fr)'], [900, 'repeat(2, minmax(0, 1fr))'], [1440, 'repeat(2, minmax(0, 1fr))']])('lays out optional details at %ipx', (width, columns) => {
+    mockViewportWidth = Number(width);
     const renderer = renderDialog({ item: editItem });
-    const list = renderer.root.findByProps({ "data-testid": "capability-selection-list" });
-    const row = renderer.root.findByProps({ "data-testid": "capability-selection-row" });
-    const grid = row.findAll((node) => (
-      node.type === "div" && node.props.style?.display === "grid"
-    ))[0];
-
-    expect(list.props.style.maxHeight).toBe(maxHeight);
-    expect(grid.props.style.gridTemplateColumns).toBe(gridTemplate);
+    expect(renderer.root.findByProps({ 'data-testid': 'capability-detail-fields' }).props.style.gridTemplateColumns).toBe(columns);
   });
 
-  it("shows a local error when no specialization is selected", async () => {
+  it("shows a local error when no domain is selected", async () => {
     const onSaveBatch = jest.fn();
     const renderer = renderDialog({ onSaveBatch });
     const employee = renderer.root.findByType(AdmEmployeePicker);
     act(() => employee.props.onChange(12));
     act(() => findDropdown(renderer, "Khu vực").props.onChange(undefined, { key: "Miền Bắc" }));
-    act(() => renderer.root.findAllByType(TextField)[0].props.onChange(undefined, "2026-08-25"));
+    act(() => findDateField(renderer, "Ngày bắt đầu hiệu lực")!.props.onChange("25/08/2026"));
 
     await save(renderer);
 
     expect(onSaveBatch).not.toHaveBeenCalled();
-    expect(findDropdown(renderer, "Chuyên môn").props.errorMessage).toBe("Vui lòng chọn ít nhất một Chuyên môn.");
+    expect(findDropdown(renderer, "Lĩnh vực").props.errorMessage).toBe("Vui lòng chọn Lĩnh vực đang hoạt động.");
   });
 
   it("derives Domain and omits legacy fields from an edit payload", async () => {
@@ -243,8 +239,9 @@ describe("EmployeeCapabilityFormDialog", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       employeeId: 12,
       specializationId: 22,
+      effectiveFrom: "2026-08-25T00:00:00.000Z",
     }));
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty("domainId");
+    expect(onSave.mock.calls[0][0]).toHaveProperty("domainId", 3);
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("projectId");
     expect(onSave.mock.calls[0][0]).not.toHaveProperty("capabilityRole");
   });
@@ -253,21 +250,57 @@ describe("EmployeeCapabilityFormDialog", () => {
     const renderer = renderDialog({ item: editItem });
 
     expect(renderer.root.findByType(AdmEmployeePicker).props.disabled).toBe(true);
-    expect(findDropdown(renderer, "Chuyên môn").props.disabled).toBe(true);
+    expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.disabled).toBe(true);
     expect(findDropdown(renderer, "Khu vực").props.disabled).toBe(true);
   });
 
-  it("shows local date validation and prevents save", async () => {
+  it("shows local date validation when end date is before start date and prevents save", async () => {
     const onSave = jest.fn();
     const renderer = renderDialog({ item: editItem, onSave });
-    const endDate = renderer.root.findAllByType(TextField).find((item) => item.props.label === "Ngày kết thúc hiệu lực")!;
+    const endDate = findDateField(renderer, "Ngày kết thúc hiệu lực")!;
 
-    act(() => endDate.props.onChange(undefined, "2026-08-24"));
+    act(() => endDate.props.onChange("24/08/2026"));
     await save(renderer);
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByType(TextField).find((item) => item.props.label === "Ngày kết thúc hiệu lực")!.props.errorMessage)
+    expect(findDateField(renderer, "Ngày kết thúc hiệu lực")!.props.error)
       .toBe("Ngày kết thúc không được trước ngày bắt đầu.");
+  });
+
+  it("shows local date validation for invalid date format and prevents save", async () => {
+    const onSave = jest.fn();
+    const renderer = renderDialog({ item: editItem, onSave });
+    const startDate = findDateField(renderer, "Ngày bắt đầu hiệu lực")!;
+
+    act(() => startDate.props.onChange("31/02/2026"));
+    await save(renderer);
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(findDateField(renderer, "Ngày bắt đầu hiệu lực")!.props.error)
+      .toBe("Ngày bắt đầu hiệu lực không đúng định dạng (dd/mm/yyyy).");
+  });
+
+  it("allows clearing optional end date and saves with undefined effectiveTo", async () => {
+    const onSave = jest.fn().mockResolvedValue(true);
+    const renderer = renderDialog({
+      item: {
+        ...editItem,
+        effectiveTo: "2026-12-31T00:00:00.000Z",
+      },
+      onSave,
+    });
+    const endDate = findDateField(renderer, "Ngày kết thúc hiệu lực")!;
+    expect(endDate.props.value).toBe("31/12/2026");
+
+    act(() => endDate.props.onChange(""));
+    await save(renderer);
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 12,
+      specializationId: 22,
+      effectiveFrom: "2026-08-25T00:00:00.000Z",
+      effectiveTo: undefined,
+    }));
   });
 
   it("disables saving when required selector data is unavailable", () => {
@@ -290,7 +323,7 @@ describe("EmployeeCapabilityFormDialog", () => {
     const renderer = renderDialog({ item: inactiveItem });
 
     expect(renderer.root.findByType(AdmEmployeePicker).props.employees.map((option: any) => option.id)).toContain(13);
-    expect(findDropdown(renderer, "Chuyên môn").props.options.map((option: any) => option.key)).toEqual(["domain-3", 22, "domain-4", 23]);
+    expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.options.map((option: any) => option.key)).toEqual(["", 23]);
     expect(renderer.root.findByType("modal-primary-button" as any).props.disabled).toBe(false);
   });
 });

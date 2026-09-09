@@ -608,6 +608,21 @@ describe("TicketCommandService", () => {
     expect(notifications.outbox.some((event) => event.type === "Assigned" && event.status === "Sent")).toBe(true);
   });
 
+  it('forwards explicit optional clearing and rejects an explicitly empty Domain before assignment writes', async () => {
+    const { service, store, assignmentEligibility } = createService();
+    const created = await service.create({ actor, occurredAt: new Date(), correlationId: 'criteria-create', subject: 'A', description: 'B', source: 'Manual', requesterEmail: actor.email, customerId: 1, projectId: 2, severityId: 3, priority: 'P1', ticketType: 'Incident' });
+    jest.spyOn(store, 'getById').mockResolvedValue({ ...created.value!, domainKey: 'INFRA', specializationKey: 'OLD' });
+    const validate = jest.spyOn(assignmentEligibility, 'validate');
+    const update = jest.spyOn(store, 'update');
+    const command = { actor, occurredAt: new Date(), correlationId: 'criteria-assign', ticketId: created.value!.id, teamId: 7, assigneeId: 'agent@example.com', expectedVersion: created.value!.version, routingDomainKey: 'INFRA', routingSpecializationKey: '', routingTechnologyKey: '' };
+    expect((await service.assign(command)).ok).toBe(true);
+    expect(validate).toHaveBeenLastCalledWith(expect.objectContaining({ routingDomainKey: 'INFRA', routingSpecializationKey: '', routingTechnologyKey: '' }));
+    update.mockClear(); validate.mockClear();
+    expect(await service.assign({ ...command, routingDomainKey: '' })).toMatchObject({ ok: false, code: 'ValidationFailed' });
+    expect(update).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
+  });
+
   it("reassigns the exact collaborator set and preserves non-assignment roles", async () => {
     const { service, store } = createService();
     const created = await service.create({ actor, occurredAt: new Date(), correlationId: "collab-create", subject: "A", description: "B", source: "Manual", requesterEmail: "user1@example.com", customerId: 1, projectId: 2, severityId: 3, priority: "P1", ticketType: "Incident" });

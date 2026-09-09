@@ -5,6 +5,7 @@ import type {
   ITicketRoutingTeamMatch,
   ITicketRoutingScopeOption,
   ITicketRoutingTaxonomy,
+  ITicketAssignmentCandidate,
 } from "@features/tickets/contracts/ITicketDependencyGateways";
 import type { ITeamMatchScore } from "@features/supportOrganization/domain/models/RoutingContext";
 import { TEAM_REGIONS } from "@features/supportOrganization/constants";
@@ -14,6 +15,27 @@ import { RoutingService } from "@features/supportOrganization/services/RoutingSe
 export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
   public constructor(private readonly routingService: RoutingService) {}
 
+  public async getAssignmentCandidates(context: ITicketRoutingContext): Promise<readonly ITicketAssignmentCandidate[]> {
+    const [candidates, taxonomy] = await Promise.all([
+      this.routingService.getAssignmentCandidates(context), this.getRoutingTaxonomy(),
+    ]);
+    return candidates.map((candidate) => {
+      const teamId = Number(candidate.teamId);
+      if (!Number.isInteger(teamId) || teamId <= 0) throw new Error('Mã nhóm ứng viên không hợp lệ.');
+      return { teamId, userId: candidate.employeeId, userEmail: candidate.email,
+        userName: candidate.employeeName,
+        domains: taxonomy.domains.filter((item) => candidate.domainIds?.includes(item.id)),
+        supportCapabilities: (candidate.supportCapabilities || []).flatMap((capability) => {
+          const domain = taxonomy.domains.find((item) => item.id === capability.domainId);
+          const specialization = taxonomy.specializations.find((item) => item.id === capability.specializationId
+            && item.domainValue === domain?.value);
+          if (!domain || (capability.specializationId !== undefined && !specialization)) return [];
+          return [{ domainKey: domain.value, specializationKey: specialization?.value, region: capability.region }];
+        }),
+        specializations: taxonomy.specializations.filter((item) => candidate.specializationIds.includes(item.id)) };
+    });
+  }
+
   public async listActiveRoutingScopes(): Promise<readonly ITicketRoutingScopeOption[]> {
     const scopes = await this.routingService.getActiveTeamScopes();
     const options = new Map<string, ITicketRoutingScopeOption>();
@@ -22,6 +44,8 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
         scope.scopeType === "Default" ||
         scope.scopeType === "Technology" ||
         scope.scopeType === "Specialization" ||
+        scope.scopeType === "Domain" ||
+        scope.scopeType === "DomainRouting" ||
         !scope.scopeValueKey
       ) return;
       const value = scope.scopeValueKey.trim();
@@ -44,18 +68,32 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
       label: domain.text,
     }));
     const domainLabels = new Map(domains.map((domain) => [domain.value.toUpperCase(), domain.label]));
+    const specializations = taxonomy.specializations
+      .filter((specialization) => domainLabels.has(specialization.domainCode.toUpperCase()))
+      .map((specialization) => ({
+        id: specialization.id,
+        value: specialization.key,
+        label: specialization.text,
+        domainValue: specialization.domainCode,
+        domainLabel: domainLabels.get(specialization.domainCode.toUpperCase()) || specialization.domainCode,
+      }));
+    const specializationLabels = new Map(specializations.map((spec) => [spec.value.toUpperCase(), spec.label]));
     return {
       regions: [TEAM_REGIONS.NORTH, TEAM_REGIONS.CENTRAL, TEAM_REGIONS.SOUTH, TEAM_REGIONS.ALL]
         .map((region) => ({ value: region, label: region })),
       domains,
-      specializations: taxonomy.specializations
-        .filter((specialization) => domainLabels.has(specialization.domainCode.toUpperCase()))
-        .map((specialization) => ({
-          id: specialization.id,
-          value: specialization.key,
-          label: specialization.text,
-          domainValue: specialization.domainCode,
-          domainLabel: domainLabels.get(specialization.domainCode.toUpperCase()) || specialization.domainCode,
+      specializations,
+      technologies: taxonomy.technologies
+        .filter((technology) => specializationLabels.has(technology.specializationCode.toUpperCase())
+          && domainLabels.has(technology.domainCode.toUpperCase()))
+        .map((technology) => ({
+          id: technology.id,
+          value: technology.key,
+          label: technology.text,
+          specializationValue: technology.specializationCode,
+          specializationLabel: specializationLabels.get(technology.specializationCode.toUpperCase()) || technology.specializationCode,
+          domainValue: technology.domainCode,
+          domainLabel: domainLabels.get(technology.domainCode.toUpperCase()) || technology.domainCode,
         })),
     };
   }
@@ -69,6 +107,7 @@ export class AdmTicketRoutingGateway implements ITicketRoutingGateway {
       severity: normalize(context.severity),
       domainKey: normalize(context.domainKey),
       specializationKey: normalize(context.specializationKey),
+      technologyKey: normalize(context.technologyKey),
     });
     const rankedTeams = result.rankedTeams.map(mapTeamMatch);
     const suggestedTeam = result.suggestedTeam

@@ -1,3 +1,16 @@
+.panelContent {
+  position: relative;
+  min-height: 100%;
+}
+
+.panelLoading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .ticketStatus {
   font-size: 13px;
   color: #475569;
@@ -22,11 +35,124 @@
   font-weight: 600;
 }
 
+.ticketSummaryCard {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.ticketSummaryHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ticketTitleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ticketNumberHeading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+}
+
+.ticketSubjectText {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+
+  :global(.ms-Icon) {
+    font-size: 8px;
+  }
+}
+
+.statusTonePurple {
+  background: #f3e8ff;
+  border-color: #d8b4fe;
+  color: #6b21a8;
+}
+
+.statusToneNeutral {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.statusToneInfo {
+  background: #e6f2fb;
+  border-color: #b9d8ef;
+  color: #005a9e;
+}
+
+.statusTonePrimary {
+  background: #deecf9;
+  border-color: #91c7ed;
+  color: #004578;
+}
+
+.statusToneWarning {
+  background: #fff4ce;
+  border-color: #f1d78a;
+  color: #8a6100;
+}
+
+.statusToneSuccess {
+  background: #dff6dd;
+  border-color: #b7dfb5;
+  color: #107c41;
+}
+
+.statusToneDanger {
+  background: #fde7e9;
+  border-color: #efb6bb;
+  color: #a80000;
+}
+
+.statusToneClosed {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #374151;
+}
+
+.summaryDivider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 12px 0;
+}
+
 .ticketMeta {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 6px;
+  margin-bottom: 0;
 
   h3 {
     margin: 0;
@@ -38,20 +164,20 @@
 
 .ticketSubject {
   margin: 0;
-  font-size: 13px;
-  color: #475569;
-  font-weight: 500;
+  font-size: 15px;
+  color: #0f172a;
+  font-weight: 700;
 }
 
 .gridInfo {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
-  margin-top: 12px;
+  margin: 0;
   font-size: 12px;
 
-  dt { color: #64748b; font-weight: 600; }
-  dd { color: #1e293b; font-weight: 500; margin: 0; }
+  dt { color: #64748b; font-weight: 600; font-size: 12px; }
+  dd { color: #0f172a; font-weight: 500; margin: 2px 0 0; font-size: 13px; word-break: break-word; }
 }
 
 /* Stepper Component */
@@ -113,6 +239,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: #cbd5e1;
   color: #334155;
@@ -135,6 +262,14 @@
   display: grid;
   gap: 16px;
   padding-bottom: 72px; /* space for sticky footer */
+}
+
+.assignmentStepBox {
+  padding-bottom: 0;
+
+  .fieldBlock {
+    align-content: start;
+  }
 }
 
 .triageStepCard {
@@ -346,11 +481,26 @@
 }
 
 /* ADM Recommendation Box */
+.recommendationPlaceholder {
+  &.admRecommendationBox {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #64748b;
+  }
+
+  .recommendHeader {
+    color: #64748b;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+  }
+}
+
 .admRecommendationBox {
   padding: 12px 14px;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
   border-radius: 10px;
+  margin-top: 16px;
   margin-bottom: 14px;
 }
 
@@ -365,13 +515,78 @@
   strong { font-size: 14px; color: #1e3a8a; }
 }
 
+.recommendDetails {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.recommendSummary {
+  cursor: pointer;
+  color: #0078d4;
+  font-weight: 600;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.4);
+    border-radius: 4px;
+  }
+}
+
 .recommendCriteria {
-  margin: 0;
+  margin: 6px 0 0;
   padding-left: 18px;
   font-size: 12px;
   color: #3b82f6;
 
   li + li { margin-top: 2px; }
+}
+
+.recommendDetails[open][data-animated="true"] .recommendCriteria {
+  animation: criteriaFadeIn 180ms ease-out;
+}
+
+.recommendResultFade {
+  animation: fadeEntry150 150ms ease-out;
+}
+
+.successAlertWrapper {
+  animation: fadeEntry150 150ms ease-out;
+}
+
+@keyframes criteriaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeEntry150 {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recommendDetails[open][data-animated="true"] .recommendCriteria,
+  .recommendResultFade,
+  .successAlertWrapper {
+    animation: none !important;
+  }
 }
 
 .recommendMeta {
@@ -406,6 +621,53 @@
   font-size: 13px;
 
   span { color: #64748b; font-size: 12px; }
+}
+
+.routingScopeTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ticketScopeBadge {
+  font-size: 12px;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+.compactSelectionNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.compactNoticeIcon {
+  font-size: 14px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.staticRegionText {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 4px 0;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .routingScopeHint {
@@ -468,8 +730,8 @@
 
 .workloadCard {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 12px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -481,6 +743,26 @@
     background: #eff6ff;
     border-color: #93c5fd;
   }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #0078d4;
+  }
+}
+
+.workloadCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardWorkloadMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 12px;
 }
 
 .selectedWorkloadSummary {
@@ -635,7 +917,7 @@
 
 /* Field Helpers */
 .fieldBlock { display: grid; gap: 6px; }
-.fieldLabel { font-size: 13px; font-weight: 600; color: #334155; b { color: #dc2626; } }
+.fieldLabel { font-size: 14px; font-weight: 600; color: #334155; b { color: #dc2626; } }
 .textInput { width: 100%; height: 38px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; box-sizing: border-box; }
 .textInput.hasError { border-color: #dc2626; }
 .textArea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; box-sizing: border-box; resize: vertical; font-family: inherit; }
@@ -666,6 +948,86 @@
   z-index: 10;
 }
 
+/* Assignment Sticky Footer */
+.assignmentFooter {
+  position: sticky;
+  bottom: -20px;
+  margin-top: 16px;
+  margin-left: -20px;
+  margin-right: -20px;
+  margin-bottom: -20px;
+  padding: 12px 20px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.assignmentFooterContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.assignmentBlockingReason {
+  color: #1e40af;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.assignmentFooterActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: center;
+}
+
+.backToTriageButton {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #94a3b8 !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+
+  i {
+    color: #0078d4;
+  }
+
+  &:hover:not(:disabled):not(.disabled) {
+    background: #f8fafc !important;
+    border-color: #64748b !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+
+    i {
+      color: #106ebe;
+    }
+  }
+
+  &:active:not(:disabled):not(.disabled) {
+    background: #f1f5f9 !important;
+    box-shadow: none;
+  }
+
+  &:disabled,
+  &.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #94a3b8 !important;
+    box-shadow: none;
+
+    i {
+      color: #94a3b8;
+    }
+  }
+}
+
 .formBox {
   display: grid;
   gap: 16px;
@@ -678,10 +1040,48 @@
 }
 
 @media (max-width: 768px) {
-  .formGrid { grid-template-columns: 1fr; }
+  .formGrid { grid-template-columns: minmax(0, 1fr); }
   .dataGrid { grid-template-columns: 1fr; }
   .workloadGrid { grid-template-columns: 1fr; }
   .actionGrid { grid-template-columns: 1fr; }
   .stickyFooter { flex-direction: column; }
   .stickyFooter :global(button) { width: 100%; }
+
+  .stepperContainer {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .stepItem {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 10px;
+  }
+
+  .stepLabel {
+    white-space: normal;
+    word-break: normal;
+  }
+
+  .stepDivider {
+    display: none;
+  }
+
+  .assignmentFooter {
+    bottom: -16px;
+    margin-left: -16px;
+    margin-right: -16px;
+    margin-bottom: -16px;
+    padding: 12px 16px;
+  }
+
+  .assignmentFooterActions {
+    flex-direction: column;
+    width: 100%;
+
+    :global(button) {
+      width: 100%;
+    }
+  }
 }

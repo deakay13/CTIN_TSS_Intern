@@ -1,16 +1,16 @@
 import * as React from "react";
 
 import type { IVendorCommunicationProfile } from "../contracts/TicketCommunicationContracts";
-import type { VendorCommunicationProfileService } from "../services/VendorCommunicationProfileService";
+import type { IVendorCommunicationProfileUiService } from "../contracts/TicketCommunicationUiRuntime";
 
 export const useVendorCommunicationProfileVM = (
-  service: VendorCommunicationProfileService,
+  service: IVendorCommunicationProfileUiService,
   actorEmail: string,
-  ticketScope: Parameters<VendorCommunicationProfileService["save"]>[0]["ticketScope"],
+  ticketScope: Parameters<IVendorCommunicationProfileUiService["save"]>[0]["ticketScope"],
 ) => {
   const [saving, setSaving] = React.useState(false);
   const [loadingMailboxes, setLoadingMailboxes] = React.useState(true);
-  const [approvedMailboxes, setApprovedMailboxes] = React.useState<Awaited<ReturnType<VendorCommunicationProfileService["listApprovedMailboxes"]>>>([]);
+  const [approvedMailboxes, setApprovedMailboxes] = React.useState<Awaited<ReturnType<IVendorCommunicationProfileUiService["listApprovedMailboxes"]>>>([]);
   const [error, setError] = React.useState<string>();
   const [readiness, setReadiness] = React.useState<{ readonly ready: boolean; readonly reasons: readonly string[] }>();
   const loadMailboxes = React.useCallback(async () => {

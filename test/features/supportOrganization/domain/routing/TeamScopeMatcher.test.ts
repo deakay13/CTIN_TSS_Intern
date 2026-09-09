@@ -227,6 +227,34 @@ describe('TeamScopeMatcher', () => {
     expect(team1Result?.totalScore).toBe(100); // Only Project match, no customer match
   });
 
+  it('matches a DomainRouting rule case-insensitively against the ticket Domain', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'team-infra', teamCode: 'TEAM_INFRA', teamName: 'Đội Hạ tầng', isActive: true },
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'domain-routing', teamId: 'team-infra', teamCode: 'TEAM_INFRA', scopeType: 'DomainRouting', scopeValueKey: 'infra', priority: 45, isActive: true },
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { domainKey: 'INFRA' });
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ teamCode: 'TEAM_INFRA', totalScore: 55 });
+    expect(results[0].matchReasons).toEqual(['Khớp Lĩnh vực: infra']);
+  });
+
+  it('never matches or ranks a legacy Domain rule even when the ticket Domain matches', () => {
+    const teams: ISupportTeamSimple[] = [
+      { id: 'team-legacy', teamCode: 'TEAM_LEGACY', teamName: 'Đội Cũ', isActive: true },
+    ];
+    const scopes: ITeamScope[] = [
+      { id: 'legacy-domain', teamId: 'team-legacy', teamCode: 'TEAM_LEGACY', scopeType: 'Domain', scopeValueKey: 'INFRA', priority: 1, isActive: true },
+    ];
+
+    const results = TeamScopeMatcher.matchAndRankTeams(teams, scopes, { domainKey: 'INFRA' });
+
+    expect(results).toHaveLength(0);
+  });
+
   it('should return correct Vietnamese match reasons for all scope types', () => {
     const teams: ISupportTeamSimple[] = [
       { id: 't-all', teamCode: 'TEAM_ALL', teamName: 'Team All', isActive: true }

@@ -5,9 +5,14 @@ import { join } from "path";
 
 import { TicketForm } from "@features/tickets/components/TicketForm/TicketForm";
 import { TicketConfirmDialog } from "@features/tickets/components/TicketForm/TicketConfirmDialog";
+import type { TicketCatalogAdapter } from "@features/tickets/adapters/TicketUiAdapters";
+import * as ModalModule from "@core/ui/Modal/Modal";
+
+const mockToastError = jest.fn();
 
 jest.mock("@core/ui/buttons", () => ({
-  ActionButton: () => null,
+  ActionButton: (props: { label?: string; onClick?: () => void }) =>
+    React.createElement("action-button", { onClick: props.onClick, "data-action-label": props.label }, props.label),
 }));
 
 jest.mock("@core/ui/fields", () => ({
@@ -24,11 +29,75 @@ jest.mock("@core/ui/InlineAlert", () => ({
   InlineAlert: (props: { message?: string }) => React.createElement("inline-alert", props),
 }));
 
+jest.mock("@core/ui/Toast", () => ({
+  useToast: () => ({ error: mockToastError }),
+}));
+
 jest.mock("@features/tickets/components/TicketForm/TicketSerialPicker", () => ({
   TicketSerialPicker: (props: unknown) => React.createElement("serial-picker", { ...props as object, label: "Số sê-ri" }),
 }));
 
 describe("TicketForm", () => {
+  beforeEach(() => {
+    mockToastError.mockClear();
+  });
+
+  it("submits prefilled intake values through the real form and catalog hooks without selecting the serial again", async () => {
+    // The Node renderer has no body scroll styles; mock only the modal surface.
+    const modalMock = jest.spyOn(ModalModule, "Modal").mockImplementation(({ children }) =>
+      React.createElement("modal", null, children));
+    const customer = { id: 20, code: "CUST-01", label: "Khách hàng 01" };
+    const project = { id: 10, code: "PRJ-01", label: "Dự án 01", customerId: 20, isActive: true };
+    const device = { id: 901, label: "Router", serial: "SN-901", supportProjectId: 10 };
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([customer]),
+      loadProjects: jest.fn().mockResolvedValue([project]),
+      loadDeviceOptions: jest.fn().mockResolvedValue({ options: [device] }),
+      loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+        projectId: 10, severities: [{ id: 2, code: "HIGH", level: "Cao" }], issues: [],
+      }),
+      loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+      loadTicketTypes: jest.fn().mockResolvedValue([{ value: "Incident", label: "Sự cố" }]),
+      resolveSlaConfiguration: jest.fn().mockResolvedValue({ policyCode: "SLA-01" }),
+      resolveSerial: jest.fn().mockResolvedValue({
+        customerId: 20, projectId: 10, serialNumber: "SN-901", device, projects: [project],
+      }),
+    };
+    const onSubmit = jest.fn();
+    let renderer!: ReturnType<typeof create>;
+    try {
+      await act(async () => {
+        renderer = create(React.createElement(TicketForm, {
+          initialValues: {
+            summary: "Yêu cầu từ Intake", description: "Thiết bị mất kết nối",
+            requesterEmail: "requester@ctin.vn", source: "Email",
+            customerId: 20, supportProjectId: 10, deviceId: 901, serial: "SN-901",
+            severityId: 2, priority: "P2", ticketType: "Incident",
+          },
+          catalogAdapter: catalogAdapter as unknown as TicketCatalogAdapter,
+          onSubmit,
+        }));
+      });
+
+      expect(catalogAdapter.resolveSerial).toHaveBeenCalledTimes(1);
+      expect(catalogAdapter.resolveSlaConfiguration).toHaveBeenLastCalledWith(10, 2);
+      act(() => renderer.root.findByProps({ "data-action-label": "Tạo phiếu yêu cầu" }).props.onClick());
+      const confirmation = renderer.root.findByType(TicketConfirmDialog);
+      expect(confirmation.props.isOpen).toBe(true);
+      expect(confirmation.props.summary).toMatchObject({
+        customerName: "Khách hàng 01", projectName: "Dự án 01", scopeResolutionState: "Matched",
+      });
+      await act(async () => { confirmation.props.onConfirm(); });
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: 20, supportProjectId: 10, deviceId: 901, serial: "SN-901", severityId: 2,
+      }));
+      expect(catalogAdapter.resolveSerial).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => { renderer?.unmount(); });
+      modalMock.mockRestore();
+    }
+  });
+
   it("starts the support scope with an editable serial dropdown before manual catalog fields", () => {
     const renderer = create(React.createElement(TicketForm, {
       initialValues: {
@@ -138,6 +207,39 @@ describe("TicketForm", () => {
     expect(rendered).toContain("mức ưu tiên");
     expect(rendered).toContain("loại phiếu");
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("shows one right-side error toast when form validation prevents ticket creation", async () => {
+    const renderer = create(
+      React.createElement(TicketForm, {
+        initialValues: {
+          summary: "",
+          description: "",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          serial: "",
+        },
+        onSubmit: jest.fn(),
+      }),
+    );
+
+    await act(async () => {
+      renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
+    });
+
+    expect(mockToastError).toHaveBeenCalledWith(
+      expect.stringContaining("Vui lòng kiểm tra các trường:"),
+      { title: "Không thể tạo phiếu yêu cầu" },
+    );
+    expect(mockToastError).toHaveBeenCalledWith(
+      expect.stringContaining("Số sê-ri: Vui lòng nhập số sê-ri thiết bị."),
+      { title: "Không thể tạo phiếu yêu cầu" },
+    );
+
+    await act(async () => {
+      renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
+    });
+    expect(mockToastError).toHaveBeenCalledTimes(1);
   });
 
   it("shows the expired Project label and Out of scope SLA warning", () => {
@@ -546,7 +648,7 @@ describe("TicketForm", () => {
       );
       const json = JSON.stringify(renderer.toJSON());
       expect(json).toContain("Thông tin dịch vụ và điều phối đề xuất");
-      expect(json).toContain("Chính sách dịch vụ và nhóm hỗ trợ đề xuất sẽ được xác định sau khi chọn");
+      expect(json).toContain("Hoàn tất thông tin phiếu để xem đầy đủ thông tin dịch vụ.");
     });
 
     it("renders two-panel layout, elevated status pill, SLA badge, and monospace serial tag", () => {
@@ -564,13 +666,15 @@ describe("TicketForm", () => {
             resolutionTarget: "Hạn 18:00:00 7/10/2026",
             recommendedTeam: "Đội hỗ trợ #7",
             isProjectActive: true,
-            routingRecommendation: {
-              suggestedTeam: {
-                teamId: 7,
-                totalScore: 0,
-                highestPriority: 10,
-                matchReasons: ["Quy tắc điều hướng mặc định (dự phòng)"],
-              },
+            routingPresentation: {
+              state: "manual",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Đội hỗ trợ #7",
+              statusVariant: "warning",
+              explanation: "Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
             },
           },
         }),
@@ -588,6 +692,233 @@ describe("TicketForm", () => {
       expect(json).toContain("VNPT-CRITICAL");
       expect(json).toContain("Đang hoạt động");
       expect(json).toContain("Chưa khớp tiêu chí tự động cụ thể. Đề xuất Đội mặc định để quản trị viên điều phối thủ công.");
+    });
+
+    it("renders OutOfScope routing explanation in placeholder when scope is OutOfScope and data not enough", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: false,
+            scopeResolutionState: "OutOfScope",
+            routingPresentation: {
+              state: "out-of-scope",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Ngoài phạm vi",
+              statusVariant: "neutral",
+              explanation: "Phiếu ngoài phạm vi (chưa gắn Dự án), hệ thống không chạy điều phối tự động lúc tạo. Việc phân bổ nhóm sẽ thực hiện sau.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+        }),
+      );
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Số sê-ri ngoài phạm vi");
+      expect(json).toContain("Phiếu ngoài phạm vi (chưa gắn Dự án), hệ thống không chạy điều phối tự động lúc tạo. Việc phân bổ nhóm sẽ thực hiện sau.");
+    });
+
+    it("renders preliminary notice and disclosure when suggestedTeam is resolved", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const onRetryRouting = jest.fn();
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: true,
+            customerName: "Khách hàng VNPT",
+            projectName: "Dự án Hiện đại hóa",
+            slaName: "SLA-GOLD",
+            isProjectActive: true,
+            routingPresentation: {
+              state: "suggested",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Đội WAN (TEAM-WAN)",
+              statusVariant: "success",
+              explanation: "Nhóm hỗ trợ được đề xuất tự động theo quy tắc tiếp nhận.",
+              preliminaryNotice: "Đề xuất dựa trên quy tắc phạm vi tiếp nhận (ADM) và chưa kiểm tra chuyên môn nhân sự. Điều phối viên cần xác nhận nhóm và chọn người xử lý chính để hoàn tất phân công.",
+              candidates: [
+                {
+                  teamId: 12,
+                  teamCode: "TEAM-WAN",
+                  teamName: "Đội WAN",
+                  highestPriority: 5,
+                  totalScore: 90,
+                  matchReasons: ["Khớp Khách hàng: VNPT"],
+                  isRecommended: true,
+                },
+              ],
+              hasDisclosure: true,
+              canRetry: false,
+            },
+          },
+          onRetryRouting,
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Đội WAN (TEAM-WAN)");
+      expect(json).toContain("Đề xuất dựa trên quy tắc phạm vi tiếp nhận (ADM) và chưa kiểm tra chuyên môn nhân sự");
+      expect(json).toContain("Điều phối viên cần xác nhận nhóm và chọn người xử lý chính để hoàn tất phân công");
+      expect(json).toContain("Xem cách hệ thống chọn nhóm");
+      expect(json).toContain("Số ưu tiên nhỏ hơn được xét trước; điểm là tham khảo và không quyết định thứ hạng độc lập.");
+    });
+
+    it("renders error state with retry button inside routing recommendation", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const onRetry = jest.fn();
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: true,
+            customerName: "Khách hàng VNPT",
+            projectName: "Dự án Hiện đại hóa",
+            slaName: "SLA-GOLD",
+            isProjectActive: true,
+            routingPresentation: {
+              state: "error",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Lỗi tra cứu gợi ý",
+              statusVariant: "error",
+              explanation: "Không thể lấy gợi ý ADM: Mất kết nối mạng tới ADM",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: true,
+            },
+          },
+          onRetryRouting: onRetry,
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Lỗi tra cứu gợi ý");
+      expect(json).toContain("Mất kết nối mạng tới ADM");
+
+      const retryBtn = renderer.root.findByProps({ "data-action-label": "Thử lại gợi ý" });
+      expect(retryBtn).toBeDefined();
+      act(() => {
+        retryBtn.props.onClick();
+      });
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders SLA loading in card even when hasEnoughData is false", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: false,
+            customerName: "Khách hàng VNPT",
+            projectName: "Dự án VNPT",
+            isResolvingSla: true,
+            routingPresentation: {
+              state: "loading",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Đang kiểm tra SLA...",
+              statusVariant: "info",
+              explanation: "Đang kiểm tra SLA đã phát hành để xác định quy tắc điều phối nhóm.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Đang kiểm tra SLA...");
+      expect(json).toContain("Hoàn tất thông tin phiếu để xem đầy đủ thông tin dịch vụ.");
+      expect(json).not.toContain("Trong phạm vi");
+      expect(json).not.toContain("Đã ngừng hoạt động");
+    });
+
+    it("renders SLA error in card even when hasEnoughData is false", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: false,
+            customerName: "Khách hàng VNPT",
+            projectName: "Dự án VNPT",
+            slaResolutionError: "Mất kết nối cấu hình SLA",
+            routingPresentation: {
+              state: "error",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Lỗi cấu hình SLA",
+              statusVariant: "error",
+              explanation: "Không thể xác định SLA: Mất kết nối cấu hình SLA.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Lỗi cấu hình SLA");
+      expect(json).toContain("Mất kết nối cấu hình SLA");
+      expect(json).toContain("Hoàn tất thông tin phiếu để xem đầy đủ thông tin dịch vụ.");
+      expect(json).not.toContain("Trong phạm vi");
+      expect(json).not.toContain("Đã ngừng hoạt động");
+    });
+
+    it("renders accurate missing-input prompt naming only the missing field", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: false,
+            customerName: "Khách hàng VNPT",
+            routingPresentation: {
+              state: "missing-input",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Chưa đủ dữ liệu điều phối",
+              statusVariant: "neutral",
+              missingFields: ["Dự án", "Mức độ nghiêm trọng"],
+              explanation: "Vui lòng chọn: Dự án, Mức độ nghiêm trọng để hệ thống xác định nhóm hỗ trợ đề xuất.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).toContain("Vui lòng chọn: Dự án, Mức độ nghiêm trọng");
+      expect(json).not.toContain("loại phiếu");
+      expect(json).not.toContain("Trong phạm vi");
+      expect(json).not.toContain("Đã ngừng hoạt động");
+    });
+
+    it("does not display Đã ngừng hoạt động or a confirmed Trong phạm vi for unresolved scope", () => {
+      const { TicketSystemResolutionCard } = require("@features/tickets/components/TicketForm/TicketSystemResolutionCard");
+      const renderer = create(
+        React.createElement(TicketSystemResolutionCard, {
+          resolution: {
+            hasEnoughData: false,
+            isProjectActive: false,
+            routingPresentation: {
+              state: "missing-input",
+              title: "Nhóm hỗ trợ đề xuất (ADM)",
+              statusBadgeText: "Chưa đủ dữ liệu điều phối",
+              statusVariant: "neutral",
+              missingFields: ["Dự án"],
+              explanation: "Vui lòng chọn: Dự án để hệ thống xác định nhóm hỗ trợ đề xuất.",
+              candidates: [],
+              hasDisclosure: false,
+              canRetry: false,
+            },
+          },
+        }),
+      );
+
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).not.toContain("Đã ngừng hoạt động");
+      expect(json).not.toContain("Trong phạm vi");
+      expect(json).toContain("Hoàn tất thông tin phiếu để xem đầy đủ thông tin dịch vụ.");
+      expect(json).toContain("Vui lòng chọn: Dự án để hệ thống xác định nhóm hỗ trợ đề xuất.");
     });
   });
 });

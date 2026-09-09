@@ -95,4 +95,105 @@ describe('TeamRoutingProfilePolicy', () => {
       resolved,
     ).eligible).toBe(true);
   });
+
+  describe('Task 5 Optional Specialization and Technology', () => {
+    const techTaxonomy = {
+      ...taxonomy,
+      technologies: [{
+        id: 111,
+        key: 'CISCO',
+        text: 'Cisco Routing',
+        specializationId: 11,
+        specializationCode: 'NET-DCN',
+        domainCode: 'NET',
+      }, {
+        id: 112,
+        key: 'ARUBA',
+        text: 'Aruba Switching',
+        specializationId: 11,
+        specializationCode: 'NET-DCN',
+        domainCode: 'NET',
+      }, {
+        id: 221,
+        key: 'REACT',
+        text: 'ReactJS',
+        specializationId: 21,
+        specializationCode: 'APP-WEB',
+        domainCode: 'APP',
+      }],
+    };
+
+    it('allows a domain-only context (no specialization, no technology)', () => {
+      const result = TeamRoutingProfilePolicy.resolveContext({
+        region: TEAM_REGIONS.SOUTH,
+        domainKey: 'NET',
+      }, techTaxonomy);
+
+      expect(result.value).toMatchObject({
+        region: TEAM_REGIONS.SOUTH,
+        domainId: 1,
+        domainCode: 'NET',
+      });
+      expect(result.value?.specializationId).toBeUndefined();
+      expect(result.value?.technologyKey).toBeUndefined();
+    });
+
+    it('rejects a context with technology but no specialization', () => {
+      const result = TeamRoutingProfilePolicy.resolveContext({
+        region: TEAM_REGIONS.SOUTH,
+        domainKey: 'NET',
+        technologyKey: 'CISCO',
+      }, techTaxonomy);
+
+      expect(result.value).toBeUndefined();
+      expect(result.error).toContain('Vui lòng chọn Chuyên môn trước khi chọn Công nghệ');
+    });
+
+    it('rejects a technology that does not belong to the selected domain', () => {
+      const result2 = TeamRoutingProfilePolicy.resolveContext({
+        region: TEAM_REGIONS.SOUTH,
+        domainKey: 'NET',
+        specializationKey: 'NET-DCN',
+        technologyKey: 'REACT',
+      }, techTaxonomy);
+
+      expect(result2.value).toBeUndefined();
+      expect(result2.error).toContain('không thuộc Lĩnh vực');
+    });
+
+    it('rejects a technology that does not belong to the selected specialization', () => {
+      const wrongSpecTaxonomy = {
+        ...techTaxonomy,
+        specializations: [
+          ...techTaxonomy.specializations,
+          { id: 12, key: 'NET-SEC', text: 'Security', domainId: 1, domainCode: 'NET' }
+        ]
+      };
+      const result = TeamRoutingProfilePolicy.resolveContext({
+        region: TEAM_REGIONS.SOUTH,
+        domainKey: 'NET',
+        specializationKey: 'NET-SEC',
+        technologyKey: 'CISCO',
+      }, wrongSpecTaxonomy);
+
+      expect(result.value).toBeUndefined();
+      expect(result.error).toContain('không thuộc Chuyên môn');
+    });
+
+    it('resolves successfully with valid domain, specialization, and technology', () => {
+      const result = TeamRoutingProfilePolicy.resolveContext({
+        region: TEAM_REGIONS.SOUTH,
+        domainKey: 'NET',
+        specializationKey: 'NET-DCN',
+        technologyKey: 'cisco',
+      }, techTaxonomy);
+
+      expect(result.value).toMatchObject({
+        region: TEAM_REGIONS.SOUTH,
+        domainId: 1,
+        specializationId: 11,
+        technologyKey: 'CISCO',
+      });
+    });
+  });
 });

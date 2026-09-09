@@ -1,4 +1,6 @@
 import { isRegionMatch } from '@features/supportCore';
+import { normalizeTeamRegionKey, TEAM_REGIONS } from '../../constants';
+import { EmployeeCapabilityPolicy } from './EmployeeCapabilityPolicy';
 import type { IEmployeeCapability, IEmployeeCapabilitySnapshot } from '../models/EmployeeCapability';
 import type { ITeamMember } from '../models/TeamMember';
 import type { ITssEmployee } from '../models/TssEmployee';
@@ -14,6 +16,45 @@ export interface ITeamMemberRoutingDecision {
 }
 
 export class TeamMemberRoutingPolicy {
+  /** Search projection: no criteria means active membership, not invented capability. */
+  public static listAssignmentCandidates(
+    team: ISupportTeam,
+    members: readonly ITeamMember[],
+    employees: readonly ITssEmployee[],
+    snapshot: IEmployeeCapabilitySnapshot,
+    context: { region?: string; projectKey?: string },
+  ): { teamId: string; employeeId: string; employeeName: string; email: string; domainIds: number[]; specializationIds: number[];
+    supportCapabilities: { domainId: number; specializationId?: number; region: string }[] }[] {
+    if (team.status !== 'Active') return [];
+    const seen = new Set<string>();
+    return members.filter((member) => member.teamId === team.id && member.status === 'Active').flatMap((member) => {
+      const employee = this.resolveEmployee(member.employeeId, employees, snapshot);
+      if (!employee || employee.status !== 'Active') return [];
+      const reference = snapshot.employees.find((item) => String(item.id) === employee.id
+        || Boolean(item.employeeCode && item.employeeCode.toLocaleLowerCase() === employee.employeeId.toLocaleLowerCase()));
+      if (reference && !reference.isActive) return [];
+      const email = (employee.email || employee.upn).trim().toLocaleLowerCase();
+      if (!email || seen.has(email)) return [];
+      seen.add(email);
+      const effectiveCapabilities = this.getEmployeeCapabilities(employee, snapshot)
+        .filter((capability) => this.isEligibleCapability(capability, snapshot, {
+          region: normalizeTeamRegionKey(context.region) || '', projectKey: context.projectKey,
+          domainId: capability.domainId, specializationId: capability.specializationId,
+          domainCode: '', domainName: '',
+        }));
+      const specializationIds = effectiveCapabilities.map((capability) => capability.specializationId)
+        .filter((id): id is number => id !== undefined);
+      return [{ teamId: team.id, employeeId: employee.employeeId,
+        employeeName: reference?.title || employee.displayName, email,
+        domainIds: Array.from(new Set(effectiveCapabilities.map((capability) => capability.domainId))),
+        specializationIds: Array.from(new Set(specializationIds)),
+        supportCapabilities: effectiveCapabilities.map((capability) => ({
+          domainId: capability.domainId, specializationId: capability.specializationId,
+          region: normalizeTeamRegionKey(capability.region) || '',
+        })) }];
+    });
+  }
+
   public static evaluate(
     team: ISupportTeam,
     members: readonly ITeamMember[],
@@ -53,7 +94,7 @@ export class TeamMemberRoutingPolicy {
         eligible: false,
         eligibleMemberIds: [],
         eligibleMemberCount: 0,
-        reason: `Không có thành viên có Chuyên môn ${context.specializationCode} đang hiệu lực trong nhóm${context.projectKey ? ` cho Dự án ${context.projectKey}` : ''}.`,
+        reason: `Không có thành viên có ${context.specializationCode ? `Chuyên môn ${context.specializationCode}` : `năng lực thuộc Lĩnh vực ${context.domainCode}`} đang hiệu lực trong nhóm${context.projectKey ? ` cho Dự án ${context.projectKey}` : ''}.`,
       };
   }
 
@@ -79,14 +120,12 @@ export class TeamMemberRoutingPolicy {
     context: IResolvedTeamRoutingContext,
   ): boolean {
     if (!capability.isActive) return false;
-    const specialization = snapshot.specializations.find((item) => item.id === capability.specializationId);
-    const domain = snapshot.domains.find((item) => item.id === capability.domainId);
-    const projectIsActive = capability.projectId === undefined
-      || snapshot.projects.some((item) => item.id === capability.projectId && item.isActive);
-    if (!specialization?.isActive || !domain?.isActive || !projectIsActive) return false;
+    if (!EmployeeCapabilityPolicy.isActiveTaxonomyCapability(capability, snapshot)) return false;
     if (capability.domainId !== context.domainId) return false;
-    if (capability.specializationId !== context.specializationId) return false;
-    if (!isRegionMatch(capability.region, context.region)) return false;
+    if (context.specializationId !== undefined && capability.specializationId !== context.specializationId) return false;
+    // A nationwide source permits regional support; a specific source still constrains coverage.
+    if (normalizeTeamRegionKey(context.region) !== TEAM_REGIONS.ALL
+      && !isRegionMatch(capability.region, context.region)) return false;
     if (!this.matchesProject(capability, context.projectKey)) return false;
 
     const now = Date.now();

@@ -4,10 +4,11 @@ import type { IImportBatchLogEntry } from "../models/IImportBatchLog";
 export interface IImportBatchAttachment {
   fileName: string;
   content: string;
+  mimeType?: string;
 }
 
 export interface IImportBatchLogRepository {
-  logBatch(entry: IImportBatchLogEntry, attachment?: IImportBatchAttachment): Promise<void>;
+  logBatch(entry: IImportBatchLogEntry, attachments?: readonly IImportBatchAttachment[]): Promise<void>;
 }
 
 const IMPORT_BATCHES_LIST = "TSS_ImportBatches";
@@ -15,7 +16,7 @@ const IMPORT_BATCHES_LIST = "TSS_ImportBatches";
 export class ImportBatchLogRepository implements IImportBatchLogRepository {
   public constructor(private readonly spHttpClient: SPHttpClient, private readonly siteUrl: string) {}
 
-  public async logBatch(entry: IImportBatchLogEntry, attachment?: IImportBatchAttachment): Promise<void> {
+  public async logBatch(entry: IImportBatchLogEntry, attachments: readonly IImportBatchAttachment[] = []): Promise<void> {
     const payload = {
       Title: this.buildBatchCode(entry.importedAt),
       FileName: entry.fileName,
@@ -32,17 +33,20 @@ export class ImportBatchLogRepository implements IImportBatchLogRepository {
     };
     const created = await this.post(this.itemsUrl(), payload);
     const itemId = Number((created as { Id?: unknown }).Id);
-    if (attachment && itemId) {
-      await this.uploadAttachment(itemId, attachment.fileName, attachment.content);
+    if (attachments.length > 0 && (!Number.isInteger(itemId) || itemId <= 0)) {
+      throw new Error("Không thể đính kèm dữ liệu vì SharePoint không trả về mã lần import.");
+    }
+    for (const attachment of attachments) {
+      await this.uploadAttachment(itemId, attachment);
     }
   }
 
-  private async uploadAttachment(itemId: number, fileName: string, content: string): Promise<void> {
-    const sanitizedFileName = fileName.replace(/'/g, "''");
+  private async uploadAttachment(itemId: number, attachment: IImportBatchAttachment): Promise<void> {
+    const sanitizedFileName = attachment.fileName.replace(/'/g, "''");
     const url = `${this.itemUrl(itemId)}/AttachmentFiles/add(FileName='${sanitizedFileName}')`;
     const response = await this.spHttpClient.post(url, SPHttpClient.configurations.v1, {
-      body: content,
-      headers: { "Content-Type": "text/csv" },
+      body: attachment.content,
+      headers: { "Content-Type": attachment.mimeType || "text/csv" },
     } as ISPHttpClientOptions);
     if (!response.ok) {
       const text = await response.text();

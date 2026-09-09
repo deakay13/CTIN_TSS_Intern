@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { ActionButton } from "@core/ui/buttons";
 import { InlineAlert } from "@core/ui/InlineAlert";
+import { useToast } from "@core/ui/Toast";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
@@ -88,6 +89,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   onSubmit,
   onCancel,
 }) => {
+  const toast = useToast();
   const [activeCustomerId, setActiveCustomerId] = React.useState<number | undefined>(initialValues.customerId);
   const [activeProjectId, setActiveProjectId] = React.useState<number | undefined>(
     initialValues.supportProjectId ?? initialValues.projectId,
@@ -157,6 +159,42 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     .filter(([, message]) => Boolean(message))
     .map(([field, message]) => `${TICKET_FORM_ERROR_LABELS[field] || field}: ${message}`)
     .join("; ");
+  const validationErrorMessage = validationSummary
+    ? `Vui lòng kiểm tra các trường: ${validationSummary}`
+    : undefined;
+  const catalogErrorMessage = catalog.error
+    ? `Không thể tải danh mục phiếu yêu cầu: ${catalog.error}`
+    : undefined;
+  const lastFormErrorToastRef = React.useRef<string | undefined>();
+  const lastCatalogErrorToastRef = React.useRef<string | undefined>();
+  const formErrorToastKey = vm.submitError
+    ? `submit:${vm.submitError}`
+    : validationErrorMessage
+      ? "validation"
+      : undefined;
+
+  React.useEffect(() => {
+    const message = vm.submitError || validationErrorMessage;
+    if (!message || !formErrorToastKey) {
+      lastFormErrorToastRef.current = undefined;
+      return;
+    }
+    if (lastFormErrorToastRef.current === formErrorToastKey) return;
+
+    lastFormErrorToastRef.current = formErrorToastKey;
+    toast.error(message, { title: "Không thể tạo phiếu yêu cầu" });
+  }, [formErrorToastKey, toast, validationErrorMessage, vm.submitError]);
+
+  React.useEffect(() => {
+    if (!catalogErrorMessage) {
+      lastCatalogErrorToastRef.current = undefined;
+      return;
+    }
+    if (lastCatalogErrorToastRef.current === catalogErrorMessage) return;
+
+    lastCatalogErrorToastRef.current = catalogErrorMessage;
+    toast.error(catalogErrorMessage, { title: "Không thể tải danh mục phiếu yêu cầu" });
+  }, [catalogErrorMessage, toast]);
 
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     if (field === "customerId") {
@@ -188,18 +226,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         <InlineAlert type="error" message={vm.submitError} />
       )}
 
-      {validationSummary && (
+      {validationErrorMessage && (
         <div className={styles.noticeMargin}>
           <InlineAlert
             type="error"
-            message={`Vui lòng kiểm tra các trường: ${validationSummary}`}
+            message={validationErrorMessage}
           />
         </div>
       )}
 
-      {catalog.error && (
+      {catalogErrorMessage && (
         <div className={styles.noticeMargin}>
-          <InlineAlert type="error" message={`Không thể tải danh mục phiếu yêu cầu: ${catalog.error}`} />
+          <InlineAlert type="error" message={catalogErrorMessage} />
           <ActionButton
             iconName="Refresh"
             label="Tải lại danh mục"
