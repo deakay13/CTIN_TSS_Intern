@@ -26,7 +26,7 @@ describe("buildProjectImportPreview", () => {
     const row = buildProjectImportPreview([record({ endDateSup: "", startDateSup: "" })],
       [device({ deviceName: "Switch", supportStartAt: "" })], [project()])[0];
     const label = (field: string) => row.details.find(detail => detail.field === field)?.resultLabel;
-    expect(row.status).toBe("conflict");
+    expect(row.status).toBe("unchanged");
     expect(label("partNumber")).toBe("Khớp dữ liệu");
     expect(label("startDateSup")).toBe("Cả hai đều trống");
     expect(label("endDateSup")).toBe("Excel trống — giữ dữ liệu SharePoint");
@@ -56,9 +56,9 @@ describe("buildProjectImportPreview", () => {
     expect(buildProjectImportPreview([record()], [device()], [project({ deviceIds: [] })])[0].status).toBe("link");
   });
 
-  it("distinguishes fill-empty from conflict using persisted fields", () => {
+  it("fills an empty device field but ignores a populated secondary-device difference", () => {
     expect(buildProjectImportPreview([record()], [device({ deviceName: "" })], [project()])[0].status).toBe("fill");
-    expect(buildProjectImportPreview([record()], [device({ deviceName: "Switch" })], [project()])[0].status).toBe("conflict");
+    expect(buildProjectImportPreview([record()], [device({ deviceName: "Switch" })], [project()])[0].status).toBe("unchanged");
   });
 
   it("treats UNKNOWN as a replaceable supplier placeholder", () => {
@@ -74,25 +74,27 @@ describe("buildProjectImportPreview", () => {
     expect(fill.details.find(detail => detail.field === "supplier")?.resultLabel).toBe("Bổ sung UNKNOWN trên SharePoint");
   });
 
-  it("uses the repository's exact non-date conflict equality", () => {
-    expect(buildProjectImportPreview([record()], [device({ deviceName: "ROUTER" })], [project()])[0].status).toBe("conflict");
+  it("does not flag case-only secondary-device differences", () => {
+    expect(buildProjectImportPreview([record()], [device({ deviceName: "ROUTER" })], [project()])[0].status).toBe("unchanged");
   });
 
   it("surfaces blocking source-policy issues", () => {
-    const row = buildProjectImportPreview([record({ deviceName: "" })], [], [])[0];
+    const row = buildProjectImportPreview([
+      record({ deviceName: "Thiết bị A" }),
+      record({ sourceRow: 3, deviceName: "Thiết bị B" }),
+    ], [], [])[0];
     expect(row.status).toBe("invalid");
-    expect(row.messages.join(" ")).toContain("Serial SN-1, dòng 2: Tên thiết bị đang trống trong Excel");
+    expect(row.messages.join(" ")).toContain("Tên thiết bị có các giá trị khác nhau trong Excel");
   });
 
   it("compares the canonical device value prepared for repeated serials", () => {
     const rows = buildProjectImportPreview([
       record({ deviceName: "", projectCode: "DA-1" }),
-      record({ sourceRow: 3, projectCode: "DA-2" }),
+      record({ sourceRow: 3, projectCode: "DA-1" }),
     ], [device({ deviceName: "Switch" })], [
       project(),
-      project({ projectCode: "DA-2" }),
     ]);
-    expect(rows[0].status).toBe("conflict");
+    expect(rows[0].status).toBe("invalid");
     expect(rows[0].details.find(detail => detail.field === "deviceName")?.incoming).toBe("Router");
   });
 

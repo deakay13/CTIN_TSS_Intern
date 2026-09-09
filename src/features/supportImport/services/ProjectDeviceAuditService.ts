@@ -58,6 +58,7 @@ export interface IProjectDeviceAuditCsvArtifact {
 }
 
 interface IExcelDeviceGroup {
+  sourceKey: string;
   serialKey: string;
   serialNumber: string;
   records: IParsedProjectRecord[];
@@ -75,8 +76,8 @@ interface IAuditField {
 
 const AUDIT_FIELDS: readonly IAuditField[] = [
   { key: "DeviceCode", label: "Mã thiết bị", required: true, excelValues: group => [group.serialNumber], sharePointValue: item => item.deviceCode },
-  { key: "DeviceName", label: "Tên thiết bị", required: true, excelValues: group => group.records.map(record => record.deviceName), sharePointValue: item => item.deviceName },
-  { key: "PartNumber", label: "Mã linh kiện", required: true, excelValues: group => group.records.map(record => record.partNumber), sharePointValue: item => item.partNumber },
+  { key: "DeviceName", label: "Tên thiết bị", required: false, excelValues: group => group.records.map(record => record.deviceName), sharePointValue: item => item.deviceName },
+  { key: "PartNumber", label: "Mã linh kiện", required: false, excelValues: group => group.records.map(record => record.partNumber), sharePointValue: item => item.partNumber },
   { key: "VendorId", label: "Nhà cung cấp", required: false, excelValues: group => group.records.map(record => record.supplier), sharePointValue: item => item.vendorCode },
   { key: "SupportStartAt", label: "Ngày bắt đầu hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.startDateSup), sharePointValue: item => item.supportStartAt },
   { key: "SupportEndAt", label: "Ngày kết thúc hỗ trợ", required: false, kind: "date", excelValues: group => group.records.map(record => record.endDateSup), sharePointValue: item => item.supportEndAt },
@@ -90,9 +91,21 @@ export class ProjectDeviceAuditService {
 
   public async audit(records: readonly IParsedProjectRecord[]): Promise<IProjectDeviceAuditResult> {
     const devices = await this.repository.getAllDevices();
-    const preservedSupplierSerials = new Set(prepareProjectDeviceSource(records, devices).records
+    const sourcePreparation = prepareProjectDeviceSource(records, devices);
+    const preservedSupplierSerials = new Set(sourcePreparation.records
       .filter(record => record.preserveExistingSupplier).map(record => this.normalizeText(record.serialNumber)));
     const issues: IProjectDeviceAuditIssue[] = [];
+    sourcePreparation.issues.filter(issue => issue.field === "VendorId").forEach(issue => {
+      issues.push(this.issue({
+        code: issue.code,
+        serialNumber: issue.serialNumber,
+        sourceRows: issue.sourceRows,
+        field: issue.field,
+        fieldLabel: issue.fieldLabel,
+        excelValue: issue.values.join(" | "),
+        message: issue.message,
+      }));
+    });
     const groups = this.groupRecords(records, issues);
     const sharePointBySerial = new Map<string, IProjectDeviceAuditSharePointItem>();
 
@@ -114,11 +127,30 @@ export class ProjectDeviceAuditService {
     });
 
     let matchedDeviceCount = 0;
+    const sourceSerials = new Set(Array.from(groups.values()).map(group => group.serialKey));
+    const projectCountBySerial = new Map<string, number>();
+    groups.forEach(group => projectCountBySerial.set(group.serialKey, (projectCountBySerial.get(group.serialKey) || 0) + 1));
+
     groups.forEach(group => {
       const issueCountBefore = issues.length;
       const sharePointItem = sharePointBySerial.get(group.serialKey);
       const expectedByField = new Map<string, string>();
       const conflictedFields = new Set<string>();
+      const isSharedAcrossProjects = (projectCountBySerial.get(group.serialKey) || 0) > 1;
+
+      if (group.records.length > 1) {
+        issues.push(this.issue({
+          code: "EXCEL_CONFLICT",
+          serialNumber: group.serialNumber,
+          sharePointId: sharePointItem?.id,
+          sourceRows: group.sourceRows,
+          field: "ProjectSerial",
+          fieldLabel: "Số serial trong cùng dự án",
+          excelValue: group.serialNumber,
+          sharePointValue: "",
+          message: `Dự án ${group.records[0].projectCode || "Trống"}, serial ${group.serialNumber} bị trùng tại ${formatSourceRows(group.sourceRows)}. Vui lòng kiểm tra và chỉ giữ một dòng cho mỗi cặp mã dự án và số serial.`,
+        }));
+      }
 
       AUDIT_FIELDS.forEach(field => {
         if (field.key === "VendorId" && preservedSupplierSerials.has(group.serialKey)) {
@@ -205,7 +237,8 @@ export class ProjectDeviceAuditService {
             suggestedValue: expected,
             message: `Serial ${group.serialNumber}, SharePoint ID ${sharePointItem.id}: Nhà cung cấp đang là UNKNOWN. Khi nhập thành công, hệ thống sẽ thay bằng “${formatImportValue(expected)}” từ Excel.`,
           }));
-        } else if (this.normalize(actual, field.kind) !== this.normalize(expected, field.kind)) {
+        } else if (this.shouldReportValueMismatch(field.key, isSharedAcrossProjects)
+          && this.normalize(actual, field.kind) !== this.normalize(expected, field.kind)) {
           issues.push(this.issue({
             code: "VALUE_MISMATCH",
             serialNumber: group.serialNumber,
@@ -226,7 +259,7 @@ export class ProjectDeviceAuditService {
 
     devices.forEach(item => {
       const serialKey = this.normalizeText(item.serialNumber);
-      if (!serialKey || groups.has(serialKey)) return;
+      if (!serialKey || sourceSerials.has(serialKey)) return;
       issues.push(this.issue({
         code: "SHAREPOINT_ONLY",
         serialNumber: item.serialNumber,
@@ -245,7 +278,8 @@ export class ProjectDeviceAuditService {
     // SHAREPOINT_DEVICE_MISSING and SHAREPOINT_ONLY aren't data problems — they're expected on every
     // first-time import (new devices) and every partial file (devices this run doesn't mention).
     // Counting them as "sai lệch" alongside real conflicts trains users to ignore the warning banner.
-    const attentionIssues = issues.filter(issue => issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_ONLY");
+    const attentionIssues = issues.filter(issue => issue.code !== "SHAREPOINT_DEVICE_MISSING"
+      && issue.code !== "SHAREPOINT_ONLY" && issue.code !== "EXCEL_MISSING_SERIAL");
     const attentionKeys = new Set(attentionIssues.map(issueKey));
     const newDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_DEVICE_MISSING").length;
     const sharePointOnlyDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_ONLY").length;
@@ -256,7 +290,7 @@ export class ProjectDeviceAuditService {
     return {
       devices,
       excelRowCount: records.length,
-      excelSerialCount: groups.size,
+      excelSerialCount: sourceSerials.size,
       sharePointDeviceCount: devices.length,
       existingSourceRowCount,
       matchedDeviceCount,
@@ -309,10 +343,11 @@ export class ProjectDeviceAuditService {
         }));
         return;
       }
-      const current = groups.get(serialKey) || { serialKey, serialNumber, records: [], sourceRows: [] };
+      const sourceKey = `${this.normalizeText(record.projectCode)}\u0000${serialKey}`;
+      const current = groups.get(sourceKey) || { sourceKey, serialKey, serialNumber, records: [], sourceRows: [] };
       current.records.push(record);
       current.sourceRows.push(sourceRow);
-      groups.set(serialKey, current);
+      groups.set(sourceKey, current);
     });
     return groups;
   }
@@ -335,6 +370,11 @@ export class ProjectDeviceAuditService {
 
   private normalizeText(value: string): string {
     return String(value || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  }
+
+  private shouldReportValueMismatch(field: string, isSharedAcrossProjects: boolean): boolean {
+    if (field === "DeviceName" || field === "PartNumber") return false;
+    return !isSharedAcrossProjects || (field !== "SupportStartAt" && field !== "SupportEndAt");
   }
 
   private isUnknownVendor(value: string): boolean {

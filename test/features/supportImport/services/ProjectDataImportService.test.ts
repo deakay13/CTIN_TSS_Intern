@@ -103,6 +103,21 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
+  it("skips rows without a serial while importing the valid rows", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const result = await service.importData([
+      { ...record(2, "PRJ-01"), serialNumber: "" },
+      record(3, "PRJ-01"),
+    ], jest.fn());
+
+    expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ importedRows: 1, skippedRows: 1, failedRows: [] });
+    consoleInfo.mockRestore();
+  });
+
   it("continues processing rows whose device already exists so project associations are preserved", async () => {
     const repository = createRepository();
     repository.getExistingSerialNumbers.mockResolvedValue(new Set(["sn-2"]));

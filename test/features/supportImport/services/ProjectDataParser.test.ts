@@ -16,6 +16,28 @@ async function createWorkbookFile(sheetName = "Tổng hợp"): Promise<File> {
 }
 
 describe("ProjectDataParser", () => {
+  it("preserves numeric identifiers and cached numeric serials while converting only date columns", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Tổng hợp");
+    sheet.addRow(["ProjectCode", "ProjectName", "Part Number", "Serial Number", "StartDate", "EndDate", "StartDateSup", "EndDateSup", "Updated Date"]);
+    const serials = [705122320400024, 1772011, 1768489, "001772011", { formula: "1772011", result: 1772011 }];
+    serials.forEach(serial => sheet.addRow([
+      123456, "Dự án", 987654, serial, 46023, 46024,
+      { formula: "46023", result: 46023 }, 46024, 46023,
+    ]));
+    const buffer = await workbook.xlsx.writeBuffer();
+    const records = await ProjectDataParser.parse({ name: "numeric-serials.xlsx", arrayBuffer: async () => buffer } as File);
+
+    expect(records.map(record => record.serialNumber)).toEqual([
+      "705122320400024", "1772011", "1768489", "001772011", "1772011",
+    ]);
+    records.forEach(record => expect(record).toEqual(expect.objectContaining({
+      projectCode: "123456", partNumber: "987654",
+      startDate: "2026-01-01", endDate: "2026-01-02",
+      startDateSup: "2026-01-01", endDateSup: "2026-01-02", updatedDate: "2026-01-01",
+    })));
+  });
+
   it("preserves physical XLSX row numbers after empty rows", async () => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Tổng hợp");

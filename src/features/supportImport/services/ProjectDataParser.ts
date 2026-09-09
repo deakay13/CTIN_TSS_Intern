@@ -131,7 +131,7 @@ export class ProjectDataParser {
       const record = { sourceRow: sourceRows[index] } as IParsedProjectRecord;
       (Object.keys(FIELD_ALIASES) as ProjectRecordField[]).forEach(field => {
         const column = FIELD_ALIASES[field].map(alias => headerIndexes[alias]).find(value => value !== undefined);
-        const text = column === undefined ? "" : this.toText(row[column]);
+        const text = column === undefined ? "" : this.toText(row[column], DATE_FIELDS.has(field) || field === "updatedDate");
         record[field] = field === "updatedDate"
           ? normalizeProjectUpdatedDate(text)
           : DATE_FIELDS.has(field) ? this.normalizeDateText(text) : text;
@@ -142,12 +142,12 @@ export class ProjectDataParser {
 
   private static rowValues(values: unknown): unknown[] { return Array.isArray(values) ? values.slice(1) : []; }
 
-  private static toText(value: unknown): string {
+  private static toText(value: unknown, isDateField = false): string {
     if (value === undefined || value === null) return "";
     if (value instanceof Date) return this.formatDate(value);
-    if (typeof value === "number" && value > 25569) return this.formatDate(new Date((value - 25569) * 86400000));
+    if (isDateField && typeof value === "number" && value > 25569) return this.formatDate(new Date((value - 25569) * 86400000));
     if (typeof value === "object" && "error" in (value as object)) return "";
-    if (typeof value === "object" && "result" in (value as object)) return this.toText((value as { result: unknown }).result);
+    if (typeof value === "object" && "result" in (value as object)) return this.toText((value as { result: unknown }).result, isDateField);
     if (typeof value === "object" && "text" in (value as object)) return String((value as { text: unknown }).text || "").trim();
     // Formula cell with no cached result at all (e.g. depends on an external workbook link
     // that was never recalculated before saving) — treat as blank instead of "[object Object]".

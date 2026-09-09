@@ -75,9 +75,9 @@ describe("conflicting Excel suppliers with an existing SharePoint supplier", () 
     expect(repo.upsertProject).not.toHaveBeenCalled();
   });
 
-  it.each(["deviceName", "partNumber", "startDateSup", "endDateSup"] as const)("still blocks conflicting %s", field => {
+  it.each(["deviceName", "partNumber", "startDateSup", "endDateSup"] as const)("blocks conflicting %s within one project", field => {
     const records = [row({ [field]: field.endsWith("Sup") ? "2026-01-01" : "first" }),
-      row({ sourceRow: 3, projectCode: "P2", supplier: "Sophos", [field]: field.endsWith("Sup") ? "2026-03-01" : "second" })];
+      row({ sourceRow: 3, supplier: "Sophos", [field]: field.endsWith("Sup") ? "2026-03-01" : "second" })];
     const prepared = prepareProjectDeviceSource(records, [device()]);
     expect(prepared.issues).toHaveLength(1);
     expect(prepared.issues[0].field).not.toBe("VendorId");

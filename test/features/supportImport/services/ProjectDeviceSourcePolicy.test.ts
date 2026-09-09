@@ -79,17 +79,28 @@ describe("ProjectDeviceSourcePolicy", () => {
     }));
   });
 
-  it("blocks rows with no serial or required device identity while allowing a blank supplier", () => {
+  it("allows blank device names and part numbers, and leaves rows without serial out of device checks", () => {
     const result = prepareProjectDeviceSource([
       record({ sourceRow: 8, serialNumber: "" }),
       record({ sourceRow: 9, serialNumber: "SN-09", deviceName: "", partNumber: "", supplier: "" }),
     ]);
 
-    expect(result.issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: "EXCEL_MISSING_SERIAL", sourceRows: [8] }),
-      expect.objectContaining({ code: "EXCEL_MISSING_REQUIRED_VALUE", serialNumber: "SN-09", field: "DeviceName" }),
-      expect.objectContaining({ code: "EXCEL_MISSING_REQUIRED_VALUE", serialNumber: "SN-09", field: "PartNumber" }),
+    expect(result.issues).toEqual([]);
+  });
+
+  it("only flags conflicting device data when the serial repeats within the same project", () => {
+    const differentProjects = prepareProjectDeviceSource([
+      record({ sourceRow: 2, projectCode: "PRJ-01", deviceName: "Router", partNumber: "PN-01", startDateSup: "2025-01-01" }),
+      record({ sourceRow: 3, projectCode: "PRJ-02", deviceName: "Switch", partNumber: "PN-02", startDateSup: "2026-01-01" }),
+    ]);
+    expect(differentProjects.issues).toEqual([]);
+
+    const sameProject = prepareProjectDeviceSource([
+      record({ sourceRow: 4, projectCode: "PRJ-03", deviceName: "Router" }),
+      record({ sourceRow: 5, projectCode: "PRJ-03", deviceName: "Switch" }),
+    ]);
+    expect(sameProject.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "EXCEL_CONFLICT", field: "DeviceName", sourceRows: [4, 5] }),
     ]));
-    expect(result.issues).not.toContainEqual(expect.objectContaining({ field: "VendorId" }));
   });
 });

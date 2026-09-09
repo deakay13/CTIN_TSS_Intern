@@ -148,6 +148,19 @@ describe("ProjectDeviceAuditService", () => {
     expect(result.issues).toHaveLength(2);
   });
 
+  it("ignores secondary device differences and support-date differences between projects", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ deviceName: "Router", partNumber: "PN-01", supportStartAt: "2024-01-01", supportEndAt: "2024-12-31" }),
+    ]));
+
+    const result = await service.audit([
+      record({ sourceRow: 2, projectCode: "PRJ-01", deviceName: "Router", partNumber: "PN-01", startDateSup: "2024-01-01", endDateSup: "2024-12-31" }),
+      record({ sourceRow: 3, projectCode: "PRJ-02", deviceName: "Switch", partNumber: "PN-02", startDateSup: "2025-01-01", endDateSup: "2025-12-31" }),
+    ]);
+
+    expect(result.issues).toEqual([]);
+  });
+
   it("still counts a real conflict as attention-worthy even alongside new and SharePoint-only devices", async () => {
     const service = new ProjectDeviceAuditService(repositoryWith([
       device({ id: 99, serialNumber: "SP-ONLY", deviceCode: "SP-ONLY" }),
@@ -167,7 +180,7 @@ describe("ProjectDeviceAuditService", () => {
 
   it("exports a BOM-prefixed CSV and neutralizes spreadsheet formulas", async () => {
     const service = new ProjectDeviceAuditService(repositoryWith([
-      device({ deviceName: "=HYPERLINK(\"https://example.test\")" }),
+      device({ supportStartAt: "=HYPERLINK(\"https://example.test\")" }),
     ]), () => new Date("2026-08-25T12:30:00Z"));
     const result = await service.audit([record({ deviceName: "Thiết bị cân bằng tải" })]);
 

@@ -66,6 +66,7 @@ export function buildProjectImportPreview(
         resultLabel: "Excel có nhiều nhà cung cấp — giữ nhà cung cấp hiện có trên SharePoint" }
       : liveFieldComparison(field, record[field], currentValues[field]));
     const hasConflict = [...PROJECT_FIELDS, ...DEVICE_FIELDS].some(field => {
+      if (field === "deviceName" || field === "partNumber" || field === "startDateSup" || field === "endDateSup") return false;
       if (field === "supplier" && record.preserveExistingSupplier) return false;
       const previous = currentValues[field];
       const incoming = clean(record[field]);

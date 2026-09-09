@@ -72,7 +72,7 @@ describe("ProjectDeviceAuditWorkbook", () => {
     expect(sheet.autoFilter).toBeTruthy();
     expect(sheet.getCell("G6").alignment.wrapText).toBe(true);
     const overview = workbook.getWorksheet("Tổng quan")!;
-    expect(overview.getCell("A9").text).toBe("Dữ liệu hệ thống sẽ tự xử lý khi nhập thành công");
+    expect(overview.getCell("A9").text).toBe("Kết quả tự xử lý khi nhập");
     expect(overview.getCell("A11").text).toBe("Thiết bị mới");
     expect(overview.getCell("B11").value).toBe(1);
     expect(overview.getCell("A12").text).toBe("Bổ sung ô trống hệ thống — Ngày kết thúc hỗ trợ");
@@ -83,7 +83,7 @@ describe("ProjectDeviceAuditWorkbook", () => {
     expect(overview.getCell("C11").alignment.vertical).toBe("top");
   });
 
-  it("keeps missing serials, system problems and value differences visible, without formulas or invented source rows", async () => {
+  it("summarizes missing serials as skipped rows and keeps system problems visible, without formulas", async () => {
     const workbook = await readReport([record(8, "=1+1", "@danger")], [
       issue({ code: "EXCEL_MISSING_SERIAL", sourceRows: [8], serialNumber: "", field: "SerialNumber" }),
       issue({ code: "EXCEL_MISSING_REQUIRED_VALUE", sourceRows: [8], field: "VendorId" }),
@@ -91,10 +91,13 @@ describe("ProjectDeviceAuditWorkbook", () => {
       issue({ code: "SHAREPOINT_MISSING_SERIAL", sourceRows: [], sharePointId: 123 }),
     ]);
     const sheet = workbook.getWorksheet("Cần xử lý")!;
-    expect(sheet.rowCount).toBe(9);
+    expect(sheet.rowCount).toBe(8);
     expect(sheet.getCell("B6").value).toBe("=1+1");
-    expect(sheet.getCell("A9").value).toBe("Không có");
-    expect(sheet.getCell("I9").value).toBe(123);
+    expect(sheet.getCell("A8").value).toBe("Không có");
+    expect(sheet.getCell("I8").value).toBe(123);
+    const overview = workbook.getWorksheet("Tổng quan")!;
+    expect(overview.getCell("A11").text).toBe("Dòng thiếu số serial");
+    expect(overview.getCell("B11").value).toBe(1);
     sheet.eachRow(row => row.eachCell(cell => expect(cell.type).not.toBe(ExcelJS.ValueType.Formula)));
   });
 
@@ -104,7 +107,7 @@ describe("ProjectDeviceAuditWorkbook", () => {
     const workbook = await readReport([], [sourceIssue]);
     expect(workbook.getWorksheet("Cần xử lý")!.getCell("A6").text).toContain("Không có mục cần xử lý");
     const overview = workbook.getWorksheet("Tổng quan")!;
-    expect(overview.getCell("A8").text).toBe("Dữ liệu hệ thống sẽ tự xử lý khi nhập thành công");
+    expect(overview.getCell("A8").text).toBe("Kết quả tự xử lý khi nhập");
     expect(overview.getCell("A10").text).toBe("Bổ sung ô trống hệ thống — Ngày kết thúc hỗ trợ");
     expect(overview.getCell("B10").value).toBe(1);
     expect(JSON.stringify(sourceIssue)).toBe(before);

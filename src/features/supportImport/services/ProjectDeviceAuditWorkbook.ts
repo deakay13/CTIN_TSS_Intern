@@ -6,7 +6,7 @@ import { formatImportValue } from "./ProjectImportMessages";
 interface IReportCategory { label: string; action: string; informational?: boolean; }
 
 const CATEGORIES: Record<ProjectDeviceAuditIssueCode, IReportCategory> = {
-  EXCEL_MISSING_SERIAL: { label: "Thiếu số serial", action: "Bổ sung số serial tại dòng file gốc." },
+  EXCEL_MISSING_SERIAL: { label: "Dòng thiếu số serial", action: "Dòng này được bỏ qua khi nhập; các dòng có serial hợp lệ vẫn được xử lý.", informational: true },
   EXCEL_MISSING_REQUIRED_VALUE: { label: "Thiếu dữ liệu bắt buộc", action: "Bổ sung trường đang trống tại dòng file gốc." },
   EXCEL_CONFLICT: { label: "Dữ liệu không thống nhất", action: "Lọc cùng serial trong file gốc, xác minh giá trị đúng và sửa các dòng cho thống nhất." },
   VALUE_MISMATCH: { label: "Khác dữ liệu hệ thống", action: "Đối chiếu hai giá trị, xác minh nguồn đúng trước khi sửa file gốc hoặc dữ liệu hệ thống." },
@@ -193,7 +193,7 @@ export class ProjectDeviceAuditWorkbook {
   ): void {
     const summaries = new Map<string, { label: string; action: string; count: number }>();
     information.forEach(issue => {
-      if (issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_MISSING_VALUE") return;
+      if (issue.code !== "SHAREPOINT_DEVICE_MISSING" && issue.code !== "SHAREPOINT_MISSING_VALUE" && issue.code !== "EXCEL_MISSING_SERIAL") return;
       const category = CATEGORIES[issue.code];
       const label = issue.code === "SHAREPOINT_MISSING_VALUE"
         ? `${category.label} — ${issue.fieldLabel}`
@@ -205,7 +205,7 @@ export class ProjectDeviceAuditWorkbook {
     if (!summaries.size) return;
 
     sheet.mergeCells(`A${startRow}:E${startRow}`);
-    sheet.getCell(`A${startRow}`).value = "Dữ liệu hệ thống sẽ tự xử lý khi nhập thành công";
+    sheet.getCell(`A${startRow}`).value = "Kết quả tự xử lý khi nhập";
     sheet.getCell(`A${startRow}`).font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF123B61" } };
     sheet.getRow(startRow).height = 28;
     const headerRow = startRow + 1;

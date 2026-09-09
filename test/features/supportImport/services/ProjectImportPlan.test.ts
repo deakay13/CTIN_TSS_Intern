@@ -74,7 +74,7 @@ function heldMsg(p: ReturnType<typeof plan>, sourceRow: number): string {
 
 describe("createProjectImportPlan – sibling held-row messages", () => {
   // -------------------------------------------------------------------------
-  // 1. Cross-project serial conflict: the sibling (row without own error)
+  // 1. Same-project serial conflict: the sibling (row without own error)
   //    must explain WHY — with actual field label, values, and row numbers.
   //
   // Scenario mirrors the production case TAVNCBB22260:
@@ -88,8 +88,8 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
       sourceRow: 44658,
       serialNumber: "NNTMRT1J318V",
       partNumber: "NTZ707QC",
-      projectCode: "OTHER-PROJECT",
-      projectName: "Dự án khác",
+      projectCode: "TAVNCBB22260",
+      projectName: "Dự án TAV",
     });
     const conflicting2 = rec({
       sourceRow: 44945,
@@ -135,27 +135,16 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
   });
 
   // -------------------------------------------------------------------------
-  // 2. Missing serial causes a blocking error; the OTHER row (valid new serial)
-  //    gets a sibling message referencing the missing-serial cause.
+  // 2. Missing serial is skipped by the import service and does not hold a project.
   // -------------------------------------------------------------------------
-  it("sibling message references missing-serial cause", () => {
+  it("does not hold a project because one row has no serial", () => {
     const missingSerial = rec({ sourceRow: 5, serialNumber: "", projectCode: "PROJ-B", projectName: "Dự án B" });
     const validSibling = rec({ sourceRow: 6, serialNumber: "SN-GOOD", projectCode: "PROJ-B", projectName: "Dự án B" });
 
     const p = plan([missingSerial, validSibling], [], []);
 
-    // Both held
-    expect(p.eligibleRecords.length).toBe(0);
-    expect(p.heldRows.length).toBe(2);
-
-    // Row 5 is an error row; its own message includes "serial"
-    const ownMsg = heldMsg(p, 5);
-    expect(ownMsg.toLowerCase()).toContain("serial");
-
-    // Row 6 is a sibling; its message should say no own error AND reference serial missing
-    const sibMsg = heldMsg(p, 6);
-    expect(sibMsg).toContain("chưa phát hiện lỗi chặn nhập");
-    expect(sibMsg.toLowerCase()).toContain("serial");
+    expect(p.eligibleRecords).toHaveLength(2);
+    expect(p.heldRows).toEqual([]);
   });
 
   // -------------------------------------------------------------------------
@@ -201,16 +190,14 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
   // -------------------------------------------------------------------------
   it("shows at most 2 examples and a remainder count when there are >2 causes", () => {
     // Produce 3 distinct error types on the same project:
-    //   cause 1: missing part number
-    //   cause 2: invalid updatedDate
-    //   cause 3: missing serial (EXCEL_MISSING_SERIAL from source policy)
-    const r1 = rec({ sourceRow: 30, projectName: "Name A", serialNumber: "SN-X1", partNumber: "", projectCode: "PROJ-E" });
-    const r2 = rec({ sourceRow: 31, projectName: "Name A", serialNumber: "SN-X2", projectCode: "PROJ-E" });
+    //   causes 1 and 2: conflicting part number and support start date
+    //   cause 3: invalid updatedDate
+    const r1 = rec({ sourceRow: 30, projectName: "Name A", serialNumber: "SN-X1", partNumber: "PN-A", startDateSup: "2024-01-01", projectCode: "PROJ-E" });
+    const r2 = rec({ sourceRow: 31, projectName: "Name A", serialNumber: "SN-X1", partNumber: "PN-B", startDateSup: "2024-02-01", projectCode: "PROJ-E" });
     const r3 = rec({ sourceRow: 32, updatedDate: "31/02/2026", serialNumber: "SN-X3", projectCode: "PROJ-E", projectName: "Name A" });
-    const r4 = rec({ sourceRow: 33, serialNumber: "", projectCode: "PROJ-E", projectName: "Name A" });
     const sibling = rec({ sourceRow: 34, serialNumber: "SN-CLEAN", projectCode: "PROJ-E", projectName: "Name A" });
 
-    const p = plan([r1, r2, r3, r4, sibling], [], []);
+    const p = plan([r1, r2, r3, sibling], [], []);
     const sibMsg = heldMsg(p, 34);
 
     // Must have "Một số lỗi cần xử lý" section
@@ -220,9 +207,10 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
     expect(sibMsg).toContain("2.");
     // Must mention remainder
     expect(sibMsg).toMatch(/Còn \d+ thông báo lỗi khác/);
-    // Three distinct messages: missing part number, missing serial, and invalid updated date.
+    // Four distinct messages: the duplicate project+serial pair, part number conflict,
+    // support-date conflict, and invalid updated date.
     const match = /Còn (\d+) thông báo lỗi khác/.exec(sibMsg);
-    expect(Number(match?.[1])).toBe(1);
+    expect(Number(match?.[1])).toBe(2);
   });
 
   // -------------------------------------------------------------------------
@@ -230,22 +218,23 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
   //    eligibleRecords / heldRows counts must be stable regardless of siblings.
   // -------------------------------------------------------------------------
   it("all siblings receive identical bounded cause text, selection counts unchanged", () => {
-    const error = rec({ sourceRow: 40, serialNumber: "SN-ERR", partNumber: "", projectCode: "PROJ-F", projectName: "Dự án F" });
+    const error = rec({ sourceRow: 40, serialNumber: "SN-ERR", partNumber: "PN-A", projectCode: "PROJ-F", projectName: "Dự án F" });
+    const errorDuplicate = rec({ sourceRow: 46, serialNumber: "SN-ERR", partNumber: "PN-B", projectCode: "PROJ-F", projectName: "Dự án F" });
     const sibs = [41, 42, 43, 44, 45].map(row =>
       rec({ sourceRow: row, serialNumber: `SN-OK-${row}`, projectCode: "PROJ-F", projectName: "Dự án F" })
     );
 
-    const p = plan([error, ...sibs], [], []);
+    const p = plan([error, errorDuplicate, ...sibs], [], []);
 
-    // All 6 rows held, 0 eligible
+    // All 7 rows held, 0 eligible
     expect(p.eligibleRecords.length).toBe(0);
-    expect(p.heldRows.length).toBe(6);
+    expect(p.heldRows.length).toBe(7);
 
     // All sibling messages must be identical (computed once, reused)
     const sibMessages = sibs.map(s => heldMsg(p, s.sourceRow!));
     expect(new Set(sibMessages).size).toBe(1);
 
-    // The cause text must contain "Mã linh kiện" (missing required device field)
+    // The cause text must contain the conflicting Part Number field.
     expect(sibMessages[0]).toContain("Mã linh kiện");
   });
 

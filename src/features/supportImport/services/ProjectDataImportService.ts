@@ -57,16 +57,18 @@ export class ProjectDataImportService {
     onProgress("Đang kiểm tra tính nhất quán của dữ liệu thiết bị...", 2);
 
     // Reuse pure preview check to find duplicate rows, project conflicts, date issues, etc.
-    const initialSource = prepareProjectDeviceSource(records);
-    const needsSupplierRead = records.some(record => record.preserveExistingSupplier)
+    const rowsWithSerial = records.filter(record => record.serialNumber.trim());
+    let skippedRows = records.length - rowsWithSerial.length;
+    const initialSource = prepareProjectDeviceSource(rowsWithSerial);
+    const needsSupplierRead = rowsWithSerial.some(record => record.preserveExistingSupplier)
       || initialSource.issues.some(issue => issue.code === "EXCEL_CONFLICT" && issue.field === "VendorId");
     const devices = needsSupplierRead ? await this.deviceReader.getAllDevices() : [];
-    const preview = buildProjectImportPreview(records, devices, []);
+    const preview = buildProjectImportPreview(rowsWithSerial, devices, []);
 
     // Check parser basic validation errors
-    const hasParserErrors = records.some(r => ProjectDataParser.getValidationErrors(r).length > 0);
+    const hasParserErrors = rowsWithSerial.some(r => ProjectDataParser.getValidationErrors(r).length > 0);
 
-    const hasMissingProjectCode = records.some(r => !r.projectCode.trim());
+    const hasMissingProjectCode = rowsWithSerial.some(r => !r.projectCode.trim());
 
     // If any row is marked invalid by the preview logic (which includes duplicate keys, project field conflicts, missing names)
     // or has basic parser errors, reject the whole batch to prevent dirty writes.
@@ -76,9 +78,8 @@ export class ProjectDataImportService {
       throw new Error("Không thể nhập dữ liệu vì danh sách được chọn chứa dòng lỗi hoặc mâu thuẫn dữ liệu dự án. Vui lòng kiểm tra lại quá trình phân nhóm hợp lệ.");
     }
 
-    const sourcePreparation = prepareProjectDeviceSource(records, devices);
+    const sourcePreparation = prepareProjectDeviceSource(rowsWithSerial, devices);
     const rowsToImport = sourcePreparation.records;
-    let skippedRows = 0;
     onProgress(`Dữ liệu thiết bị hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 
     if (rowsToImport.length === 0) return { importedRows, failedRows, conflicts, skippedRows };
