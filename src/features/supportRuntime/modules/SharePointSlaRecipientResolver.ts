@@ -12,7 +12,7 @@ import { SharePointSupportTeamRepository } from "../../supportOrganization/repos
 import { SharePointTssEmployeeRepository } from "../../supportOrganization/repositories/SharePointTssEmployeeRepository";
 import type { ISlaTicketRecord } from "./SharePointSlaTicketReader";
 
-/** Resolves warning recipients from the existing ADM assignment model. */
+/** Resolves warning recipients from Ticket context and the existing ADM assignment model. */
 export default class SharePointSlaRecipientResolver {
   private directoryCache?: {
     expiresAt: number;
@@ -50,6 +50,9 @@ export default class SharePointSlaRecipientResolver {
       if (assignee?.displayName) {
         identities.Assignee = [{ email: assigneeEmail, displayName: assignee.displayName }];
       }
+    }
+    if (requestedTargets.has("TicketCreator") && ticket.createdByEmail) {
+      result.TicketCreator!.push(this.normalizeEmail(ticket.createdByEmail));
     }
     if (requestedTargets.has("TeamLead") && ticket.assignedTeamId) {
       result.TeamLead!.push(...await this.resolveTeamLead(String(ticket.assignedTeamId), activeEmployees));

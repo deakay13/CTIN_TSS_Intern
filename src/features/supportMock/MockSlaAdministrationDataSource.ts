@@ -404,7 +404,9 @@ implements ISlaAdministrationDataSource {
           ? ["agent@example.test"]
           : target === "TeamLead"
             ? ["teamlead@example.test"]
-            : ["leadership@example.test"];
+            : target === "TicketCreator"
+              ? ["creator@example.test"]
+              : ["leadership@example.test"];
         return result;
       }, {}),
     };

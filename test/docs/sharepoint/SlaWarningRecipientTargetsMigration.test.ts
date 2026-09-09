@@ -17,6 +17,8 @@ describe("SLA warning recipient target migration", () => {
 
     expect(plan).toEqual({
       createRecipientTargets: true,
+      addTicketCreatorChoice: false,
+      recipientTargetsChoices: ["Assignee", "TeamLead", "Leadership", "TicketCreator"],
       makeLegacyOptional: true,
       makeRecipientTargetsRequired: true,
       updates: [
@@ -24,5 +26,21 @@ describe("SLA warning recipient target migration", () => {
         { id: 2, action: "Leadership", recipientTargets: ["Assignee", "TeamLead", "Leadership"] },
       ],
     });
+  });
+
+  it("plans adding TicketCreator to an existing multi-choice field", () => {
+    const plan = migration.buildMigrationPlan([
+      {
+        InternalName: "RecipientTargets",
+        TypeAsString: "MultiChoice",
+        Required: true,
+        Choices: { results: ["Assignee", "TeamLead", "Leadership"] },
+      },
+    ], []);
+
+    expect(plan).toEqual(expect.objectContaining({
+      addTicketCreatorChoice: true,
+      recipientTargetsChoices: ["Assignee", "TeamLead", "Leadership", "TicketCreator"],
+    }));
   });
 });

@@ -29,6 +29,25 @@ describe("SlaWarningPolicyRepository", () => {
     }));
   });
 
+  it("keeps TicketCreator as a valid persisted recipient target", async () => {
+    const repository = new SlaWarningPolicyRepository({} as never);
+    jest.spyOn(repository, "getAllItems").mockResolvedValue([{
+      Id: 5,
+      SlaDefinitionId: { Id: 12 },
+      MilestoneType: "Response",
+      ThresholdMinutes: 15,
+      ActionType: "Warn",
+      RecipientTargets: ["TicketCreator"],
+      NotificationChannels: ["Email"],
+      IsActive: true,
+      WarningKey: "12:Response:15:Warn",
+    }]);
+
+    const result = await repository.getAll();
+
+    expect(result[0].recipientTargets).toEqual(["TicketCreator"]);
+  });
+
   it("loads legacy rows with action-based recipients when RecipientTargets is not provisioned", async () => {
     const repository = new SlaWarningPolicyRepository({} as never);
     jest.spyOn(repository as never, "getFieldModes" as never).mockResolvedValue({

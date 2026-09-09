@@ -93,6 +93,25 @@ describe("SharePointSlaTicketReader", () => {
     );
   });
 
+  it("reads the SharePoint Created By email for creator notifications", async () => {
+    jest.spyOn(ListRepository.prototype as any, "getItemById").mockResolvedValue(ticket({
+      Author: { Id: 18, EMail: "creator@ctin.vn" },
+    }));
+    const reader = new SharePointSlaTicketReader({} as any);
+
+    await expect(reader.getById(27)).resolves.toEqual(expect.objectContaining({
+      createdByEmail: "creator@ctin.vn",
+    }));
+    expect(ListRepository.prototype.getItemById).toHaveBeenCalledWith(
+      expect.any(String),
+      27,
+      expect.objectContaining({
+        select: expect.arrayContaining(["Author/EMail"]),
+        expand: expect.arrayContaining(["Author"]),
+      }),
+    );
+  });
+
   it("keeps a malformed ProjectId blocking for an in-scope Ticket", async () => {
     jest
       .spyOn(ListRepository.prototype as any, "getItemById")

@@ -303,7 +303,7 @@ export const SlaEventsSection: React.FC<{
           ) : (
             <>
           <section className={styles.eventPagePanel}>
-            <div className={styles.sectionToolbar}>
+            <div className={`${styles.sectionToolbar} ${styles.eventToolbar}`}>
               <div className={styles.eventFilters}>
                 <select
                   aria-label="Lọc trạng thái sự kiện"

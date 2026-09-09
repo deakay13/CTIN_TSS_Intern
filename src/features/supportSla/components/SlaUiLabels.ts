@@ -55,6 +55,7 @@ export const slaWarningActionLabel = (action: string): string => ({
 export const slaWarningRecipientTargetLabel = (target: string): string => ({
   Assignee: "Người xử lý chính",
   TeamLead: "Trưởng nhóm xử lý",
+  TicketCreator: "Người tạo ticket",
   Leadership: "Lãnh đạo",
 })[target] || target;
 

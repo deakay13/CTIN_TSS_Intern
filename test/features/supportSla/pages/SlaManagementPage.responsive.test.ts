@@ -133,6 +133,7 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(notificationPreviewModal).toContain('size={isCompactViewport ? "fullscreen" : "xlarge"}');
     expect(notificationPreviewModal).toContain("SlaMobileCardList");
     expect(notificationPreviewModal).toContain("DataTable");
+    expect(notificationPreviewModal).toContain('scrollMode="page"');
     expect(warningsSection).not.toContain("Quét và gửi cảnh báo");
     expect(warningsSection).not.toContain("Nhật ký cảnh báo");
     expect(warningsSection).not.toContain("notificationLogs");
@@ -148,6 +149,13 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(notificationLogPanel).toContain("{!isMobile && (");
     expect(notificationLogPanel).toContain("vm.replayNotification(command.key)");
     expect(eventsSection).not.toContain('id: "sla-events:controls"');
+  });
+
+  it("keeps the SLA event toolbar from shrinking action labels at desktop width", () => {
+    expect(eventsSection).toContain("styles.eventToolbar");
+    expect(stylesheet).toContain(".eventToolbar");
+    expect(stylesheet).toMatch(/\.eventToolbar\s*\{[\s\S]*?flex-wrap:\s*wrap;/);
+    expect(stylesheet).toMatch(/\.eventToolbar \.catalogActions > button\s*\{[\s\S]*?white-space:\s*nowrap;/);
   });
 
   it("keeps the shared exception catalog available at desktop, tablet and mobile checkpoints", () => {
