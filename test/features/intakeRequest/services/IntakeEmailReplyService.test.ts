@@ -119,6 +119,19 @@ describe("IntakeEmailReplyService", () => {
     );
   });
 
+  it("sends additional CC after the original and required system recipients", async () => {
+    const { service, sender } = createFixture();
+
+    await expect(service.send({
+      ...sendInput,
+      additionalCcRecipients: ["copied@example.com"],
+    })).resolves.toEqual({ status: "sent" });
+
+    expect(sender.send).toHaveBeenCalledWith(expect.objectContaining({
+      ccRecipients: ["support@example.com", "flow.erp@ctin.vn", "copied@example.com"],
+    }));
+  });
+
   it("returns partial success and does not resend when tracking fails", async () => {
     const { service, sender, commandRepository, logRepository } = createFixture();
     commandRepository.updateIntake.mockRejectedValue(new Error("SharePoint unavailable"));

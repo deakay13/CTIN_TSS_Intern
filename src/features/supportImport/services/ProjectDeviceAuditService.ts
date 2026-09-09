@@ -2,7 +2,7 @@ import type { IParsedProjectRecord } from "./ProjectDataParser";
 import { deviceConflictMessage, formatImportValue, formatSourceRows, missingDeviceFieldMessage } from "./ProjectImportMessages";
 import { normalizeProjectSharePointDate } from "./ProjectSharePointDate";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
-import { prepareProjectDeviceSource } from "./ProjectDeviceSourcePolicy";
+import { prepareProjectDeviceSource, shouldIgnoreProjectDeviceSerial } from "./ProjectDeviceSourcePolicy";
 import type {
   IProjectDeviceAuditRepository,
   IProjectDeviceAuditSharePointItem,
@@ -90,7 +90,8 @@ export class ProjectDeviceAuditService {
   ) {}
 
   public async audit(records: readonly IParsedProjectRecord[]): Promise<IProjectDeviceAuditResult> {
-    const devices = await this.repository.getAllDevices();
+    const devices = (await this.repository.getAllDevices())
+      .filter(device => !shouldIgnoreProjectDeviceSerial(device.serialNumber));
     const sourcePreparation = prepareProjectDeviceSource(records, devices);
     const preservedSupplierSerials = new Set(sourcePreparation.records
       .filter(record => record.preserveExistingSupplier).map(record => this.normalizeText(record.serialNumber)));
@@ -106,7 +107,7 @@ export class ProjectDeviceAuditService {
         message: issue.message,
       }));
     });
-    const groups = this.groupRecords(records, issues);
+    const groups = this.groupRecords(sourcePreparation.records, issues);
     const sharePointBySerial = new Map<string, IProjectDeviceAuditSharePointItem>();
 
     devices.forEach(item => {
@@ -285,11 +286,12 @@ export class ProjectDeviceAuditService {
     const sharePointOnlyDeviceCount = issues.filter(issue => issue.code === "SHAREPOINT_ONLY").length;
 
     const sharePointSerials = new Set(devices.map(item => this.normalizeText(item.serialNumber)).filter(Boolean));
-    const existingSourceRowCount = records.filter(record => sharePointSerials.has(this.normalizeText(record.serialNumber))).length;
+    const existingSourceRowCount = sourcePreparation.records
+      .filter(record => sharePointSerials.has(this.normalizeText(record.serialNumber))).length;
 
     return {
       devices,
-      excelRowCount: records.length,
+      excelRowCount: sourcePreparation.records.length,
       excelSerialCount: sourceSerials.size,
       sharePointDeviceCount: devices.length,
       existingSourceRowCount,

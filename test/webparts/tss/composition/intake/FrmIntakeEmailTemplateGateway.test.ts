@@ -1,4 +1,7 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { PowerAutomateEmailService } from "@core/services/PowerAutomateEmailService";
+import { IntakeCommandRepository } from "@features/intakeRequest/repositories/IntakeCommandRepository";
+import IntakeLogRepository from "@features/intakeRequest/repositories/IntakeLogRepository";
 
 import type { IIntakeEmailReplyContext } from
   "@features/intakeRequest/contracts/IIntakeEmailReply";
@@ -313,6 +316,39 @@ describe("createIntakeEmailReplyRuntime", () => {
       }),
       undefined,
     );
+  });
+
+  it.each([undefined, 84])("sends customer replies without an internal portal CTA (ticket %s)", async (ticketId) => {
+    const sendEmail = jest.spyOn(PowerAutomateEmailService.prototype, "sendEmail")
+      .mockResolvedValue(true);
+    const updateIntake = jest.spyOn(IntakeCommandRepository.prototype, "updateIntake")
+      .mockResolvedValue(undefined);
+    const addLog = jest.spyOn(IntakeLogRepository.prototype, "addNotificationLog")
+      .mockResolvedValue(undefined);
+    try {
+      const { runtime } = createRuntime();
+      await expect(runtime.service!.send({
+        context: { ...replyContext, ticketId, sourceCcRecipients: ["copy@ctin.vn"] },
+        selectedTemplateKey: "EMAIL_TEMPLATE_ID::3",
+        recipientEmail: replyContext.recipientEmail!,
+        recipientName: replyContext.recipientName!,
+        subject: "Xác nhận tiếp nhận yêu cầu TSS-202609-0012",
+        body: "Dear anh Cường,\n\nCTIN đã nhận thông tin và sẽ phối hợp xử lý.",
+      })).resolves.toEqual({ status: "sent" });
+
+      const payload = sendEmail.mock.calls[0][0];
+      expect(payload.receiver.email).toBe(replyContext.recipientEmail);
+      expect(payload.cc).toContainEqual({ email: "copy@ctin.vn", name: "copy@ctin.vn" });
+      expect(payload.emailContent).toContain("CTIN đã nhận thông tin và sẽ phối hợp xử lý.");
+      expect(payload.emailContent).not.toContain("Mở cổng hỗ trợ TSS");
+      expect(payload.emailContent).not.toContain("Xem chi tiết phiếu");
+      expect(payload.emailContent).not.toContain("teams.microsoft.com");
+      expect(payload.emailContent).not.toContain('class="tss-cta-wrapper"');
+    } finally {
+      sendEmail.mockRestore();
+      updateIntake.mockRestore();
+      addLog.mockRestore();
+    }
   });
 
   it("stops preparation when the source Intake cannot be loaded for CC", async () => {

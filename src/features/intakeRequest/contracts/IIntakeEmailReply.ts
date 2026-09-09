@@ -58,6 +58,7 @@ export interface IIntakeEmailReplySendInput {
   readonly selectedTemplateKey: string;
   readonly recipientEmail: string;
   readonly recipientName: string;
+  readonly additionalCcRecipients?: readonly string[];
   readonly subject: string;
   readonly body: string;
 }

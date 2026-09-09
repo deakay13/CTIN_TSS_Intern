@@ -132,10 +132,17 @@ export const IntakeEmailReplyModal: React.FC<IIntakeEmailReplyModalProps> = ({
           error={vm.fieldErrors.subject}
           required
         />
+        <InlineAlert
+          type="info"
+          message={vm.requiredCcRecipients
+            ? `CC tự động: ${vm.requiredCcRecipients}`
+            : undefined}
+        />
         <CustomTextField
-          label="CC"
-          value={vm.ccRecipients}
-          readOnly
+          label="CC bổ sung"
+          value={vm.additionalCcRecipients}
+          onChange={vm.setAdditionalCcRecipients}
+          placeholder="Nhập địa chỉ email, ngăn cách bằng dấu ; hoặc ,"
           multiline
           rows={2}
           disabled={disabled}

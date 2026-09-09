@@ -22,4 +22,15 @@ describe("IntakeEmailReplyRecipientPolicy", () => {
       cc: ["support@example.com", "flow.erp@ctin.vn"],
     });
   });
+
+  it("adds manual CC after the original and required system recipients", () => {
+    expect(resolveIntakeEmailReplyRecipients(
+      "customer@example.com",
+      ["support@example.com"],
+      ["COPIED@example.com", "support@example.com"],
+    )).toEqual({
+      to: ["customer@example.com"],
+      cc: ["support@example.com", "flow.erp@ctin.vn", "copied@example.com"],
+    });
+  });
 });

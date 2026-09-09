@@ -12,11 +12,12 @@ export const splitIntakeEmailRecipients = (value: string): string[] => value
 export const resolveIntakeEmailReplyRecipients = (
   to: string,
   sourceCc: readonly string[] = [],
+  additionalCc: readonly string[] = [],
 ): { readonly to: readonly string[]; readonly cc: readonly string[] } => {
   const toRecipients = Array.from(new Set(splitIntakeEmailRecipients(to)));
   const seen = new Set(toRecipients);
   const cc: string[] = [];
-  for (const value of [...sourceCc, INTAKE_SYSTEM_CC_EMAIL]) {
+  for (const value of [...sourceCc, INTAKE_SYSTEM_CC_EMAIL, ...additionalCc]) {
     const email = value.trim().toLowerCase();
     if (!seen.has(email)) {
       seen.add(email);

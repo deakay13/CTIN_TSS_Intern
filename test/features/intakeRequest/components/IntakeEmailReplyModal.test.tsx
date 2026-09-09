@@ -102,7 +102,9 @@ const vm = {
   }],
   selectedTemplateKey: "template-1",
   recipientEmail: "khachhang@example.com",
+  requiredCcRecipients: "support@example.com; flow.erp@ctin.vn",
   ccRecipients: "support@example.com; flow.erp@ctin.vn",
+  additionalCcRecipients: "",
   ccWarning: undefined as string | undefined,
   ccError: undefined as string | undefined,
   subject: "Đã tiếp nhận",
@@ -117,6 +119,7 @@ const vm = {
   success: undefined as string | undefined,
   fieldErrors: {} as Record<string, string | undefined>,
   setRecipientEmail: jest.fn(),
+  setAdditionalCcRecipients: jest.fn(),
   setSubject: jest.fn(),
   setBody: jest.fn(),
   selectTemplate: jest.fn(),
@@ -135,7 +138,7 @@ describe("IntakeEmailReplyModal", () => {
     });
   });
 
-  it("renders Vietnamese form labels and the recommended FRM choice", () => {
+  it("renders automatic CC separately from the additional CC input", () => {
     const renderer = create(
       <IntakeEmailReplyModal
         isOpen
@@ -148,8 +151,14 @@ describe("IntakeEmailReplyModal", () => {
     expect(renderer.root.findByProps({ "aria-label": "Mẫu email" }).props.value).toBe("template-1");
     expect(JSON.stringify(renderer.toJSON())).toContain("Mẫu xác nhận — Khách hàng: CUST-01");
     expect(renderer.root.findByProps({ "aria-label": "Email người nhận" }).props.type).toBe("email");
-    expect(renderer.root.findByProps({ "aria-label": "CC" }).props.value).toContain("flow.erp@ctin.vn");
-    expect(renderer.root.findByProps({ "aria-label": "CC" }).props.readOnly).toBe(true);
+    expect(JSON.stringify(renderer.toJSON())).toContain(
+      "CC tự động: support@example.com; flow.erp@ctin.vn",
+    );
+    const ccField = renderer.root.findByProps({ "aria-label": "CC bổ sung" });
+    expect(ccField.props.value).toBe("");
+    expect(ccField.props.readOnly).toBeUndefined();
+    act(() => ccField.props.onChange({ target: { value: "copied@example.com" } }));
+    expect(vm.setAdditionalCcRecipients).toHaveBeenCalledWith("copied@example.com");
     expect(renderer.root.findByProps({ "aria-label": "Nội dung email" })).toBeDefined();
   });
 
@@ -235,8 +244,13 @@ describe("IntakeEmailReplyModal", () => {
     expect(renderer.root.findByProps({ "aria-label": "Mẫu email" }).props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "aria-label": "Email người nhận" }).props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "aria-label": "Tiêu đề email" }).props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "aria-label": "CC bổ sung" }).props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "aria-label": "Nội dung email" }).props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "data-label": "Gửi email" }).props.disabled).toBe(true);
-    expect(renderer.root.findByProps({ role: "alert" }).children.join("")).toContain("Phiếu chưa được phân công kỹ sư");
+    expect(
+      renderer.root
+        .findAllByProps({ role: "alert" })
+        .some((alert) => alert.children.join("").includes("Phiếu chưa được phân công kỹ sư")),
+    ).toBe(true);
   });
 });

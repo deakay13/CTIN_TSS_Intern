@@ -80,6 +80,10 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().subject).toBe("Đã tiếp nhận INT-0001");
     expect(hook.getResult().body).toBe("Kính gửi Nguyễn Văn A");
     expect(hook.getResult().recipientEmail).toBe("first@example.com");
+    expect(hook.getResult().requiredCcRecipients).toBe(
+      "support@example.com; flow.erp@ctin.vn",
+    );
+    expect(hook.getResult().additionalCcRecipients).toBe("");
     expect(hook.getResult().ccRecipients).toBe("support@example.com; flow.erp@ctin.vn");
     expect(hook.getResult().ccWarning).toBeUndefined();
     hook.unmount();
@@ -103,6 +107,55 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().subject).toBe("Tiêu đề đã chỉnh");
     expect(hook.getResult().body).toBe("Nội dung đã chỉnh");
     expect(service.prepare).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
+
+  it("allows additional CC recipients while preserving the original and system CC", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: firstContext,
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    act(() => hook.getResult().setAdditionalCcRecipients("copied@example.com"));
+
+    expect(hook.getResult().additionalCcRecipients).toBe("copied@example.com");
+    expect(hook.getResult().ccRecipients).toBe(
+      "support@example.com; flow.erp@ctin.vn; copied@example.com",
+    );
+
+    await act(async () => {
+      await hook.getResult().send();
+    });
+
+    expect(service.send).toHaveBeenCalledWith(expect.objectContaining({
+      context: expect.objectContaining({
+        sourceCcRecipients: ["support@example.com"],
+      }),
+      additionalCcRecipients: ["copied@example.com"],
+    }));
+    hook.unmount();
+  });
+
+  it("blocks sending when an added CC recipient is invalid", async () => {
+    const service = createService();
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: firstContext,
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    act(() => hook.getResult().setAdditionalCcRecipients("invalid-address"));
+
+    expect(hook.getResult().ccError).toBe("Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.");
+    expect(hook.getResult().canSend).toBe(false);
     hook.unmount();
   });
 

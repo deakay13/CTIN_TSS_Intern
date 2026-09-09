@@ -147,6 +147,17 @@ describe("createProjectImportPlan – sibling held-row messages", () => {
     expect(p.heldRows).toEqual([]);
   });
 
+  it("does not include internal-whitespace serials in the preview, held rows, or import plan", () => {
+    const ignored = rec({ sourceRow: 7, serialNumber: "20 module", projectCode: "PROJ-B", projectName: "" });
+    const valid = rec({ sourceRow: 8, serialNumber: "SN-GOOD", projectCode: "PROJ-B", projectName: "Dự án B" });
+
+    const p = plan([ignored, valid], [], []);
+
+    expect(p.comparisonRows.map(row => row.sourceRow)).toEqual([8]);
+    expect(p.heldRows).toEqual([]);
+    expect(p.eligibleRecords).toEqual([expect.objectContaining({ sourceRow: 8 })]);
+  });
+
   // -------------------------------------------------------------------------
   // 3. Invalid updatedDate error: sibling must reference the actual cause.
   // -------------------------------------------------------------------------

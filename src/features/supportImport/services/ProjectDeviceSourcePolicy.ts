@@ -51,12 +51,22 @@ export function isBlockingProjectDeviceSourceIssueCode(code: string): code is Pr
     || code === "EXCEL_MISSING_REQUIRED_VALUE";
 }
 
+/**
+ * Descriptions such as "2 module" are not device serial numbers. They are
+ * deliberately excluded from both reconciliation and import without a warning.
+ */
+export function shouldIgnoreProjectDeviceSerial(serialNumber: string): boolean {
+  return /\s/.test(String(serialNumber || "").trim());
+}
+
 export function prepareProjectDeviceSource(
   records: readonly IPreparedProjectRecord[],
   devices: readonly IProjectDeviceAuditSharePointItem[] = [],
 ): IProjectDeviceSourcePreparation {
   const issues: IProjectDeviceSourceIssue[] = [];
-  const preparedRecords = records.map(record => ({ ...record }));
+  const preparedRecords = records
+    .filter(record => !shouldIgnoreProjectDeviceSerial(record.serialNumber))
+    .map(record => ({ ...record }));
   const groups = new Map<string, IPreparedProjectRecord[]>();
   const supplierGroups = new Map<string, IPreparedProjectRecord[]>();
   const devicesBySerial = new Map<string, IProjectDeviceAuditSharePointItem[]>();

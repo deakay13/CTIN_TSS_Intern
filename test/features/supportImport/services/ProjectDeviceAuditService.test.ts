@@ -134,6 +134,23 @@ describe("ProjectDeviceAuditService", () => {
     ]));
   });
 
+  it("excludes serials containing internal whitespace from reconciliation and all audit counts", async () => {
+    const service = new ProjectDeviceAuditService(repositoryWith([
+      device({ id: 99, serialNumber: "20 module", deviceCode: "20 module" }),
+    ]));
+
+    const result = await service.audit([
+      record({ sourceRow: 8, serialNumber: "2 module", projectName: "" }),
+    ]);
+
+    expect(result.issues).toEqual([]);
+    expect(result.devices).toEqual([]);
+    expect(result).toMatchObject({
+      excelRowCount: 0, excelSerialCount: 0, sharePointDeviceCount: 0,
+      existingSourceRowCount: 0, newDeviceCount: 0, sharePointOnlyDeviceCount: 0,
+    });
+  });
+
   it("does not count new devices or SharePoint-only devices as attention-worthy — they are expected, not data problems", async () => {
     const service = new ProjectDeviceAuditService(repositoryWith([
       device({ id: 99, serialNumber: "SP-ONLY", deviceCode: "SP-ONLY" }),

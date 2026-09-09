@@ -10,6 +10,11 @@ interface IEmailSender {
   sendEmail(payload: IEmailNotificationPayload): Promise<boolean>;
 }
 
+interface IPlainTextPowerAutomateEmailSenderOptions {
+  readonly includeGreeting?: boolean;
+  readonly includePortalCta?: boolean;
+}
+
 /**
  * Converts the canonical plain-text email body into safe HTML for Outlook.
  * Email templates are authored as plain text, so HTML is escaped instead of
@@ -32,7 +37,10 @@ export const plainTextEmailBodyToHtml = (body: string): string => body
  * standard HTML envelope so individual business adapters do not duplicate it.
  */
 export class PlainTextPowerAutomateEmailSender implements IEmailSender {
-  public constructor(private readonly sender: IEmailSender) {}
+  public constructor(
+    private readonly sender: IEmailSender,
+    private readonly options: IPlainTextPowerAutomateEmailSenderOptions = {},
+  ) {}
 
   public sendEmail(payload: IEmailNotificationPayload): Promise<boolean> {
     const emailContent = isStandardEmailHtml(payload.emailContent)
@@ -41,14 +49,14 @@ export class PlainTextPowerAutomateEmailSender implements IEmailSender {
         brandName: "CTIN - TSS",
         headerTitle: "HỆ THỐNG QUẢN LÝ HỖ TRỢ KỸ THUẬT CTIN - TSS",
         title: payload.subject,
-        greeting: payload.receiver.name
+        greeting: this.options.includeGreeting !== false && payload.receiver.name
           ? `Kính gửi ${payload.receiver.name},`
           : undefined,
         details: payload.ticketCode
           ? [{ label: "Mã phiếu", value: payload.ticketCode }]
           : undefined,
         contentText: payload.emailContent,
-        cta: {
+        cta: this.options.includePortalCta === false ? undefined : {
           label: payload.ticketId ? "Xem chi tiết phiếu" : "Mở cổng hỗ trợ TSS",
           url: payload.ticketId
             ? generateDeepLinkWithParams(

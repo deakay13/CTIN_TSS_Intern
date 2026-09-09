@@ -5,7 +5,7 @@ import { ProjectDataParser, IParsedProjectRecord, IColumnMapping } from "../serv
 import type { IProjectDataImportResult } from "../services/ProjectDataImportService";
 import type { IProjectDeviceAuditResult } from "../services/ProjectDeviceAuditService";
 import { ProjectDeviceAuditWorkbook } from "../services/ProjectDeviceAuditWorkbook";
-import { isBlockingProjectDeviceSourceIssueCode } from "../services/ProjectDeviceSourcePolicy";
+import { isBlockingProjectDeviceSourceIssueCode, shouldIgnoreProjectDeviceSerial } from "../services/ProjectDeviceSourcePolicy";
 import type { IProjectDataImportDependencies } from "../models/IProjectDataImportDependencies";
 import type { IProjectImportComparisonRow, IProjectImportPlan } from "../models/IProjectImportComparison";
 import { createProjectImportPlan } from "../services/ProjectImportPlan";
@@ -116,7 +116,7 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
         : step.id === "mapping" ? { ...step, status: "in_progress" } : step));
       const mapping = await ProjectDataParser.detectColumnMapping(selectedFile);
       if (!active()) return;
-      const rowErrors = parsed.flatMap(record => {
+      const rowErrors = parsed.filter(record => !shouldIgnoreProjectDeviceSerial(record.serialNumber)).flatMap(record => {
         const errors = ProjectDataParser.getValidationErrors(record);
         return errors.length ? [{ sourceRow: record.sourceRow || 0, message: errors.join(" ") }] : [];
       });
@@ -183,7 +183,14 @@ export function useProjectDataImportVM(options: IProjectDataImportVMOptions) {
       if (mounted.current) setError("Không thể nhập dữ liệu. " + errorMessage);
     }
     try {
-      await options.dependencies.historyService.save({ fileName: file.name, records, currentUser: options.currentUser, result: importResult, errorMessage, heldRows: importPlan.heldRows });
+      await options.dependencies.historyService.save({
+        fileName: file.name,
+        records: records.filter(record => !shouldIgnoreProjectDeviceSerial(record.serialNumber)),
+        currentUser: options.currentUser,
+        result: importResult,
+        errorMessage,
+        heldRows: importPlan.heldRows,
+      });
     } catch (failure) {
       console.error(JSON.stringify({ event: "project-data-import-batch-log-failed", error: failure instanceof Error ? failure.message : String(failure) }));
       if (mounted.current) setHistoryWarning(`Không lưu đầy đủ lịch sử nhập: ${failure instanceof Error ? failure.message : "Không nhận được phản hồi hợp lệ từ hệ thống."} Kết quả nhập ở trên không thay đổi.`);

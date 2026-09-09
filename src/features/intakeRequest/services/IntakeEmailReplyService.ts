@@ -45,11 +45,13 @@ export default class IntakeEmailReplyService implements IIntakeEmailReplyService
     input: IIntakeEmailReplySendInput,
   ): Promise<IntakeEmailReplySendResult> {
     const recipients = resolveIntakeEmailReplyRecipients(
-      input.recipientEmail, input.context.sourceCcRecipients,
+      input.recipientEmail,
+      input.context.sourceCcRecipients,
+      input.additionalCcRecipients,
     );
     this.validate(input);
     if (!recipients.cc.every(isValidIntakeEmailAddress)) {
-      throw new Error("Danh sách CC của email gốc không hợp lệ. Vui lòng kiểm tra dữ liệu thư nhận.");
+      throw new Error("Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.");
     }
     const normalizedInput = { ...input, recipientEmail: recipients.to.join(";") };
 

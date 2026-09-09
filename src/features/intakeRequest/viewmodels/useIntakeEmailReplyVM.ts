@@ -49,6 +49,7 @@ export const useIntakeEmailReplyVM = ({
   const [recipientEmail, setRecipientEmailState] = React.useState("");
   const [recipientName, setRecipientName] = React.useState("");
   const [sourceCcRecipients, setSourceCcRecipients] = React.useState<readonly string[] | undefined>();
+  const [additionalCcRecipients, setAdditionalCcRecipientsState] = React.useState("");
   const [subject, setSubjectState] = React.useState("");
   const [body, setBodyState] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
@@ -62,13 +63,19 @@ export const useIntakeEmailReplyVM = ({
   const [loadAttempt, setLoadAttempt] = React.useState(0);
 
   const contextKey = context ? JSON.stringify(context) : "";
+  const requiredCcRecipients = resolveIntakeEmailReplyRecipients(
+    recipientEmail,
+    sourceCcRecipients,
+  ).cc;
   const ccRecipients = resolveIntakeEmailReplyRecipients(
-    recipientEmail, sourceCcRecipients,
+    recipientEmail,
+    sourceCcRecipients,
+    splitIntakeEmailRecipients(additionalCcRecipients),
   ).cc;
   const ccError = ccRecipients.every(isValidIntakeEmailAddress)
-    ? undefined : "Danh sách CC của email gốc không hợp lệ. Vui lòng kiểm tra dữ liệu thư nhận.";
+    ? undefined : "Danh sách CC không hợp lệ. Vui lòng kiểm tra lại.";
   const ccWarning = context?.intakeId !== undefined && sourceCcRecipients === undefined
-    ? "Thư này chưa lưu hoặc chưa đọc được CC gốc. Danh sách bên dưới chỉ có email hệ thống; chưa thể tự lấy đủ CC của khách hàng."
+    ? "Thư này chưa lưu hoặc chưa đọc được CC gốc. Danh sách đã có email hệ thống; vui lòng bổ sung CC của khách hàng nếu cần."
     : undefined;
 
   React.useEffect(() => {
@@ -77,6 +84,7 @@ export const useIntakeEmailReplyVM = ({
     setRecipientEmailState(context?.recipientEmail || "");
     setRecipientName(context?.recipientName || "");
     setSourceCcRecipients(context?.sourceCcRecipients);
+    setAdditionalCcRecipientsState("");
     setSubjectState("");
     setBodyState("");
     setIsSending(false);
@@ -174,6 +182,11 @@ export const useIntakeEmailReplyVM = ({
     setFieldErrors((current) => ({ ...current, recipientEmail: undefined }));
   }, []);
 
+  const setAdditionalCcRecipients = React.useCallback((value: string) => {
+    setAdditionalCcRecipientsState(value);
+    setFieldErrors((current) => ({ ...current, ccRecipients: undefined }));
+  }, []);
+
   const setSubject = React.useCallback((value: string) => {
     setSubjectState(value);
     setFieldErrors((current) => ({ ...current, subject: undefined }));
@@ -219,6 +232,7 @@ export const useIntakeEmailReplyVM = ({
         selectedTemplateKey: selectedTemplateKey!,
         recipientEmail,
         recipientName,
+        additionalCcRecipients: splitIntakeEmailRecipients(additionalCcRecipients),
         subject,
         body,
       });
@@ -246,6 +260,7 @@ export const useIntakeEmailReplyVM = ({
     onSent,
     onSendFailed,
     onSendWarning,
+    additionalCcRecipients,
     recipientEmail,
     recipientName,
     runtime.service,
@@ -287,7 +302,9 @@ export const useIntakeEmailReplyVM = ({
     isSending,
     isSendLocked,
     canSend: canSend && !ccError,
+    requiredCcRecipients: requiredCcRecipients.join("; "),
     ccRecipients: ccRecipients.join("; "),
+    additionalCcRecipients,
     ccWarning,
     ccError,
     error,
@@ -296,6 +313,7 @@ export const useIntakeEmailReplyVM = ({
     canRetry,
     fieldErrors,
     setRecipientEmail,
+    setAdditionalCcRecipients,
     setSubject,
     setBody,
     selectTemplate,

@@ -1,7 +1,7 @@
 import { SPHttpClient } from "@microsoft/sp-http";
 import { ProjectDataImportRepository, type IProjectDataImportRepository, type IProjectImportConflict } from "../repositories/ProjectDataImportRepository";
 import { IParsedProjectRecord, ProjectDataParser } from "./ProjectDataParser";
-import { prepareProjectDeviceSource, type IPreparedProjectRecord } from "./ProjectDeviceSourcePolicy";
+import { prepareProjectDeviceSource, shouldIgnoreProjectDeviceSerial, type IPreparedProjectRecord } from "./ProjectDeviceSourcePolicy";
 import { ProjectDeviceAuditRepository, type IProjectDeviceAuditRepository } from "../repositories/ProjectDeviceAuditRepository";
 import { buildProjectImportPreview } from "./ProjectImportComparison";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
@@ -58,17 +58,18 @@ export class ProjectDataImportService {
 
     // Reuse pure preview check to find duplicate rows, project conflicts, date issues, etc.
     const rowsWithSerial = records.filter(record => record.serialNumber.trim());
+    const importableRecords = rowsWithSerial.filter(record => !shouldIgnoreProjectDeviceSerial(record.serialNumber));
     let skippedRows = records.length - rowsWithSerial.length;
-    const initialSource = prepareProjectDeviceSource(rowsWithSerial);
-    const needsSupplierRead = rowsWithSerial.some(record => record.preserveExistingSupplier)
+    const initialSource = prepareProjectDeviceSource(importableRecords);
+    const needsSupplierRead = importableRecords.some(record => record.preserveExistingSupplier)
       || initialSource.issues.some(issue => issue.code === "EXCEL_CONFLICT" && issue.field === "VendorId");
     const devices = needsSupplierRead ? await this.deviceReader.getAllDevices() : [];
-    const preview = buildProjectImportPreview(rowsWithSerial, devices, []);
+    const preview = buildProjectImportPreview(importableRecords, devices, []);
 
     // Check parser basic validation errors
-    const hasParserErrors = rowsWithSerial.some(r => ProjectDataParser.getValidationErrors(r).length > 0);
+    const hasParserErrors = importableRecords.some(r => ProjectDataParser.getValidationErrors(r).length > 0);
 
-    const hasMissingProjectCode = rowsWithSerial.some(r => !r.projectCode.trim());
+    const hasMissingProjectCode = importableRecords.some(r => !r.projectCode.trim());
 
     // If any row is marked invalid by the preview logic (which includes duplicate keys, project field conflicts, missing names)
     // or has basic parser errors, reject the whole batch to prevent dirty writes.
@@ -78,7 +79,7 @@ export class ProjectDataImportService {
       throw new Error("Không thể nhập dữ liệu vì danh sách được chọn chứa dòng lỗi hoặc mâu thuẫn dữ liệu dự án. Vui lòng kiểm tra lại quá trình phân nhóm hợp lệ.");
     }
 
-    const sourcePreparation = prepareProjectDeviceSource(rowsWithSerial, devices);
+    const sourcePreparation = prepareProjectDeviceSource(importableRecords, devices);
     const rowsToImport = sourcePreparation.records;
     onProgress(`Dữ liệu thiết bị hợp lệ. Đang xử lý ${rowsToImport.length} dòng...`, 5);
 

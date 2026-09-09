@@ -12,6 +12,12 @@ jest.mock("@features/supportImport/services/ProjectDataParser", () => ({
     getValidationErrors: jest.fn(),
   },
 }));
+jest.mock("@features/supportImport/services/ProjectDeviceAuditWorkbook", () => ({
+  ProjectDeviceAuditWorkbook: { create: jest.fn() },
+}));
+jest.mock("@features/supportImport/services/ProjectImportHeldWorkbook", () => ({
+  ProjectImportHeldWorkbook: { create: jest.fn() },
+}));
 
 const parser = ProjectDataParser as jest.Mocked<typeof ProjectDataParser>;
 
@@ -55,7 +61,10 @@ function dependencies(overrides: Partial<IProjectDataImportDependencies> = {}): 
       audit: jest.fn().mockResolvedValue(emptyAudit),
       createCsv: jest.fn().mockReturnValue({ fileName: "doi-soat.csv", mimeType: "text/csv;charset=utf-8", content: "" }),
     },
-    previewService: { preview: jest.fn().mockResolvedValue([]) },
+    previewService: { preview: jest.fn().mockImplementation(async (records: IParsedProjectRecord[]) => records.map(source => ({
+      sourceRow: source.sourceRow || 0, projectCode: source.projectCode, serialNumber: source.serialNumber,
+      status: "new", details: [], messages: [],
+    }))) },
     importService: { importData: jest.fn().mockResolvedValue({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 }) },
     historyService: { list: jest.fn(), read: jest.fn(), save: jest.fn().mockResolvedValue(undefined) },
     ...overrides,
@@ -127,6 +136,20 @@ describe("useProjectDataImportVM guard behavior", () => {
     await act(async () => { await hook.latest().startImport(); });
     expect(hook.latest().error).toContain("2 dòng cần xử lý");
     expect(deps.importService.importData).not.toHaveBeenCalled();
+    hook.renderer.unmount();
+  });
+
+  it("does not show validation messages for description-like serials with internal whitespace", async () => {
+    parser.parse.mockResolvedValue([{ ...record, serialNumber: "20 module", projectName: "" }]);
+    parser.getValidationErrors.mockReturnValue(["Thiếu tên dự án"]);
+    const hook = await renderVM(dependencies({ previewService: { preview: jest.fn().mockResolvedValue([]) } }));
+
+    await act(async () => { await hook.latest().handleFileChange(testFile()); });
+
+    expect(hook.latest().previewErrors).toEqual([]);
+    expect(hook.latest().comparisonRows).toEqual([]);
+    expect(hook.latest().reviewRowCount).toBe(0);
+    expect(hook.latest().statusMessage).toContain("0 dòng có lỗi");
     hook.renderer.unmount();
   });
 

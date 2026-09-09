@@ -118,6 +118,35 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
+  it("does not write description-like serials containing internal whitespace", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const result = await service.importData([
+      { ...record(2, "PRJ-01"), serialNumber: "20 module", projectName: "" },
+      record(3, "PRJ-01"),
+    ], jest.fn());
+
+    expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(1);
+    expect(repository.findOrCreateDevice).toHaveBeenCalledWith(expect.objectContaining({ sourceRow: 3 }), { id: 2, unknownId: 35 });
+    expect(result).toEqual({ importedRows: 1, failedRows: [], conflicts: [], skippedRows: 0 });
+    consoleInfo.mockRestore();
+  });
+
+  it("does not call SharePoint for a batch containing only description-like serials", async () => {
+    const repository = createRepository();
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+
+    await expect(service.importData([{ ...record(2, "PRJ-01"), serialNumber: "2 module" }], jest.fn()))
+      .resolves.toEqual({ importedRows: 0, failedRows: [], conflicts: [], skippedRows: 0 });
+
+    expect(repository.findOrCreateCustomer).not.toHaveBeenCalled();
+    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
+    expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
+    expect(repository.upsertProject).not.toHaveBeenCalled();
+  });
+
   it("continues processing rows whose device already exists so project associations are preserved", async () => {
     const repository = createRepository();
     repository.getExistingSerialNumbers.mockResolvedValue(new Set(["sn-2"]));

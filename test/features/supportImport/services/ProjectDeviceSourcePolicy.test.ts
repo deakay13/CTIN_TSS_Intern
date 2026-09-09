@@ -88,6 +88,16 @@ describe("ProjectDeviceSourcePolicy", () => {
     expect(result.issues).toEqual([]);
   });
 
+  it("excludes description-like serials with internal whitespace without creating an issue", () => {
+    const result = prepareProjectDeviceSource([
+      record({ sourceRow: 8, serialNumber: "2 module" }),
+      record({ sourceRow: 9, serialNumber: " SN-09 " }),
+    ]);
+
+    expect(result.issues).toEqual([]);
+    expect(result.records).toEqual([expect.objectContaining({ sourceRow: 9, serialNumber: " SN-09 " })]);
+  });
+
   it("only flags conflicting device data when the serial repeats within the same project", () => {
     const differentProjects = prepareProjectDeviceSource([
       record({ sourceRow: 2, projectCode: "PRJ-01", deviceName: "Router", partNumber: "PN-01", startDateSup: "2025-01-01" }),

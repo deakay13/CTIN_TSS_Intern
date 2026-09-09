@@ -48,6 +48,62 @@ describe("plain text Power Automate email sender", () => {
     expect(forwarded.emailContent).not.toContain("?ticketId=");
   });
 
+  it("can omit the generated recipient greeting", async () => {
+    const sendEmail = jest.fn().mockResolvedValue(true);
+    const sender = new PlainTextPowerAutomateEmailSender(
+      { sendEmail },
+      { includeGreeting: false },
+    );
+    const payload: IEmailNotificationPayload = {
+      receiver: { email: "tester02@ctin.vn", name: "Tester 02" },
+      subject: "Xác nhận tiếp nhận",
+      emailContent: "Dear anh Tester 02,",
+    };
+
+    await expect(sender.sendEmail(payload)).resolves.toBe(true);
+
+    const forwarded = sendEmail.mock.calls[0][0];
+    expect(forwarded.emailContent).not.toContain("Kính gửi Tester 02,");
+    expect(forwarded.emailContent).toContain("Dear anh Tester 02,");
+  });
+
+  it.each([undefined, 84])("can omit the generated portal CTA (ticket %s)", async (ticketId) => {
+    const sendEmail = jest.fn().mockResolvedValue(true);
+    const sender = new PlainTextPowerAutomateEmailSender(
+      { sendEmail },
+      { includePortalCta: false },
+    );
+
+    await sender.sendEmail({
+      receiver: { email: "customer@example.com", name: "Khách hàng" },
+      subject: "Xác nhận tiếp nhận",
+      emailContent: "CTIN đã nhận thông tin.",
+      ticketId,
+    });
+
+    const html = sendEmail.mock.calls[0][0].emailContent;
+    expect(html).toContain("CTIN đã nhận thông tin.");
+    expect(html).not.toContain("Mở cổng hỗ trợ TSS");
+    expect(html).not.toContain("Xem chi tiết phiếu");
+    expect(html).not.toContain("teams.microsoft.com");
+    expect(html).not.toContain('class="tss-cta-wrapper"');
+  });
+
+  it("keeps the portal CTA by default for notifications without a ticket", async () => {
+    const sendEmail = jest.fn().mockResolvedValue(true);
+    const sender = new PlainTextPowerAutomateEmailSender({ sendEmail });
+
+    await sender.sendEmail({
+      receiver: { email: "agent@ctin.vn", name: "Kỹ sư" },
+      subject: "Thông báo nội bộ",
+      emailContent: "Có yêu cầu mới.",
+    });
+
+    const html = sendEmail.mock.calls[0][0].emailContent;
+    expect(html).toContain("Mở cổng hỗ trợ TSS");
+    expect(html).toContain(ticketDeepLinkBase);
+  });
+
   it("passes through standard HTML email content without double-escaping", async () => {
     const sendEmail = jest.fn().mockResolvedValue(true);
     const sender = new PlainTextPowerAutomateEmailSender({ sendEmail });

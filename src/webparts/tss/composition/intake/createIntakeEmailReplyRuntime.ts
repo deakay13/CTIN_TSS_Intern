@@ -115,6 +115,7 @@ export const createIntakeEmailReplyRuntime = (
   const ticketStore = new SharePointTicketStore(context);
   const emailService = new PlainTextPowerAutomateEmailSender(
     new PowerAutomateEmailService(context),
+    { includeGreeting: false, includePortalCta: false },
   );
   const gateway = new FrmIntakeEmailTemplateGateway(
     frm.services.runtimeEmailService,
