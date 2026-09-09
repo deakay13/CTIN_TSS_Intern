@@ -96,6 +96,9 @@ export class IntakeCommandRepository implements IIntakeCommandRepository {
     if (sourceMessageId) fields.SourceMessageId = sourceMessageId;
     if (intake.contentHash) fields.ContentHash = intake.contentHash;
     if (intake.note) fields.Note = intake.note;
+    if (intake.emailCcRecipients !== undefined) {
+      fields.CcRecipientsJson = JSON.stringify(intake.emailCcRecipients);
+    }
     if (intake.suggestedCustomerRawId) fields.SuggestedCustomerIdId = intake.suggestedCustomerRawId;
     if (intake.suggestedProjectRawId) fields.SuggestedProjectIdId = intake.suggestedProjectRawId;
     if (intake.suggestedDeviceRawId) fields.SuggestedDeviceIdId = intake.suggestedDeviceRawId;

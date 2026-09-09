@@ -1,4 +1,5 @@
 import * as React from "react";
+import { EMAIL_PHASE_2_UI } from "../../../config/emailPhase2Ui";
 import {
   DefaultButton,
   Icon,
@@ -276,7 +277,7 @@ export const RmaDetailPageContent: React.FC<IRmaDetailPageContentProps> = ({ rma
             </div>
           </section>
 
-          <CommunicationCard vm={vm} />
+          {EMAIL_PHASE_2_UI.ticketConversations && <CommunicationCard vm={vm} />}
         </div>
 
         <div className={styles.detailSideColumn}>

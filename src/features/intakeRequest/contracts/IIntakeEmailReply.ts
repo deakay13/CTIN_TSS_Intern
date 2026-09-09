@@ -31,6 +31,7 @@ export interface IIntakeEmailTemplateChoiceSet {
   readonly choices: readonly IIntakeEmailTemplateChoice[];
   readonly recommendedKey?: string;
   readonly warning?: string;
+  readonly sourceCcRecipients?: readonly string[];
 }
 
 export interface IIntakeEmailTemplateGateway {

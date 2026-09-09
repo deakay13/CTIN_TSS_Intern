@@ -1,4 +1,5 @@
 import * as React from "react";
+import { EMAIL_PHASE_2_UI } from "../../../config/emailPhase2Ui";
 import {
   Checkbox,
   Link,
@@ -47,6 +48,7 @@ const reopenStatusLabels: Readonly<Record<RmaStatus, string>> = {
 
 export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
   const action = props.action;
+  const selectedEvidenceKeys = EMAIL_PHASE_2_UI.ticketConversations ? props.selectedEvidenceKeys : [];
   const [reason, setReason] = React.useState("");
   const [date, setDate] = React.useState(() => new Date().toISOString().slice(0, 10));
   const [outcome, setOutcome] = React.useState<RmaOutcome>(props.rmaCase.outcomeType === "Pending" ? "Repair" : props.rmaCase.outcomeType);
@@ -69,7 +71,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
     setCorrectedVendorSr(props.rmaCase.vendorSrNumber || "");
     setCorrectedVendorRma(props.rmaCase.vendorRmaNumber || "");
     setCorrectedNotes(props.rmaCase.notes || "");
-    void props.loadEvidence().catch((): void => undefined);
+    if (EMAIL_PHASE_2_UI.ticketConversations) void props.loadEvidence().catch((): void => undefined);
   }, [props.action?.key, props.action?.reopenTargets, props.rmaCase.id]);
 
   const buildCorrectionPatch = (): IRmaCasePatch => {
@@ -89,8 +91,10 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
       setError("Vui lòng nhập lý do có ít nhất 5 ký tự.");
       return false;
     }
-    if (action.key === "processing" && reason.trim().length < 5 && props.selectedEvidenceKeys.length === 0) {
-      setError("Nhập ghi chú phản hồi hãng ít nhất 5 ký tự hoặc chọn một bằng chứng.");
+    if (action.key === "processing" && reason.trim().length < 5 && selectedEvidenceKeys.length === 0) {
+      setError(EMAIL_PHASE_2_UI.ticketConversations
+        ? "Nhập ghi chú phản hồi hãng ít nhất 5 ký tự hoặc chọn một bằng chứng."
+        : "Nhập ghi chú phản hồi hãng có ít nhất 5 ký tự.");
       return false;
     }
     if (action.key === "reopen" && !reopenTarget) {
@@ -133,7 +137,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
       reason: reason.trim() || undefined,
       outcomeType: outcome === "Pending" ? undefined : outcome,
       newSerialCandidate: newSerial.trim() || undefined,
-      communicationReferenceKeys: props.selectedEvidenceKeys,
+      communicationReferenceKeys: selectedEvidenceKeys,
       targetStatus: action.key === "reopen" ? reopenTarget : undefined,
       patch: action.key === "correct" ? buildCorrectionPatch() : undefined,
     };
@@ -322,7 +326,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
                     <div className={styles.fullWidth}>
                       <CustomTextField
                         label={action.key === "processing" ? "Lý do/Ghi chú phản hồi hãng" : "Lý do"}
-                        required={requiresReason(action.key)}
+                        required={requiresReason(action.key) || (!EMAIL_PHASE_2_UI.ticketConversations && action.key === "processing")}
                         multiline
                         rows={3}
                         value={reason}
@@ -330,7 +334,9 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
                       />
                       {action.key === "processing" && (
                         <p className={styles.fieldHint}>
-                          Nhập ít nhất 5 ký tự hoặc chọn bằng chứng từ Trao đổi với hãng.
+                          {EMAIL_PHASE_2_UI.ticketConversations
+                            ? "Nhập ít nhất 5 ký tự hoặc chọn bằng chứng từ Trao đổi với hãng."
+                            : "Nhập ghi chú phản hồi hãng có ít nhất 5 ký tự."}
                         </p>
                       )}
                     </div>
@@ -339,7 +345,7 @@ export const RmaActionDialogs: React.FC<IRmaActionDialogsProps> = (props) => {
               </section>
             )}
 
-            {props.evidenceCandidates.length > 0 && (
+            {EMAIL_PHASE_2_UI.ticketConversations && props.evidenceCandidates.length > 0 && (
               <section className={styles.formSection} aria-labelledby="rma-evidence-form-heading">
                 <div className={styles.sectionHeader}>
                   <h3 id="rma-evidence-form-heading">Bằng chứng từ Trao đổi với hãng</h3>

@@ -59,6 +59,7 @@ describe("IntakeCommandRepository Telegram mapping", () => {
       contentHash: "sha256:message-7",
       senderName: "Nguyễn Văn A",
       senderEmail: "a@example.com",
+      emailCcRecipients: ["original-copy@example.com"],
       subject: "Lỗi hệ thống",
       bodyOriginal: "Không đăng nhập được",
       content: "Không đăng nhập được",
@@ -77,6 +78,7 @@ describe("IntakeCommandRepository Telegram mapping", () => {
       SuggestedCustomerIdId: 79,
       SuggestedProjectIdId: 67,
       SuggestedDeviceIdId: 81,
+      CcRecipientsJson: '["original-copy@example.com"]',
     }));
     const createPayload = listRepository.addItem.mock.calls[0][1];
     expect(createPayload).not.toHaveProperty("SenderPhone");

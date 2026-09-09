@@ -15,12 +15,21 @@ const mockResolveContact = jest.fn().mockResolvedValue({
   found: true,
 });
 const mockGetTicketById = jest.fn();
+const mockGetIntakeById = jest.fn();
 
 jest.mock(
   "../../../../../src/webparts/tss/composition/intake/SharePointIntakeEmailContactResolver",
   () => ({
     SharePointIntakeEmailContactResolver: jest.fn().mockImplementation(() => ({
       resolve: mockResolveContact,
+    })),
+  }),
+);
+jest.mock(
+  "../../../../../src/features/intakeRequest/repositories/IntakeRequestRepository",
+  () => ({
+    IntakeRequestRepository: jest.fn().mockImplementation(() => ({
+      getIntakeById: mockGetIntakeById,
     })),
   }),
 );
@@ -256,6 +265,11 @@ describe("createIntakeEmailReplyRuntime", () => {
   beforeEach(() => {
     mockResolveContact.mockClear();
     mockGetTicketById.mockReset();
+    mockGetIntakeById.mockReset();
+    mockGetIntakeById.mockResolvedValue({
+      id: 42,
+      emailCcRecipients: ["original-copy@example.com"],
+    });
   });
 
   it("maps loading and error FRM states without constructing a reply service", () => {
@@ -284,8 +298,12 @@ describe("createIntakeEmailReplyRuntime", () => {
     expect(runtime.status).toBe("ready");
     expect(runtime.service).toBeDefined();
     await expect(runtime.service!.prepare(replyContext)).resolves.toEqual(
-      expect.objectContaining({ recommendedKey: "EMAIL_TEMPLATE_ID::3" }),
+      expect.objectContaining({
+        recommendedKey: "EMAIL_TEMPLATE_ID::3",
+        sourceCcRecipients: ["original-copy@example.com"],
+      }),
     );
+    expect(mockGetIntakeById).toHaveBeenCalledWith(42);
     expect(mockGetTicketById).not.toHaveBeenCalled();
     expect(runtimeEmailService.prepareChoices).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -295,6 +313,28 @@ describe("createIntakeEmailReplyRuntime", () => {
       }),
       undefined,
     );
+  });
+
+  it("stops preparation when the source Intake cannot be loaded for CC", async () => {
+    mockGetIntakeById.mockResolvedValue(undefined);
+    const { runtime, runtimeEmailService } = createRuntime();
+
+    await expect(runtime.service!.prepare(replyContext)).rejects.toThrow(
+      "Không thể tải email tiếp nhận gốc để lấy danh sách CC.",
+    );
+    expect(runtimeEmailService.prepareChoices).not.toHaveBeenCalled();
+  });
+
+  it("keeps the supplied source CC without loading the Intake again", async () => {
+    const { runtime } = createRuntime();
+
+    await expect(runtime.service!.prepare({
+      ...replyContext,
+      sourceCcRecipients: ["supplied-copy@example.com"],
+    })).resolves.toEqual(expect.objectContaining({
+      sourceCcRecipients: ["supplied-copy@example.com"],
+    }));
+    expect(mockGetIntakeById).not.toHaveBeenCalled();
   });
 
   it("keeps context assignee as source of truth and skips ticket lookup when present", async () => {

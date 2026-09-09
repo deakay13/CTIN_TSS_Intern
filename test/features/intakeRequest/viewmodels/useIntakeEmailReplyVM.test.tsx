@@ -284,4 +284,34 @@ describe("useIntakeEmailReplyVM", () => {
     expect(hook.getResult().ccWarning).toContain("chưa lưu hoặc chưa đọc được CC gốc");
     hook.unmount();
   });
+
+  it("uses source CC returned while preparing an auto-opened Ticket reply", async () => {
+    const service = createService();
+    service.prepare.mockResolvedValue({
+      ...choices,
+      sourceCcRecipients: ["original-copy@example.com"],
+    });
+    const hook = await renderHook(
+      () => useIntakeEmailReplyVM({
+        isOpen: true,
+        context: { ...firstContext, sourceCcRecipients: undefined },
+        runtime: createRuntime(service),
+      }),
+      {},
+    );
+
+    expect(hook.getResult().ccRecipients).toBe(
+      "original-copy@example.com; flow.erp@ctin.vn",
+    );
+
+    await act(async () => {
+      await hook.getResult().send();
+    });
+    expect(service.send).toHaveBeenCalledWith(expect.objectContaining({
+      context: expect.objectContaining({
+        sourceCcRecipients: ["original-copy@example.com"],
+      }),
+    }));
+    hook.unmount();
+  });
 });

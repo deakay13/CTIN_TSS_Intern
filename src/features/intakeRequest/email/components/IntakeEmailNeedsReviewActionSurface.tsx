@@ -1,4 +1,5 @@
 import * as React from "react";
+import { EMAIL_PHASE_2_UI } from "../../../../config/emailPhase2Ui";
 import {
   DefaultButton,
   Icon,
@@ -66,25 +67,27 @@ export const IntakeEmailNeedsReviewActionSurface: React.FC<IIntakeEmailNeedsRevi
 
       {/* Metadata Panel */}
       <div className={styles.metadataGrid}>
-        <div className={styles.metaItem}>
+        <div className={styles.metaItem} style={EMAIL_PHASE_2_UI.spamReview ? undefined : { gridColumn: "1 / -1" }}>
           <span className={styles.metaLabel}>Lý do phân loại</span>
           <span className={styles.metaValue}>{reasonLabel}</span>
         </div>
-        <div className={styles.metaItem}>
+        {EMAIL_PHASE_2_UI.spamReview && <div className={styles.metaItem}>
           <span className={styles.metaLabel}>Thư mục Exchange</span>
           <span className={styles.metaValue}>{folderName}</span>
-        </div>
-        <div className={styles.metaItem}>
+        </div>}
+        {EMAIL_PHASE_2_UI.spamReview && <div className={styles.metaItem}>
           <span className={styles.metaLabel}>Chuyển thư Exchange</span>
           <span className={moveStatusBadge.className}>{moveStatusBadge.label}</span>
-        </div>
+        </div>}
       </div>
 
       {/* External Review Endpoint Unavailable Notice */}
       {!vm.isRuntimeAvailable && (
         <MessageBar messageBarType={MessageBarType.info}>
           {runtime?.unavailableReason ||
-            "Dịch vụ xử lý xét duyệt email qua Power Automate hiện chưa khả dụng hoặc chưa được cấu hình. Các thao tác chuyển thư và liên kết tự động bên ngoài tạm thời bị vô hiệu hóa."}
+            (EMAIL_PHASE_2_UI.spamReview
+              ? "Dịch vụ xử lý xét duyệt email qua Power Automate hiện chưa khả dụng hoặc chưa được cấu hình. Các thao tác chuyển thư và liên kết tự động bên ngoài tạm thời bị vô hiệu hóa."
+              : "Chức năng gắn Ticket và đánh dấu trùng lặp hiện chưa khả dụng. Vui lòng thử lại sau.")}
         </MessageBar>
       )}
 
@@ -105,7 +108,7 @@ export const IntakeEmailNeedsReviewActionSurface: React.FC<IIntakeEmailNeedsRevi
         </MessageBar>
       )}
 
-      {/* 5 Action Buttons */}
+      {/* Review actions; spam and mail moves are deferred to phase 2. */}
       <div className={styles.actionStrip}>
         <PrimaryButton
           iconProps={{ iconName: "Ticket" }}
@@ -128,24 +131,25 @@ export const IntakeEmailNeedsReviewActionSurface: React.FC<IIntakeEmailNeedsRevi
           className={styles.actionButtonOutline}
           onClick={() => vm.selectAction("Duplicate")}
         />
-        <DefaultButton
+        {EMAIL_PHASE_2_UI.spamReview && <DefaultButton
           iconProps={{ iconName: "Blocked" }}
           text="Xác nhận spam"
           disabled={!vm.canPerformAction("RejectSpam") || vm.submitting}
           className={styles.actionButtonOutline}
           onClick={() => vm.selectAction("RejectSpam")}
-        />
-        <DefaultButton
+        />}
+        {EMAIL_PHASE_2_UI.spamReview && <DefaultButton
           iconProps={{ iconName: "Sync" }}
           text="Thử lại chuyển thư"
           disabled={!vm.canPerformAction("RetryMove") || vm.submitting}
           className={styles.actionButtonOutline}
           onClick={() => vm.selectAction("RetryMove")}
-        />
+        />}
       </div>
 
       {/* Active Action Input / Confirmation Form */}
-      {vm.selectedAction && (
+      {vm.selectedAction && (EMAIL_PHASE_2_UI.spamReview ||
+        (vm.selectedAction !== "RejectSpam" && vm.selectedAction !== "RetryMove")) && (
         <div className={styles.actionForm}>
           {vm.selectedAction === "LinkExistingTicket" && !vm.confirmPending && (
             <TextField

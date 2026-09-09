@@ -9,6 +9,11 @@ import type { IIntakeRequest } from "@features/intakeRequest/models/IIntakeReque
 import type { IIntakeEmailReviewRuntime } from "@features/intakeRequest/email/contracts/IntakeEmailReviewContracts";
 import { IntakeEmailNeedsReviewActionSurface } from "@features/intakeRequest/email/components/IntakeEmailNeedsReviewActionSurface";
 
+let mockSpamReviewEnabled = false;
+jest.mock("../../../../src/config/emailPhase2Ui", () => ({
+  EMAIL_PHASE_2_UI: { get spamReview() { return mockSpamReviewEnabled; } },
+}));
+
 const createMockItem = (overrides: Partial<IIntakeRequest> = {}): IIntakeRequest => ({
   id: 101,
   intakeCode: "INT-101",
@@ -31,7 +36,10 @@ const createMockItem = (overrides: Partial<IIntakeRequest> = {}): IIntakeRequest
 });
 
 describe("IntakeEmailNeedsReviewActionSurface", () => {
-  it("renders safe classification reason, Exchange folder, and move status badge", () => {
+  beforeEach(() => { mockSpamReviewEnabled = false; });
+
+  it.each([false, true])("keeps Ticket review and gates spam UI when phase 2 is %s", (enabled) => {
+    mockSpamReviewEnabled = enabled;
     const item = createMockItem({
       classificationReason: "INT_EMAIL_REPLY_SIGNAL_NO_MATCH",
       mailboxFolder: "TSS-NeedsReview",
@@ -56,10 +64,13 @@ describe("IntakeEmailNeedsReviewActionSurface", () => {
 
     // Safe classification reason
     expect(textContent).toContain("Có tín hiệu phản hồi nhưng chưa tìm thấy liên kết Ticket đáng tin cậy.");
-    // Exchange folder
-    expect(textContent).toContain("TSS-NeedsReview");
-    // Move status label
-    expect(textContent).toContain("Lỗi chuyển thư");
+    expect(textContent).toContain("Tạo Ticket mới");
+    expect(textContent).toContain("Gắn Ticket hiện có");
+    expect(textContent).toContain("Đánh dấu trùng lặp");
+    ["TSS-NeedsReview", "Lỗi chuyển thư", "Xác nhận spam", "Thử lại chuyển thư"].forEach((label) => {
+      expect(textContent.includes(label)).toBe(enabled);
+    });
+    act(() => renderer.unmount());
   });
 
   it("shows explicit unavailable MessageBar and disables only external-dependent actions when review endpoint is unavailable", () => {
@@ -107,11 +118,12 @@ describe("IntakeEmailNeedsReviewActionSurface", () => {
     // External-dependent actions must be disabled
     expect(linkBtn?.props.disabled).toBe(true);
     expect(dupBtn?.props.disabled).toBe(true);
-    expect(spamBtn?.props.disabled).toBe(true);
-    expect(retryBtn?.props.disabled).toBe(true);
+    expect(spamBtn).toBeUndefined();
+    expect(retryBtn).toBeUndefined();
   });
 
   it("disables RetryMove when moveStatus is not Failed even if runtime is available", () => {
+    mockSpamReviewEnabled = true;
     const item = createMockItem({ moveStatus: "Pending" });
     let renderer!: ReturnType<typeof create>;
     act(() => {
@@ -163,8 +175,8 @@ describe("IntakeEmailNeedsReviewActionSurface", () => {
     expect(createBtn?.props.disabled).toBe(true);
     expect(linkBtn?.props.disabled).toBe(true);
     expect(dupBtn?.props.disabled).toBe(true);
-    expect(spamBtn?.props.disabled).toBe(true);
-    expect(retryBtn?.props.disabled).toBe(true);
+    expect(spamBtn).toBeUndefined();
+    expect(retryBtn).toBeUndefined();
   });
 
   it("declares 3 responsive breakpoint checkpoints in SCSS", () => {

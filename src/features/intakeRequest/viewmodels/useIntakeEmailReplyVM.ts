@@ -48,6 +48,7 @@ export const useIntakeEmailReplyVM = ({
   const [selectedTemplateKey, setSelectedTemplateKey] = React.useState<string>();
   const [recipientEmail, setRecipientEmailState] = React.useState("");
   const [recipientName, setRecipientName] = React.useState("");
+  const [sourceCcRecipients, setSourceCcRecipients] = React.useState<readonly string[] | undefined>();
   const [subject, setSubjectState] = React.useState("");
   const [body, setBodyState] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
@@ -62,11 +63,11 @@ export const useIntakeEmailReplyVM = ({
 
   const contextKey = context ? JSON.stringify(context) : "";
   const ccRecipients = resolveIntakeEmailReplyRecipients(
-    recipientEmail, context?.sourceCcRecipients,
+    recipientEmail, sourceCcRecipients,
   ).cc;
   const ccError = ccRecipients.every(isValidIntakeEmailAddress)
     ? undefined : "Danh sách CC của email gốc không hợp lệ. Vui lòng kiểm tra dữ liệu thư nhận.";
-  const ccWarning = context?.intakeId !== undefined && context.sourceCcRecipients === undefined
+  const ccWarning = context?.intakeId !== undefined && sourceCcRecipients === undefined
     ? "Thư này chưa lưu hoặc chưa đọc được CC gốc. Danh sách bên dưới chỉ có email hệ thống; chưa thể tự lấy đủ CC của khách hàng."
     : undefined;
 
@@ -75,6 +76,7 @@ export const useIntakeEmailReplyVM = ({
     setSelectedTemplateKey(undefined);
     setRecipientEmailState(context?.recipientEmail || "");
     setRecipientName(context?.recipientName || "");
+    setSourceCcRecipients(context?.sourceCcRecipients);
     setSubjectState("");
     setBodyState("");
     setIsSending(false);
@@ -117,6 +119,7 @@ export const useIntakeEmailReplyVM = ({
       .then((result) => {
         if (disposed) return;
         setChoices(result.choices);
+        setSourceCcRecipients(result.sourceCcRecipients ?? context.sourceCcRecipients);
         setWarning(result.warning);
         if (!result.choices.length) {
           setError("Không có mẫu email đã phát hành phù hợp.");
@@ -212,7 +215,7 @@ export const useIntakeEmailReplyVM = ({
     setSuccess(undefined);
     try {
       const result = await runtime.service.send({
-        context,
+        context: { ...context, sourceCcRecipients },
         selectedTemplateKey: selectedTemplateKey!,
         recipientEmail,
         recipientName,
@@ -247,6 +250,7 @@ export const useIntakeEmailReplyVM = ({
     recipientName,
     runtime.service,
     selectedTemplateKey,
+    sourceCcRecipients,
     subject,
     validate,
   ]);

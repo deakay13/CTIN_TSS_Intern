@@ -60,6 +60,27 @@ const resolveAssigneeContext = async (
   };
 };
 
+const resolveSourceCcContext = async (
+  replyContext: IIntakeEmailReplyContext,
+  queryRepository: IntakeRequestRepository,
+  signal?: AbortSignal,
+): Promise<IIntakeEmailReplyContext> => {
+  if (replyContext.sourceCcRecipients !== undefined || replyContext.intakeId === undefined) {
+    return replyContext;
+  }
+  if (signal?.aborted) throw createAbortError();
+
+  const intake = await queryRepository.getIntakeById(replyContext.intakeId);
+  if (signal?.aborted) throw createAbortError();
+  if (!intake) {
+    throw new Error("Không thể tải email tiếp nhận gốc để lấy danh sách CC.");
+  }
+  return {
+    ...replyContext,
+    sourceCcRecipients: intake.emailCcRecipients,
+  };
+};
+
 export const createIntakeEmailReplyRuntime = (
   context: WebPartContext,
   frm?: IFrmRuntime,
@@ -102,12 +123,19 @@ export const createIntakeEmailReplyRuntime = (
   const service = new IntakeEmailReplyService(
     {
       prepare: async (replyContext, signal) => {
+        const contextWithSourceCc = await resolveSourceCcContext(
+          replyContext, queryRepository, signal,
+        );
         const resolvedContext = await resolveAssigneeContext(
-          replyContext,
+          contextWithSourceCc,
           ticketStore,
           signal,
         );
-        return gateway.prepare(resolvedContext, signal);
+        const choices = await gateway.prepare(resolvedContext, signal);
+        return {
+          ...choices,
+          sourceCcRecipients: resolvedContext.sourceCcRecipients,
+        };
       },
     },
     {
