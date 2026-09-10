@@ -26,12 +26,14 @@ const CHANNEL_OPTIONS = [
   { value: "Email", label: "Thư điện tử" },
   { value: "Teams", label: "Microsoft Teams (chưa cấu hình)", disabled: true },
 ];
-const RECIPIENT_OPTIONS = (["Assignee", "TeamLead"] as const).map((value) => ({
+const RECIPIENT_OPTIONS = (["Assignee", "TeamLead", "TicketCreator"] as const).map((value) => ({
   value,
   label: slaWarningRecipientTargetLabel(value),
   subtitle: value === "Assignee"
     ? "Người xử lý chính của ticket"
-    : "Trưởng nhóm active của team đang xử lý ticket",
+    : value === "TeamLead"
+      ? "Trưởng nhóm active của team đang xử lý ticket"
+      : "Người đã tạo case/ticket",
 }));
 
 const emptyWarning = (): ISlaWarningPolicyDefinition => ({

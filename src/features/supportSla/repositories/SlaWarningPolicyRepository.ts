@@ -175,7 +175,7 @@ implements ISlaWarningPolicyRepository {
         ? (value as { results: unknown[] }).results
         : typeof value === "string" ? value.split(";") : [];
     return raw.filter((item): item is SlaWarningRecipientTarget =>
-      item === "Assignee" || item === "TeamLead" || item === "Leadership");
+      item === "Assignee" || item === "TeamLead" || item === "TicketCreator" || item === "Leadership");
   }
 
   private defaultRecipientTargets(action: SlaWarningAction): SlaWarningRecipientTarget[] {

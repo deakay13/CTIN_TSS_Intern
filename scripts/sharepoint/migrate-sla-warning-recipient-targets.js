@@ -11,6 +11,8 @@
   var LIST_TITLE = "TSS_SLAWarnings";
   var TARGET_FIELD = "RecipientTargets";
   var LEGACY_FIELD = "RecipientPermissionSets";
+  var LEGACY_RECIPIENT_TARGET_CHOICES = ["Assignee", "TeamLead", "Leadership"];
+  var NEW_RECIPIENT_TARGET = "TicketCreator";
 
   function defaultTargets(action) {
     if (action === "Leadership") return ["Assignee", "TeamLead", "Leadership"];
@@ -24,11 +26,21 @@
     return [];
   }
 
+  function recipientTargetChoices(field) {
+    var choices = values(field && field.Choices);
+    return choices.length ? choices.slice() : LEGACY_RECIPIENT_TARGET_CHOICES.slice();
+  }
+
   function buildMigrationPlan(fields, items) {
     var targetField = fields.find(function find(field) { return field.InternalName === TARGET_FIELD; });
     var legacyField = fields.find(function find(field) { return field.InternalName === LEGACY_FIELD; });
+    var recipientTargetsChoices = recipientTargetChoices(targetField);
     return {
       createRecipientTargets: !targetField,
+      addTicketCreatorChoice: !!targetField && recipientTargetsChoices.indexOf(NEW_RECIPIENT_TARGET) < 0,
+      recipientTargetsChoices: recipientTargetsChoices.indexOf(NEW_RECIPIENT_TARGET) >= 0
+        ? recipientTargetsChoices
+        : recipientTargetsChoices.concat(NEW_RECIPIENT_TARGET),
       makeLegacyOptional: !!legacyField && legacyField.Required === true,
       makeRecipientTargetsRequired: !targetField || targetField.Required !== true,
       updates: items.filter(function needsTargets(item) {
@@ -76,7 +88,7 @@
 
     return {
       getFields: async function getFields() {
-        var body = await request(listUrl("/fields?$select=InternalName,TypeAsString,Required"));
+        var body = await request(listUrl("/fields?$select=InternalName,TypeAsString,Required,Choices"));
         return body.value || [];
       },
       getItems: async function getItems() {
@@ -84,11 +96,25 @@
         return body.value || [];
       },
       addRecipientTargets: function addRecipientTargets() {
-        var schemaXml = "<Field Type='MultiChoice' DisplayName='RecipientTargets' Name='RecipientTargets' StaticName='RecipientTargets' Required='FALSE'><CHOICES><CHOICE>Assignee</CHOICE><CHOICE>TeamLead</CHOICE><CHOICE>Leadership</CHOICE></CHOICES></Field>";
+        var schemaXml = "<Field Type='MultiChoice' DisplayName='RecipientTargets' Name='RecipientTargets' StaticName='RecipientTargets' Required='FALSE'><CHOICES><CHOICE>Assignee</CHOICE><CHOICE>TeamLead</CHOICE><CHOICE>TicketCreator</CHOICE><CHOICE>Leadership</CHOICE></CHOICES></Field>";
         return request(listUrl("/fields/createfieldasxml"), {
           method: "POST",
           headers: { "Content-Type": "application/json;odata=verbose" },
           body: JSON.stringify({ parameters: { __metadata: { type: "SP.XmlSchemaFieldCreationInformation" }, SchemaXml: schemaXml, Options: 0 } }),
+        });
+      },
+      updateRecipientTargetsChoices: function updateRecipientTargetsChoices(choices) {
+        return request(listUrl("/fields/getByInternalNameOrTitle('" + TARGET_FIELD + "')"), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json;odata=verbose",
+            "IF-MATCH": "*",
+            "X-HTTP-Method": "MERGE",
+          },
+          body: JSON.stringify({
+            __metadata: { type: "SP.FieldMultiChoice" },
+            Choices: { results: choices },
+          }),
         });
       },
       setFieldRequired: function setFieldRequired(fieldName, required, metadataType) {
@@ -130,6 +156,9 @@
     if (plan.createRecipientTargets) {
       items = await client.getItems();
       plan = buildMigrationPlan(await client.getFields(), items);
+    }
+    if (plan.addTicketCreatorChoice) {
+      await client.updateRecipientTargetsChoices(plan.recipientTargetsChoices);
     }
     for (var i = 0; i < plan.updates.length; i += 1) {
       await client.updateItem(plan.updates[i].id, plan.updates[i].recipientTargets);

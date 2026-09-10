@@ -94,6 +94,21 @@ describe("SharePointSlaRecipientResolver", () => {
     expect(teams.getTeamMembers).toHaveBeenCalledWith("10");
   });
 
+  it("resolves TicketCreator directly from the SharePoint Created By email", async () => {
+    const resolver = new SharePointSlaRecipientResolver(
+      { getAllAssignments: jest.fn().mockResolvedValue([]) } as never,
+      { getTeamMembers: jest.fn() } as never,
+      { getAll: jest.fn().mockResolvedValue([]) } as never,
+    );
+
+    const result = await resolver.resolve({
+      ...ticket,
+      createdByEmail: "Creator@ctin.vn",
+    }, ["TicketCreator"]);
+
+    expect(result.targets.TicketCreator).toEqual(["creator@ctin.vn"]);
+  });
+
   it("falls back to active Backup when the assigned Team has no active PrimaryLeader", async () => {
     const resolver = new SharePointSlaRecipientResolver(
       { getAllAssignments: jest.fn().mockResolvedValue([]) } as never,

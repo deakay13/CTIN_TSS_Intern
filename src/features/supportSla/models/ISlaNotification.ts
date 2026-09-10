@@ -24,7 +24,7 @@ export interface ISlaRecipientIdentity {
 }
 
 export interface ISlaRecipientContext {
-  /** Recipient emails resolved from the current Ticket assignment context. */
+  /** Recipient emails resolved from the current Ticket context. */
   targets: Readonly<Partial<Record<SlaWarningRecipientTarget, readonly string[]>>>;
   /** Optional display identities for preview screens. Email remains the source of truth for delivery. */
   identities?: Readonly<Partial<Record<SlaWarningRecipientTarget, readonly ISlaRecipientIdentity[]>>>;

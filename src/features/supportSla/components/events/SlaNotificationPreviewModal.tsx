@@ -267,7 +267,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
                 emptyDescription="Không có dòng cảnh báo phù hợp."
                 emptyTitle="Chưa có cảnh báo"
                 items={preview.items.slice()}
-                scrollMode="contained"
+                scrollMode="page"
               />
             </div>
           )}

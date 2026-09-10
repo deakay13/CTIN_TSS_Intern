@@ -335,6 +335,32 @@
   justify-content: flex-end;
 }
 
+.eventToolbar {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.eventToolbar .eventFilters {
+  flex: 0 1 170px;
+  min-width: 170px;
+}
+
+.eventToolbar .eventDateFilters {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.eventToolbar .catalogActions {
+  flex: 1 1 600px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.eventToolbar .catalogActions > button {
+  min-width: 170px;
+  white-space: nowrap;
+}
+
 .definitionsToolbar {
   min-height: 46px;
   margin-bottom: 8px;
@@ -1287,6 +1313,13 @@
     padding-inline: 12px;
   }
 
+  .eventToolbar .eventFilters,
+  .eventToolbar .eventDateFilters,
+  .eventToolbar .catalogActions {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
   .content {
     min-height: 580px;
     padding: 20px;
@@ -1316,6 +1349,11 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     min-width: 0;
+  }
+
+  .eventToolbar .catalogActions > button {
+    min-width: 0;
+    white-space: normal;
   }
 
   .definitionsActions > *,

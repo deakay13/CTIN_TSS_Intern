@@ -44,6 +44,8 @@ export interface ISlaTicketRecord {
   assignedTeamId?: number;
   assignedTeamCode?: string;
   primaryAssigneeEmail?: string;
+  /** Email of the SharePoint Created By user (Author) who opened the ticket. */
+  createdByEmail?: string;
   createdAt: Date;
   sla?: ITicketSla;
   firstResponseAt?: Date;
@@ -85,6 +87,7 @@ const FIELDS = {
   status: "Status",
   assignedTeam: "AssignedTeamId",
   primaryAssignee: "PrimaryAssignee",
+  createdBy: "Author",
   slaSnapshot: "SlaSnapshotJson",
   projectSnapshot: "ProjectSnapshotJson",
   customerSnapshot: "CustomerSnapshotJson",
@@ -127,7 +130,7 @@ implements ISlaTicketReader {
       ? await this.getItemsByUrl<ISlaTicketListItem>(request.continuationToken)
       : await this.getItems<ISlaTicketListItem>(this.listTitle(), {
         select: this.selectFields(),
-        expand: [FIELDS.project, FIELDS.customer, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee],
+        expand: [FIELDS.project, FIELDS.customer, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee, FIELDS.createdBy],
         orderBy: [{ field: FIELDS.created, ascending: false }],
         top: Math.min(100, Math.max(1, request.pageSize || 20)),
       });
@@ -159,7 +162,7 @@ implements ISlaTicketReader {
   public async getById(ticketId: number): Promise<ISlaTicketRecord | undefined> {
     const item = await this.getItemById<ISlaTicketListItem>(this.listTitle(), ticketId, {
       select: this.selectFields(),
-      expand: [FIELDS.project, FIELDS.customer, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee],
+      expand: [FIELDS.project, FIELDS.customer, FIELDS.severity, FIELDS.assignedTeam, FIELDS.primaryAssignee, FIELDS.createdBy],
     });
     return item ? this.map(item) : undefined;
   }
@@ -235,6 +238,7 @@ implements ISlaTicketReader {
       assignedTeamId: assignedTeam?.Id,
       assignedTeamCode: assignedTeam?.TeamCode,
       primaryAssigneeEmail: primaryAssignee?.EMail,
+      createdByEmail: this.optionalLookup(item, FIELDS.createdBy)?.EMail,
       createdAt: this.date(item[FIELDS.created], FIELDS.created),
       sla: this.parseSlaSnapshot(item[FIELDS.slaSnapshot]),
       firstResponseAt: this.optionalDate(item[FIELDS.firstResponse], FIELDS.firstResponse),
@@ -260,6 +264,7 @@ implements ISlaTicketReader {
       `${FIELDS.assignedTeam}/TeamCode`,
       `${FIELDS.primaryAssignee}/Id`,
       `${FIELDS.primaryAssignee}/EMail`,
+      `${FIELDS.createdBy}/EMail`,
       FIELDS.status,
       FIELDS.slaSnapshot,
       FIELDS.projectSnapshot,

@@ -56,7 +56,7 @@ export type SlaWarningMilestone = (typeof SLA_WARNING_MILESTONES)[number];
 export const SLA_WARNING_NOTIFICATION_CHANNELS = ["Email", "Teams"] as const;
 export type SlaWarningNotificationChannel = (typeof SLA_WARNING_NOTIFICATION_CHANNELS)[number];
 
-export const SLA_WARNING_RECIPIENT_TARGETS = ["Assignee", "TeamLead", "Leadership"] as const;
+export const SLA_WARNING_RECIPIENT_TARGETS = ["Assignee", "TeamLead", "TicketCreator", "Leadership"] as const;
 export type SlaWarningRecipientTarget = (typeof SLA_WARNING_RECIPIENT_TARGETS)[number];
 
 export interface ISlaWarningPolicyDefinition {

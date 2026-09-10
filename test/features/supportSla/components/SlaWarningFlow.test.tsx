@@ -89,6 +89,7 @@ describe("SlaWarningFlow", () => {
     expect(recipientField.props.options.map((option: { value: string }) => option.value)).toEqual([
       "Assignee",
       "TeamLead",
+      "TicketCreator",
     ]);
     expect(recipientField.props.value).toEqual(["Assignee", "TeamLead"]);
     renderer!.unmount();
