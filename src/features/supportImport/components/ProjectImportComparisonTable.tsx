@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Icon, SearchBox, type ISearchBoxStyles } from "@fluentui/react";
+import { Dropdown, Icon, SearchBox, type IDropdownOption, type IDropdownStyles, type ISearchBoxStyles } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { Modal } from "@core/ui/Modal";
@@ -62,6 +62,37 @@ const SEARCH_STYLES: Partial<ISearchBoxStyles> = {
   },
   clearButton: { borderRadius: 6 },
 };
+
+const FILTER_DROPDOWN_STYLES: Partial<IDropdownStyles> = {
+  title: {
+    height: 46,
+    lineHeight: 44,
+    borderRadius: 8,
+    border: "1px solid #cbd5e1",
+    backgroundColor: "#ffffff",
+    fontSize: 14,
+    color: "#1e293b",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", backgroundColor: "#f8fafc" },
+      ":focus": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+    },
+  },
+  caretDownWrapper: { height: 44, lineHeight: 44, color: "#0078d4" },
+  dropdownItemsWrapper: { maxHeight: 260, overflowY: "auto" },
+  dropdownItem: { minHeight: 36, fontSize: 14, selectors: { ":hover": { backgroundColor: "#f1f5f9" } } },
+  dropdownItemSelected: {
+    minHeight: 36,
+    fontSize: 14,
+    backgroundColor: "#eff6ff",
+    color: "#1d4ed8",
+    fontWeight: 600,
+    selectors: { ":hover": { backgroundColor: "#dbeafe" } },
+  },
+  callout: { borderRadius: 8, border: "1px solid #cbd5e1", boxShadow: "0 10px 25px rgba(15, 23, 42, 0.16)", overflow: "hidden" },
+};
+
+const FILTER_CALLOUT_PROPS = { calloutMaxHeight: 260 };
 
 const STATUS_COLORS: Record<string, { color: string; background: string; border: string }> = {
   new: { color: "#0b6a0b", background: "#f0fdf4", border: "#a7d8ad" },
@@ -410,6 +441,19 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
   const vm = useProjectImportComparisonVM(rows);
   const heldBySourceRow = React.useMemo(() => new Map((heldRows || []).map(row => [row.sourceRow, row.message])), [heldRows]);
   const { isMobile, isTablet } = useComparisonLayout();
+  const statusOptions = React.useMemo<IDropdownOption[]>(() => [
+    { key: "all", text: "Tất cả" },
+    ...vm.summary.map(item => ({ key: item.key, text: `${item.label} (${item.count})` })),
+  ], [vm.summary]);
+  const projectOptions = React.useMemo<IDropdownOption[]>(() => [
+    { key: "all", text: "Tất cả" },
+    ...vm.projects.map(value => ({ key: value, text: value })),
+  ], [vm.projects]);
+  const dateOptions = React.useMemo<IDropdownOption[]>(() => [
+    { key: "all", text: "Tất cả" },
+    ...(vm.missingDateCount > 0 ? [{ key: "missing", text: "Chưa có ngày" }] : []),
+    ...vm.dates.map(value => ({ key: value, text: formatProjectImportDate(value) })),
+  ], [vm.dates, vm.missingDateCount]);
   const labelFor = React.useCallback((status: string) => vm.summary.find(item => item.key === status)?.label || status, [vm.summary]);
   const detailsButton = (row: IProjectImportComparisonRow): JSX.Element => <ActionButton className={isMobile ? "tss-project-import-full-action" : undefined} variant="ghost" size="small" iconName="View" label="Xem chi tiết" onClick={() => vm.selectRow(row)} />;
   const renderStatus = (row: IProjectImportComparisonRow): JSX.Element => <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start", minWidth: 0 }}>
@@ -437,9 +481,9 @@ export const ProjectImportComparisonTable: React.FC<IProjectImportComparisonTabl
     {vm.missingDateCount > 0 && <div role="note" style={{ padding: "10px 12px", marginBottom: 12, background: "#eff6ff", color: "#323130", border: "1px solid #b4d6fa", borderRadius: 6 }}>Có {vm.missingDateCount.toLocaleString("vi-VN")} dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc và không phải nguyên nhân chặn nhập.</div>}
     <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap", gap: 12, alignItems: isMobile ? "stretch" : "flex-end", marginBottom: 16 }}>
       <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "1 1 220px", minWidth: isMobile ? "100%" : 220 }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-search">Tìm kiếm</label><SearchBox id="project-import-search" styles={SEARCH_STYLES} ariaLabel="Tìm kiếm dự án hoặc thiết bị" value={vm.search} onChange={(_, value) => vm.setSearch(value || "")} placeholder="Nhập mã dự án, số serial hoặc tên thiết bị" /></div>
-      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 180px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-status">Kết quả</label><select id="project-import-status" className={formControlStyles.inputControl} value={vm.status} onChange={event => vm.setStatus(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.summary.map(item => <option key={item.key} value={item.key}>{item.label} ({item.count})</option>)}</select></div>
-      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-project">Dự án</label><select id="project-import-project" className={formControlStyles.inputControl} value={vm.project} onChange={event => vm.setProject(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.projects.map(value => <option key={value} value={`p:${value}`}>{value}</option>)}</select></div>
-      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel} htmlFor="project-import-date">Ngày nguồn</label><select id="project-import-date" className={formControlStyles.inputControl} value={vm.date} onChange={event => vm.setDate(event.currentTarget.value)}><option value="all">Tất cả</option>{vm.missingDateCount > 0 && <option value="missing">Chưa có ngày</option>}{vm.dates.map(value => <option key={value} value={`d:${value}`}>{formatProjectImportDate(value)}</option>)}</select></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 180px" }}><label className={formControlStyles.fieldLabel}>Kết quả</label><Dropdown ariaLabel="Lọc theo kết quả" selectedKey={vm.status} options={statusOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setStatus(String(option?.key || "all"))} /></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel}>Dự án</label><Dropdown ariaLabel="Lọc theo dự án" selectedKey={vm.project} options={projectOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setProject(String(option?.key || "all"))} /></div>
+      <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 170px" }}><label className={formControlStyles.fieldLabel}>Ngày nguồn</label><Dropdown ariaLabel="Lọc theo ngày nguồn" selectedKey={vm.date} options={dateOptions} styles={FILTER_DROPDOWN_STYLES} calloutProps={FILTER_CALLOUT_PROPS} onChange={(_, option) => vm.setDate(String(option?.key || "all"))} /></div>
     </div>
     {vm.filteredRows.length === 0 ? <PageState kind="empty" message={rows.length === 0 ? "Chưa có dữ liệu đối chiếu." : "Không có dòng dữ liệu phù hợp với bộ lọc."} /> : isMobile ? <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{vm.pagination.paginatedItems.map(row => <article key={row.id} style={{ padding: 14, border: "1px solid #e1dfdd", borderRadius: 8, background: "#fff" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}><div><strong>{row.projectCode || "Chưa có mã dự án"}</strong><div style={{ marginTop: 3 }}>Số serial: {row.serialNumber || "Trống"}</div></div>{renderStatus(row)}</div><div style={{ marginTop: 10, color: "#605e5c" }}>{row.deviceName || "Chưa có tên thiết bị"}</div><div style={{ marginTop: 6 }}>Ngày nguồn: {formatProjectImportDate(row.updatedDate)}</div><div style={{ marginTop: 12, width: "100%" }}>{detailsButton(row)}</div></article>)}</div> : <DataTable items={vm.pagination.paginatedItems} columns={columns} compact={isTablet} scrollMode="page" />}
     <PaginationControls currentPage={vm.pagination.currentPage} totalPages={vm.pagination.totalPages} pageSize={vm.pagination.pageSize} totalItems={vm.filteredRows.length} onPageChange={vm.pagination.setCurrentPage} onPageSizeChange={vm.pagination.setPageSize} unit="dòng" />
