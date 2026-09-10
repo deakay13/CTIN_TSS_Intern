@@ -3,6 +3,7 @@ import { Icon } from "@fluentui/react";
 
 import { useIsMobile } from "@core/hooks";
 import { ActionButton } from "@core/ui/buttons";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { Modal } from "@core/ui/Modal";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -72,7 +73,7 @@ export interface ISlaNotificationPreviewModalProps {
   error?: string;
   onClose: () => void;
   onRetry: () => void | Promise<void>;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: (selectedKeys: string[]) => void | Promise<void>;
 }
 
 export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalProps> = ({
@@ -89,9 +90,56 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
   const sendableItems = preview?.items.filter((item) => item.status !== "Blocked") || [];
   const blockedCount = preview?.items.filter((item) => item.status === "Blocked").length || 0;
   const ticketCount = preview ? uniqueTicketCount(preview.items) : 0;
-  const emailCount = uniqueRecipientCount(sendableItems);
+
+  const [selectedKeys, setSelectedKeys] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    setSelectedKeys(new Set(sendableItems.map((item) => item.idempotencyKey)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview]);
+
+  const selectedItems = sendableItems.filter((item) => selectedKeys.has(item.idempotencyKey));
+  const emailCount = uniqueRecipientCount(selectedItems);
+  const allSelected = sendableItems.length > 0 && selectedItems.length === sendableItems.length;
+  const someSelected = selectedItems.length > 0 && !allSelected;
+
+  const toggleAll = React.useCallback((checked?: boolean): void => {
+    setSelectedKeys(checked ? new Set(sendableItems.map((item) => item.idempotencyKey)) : new Set());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendableItems]);
+
+  const toggleOne = React.useCallback((key: string, checked?: boolean): void => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
 
   const columns = React.useMemo<Column<ISlaNotificationPreviewItem>[]>(() => [
+    {
+      id: "select",
+      title: (
+        <CustomCheckbox
+          ariaLabel="Chọn tất cả"
+          checked={allSelected}
+          indeterminate={someSelected}
+          onChange={(_e, checked) => toggleAll(checked)}
+        />
+      ),
+      width: "44px",
+      align: "center",
+      pinnable: false,
+      render: (item) => (
+        <CustomCheckbox
+          ariaLabel={`Chọn ${item.ticketCode}`}
+          checked={selectedKeys.has(item.idempotencyKey)}
+          disabled={item.status === "Blocked"}
+          onChange={(_e, checked) => toggleOne(item.idempotencyKey, checked)}
+        />
+      ),
+    },
     {
       id: "ticket",
       title: "Ticket đang cảnh báo",
@@ -157,7 +205,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
         </div>
       ),
     },
-  ], []);
+  ], [allSelected, selectedKeys, someSelected, toggleAll, toggleOne]);
 
   const cards = React.useMemo(() => (preview?.items || []).map((item) => ({
     key: item.idempotencyKey,
@@ -167,6 +215,14 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
         {previewStatusLabel(item.status)}
       </span>
+    ),
+    actions: (
+      <CustomCheckbox
+        ariaLabel={`Chọn ${item.ticketCode}`}
+        checked={selectedKeys.has(item.idempotencyKey)}
+        disabled={item.status === "Blocked"}
+        onChange={(_e, checked) => toggleOne(item.idempotencyKey, checked)}
+      />
     ),
     fields: [
       { label: "Trạng thái SLA", value: slaStateLabel(item.state) },
@@ -178,7 +234,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       ...(item.issue ? [{ label: "Lý do chưa gửi", value: item.issue }] : []),
     ],
     item,
-  })), [preview]);
+  })), [preview, selectedKeys, toggleOne]);
 
   return (
     <Modal
@@ -194,11 +250,11 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
             variant="ghost"
           />
           <ActionButton
-            disabled={isLoading || !!error || !sendableItems.length || isSending}
+            disabled={isLoading || !!error || !selectedItems.length || isSending}
             iconName="Send"
-            label={sendableItems.length ? `Xác nhận gửi (${sendableItems.length})` : "Không có cảnh báo để gửi"}
+            label={selectedItems.length ? `Xác nhận gửi (${selectedItems.length})` : "Chưa chọn dòng nào để gửi"}
             loading={isSending}
-            onClick={onConfirm}
+            onClick={() => onConfirm(Array.from(selectedKeys))}
             variant="full"
           />
         </div>
@@ -234,7 +290,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
           >
             <strong>Ảnh chụp lúc {preview.asOf.toLocaleString()}</strong>
             <span>{ticketCount} Ticket đang có cảnh báo</span>
-            <span>{sendableItems.length} dòng sẽ được xử lý</span>
+            <span>{selectedItems.length}/{sendableItems.length} dòng được chọn để gửi</span>
             <span>{emailCount} email duy nhất</span>
             <span>Hệ thống sẽ kiểm tra lại ngay trước khi gửi</span>
           </div>

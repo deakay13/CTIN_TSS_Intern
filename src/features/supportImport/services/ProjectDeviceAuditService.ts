@@ -1,21 +1,31 @@
-import type { IParsedProjectRecord } from "./ProjectDataParser";
+import { ProjectDataParser, type IParsedProjectRecord } from "./ProjectDataParser";
 import { deviceConflictMessage, formatImportValue, formatSourceRows, missingDeviceFieldMessage } from "./ProjectImportMessages";
 import { normalizeProjectSharePointDate } from "./ProjectSharePointDate";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
 import { prepareProjectDeviceSource, shouldIgnoreProjectDeviceSerial } from "./ProjectDeviceSourcePolicy";
+import { findProjectFieldConflicts, formatProjectFieldConflictMessage, type ProjectRecordField } from "./ProjectImportComparison";
+import type { IProjectImportProject } from "../models/IProjectImportComparison";
 import type {
   IProjectDeviceAuditRepository,
   IProjectDeviceAuditSharePointItem,
 } from "../repositories/ProjectDeviceAuditRepository";
 
+export interface IProjectAuditProjectRepository {
+  getProjects(): Promise<IProjectImportProject[]>;
+}
+
 export type ProjectDeviceAuditIssueCode =
   | "EXCEL_MISSING_SERIAL"
   | "EXCEL_CONFLICT"
   | "EXCEL_MISSING_REQUIRED_VALUE"
+  | "EXCEL_ROW_INVALID"
+  | "PROJECT_FIELD_CONFLICT"
   | "SHAREPOINT_DEVICE_MISSING"
   | "SHAREPOINT_ONLY"
   | "SHAREPOINT_MISSING_SERIAL"
   | "SHAREPOINT_MISSING_VALUE"
+  | "SHAREPOINT_DUPLICATE_SERIAL"
+  | "SHAREPOINT_DUPLICATE_PROJECT"
   | "VALUE_MISMATCH";
 
 export interface IProjectDeviceAuditIssue {
@@ -74,6 +84,12 @@ interface IAuditField {
   sharePointValue: (item: IProjectDeviceAuditSharePointItem) => string;
 }
 
+/** Field codes for project-level (not per-device) conflicts — e.g. Start/End Date disagreeing across a project's device rows. */
+const PROJECT_CONFLICT_FIELD_CODES: Partial<Record<ProjectRecordField, string>> = {
+  projectName: "ProjectName", customer: "ProjectCustomer", po: "ProjectPO",
+  startDate: "ProjectStartDate", endDate: "ProjectEndDate", customerWarning: "ProjectCustomerWarning",
+};
+
 const AUDIT_FIELDS: readonly IAuditField[] = [
   { key: "DeviceCode", label: "Mã thiết bị", required: true, excelValues: group => [group.serialNumber], sharePointValue: item => item.deviceCode },
   { key: "DeviceName", label: "Tên thiết bị", required: false, excelValues: group => group.records.map(record => record.deviceName), sharePointValue: item => item.deviceName },
@@ -87,11 +103,16 @@ export class ProjectDeviceAuditService {
   public constructor(
     private readonly repository: IProjectDeviceAuditRepository,
     private readonly now: () => Date = () => new Date(),
+    /** Optional: without it, a Project Code matching several SharePoint Project records goes undetected. */
+    private readonly projectRepository?: IProjectAuditProjectRepository,
   ) {}
 
   public async audit(records: readonly IParsedProjectRecord[]): Promise<IProjectDeviceAuditResult> {
-    const devices = (await this.repository.getAllDevices())
-      .filter(device => !shouldIgnoreProjectDeviceSerial(device.serialNumber));
+    const [allDevices, projects] = await Promise.all([
+      this.repository.getAllDevices(),
+      this.projectRepository ? this.projectRepository.getProjects() : Promise.resolve<IProjectImportProject[]>([]),
+    ]);
+    const devices = allDevices.filter(device => !shouldIgnoreProjectDeviceSerial(device.serialNumber));
     const sourcePreparation = prepareProjectDeviceSource(records, devices);
     const preservedSupplierSerials = new Set(sourcePreparation.records
       .filter(record => record.preserveExistingSupplier).map(record => this.normalizeText(record.serialNumber)));
@@ -107,8 +128,42 @@ export class ProjectDeviceAuditService {
         message: issue.message,
       }));
     });
+    // Same-project rows can share no device yet disagree on project-level fields (e.g. two different
+    // End Dates for the same Project Code). This is invisible to the per-serial checks below, which only
+    // compare rows that already share a serial number, so it needs its own pass.
+    findProjectFieldConflicts(sourcePreparation.records).forEach(fieldConflicts => {
+      fieldConflicts.forEach(conflict => {
+        issues.push(this.issue({
+          code: "PROJECT_FIELD_CONFLICT",
+          sourceRows: conflict.sourceRows,
+          field: PROJECT_CONFLICT_FIELD_CODES[conflict.field] || conflict.field,
+          fieldLabel: conflict.fieldLabel,
+          excelValue: conflict.values.join(" | "),
+          message: formatProjectFieldConflictMessage(conflict),
+        }));
+      });
+    });
+
+    // Required-field and shape checks (blank Project Name, invalid Ngày cập nhật) already block the
+    // import via ProjectDataParser.getValidationErrors, called separately in ProjectImportPlan — but
+    // that path never touches this report, so the same finding is repeated here purely for visibility.
+    sourcePreparation.records.forEach(record => {
+      const rowErrors = ProjectDataParser.getValidationErrors(record);
+      if (!rowErrors.length) return;
+      issues.push(this.issue({
+        code: "EXCEL_ROW_INVALID",
+        serialNumber: record.serialNumber,
+        sourceRows: [record.sourceRow || 0],
+        field: "RowValidation",
+        fieldLabel: "Dữ liệu dòng",
+        excelValue: [record.projectName, record.updatedDate].filter(Boolean).join(" | "),
+        message: rowErrors.join(" "),
+      }));
+    });
+
     const groups = this.groupRecords(sourcePreparation.records, issues);
     const sharePointBySerial = new Map<string, IProjectDeviceAuditSharePointItem>();
+    const sharePointItemsBySerial = new Map<string, IProjectDeviceAuditSharePointItem[]>();
 
     devices.forEach(item => {
       const serialKey = this.normalizeText(item.serialNumber);
@@ -125,7 +180,44 @@ export class ProjectDeviceAuditService {
         return;
       }
       sharePointBySerial.set(serialKey, item);
+      sharePointItemsBySerial.set(serialKey, [...(sharePointItemsBySerial.get(serialKey) || []), item]);
     });
+
+    // A serial shared by two SharePoint device records is ambiguous — whichever one this reconciliation
+    // matched against could be the wrong one, silently. Surface it instead of just picking the last one.
+    sharePointItemsBySerial.forEach(matches => {
+      if (matches.length <= 1) return;
+      issues.push(this.issue({
+        code: "SHAREPOINT_DUPLICATE_SERIAL",
+        serialNumber: matches[0].serialNumber,
+        field: "SerialNumberNormalized",
+        fieldLabel: "Số serial",
+        sharePointValue: matches.map(match => match.id).join(", "),
+        message: `Serial ${matches[0].serialNumber} khớp ${matches.length} thiết bị trên SharePoint (ID: ${matches.map(match => match.id).join(", ")}). Đối soát chỉ dùng một trong số đó — hãy kiểm tra và gộp/xoá bản ghi trùng trên SharePoint.`,
+      }));
+    });
+
+    // Same idea at the project level: a Project Code shared by two SharePoint Project records is
+    // ambiguous, but this check needs the Project list — skipped entirely when it wasn't supplied.
+    if (projects.length) {
+      const excelProjectCodes = new Set(sourcePreparation.records.map(record => this.normalizeText(record.projectCode)).filter(Boolean));
+      const projectsByCode = new Map<string, IProjectImportProject[]>();
+      projects.forEach(project => {
+        const key = this.normalizeText(project.projectCode);
+        if (!key || !excelProjectCodes.has(key)) return;
+        projectsByCode.set(key, [...(projectsByCode.get(key) || []), project]);
+      });
+      projectsByCode.forEach(matches => {
+        if (matches.length <= 1) return;
+        issues.push(this.issue({
+          code: "SHAREPOINT_DUPLICATE_PROJECT",
+          field: "ProjectCodeNormalized",
+          fieldLabel: "Mã dự án",
+          excelValue: matches[0].projectCode,
+          message: `Mã dự án ${matches[0].projectCode} khớp ${matches.length} dự án trên SharePoint. Đối soát chỉ dùng một trong số đó — hãy kiểm tra và gộp/xoá bản ghi trùng trên SharePoint trước khi nhập.`,
+        }));
+      });
+    }
 
     let matchedDeviceCount = 0;
     const sourceSerials = new Set(Array.from(groups.values()).map(group => group.serialKey));
@@ -313,7 +405,8 @@ export class ProjectDeviceAuditService {
       issue.code,
       issue.serialNumber,
       issue.sharePointId ?? "",
-      issue.sourceRows.join("; "),
+      // A project-wide conflict can span thousands of rows; a raw join risks exceeding Excel's per-cell character limit.
+      issue.code === "PROJECT_FIELD_CONFLICT" ? formatSourceRows(issue.sourceRows) : issue.sourceRows.join("; "),
       issue.fieldLabel,
       issue.excelValue,
       issue.sharePointValue,
