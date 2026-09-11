@@ -255,6 +255,234 @@ describe("useTicketFormVM create classification", () => {
     expect(vm.isConfirmDialogOpen).toBe(true);
   });
 
+  it.each(["Software", "Service Request"])("opens confirmation for %s without a serial after Project SLA resolves", async (ticketType) => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01", responseMinutes: 30 });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType, serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => vm.initiateSubmit());
+
+    expect(resolveSlaConfiguration).toHaveBeenCalledWith(10, 1);
+    expect(vm.errors.serial).toBeUndefined();
+    expect(vm.isConfirmDialogOpen).toBe(true);
+    expect(vm.confirmSummary.ticketTypeLabel).toBe(ticketType === "Software" ? "Phần mềm" : "Dịch vụ");
+  });
+
+  it.each(["Software", "Service Request"])("does not open confirmation for %s with an unverified serial", async (ticketType) => {
+    const resolveSlaConfiguration = jest.fn().mockResolvedValue({ policyCode: "SLA-01", responseMinutes: 30 });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType, serial: "SN-UNVERIFIED" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSlaConfiguration,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => vm.initiateSubmit());
+
+    expect(vm.isConfirmDialogOpen).toBe(false);
+    expect(vm.submitError).toBe("Vui lòng kiểm tra số sê-ri trước khi tạo Ticket.");
+  });
+
+  it("updates the serial requirement without clearing manual scope when the ticket type changes", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType: "Software", serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.updateField("ticketType", "Incident"));
+    expect(vm.values).toEqual(expect.objectContaining({
+      ticketType: "Incident",
+      customerId: 1,
+      supportProjectId: 10,
+      severityId: 1,
+    }));
+    act(() => vm.initiateSubmit());
+    expect(vm.errors.serial).toBe("Vui lòng nhập số sê-ri thiết bị.");
+
+    act(() => vm.updateField("ticketType", "Service Request"));
+    expect(vm.values).toEqual(expect.objectContaining({
+      ticketType: "Service Request",
+      customerId: 1,
+      supportProjectId: 10,
+      severityId: 1,
+    }));
+  });
+
+  it.each(["Software", "Service Request"])("still checks an entered serial for %s", async (ticketType) => {
+    const resolveSerial = jest.fn().mockResolvedValue({
+      customerId: 1,
+      projectId: 10,
+      serialNumber: "SN-FOUND",
+      device: { id: 901, label: "Router", serial: "SN-FOUND", supportProjectId: 10 },
+      projects: [projects[0]],
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType, serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSerial,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleScopeChange("serial", "SN-FOUND"));
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(resolveSerial).toHaveBeenCalledWith("SN-FOUND");
+    expect(vm.serialLookupStatus).toBe("found");
+    expect(vm.values).toEqual(expect.objectContaining({
+      ticketType,
+      serial: "SN-FOUND",
+      customerId: 1,
+      supportProjectId: 10,
+      deviceId: 901,
+      scopeResolutionState: "Matched",
+    }));
+  });
+
+  it.each(["Software", "Service Request"])("keeps a %s with an unknown serial OutOfScope and uses the OutOfScope SLA", async (ticketType) => {
+    const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
+      policyCode: "Out of scope",
+      responseMinutes: 500,
+      resolutionMinutes: 720000,
+      severityId: 15,
+    });
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          ticketType,
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+          deviceId: undefined,
+          severityId: undefined,
+          serial: "",
+        },
+        resolveSerial: jest.fn().mockResolvedValue(undefined),
+        resolveOutOfScopeSla,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleScopeChange("serial", "SN-MISSING"));
+    await act(async () => { await vm.checkSerial(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    expect(vm.serialLookupStatus).toBe("notFound");
+    expect(vm.values).toEqual(expect.objectContaining({
+      ticketType,
+      serial: "SN-MISSING",
+      scopeStatus: "OutOfScope",
+      scopeResolutionState: "OutOfScope",
+      customerId: undefined,
+      supportProjectId: undefined,
+      deviceId: undefined,
+    }));
+    expect(resolveOutOfScopeSla).toHaveBeenCalled();
+  });
+
+  it("blocks an optional ticket while its entered serial is still being checked", async () => {
+    let resolveSerial!: (value: undefined) => void;
+    const lookupPromise = new Promise<undefined>((resolve) => { resolveSerial = resolve; });
+    const resolveSerialMock = jest.fn().mockReturnValue(lookupPromise);
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType: "Software", serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSerial: resolveSerialMock,
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleScopeChange("serial", "SN-CHECKING"));
+    let check!: Promise<void>;
+    await act(async () => {
+      check = vm.checkSerial();
+      await Promise.resolve();
+    });
+    expect(vm.serialLookupStatus).toBe("checking");
+
+    act(() => vm.updateField("severityId", 1));
+    act(() => vm.initiateSubmit());
+    expect(vm.isConfirmDialogOpen).toBe(false);
+    expect(vm.submitError).toBe("Đang kiểm tra số sê-ri. Vui lòng chờ kết quả.");
+
+    await act(async () => {
+      resolveSerial(undefined);
+      await check;
+    });
+  });
+
+  it("keeps an optional ticket blocked when entered serial lookup fails", async () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, ticketType: "Service Request", serial: "" },
+        supportCustomers: customers,
+        supportProjects: projects,
+        severityOptions: severities,
+        resolveSerial: jest.fn().mockRejectedValue(new Error("catalog unavailable")),
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+    act(() => vm.handleScopeChange("serial", "SN-ERROR"));
+    await act(async () => { await vm.checkSerial(); });
+
+    expect(vm.serialLookupStatus).toBe("error");
+    expect(vm.serialLookupMessage).toBe("Không thể tra cứu số sê-ri do dữ liệu liên kết chưa hợp lệ. Vui lòng thử lại; nếu lỗi tiếp diễn, liên hệ quản trị viên.");
+  });
+
   it("marks an unknown serial OutOfScope and resolves the OutOfScope SLA without extra scope fields", async () => {
     const resolveOutOfScopeSla = jest.fn().mockResolvedValue({
       policyCode: "Out of scope",

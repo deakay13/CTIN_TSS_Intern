@@ -162,16 +162,47 @@ export function formatTicketSeverityDisplay(severity?: string | null): string {
   return TICKET_SEVERITY_DISPLAY_NAMES[trimmed] || trimmed;
 }
 
+export const TICKET_TYPE_KEYS = {
+  incident: "Incident",
+  software: "Software",
+  serviceRequest: "Service Request",
+} as const;
+
+const SERIAL_OPTIONAL_TICKET_TYPES = [
+  TICKET_TYPE_KEYS.software,
+  TICKET_TYPE_KEYS.serviceRequest,
+] as const;
+
+const INVALID_SERIAL_PLACEHOLDERS = ["N/A", "NA", "UNKNOWN", "TEST"] as const;
+
 export const TICKET_TYPE_DISPLAY_NAMES: Record<string, string> = {
-  Incident: "Sự cố",
-  "Service Request": "Yêu cầu dịch vụ",
-  ServiceRequest: "Yêu cầu dịch vụ",
+  [TICKET_TYPE_KEYS.incident]: "Sự cố",
+  [TICKET_TYPE_KEYS.software]: "Phần mềm",
+  [TICKET_TYPE_KEYS.serviceRequest]: "Dịch vụ",
+  // Historical display alias only. New TicketType values must use the
+  // canonical SharePoint choice "Service Request".
+  ServiceRequest: "Dịch vụ",
 };
 
 export function formatTicketTypeDisplay(ticketType?: string | null): string {
   if (!ticketType) return "";
   const trimmed = String(ticketType).trim();
   return TICKET_TYPE_DISPLAY_NAMES[trimmed] || trimmed;
+}
+
+export function ticketTypeAllowsMissingSerial(ticketType?: string | null): boolean {
+  const normalized = String(ticketType || "").trim();
+  return SERIAL_OPTIONAL_TICKET_TYPES.indexOf(normalized as (typeof SERIAL_OPTIONAL_TICKET_TYPES)[number]) !== -1;
+}
+
+/** RMA is supported only for canonical Incident tickets; missing or unknown values fail closed. */
+export function ticketTypeAllowsRma(ticketType?: string | null): boolean {
+  return String(ticketType || "").trim() === TICKET_TYPE_KEYS.incident;
+}
+
+export function isInvalidTicketSerial(serialNumber?: string | null): boolean {
+  const normalized = String(serialNumber || "").trim().toUpperCase();
+  return INVALID_SERIAL_PLACEHOLDERS.indexOf(normalized as (typeof INVALID_SERIAL_PLACEHOLDERS)[number]) !== -1;
 }
 
 export const TICKET_STATUSES = [

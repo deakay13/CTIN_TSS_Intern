@@ -45,6 +45,7 @@ export class RmaTicketAdapter implements IRmaTicketPort {
     return {
       id: ticket.id,
       code: ticket.ticketCode,
+      ticketType: ticket.ticketType,
       status: ticket.status,
       waitingReason: ticket.waitingReason,
       customerId: ticket.customerId || ticket.customerSnapshot?.id || 0,

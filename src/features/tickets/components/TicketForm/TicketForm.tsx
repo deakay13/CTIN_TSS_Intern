@@ -26,6 +26,7 @@ import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
 import { OUT_OF_SCOPE_SEVERITY_LABEL } from "../../ticketSeverityPresentation";
+import { ticketTypeAllowsMissingSerial } from "@features/supportCore";
 import styles from "../../styles/TicketForm.module.scss";
 
 export type { ITicketCustomerOption, ITicketDeviceOption } from "./TicketScopeFields";
@@ -219,6 +220,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     requesterEmail: vm.values.requesterEmail,
     source: vm.values.source,
   };
+  const serialRequired = !ticketTypeAllowsMissingSerial(vm.values.ticketType);
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
@@ -277,6 +279,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onChange={handleScopeChange}
         projects={catalog.projects}
         scopeError={scopeError || vm.submitScopeError}
+        serialRequired={serialRequired}
         serialLookupMessage={vm.serialLookupMessage}
         serialLookupStatus={vm.serialLookupStatus}
         serialProjectIds={vm.serialProjectIds}

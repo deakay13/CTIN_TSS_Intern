@@ -57,6 +57,19 @@ describe("ReportSharePointMapper", () => {
     }));
   });
 
+  it("maps Software as a supported TicketType", () => {
+    expect(mapper.mapTicket({
+      Id: 18,
+      TicketCode: "TKT-018",
+      Status: "Assigned",
+      CustomerIdId: 12,
+      ProjectIdId: 22,
+      TicketType: "Software",
+      Created: "2026-07-01T01:02:03.000Z",
+      SeverityId: { Id: 5, SeverityCode: "Major" },
+    })).toEqual(expect.objectContaining({ ticketType: "Software" }));
+  });
+
   it("rejects an unsupported TicketType on an otherwise valid Ticket row", () => {
     expect(() => mapper.mapTicket({
       Id: 8,

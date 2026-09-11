@@ -10,6 +10,7 @@ import type {
   IReportFilterOptionSnapshot,
 } from "../domain/models/ReportFilterOptions";
 import { mapSharePointTicketStatus } from "./ReportTicketStatusChoiceMapper";
+import { formatTicketTypeDisplay } from "@features/supportCore";
 
 export type ReportFilterSharePointRow = Record<string, unknown>;
 
@@ -37,7 +38,8 @@ interface IAssigneeAccumulator {
   readonly teamIds: Set<number>;
 }
 
-const VERIFIED_TICKET_TYPES = ["Incident", "Service Request"] as const;
+const REQUIRED_TICKET_TYPES = ["Incident", "Service Request"] as const;
+const VERIFIED_TICKET_TYPES = ["Incident", "Software", "Service Request"] as const;
 
 export class ReportFilterOptionMapper {
   public map(
@@ -230,11 +232,14 @@ export class ReportFilterOptionMapper {
     ) {
       this.throwSourceInvalid();
     }
-    const options = this.mapChoices(values);
+    const options = this.mapChoices(values).map((option) => ({
+      ...option,
+      label: formatTicketTypeDisplay(option.key) || option.label,
+    }));
     const keys = new Set(options.map((option) => option.key));
     if (
-      keys.size !== VERIFIED_TICKET_TYPES.length ||
-      VERIFIED_TICKET_TYPES.some((value) => !keys.has(value))
+      REQUIRED_TICKET_TYPES.some((value) => !keys.has(value)) ||
+      options.some((option) => !VERIFIED_TICKET_TYPES.includes(option.key as (typeof VERIFIED_TICKET_TYPES)[number]))
     ) {
       this.throwSourceInvalid();
     }

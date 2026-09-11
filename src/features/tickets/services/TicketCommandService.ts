@@ -50,6 +50,7 @@ import { isExpectedTicketVersion, nextTicketVersion } from "./policies/TicketVer
 import { getTicketCreateRequester, validateTicketCreateInput } from "./policies/TicketCreateInputPolicy";
 import { classifyTicketMasterDataError } from "./policies/TicketMasterDataErrorPolicy";
 import { TicketSlaTransitionCoordinator } from "./TicketSlaTransitionCoordinator";
+import { isInvalidTicketSerial, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 
 /** @deprecated Import ITicketCommandStore from contracts/ITicketCommandStore. */
 export type { ITicketCommandStore } from "../contracts/ITicketCommandStore";
@@ -142,10 +143,18 @@ export class TicketCommandService implements ITicketCommandService {
     const scopeResolutionState = command.scopeResolutionState || normalizeTicketScopeResolutionState(command.scopeStatus);
     const isOutOfScope = scopeResolutionState === "OutOfScope";
     const isCorrected = scopeResolutionState === "Corrected";
+    const serialNumber = command.serialNumber?.trim() || "";
+    const serialMayBeEmpty = !serialNumber && ticketTypeAllowsMissingSerial(command.ticketType);
+    if (serialNumber && isInvalidTicketSerial(serialNumber)) {
+      return this.failure("ValidationFailed", "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.");
+    }
     // Manual SN-first creation always requires a verified serial. Intake keeps
     // its legacy compatibility until its caller audit is complete.
-    if ((command.creationContext === "Manual" || command.scopeResolutionState !== undefined) && !command.serialNumber?.trim()) {
+    if ((command.creationContext === "Manual" || command.scopeResolutionState !== undefined) && !serialNumber && !serialMayBeEmpty) {
       return this.failure("ValidationFailed", "Số sê-ri là bắt buộc khi tạo Ticket.");
+    }
+    if (serialMayBeEmpty && (isOutOfScope || command.customerId === undefined || command.projectId === undefined)) {
+      return this.failure("ValidationFailed", "Ticket Phần mềm/Dịch vụ không có số sê-ri phải chọn Khách hàng và Dự án trong phạm vi hỗ trợ.");
     }
     if (scopeResolutionState === "NeedsReview") {
       return this.failure("ValidationFailed", "Thiết bị thuộc nhiều Dự án; cần chọn Dự án trước khi tạo Ticket.");

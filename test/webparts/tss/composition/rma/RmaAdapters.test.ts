@@ -10,7 +10,7 @@ describe("RMA composition adapters", () => {
   test("maps Ticket snapshots and appends an absolute idempotent Worklog link", async () => {
     const store = {
       getById: jest.fn().mockResolvedValue({
-        id: 42, ticketCode: "TSS-0042", status: "Waiting", waitingReason: "Vendor",
+        id: 42, ticketCode: "TSS-0042", status: "Waiting", waitingReason: "Vendor", ticketType: "Incident",
         customerId: 2, projectId: 3, deviceId: 501, serialNumber: "OLD-01",
         assignedTeamKey: "TEAM-A", regionKey: "HN", primaryAssigneeId: "owner@ctin.vn",
         primaryAssigneeName: "Owner A", createdByEmail: "creator@ctin.vn",
@@ -22,7 +22,7 @@ describe("RMA composition adapters", () => {
     };
     const adapter = new RmaTicketAdapter(store as any, "https://tenant.sharepoint.com/sites/tss/SitePages/App.aspx#/old");
     expect(await adapter.getById(42)).toMatchObject({
-      id: 42, code: "TSS-0042", customerCode: "CUS-02", projectCode: "PRJ-03",
+      id: 42, code: "TSS-0042", ticketType: "Incident", customerCode: "CUS-02", projectCode: "PRJ-03",
       slaState: "Running", slaDeadline: "2026-08-30T08:00:00.000Z",
     });
     await adapter.appendRmaActivity({

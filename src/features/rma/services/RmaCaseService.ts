@@ -24,6 +24,7 @@ import { RMA_PERMISSION_ACTION_CODES, type RmaPermissionActionCode } from "../do
 import type { IRmaCase, IRmaEvent, IRmaListQuery, IRmaPage } from "../domain/RmaTypes";
 import { evaluateRmaEligibility } from "../policies/RmaEligibilityPolicy";
 import { rmaDiagnosticWarn } from "./rmaDiagnostics";
+import { ticketTypeAllowsRma } from "@features/supportCore";
 
 export interface IRmaPostCommitEffects {
   run(input: {
@@ -73,6 +74,7 @@ export class RmaCaseService {
   public async prepareCreate(ticketId: number, actor: IRmaActor): Promise<IRmaPrepareCreateResult> {
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) return this.disabled("RMA_TICKET_TERMINAL");
+    if (!ticketTypeAllowsRma(ticket.ticketType)) return this.disabled("RMA_TICKET_TYPE_NOT_SUPPORTED");
 
     const basicEligibility = evaluateRmaEligibility({
       ticketStatus: ticket.status,
@@ -146,13 +148,15 @@ export class RmaCaseService {
   }
 
   public async create(command: IRmaCreateCommand): Promise<IRmaCase> {
+    const ticket = await this.requiredTicket(command.ticketId);
+    this.assertTicketTypeAllowsRma(ticket);
+
     const existing = await this.cases.getByOpenOperationKey(command.openOperationKey);
     if (existing) {
       await this.assertAllowed(command.actor.email, RMA_PERMISSION_ACTION_CODES.read, await this.resourceFromCase(existing));
       return this.reconcileCreatedCase(existing, command.actor, true);
     }
 
-    const ticket = await this.requiredTicket(command.ticketId);
     const device = await this.mdm.getDeviceById(command.oldDeviceId);
     const project = await this.mdm.getProjectById(ticket.projectId);
     if (!device || !project) {
@@ -436,6 +440,15 @@ export class RmaCaseService {
     const ticket = await this.tickets.getById(ticketId);
     if (!ticket) throw new RmaDomainError("RMA_TICKET_TERMINAL", "Không tìm thấy Ticket để xử lý RMA.");
     return ticket;
+  }
+
+  private assertTicketTypeAllowsRma(ticket: IRmaTicketSnapshot): void {
+    if (!ticketTypeAllowsRma(ticket.ticketType)) {
+      throw new RmaDomainError(
+        "RMA_TICKET_TYPE_NOT_SUPPORTED",
+        "RMA không áp dụng cho Ticket Phần mềm/Dịch vụ.",
+      );
+    }
   }
 
   private async requiredCase(id: number): Promise<IRmaCase> {

@@ -12,7 +12,7 @@ export type ReportTicketStatus =
 
 export type ReportSlaStatus = "Not Started" | "On Track" | "At Risk" | "Breached" | "Met";
 
-export type ReportTicketType = "Incident" | "Service Request";
+export type ReportTicketType = "Incident" | "Software" | "Service Request";
 export type ReportScopeResolutionState = "Matched" | "NeedsReview" | "OutOfScope" | "Corrected";
 
 export interface IReportTicketFact {

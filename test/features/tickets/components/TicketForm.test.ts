@@ -121,6 +121,28 @@ describe("TicketForm", () => {
     expect(labels.indexOf("Số sê-ri")).toBeLessThan(labels.indexOf("Khách hàng"));
   });
 
+  it("marks the serial field optional for Software and explains the required manual scope", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "Không đăng nhập được ứng dụng",
+        description: "Người dùng không thể đăng nhập.",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        customerId: 20,
+        supportProjectId: 10,
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Software",
+        serial: "",
+      },
+      onSubmit: jest.fn(),
+    }));
+
+    const serialField = renderer.root.findByProps({ label: "Số sê-ri" });
+    expect(serialField.props.required).toBe(false);
+    expect(JSON.stringify(renderer.toJSON())).toContain("Số sê-ri không bắt buộc cho loại phiếu này");
+  });
+
   it("uses one full-width responsive surface at the approved layout checkpoints", () => {
     const stylesheet = readFileSync(
       join(process.cwd(), "src/features/tickets/styles/TicketForm.module.scss"),
@@ -364,6 +386,94 @@ describe("TicketForm", () => {
     expect(catalogAdapter.loadPriorities).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadTicketTypes).toHaveBeenCalledTimes(1);
     expect(catalogAdapter.loadSupportTeams).not.toHaveBeenCalled();
+  });
+
+  it.each(["Software", "Service Request"])("creates a %s ticket from an initially empty scope after selecting type, Customer and Project", async (ticketType) => {
+    const modalMock = jest.spyOn(ModalModule, "Modal").mockImplementation(({ children }) =>
+      React.createElement("modal", null, children));
+    const customer = { id: 20, code: "CUST-01", label: "Khách hàng 01" };
+    const project = { id: 10, code: "PRJ-01", label: "Dự án 01", customerId: 20, isActive: true };
+    const catalogAdapter = {
+      loadCustomers: jest.fn().mockResolvedValue([customer]),
+      loadProjects: jest.fn().mockResolvedValue([project]),
+      loadProjectSlaCoverage: jest.fn().mockResolvedValue({
+        projectId: 10,
+        preferredSeverityId: 2,
+        severities: [{ id: 2, code: "HIGH", level: "Cao" }],
+        issues: [],
+      }),
+      loadPriorities: jest.fn().mockResolvedValue([{ value: "P2", label: "P2" }]),
+      loadTicketTypes: jest.fn().mockResolvedValue([
+        { value: "Software", label: "Phần mềm" },
+        { value: "Service Request", label: "Dịch vụ" },
+      ]),
+      resolveSlaConfiguration: jest.fn().mockResolvedValue({ policyCode: "SLA-SOFTWARE" }),
+    };
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    let renderer!: ReturnType<typeof create>;
+    const flush = async (count = 8): Promise<void> => {
+      await act(async () => {
+        for (let index = 0; index < count; index += 1) await Promise.resolve();
+      });
+    };
+    const findDropdown = (label: string) => renderer.root.findAll((field) => field.type === "dropdown-field"
+      && field.props.label === label)[0];
+
+    try {
+      renderer = create(React.createElement(TicketForm, {
+        initialValues: {
+          summary: "",
+          description: "",
+          requesterEmail: "requester@ctin.vn",
+          source: "Portal",
+          serial: "",
+        },
+        catalogAdapter: catalogAdapter as unknown as TicketCatalogAdapter,
+        onSubmit,
+      }));
+      await flush();
+
+      await act(async () => { findDropdown("Loại phiếu yêu cầu").props.onChange(ticketType); });
+      await act(async () => { findDropdown("Khách hàng").props.onChange("20"); });
+      await flush();
+      await act(async () => { findDropdown("Dự án").props.onChange("10"); });
+      await flush(12);
+
+      const summary = renderer.root.findByProps({ "aria-label": "Tiêu đề" });
+      const description = renderer.root.findByProps({ "aria-label": "Mô tả" });
+      summary.props.onChange({ target: { value: "Không đăng nhập được ứng dụng" } });
+      description.props.onChange({ target: { value: "Người dùng không thể đăng nhập." } });
+      const priority = renderer.root.findAll((field) => field.type === "input"
+        && typeof field.props.placeholder === "string"
+        && field.props.placeholder.includes("mức ưu tiên"))[0];
+      priority.props.onChange({ target: { value: "P2" } });
+      await flush(12);
+
+      await act(async () => {
+        renderer.root.findByType("form").props.onSubmit({ preventDefault: jest.fn() });
+      });
+      const confirmation = renderer.root.findByType(TicketConfirmDialog);
+      expect(confirmation.props.isOpen).toBe(true);
+      expect(confirmation.props.summary).toMatchObject({
+        customerName: "Khách hàng 01",
+        projectName: "Dự án 01",
+        ticketTypeLabel: ticketType === "Software" ? "Phần mềm" : "Dịch vụ",
+        slaName: "SLA-SOFTWARE",
+      });
+
+      await act(async () => { confirmation.props.onConfirm(); });
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: 20,
+        supportProjectId: 10,
+        ticketType,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+      }));
+    } finally {
+      act(() => { renderer?.unmount(); });
+      modalMock.mockRestore();
+    }
   });
 
   it("renders classification and loads SLA-covered severities during Create", async () => {

@@ -15,6 +15,7 @@ const ticket = {
   id: 42,
   code: "TSS-0042",
   status: "Assigned",
+  ticketType: "Incident",
   customerId: 2,
   customerCode: "CUS-02",
   projectId: 3,
@@ -149,6 +150,47 @@ describe("RmaCaseService", () => {
     expect(await fixture.service.prepareCreate(42, command.actor)).toMatchObject({
       eligible: false,
       disabledReason: "RMA_TICKET_TERMINAL",
+    });
+  });
+
+  test.each(["Software", "Service Request", undefined, "Problem"])("fails closed for RMA preparation when TicketType is %s", async (ticketType) => {
+    const fixture = createFixture();
+    const tickets = (fixture.service as any).tickets;
+    const mdm = (fixture.service as any).mdm;
+    const getProjectById = jest.spyOn(mdm, "getProjectById");
+    const listEligibleDevices = jest.spyOn(mdm, "listEligibleDevices");
+    jest.spyOn(tickets, "getById").mockResolvedValue({ ...ticket, ticketType });
+
+    await expect(fixture.service.prepareCreate(42, command.actor)).resolves.toMatchObject({
+      eligible: false,
+      disabledReason: "RMA_TICKET_TYPE_NOT_SUPPORTED",
+    });
+    expect(fixture.auth.resources).toEqual([]);
+    expect(getProjectById).not.toHaveBeenCalled();
+    expect(listEligibleDevices).not.toHaveBeenCalled();
+  });
+
+  test.each(["Software", "Service Request", undefined, "Problem"])("blocks direct RMA creation when TicketType is %s before any Case or Event mutation", async (ticketType) => {
+    const fixture = createFixture();
+    const tickets = (fixture.service as any).tickets;
+    const mdm = (fixture.service as any).mdm;
+    const getDeviceById = jest.spyOn(mdm, "getDeviceById");
+    jest.spyOn(tickets, "getById").mockResolvedValue({ ...ticket, ticketType });
+
+    await expect(fixture.service.create(command)).rejects.toMatchObject({
+      code: "RMA_TICKET_TYPE_NOT_SUPPORTED",
+    });
+    expect(getDeviceById).not.toHaveBeenCalled();
+    expect((await fixture.cases.listPage({})).items).toEqual([]);
+  });
+
+  test("does not return a prior idempotent RMA when the Ticket type is no longer supported", async () => {
+    const fixture = createFixture();
+    await fixture.service.create(command);
+    jest.spyOn((fixture.service as any).tickets, "getById").mockResolvedValue({ ...ticket, ticketType: "Software" });
+
+    await expect(fixture.service.create(command)).rejects.toMatchObject({
+      code: "RMA_TICKET_TYPE_NOT_SUPPORTED",
     });
   });
 

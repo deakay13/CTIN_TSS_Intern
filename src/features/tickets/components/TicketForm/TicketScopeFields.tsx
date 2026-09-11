@@ -50,6 +50,7 @@ export interface ITicketScopeFieldsProps {
   projects: readonly ITicketScopeProjectOption[];
   devices: readonly ITicketDeviceOption[];
   disabled?: boolean;
+  serialRequired?: boolean;
   isLoadingProjects?: boolean;
   isLoadingDevices?: boolean;
   canOverrideScope?: boolean;
@@ -73,6 +74,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   projects,
   devices,
   disabled = false,
+  serialRequired = true,
   isLoadingProjects = false,
   isLoadingDevices = false,
   canOverrideScope = false,
@@ -138,14 +140,16 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket.
+        {serialRequired
+          ? "Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket."
+          : "Số sê-ri không bắt buộc cho loại phiếu này. Vui lòng chọn Khách hàng và Dự án để hệ thống áp dụng SLA; nếu nhập số sê-ri, hệ thống vẫn kiểm tra thiết bị."}
       </p>
 
       <div className={styles.grid}>
         <div className={styles.selectField}>
           <TicketSerialPicker
             disabled={disabled}
-            required
+            required={serialRequired}
             error={errors.serial}
             loadOptions={loadSerialOptions || (async () => [])}
             onCommit={onCheckSerial}

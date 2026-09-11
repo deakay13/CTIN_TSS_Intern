@@ -1,4 +1,5 @@
 import type { ITicketFormValues } from "./TicketForm";
+import { isInvalidTicketSerial, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 
 export type TicketFormField = keyof ITicketFormValues;
 export type TicketFormErrors = Partial<Record<TicketFormField, string>>;
@@ -21,9 +22,21 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
 
   const serial = values.serial.trim();
-  if (!serial) errors.serial = "Vui lòng nhập số sê-ri thiết bị.";
-  else if (["N/A", "NA", "UNKNOWN", "TEST"].includes(serial.toUpperCase())) errors.serial = "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.";
+  const serialIsOptional = ticketTypeAllowsMissingSerial(values.ticketType);
+  if (!serial && !serialIsOptional) errors.serial = "Vui lòng nhập số sê-ri thiết bị.";
+  else if (serial && isInvalidTicketSerial(serial)) errors.serial = "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.";
+  if (!serial && serialIsOptional) {
+    if (values.customerId === undefined) {
+      errors.customerId = "Vui lòng chọn Khách hàng khi tạo Ticket Phần mềm/Dịch vụ không có số sê-ri.";
+    }
+    if (values.supportProjectId === undefined && values.projectId === undefined) {
+      errors.supportProjectId = "Vui lòng chọn Dự án khi tạo Ticket Phần mềm/Dịch vụ không có số sê-ri.";
+    }
+  }
   const state = values.scopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
+  if (!serial && serialIsOptional && state === "OutOfScope") {
+    errors.scopeResolutionState = "Ticket Phần mềm/Dịch vụ không có số sê-ri phải chọn Khách hàng và Dự án trong phạm vi hỗ trợ.";
+  }
   // Customer/Project/Device are optional by the create contract. Canonical
   // lookup consistency is checked again by the command service.
   if (state === "OutOfScope") {

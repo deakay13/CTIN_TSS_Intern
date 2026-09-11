@@ -22,7 +22,7 @@ import { usePagination } from "@core/ui/pagination";
 import { EmptyState } from "@core/ui";
 import { CompactPagination } from "../CompactPagination";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
-import { formatSlaStateDisplay } from "@features/supportCore";
+import { formatSlaStateDisplay, formatTicketTypeDisplay } from "@features/supportCore";
 
 export interface IReportSlaRiskWidgetProps {
   readonly state: IReportSlaRiskState;
@@ -36,6 +36,7 @@ const safeErrorMessage = (message?: string): string => message === "Không thể
   : "Không thể tải dữ liệu nguy cơ vi phạm SLA. Vui lòng thử lại.";
 
 const formatSlaStatus = (status: IReportSlaRiskRow["slaStatus"]): string => formatSlaStateDisplay(status);
+const formatTicketType = (ticketType?: string): string => formatTicketTypeDisplay(ticketType) || "Chưa phân loại";
 
 const formatRemaining = (remainingMinutes: number | undefined): string =>
   remainingMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : `${remainingMinutes.toLocaleString("vi-VN")} phút`;
@@ -85,7 +86,7 @@ const SlaRiskRow: React.FC<{ readonly row: IReportSlaRiskRow; readonly onOpenTic
     <dl className={styles.fieldGrid}>
       <div><dt>Mức độ</dt><dd>{renderSeverity(row.severityCode)}</dd></div>
       <div><dt>Dự án</dt><dd>{row.projectCode}</dd></div>
-      <div><dt>Loại phiếu</dt><dd>{row.ticketType || "Chưa phân loại"}</dd></div>
+      <div><dt>Loại phiếu</dt><dd>{formatTicketType(row.ticketType)}</dd></div>
       <div><dt>Thời gian còn lại</dt><dd>{formatRemaining(row.remainingMinutes)}</dd></div>
       <div><dt>Hạn xử lý</dt><dd>{formatSlaDeadline(row.resolutionDueAt)}</dd></div>
       <div><dt>Người xử lý</dt><dd>{formatAssignee(row)}</dd></div>
@@ -115,7 +116,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     const groups = new Map<string, number>();
     if (state.kind === "ready") {
       for (const row of state.rows) {
-        const ticketType = row.ticketType?.trim() || "Chưa phân loại";
+        const ticketType = formatTicketType(row.ticketType);
         groups.set(ticketType, (groups.get(ticketType) || 0) + 1);
       }
     }
@@ -168,7 +169,7 @@ export const ReportSlaRiskWidget: React.FC<IReportSlaRiskWidgetProps> = ({ state
     },
     { id: "severity", title: "Mức độ", width: "120px", render: (row) => renderSeverity(row.severityCode, true) },
     { id: "project", title: "Dự án", width: "100px", render: (row) => row.projectCode },
-    { id: "ticketType", title: "Loại phiếu", width: "120px", render: (row) => row.ticketType || "Chưa phân loại" },
+    { id: "ticketType", title: "Loại phiếu", width: "120px", render: (row) => formatTicketType(row.ticketType) },
     { id: "remaining", title: "Thời gian còn lại", width: "140px", render: (row) => formatRemaining(row.remainingMinutes) },
     { id: "deadline", title: "Hạn xử lý", width: "150px", render: (row) => formatSlaDeadline(row.resolutionDueAt) },
     { id: "assignee", title: "Người xử lý", width: "160px", render: (row) => formatAssignee(row) },

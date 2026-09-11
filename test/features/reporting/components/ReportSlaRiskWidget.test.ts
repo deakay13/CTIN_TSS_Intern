@@ -33,6 +33,19 @@ import { completeDataQuality } from "../helpers/reportDataQualityFixtures";
 
 initializeIcons(undefined, { disableWarnings: true });
 
+const nodeMock = (focus: jest.Mock) => (element: { props: Record<string, unknown> }) => {
+  if (element.props["data-focus-target"]) return { focus };
+  return {
+    addEventListener: jest.fn(),
+    clientWidth: 0,
+    removeEventListener: jest.fn(),
+    scrollLeft: 0,
+    scrollTop: 0,
+    scrollWidth: 0,
+    style: {},
+  };
+};
+
 if (typeof globalThis.window === "undefined") {
   Object.assign(globalThis, { window: { clearTimeout, setTimeout } });
 }
@@ -89,7 +102,7 @@ describe("ReportSlaRiskWidget", () => {
         rows: [
           { ...ticket({ ticketId: 1, ticketType: "Incident" }), slaStatus: "At Risk" as const },
           { ...ticket({ ticketId: 2, ticketType: "Incident" }), slaStatus: "Breached" as const },
-          { ...ticket({ ticketId: 3, ticketType: "Service Request" }), slaStatus: "At Risk" as const },
+          { ...ticket({ ticketId: 3, ticketType: "Software" }), slaStatus: "At Risk" as const },
           { ...ticket({ ticketId: 4, ticketType: undefined }), slaStatus: "At Risk" as const },
         ],
         dataQuality: completeDataQuality(),
@@ -100,14 +113,14 @@ describe("ReportSlaRiskWidget", () => {
     }));
     const chart = renderer.root.findByProps({ "data-apex-chart": true });
     const chartRegion = renderer.root.findByProps({
-      "aria-label": "Phân bổ phiếu nguy cơ SLA theo loại phiếu: Incident: 2 phiếu; Service Request: 1 phiếu; Chưa phân loại: 1 phiếu",
+      "aria-label": "Phân bổ phiếu nguy cơ SLA theo loại phiếu: Sự cố: 2 phiếu; Phần mềm: 1 phiếu; Chưa phân loại: 1 phiếu",
       role: "img",
     });
     const snapshot = JSON.stringify(renderer.toJSON());
 
-    expect(chart.props.options.labels).toEqual(["Incident", "Service Request", "Chưa phân loại"]);
+    expect(chart.props.options.labels).toEqual(["Sự cố", "Phần mềm", "Chưa phân loại"]);
     expect(chart.props.series).toEqual([2, 1, 1]);
-    expect(chartRegion.props["aria-label"]).toContain("Incident: 2 phiếu");
+    expect(chartRegion.props["aria-label"]).toContain("Sự cố: 2 phiếu");
     expect(snapshot).toContain("Loại phiếu");
     expect(snapshot).not.toContain("Nguyên nhân");
     expect(snapshot).toContain("Phân bổ phiếu nguy cơ SLA theo loại phiếu");
@@ -200,7 +213,7 @@ describe("ReportSlaRiskWidget", () => {
 
     expect(snapshot).toContain("Người xử lý");
     expect(snapshot).toContain("Loại phiếu");
-    expect(snapshot).toContain("Incident");
+    expect(snapshot).toContain("Sự cố");
     expect(snapshot).not.toContain("Gợi ý");
     expect(snapshot).toContain("Chưa phân công");
   });
@@ -211,7 +224,7 @@ describe("ReportSlaRiskWidget", () => {
     const ready = { kind: "ready", rows: [{ ...ticket(), slaStatus: "At Risk" as const }], dataQuality: completeDataQuality() } as const;
     const common = { layoutMode: "mobile" as const, onOpenTicket: jest.fn(), onRetry };
     const renderer = create(React.createElement(ReportSlaRiskWidget, { ...common, state: ready }), {
-      createNodeMock: (element) => element.props["data-focus-target"] ? { focus } : {},
+      createNodeMock: nodeMock(focus),
     });
 
     expect(focus).not.toHaveBeenCalled();
@@ -234,7 +247,7 @@ describe("ReportSlaRiskWidget", () => {
       ...common,
       state: { kind: "error", message: "REPORT_DETAIL_QUERY_FAILED" },
     }), {
-      createNodeMock: (element) => element.props["data-focus-target"] ? { focus } : {},
+      createNodeMock: nodeMock(focus),
     });
     await act(async () => undefined);
 

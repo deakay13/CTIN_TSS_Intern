@@ -4,7 +4,14 @@ import { act, create } from "react-test-renderer";
 jest.mock("@core", () => ({
   ListEmptyState: () => null,
 }));
-jest.mock("@core/ui/SidePanel", () => ({ SidePanel: () => null }));
+jest.mock("@core/ui/SidePanel", () => {
+  const ReactRenderer = require("react");
+  return {
+    SidePanel: (props: any) => props.isOpen
+      ? ReactRenderer.createElement("side-panel", props, props.children)
+      : null,
+  };
+});
 jest.mock("@core/ui/InlineAlert", () => {
   const ReactRenderer = require("react");
   return { InlineAlert: (props: any) => ReactRenderer.createElement("inline-alert", props) };
@@ -48,6 +55,7 @@ jest.mock("@features/tickets/components/TicketActionPanel/TicketActionPanel", ()
 });
 
 import { Tickets } from "@features/tickets/components/Tickets/Tickets";
+import { TicketFilterChips } from "@features/tickets/components/Tickets/TicketFilterChips";
 import type { ITicketQueueItem } from "@features/tickets/viewmodels/useTicketListVM";
 import { useIsMobile } from "@core/hooks";
 
@@ -164,6 +172,57 @@ describe("Tickets", () => {
       statusField.props.onChange("pending");
     });
     expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: "PendingApproval" }));
+    renderer.unmount();
+  });
+
+  it("uses Vietnamese labels while retaining canonical Ticket Type filter values", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: [
+          ...tickets,
+          { ...tickets[0], id: 2, ticketNumber: "TSS-0013", ticketType: "Software" },
+          { ...tickets[0], id: 3, ticketNumber: "TSS-0014", ticketType: "Service Request" },
+        ],
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        isMoreFiltersOpen: true,
+      }),
+    );
+
+    expect(renderer.root.findByProps({ label: "Loại phiếu yêu cầu" }).props.options).toEqual(expect.arrayContaining([
+      { value: "Incident", label: "Sự cố" },
+      { value: "Software", label: "Phần mềm" },
+      { value: "Service Request", label: "Dịch vụ" },
+    ]));
+    renderer.unmount();
+  });
+
+  it("shows a Vietnamese Ticket Type chip while publishing the canonical filter value", async () => {
+    const onServerFiltersChange = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "all",
+        isLoading: false,
+        items: tickets,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+        onServerFiltersChange,
+        isMoreFiltersOpen: true,
+      }),
+    );
+
+    const ticketTypeField = renderer.root.findByProps({ label: "Loại phiếu yêu cầu" });
+    await act(async () => { ticketTypeField.props.onChange("Software"); });
+    await act(async () => { renderer.root.findByProps({ label: "Áp dụng bộ lọc" }).props.onClick(); });
+
+    expect(renderer.root.findByType(TicketFilterChips).props.chips).toEqual(expect.arrayContaining([
+      { id: "ticketType", label: "Loại phiếu: Phần mềm", onRemove: expect.any(Function) },
+    ]));
+    expect(onServerFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ ticketType: "Software" }));
     renderer.unmount();
   });
 

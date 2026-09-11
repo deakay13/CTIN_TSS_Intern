@@ -3,6 +3,7 @@ import type { RmaPermissionActionCode } from "../domain/RmaPermissions";
 export interface IRmaTicketSnapshot {
   readonly id: number;
   readonly code: string;
+  readonly ticketType?: string;
   readonly status: string;
   readonly waitingReason?: string;
   readonly customerId: number;

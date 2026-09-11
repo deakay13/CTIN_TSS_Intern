@@ -34,6 +34,7 @@ const SLA_STATUSES: readonly ReportSlaStatus[] = [
 
 const TICKET_TYPES: readonly ReportTicketType[] = [
   "Incident",
+  "Software",
   "Service Request",
 ];
 const SCOPE_RESOLUTION_STATES: readonly ReportScopeResolutionState[] = [

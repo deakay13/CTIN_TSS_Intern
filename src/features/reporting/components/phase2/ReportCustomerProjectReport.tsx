@@ -12,14 +12,18 @@ import { usePagination } from "@core/ui/pagination";
 import { CompactPagination } from "../CompactPagination";
 import { EmptyState, ViewButton } from "@core/ui";
 import ReportDataQualityNotice from "../ReportDataQualityNotice";
+import { formatTicketTypeDisplay } from "@features/supportCore";
 
-const renderDimensionBadges = (values: readonly { readonly key: string; readonly count: number }[]): React.ReactNode => {
+const renderDimensionBadges = (
+  values: readonly { readonly key: string; readonly count: number }[],
+  formatKey: (key: string) => string = (key) => key,
+): React.ReactNode => {
   if (!values || values.length === 0) return REPORT_UNAVAILABLE_DISPLAY;
   return (
     <div className={styles.dimensionBadgeContainer}>
       {values.map((v, i) => (
         <span key={`${v.key}-${i}`} className={styles.dimensionBadge}>
-          <span className={styles.dimensionBadgeKey}>{v.key}:</span>
+          <span className={styles.dimensionBadgeKey}>{formatKey(v.key)}:</span>
           <span className={styles.dimensionBadgeCount}>{v.count}</span>
         </span>
       ))}
@@ -108,7 +112,7 @@ export const ReportCustomerProjectReport: React.FC<{
     { id: "notConfigured", title: "Chưa cấu hình", width: "110px", render: (row) => row.slaNotConfiguredCount },
     { id: "response", title: "Phản hồi trung bình (phút)", width: "150px", render: (row) => row.responseTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.responseTimeMinutes },
     { id: "resolution", title: "Giải quyết trung bình (phút)", width: "160px", render: (row) => row.resolutionTimeMinutes === undefined ? REPORT_UNAVAILABLE_DISPLAY : row.resolutionTimeMinutes },
-    { id: "ticketType", title: "Loại phiếu", width: "160px", render: (row) => renderDimensionBadges(row.topTicketTypes) },
+    { id: "ticketType", title: "Loại phiếu", width: "160px", render: (row) => renderDimensionBadges(row.topTicketTypes, formatTicketTypeDisplay) },
     { id: "rootCause", title: "Nguyên nhân gốc", width: "170px", render: (row) => renderDimensionBadges(row.topRootCauses) },
     ...(onDrilldown ? [{
       id: "drilldown",
@@ -217,7 +221,7 @@ export const ReportCustomerProjectReport: React.FC<{
 
               <div className={styles.dimensionSection}>
                 <span className={styles.dimensionSectionLabel}>Loại phiếu: </span>
-                {renderDimensionBadges(row.topTicketTypes)}
+                {renderDimensionBadges(row.topTicketTypes, formatTicketTypeDisplay)}
               </div>
 
               <div className={styles.dimensionSection}>

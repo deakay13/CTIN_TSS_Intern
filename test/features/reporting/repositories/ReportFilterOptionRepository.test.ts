@@ -154,7 +154,7 @@ describe("ReportFilterOptionRepository", () => {
     const getFieldChoices = jest.spyOn(repository, "getFieldChoices")
       .mockImplementation(async (listTitle: string, fieldName: string) => {
         const choices: Record<string, string[]> = {
-          "TSS_Tickets.TicketType": ["Service Request", "Incident", "Incident"],
+          "TSS_Tickets.TicketType": ["Service Request", "Software", "Incident", "Incident"],
           "TSS_Tickets.Status": ["PendingApproval", "InProgress"],
           "TSS_TicketSLA.SlaStatus": ["Breached", "On Track"],
         };
@@ -226,8 +226,9 @@ describe("ReportFilterOptionRepository", () => {
         { key: "bao@example.com", label: "Tran Bao", id: 43, teamIds: [8] },
       ],
       ticketTypes: [
-        { key: "Incident", label: "Incident" },
-        { key: "Service Request", label: "Service Request" },
+        { key: "Incident", label: "Sự cố" },
+        { key: "Service Request", label: "Dịch vụ" },
+        { key: "Software", label: "Phần mềm" },
       ],
       severities: [
         { key: "CRITICAL", label: "Critical", id: 1 },
@@ -308,7 +309,7 @@ describe("ReportFilterOptionRepository", () => {
     });
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
-        ? ["Incident", "Service Request"]
+        ? ["Incident", "Software", "Service Request"]
         : fieldName === "Status"
           ? ["Assigned"]
           : ["Valid"],
@@ -322,7 +323,7 @@ describe("ReportFilterOptionRepository", () => {
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
-        ? ["Incident", "Service Request", "Problem"]
+        ? ["Incident", "Software", "Service Request", "Problem"]
         : ["Valid"],
     );
 
@@ -334,7 +335,7 @@ describe("ReportFilterOptionRepository", () => {
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
-        ? [" Incident ", "Service Request"]
+        ? [" Incident ", "Software", "Service Request"]
         : ["Valid"],
     );
 
@@ -368,8 +369,8 @@ describe("ReportFilterOptionRepository", () => {
     const calls: Record<string, number> = {};
     const choicesByField: Record<string, readonly (readonly string[])[]> = {
       TicketType: [
-        ["Incident", "Service Request"],
-        ["Incident", "Service Request"],
+        ["Incident", "Software", "Service Request"],
+        ["Incident", "Software", "Service Request"],
       ],
       Status: [["Assigned"], ["Closed"]],
       SlaStatus: [["On Track"], ["Breached"]],
@@ -436,7 +437,7 @@ describe("ReportFilterOptionRepository", () => {
     });
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
-        ? ["Incident", "Service Request"]
+        ? ["Incident", "Software", "Service Request"]
         : fieldName === "Status"
           ? ["Assigned"]
           : ["Valid"],
@@ -455,7 +456,7 @@ describe("ReportFilterOptionRepository", () => {
     jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] });
     jest.spyOn(repository, "getFieldChoices").mockImplementation(
       async (_listTitle: string, fieldName: string) => fieldName === "TicketType"
-        ? ["Incident", "Service Request"]
+        ? ["Incident", "Software", "Service Request"]
         : fieldName === malformedField
           ? malformedChoices
           : ["Valid"],
