@@ -110,6 +110,12 @@ export const TICKET_SOURCES = [
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 
+export const TICKET_CREATE_SOURCES = [
+  "Email",
+  "Hotline",
+] as const;
+export type TicketCreateSource = (typeof TICKET_CREATE_SOURCES)[number];
+
 export const TICKET_SEVERITIES = [
   "Low",
   "Medium",

@@ -102,7 +102,7 @@ describe("useProjectForm - Unit Tests", () => {
     );
   });
 
-  it("requires at least one Device when creating a project", async () => {
+  it("allows a license or software project without a Device", async () => {
     let hook: any;
     create(<TestHook callback={(res) => (hook = res)} />);
 
@@ -121,8 +121,11 @@ describe("useProjectForm - Unit Tests", () => {
       await hook.handleSave();
     });
 
-    expect(hook.formError).toBe("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
-    expect(onSaveMock).not.toHaveBeenCalled();
+    expect(hook.formError).toBeUndefined();
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ deviceIds: [] }),
+      undefined,
+    );
   });
 
   it("locks the selected Customer and preselects the Device for guided creation", async () => {
@@ -163,6 +166,47 @@ describe("useProjectForm - Unit Tests", () => {
         customerName: "10",
         deviceIds: expect.arrayContaining([42, 43]),
       }),
+      undefined,
+    );
+  });
+
+  it("locks the selected Customer while leaving Device empty when it is skipped", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+
+    act(() => {
+      hook.openAddModalForCustomer({
+        id: 10,
+        code: "KH-010",
+        name: "Khách hàng Mười",
+        isActive: true,
+      });
+    });
+
+    expect(hook.creationContext).toMatchObject({
+      customerId: 10,
+      customerCode: "KH-010",
+    });
+    expect(hook.requiredDeviceId).toBeUndefined();
+    expect(hook.draft.deviceIds).toEqual([]);
+
+    act(() => {
+      hook.setDraft((current: any) => ({
+        ...current,
+        code: "PRJ-NO-SN",
+        projectName: "Dự án license không có SN",
+        customerName: "999",
+        customerServiceStartAt: "01/10/2026",
+        customerServiceEndAt: "31/12/2026",
+      }));
+    });
+
+    await act(async () => {
+      await hook.handleSave();
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ customerName: "10", deviceIds: [] }),
       undefined,
     );
   });

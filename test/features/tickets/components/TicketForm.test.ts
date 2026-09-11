@@ -117,11 +117,30 @@ describe("TicketForm", () => {
     const labels = renderer.root.findAll((node) => typeof node.props.label === "string")
       .map((node) => node.props.label as string);
     const rendered = JSON.stringify(renderer.toJSON());
-    expect(rendered).toContain("Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri");
+    expect(rendered).toContain("Chọn loại phiếu yêu cầu để hệ thống xác định các trường bắt buộc.");
     expect(labels.indexOf("Số sê-ri")).toBeLessThan(labels.indexOf("Khách hàng"));
   });
 
-  it("marks the serial field optional for Software and explains the required manual scope", () => {
+  it("renders only Email and Hotline options in the intake channel dropdown", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "",
+        description: "",
+        requesterEmail: "requester@ctin.vn",
+        source: "Email",
+        serial: "",
+      },
+      onSubmit: jest.fn(),
+    }));
+
+    const channelField = renderer.root.findByProps({ label: "Kênh tiếp nhận" });
+    expect(channelField.props.options).toEqual([
+      { value: "Email", label: "Email" },
+      { value: "Hotline", label: "Hotline" },
+    ]);
+  });
+
+  it.each(["Software", "Service Request"])("marks the serial field optional and manual scope required for %s", (ticketType) => {
     const renderer = create(React.createElement(TicketForm, {
       initialValues: {
         summary: "Không đăng nhập được ứng dụng",
@@ -132,7 +151,7 @@ describe("TicketForm", () => {
         supportProjectId: 10,
         severityId: 2,
         priority: "P2",
-        ticketType: "Software",
+        ticketType,
         serial: "",
       },
       onSubmit: jest.fn(),
@@ -140,7 +159,44 @@ describe("TicketForm", () => {
 
     const serialField = renderer.root.findByProps({ label: "Số sê-ri" });
     expect(serialField.props.required).toBe(false);
+    expect(renderer.root.findByProps({ label: "Khách hàng" }).props.required).toBe(true);
+    expect(renderer.root.findByProps({ label: "Dự án" }).props.required).toBe(true);
     expect(JSON.stringify(renderer.toJSON())).toContain("Số sê-ri không bắt buộc cho loại phiếu này");
+  });
+
+  it("marks the serial field required for Incident", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "",
+        description: "",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        ticketType: "Incident",
+        serial: "",
+      },
+      onSubmit: jest.fn(),
+    }));
+
+    expect(renderer.root.findByProps({ label: "Số sê-ri" }).props.required).toBe(true);
+    expect(renderer.root.findByProps({ label: "Khách hàng" }).props.required).toBe(false);
+    expect(renderer.root.findByProps({ label: "Dự án" }).props.required).toBe(false);
+  });
+
+  it("does not mark the serial field required before a ticket type is selected", () => {
+    const renderer = create(React.createElement(TicketForm, {
+      initialValues: {
+        summary: "",
+        description: "",
+        requesterEmail: "requester@ctin.vn",
+        source: "Portal",
+        serial: "",
+      },
+      onSubmit: jest.fn(),
+    }));
+
+    expect(renderer.root.findByProps({ label: "Số sê-ri" }).props.required).toBe(false);
+    expect(renderer.root.findByProps({ label: "Khách hàng" }).props.required).toBe(false);
+    expect(renderer.root.findByProps({ label: "Dự án" }).props.required).toBe(false);
   });
 
   it("uses one full-width responsive surface at the approved layout checkpoints", () => {

@@ -250,7 +250,14 @@ export default class IntakeService {
         RejectExplanation: payload.note || payload.reason,
       };
       if (payload.note) updatePayload.Note = payload.note;
-      if (payload.masterTicketNumber) updatePayload.MasterTicketNumber = payload.masterTicketNumber;
+      if (payload.type === "Duplicate" && payload.masterIntakeId !== undefined) {
+        const masterIntake = await this.queryRepo.getIntakeById(payload.masterIntakeId);
+        const matchedTicketId = Number(masterIntake?.confirmedTicketId);
+        if (!Number.isSafeInteger(matchedTicketId) || matchedTicketId <= 0) {
+          throw new Error("Yêu cầu gốc chưa được chuyển thành phiếu hỗ trợ để lưu tham chiếu trùng lặp.");
+        }
+        updatePayload.MatchedTicketIdId = matchedTicketId;
+      }
 
       await this.commandRepo.updateIntake(sharePointId, updatePayload);
       await this.cleanupBridgeIntake(intake);

@@ -68,7 +68,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
     })).rejects.toThrow("Ngày kết thúc dịch vụ không thể trước ngày bắt đầu.");
   });
 
-  it("throws error when the project has no Device", async () => {
+  it("saves a license or software project without a Device", async () => {
     const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({
       code: "DA-VNPT-2026",
@@ -78,7 +78,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
       customerServiceStartAt: validStart,
       customerServiceEndAt: validEnd,
       isActive: true,
-    })).rejects.toThrow("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
+    })).resolves.toEqual(expect.objectContaining({ code: "DA-VNPT-2026" }));
   });
 
   it("throws error when code is duplicate (case-insensitive)", async () => {

@@ -157,6 +157,22 @@ describe("SupportProjectCommandRepository", () => {
     );
   });
 
+  it("writes an empty LookupMulti payload for a license or software project", async () => {
+    const { repo, commandRepository } = setup();
+    repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });
+    repo.getItemById.mockReset().mockResolvedValue({ Id: 42, ProjectCode: "PRJ-42" });
+
+    await commandRepository.create({
+      ...draft,
+      deviceIds: [],
+    });
+
+    expect(repo.addItem).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ DeviceIdId: { results: [] } }),
+    );
+  });
+
   it("does not write deprecated project-level vendor or vendor-support fields", async () => {
     const { repo, commandRepository } = setup();
     repo.addItem = jest.fn().mockResolvedValue({ Id: 42 });

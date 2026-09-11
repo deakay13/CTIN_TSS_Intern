@@ -10,6 +10,7 @@ export interface IAssetModalsProps {
   projectFormOptions: any[];
   vendorFormOpts: VendorOption[];
   statusFormOptions: any[];
+  onSkipDevice?: () => void;
 }
 
 export const AssetModals: React.FC<IAssetModalsProps> = ({
@@ -20,6 +21,7 @@ export const AssetModals: React.FC<IAssetModalsProps> = ({
   projectFormOptions,
   vendorFormOpts,
   statusFormOptions,
+  onSkipDevice,
 }) => {
   return (
     <>
@@ -29,6 +31,7 @@ export const AssetModals: React.FC<IAssetModalsProps> = ({
         isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
         projectFormOptions={projectFormOptions}
         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
+        onSkipDevice={onSkipDevice}
       />
 
     </>

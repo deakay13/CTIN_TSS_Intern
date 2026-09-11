@@ -21,7 +21,7 @@ function makeClient(initialChoices: string[]) {
       etag: getEtag(),
     })),
     updateChoices: jest.fn(async (nextChoices: string[], expectedEtag: string) => {
-      if (expectedEtag !== getEtag()) {
+      if (expectedEtag !== "*" && expectedEtag !== undefined && expectedEtag !== getEtag()) {
         const error = new Error("TicketType metadata changed after preflight.");
         (error as Error & { status?: number }).status = 412;
         throw error;
@@ -154,7 +154,7 @@ describe("TKT TicketType Software Choice migration", () => {
     expect(clients[TEST_SITE].updateChoices).not.toHaveBeenCalled();
   });
 
-  test("stops and preserves concurrent metadata changes after preflight", async () => {
+  test("stops and preserves concurrent metadata changes before the write", async () => {
     const supportClient = makeClient(existingChoices());
     const testClient = makeClient(existingChoices());
     const readTestState = testClient.readState.getMockImplementation()!;
@@ -171,9 +171,9 @@ describe("TKT TicketType Software Choice migration", () => {
       apply: true,
       confirm: migration.APPLY_CONFIRMATION,
       clients,
-    })).rejects.toThrow("TicketType metadata changed after preflight.");
+    })).rejects.toThrow("TKT_TICKET_TYPE_SOFTWARE_FIELD_CHANGED_AFTER_PREFLIGHT");
 
-    expect(supportClient.updateChoices).toHaveBeenCalledWith(compliantChoices(), "\"1\"");
+    expect(supportClient.updateChoices).not.toHaveBeenCalled();
     expect(supportClient.getChoices()).toEqual([...existingChoices(), "Concurrent Admin Choice"]);
     expect(testClient.updateChoices).not.toHaveBeenCalled();
   });
@@ -194,6 +194,69 @@ describe("TKT TicketType Software Choice migration", () => {
     await client.updateChoices(compliantChoices(), state.etag);
 
     expect(fetchImpl.mock.calls[3][1].headers["IF-MATCH"]).toBe("\"12\"");
+    expect(JSON.parse(fetchImpl.mock.calls[3][1].body)).toEqual({ Choices: compliantChoices() });
+  });
+
+  test("uses the verbose field metadata ETag when the browser cannot expose the response header", async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce(makeResponse({ Id: "ticket-list-id" }))
+      .mockResolvedValueOnce(makeResponse({
+        d: {
+          __metadata: { etag: "\"15\"" },
+          InternalName: "TicketType",
+          TypeAsString: "Choice",
+          Choices: { results: existingChoices() },
+        },
+      }))
+      .mockResolvedValueOnce(makeResponse({ FormDigestValue: "digest" }))
+      .mockResolvedValueOnce(makeResponse(null));
+    const client = migration.createSharePointClient(SUPPORT_SITE, { fetchImpl });
+
+    const state = await client.readState();
+    await client.updateChoices(compliantChoices(), state.etag);
+
+    expect(state.etag).toBe("\"15\"");
+    expect(fetchImpl.mock.calls[3][1].headers["IF-MATCH"]).toBe("\"15\"");
+  });
+
+  test("uses wildcard IF-MATCH after a matching fresh read when the field has no ETag", async () => {
+    const supportClient = makeClient(existingChoices());
+    supportClient.readState.mockImplementation(async () => ({
+      listExists: true,
+      fieldExists: true,
+      fieldType: "Choice",
+      choices: supportClient.getChoices(),
+    }));
+    const testClient = makeClient(existingChoices());
+
+    const report = await migration.migrateTktTicketTypeSoftwareBothSites({
+      apply: true,
+      confirm: migration.APPLY_CONFIRMATION,
+      clients: { [SUPPORT_SITE]: supportClient, [TEST_SITE]: testClient },
+    });
+
+    expect(supportClient.updateChoices).toHaveBeenCalledWith(compliantChoices(), undefined);
+    expect(report.sites[0].concurrencyGuard).toBe("wildcard-after-reread");
+  });
+
+  test("sends wildcard IF-MATCH when the field response has no ETag", async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce(makeResponse({ Id: "ticket-list-id" }))
+      .mockResolvedValueOnce(makeResponse({
+        d: {
+          InternalName: "TicketType",
+          TypeAsString: "Choice",
+          Choices: { results: existingChoices() },
+        },
+      }))
+      .mockResolvedValueOnce(makeResponse({ FormDigestValue: "digest" }))
+      .mockResolvedValueOnce(makeResponse(null));
+    const client = migration.createSharePointClient(SUPPORT_SITE, { fetchImpl });
+
+    const state = await client.readState();
+    await client.updateChoices(compliantChoices(), state.etag);
+
+    expect(fetchImpl.mock.calls[3][1].headers["IF-MATCH"]).toBe("*");
   });
 
   test("applies Software on both sites, preserves choices, verifies, and is idempotent", async () => {

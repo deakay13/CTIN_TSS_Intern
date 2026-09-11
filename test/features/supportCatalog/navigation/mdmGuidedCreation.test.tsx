@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import {
   buildCreateDeviceForCustomerNavigation,
   buildCreateProjectForDeviceNavigation,
+  buildCreateProjectForCustomerNavigation,
   buildCreateProjectForCustomerAndDeviceNavigation,
   parseMdmGuidedCreationIntent,
   removeMdmGuidedCreationState,
@@ -46,6 +47,15 @@ describe("MDM guided creation navigation", () => {
         },
       },
     });
+    expect(buildCreateProjectForCustomerNavigation(" KH A/B ")).toEqual({
+      path: "/support-projects?customerCode=KH+A%2FB",
+      state: {
+        mdmGuidedCreationIntent: {
+          kind: "createProjectForCustomer",
+          customerCode: "KH A/B",
+        },
+      },
+    });
     expect(buildCreateProjectForDeviceNavigation(42)).toEqual({
       path: "/support-projects",
       state: {
@@ -56,6 +66,7 @@ describe("MDM guided creation navigation", () => {
       },
     });
     expect(buildCreateDeviceForCustomerNavigation("   ")).toBeUndefined();
+    expect(buildCreateProjectForCustomerNavigation("   ")).toBeUndefined();
     expect(buildCreateProjectForCustomerAndDeviceNavigation("KH-001", 0)).toBeUndefined();
     expect(buildCreateProjectForDeviceNavigation(0)).toBeUndefined();
   });
@@ -71,6 +82,11 @@ describe("MDM guided creation navigation", () => {
         mdmGuidedCreationIntent: { kind: "createProjectForDevice", deviceId: 42 },
       }),
     ).toEqual({ kind: "createProjectForDevice", deviceId: 42 });
+    expect(
+      parseMdmGuidedCreationIntent({
+        mdmGuidedCreationIntent: { kind: "createProjectForCustomer", customerCode: " KH-001 " },
+      }),
+    ).toEqual({ kind: "createProjectForCustomer", customerCode: "KH-001" });
     expect(
       removeMdmGuidedCreationState({
         mdmGuidedCreationIntent: { kind: "createProjectForCustomerAndDevice", customerCode: "KH-001", deviceId: 42 },

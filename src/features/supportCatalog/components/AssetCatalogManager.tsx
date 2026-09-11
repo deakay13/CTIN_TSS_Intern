@@ -20,6 +20,7 @@ import { useAssetCatalogManager } from "./AssetManager/useAssetCatalogManager";
 import { buildProjectPath, type IMdmListContextFilter } from "../navigation/mdmNavigation";
 import {
   buildCreateProjectForDeviceNavigation,
+  buildCreateProjectForCustomerNavigation,
   buildCreateProjectForCustomerAndDeviceNavigation,
   type MdmGuidedCreationIntent,
 } from "../navigation/mdmGuidedCreation";
@@ -116,6 +117,17 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     if (target) navigate(target.path, { state: target.state });
   }, [navigate]);
 
+  const skipDeviceToProject = React.useCallback(() => {
+    const customerCode = formVM.creationContext?.customerCode;
+    if (!customerCode) return;
+
+    const target = buildCreateProjectForCustomerNavigation(customerCode);
+    if (!target) return;
+
+    formVM.closeModal();
+    navigate(target.path, { state: target.state });
+  }, [formVM.closeModal, formVM.creationContext?.customerCode, navigate]);
+
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
@@ -171,6 +183,11 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
         projectFormOptions={projectFormOptions}
         vendorFormOpts={vendorFormOpts}
         statusFormOptions={statusFormOptions}
+        onSkipDevice={
+          canCreateProjects && formVM.creationContext
+            ? skipDeviceToProject
+            : undefined
+        }
       />
     </>
   );

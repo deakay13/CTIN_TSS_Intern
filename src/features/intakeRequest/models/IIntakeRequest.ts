@@ -217,7 +217,7 @@ export interface IIntakeRejectPayload {
   reason: string;
   reasonCode?: string;
   note?: string;
-  masterTicketNumber?: string;
+  masterIntakeId?: number;
 }
 
 export interface IIntakeIntegrationLog {

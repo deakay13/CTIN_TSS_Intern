@@ -51,6 +51,8 @@ export interface ITicketScopeFieldsProps {
   devices: readonly ITicketDeviceOption[];
   disabled?: boolean;
   serialRequired?: boolean;
+  manualScopeRequired?: boolean;
+  ticketTypeSelected?: boolean;
   isLoadingProjects?: boolean;
   isLoadingDevices?: boolean;
   canOverrideScope?: boolean;
@@ -75,6 +77,8 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   devices,
   disabled = false,
   serialRequired = true,
+  manualScopeRequired = false,
+  ticketTypeSelected = false,
   isLoadingProjects = false,
   isLoadingDevices = false,
   canOverrideScope = false,
@@ -118,7 +122,6 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
   const isProjectActive = Boolean(selectedProject && selectedProject.isActive !== false);
 
   const hasCustomerCatalog = customers.length > 0;
-
   React.useEffect(() => {
     const selectedProjectId = values.supportProjectId ?? values.projectId;
     console.info("[TKT_PROJECT_DROPDOWN_DISPLAY]", JSON.stringify({
@@ -140,9 +143,11 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
     <fieldset className={styles.section} disabled={disabled}>
       <legend>Phạm vi hỗ trợ</legend>
       <p className={styles.helper}>
-        {serialRequired
-          ? "Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket."
-          : "Số sê-ri không bắt buộc cho loại phiếu này. Vui lòng chọn Khách hàng và Dự án để hệ thống áp dụng SLA; nếu nhập số sê-ri, hệ thống vẫn kiểm tra thiết bị."}
+        {!ticketTypeSelected
+          ? "Chọn loại phiếu yêu cầu để hệ thống xác định các trường bắt buộc."
+          : serialRequired
+            ? "Nhập ít nhất 3 ký tự để lọc rồi chọn số sê-ri. Nếu tìm thấy, hệ thống sẽ tự động điền các trường liên quan; nếu không tìm thấy, Ticket dùng SLA Out of scope và các trường phạm vi được bổ sung sau tại chi tiết Ticket."
+            : "Số sê-ri không bắt buộc cho loại phiếu này. Vui lòng chọn Khách hàng và Dự án để hệ thống áp dụng SLA; nếu nhập số sê-ri, hệ thống vẫn kiểm tra thiết bị."}
       </p>
 
       <div className={styles.grid}>
@@ -208,6 +213,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
           onChange={(value) => onChange("customerId", value ? Number(value) : undefined)}
           options={customers.map((customer) => ({ value: String(customer.id), label: customer.label }))}
           placeholder="Chọn Khách hàng..."
+          required={manualScopeRequired}
           searchable
           value={values.customerId === undefined ? "" : String(values.customerId)}
         />
@@ -223,6 +229,7 @@ export const TicketScopeFields: React.FC<ITicketScopeFieldsProps> = ({
             label: `${project.label}${project.isActive === false ? " (Hết hạn)" : ""}`,
           }))}
           placeholder={values.customerId === undefined && serialProjectIds.length === 0 ? "Vui lòng chọn Khách hàng trước" : "Chọn Dự án..."}
+          required={manualScopeRequired}
           searchable
           value={values.supportProjectId === undefined ? "" : String(values.supportProjectId)}
         />

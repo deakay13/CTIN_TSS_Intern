@@ -1,8 +1,10 @@
 import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
-import { TICKET_SOURCES, type TicketSource } from "@features/supportCore";
+import { TICKET_CREATE_SOURCES, type TicketSource } from "@features/supportCore";
 import styles from "../../styles/TicketForm.module.scss";
+
+export { TICKET_CREATE_SOURCES };
 
 export interface ITicketRequestValues {
   summary: string;
@@ -97,7 +99,7 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
         error={errors.source}
         label="Kênh tiếp nhận"
         onChange={(source) => onChange("source", source as TicketSource)}
-        options={TICKET_SOURCES.map((source) => ({ value: source, label: source }))}
+        options={TICKET_CREATE_SOURCES.map((source) => ({ value: source, label: source }))}
         required
         value={values.source}
       />

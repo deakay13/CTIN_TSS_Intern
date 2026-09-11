@@ -173,6 +173,46 @@ describe("IntakeService", () => {
         RejectionReason: "DUPLICATE",
       }));
     });
+
+    it("stores the original request ticket through the MatchedTicketId lookup", async () => {
+      queryRepo.getIntakeById.mockImplementation(async (id) => (
+        id === 2
+          ? { id: 2, confirmedTicketId: 50 } as IIntakeRequest
+          : { id: 1, recordOrigin: "sharepoint" } as IIntakeRequest
+      ));
+      commandRepo.updateIntake.mockResolvedValue();
+
+      await service.rejectIntakeRequest({
+        intakeId: 1,
+        type: "Duplicate",
+        reason: "Yêu cầu bị gửi trùng lặp từ cùng một khách hàng (Phiếu gốc: INT-2026-170)",
+        reasonCode: "CungKhachHang",
+        masterIntakeId: 2,
+      } as IIntakeRejectPayload);
+
+      expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, expect.objectContaining({
+        Status: "Duplicate",
+        RejectionReason: "CungKhachHang",
+        MatchedTicketIdId: 50,
+      }));
+    });
+
+    it("rejects a duplicate reference when the original request has no support ticket", async () => {
+      queryRepo.getIntakeById.mockImplementation(async (id) => (
+        id === 2
+          ? { id: 2 } as IIntakeRequest
+          : { id: 1, recordOrigin: "sharepoint" } as IIntakeRequest
+      ));
+
+      await expect(service.rejectIntakeRequest({
+        intakeId: 1,
+        type: "Duplicate",
+        reason: "Yêu cầu trùng lặp",
+        masterIntakeId: 2,
+      } as IIntakeRejectPayload)).rejects.toThrow("Yêu cầu gốc chưa được chuyển thành phiếu hỗ trợ");
+
+      expect(commandRepo.updateIntake).not.toHaveBeenCalled();
+    });
   });
 
   describe("updateIntakeRequest", () => {
