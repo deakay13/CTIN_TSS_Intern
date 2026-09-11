@@ -30,7 +30,7 @@ import type {
   TicketSlaRelationState,
 } from "../contracts/ITicketDependencyGateways";
 import type { TicketEventType } from "@features/supportCore";
-import { formatTicketTypeDisplay } from "@features/supportCore";
+import { formatTicketTypeDisplay, isInvalidTicketSerial, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 import type { ITicketAuthorizationResource, ITicketRuntimeAccess } from "../contracts/TicketAuthorization";
 import type { ITicketFormValues } from "../components/TicketForm/TicketForm";
 import type {
@@ -218,14 +218,20 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     const explicitScopeResolutionState = values.scopeResolutionState;
     const scopeResolutionState = explicitScopeResolutionState || (values.scopeStatus === "InScope" ? "Matched" : values.scopeStatus);
     const isOutOfScope = scopeResolutionState === "OutOfScope";
-    // Legacy callers can still create historical/manual tickets without a
-    // scope status; the create form always sets the status after SN lookup and
-    // therefore enforces the mandatory serial at its boundary.
-    if (explicitScopeResolutionState !== undefined && (!values.serial?.trim() || ["N/A", "NA", "UNKNOWN", "TEST"].includes(values.serial.trim().toUpperCase()))) {
+    const serial = values.serial?.trim() || "";
+    const serialMayBeEmpty = !serial && ticketTypeAllowsMissingSerial(values.ticketType);
+    // This adapter is the manual create boundary. Incident always needs a
+    // serial, even when a caller has not populated the scope fields yet.
+    if (!serial && !serialMayBeEmpty) {
+      throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
+    }
+    if (serial && isInvalidTicketSerial(serial)) {
       throw new Error("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
     }
-    if (values.scopeStatus !== undefined && !values.serial?.trim()) throw new Error("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
     const projectId = values.supportProjectId ?? values.projectId;
+    if (serialMayBeEmpty && isOutOfScope) {
+      throw new Error("Ticket Phần mềm/Dịch vụ không có số sê-ri phải chọn Khách hàng và Dự án trong phạm vi hỗ trợ.");
+    }
     if (isOutOfScope && (projectId !== undefined || values.deviceId !== undefined)) {
       throw new Error("Ticket ngoài phạm vi có thể gắn Khách hàng; Dự án và Thiết bị phải để trống ở bước tạo.");
     }

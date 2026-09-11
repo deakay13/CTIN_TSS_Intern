@@ -141,7 +141,7 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "user@customer.vn",
         customerId: 10,
         supportProjectId: 20,
-        serial: "",
+        serial: "SN-SUBJECT",
         severityId: 2,
         priority: "P2",
         ticketType: "Incident",
@@ -165,12 +165,120 @@ describe("TicketUiAdapters", () => {
           requesterEmail: "test@test.vn",
           customerId: undefined,
           supportProjectId: 20,
-          serial: "",
+          serial: "SN-CUSTOMER",
           severityId: 2,
           priority: "P2",
           ticketType: "Incident",
         }),
       ).rejects.toThrow("Vui lòng chọn Customer hoặc hoàn tất tra cứu số sê-ri.");
+    });
+
+    it("rejects an Incident without a serial even when scope fields are omitted", async () => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Router issue",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Incident",
+      })).rejects.toThrow("Vui lòng nhập và kiểm tra số sê-ri thiết bị.");
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it.each(["Software", "Service Request"])('allows %s without scope metadata when Customer and Project are selected', async (ticketType) => {
+      const create = jest.fn().mockResolvedValue({ ok: true, value: { ...sampleReadModel, deviceId: undefined, serialNumber: undefined } });
+      const triage = jest.fn().mockResolvedValue({ ok: true, value: { ...sampleReadModel, ticketType } });
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await adapter.createTicket({
+        summary: "Application request",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        deviceId: undefined,
+        serial: "",
+        severityId: 2,
+        priority: "P2",
+        ticketType,
+      });
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: 10,
+        projectId: 20,
+        deviceId: undefined,
+        serialNumber: "",
+        creationContext: "Manual",
+      }));
+      expect(triage).toHaveBeenCalledWith(expect.objectContaining({ ticketType }));
+    });
+
+    it.each(["N/A", "NA", "UNKNOWN", "TEST"])('rejects serial placeholder %s before create', async (serial) => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Application request",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial,
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Software",
+      })).rejects.toThrow("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it.each(["N/A", "NA", "UNKNOWN", "TEST"])('rejects serial placeholder %s even when scope metadata is present', async (serial) => {
+      const create = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Application request",
+        description: "Details",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        serial,
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Service Request",
+        scopeStatus: "InScope",
+        scopeResolutionState: "Matched",
+      })).rejects.toThrow("Số sê-ri không hợp lệ hoặc chưa được kiểm tra.");
+      expect(create).not.toHaveBeenCalled();
     });
 
     it("rejects an invalid attachment before persistence", async () => {
@@ -194,7 +302,7 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "user@customer.vn",
         customerId: 10,
         supportProjectId: 20,
-        serial: "",
+        serial: "SN-ATTACHMENT",
         severityId: 2,
         priority: "P2",
         ticketType: "Incident",
@@ -280,7 +388,7 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "user@customer.vn",
         customerId: 10,
         supportProjectId: 20,
-        serial: "",
+        serial: "SN-TRIAGE",
         severityId: 2,
         priority: "P2",
         ticketType: "Incident",
@@ -296,6 +404,56 @@ describe("TicketUiAdapters", () => {
       }));
       expect(result.status).toBe("Triage");
       expect(result.slaSnapshot?.policyCode).toBe("SLA-01");
+    });
+
+    it("allows a matched Software ticket without a serial while preserving Customer and Project", async () => {
+      const created: ITicketReadModel = {
+        ...sampleReadModel,
+        status: "New",
+        version: "1",
+        deviceId: undefined,
+        serialNumber: undefined,
+        ticketType: undefined,
+      };
+      const triaged: ITicketReadModel = {
+        ...created,
+        status: "Triage",
+        version: "2",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Software",
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn().mockResolvedValue({ ok: true, value: triaged });
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Không đăng nhập được ứng dụng",
+        description: "Người dùng không thể đăng nhập.",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        customerId: 10,
+        supportProjectId: 20,
+        deviceId: undefined,
+        serial: "",
+        scopeResolutionState: "Matched",
+        severityId: 2,
+        priority: "P2",
+        ticketType: "Software",
+      })).resolves.toEqual(expect.objectContaining({ ticketType: "Software" }));
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: 10,
+        projectId: 20,
+        deviceId: undefined,
+        serialNumber: "",
+        scopeResolutionState: "Matched",
+      }));
     });
 
     it("creates OutOfScope without Project triage and still uploads attachments", async () => {
@@ -411,7 +569,7 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "user@customer.vn",
         customerId: 10,
         supportProjectId: 20,
-        serial: "",
+        serial: "SN-NO-SLA",
         severityId: 2,
         priority: "P2",
         ticketType: "Incident",
@@ -440,7 +598,7 @@ describe("TicketUiAdapters", () => {
         idGenerator,
       };
       const adapter = new TicketCreateAdapter(runtime);
-      const values = { summary: "Retry", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "", severityId: 2, priority: "P2", ticketType: "Incident" };
+      const values = { summary: "Retry", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "SN-RETRY", severityId: 2, priority: "P2", ticketType: "Incident" };
       await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
       await expect(adapter.createTicket(values)).rejects.toThrow("SLA failed");
       expect(idGenerator).toHaveBeenCalledTimes(1);
@@ -460,7 +618,7 @@ describe("TicketUiAdapters", () => {
         idGenerator: () => ({ correlationId: "single-flight-corr", idempotencyKey: "single-flight-idemp" }),
       };
       const adapter = new TicketCreateAdapter(runtime);
-      const values = { summary: "Single flight", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "", severityId: 2, priority: "P2", ticketType: "Incident" };
+      const values = { summary: "Single flight", description: "Same payload", source: "Portal" as const, requesterEmail: "user@customer.vn", customerId: 10, supportProjectId: 20, serial: "SN-SINGLE", severityId: 2, priority: "P2", ticketType: "Incident" };
 
       const first = adapter.createTicket(values);
       const second = adapter.createTicket(values);
@@ -496,7 +654,7 @@ describe("TicketUiAdapters", () => {
           requesterEmail: "user@customer.vn",
           customerId: 10,
           supportProjectId: 20,
-          serial: "",
+          serial: "SN-DUPLICATE",
           severityId: 2,
           priority: "P1",
           ticketType: "Incident",
@@ -532,7 +690,7 @@ describe("TicketUiAdapters", () => {
         requesterEmail: "user@customer.vn",
         customerId: 10,
         supportProjectId: 20,
-        serial: "",
+        serial: "SN-EXPIRED",
         severityId: 2,
         priority: "P1",
         ticketType: "Incident",
@@ -574,7 +732,10 @@ describe("TicketUiAdapters", () => {
         }),
         getSeverities: jest.fn().mockResolvedValue([{ id: 1, code: "S1", level: "Critical", isActive: true }]),
         getPriorities: jest.fn().mockResolvedValue([{ code: "P1", name: "Urgent", sortOrder: 1, isActive: true }]),
-        getTicketTypes: jest.fn().mockResolvedValue([{ code: "Incident", name: "Sự cố", sortOrder: 1, isActive: true }]),
+        getTicketTypes: jest.fn().mockResolvedValue([
+          { code: "Software", name: "Software", sortOrder: 1, isActive: true },
+          { code: "Service Request", name: "Service Request", sortOrder: 2, isActive: true },
+        ]),
       };
 
       const runtime: ITicketUiRuntime = {
@@ -610,6 +771,11 @@ describe("TicketUiAdapters", () => {
 
       const severities = await adapter.loadSeverities();
       expect(severities).toEqual([{ id: 1, code: "S1", label: "Critical" }]);
+
+      expect(await adapter.loadTicketTypes()).toEqual([
+        { value: "Software", label: "Phần mềm" },
+        { value: "Service Request", label: "Dịch vụ" },
+      ]);
 
       const resolved = await adapter.resolveSerial("SN100");
       expect(resolved).toEqual({

@@ -36,7 +36,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
 }) => {
   const [actionType, setActionType] = React.useState<"Reject" | "Duplicate">("Reject");
   const [selectedReason, setSelectedReason] = React.useState("SpamQuangCao");
-  const [masterIntakeCode, setMasterIntakeCode] = React.useState("");
+  const [masterIntakeId, setMasterIntakeId] = React.useState("");
   const [customNote, setCustomNote] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string>();
@@ -45,7 +45,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
     if (isOpen) {
       setActionType("Reject");
       setSelectedReason("SpamQuangCao");
-      setMasterIntakeCode("");
+      setMasterIntakeId("");
       setCustomNote("");
       setErrorMsg(undefined);
     }
@@ -56,10 +56,12 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
   const validMasterOptions: SearchableOption[] = allRequests
     .filter((req) => req.id !== item.id && req.status !== "Rejected" && req.status !== "Duplicate")
     .map((req) => ({
-      value: req.intakeCode || req.requestNumber || String(req.id),
+      value: String(req.id),
       label: `${req.intakeCode || req.requestNumber} - ${req.subject}`,
       subtitle: req.senderName ? `Người gửi: ${req.senderName}` : undefined,
     }));
+  const masterIntake = allRequests.find((req) => String(req.id) === masterIntakeId);
+  const masterIntakeCode = masterIntake && (masterIntake.intakeCode || masterIntake.requestNumber || String(masterIntake.id));
 
   const handleActionTypeChange = (type: "Reject" | "Duplicate") => {
     setActionType(type);
@@ -76,7 +78,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
       return;
     }
 
-    if (actionType === "Duplicate" && !masterIntakeCode && validMasterOptions.length > 0) {
+    if (actionType === "Duplicate" && !masterIntakeId && validMasterOptions.length > 0) {
       setErrorMsg("Vui lòng chọn Yêu cầu gốc bị trùng lặp.");
       return;
     }
@@ -97,7 +99,7 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
         reasonCode: selectedReason,
         reason: fullReasonText,
         note: customNote.trim() || undefined,
-        masterTicketNumber: actionType === "Duplicate" ? masterIntakeCode : undefined,
+        masterIntakeId: actionType === "Duplicate" && masterIntake ? masterIntake.id : undefined,
       });
       onClose();
     } catch (err) {
@@ -191,8 +193,8 @@ export const IntakeRejectModal: React.FC<IIntakeRejectModalProps> = ({
           <SearchableDropdown
             label="Chọn Yêu cầu gốc bị trùng lặp"
             options={validMasterOptions}
-            value={masterIntakeCode || null}
-            onChange={(val) => setMasterIntakeCode(val || "")}
+            value={masterIntakeId || null}
+            onChange={(val) => setMasterIntakeId(val || "")}
             placeholder="-- Nhập mã hoặc tiêu đề để tìm phiếu gốc --"
             noOptionsText="Không tìm thấy phiếu yêu cầu gốc phù hợp"
             required

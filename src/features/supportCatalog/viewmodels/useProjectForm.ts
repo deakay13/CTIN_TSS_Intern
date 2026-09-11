@@ -30,7 +30,7 @@ export interface IProjectCreationContext {
   readonly customerId: number;
   readonly customerCode: string;
   readonly customerName: string;
-  readonly deviceId: number;
+  readonly deviceId?: number;
 }
 
 export const useProjectForm = (
@@ -67,6 +67,22 @@ export const useProjectForm = (
     setRequiredDeviceId(undefined);
     setIsModalOpen(true);
   }, []);
+
+  const openAddModalForCustomer = (customer: ISupportCategory) => {
+    setDraft({
+      ...EMPTY_DRAFT,
+      customerName: String(customer.id),
+    });
+    setEditingId(undefined);
+    setFormError(undefined);
+    setCreationContext({
+      customerId: customer.id,
+      customerCode: customer.code,
+      customerName: customer.name,
+    });
+    setRequiredDeviceId(undefined);
+    setIsModalOpen(true);
+  };
 
   const openAddModalForCustomerAndDevice = (
     customer: ISupportCategory,
@@ -153,11 +169,6 @@ export const useProjectForm = (
     ].map((deviceId) => Number(deviceId)).filter(
       (deviceId) => Number.isInteger(deviceId) && deviceId > 0,
     )));
-    if (selectedDeviceIds.length === 0) {
-      setFormError("Vui lòng chọn ít nhất một Thiết bị cho Dự án.");
-      return;
-    }
-    
     const cStart = parseDateFilter(draft.customerServiceStartAt);
     const cEnd = parseDateFilter(draft.customerServiceEndAt);
     
@@ -188,5 +199,5 @@ export const useProjectForm = (
     parseDateFilter(draft.customerServiceEndAt) || undefined,
   );
 
-  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, creationContext, requiredDeviceId, closeModal, openAddModal, openAddModalForCustomerAndDevice, openAddModalForDevice, openEditModal, handleSave };
+  return { draft, setDraft, customerWarning, editingId, formError, setFormError, isModalOpen, setIsModalOpen, creationContext, requiredDeviceId, closeModal, openAddModal, openAddModalForCustomer, openAddModalForCustomerAndDevice, openAddModalForDevice, openEditModal, handleSave };
 };

@@ -103,18 +103,20 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
-  it("skips rows without a serial while importing the valid rows", async () => {
+  it("imports a no-serial license row as a project-only scope", async () => {
     const repository = createRepository();
     const service = new ProjectDataImportService({} as any, "https://example.test", repository);
     const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
 
-    const result = await service.importData([
-      { ...record(2, "PRJ-01"), serialNumber: "" },
-      record(3, "PRJ-01"),
-    ], jest.fn());
+    const result = await service.importData([{ ...record(2, "PRJ-LICENSE"), serialNumber: "" }], jest.fn());
 
-    expect(repository.findOrCreateDevice).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ importedRows: 1, skippedRows: 1, failedRows: [] });
+    expect(repository.findOrCreateVendor).not.toHaveBeenCalled();
+    expect(repository.findOrCreateDevice).not.toHaveBeenCalled();
+    expect(repository.upsertProject).toHaveBeenCalledWith(
+      expect.objectContaining({ projectCode: "PRJ-LICENSE", serialNumber: "" }),
+      { customerId: 1, poId: 3, deviceIds: [] },
+    );
+    expect(result).toEqual({ importedRows: 1, skippedRows: 0, failedRows: [], conflicts: [] });
     consoleInfo.mockRestore();
   });
 

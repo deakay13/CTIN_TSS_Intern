@@ -188,10 +188,10 @@ export const SlaEventsSection: React.FC<{
     setQuickAction(action);
   };
 
-  const evaluateNotifications = async (): Promise<void> => {
+  const evaluateNotifications = async (selectedKeys?: readonly string[]): Promise<void> => {
     setIsEvaluatingNotifications(true);
     try {
-      const result = await vm.evaluateNotifications();
+      const result = await vm.evaluateNotifications(selectedKeys);
       if (!result) {
         toast.error(vm.error || "Không thể quét và gửi cảnh báo SLA.");
         return;
@@ -593,7 +593,7 @@ export const SlaEventsSection: React.FC<{
         onClose={() => {
           if (!isEvaluatingNotifications) setIsNotificationPreviewOpen(false);
         }}
-        onConfirm={() => { void evaluateNotifications(); }}
+        onConfirm={(selectedKeys) => { void evaluateNotifications(selectedKeys); }}
         onRetry={loadNotificationPreview}
         preview={notificationPreview}
       />

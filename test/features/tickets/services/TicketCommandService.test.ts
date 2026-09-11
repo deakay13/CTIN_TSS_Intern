@@ -135,6 +135,109 @@ describe("TicketCommandService", () => {
     expect(sla.calls).not.toContain("start:1");
   });
 
+  it.each(["Software", "Service Request"])("creates a Manual %s Ticket without a serial in the selected Project scope", async (ticketType) => {
+    const { service, masterData } = createService();
+    const validateAndSnapshot = jest.spyOn(masterData, "validateAndSnapshot");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: `corr-${ticketType}`,
+      creationContext: "Manual",
+      subject: "Không đăng nhập được ứng dụng",
+      description: "Người dùng không thể đăng nhập.",
+      source: "Portal",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P2",
+      ticketType,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({
+      customerId: 1,
+      projectId: 2,
+      deviceId: undefined,
+      serialNumber: undefined,
+      scopeResolutionState: "Matched",
+      customerSnapshot: expect.objectContaining({ id: 1 }),
+      projectSnapshot: expect.objectContaining({ id: 2 }),
+    }));
+    expect(validateAndSnapshot).toHaveBeenCalledWith({ customerId: 1, projectId: 2, deviceId: undefined });
+  });
+
+  it.each(["Software", "Service Request"])("creates and triages a Manual %s Ticket with Project SLA and no serial", async (ticketType) => {
+    const { service, sla, store } = createService();
+    const created = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: `corr-${ticketType}-triage`,
+      creationContext: "Manual",
+      subject: "Yêu cầu phần mềm hoặc dịch vụ",
+      description: "Chi tiết yêu cầu.",
+      source: "Portal",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P2",
+      ticketType,
+    });
+
+    expect(created.ok).toBe(true);
+    const triaged = await service.triage({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: `corr-${ticketType}-triage-command`,
+      ticketId: created.value!.id,
+      expectedVersion: created.value!.version,
+      severityId: 3,
+      priority: "P2",
+      ticketType,
+    });
+
+    expect(triaged).toEqual(expect.objectContaining({ ok: true }));
+    expect(triaged.value).toEqual(expect.objectContaining({
+      ticketType,
+      customerId: 1,
+      projectId: 2,
+      serialNumber: undefined,
+      slaSnapshot: expect.objectContaining({ policyCode: "TEST-SLA" }),
+    }));
+    expect(sla.calls).toContain(`start:${created.value!.id}`);
+    expect((await store.list()).filter((ticket) => ticket.id === created.value!.id)).toHaveLength(1);
+  });
+
+  it("keeps a Manual Incident Ticket without a serial rejected at the service boundary", async () => {
+    const { service, store } = createService();
+    const storeCreate = jest.spyOn(store, "create");
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-08-01T00:00:00.000Z"),
+      correlationId: "corr-incident-without-serial",
+      creationContext: "Manual",
+      subject: "Mất kết nối mạng",
+      description: "Người dùng không thể truy cập mạng.",
+      source: "Portal",
+      requesterEmail: actor.email,
+      customerId: 1,
+      projectId: 2,
+      severityId: 3,
+      priority: "P2",
+      ticketType: "Incident",
+    });
+
+    expect(result).toEqual(expect.objectContaining({
+      ok: false,
+      code: "ValidationFailed",
+      message: "Số sê-ri là bắt buộc khi tạo Ticket.",
+    }));
+    expect(storeCreate).not.toHaveBeenCalled();
+  });
+
   it("captures the canonical device name in the Ticket snapshot", async () => {
     const { service, masterData } = createService();
     masterData.deviceProjects.set(3, 2);

@@ -174,6 +174,19 @@ describe("ProjectDataImportRepository", () => {
     expect(JSON.parse(post.mock.calls[0][2].body as string)).toEqual({ DeviceIdId: [4] });
   });
 
+  it("keeps existing device links when a license or software row has no serial", async () => {
+    const get = jest.fn().mockResolvedValue(jsonResponse({ value: [{
+      Id: 9, ProjectCode: "PRJ-01", ProjectName: "Dự án 1", ServiceStartDate: "2021-05-15", ServiceEndDate: "2023-06-15",
+      CustomerWarning: "Cảnh báo KH", CustomerIdId: 1, POIdId: 3, DeviceIdId: [4],
+    }] }));
+    const post = jest.fn();
+    const repository = new ProjectDataImportRepository({ get, post } as any, "https://example.test");
+
+    await repository.upsertProject({ ...record, serialNumber: "" }, { customerId: 1, poId: 3, deviceIds: [] });
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("creates a project without a PO lookup when the import row has no PO", async () => {
     const get = jest.fn().mockResolvedValue(jsonResponse({ value: [] }));
     const post = jest.fn().mockResolvedValue(jsonResponse({ Id: 5 }));

@@ -159,7 +159,7 @@ export const ProjectDevicePicker: React.FC<IProjectDevicePickerProps> = ({
 
   return <div style={{ minWidth: 0 }}>
     <label style={{ display: "block", marginBottom: "6px", fontSize: "14px", fontWeight: 600, color: "#374151" }}>
-      Thiết bị <span aria-hidden="true" style={{ color: "#a80000" }}>*</span>
+      Thiết bị
     </label>
     <div style={{ position: "relative" }} ref={controlRef}>
       <button

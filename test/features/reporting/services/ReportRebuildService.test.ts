@@ -144,8 +144,8 @@ const installChangingChoiceMetadata = (
   const callCounts: Record<string, number> = {};
   const choicesByField: Record<string, readonly (readonly string[])[]> = {
     TicketType: [
-      ["Incident", "Service Request"],
-      ["Incident", "Service Request"],
+      ["Incident", "Software", "Service Request"],
+      ["Incident", "Software", "Service Request"],
     ],
     Status: [["Assigned"], ["Closed"]],
     SlaStatus: [["On Track"], ["On Track"]],

@@ -11,7 +11,7 @@ import { isValidProjectUpdatedDate, normalizeProjectUpdatedDate } from "./Projec
 import { formatImportValue, formatSourceRows } from "./ProjectImportMessages";
 import { PROJECT_IMPORT_UNKNOWN_VENDOR_CODE } from "../constants";
 
-type ProjectRecordField = keyof Omit<IParsedProjectRecord, "sourceRow">;
+export type ProjectRecordField = keyof Omit<IParsedProjectRecord, "sourceRow">;
 
 const FIELD_LABELS: Record<ProjectRecordField, string> = {
   projectCode: "Mã dự án", projectName: "Tên dự án", po: "PO", deviceName: "Tên thiết bị",
@@ -164,28 +164,62 @@ function comparisonRow(
   };
 }
 
-export function findProjectGroupConflicts(records: readonly IParsedProjectRecord[]): Map<string, string[]> {
-  const conflicts = new Map<string, string[]>();
+export interface IProjectFieldConflict {
+  field: ProjectRecordField;
+  fieldLabel: string;
+  projectCode: string;
+  /** Distinct display values, capped at MAX_PROJECT_CONFLICT_VALUES — see totalValueCount for the true count. */
+  values: string[];
+  totalValueCount: number;
+  sourceRows: number[];
+}
+
+const MAX_PROJECT_CONFLICT_VALUES = 8;
+
+/** Finds, per project code, which project-level fields (start/end date, PO, …) disagree across the project's Excel rows. */
+export function findProjectFieldConflicts(records: readonly IParsedProjectRecord[]): Map<string, IProjectFieldConflict[]> {
+  const conflicts = new Map<string, IProjectFieldConflict[]>();
   groupBy(records, record => repositoryKey(record.projectCode)).forEach((group, key) => {
     if (!key) return;
     PROJECT_FIELDS.forEach(field => {
-      const values = new Map<string, string>();
+      const byValue = new Map<string, { original: string; sourceRows: number[] }>();
       group.forEach(record => {
         const comparable = liveComparableValue(field, record[field]);
-        if (!values.has(comparable)) values.set(comparable, clean(record[field]));
+        const entry = byValue.get(comparable) || { original: clean(record[field]), sourceRows: [] };
+        if (record.sourceRow) entry.sourceRows.push(record.sourceRow);
+        byValue.set(comparable, entry);
       });
-      if (values.size > 1) {
-        const displayValues = Array.from(values, ([comparable, original]) => {
+      if (byValue.size > 1) {
+        const displayValues = Array.from(byValue, ([comparable, entry]) => {
           const date = (field === "startDate" || field === "endDate")
             ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(comparable) : null;
-          return date ? `${date[3]}/${date[2]}/${date[1]}` : original || "Trống";
+          return date ? `${date[3]}/${date[2]}/${date[1]}` : entry.original || "Trống";
         });
-        const messages = conflicts.get(key) || [];
-        const differingValues = displayValues.join(displayValues.length === 2 ? " và " : "; ");
-        messages.push(`${FIELD_LABELS[field]} của dự án ${clean(group[0].projectCode)} không thống nhất trong Excel: ${differingValues}.`);
-        conflicts.set(key, messages);
+        const sourceRows = Array.from(byValue.values()).flatMap(entry => entry.sourceRows).sort((a, b) => a - b);
+        const fieldConflicts = conflicts.get(key) || [];
+        fieldConflicts.push({
+          field, fieldLabel: FIELD_LABELS[field], projectCode: clean(group[0].projectCode),
+          values: displayValues.slice(0, MAX_PROJECT_CONFLICT_VALUES), totalValueCount: displayValues.length,
+          sourceRows,
+        });
+        conflicts.set(key, fieldConflicts);
       }
     });
+  });
+  return conflicts;
+}
+
+export function formatProjectFieldConflictMessage(conflict: IProjectFieldConflict): string {
+  const differingValues = conflict.values.join(conflict.totalValueCount === 2 ? " và " : "; ");
+  const remainder = conflict.totalValueCount > conflict.values.length
+    ? `; và ${conflict.totalValueCount - conflict.values.length} giá trị khác` : "";
+  return `${conflict.fieldLabel} của dự án ${conflict.projectCode} không thống nhất trong Excel: ${differingValues}${remainder}.`;
+}
+
+export function findProjectGroupConflicts(records: readonly IParsedProjectRecord[]): Map<string, string[]> {
+  const conflicts = new Map<string, string[]>();
+  findProjectFieldConflicts(records).forEach((fieldConflicts, key) => {
+    conflicts.set(key, fieldConflicts.map(formatProjectFieldConflictMessage));
   });
   return conflicts;
 }

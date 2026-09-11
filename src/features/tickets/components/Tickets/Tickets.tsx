@@ -23,6 +23,7 @@ import { TicketQueueTabs } from "./TicketQueueTabs";
 import { TicketFilterChips, type ITicketFilterChipItem } from "./TicketFilterChips";
 import styles from "../../styles/Tickets.module.scss";
 import { useIsMobile } from "@core/hooks";
+import { formatTicketTypeDisplay } from "@features/supportCore";
 
 export interface ITicketsProps {
   queue: TicketQueueKind;
@@ -233,7 +234,10 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const ticketTypeOptions = React.useMemo(() => {
     const values = new Set(items.map((ticket) => ticket.ticketType).filter((value): value is string => Boolean(value)));
     if (ticketTypeFilter !== "all") values.add(ticketTypeFilter);
-    return [{ value: "all", label: "Tất cả loại phiếu" }, ...Array.from(values).sort().map((value) => ({ value, label: value }))];
+    return [{ value: "all", label: "Tất cả loại phiếu" }, ...Array.from(values).sort().map((value) => ({
+      value,
+      label: formatTicketTypeDisplay(value) || value,
+    }))];
   }, [items, ticketTypeFilter]);
 
   const chips = React.useMemo<ITicketFilterChipItem[]>(() => {
@@ -253,7 +257,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
       list.push({ id: "priority", label: `Ưu tiên: ${priorityFilter}`, onRemove: () => { setPriorityFilter("all"); publishServerFilters({ priority: "all" }); } });
     }
     if (ticketTypeFilter !== "all") {
-      list.push({ id: "ticketType", label: `Loại phiếu: ${ticketTypeFilter}`, onRemove: () => { setTicketTypeFilter("all"); publishServerFilters({ ticketType: "all" }); } });
+      list.push({ id: "ticketType", label: `Loại phiếu: ${formatTicketTypeDisplay(ticketTypeFilter) || ticketTypeFilter}`, onRemove: () => { setTicketTypeFilter("all"); publishServerFilters({ ticketType: "all" }); } });
     }
     if (assigneeFilter.trim()) {
       list.push({ id: "assignee", label: `Người xử lý: ${assigneeFilter}`, onRemove: () => { setAssigneeFilter(""); publishServerFilters({ assignee: "" }); } });

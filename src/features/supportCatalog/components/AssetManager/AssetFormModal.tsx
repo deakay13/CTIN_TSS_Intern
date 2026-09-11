@@ -38,7 +38,11 @@ export interface IAssetFormModalProps {
   vendorFormOptions: any[];
   statusFormOptions: any[];
   creationContext?: IAssetCreationContext;
+  onSkipDevice?: () => void;
 }
+
+export const getAssetPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
+  isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
 
 function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
   if (!error || !keywords.some((keyword) => error.includes(keyword))) return undefined;
@@ -47,7 +51,7 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 
 export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext
+  isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext, onSkipDevice
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -62,6 +66,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
     setValidationAttempted(true);
     onSubmit(event);
   };
+  const canSkipDevice = !editingId && Boolean(creationContext && onSkipDevice);
 
   React.useEffect(() => {
     if (!isOpen) setValidationAttempted(false);
@@ -76,7 +81,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
       headerIcon={editingId ? "Edit" : "Add"}
       closeOnOverlayClick={false}
       footer={
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: "8px", width: "100%" }}>
           {!editingId && (
             <ActionButton
               variant="ghost"
@@ -85,6 +90,18 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
               onClick={() => {
                 setDraft(EMPTY_DRAFT);
                 onClose();
+              }}
+            />
+          )}
+          {canSkipDevice && (
+            <ActionButton
+              variant="ghost"
+              iconName="Forward"
+              label="Bỏ qua thiết bị"
+              disabled={isSaving}
+              onClick={() => {
+                setDraft(EMPTY_DRAFT);
+                onSkipDevice!();
               }}
             />
           )}
@@ -112,7 +129,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: isMobile ? "1fr" : isTablet ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+            gridTemplateColumns: getAssetPrimaryGridColumns(isMobile, isTablet),
             gap: "16px",
             marginBottom: "16px",
           }}

@@ -18,6 +18,7 @@ export interface ITicketRmaExtensionProps {
 }
 
 const eligibilityText: Readonly<Record<string, string>> = {
+  RMA_TICKET_TYPE_NOT_SUPPORTED: "RMA không áp dụng cho Ticket Phần mềm/Dịch vụ.",
   RMA_TICKET_TERMINAL: "Ticket đã kết thúc",
   RMA_TICKET_NOT_IN_PROGRESS: "Ticket chưa bắt đầu xử lý nên chưa thể tạo RMA.",
   RMA_TICKET_SCOPE_INCOMPLETE: "Ticket chưa đủ phạm vi Khách hàng/Dự án",

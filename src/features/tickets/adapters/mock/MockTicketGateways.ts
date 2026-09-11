@@ -49,8 +49,8 @@ export class MockTicketCatalogGateway implements ITicketCatalogGateway {
   ]; }
   public async getTicketTypes() { return [
     { code: "Incident", name: "Incident", sortOrder: 1, isActive: true },
-    { code: "ServiceRequest", name: "Service Request", sortOrder: 2, isActive: true },
-    { code: "Problem", name: "Problem", sortOrder: 3, isActive: true },
+    { code: "Software", name: "Software", sortOrder: 2, isActive: true },
+    { code: "Service Request", name: "Service Request", sortOrder: 3, isActive: true },
   ]; }
   public async getSupportTeams() { return [{ value: "7", label: "Support Team 7" }]; }
   public async getTeamMembers(teamId = 7) { return [

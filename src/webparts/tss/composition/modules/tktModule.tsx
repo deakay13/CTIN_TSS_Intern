@@ -351,7 +351,7 @@ export const useTktPageModule = (
                 description: "",
                 requesterName: currentUser.displayName || "",
                 requesterEmail: currentUser.email || "",
-                source: "Portal",
+                source: "Email",
                 customerId: undefined,
                 supportProjectId: undefined,
                 deviceId: undefined,

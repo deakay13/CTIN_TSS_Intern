@@ -59,7 +59,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
     code: validationAttempted && !draft.code.trim() ? "Vui lòng nhập Mã dự án." : getFieldError(formError, ["Mã dự án", "Mã Dự án"]),
     name: validationAttempted && !draft.projectName.trim() ? "Vui lòng nhập Tên dự án." : getFieldError(formError, ["Tên dự án", "Tên Dự án"]),
     customer: validationAttempted && !draft.customerName ? "Vui lòng chọn Khách hàng." : getFieldError(formError, ["Khách hàng"]),
-    device: validationAttempted && (!draft.deviceIds || draft.deviceIds.length === 0) ? "Vui lòng chọn ít nhất một Thiết bị cho Dự án." : getFieldError(formError, ["Thiết bị"]),
+    device: getFieldError(formError, ["Thiết bị"]),
   };
   const hasInlineErrors = Object.values(fieldErrors).some(Boolean);
   const handleSubmit = (event: React.FormEvent) => {
@@ -160,7 +160,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
               ? creationContext
                 ? "Thiết bị được tạo ở bước trước sẽ luôn thuộc Dự án này; bạn có thể chọn thêm thiết bị."
                 : "Thiết bị đã chọn sẽ luôn thuộc Dự án này; bạn có thể chọn thêm thiết bị."
-              : undefined}
+              : "Có thể để trống đối với phạm vi license hoặc phần mềm không có số serial."}
             loadOptions={loadDeviceOptions}
             onChange={(val) => setDraft((c) => ({
               ...c,

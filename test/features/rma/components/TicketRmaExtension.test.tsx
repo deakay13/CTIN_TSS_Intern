@@ -51,4 +51,12 @@ describe("TicketRmaExtension", () => {
     expect(renderer.root.findByProps({ "data-control": "ActionButton" }).props.title)
       .toBe("Thiết bị đã có RMA đang hoạt động");
   });
+
+  test("keeps a disabled button with the TicketType reason for Software and Service Request", async () => {
+    const renderer = await renderAfterEligibility({ eligible: false, disabledReason: "RMA_TICKET_TYPE_NOT_SUPPORTED" });
+
+    expect(renderer.root.findByProps({ "data-control": "ActionButton" }).props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ "data-control": "ActionButton" }).props.title)
+      .toBe("RMA không áp dụng cho Ticket Phần mềm/Dịch vụ.");
+  });
 });

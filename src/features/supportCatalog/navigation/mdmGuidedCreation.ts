@@ -12,6 +12,11 @@ export interface ICreateDeviceForCustomerIntent {
   readonly customerCode: string;
 }
 
+export interface ICreateProjectForCustomerIntent {
+  readonly kind: "createProjectForCustomer";
+  readonly customerCode: string;
+}
+
 export interface ICreateProjectForCustomerAndDeviceIntent {
   readonly kind: "createProjectForCustomerAndDevice";
   readonly customerCode: string;
@@ -25,6 +30,7 @@ export interface ICreateProjectForDeviceIntent {
 
 export type MdmGuidedCreationIntent =
   | ICreateDeviceForCustomerIntent
+  | ICreateProjectForCustomerIntent
   | ICreateProjectForCustomerAndDeviceIntent
   | ICreateProjectForDeviceIntent;
 
@@ -80,6 +86,23 @@ export const buildCreateProjectForCustomerAndDeviceNavigation = (
   };
 };
 
+export const buildCreateProjectForCustomerNavigation = (
+  customerCode: string,
+): IMdmGuidedNavigationTarget | undefined => {
+  const normalizedCustomerCode = customerCode.trim();
+  if (!normalizedCustomerCode) return undefined;
+
+  return {
+    path: buildProjectsByCustomerPath(normalizedCustomerCode),
+    state: {
+      [MDM_GUIDED_CREATION_STATE_KEY]: {
+        kind: "createProjectForCustomer",
+        customerCode: normalizedCustomerCode,
+      },
+    },
+  };
+};
+
 export const buildCreateProjectForDeviceNavigation = (
   deviceId: number,
 ): IMdmGuidedNavigationTarget | undefined => {
@@ -124,6 +147,14 @@ export const parseMdmGuidedCreationIntent = (
         deviceId: raw.deviceId,
       };
     }
+  }
+
+  if (raw.kind === "createProjectForCustomer") {
+    const customerCode =
+      typeof raw.customerCode === "string" ? raw.customerCode.trim() : "";
+    return customerCode
+      ? { kind: "createProjectForCustomer", customerCode }
+      : undefined;
   }
 
   if (raw.kind === "createProjectForDevice" && isPositiveId(raw.deviceId)) {

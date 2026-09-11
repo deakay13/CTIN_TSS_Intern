@@ -18,6 +18,8 @@ export type Column<T> = {
   left?: string | number;
   right?: string | number;
   sortAccessor?: (item: T) => string | number | Date | null | undefined;
+  /** Set to false to hide the pin toggle for this column (e.g. a selection checkbox column). */
+  pinnable?: boolean;
 };
 
 function getColumnId<T>(column: Column<T>, index: number): string {
@@ -398,7 +400,7 @@ function DataTable<T>({
                 const { isSticky, left } = getStickyState(i);
                 const columnId = getColumnId(col, i);
                 const isSortable = Boolean(col.sortAccessor);
-                const canPin = col.sticky !== "right";
+                const canPin = col.sticky !== "right" && col.pinnable !== false;
                 const isActiveSort = sortState?.columnId === columnId;
                 const sortIconName = isActiveSort
                   ? sortState?.direction === "asc"
@@ -506,7 +508,7 @@ function DataTable<T>({
               const { isSticky, left } = getStickyState(i);
               const columnId = getColumnId(col, i);
               const isSortable = Boolean(col.sortAccessor);
-              const canPin = col.sticky !== "right";
+              const canPin = col.sticky !== "right" && col.pinnable !== false;
               const isActiveSort = sortState?.columnId === columnId;
               const sortIconName = isActiveSort
                 ? sortState?.direction === "asc"

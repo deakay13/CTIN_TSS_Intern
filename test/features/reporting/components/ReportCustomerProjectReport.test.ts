@@ -54,7 +54,7 @@ it("uses Vietnamese customer/project cards on mobile and shows unavailable value
   expect(JSON.stringify(renderer.toJSON())).toContain("—");
   expect(JSON.stringify(renderer.toJSON())).not.toContain("N/A");
   expect(JSON.stringify(renderer.toJSON())).toContain("Loại phiếu: ");
-  expect(JSON.stringify(renderer.toJSON())).toContain("Incident");
+  expect(JSON.stringify(renderer.toJSON())).toContain("Sự cố");
   expect(JSON.stringify(renderer.toJSON())).toContain("Nguyên nhân gốc: ");
   expect(JSON.stringify(renderer.toJSON())).toContain("Network");
   expect(JSON.stringify(renderer.toJSON())).toContain("Khách hàng: CUS-A");

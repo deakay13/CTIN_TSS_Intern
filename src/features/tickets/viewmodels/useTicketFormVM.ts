@@ -2,7 +2,7 @@ import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import { toTicketSerialLookupMessage } from "./ticketSerialLookupMessage";
 import { deriveTicketRoutingPresentation } from "./ticketRoutingRecommendationPresentation";
-import type { TicketSeverity, TicketSource } from "@features/supportCore";
+import { formatTicketTypeDisplay, isInvalidTicketSerial, ticketTypeAllowsMissingSerial, type TicketSeverity, type TicketSource } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 import type { IAttachmentItem } from "../components/TicketForm/TicketAttachmentField";
@@ -22,9 +22,6 @@ const effectiveScopeState = (values: Pick<ITicketFormValues, "scopeResolutionSta
 
 const legacyScopeStatus = (state: TicketScopeResolutionState | undefined): TicketScopeStatus | undefined =>
   state === "Matched" ? "InScope" : state === "NeedsReview" || state === "OutOfScope" ? state : undefined;
-
-const isInvalidSerialPlaceholder = (value: string): boolean =>
-  ["N/A", "NA", "UNKNOWN", "TEST"].includes(value.trim().toUpperCase());
 
 export interface ITicketFormValues {
   summary: string;
@@ -419,7 +416,7 @@ export const useTicketFormVM = ({
       setSerialLookupMessage("Vui lòng nhập số sê-ri trước khi kiểm tra.");
       return;
     }
-    if (isInvalidSerialPlaceholder(serialNumber)) {
+    if (isInvalidTicketSerial(serialNumber)) {
       setSerialLookupStatus("error");
       setSerialLookupMessage("Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.");
       setValues((current) => ({
@@ -609,7 +606,7 @@ export const useTicketFormVM = ({
       projectName: proj?.label,
       severityLabel: sev?.label || sev?.code,
       priorityLabel: values.priority,
-      ticketTypeLabel: values.ticketType,
+      ticketTypeLabel: formatTicketTypeDisplay(values.ticketType) || values.ticketType,
       slaName: resolution.slaName,
       recommendedTeam: resolution.recommendedTeam,
       isOverride: values.isOverride,
@@ -626,15 +623,16 @@ export const useTicketFormVM = ({
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
-    if (serialLookupStatus === "idle") {
+    const canSkipSerialLookup = !values.serial.trim() && ticketTypeAllowsMissingSerial(values.ticketType);
+    if (!canSkipSerialLookup && serialLookupStatus === "idle") {
       setSubmitError("Vui lòng kiểm tra số sê-ri trước khi tạo Ticket.");
       return;
     }
-    if (serialLookupStatus === "checking") {
+    if (!canSkipSerialLookup && serialLookupStatus === "checking") {
       setSubmitError("Đang kiểm tra số sê-ri. Vui lòng chờ kết quả.");
       return;
     }
-    if (serialLookupStatus === "error") {
+    if (!canSkipSerialLookup && serialLookupStatus === "error") {
       setSubmitError("Chưa thể xác nhận số sê-ri. Vui lòng thử lại.");
       return;
     }

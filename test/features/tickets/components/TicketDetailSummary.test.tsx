@@ -39,7 +39,8 @@ const renderHeaderStatus = (status: string): string => {
 describe("TicketDetailSummary", () => {
   it.each([
     ["Incident", "Sự cố"],
-    ["Service Request", "Yêu cầu dịch vụ"],
+    ["Software", "Phần mềm"],
+    ["Service Request", "Dịch vụ"],
   ])("hiển thị loại yêu cầu %s bằng tên tiếng Việt thống nhất", (ticketType, expected) => {
     expect(renderTicketTypeValue(ticketType)).toBe(expected);
   });

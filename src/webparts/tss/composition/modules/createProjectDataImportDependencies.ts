@@ -11,13 +11,19 @@ import { ProjectImportPreviewService } from "@features/supportImport/services/Pr
 import { ProjectImportHistoryService } from "@features/supportImport/services/ProjectImportHistoryService";
 
 export function createProjectDataImportDependencies(client: SPHttpClient, siteUrl: string): IProjectDataImportDependencies {
+  // Both the audit (duplicate-Project-Code check) and the preview need the Project list; each still
+  // re-fetches it independently on every reconcile — same no-caching policy as importService above —
+  // this just avoids constructing the repository twice.
+  const projectPreviewRepository = new ProjectImportPreviewRepository(client, siteUrl);
   return {
     // Each confirmation re-reads the business data; a prior import's cache cannot become the next run's baseline.
     importService: { importData: (records, onProgress, options) => new ProjectDataImportService(
       client, siteUrl, new ProjectDataImportRepository(client, siteUrl),
     ).importData(records, onProgress, options) },
-    deviceAuditService: new ProjectDeviceAuditService(new ProjectDeviceAuditRepository(client, siteUrl)),
-    previewService: new ProjectImportPreviewService(new ProjectImportPreviewRepository(client, siteUrl)),
+    deviceAuditService: new ProjectDeviceAuditService(
+      new ProjectDeviceAuditRepository(client, siteUrl), undefined, projectPreviewRepository,
+    ),
+    previewService: new ProjectImportPreviewService(projectPreviewRepository),
     historyService: new ProjectImportHistoryService(
       new ImportBatchLogRepository(client, siteUrl), new ProjectImportHistoryRepository(client, siteUrl),
     ),

@@ -21,8 +21,8 @@ export function useProjectImportComparisonVM(rows: readonly IProjectImportCompar
     const query = search.trim().toLocaleLowerCase();
     return rows.filter(row => (!query || [row.projectCode, row.serialNumber, row.deviceName].join(" ").toLocaleLowerCase().includes(query))
       && (status === "all" || row.status === status)
-      && (project === "all" || row.projectCode === project.slice(2))
-      && (date === "all" || (date === "missing" ? !row.updatedDate : row.updatedDate === date.slice(2))));
+      && (project === "all" || row.projectCode === project)
+      && (date === "all" || (date === "missing" ? !row.updatedDate : row.updatedDate === date)));
   }, [rows, search, status, project, date]);
   const pagination = usePagination<IProjectImportComparisonRow>(filteredRows, 10, [search, status, project, date]);
   return {

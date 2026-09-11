@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import * as React from "react";
+import { Dropdown } from "@fluentui/react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 import { ProjectImportComparisonTable } from "@features/supportImport/components/ProjectImportComparisonTable";
 import type { IProjectImportComparisonRow } from "@features/supportImport/models/IProjectImportComparison";
@@ -51,7 +52,7 @@ const rows: IProjectImportComparisonRow[] = [
 ];
 
 function setWidth(width: number): void { Object.defineProperty(window, "innerWidth", { configurable: true, value: width }); }
-function selectById(renderer: ReactTestRenderer, id: string): any { return renderer.root.findByProps({ id }); }
+function dropdownByLabel(renderer: ReactTestRenderer, ariaLabel: string): any { return renderer.root.findAllByType(Dropdown).find(dropdown => dropdown.props.ariaLabel === ariaLabel); }
 
 describe("ProjectImportComparisonTable", () => {
   it.each([390, 900, 1280])("shows eligibility independently of comparison status at %ipx", width => {
@@ -89,10 +90,31 @@ describe("ProjectImportComparisonTable", () => {
     expect(renderer.root.findAllByType("data-table" as any)).toHaveLength(0);
     expect(renderer.root.findByProps({ role: "note" }).children.join("")).toContain("Có 1 dòng chưa có ngày cập nhật nguồn. Trường này không bắt buộc");
 
-    act(() => selectById(renderer, "project-import-project").props.onChange({ currentTarget: { value: "p:DA-01" } }));
+    act(() => dropdownByLabel(renderer, "Lọc theo dự án").props.onChange(undefined, { key: "DA-01" }));
     expect(renderer.root.findAllByType("article")).toHaveLength(1);
-    act(() => selectById(renderer, "project-import-date").props.onChange({ currentTarget: { value: "d:2026-09-05" } }));
+    act(() => dropdownByLabel(renderer, "Lọc theo ngày nguồn").props.onChange(undefined, { key: "2026-09-05" }));
     expect(JSON.stringify(renderer.toJSON())).toContain("5/9/2026");
+  });
+
+  it("uses ADM-style Fluent dropdowns for all comparison filters", () => {
+    setWidth(1280);
+    let renderer!: ReactTestRenderer;
+    act(() => { renderer = create(<ProjectImportComparisonTable rows={rows} />); });
+
+    ["Lọc theo kết quả", "Lọc theo dự án", "Lọc theo ngày nguồn"].forEach(ariaLabel => {
+      const dropdown = dropdownByLabel(renderer, ariaLabel);
+      expect(dropdown).toBeDefined();
+      expect(dropdown.props.calloutProps).toEqual({ calloutMaxHeight: 260 });
+    });
+    expect(dropdownByLabel(renderer, "Lọc theo dự án").props.options).toEqual(expect.arrayContaining([
+      { key: "DA-01", text: "DA-01" },
+      { key: "DA-02", text: "DA-02" },
+    ]));
+    expect(dropdownByLabel(renderer, "Lọc theo ngày nguồn").props.options).toEqual(expect.arrayContaining([
+      { key: "2026-09-05", text: "5/9/2026" },
+      { key: "missing", text: "Chưa có ngày" },
+    ]));
+    act(() => { renderer.unmount(); });
   });
 
   it("uses the compact identity table at 900px and desktop table at 1280px", async () => {

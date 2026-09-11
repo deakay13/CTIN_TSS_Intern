@@ -711,7 +711,10 @@ export const useSlaAdministrationVM = (
     }
   }, [calendars, canRecalculateSla, commandActor, dataSource, projectionCalendar, runControl, selectedPolicy, ticketSla.snapshot.projection?.policy.id]);
 
-  const evaluateNotifications = React.useCallback(async (): Promise<ISlaQueueEvaluationSummary | undefined> => {
+  const evaluateNotifications = React.useCallback(async (
+    selectedKeys?: ReadonlySet<string> | readonly string[],
+  ): Promise<ISlaQueueEvaluationSummary | undefined> => {
+    const selectedKeySet = selectedKeys ? new Set(selectedKeys) : undefined;
     try {
       if (!canManageNotifications) {
         throw new Error("Bạn không có quyền ADM để đánh giá hàng đợi thông báo SLA.");
@@ -825,15 +828,16 @@ export const useSlaAdministrationVM = (
           summary.evaluatedTickets += 1;
           issues.push(...evaluation.issues);
           for (const candidate of evaluation.candidates) {
+            const isSelected = !selectedKeySet || selectedKeySet.has(candidate.idempotencyKey);
             if (knownKeys.has(candidate.idempotencyKey)) {
               summary.existingNotifications += 1;
               const existingId = currentLogsByKey.get(candidate.idempotencyKey)?.id;
-              if (existingId) authorizedNotificationIds.add(existingId);
+              if (existingId && isSelected) authorizedNotificationIds.add(existingId);
               continue;
             }
             const appended = await dataSource.appendNotificationIfAbsent(candidate);
             knownKeys.add(candidate.idempotencyKey);
-            if (appended.record.id) authorizedNotificationIds.add(appended.record.id);
+            if (appended.record.id && isSelected) authorizedNotificationIds.add(appended.record.id);
             if (appended.created) summary.createdNotifications += 1;
             else summary.existingNotifications += 1;
           }

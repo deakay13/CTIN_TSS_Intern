@@ -2,18 +2,23 @@ import * as ExcelJS from "exceljs";
 import type { IParsedProjectRecord } from "./ProjectDataParser";
 import type { IProjectDeviceAuditIssue, IProjectDeviceAuditResult, ProjectDeviceAuditIssueCode } from "./ProjectDeviceAuditService";
 import { groupProjectDeviceAuditIssues, projectDeviceAuditGroupDetails, IProjectDeviceAuditReportGroup } from "./ProjectDeviceAuditReportGroups";
+import { formatSourceRows } from "./ProjectImportMessages";
 
 interface IReportCategory { label: string; action: string; informational?: boolean; }
 
 const CATEGORIES: Record<ProjectDeviceAuditIssueCode, IReportCategory> = {
   EXCEL_MISSING_SERIAL: { label: "Dòng thiếu số serial", action: "Dòng này được bỏ qua khi nhập; các dòng có serial hợp lệ vẫn được xử lý.", informational: true },
   EXCEL_MISSING_REQUIRED_VALUE: { label: "Thiếu dữ liệu bắt buộc", action: "Bổ sung trường đang trống tại dòng file gốc." },
+  EXCEL_ROW_INVALID: { label: "Dữ liệu dòng không hợp lệ", action: "Sửa trực tiếp tại dòng file gốc rồi tải lại; dòng này đang bị tạm giữ khi nhập cho đến khi được sửa." },
   EXCEL_CONFLICT: { label: "Dữ liệu không thống nhất", action: "Lọc đúng mã dự án và SN trong file gốc. Xác minh các giá trị khác nhau và xử lý dòng trùng; chỉ giữ một dòng cho mỗi cặp mã dự án và SN." },
+  PROJECT_FIELD_CONFLICT: { label: "Dữ liệu dự án không thống nhất", action: "Lọc theo mã dự án trong file gốc. Các dòng thiết bị của cùng dự án đang ghi khác giá trị cho trường này — thống nhất lại rồi tải lại file gốc." },
   VALUE_MISMATCH: { label: "Khác dữ liệu hệ thống", action: "Đối chiếu hai giá trị, xác minh nguồn đúng trước khi sửa file gốc hoặc dữ liệu hệ thống." },
   SHAREPOINT_MISSING_SERIAL: { label: "Hệ thống thiếu serial", action: "Nhờ người quản lý dữ liệu kiểm tra thiết bị theo ID hệ thống; không tự suy ra dòng file gốc." },
   SHAREPOINT_DEVICE_MISSING: { label: "Thiết bị mới", action: "Chưa có trên hệ thống. Chỉ được tạo khi nhóm dữ liệu đủ điều kiện và nhập thành công.", informational: true },
   SHAREPOINT_MISSING_VALUE: { label: "Bổ sung ô trống hệ thống", action: "Ô trống được bổ sung từ file gốc khi nhập thành công; kiểm tra các lỗi khác của nhóm trước khi nhập.", informational: true },
   SHAREPOINT_ONLY: { label: "Chỉ có trên hệ thống", action: "Không có trong file đang đối soát. Không cần thêm vào file nếu nằm ngoài phạm vi lần nhập này.", informational: true },
+  SHAREPOINT_DUPLICATE_SERIAL: { label: "Serial trùng trên hệ thống", action: "Nhờ người quản lý dữ liệu kiểm tra và gộp/xoá thiết bị trùng serial trên SharePoint theo các ID nêu trong chi tiết." },
+  SHAREPOINT_DUPLICATE_PROJECT: { label: "Mã dự án trùng trên hệ thống", action: "Nhờ người quản lý dữ liệu kiểm tra và gộp/xoá dự án trùng mã trên SharePoint trước khi đối soát lại." },
 };
 
 const MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" as const;
@@ -37,11 +42,16 @@ export class ProjectDeviceAuditWorkbook {
     const sourceByRow = new Map<number, IParsedProjectRecord>();
     records.forEach(record => { if (record.sourceRow) sourceByRow.set(record.sourceRow, record); });
 
-    const needsAction = audit.issues.filter(issue => !CATEGORIES[issue.code].informational);
-    const information = audit.issues.filter(issue => CATEGORIES[issue.code].informational);
+    // Project-field conflicts (e.g. two different End Dates for one Project Code) span every device row of
+    // that project, sometimes thousands. Grouping them per-serial like other issues would flood "Cần xử lý"
+    // with one repeated row per device, so they get their own compact, per-project sheet instead.
+    const projectConflicts = audit.issues.filter(issue => issue.code === "PROJECT_FIELD_CONFLICT");
+    const needsAction = audit.issues.filter(issue => issue.code !== "PROJECT_FIELD_CONFLICT" && !CATEGORIES[issue.code].informational);
+    const information = audit.issues.filter(issue => issue.code !== "PROJECT_FIELD_CONFLICT" && CATEGORIES[issue.code].informational);
     const groups = groupProjectDeviceAuditIssues(needsAction, sourceByRow);
     this.addSheet(workbook, "Cần xử lý", originalFileName, groups, sourceByRow);
     this.addOverview(overview, originalFileName, groups, information);
+    this.addProjectConflictSheet(workbook, originalFileName, projectConflicts, sourceByRow);
     workbook.views = [{ x: 0, y: 0, width: 1200, height: 800, visibility: "visible", activeTab: 0, firstSheet: 0 }];
 
     const buffer = await workbook.xlsx.writeBuffer();
@@ -114,6 +124,54 @@ export class ProjectDeviceAuditWorkbook {
     }
     sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW + groups.length, column: headers.length } };
     return sheet;
+  }
+
+  private static addProjectConflictSheet(
+    workbook: ExcelJS.Workbook, originalFileName: string,
+    issues: readonly IProjectDeviceAuditIssue[], sourceByRow: ReadonlyMap<number, IParsedProjectRecord>,
+  ): void {
+    if (!issues.length) return;
+    const projectCodeOf = (issue: IProjectDeviceAuditIssue): string =>
+      issue.sourceRows.map(row => sourceByRow.get(row)?.projectCode).find(Boolean)?.trim() || "Chưa xác định";
+
+    const sheet = workbook.addWorksheet("Dự án không thống nhất");
+    const headers = ["Mã dự án", "Trường dữ liệu", "Các giá trị khác nhau trong Excel", "Số dòng liên quan", "Các dòng file gốc", "Hướng dẫn xử lý"];
+    const widths = [22, 24, 50, 18, 30, 54];
+    sheet.columns = widths.map(width => ({ width }));
+    sheet.mergeCells("A1:F1");
+    sheet.getCell("A1").value = `Dự án không thống nhất — File gốc: ${originalFileName}`;
+    sheet.getCell("A1").font = { name: "Calibri", size: 16, bold: true, color: { argb: "FF123B61" } };
+    sheet.getRow(1).height = 30;
+    sheet.mergeCells("A2:F2");
+    sheet.getCell("A2").value = "Cùng một mã dự án nhưng các dòng thiết bị trong Excel lại ghi các giá trị khác nhau cho trường này (ví dụ Ngày bắt đầu, Ngày kết thúc dự án). Thống nhất lại giá trị trong file gốc rồi tải lại; không nhập lại báo cáo này.";
+    sheet.getCell("A2").alignment = { wrapText: true, vertical: "middle" };
+    sheet.getRow(2).height = 40;
+    sheet.getRow(HEADER_ROW).values = headers;
+    sheet.getRow(HEADER_ROW).height = 32;
+    sheet.getRow(HEADER_ROW).eachCell(cell => {
+      cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0078D4" } };
+      cell.alignment = { vertical: "middle", wrapText: true };
+    });
+    sheet.views = [{ state: "frozen", ySplit: HEADER_ROW }];
+    sheet.getCell("A3").value = `${issues.length.toLocaleString("vi-VN")} trường không thống nhất, thuộc ${new Set(issues.map(projectCodeOf)).size.toLocaleString("vi-VN")} dự án.`;
+
+    const sorted = issues.slice().sort((a, b) => projectCodeOf(a).localeCompare(projectCodeOf(b)) || a.fieldLabel.localeCompare(b.fieldLabel));
+    sorted.forEach((issue, index) => {
+      const row = sheet.addRow([
+        projectCodeOf(issue), issue.fieldLabel, issue.excelValue.split(" | ").join("\n"),
+        issue.sourceRows.length, formatSourceRows(issue.sourceRows), CATEGORIES.PROJECT_FIELD_CONFLICT.action,
+      ]);
+      row.eachCell(cell => {
+        cell.numFmt = typeof cell.value === "number" ? "0" : "@";
+        cell.font = { name: "Calibri", size: 11, color: { argb: "FF242424" } };
+        cell.alignment = { vertical: "top", wrapText: true };
+        if (index % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F7FB" } };
+      });
+      const valueLines = issue.excelValue.split(" | ").length;
+      row.height = Math.min(409, Math.max(32, valueLines * 16 + 8));
+    });
+    sheet.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW + sorted.length, column: headers.length } };
   }
 
   private static addOverview(

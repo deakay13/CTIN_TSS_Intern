@@ -14,7 +14,7 @@ const TICKET_STATUSES: readonly ReportTicketStatus[] = [
   "Pending Approval", "Closed", "Cancelled", "Soft Deleted",
 ];
 const SLA_EVENT_TYPES = ["START", "WARN", "PAUSE", "RESUME", "BREACH", "MET"];
-const TICKET_TYPES: readonly ReportTicketType[] = ["Incident", "Service Request"];
+const TICKET_TYPES: readonly ReportTicketType[] = ["Incident", "Software", "Service Request"];
 const UTC_ISO_INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 
 export interface IReportCutoffStateInput {

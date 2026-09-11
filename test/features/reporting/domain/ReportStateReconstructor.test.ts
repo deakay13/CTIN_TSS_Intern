@@ -88,14 +88,14 @@ describe("ReportStateReconstructor", () => {
     )).toThrow("REPORT_STATE_SCHEMA_INVALID");
   });
 
-  it("accepts valid optional Task 4 Ticket IDs and Service Request type", () => {
+  it.each(["Software", "Service Request"] as const)("accepts valid optional Task 4 Ticket IDs and %s type", (ticketType) => {
     const reconstructor = new ReportStateReconstructor();
 
     expect(reconstructor.reconstructTicketStatus(
       ticket({
         assignedTeamId: 31,
         primaryAssigneeId: 41,
-        ticketType: "Service Request",
+        ticketType,
       }),
       [],
       cutoff,
