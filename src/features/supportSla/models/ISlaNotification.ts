@@ -89,6 +89,7 @@ export interface ISlaNotificationPreviewItem {
   assignees: readonly ISlaRecipientIdentity[];
   recipients: readonly string[];
   status: SlaNotificationPreviewItemStatus;
+  issueCode?: ISlaNotificationEvaluationIssue["code"];
   issue?: string;
 }
 

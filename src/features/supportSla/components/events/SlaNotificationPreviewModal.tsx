@@ -56,6 +56,17 @@ const recipientTargetLabel = (item: ISlaNotificationPreviewItem): string =>
     ? item.recipientTargets.map(slaWarningRecipientTargetLabel).join(", ")
     : "—";
 
+const issueLabel = (item: ISlaNotificationPreviewItem): string | undefined => {
+  switch (item.issueCode) {
+    case "MISSING_TARGET":
+      return "Mốc SLA chưa được cấu hình.";
+    case "MISSING_RECIPIENT":
+      return "Chưa có email người nhận hợp lệ.";
+    default:
+      return undefined;
+  }
+};
+
 const uniqueRecipientCount = (items: readonly ISlaNotificationPreviewItem[]): number => {
   const recipients = new Set<string>();
   items.forEach((item) => item.recipients.forEach((email) => recipients.add(email.toLowerCase())));
@@ -147,7 +158,6 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       render: (item) => (
         <div className={styles.cellStack}>
           <strong>{item.ticketCode}</strong>
-          <small>{item.projectName || item.projectCode || item.projectId}</small>
         </div>
       ),
     },
@@ -158,7 +168,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       render: (item) => (
         <div className={styles.cellStack}>
           <strong>{milestoneLabel(item)}</strong>
-          <small>{actionLabel(item)} · Rule #{item.warningRuleId}</small>
+          <small>{actionLabel(item)}</small>
         </div>
       ),
     },
@@ -195,22 +205,24 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       id: "status",
       title: "Tình trạng gửi",
       width: "170px",
-      render: (item) => (
-        <div className={styles.cellStack}>
-          <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
-            {previewStatusLabel(item.status)}
-          </span>
-          {item.issue && <small>{item.issue}</small>}
-          {item.channel && <small>{slaNotificationChannelLabel(item.channel)}</small>}
-        </div>
-      ),
+      render: (item) => {
+        const issue = issueLabel(item);
+        return (
+          <div className={styles.cellStack}>
+            <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
+              {previewStatusLabel(item.status)}
+            </span>
+            {issue && <small>{issue}</small>}
+            {item.channel && <small>{slaNotificationChannelLabel(item.channel)}</small>}
+          </div>
+        );
+      },
     },
   ], [allSelected, selectedKeys, someSelected, toggleAll, toggleOne]);
 
   const cards = React.useMemo(() => (preview?.items || []).map((item) => ({
     key: item.idempotencyKey,
     title: item.ticketCode,
-    subtitle: item.projectName || item.projectCode || String(item.projectId),
     status: (
       <span className={styles.statusPill} data-status={previewStatusTone(item.status)}>
         {previewStatusLabel(item.status)}
@@ -231,7 +243,7 @@ export const SlaNotificationPreviewModal: React.FC<ISlaNotificationPreviewModalP
       { label: "Email sẽ nhận", value: recipientLabel(item) },
       { label: "Nhóm người nhận", value: recipientTargetLabel(item) },
       { label: "Kênh gửi", value: item.channel ? slaNotificationChannelLabel(item.channel) : "—" },
-      ...(item.issue ? [{ label: "Lý do chưa gửi", value: item.issue }] : []),
+      ...(issueLabel(item) ? [{ label: "Lý do chưa gửi", value: issueLabel(item) }] : []),
     ],
     item,
   })), [preview, selectedKeys, toggleOne]);
