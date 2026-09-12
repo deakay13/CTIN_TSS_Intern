@@ -1031,6 +1031,7 @@ export const useSlaAdministrationVM = (
               recipientTargets: rule?.recipientTargets || [],
               recipients: [],
               status: "Blocked",
+              issueCode: issue.code,
               issue: issue.message,
             });
           });
