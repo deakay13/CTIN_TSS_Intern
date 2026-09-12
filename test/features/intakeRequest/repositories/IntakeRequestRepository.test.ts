@@ -10,6 +10,24 @@ import { ENV_TSS_INTAKE_REQUESTS_LIST_TITLE } from "../../../../src/config/EnvCo
 import { IntakeRequestRepository } from "../../../../src/features/intakeRequest/repositories/IntakeRequestRepository";
 
 describe("IntakeRequestRepository", () => {
+  it("selects and expands the original Intake lookup for duplicate detail display", async () => {
+    const repository = new IntakeRequestRepository({
+      spHttpClient: {}, pageContext: { web: { absoluteUrl: "https://example.com/sites/TestSite" } },
+    } as any);
+    jest.spyOn(repository, "getItems").mockResolvedValue({ items: [] } as any);
+    const getAllItems = jest.spyOn(repository, "getAllItems").mockResolvedValue([] as any);
+
+    await (repository as any).getSharePointIntakeRequests();
+
+    expect(getAllItems).toHaveBeenCalledWith(
+      ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,
+      expect.objectContaining({
+        select: expect.arrayContaining(["DuplicateOfIntake/Id", "DuplicateOfIntake/IntakeCode"]),
+        expand: expect.arrayContaining(["DuplicateOfIntake"]),
+      }),
+    );
+  });
+
   describe("JSON load diagnostics", () => {
     let infoSpy: jest.SpyInstance;
     const events = () => infoSpy.mock.calls.map(([line]) => JSON.parse(String(line).replace(/^\[TSS_INTAKE\] /, "")));

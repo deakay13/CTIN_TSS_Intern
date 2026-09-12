@@ -1,5 +1,6 @@
 import { IntakeFilterHelper } from "../../../../src/features/intakeRequest/helpers/IntakeFilterHelper";
 import {
+  getIntakeRejectionReasonLabel,
   getIntakeStatusLabel,
   hasCreatedTicket,
   isActionableIntake,
@@ -64,5 +65,33 @@ describe("intakeStatus", () => {
     expect(isActionableIntake(item)).toBe(false);
     expect(getIntakeStatusLabel(item)).toBe("Chờ xem xét");
     expect(IntakeFilterHelper.filterList([item], { status: "NeedsReview" })).toEqual([item]);
+  });
+
+  describe("getIntakeRejectionReasonLabel", () => {
+    it("returns empty string when reason is falsy", () => {
+      expect(getIntakeRejectionReasonLabel(undefined)).toBe("");
+      expect(getIntakeRejectionReasonLabel("")).toBe("");
+      expect(getIntakeRejectionReasonLabel("   ")).toBe("");
+    });
+
+    it("maps known duplicate and reject keys to friendly Vietnamese labels", () => {
+      expect(getIntakeRejectionReasonLabel("CungKhachHang")).toBe("Yêu cầu bị gửi trùng lặp từ cùng một khách hàng");
+      expect(getIntakeRejectionReasonLabel("CungThietBi")).toBe("Sự cố bị ghi nhận trùng trên cùng một thiết bị/tài sản");
+      expect(getIntakeRejectionReasonLabel("KenhKieuChong")).toBe("Gửi trùng từ nhiều kênh tiếp nhận (Email + Hotline)");
+      expect(getIntakeRejectionReasonLabel("SpamQuangCao")).toBe("Email rác / Quảng cáo không liên quan");
+      expect(getIntakeRejectionReasonLabel("SaiBoPhan")).toBe("Nội dung không thuộc phạm vi hỗ trợ của CTIN TSS");
+      expect(getIntakeRejectionReasonLabel("KhachHangHuy")).toBe("Khách hàng thông báo tự xử lý / Yêu cầu hủy");
+      expect(getIntakeRejectionReasonLabel("SaiThongTin")).toBe("Thông tin liên hệ hoặc thiết bị không chính xác");
+      expect(getIntakeRejectionReasonLabel("Khac")).toBe("Lý do khác");
+    });
+
+    it("strips HTML tags and trims whitespace", () => {
+      expect(getIntakeRejectionReasonLabel(" <div>CungKhachHang</div> ")).toBe("Yêu cầu bị gửi trùng lặp từ cùng một khách hàng");
+      expect(getIntakeRejectionReasonLabel("<p>Lý do tùy chỉnh</p>")).toBe("Lý do tùy chỉnh");
+    });
+
+    it("returns the cleaned custom reason if not in the dictionary", () => {
+      expect(getIntakeRejectionReasonLabel("Khách báo đã giải quyết xong")).toBe("Khách báo đã giải quyết xong");
+    });
   });
 });

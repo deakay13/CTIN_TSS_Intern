@@ -149,7 +149,34 @@ export const EmployeeCapabilityImportDialog: React.FC<IEmployeeCapabilityImportD
               text="Chọn file Excel"
               iconProps={{ iconName: "OpenFile" }}
               disabled={isReading || isSaving}
-              styles={{ root: { minHeight: 44, width: isMobile ? "100%" : "auto", borderRadius: 6, background: "#ffffff", borderColor: "#107c41", color: "#107c41", boxShadow: "0 1px 2px rgba(16,124,65,0.15)" } }}
+              styles={{
+                root: {
+                  minHeight: 44,
+                  width: isMobile ? "100%" : "auto",
+                  borderRadius: 6,
+                  background: "#ffffff",
+                  borderColor: "#107c41",
+                  color: "#107c41",
+                  boxShadow: "0 1px 2px rgba(16,124,65,0.15)",
+                  transition: "all 0.15s ease-in-out",
+                },
+                rootHovered: {
+                  background: "#f0fdf4",
+                  borderColor: "#0b6a37",
+                  color: "#0b6a37",
+                  boxShadow: "0 2px 5px rgba(16,124,65,0.2)",
+                },
+                rootPressed: {
+                  background: "#dcfce7",
+                  borderColor: "#084e28",
+                  color: "#084e28",
+                },
+                icon: { color: "#107c41" },
+                iconHovered: { color: "#0b6a37" },
+                iconPressed: { color: "#084e28" },
+                label: { color: "#107c41", fontWeight: 600 },
+                labelHovered: { color: "#0b6a37" },
+              }}
               onClick={() => inputRef.current?.click()}
             />
             <span aria-live="polite" style={{ fontSize: 13, color: fileName ? "#334155" : "#64748b", overflowWrap: "anywhere" }}>

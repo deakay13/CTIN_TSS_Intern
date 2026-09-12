@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react";
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
+import { getIntakeRejectionReasonLabel } from "../../helpers/intakeStatus";
 import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import styles from "./IntakeDetailModal.module.scss";
 
@@ -53,7 +54,7 @@ export const IntakeDetailInfo: React.FC<IIntakeDetailInfoProps> = ({ item }) => 
           {item.rejectionReason && (
             <div className={styles.fieldBlock} style={{ marginBottom: "6px" }}>
               <span className={styles.fieldSubLabel}>Lý do từ chối / báo trùng:</span>
-              <strong style={{ color: "#a80000", display: "block" }}>{item.rejectionReason}</strong>
+              <strong style={{ color: "#a80000", display: "block" }}>{getIntakeRejectionReasonLabel(item.rejectionReason)}</strong>
             </div>
           )}
           <div className={styles.fieldBlock}>

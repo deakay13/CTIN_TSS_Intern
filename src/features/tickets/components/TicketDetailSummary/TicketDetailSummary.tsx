@@ -81,7 +81,7 @@ export const TicketDetailSummary: React.FC<ITicketDetailSummaryProps> = ({ ticke
         <SummaryItem icon="RampUp" label="Độ ưu tiên" value={ticket.priority || "Chưa thiết lập"} />
         <SummaryItem icon="Warning" label="Mức độ nghiêm trọng" value={getSeverityDisplay(ticket)} />
         <SummaryItem icon="Inbox" label="Kênh tiếp nhận" value={ticket.source || "Portal"} />
-        <SummaryItem icon="UserFollowed" label="Người xử lý" value={ticket.assigneeEmail || "Chưa gán chuyên viên"} />
+        <SummaryItem icon="UserFollowed" label="Người xử lý" value={formatSupportContact(ticket.assigneeName, ticket.assigneeEmail, "Chưa gán chuyên viên")} />
         <SummaryItem
           icon="People"
           label="Người phối hợp"

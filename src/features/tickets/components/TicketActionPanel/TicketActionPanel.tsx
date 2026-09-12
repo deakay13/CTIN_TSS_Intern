@@ -405,7 +405,9 @@ export const TicketActionPanel: React.FC<ITicketActionPanelProps> = ({
 
   const customerDisplay = ticket.customerSnapshot?.name || ticket.customerSnapshot?.code || "Chưa xác định";
   const projectDisplay = ticket.projectSnapshot?.name || ticket.projectSnapshot?.code || "Chưa gán";
-  const primaryAssigneeDisplay = ticket.assigneeEmail || "Chưa gán";
+  const primaryAssigneeDisplay = ticket.assigneeName
+    ? (ticket.assigneeEmail ? `${ticket.assigneeName} (${ticket.assigneeEmail})` : ticket.assigneeName)
+    : (ticket.assigneeEmail || "Chưa gán");
   const isWizard = activeAction === "triage" || activeAction === "assign";
   const isPanelLoading = isWizard && !catalog.error && (
     catalog.isLoading || (activeAction === "assign" && assignmentLoadedKey !== assignmentLoadKey)

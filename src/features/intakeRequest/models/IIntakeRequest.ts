@@ -9,14 +9,15 @@ export type IntakeRequestStatus =
   | "Completed"
   | "Archived"
   // INT-EMAIL-02 additive statuses
-  | "NeedsReview"  // Requires manual Intake-employee review; surfaced in "Chờ xem xét" tab
+  | "NeedsReview"  // Requires manual Intake-employee review
   | "Routed";      // Reliable ExistingTicketReply – linked to Ticket via TKT port
 
 export type IntakeRequestFilterStatus =
   | IntakeRequestStatus
   | "All"
   | "ConfirmedPending"
-  | "TicketCreated";
+  | "TicketCreated"
+  | "Unreplied";
 
 export type IntakeNotificationType = "urgent" | "incomplete" | "unreplied";
 
@@ -35,7 +36,6 @@ export interface IIntakeNotificationItem {
 
 export interface IIntakeNotificationSummary {
   totalPending: number;
-  criticalCount: number;
   activeAlerts: readonly IIntakeNotificationItem[];
   activeNotifications: readonly IIntakeNotificationItem[];
   unrepliedNotifications: readonly IIntakeNotificationItem[];
@@ -98,6 +98,10 @@ export interface IIntakeRequest {
 
   confirmedTicketId?: number | string; // Link tới ticket sau khi convert
   convertedTicketId?: string | number; // Link tới ticket sau khi convert
+  /** Lookup tới yêu cầu gốc khi trạng thái là Trùng lặp. */
+  duplicateOfIntakeId?: number;
+  /** IntakeCode của yêu cầu gốc, lấy từ Lookup DuplicateOfIntake. */
+  duplicateOfIntakeCode?: string;
   rejectionReason?: string; // Lý do từ chối
   rejectExplanation?: string; // Diễn giải chi tiết khi từ chối / báo trùng lặp (Cột RejectExplanation trên SharePoint)
   note?: string; // Ghi chú thêm

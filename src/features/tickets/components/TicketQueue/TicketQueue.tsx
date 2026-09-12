@@ -4,6 +4,7 @@ import { IconButton } from "@fluentui/react/lib/Button";
 import { ContextualMenuItemType, DirectionalHint } from "@fluentui/react/lib/ContextualMenu";
 
 import { useIsMobile } from "@core/hooks";
+import { getInitials } from "@core/helper/dataHelper";
 import { PageState } from "@core/ui/page/PageState";
 import { PaginationControls } from "@core/ui/pagination";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -81,6 +82,100 @@ const getSlaLabel = (
   if (relationState === "Unavailable") return "Không thể kiểm tra SLA";
   if (!slaState) return "Chưa khởi tạo SLA";
   return formatSlaStateDisplay(slaState);
+};
+
+const ASSIGNEE_AVATAR_PALETTE = [
+  { bg: "#e0f2fe", text: "#0369a1", border: "#bae6fd" }, // Sky
+  { bg: "#f3e8ff", text: "#7e22ce", border: "#e9d5ff" }, // Purple
+  { bg: "#ecfdf5", text: "#047857", border: "#a7f3d0" }, // Emerald
+  { bg: "#fef3c7", text: "#b45309", border: "#fde68a" }, // Amber
+  { bg: "#ffe4e6", text: "#be123c", border: "#fecdd3" }, // Rose
+  { bg: "#e0e7ff", text: "#4338ca", border: "#c7d2fe" }, // Indigo
+  { bg: "#ccfbf1", text: "#0f766e", border: "#99f6e4" }, // Teal
+  { bg: "#ffedd5", text: "#c2410c", border: "#fed7aa" }, // Orange
+] as const;
+
+function getAssigneeAvatarColor(name: string): typeof ASSIGNEE_AVATAR_PALETTE[number] {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const index = Math.abs(hash) % ASSIGNEE_AVATAR_PALETTE.length;
+  return ASSIGNEE_AVATAR_PALETTE[index];
+}
+
+interface IAssigneeAvatarProps {
+  name: string;
+  email?: string;
+  size?: number;
+}
+
+const AssigneeAvatar: React.FC<IAssigneeAvatarProps> = ({
+  name,
+  email,
+  size = 24,
+}) => {
+  const [hasPhoto, setHasPhoto] = React.useState<boolean>(false);
+
+  const photoUrl = React.useMemo(() => {
+    if (email && email.includes("@")) {
+      return `/_layouts/15/userphoto.aspx?size=M&accountname=${encodeURIComponent(email.trim())}`;
+    }
+    return undefined;
+  }, [email]);
+
+  React.useEffect(() => {
+    setHasPhoto(false);
+  }, [photoUrl]);
+
+  const avatarColor = getAssigneeAvatarColor(name);
+  const fallback = (
+    <span
+      className={styles.assigneeAvatar}
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        backgroundColor: avatarColor.bg,
+        color: avatarColor.text,
+        borderColor: avatarColor.border,
+      }}
+    >
+      {getInitials(name)}
+    </span>
+  );
+
+  if (!photoUrl) {
+    return fallback;
+  }
+
+  return (
+    <span
+      className={styles.assigneeAvatarWrapper}
+      style={{ width: `${size}px`, height: `${size}px` }}
+    >
+      {!hasPhoto && fallback}
+      <img
+        src={photoUrl}
+        alt={name}
+        className={styles.assigneePhoto}
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          display: hasPhoto ? "block" : "none",
+        }}
+        onLoad={(e) => {
+          const img = e.currentTarget;
+          // SharePoint userphoto.aspx returns a 1x1 transparent GIF when the user has no photo
+          if (img.naturalWidth > 1 && img.naturalHeight > 1) {
+            setHasPhoto(true);
+          } else {
+            setHasPhoto(false);
+          }
+        }}
+        onError={() => setHasPhoto(false)}
+      />
+    </span>
+  );
 };
 
 function getQueueStatusItems(
@@ -241,15 +336,34 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
       {
         id: "assignee",
         title: "Người xử lý",
-        width: "180px",
-        sortAccessor: (ticket) => ticket.assigneeEmail || "",
-        render: (ticket) => (
-          ticket.assigneeEmail ? (
-            <span className={styles.assignee}>{ticket.assigneeEmail}</span>
-          ) : (
-            <Badge label="Chưa phân công" tone="warning" iconName="Contact" />
-          )
-        ),
+        width: "200px",
+        sortAccessor: (ticket) => ticket.assigneeName || ticket.assigneeEmail || "",
+        render: (ticket) => {
+          const displayName = ticket.assigneeName || ticket.assigneeEmail;
+          if (!displayName) {
+            return (
+              <div className={styles.assigneeContainer} title="Chưa phân công">
+                <span className={styles.unassignedAvatar}>
+                  <Icon iconName="Contact" />
+                </span>
+                <span className={styles.unassignedName}>Chưa phân công</span>
+              </div>
+            );
+          }
+          return (
+            <div
+              className={styles.assigneeContainer}
+              title={ticket.assigneeEmail ? `${displayName} (${ticket.assigneeEmail})` : displayName}
+            >
+              <AssigneeAvatar
+                name={displayName}
+                email={ticket.assigneeEmail}
+                size={24}
+              />
+              <span className={styles.assigneeName}>{displayName}</span>
+            </div>
+          );
+        },
       },
       {
         id: "slaState",
@@ -325,7 +439,6 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
           emptyDescription="Thử thay đổi hàng đợi hoặc điều kiện lọc."
           emptyTitle="Chưa có phiếu yêu cầu"
           items={[...items]}
-          onRowClick={onOpenTicket}
         />
         <PaginationControls
           className={styles.paginationShell}
@@ -410,10 +523,27 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
               )}
               <div className={styles.cardMeta}>
                 <span className={styles.assignee}>
-                  {ticket.assigneeEmail ? (
-                    ticket.assigneeEmail
+                  {ticket.assigneeName || ticket.assigneeEmail ? (
+                    <span
+                      className={styles.assigneeContainer}
+                      title={ticket.assigneeEmail ? `${ticket.assigneeName || ticket.assigneeEmail} (${ticket.assigneeEmail})` : (ticket.assigneeName || ticket.assigneeEmail)}
+                    >
+                      <AssigneeAvatar
+                        name={ticket.assigneeName || ticket.assigneeEmail || ""}
+                        email={ticket.assigneeEmail}
+                        size={24}
+                      />
+                      <span className={styles.assigneeName}>
+                        {ticket.assigneeName || ticket.assigneeEmail}
+                      </span>
+                    </span>
                   ) : (
-                    <span className={styles.assigneeEmpty}>Chưa phân công</span>
+                    <span className={styles.assigneeContainer} title="Chưa phân công">
+                      <span className={styles.unassignedAvatar}>
+                        <Icon iconName="Contact" />
+                      </span>
+                      <span className={styles.unassignedName}>Chưa phân công</span>
+                    </span>
                   )}
                 </span>
                 <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>

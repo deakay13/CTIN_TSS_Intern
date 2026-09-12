@@ -144,6 +144,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "*", 
           "ConfirmedTicketId/Id", "ConfirmedTicketId/Title", "ConfirmedTicketId/TicketCode",
           "MatchedTicketId/Id",
+          "DuplicateOfIntake/Id", "DuplicateOfIntake/IntakeCode",
           "SuggestedCustomerId/Id", "SuggestedCustomerId/CustomerCode", "SuggestedCustomerId/CustomerName",
           // ProjectName is a Note field in the live lookup list and cannot be
           // selected through a lookup expansion. Title remains a valid
@@ -152,7 +153,7 @@ export class IntakeRequestRepository extends ListRepository implements IIntakeQu
           "SuggestedDeviceId/Id", "SuggestedDeviceId/Title", "SuggestedDeviceId/DeviceCode", "SuggestedDeviceId/DeviceName",
           "SuggestedSerial/Id", "SuggestedSerial/Title", "SuggestedSerial/DeviceCode", "SuggestedSerial/SerialNumberNormalized"
         ],
-        expand: ["ConfirmedTicketId", "MatchedTicketId", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial"],
+        expand: ["ConfirmedTicketId", "MatchedTicketId", "DuplicateOfIntake", "SuggestedCustomerId", "SuggestedProjectId", "SuggestedDeviceId", "SuggestedSerial"],
         orderBy: [{ field: "Created", ascending: false }]
       };
       logIntakeDiagnostic("sharepoint_query", { loadId, callId, listTitle: ENV_TSS_INTAKE_REQUESTS_LIST_TITLE,

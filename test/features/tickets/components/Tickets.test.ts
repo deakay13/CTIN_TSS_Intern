@@ -32,6 +32,10 @@ jest.mock("@core/ui/page/PageLayout", () => {
   const ReactRenderer = require("react");
   return { PageLayout: (props: any) => ReactRenderer.createElement("page-layout", props, props.children) };
 });
+jest.mock("@core/ui/page/PageState", () => {
+  const ReactRenderer = require("react");
+  return { PageState: (props: any) => ReactRenderer.createElement("page-state", props) };
+});
 jest.mock("@core/hooks", () => ({
   useIsMobile: jest.fn(() => false),
 }));
@@ -385,6 +389,51 @@ describe("Tickets", () => {
     );
 
     expect(renderer.root.findAllByProps({ label: "Bộ lọc nâng cao" })).toHaveLength(0);
+    renderer.unmount();
+  });
+
+  it("renders full-page loading state during initial load instead of empty cards", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: true,
+        isCountLoading: true,
+        items: [],
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const pageState = renderer.root.findByProps({ kind: "loading" });
+    expect(pageState).toBeDefined();
+    expect(pageState.props.message).toBe("Đang tải dữ liệu phiếu hỗ trợ kỹ thuật...");
+    // Should NOT render metrics or content while initial loading
+    expect(renderer.root.findAllByProps({ "aria-label": "Tổng quan phiếu yêu cầu" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "aria-label": "Danh sách phiếu hỗ trợ kỹ thuật" })).toHaveLength(0);
+    renderer.unmount();
+  });
+
+  it("renders full-page error state during initial load failure", () => {
+    const onRetry = jest.fn();
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        isCountLoading: false,
+        items: [],
+        error: "Không thể kết nối máy chủ",
+        onRetry,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const pageState = renderer.root.findByProps({ kind: "error" });
+    expect(pageState).toBeDefined();
+    expect(pageState.props.message).toBe("Không thể kết nối máy chủ");
+    expect(pageState.props.action?.label).toBe("Thử lại");
     renderer.unmount();
   });
 });

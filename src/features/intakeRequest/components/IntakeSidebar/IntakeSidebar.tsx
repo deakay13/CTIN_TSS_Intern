@@ -46,22 +46,16 @@ export const IntakeSidebar: React.FC<IIntakeSidebarProps> = ({
       return [
         { name: "Email", count: 0, percentage: 0, color: "#2563eb" },
         { name: "Hotline", count: 0, percentage: 0, color: "#dc2626" },
-        { name: "MS Teams", count: 0, percentage: 0, color: "#6264a7" },
-        { name: "Zalo", count: 0, percentage: 0, color: "#0068ff" },
-        { name: "Live Chat", count: 0, percentage: 0, color: "#059669" },
-        { name: "Portal", count: 0, percentage: 0, color: "#ea580c" },
       ];
     }
-    const total = requests.length;
     const countBy = (src: string) =>
       requests.filter((r) => r.source === src || (src === "Hotline" && r.source === "Phone")).length;
+    const emailCount = countBy("Email");
+    const hotlineCount = countBy("Hotline");
+    const total = emailCount + hotlineCount || requests.length || 1;
     return [
-      { name: "Email", count: countBy("Email"), percentage: Math.round((countBy("Email") / total) * 100) || 0, color: "#2563eb" },
-      { name: "Hotline", count: countBy("Hotline"), percentage: Math.round((countBy("Hotline") / total) * 100) || 0, color: "#dc2626" },
-      { name: "MS Teams", count: countBy("Teams"), percentage: Math.round((countBy("Teams") / total) * 100) || 0, color: "#6264a7" },
-      { name: "Zalo", count: countBy("Zalo"), percentage: Math.round((countBy("Zalo") / total) * 100) || 0, color: "#0068ff" },
-      { name: "Live Chat", count: countBy("Chat"), percentage: Math.round((countBy("Chat") / total) * 100) || 0, color: "#059669" },
-      { name: "Portal", count: countBy("Portal"), percentage: Math.round((countBy("Portal") / total) * 100) || 0, color: "#ea580c" },
+      { name: "Email", count: emailCount, percentage: Math.round((emailCount / total) * 100) || 0, color: "#2563eb" },
+      { name: "Hotline", count: hotlineCount, percentage: Math.round((hotlineCount / total) * 100) || 0, color: "#dc2626" },
     ];
   }, [requests]);
 

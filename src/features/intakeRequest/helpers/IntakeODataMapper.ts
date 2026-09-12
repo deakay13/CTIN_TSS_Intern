@@ -148,6 +148,7 @@ export class IntakeODataMapper {
       };
 
       const sevLookupObj = (item.SeverityId || item.Severity) as Record<string, unknown> | undefined;
+      const duplicateOfIntakeObj = item.DuplicateOfIntake as Record<string, unknown> | undefined;
       const rawSevIdKey = String(item.SeverityIdId || item.SeverityId || (sevLookupObj?.Id !== undefined ? sevLookupObj.Id : "") || "").trim();
       const mappedLookup = severityLookupMap[rawSevIdKey];
 
@@ -195,6 +196,8 @@ export class IntakeODataMapper {
         suggestedSerialRawId: parseIdVal(item.SuggestedSerialId) as number | undefined,
         confirmedTicketId: confirmedTicketObj?.Id || ticketIdObj?.Id || parseIdVal(item.ConfirmedTicketIdId || item.ConfirmedTicketId || item.TicketIdId || item.TicketId),
         convertedTicketId: confirmedTicketObj?.TicketCode ? String(confirmedTicketObj.TicketCode) : (confirmedTicketObj?.Title ? String(confirmedTicketObj.Title) : (ticketIdObj?.TicketCode ? String(ticketIdObj.TicketCode) : (ticketIdObj?.Title ? String(ticketIdObj.Title) : (confirmedTicketObj?.Id ? `TK-2026-${String(confirmedTicketObj.Id).padStart(3, "0")}` : (item.ConfirmedTicketIdId ? `TK-2026-${String(item.ConfirmedTicketIdId).padStart(3, "0")}` : (ticketIdObj?.Id ? `TK-2026-${String(ticketIdObj.Id).padStart(3, "0")}` : (item.TicketIdId ? `TK-2026-${String(item.TicketIdId).padStart(3, "0")}` : undefined))))))),
+        duplicateOfIntakeId: parseIdVal(item.DuplicateOfIntakeId || duplicateOfIntakeObj?.Id) as number | undefined,
+        duplicateOfIntakeCode: duplicateOfIntakeObj?.IntakeCode ? String(duplicateOfIntakeObj.IntakeCode) : undefined,
         rejectionReason: rejectVal,
         rejectExplanation: explanationVal,
         severityId: parseIdVal(item.SeverityIdId || item.SeverityId)

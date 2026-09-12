@@ -8,62 +8,88 @@
 }
 
 .tabHeaderRow {
+  position: relative;
   margin-bottom: 14px;
   width: 100%;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  max-width: 100%;
-
-  :global(div[class*="tabs"]) {
-    gap: 4px !important;
-    flex-wrap: nowrap !important;
-  }
-
-  :global(button[class*="tab"]) {
-    padding: 0 8px !important;
-    font-size: 12.5px !important;
-    height: 36px !important;
-    white-space: nowrap !important;
-  }
-
-  :global(span[class*="label"]) {
-    max-width: 220px !important;
-    white-space: nowrap !important;
-  }
 }
 
 .filterToolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: flex-end;
+  align-items: center;
   justify-content: flex-start;
   width: 100%;
   box-sizing: border-box;
 }
 
 .searchCol {
-  flex: 0 1 320px;
+  flex: 1 1 280px;
   min-width: 220px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.searchLabel {
-  font-size: 14px;
-  font-weight: 600;
-  color: #374151;
+  max-width: 420px;
 }
 
 .selectCol {
-  flex: 0 0 165px;
-  min-width: 165px;
+  flex: 0 0 195px;
+  min-width: 185px;
 }
 
 .dateCol {
-  flex: 0 0 165px;
+  flex: 0 0 175px;
   min-width: 165px;
+
+  label {
+    display: none !important;
+  }
+
+  :global(div[class*="dateWrapper"]) {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  input {
+    font-size: 13.5px !important;
+    padding-right: 36px !important;
+  }
+}
+
+.dateFromCol {
+  :global(div[class*="dateWrapper"])::before {
+    content: "Từ:";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  input {
+    padding-left: 42px !important;
+  }
+}
+
+.dateToCol {
+  :global(div[class*="dateWrapper"])::before {
+    content: "Đến:";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  input {
+    padding-left: 54px !important;
+  }
 }
 
 .secondaryRow {
@@ -185,6 +211,7 @@
     flex: 1 1 100%;
     width: 100%;
     min-width: 100%;
+    max-width: 100%;
   }
 
   .secondaryRow {

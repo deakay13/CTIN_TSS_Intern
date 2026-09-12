@@ -18,11 +18,13 @@ const ExcelJS = require("exceljs/dist/exceljs.min.js") as typeof ExcelJSModule;
 const IMPORT_SHEET = "Nhập năng lực";
 const CATALOG_SHEET = "Danh mục";
 const INSTRUCTION_MARKER = "[HƯỚNG DẪN]";
+const EMPLOYEE_SELECTION_SEPARATOR = " — ";
+const INPUT_GUIDANCE = "HƯỚNG DẪN NHẬP DỮ LIỆU: Bắt đầu từ dòng 3. Mỗi dòng là một năng lực của một nhân viên. Chọn nhân viên theo Họ tên — Mã NV; chọn các giá trị danh mục từ danh sách có sẵn. Ngày dùng dd/mm/yyyy.";
 const MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" as const;
 const MAX_IMPORT_ROWS = 5000;
 
 const COLUMNS = [
-  { key: "employeeCode", header: "Mã nhân viên", width: 18 },
+  { key: "employeeCode", header: "Nhân viên (Họ tên — Mã NV)", width: 34 },
   { key: "domainTitle", header: "Lĩnh vực", width: 24 },
   { key: "specializationCode", header: "Mã chuyên môn", width: 20 },
   { key: "technologyCode", header: "Mã công nghệ", width: 20 },
@@ -35,6 +37,10 @@ const COLUMNS = [
 
 type ColumnKey = typeof COLUMNS[number]["key"];
 type CellValue = ExcelJSModule.Cell["value"];
+
+const LEGACY_COLUMN_HEADERS: Partial<Record<ColumnKey, readonly string[]>> = {
+  employeeCode: ["Mã nhân viên"],
+};
 
 const normalizeText = (value: string): string => {
   const normalized = typeof value.normalize === "function" ? value.normalize("NFD") : value;
@@ -57,6 +63,16 @@ const textOf = (value: CellValue): string => {
     if ("richText" in value) return value.richText.map((entry) => entry.text).join("").trim();
   }
   return String(value).trim();
+};
+
+const employeeSelectionOf = (title: string, employeeCode: string): string => {
+  const normalizedTitle = title.trim();
+  return normalizedTitle ? `${normalizedTitle}${EMPLOYEE_SELECTION_SEPARATOR}${employeeCode}` : employeeCode;
+};
+
+const employeeCodeOf = (selection: string): string => {
+  const separatorIndex = selection.lastIndexOf(EMPLOYEE_SELECTION_SEPARATOR);
+  return separatorIndex < 0 ? selection : selection.slice(separatorIndex + EMPLOYEE_SELECTION_SEPARATOR.length).trim();
 };
 
 const datePartsToIso = (year: number, month: number, day: number): string | undefined => {
@@ -98,6 +114,26 @@ const indexBy = <T>(items: readonly T[], keyOf: (item: T) => string): Map<string
   return result;
 };
 
+const findHeader = (worksheet: ExcelJSModule.Worksheet): { headerMap: Map<string, number>; rowNumber: number } | undefined => {
+  const lastRowToCheck = Math.min(Math.max(worksheet.rowCount, 1), 5);
+  for (let rowNumber = 1; rowNumber <= lastRowToCheck; rowNumber += 1) {
+    const columnsByHeader = new Map<string, number>();
+    worksheet.getRow(rowNumber).eachCell({ includeEmpty: true }, (cell, columnNumber) => {
+      columnsByHeader.set(normalizeText(textOf(cell.value)), columnNumber);
+    });
+    const headerMap = new Map<string, number>();
+    COLUMNS.forEach((column) => {
+      const acceptedHeaders = [column.header, ...(LEGACY_COLUMN_HEADERS[column.key] || [])];
+      const columnNumber = acceptedHeaders
+        .map((header) => columnsByHeader.get(normalizeText(header)))
+        .find((candidate) => candidate !== undefined);
+      if (columnNumber !== undefined) headerMap.set(column.key, columnNumber);
+    });
+    if (headerMap.size === COLUMNS.length) return { headerMap, rowNumber };
+  }
+  return undefined;
+};
+
 export class EmployeeCapabilityExcelService {
   public static async buildTemplate(snapshot: IEmployeeCapabilitySnapshot): Promise<IEmployeeCapabilityImportArtifact> {
     const workbook = new ExcelJS.Workbook();
@@ -105,22 +141,27 @@ export class EmployeeCapabilityExcelService {
     workbook.created = new Date();
 
     const input = workbook.addWorksheet(IMPORT_SHEET);
-    input.columns = COLUMNS.map((column) => ({ key: column.key, header: column.header, width: column.width }));
-    input.views = [{ state: "frozen", ySplit: 1 }];
-    input.autoFilter = { from: "A1", to: "I1" };
-    input.getRow(1).height = 28;
-    input.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
-    input.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF107C41" } };
-    input.getRow(1).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-    input.mergeCells("A2:I2");
-    input.getCell("A2").value = `${INSTRUCTION_MARKER} Xóa dòng này rồi nhập dữ liệu từ dòng 3. Mỗi dòng là một năng lực của một nhân viên; ngày dùng định dạng dd/mm/yyyy.`;
-    input.getCell("A2").font = { italic: true, color: { argb: "FF475569" } };
-    input.getCell("A2").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
-    input.getCell("A2").alignment = { wrapText: true, vertical: "middle" };
-    input.getRow(2).height = 36;
+    input.columns = COLUMNS.map((column) => ({ key: column.key, width: column.width }));
+    input.mergeCells("A1:I1");
+    input.getCell("A1").value = INPUT_GUIDANCE;
+    input.getRow(1).font = { bold: true, color: { argb: "FF166534" } };
+    input.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFECFDF5" } };
+    input.getRow(1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    input.getRow(1).height = 42;
+
+    COLUMNS.forEach((column, index) => {
+      input.getCell(2, index + 1).value = column.header;
+    });
+    input.views = [{ state: "frozen", ySplit: 2 }];
+    input.autoFilter = { from: "A2", to: "I2" };
+    input.getRow(2).height = 28;
+    input.getRow(2).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    input.getRow(2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF107C41" } };
+    input.getRow(2).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
 
     const catalog = workbook.addWorksheet(CATALOG_SHEET);
     catalog.columns = [
+      { header: "Nhân viên (Họ tên — Mã NV)", key: "employeeSelection", width: 36 },
       { header: "Mã nhân viên", key: "employeeCode", width: 20 },
       { header: "Họ và tên", key: "employeeTitle", width: 30 },
       { header: "Lĩnh vực", key: "domain", width: 24 },
@@ -136,7 +177,7 @@ export class EmployeeCapabilityExcelService {
     catalog.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0078D4" } };
     catalog.getRow(1).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
     catalog.views = [{ state: "frozen", ySplit: 1 }];
-    catalog.autoFilter = { from: "A1", to: "J1" };
+    catalog.autoFilter = { from: "A1", to: "K1" };
 
     const rowCount = Math.max(
       snapshot.employees.filter((item) => item.isActive && item.employeeCode).length,
@@ -147,12 +188,18 @@ export class EmployeeCapabilityExcelService {
       EMPLOYEE_CAPABILITY_LEVELS.length,
       2,
     );
-    const employees = snapshot.employees.filter((item) => item.isActive && item.employeeCode);
+    const employees = snapshot.employees
+      .filter((item) => item.isActive && item.employeeCode)
+      .sort((left, right) => normalizeText(left.title).localeCompare(normalizeText(right.title))
+        || normalizeText(left.employeeCode || "").localeCompare(normalizeText(right.employeeCode || "")));
     const domains = snapshot.domains.filter((item) => item.isActive);
     const specializations = snapshot.specializations.filter((item) => item.isActive);
     const technologies = (snapshot.technologies || []).filter((item) => item.isActive);
     for (let index = 0; index < rowCount; index += 1) {
       catalog.addRow({
+        employeeSelection: employees[index]
+          ? employeeSelectionOf(employees[index].title, employees[index].employeeCode || "")
+          : undefined,
         employeeCode: employees[index]?.employeeCode,
         employeeTitle: employees[index]?.title,
         domain: domains[index]?.title,
@@ -167,17 +214,20 @@ export class EmployeeCapabilityExcelService {
     }
 
     const validationLists: Array<{ name: string; column: string; inputColumn: string; count: number; allowBlank: boolean }> = [
-      { name: "DanhSachMaNhanVien", column: "A", inputColumn: "A", count: employees.length, allowBlank: false },
-      { name: "DanhSachLinhVuc", column: "C", inputColumn: "B", count: domains.length, allowBlank: false },
-      { name: "DanhSachMaChuyenMon", column: "D", inputColumn: "C", count: specializations.length, allowBlank: true },
-      { name: "DanhSachMaCongNghe", column: "F", inputColumn: "D", count: technologies.length, allowBlank: true },
-      { name: "DanhSachMucHoTro", column: "H", inputColumn: "E", count: EMPLOYEE_CAPABILITY_LEVELS.length, allowBlank: false },
-      { name: "DanhSachKhuVuc", column: "I", inputColumn: "F", count: EMPLOYEE_CAPABILITY_REGIONS.length, allowBlank: false },
-      { name: "DanhSachTrangThai", column: "J", inputColumn: "I", count: 2, allowBlank: true },
+      { name: "DanhSachNhanVien", column: "A", inputColumn: "A", count: employees.length, allowBlank: false },
+      { name: "DanhSachLinhVuc", column: "D", inputColumn: "B", count: domains.length, allowBlank: false },
+      { name: "DanhSachMaChuyenMon", column: "E", inputColumn: "C", count: specializations.length, allowBlank: true },
+      { name: "DanhSachMaCongNghe", column: "G", inputColumn: "D", count: technologies.length, allowBlank: true },
+      { name: "DanhSachMucHoTro", column: "I", inputColumn: "E", count: EMPLOYEE_CAPABILITY_LEVELS.length, allowBlank: false },
+      { name: "DanhSachKhuVuc", column: "J", inputColumn: "F", count: EMPLOYEE_CAPABILITY_REGIONS.length, allowBlank: false },
+      { name: "DanhSachTrangThai", column: "K", inputColumn: "I", count: 2, allowBlank: true },
     ];
     validationLists.forEach((list) => {
       if (list.count > 0) workbook.definedNames.add(`'${CATALOG_SHEET}'!$${list.column}$2:$${list.column}$${list.count + 1}`, list.name);
     });
+    if (employees.length > 0) {
+      workbook.definedNames.add(`'${CATALOG_SHEET}'!$B$2:$B$${employees.length + 1}`, "DanhSachMaNhanVien");
+    }
 
     for (let row = 3; row <= 2002; row += 1) {
       validationLists.forEach((list) => {
@@ -206,12 +256,9 @@ export class EmployeeCapabilityExcelService {
     const worksheet = workbook.getWorksheet(IMPORT_SHEET);
     if (!worksheet) throw new Error(`Không tìm thấy sheet '${IMPORT_SHEET}'.`);
 
-    const headerMap = new Map<string, number>();
-    worksheet.getRow(1).eachCell({ includeEmpty: true }, (cell, columnNumber) => {
-      headerMap.set(normalizeText(textOf(cell.value)), columnNumber);
-    });
-    const missingHeaders = COLUMNS.filter((column) => !headerMap.has(normalizeText(column.header))).map((column) => column.header);
-    if (missingHeaders.length) throw new Error(`Thiếu cột bắt buộc: ${missingHeaders.join(", ")}.`);
+    const header = findHeader(worksheet);
+    if (!header) throw new Error(`Thiếu cột bắt buộc: ${COLUMNS.map((column) => column.header).join(", ")}.`);
+    const { headerMap, rowNumber: headerRowNumber } = header;
 
     const employees = indexBy(snapshot.employees, (item) => normalizeText(item.employeeCode || ""));
     const domains = indexBy(snapshot.domains, (item) => normalizeText(item.title));
@@ -221,12 +268,12 @@ export class EmployeeCapabilityExcelService {
     const seen = new Set<string>();
     const rows: IEmployeeCapabilityImportPreviewRow[] = [];
 
-    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
+    for (let rowNumber = headerRowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
       const row = worksheet.getRow(rowNumber);
-      const value = (key: ColumnKey): CellValue => row.getCell(headerMap.get(normalizeText(COLUMNS.find((column) => column.key === key)!.header))!).value;
+      const value = (key: ColumnKey): CellValue => row.getCell(headerMap.get(key)!).value;
       const values = COLUMNS.map((column) => value(column.key));
-      const rawEmployeeCode = textOf(value("employeeCode"));
-      if (rawEmployeeCode.startsWith(INSTRUCTION_MARKER)) continue;
+      const employeeSelection = textOf(value("employeeCode"));
+      if (employeeSelection.startsWith(INSTRUCTION_MARKER)) continue;
       if (values.every((entry) => !textOf(entry) && !(entry instanceof Date))) continue;
       if (rows.length >= MAX_IMPORT_ROWS) throw new Error(`File chỉ được chứa tối đa ${MAX_IMPORT_ROWS} dòng dữ liệu.`);
 
@@ -234,7 +281,7 @@ export class EmployeeCapabilityExcelService {
       if (values.some((entry) => entry && typeof entry === "object" && "formula" in entry)) {
         issues.push({ rowNumber, message: "Không chấp nhận công thức trong dữ liệu nhập." });
       }
-      const employeeCode = rawEmployeeCode;
+      const employeeCode = employeeCodeOf(employeeSelection);
       const domainTitle = textOf(value("domainTitle"));
       const specializationCode = textOf(value("specializationCode"));
       const technologyCode = textOf(value("technologyCode"));

@@ -4,7 +4,7 @@ import DateField from "@core/ui/DateField/DateField";
 import DropdownField from "@core/ui/fields/DropdownField";
 import Pager from "@core/ui/pager/Pager";
 import SearchBox from "@core/ui/SearchBox/SearchBox";
-import TabBar, { type TabItem } from "@core/ui/tabs/Tab";
+import { IntakeStatusTabs, type IIntakeStatusTabItem } from "./IntakeStatusTabs";
 import type { IDropdownOption } from "@core/models";
 import type { TicketSource } from "@features/supportCore";
 import type { IntakeRequestFilterStatus } from "../../models/IIntakeRequest";
@@ -19,8 +19,6 @@ export interface IIntakeFilterProps {
     ticketCreated: number;
     rejected: number;
     duplicate: number;
-    /** INT-EMAIL-02: count of items in NeedsReview status */
-    needsReview?: number;
     needsInfo?: number;
     unreplied?: number;
   };
@@ -42,7 +40,7 @@ export interface IIntakeFilterProps {
 }
 
 const SOURCE_OPTIONS: IDropdownOption[] = [
-  { value: "All", label: "Tất cả" },
+  { value: "All", label: "Tất cả kênh tiếp nhận" },
   { value: "Email", label: "Email" },
   { value: "Hotline", label: "Hotline" },
 ];
@@ -74,40 +72,34 @@ export const IntakeFilter: React.FC<IIntakeFilterProps> = ({
   currentPage, totalPages, totalItems, onPageChange,
   isMobile = false,
 }) => {
-  const statusTabs: TabItem[] = React.useMemo(() => [
+  const statusTabs: IIntakeStatusTabItem[] = React.useMemo(() => [
     { id: "All", label: `Tất cả (${statusCounts.all})` },
     { id: "ConfirmedPending", label: `Đã xác nhận (${statusCounts.confirmedPending})` },
     { id: "TicketCreated", label: `Đã tạo Ticket (${statusCounts.ticketCreated})` },
+    { id: "Unreplied", label: `Chưa phản hồi Email (${statusCounts.unreplied ?? 0})` },
     { id: "Rejected", label: `Từ chối (${statusCounts.rejected})` },
     { id: "Duplicate", label: `Trùng lặp (${statusCounts.duplicate})` },
-    // INT-EMAIL-02: "Chờ xem xét" – items awaiting manual employee review
-    {
-      id: "NeedsReview",
-      label: `Chờ xem xét (${statusCounts.needsReview ?? 0})`,
-    },
   ], [statusCounts]);
-
 
   const hasActiveFilter = selectedStatus !== "All" || selectedSource !== "All" || selectedLevel !== "All" || dateRange[0] !== null || dateRange[1] !== null || searchKeyword.trim() !== "";
 
   return (
     <div className={`${styles.filterCard} ${isMobile ? styles.mobile : ""}`}>
       <div className={styles.tabHeaderRow}>
-        <TabBar activeId={selectedStatus} tabs={statusTabs} onChange={(tabId: string) => onSelectStatus(tabId as IntakeRequestFilterStatus)} />
+        <IntakeStatusTabs activeId={selectedStatus} tabs={statusTabs} onChange={(tabId: string) => onSelectStatus(tabId as IntakeRequestFilterStatus)} />
       </div>
 
       <div className={styles.filterToolbar}>
         <div className={styles.searchCol}>
-          <label className={styles.searchLabel}>Tìm kiếm</label>
           <SearchBox value={searchKeyword} onChange={onSearchChange} placeholder="Tìm kiếm mã, người gửi, tiêu đề, email..." />
         </div>
         <div className={styles.selectCol}>
-          <DropdownField label="Kênh tiếp nhận" options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Tất cả" />
+          <DropdownField options={SOURCE_OPTIONS} value={selectedSource} onChange={(v) => onSelectSource(v as TicketSource | "All")} placeholder="Tất cả kênh tiếp nhận" />
         </div>
-        <div className={styles.dateCol}>
+        <div className={`${styles.dateCol} ${styles.dateFromCol}`}>
           <DateField label="Từ ngày" value={formatDateFieldValue(dateRange[0])} onChange={(value) => onDateRangeChange([parseDateFieldValue(value), dateRange[1]])} />
         </div>
-        <div className={styles.dateCol}>
+        <div className={`${styles.dateCol} ${styles.dateToCol}`}>
           <DateField label="Đến ngày" value={formatDateFieldValue(dateRange[1])} onChange={(value) => onDateRangeChange([dateRange[0], parseDateFieldValue(value)])} />
         </div>
       </div>

@@ -5,6 +5,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
 import { useToast } from "@core/ui/Toast";
 
 import { IntakeDetailModal } from "../../components/IntakeDetailModal/IntakeDetailModal";
@@ -156,69 +157,88 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
     </div>
   );
 
+  const isInitialLoading = vm.isLoading && (!vm.allRawRequests || vm.allRawRequests.length === 0);
+  const isInitialError = !isInitialLoading && !!vm.error && (!vm.allRawRequests || vm.allRawRequests.length === 0);
+
   return (
     <PageLayout
       title="Quản lý Tiếp nhận Yêu cầu"
       description="Tổng quan tiếp nhận và xử lý yêu cầu hỗ trợ kỹ thuật gửi về từ các kênh viễn thông"
       actions={vm.isMobile ? undefined : actions}
     >
-      <IntakeStats
-        totalRequests={vm.statusCounts.all}
-        pendingRequests={vm.statusCounts.confirmedPending}
-        criticalRequests={vm.summary.criticalCount}
-        needsInfoRequests={vm.statusCounts.needsInfo || 0}
-        unrepliedRequests={vm.statusCounts.unreplied || 0}
-      />
-
-      <div className={styles.dashboardGrid}>
-        <div className={styles.mainColumn}>
-          <IntakeFilter
-            selectedStatus={vm.selectedStatus}
-            onSelectStatus={vm.setSelectedStatus}
-            statusCounts={vm.statusCounts}
-            selectedSource={vm.selectedSource}
-            onSelectSource={vm.setSelectedSource}
-            selectedLevel={vm.selectedLevel}
-            onSelectLevel={vm.setSelectedLevel}
-            dateRange={vm.dateRange}
-            onDateRangeChange={vm.setDateRange}
-            searchKeyword={vm.searchKeyword}
-            onSearchChange={vm.setSearchKeyword}
-            onResetFilters={vm.resetFilters}
-            currentPage={vm.currentPage}
-            totalPages={vm.totalPages}
-            totalItems={vm.totalItems}
-            onPageChange={vm.setCurrentPage}
-            isMobile={vm.isMobile}
+      {isInitialLoading ? (
+        <PageState kind="loading" message="Đang tải dữ liệu tiếp nhận yêu cầu..." />
+      ) : isInitialError ? (
+        <PageState
+          kind="error"
+          message={vm.error || "Không thể tải dữ liệu tiếp nhận yêu cầu."}
+          action={{
+            label: "Thử lại",
+            onClick: () => { void vm.refresh(); },
+          }}
+        />
+      ) : (
+        <>
+          <IntakeStats
+            totalRequests={vm.statusCounts.all}
+            pendingRequests={vm.statusCounts.confirmedPending}
+            needsInfoRequests={vm.statusCounts.needsInfo || 0}
+            unrepliedRequests={vm.statusCounts.unreplied || 0}
           />
 
-          <IntakeList
-            isLoading={vm.isLoading}
-            error={vm.error}
-            items={vm.paginatedRequests}
-            isMobile={vm.isMobile}
-            onOpenDetail={vm.openDetail}
-          />
-        </div>
+          <div className={styles.dashboardGrid}>
+            <div className={styles.mainColumn}>
+              <IntakeFilter
+                selectedStatus={vm.selectedStatus}
+                onSelectStatus={vm.setSelectedStatus}
+                statusCounts={vm.statusCounts}
+                selectedSource={vm.selectedSource}
+                onSelectSource={vm.setSelectedSource}
+                selectedLevel={vm.selectedLevel}
+                onSelectLevel={vm.setSelectedLevel}
+                dateRange={vm.dateRange}
+                onDateRangeChange={vm.setDateRange}
+                searchKeyword={vm.searchKeyword}
+                onSearchChange={vm.setSearchKeyword}
+                onResetFilters={vm.resetFilters}
+                currentPage={vm.currentPage}
+                totalPages={vm.totalPages}
+                totalItems={vm.totalItems}
+                onPageChange={vm.setCurrentPage}
+                isMobile={vm.isMobile}
+              />
 
-        <div className={styles.sideColumn}>
-          <IntakeSidebar
-            activeAlerts={vm.summary.activeAlerts}
-            activeNotifications={vm.summary.activeNotifications}
-            unrepliedNotifications={vm.summary.unrepliedNotifications}
-            requests={vm.requests}
-            onOpenDetail={vm.openDetail}
-            onOpenEdit={vm.openEditModal}
-            onOpenReply={vm.openReplyModal}
-          />
-        </div>
-      </div>
+              <IntakeList
+                isLoading={vm.isLoading}
+                error={vm.error}
+                items={vm.paginatedRequests}
+                isMobile={vm.isMobile}
+                onOpenDetail={vm.openDetail}
+              />
+            </div>
+
+            <div className={styles.sideColumn}>
+              <IntakeSidebar
+                activeAlerts={vm.summary.activeAlerts}
+                activeNotifications={vm.summary.activeNotifications}
+                unrepliedNotifications={vm.summary.unrepliedNotifications}
+                requests={vm.requests}
+                onOpenDetail={vm.openDetail}
+                onOpenEdit={vm.openEditModal}
+                onOpenReply={vm.openReplyModal}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       <IntakeDetailModal
         isOpen={vm.isDetailOpen}
         onClose={vm.closeDetail}
         context={context}
         item={vm.selectedItem}
+        allRequests={vm.allRawRequests}
+        onSelectRequest={vm.openDetail}
         onCreateTicket={handleCreateTicketFromIntake}
         onOpenReject={vm.openRejectModal}
         onOpenEdit={vm.openEditModal}

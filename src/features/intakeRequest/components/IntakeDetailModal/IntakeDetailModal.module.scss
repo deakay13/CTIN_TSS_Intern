@@ -10,7 +10,7 @@
 .detailContainer {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .alertSection {
@@ -19,11 +19,20 @@
   gap: 8px;
   word-break: break-word;
   overflow-wrap: anywhere;
+
+  :global(.inlineAlert),
+  > div {
+    margin-top: 0 !important;
+  }
+
+  &:first-child {
+    margin-top: -6px;
+  }
 }
 
 .metaBox {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   background: #f8f9fa;
   border: 1px solid #e1dfdd;
@@ -36,6 +45,7 @@
   flex-direction: row;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .metaItemFull {
@@ -46,11 +56,15 @@
   font-size: 11px;
   color: #605e5c;
   text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .metaValue {
   font-size: 13px;
   color: #201f1e;
+  word-break: break-word;
+  min-width: 0;
 }
 
 .section {
@@ -200,6 +214,31 @@
   flex-wrap: wrap;
 }
 
+.rejectButton {
+  border-color: #d13438 !important;
+  color: #d13438 !important;
+  background-color: transparent !important;
+
+  :global(.ms-Icon),
+  span {
+    color: inherit;
+  }
+
+  &:hover:not(:disabled):not([class*="disabled"]) {
+    background-color: #fdf2f2 !important;
+    border-color: #a80000 !important;
+    color: #a80000 !important;
+    box-shadow: 0 2px 4px rgba(168, 0, 0, 0.15) !important;
+  }
+
+  &:active:not(:disabled):not([class*="disabled"]) {
+    background-color: #fde7e9 !important;
+    border-color: #a80000 !important;
+    color: #a80000 !important;
+    box-shadow: none !important;
+  }
+}
+
 .emptyAttachmentState {
   background: #faf9f8;
   border: 1px dashed #d2d0ce;
@@ -243,6 +282,17 @@
 }
 
 @media (max-width: 768px) {
+  .metaBox {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .metaItem {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
   .footerButtons {
     flex-direction: column;
     align-items: stretch;

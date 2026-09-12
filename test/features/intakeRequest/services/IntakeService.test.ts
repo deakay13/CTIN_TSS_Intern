@@ -66,7 +66,6 @@ describe("IntakeService", () => {
       const summary = await service.getNotificationSummary();
 
       expect(summary.totalPending).toBe(3);
-      expect(summary.criticalCount).toBe(1);
       expect(summary.activeAlerts.length).toBe(2);
     });
   });
@@ -174,12 +173,7 @@ describe("IntakeService", () => {
       }));
     });
 
-    it("stores the original request ticket through the MatchedTicketId lookup", async () => {
-      queryRepo.getIntakeById.mockImplementation(async (id) => (
-        id === 2
-          ? { id: 2, confirmedTicketId: 50 } as IIntakeRequest
-          : { id: 1, recordOrigin: "sharepoint" } as IIntakeRequest
-      ));
+    it("stores the original request through the DuplicateOfIntake lookup without requiring a support ticket", async () => {
       commandRepo.updateIntake.mockResolvedValue();
 
       await service.rejectIntakeRequest({
@@ -193,23 +187,18 @@ describe("IntakeService", () => {
       expect(commandRepo.updateIntake).toHaveBeenCalledWith(1, expect.objectContaining({
         Status: "Duplicate",
         RejectionReason: "CungKhachHang",
-        MatchedTicketIdId: 50,
+        DuplicateOfIntakeId: 2,
       }));
+      expect((commandRepo.updateIntake.mock.calls[0][1] as Record<string, unknown>).MatchedTicketIdId).toBeUndefined();
     });
 
-    it("rejects a duplicate reference when the original request has no support ticket", async () => {
-      queryRepo.getIntakeById.mockImplementation(async (id) => (
-        id === 2
-          ? { id: 2 } as IIntakeRequest
-          : { id: 1, recordOrigin: "sharepoint" } as IIntakeRequest
-      ));
-
+    it("rejects a duplicate reference to the intake itself", async () => {
       await expect(service.rejectIntakeRequest({
         intakeId: 1,
         type: "Duplicate",
         reason: "Yêu cầu trùng lặp",
-        masterIntakeId: 2,
-      } as IIntakeRejectPayload)).rejects.toThrow("Yêu cầu gốc chưa được chuyển thành phiếu hỗ trợ");
+        masterIntakeId: 1,
+      } as IIntakeRejectPayload)).rejects.toThrow("Yêu cầu gốc được chọn không hợp lệ.");
 
       expect(commandRepo.updateIntake).not.toHaveBeenCalled();
     });

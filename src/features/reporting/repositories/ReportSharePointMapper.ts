@@ -431,8 +431,16 @@ export class ReportSharePointMapper {
       return true;
     }
     const slaStep = parsed.slaStep;
-    return this.isRecord(slaStep) && slaStep.kind === "milestone" &&
-      this.statusFromRecord(parsed) === undefined;
+    const hasStatus = this.statusFromRecord(parsed) !== undefined;
+    if (hasStatus) return false;
+
+    const isOutOfScopeSlaStart = parsed.operationType === "CreateOutOfScopeSla" &&
+      this.isRecord(slaStep) && slaStep.kind === "startOutOfScope";
+    const isScopeCorrection = parsed.operationType === "ScopeCorrection" &&
+      parsed.actionCode === "ticket.status.update";
+    return (this.isRecord(slaStep) && slaStep.kind === "milestone") ||
+      isOutOfScopeSlaStart ||
+      isScopeCorrection;
   }
 
   private statusCandidate(value: string): string | undefined {

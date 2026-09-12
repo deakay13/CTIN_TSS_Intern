@@ -3,6 +3,7 @@ import * as React from "react";
 import { ActionButton } from "@core/ui/buttons";
 import { DropdownField } from "@core/ui/fields";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
 import { SidePanel } from "@core/ui/SidePanel";
 import { SearchBox } from "@core/ui/SearchBox";
 import { InlineAlert } from "@core/ui/InlineAlert";
@@ -117,6 +118,16 @@ export const Tickets: React.FC<ITicketsProps> = ({
   const [executingTicketId, setExecutingTicketId] = React.useState<number | undefined>();
   const [quickActionError, setQuickActionError] = React.useState<string | undefined>();
   const quickStatusInFlightRef = React.useRef(new Set<number>());
+  const [hasLoadedOnce, setHasLoadedOnce] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isLoading && !isCountLoading) {
+      setHasLoadedOnce(true);
+    }
+  }, [isLoading, isCountLoading]);
+
+  const isInitialLoading = !hasLoadedOnce && (isLoading || isCountLoading) && (!items || items.length === 0);
+  const isInitialError = !hasLoadedOnce && !isInitialLoading && !!error && (!items || items.length === 0);
 
   React.useEffect(() => {
     setActiveActionState((current) => {
@@ -373,6 +384,8 @@ export const Tickets: React.FC<ITicketsProps> = ({
                 label="Làm mới"
                 onClick={onRetry}
                 variant="ghost"
+                loading={isLoading}
+                disabled={isLoading}
               />
               {canCreateTicket && (
                 <ActionButton
@@ -388,7 +401,17 @@ export const Tickets: React.FC<ITicketsProps> = ({
           </div>
         )}
       >
-      <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
+        {isInitialLoading ? (
+          <PageState kind="loading" message="Đang tải dữ liệu phiếu hỗ trợ kỹ thuật..." />
+        ) : isInitialError ? (
+          <PageState
+            kind="error"
+            message={error || "Không thể tải dữ liệu phiếu hỗ trợ kỹ thuật."}
+            action={onRetry ? { label: "Thử lại", onClick: onRetry } : undefined}
+          />
+        ) : (
+          <>
+            <TicketMetrics metrics={metrics} onSelectMetric={handleMetricSelect} />
       {isCountLoading && <div className={styles.lastRefreshed} aria-live="polite">Đang cập nhật số liệu tổng hợp...</div>}
       {countError && (
         <div>
@@ -402,7 +425,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
         <div className={styles.toolbar}>
           <div className={styles.filterField}>
-            <span className={styles.filterLabel}>Tìm kiếm phiếu</span>
             <SearchBox
               value={searchTerm}
               onChange={(value) => {
@@ -416,6 +438,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
           <div className={styles.quickFilterControls} role="group" aria-label="Bộ lọc nhanh">
             <DropdownField
               label="Mức ưu tiên"
+              placeholder="Tất cả mức ưu tiên"
               value={priorityFilter}
               options={priorityOptions}
               onChange={(value) => {
@@ -425,6 +448,7 @@ export const Tickets: React.FC<ITicketsProps> = ({
             />
             <DropdownField
               label="Trạng thái"
+              placeholder="Tất cả trạng thái"
               value={statusFilter}
               options={statusOptions}
               onChange={(value) => {
@@ -476,6 +500,8 @@ export const Tickets: React.FC<ITicketsProps> = ({
           />
         </div>
       </section>
+    </>
+  )}
 
       <TicketActionPanel
         isOpen={Boolean(activeActionState)}

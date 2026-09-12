@@ -23,6 +23,8 @@ describe("IntakeODataMapper", () => {
       SuggestedSerialId: 40,
       IsReply: true,
       ConfirmedTicketId: "TK-2026-101",
+      DuplicateOfIntakeId: 99,
+      DuplicateOfIntake: { Id: 99, IntakeCode: "INT-2026-099" },
     };
 
     const result = IntakeODataMapper.mapODataToIntakeRequests([rawSpItem], {})[0];
@@ -44,6 +46,8 @@ describe("IntakeODataMapper", () => {
     expect(result.suggestedProjectRawId).toBe(20);
     expect(result.suggestedProjectCode).toBe("PROJ-EVN");
     expect(result.isReplied).toBe(true);
+    expect(result.duplicateOfIntakeId).toBe(99);
+    expect(result.duplicateOfIntakeCode).toBe("INT-2026-099");
   });
 
   it("handles fallback to email prefix before @ when senderName is empty or matches email", () => {

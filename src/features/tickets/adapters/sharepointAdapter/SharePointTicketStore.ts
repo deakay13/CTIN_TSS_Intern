@@ -12,6 +12,7 @@ import { mapSharePointTicket, mapSharePointTickets, TICKET_SELECT_FIELDS, TICKET
 import { serializeTicketCreate, serializeTicketUpdate } from "./TicketSharePointSerializer";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketActivityQuery } from "./SharePointTicketActivityQuery";
+import { SharePointTicketAssigneeNameResolver } from "./SharePointTicketAssigneeNameResolver";
 import { ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 import { buildTicketListFilter } from "./TicketListFilterBuilder";
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
@@ -19,11 +20,16 @@ import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 export default class SharePointTicketStore extends ListRepository implements ITicketCommandStore {
   private readonly participants: SharePointTicketParticipantRepository;
   private readonly activityQuery: SharePointTicketActivityQuery;
+  private readonly assigneeResolver: SharePointTicketAssigneeNameResolver;
 
-  public constructor(context: WebPartContext) {
+  public constructor(
+    context: WebPartContext,
+    assigneeResolver?: SharePointTicketAssigneeNameResolver,
+  ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
     this.activityQuery = new SharePointTicketActivityQuery(context);
+    this.assigneeResolver = assigneeResolver || new SharePointTicketAssigneeNameResolver(context);
   }
 
   public async getById(id: number): Promise<ITicketReadModel | undefined> {
@@ -36,7 +42,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     const participants = await this.participants.list(id);
     const primaryParticipant = participants.find((participant) =>
       participant.isActive && participant.role === "Assignee");
-    return {
+    const candidate: ITicketReadModel = {
       ...ticket,
       primaryAssigneeId: ticket.primaryAssigneeId || primaryParticipant?.login,
       participants: participants.map((participant) => ({
@@ -46,6 +52,7 @@ export default class SharePointTicketStore extends ListRepository implements ITi
         isActive: participant.isActive,
       })),
     };
+    return (await this.assigneeResolver.enrichTicket(candidate)) || candidate;
   }
 
   public async create(ticket: ITicketReadModel): Promise<ITicketReadModel> {

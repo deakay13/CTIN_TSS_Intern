@@ -251,6 +251,43 @@ describe("SharePointAuthorizedTicketQueryGateway", () => {
     expect(result.items.map((item) => item.id)).toEqual([1, 2]);
     expect(result.hasNextPage).toBe(false);
   });
+
+  it("enriches queue tickets and ticket detail with accented assignee names from resolver", async () => {
+    const effectiveScope = scope(["All"]);
+    const access = {
+      getRuntimeAccess: jest.fn().mockResolvedValue({
+        snapshot: { decisions: { "ticket.read": { allowed: true, issues: [], effectiveScope } } },
+      }),
+    };
+    const mockResolver = {
+      enrichTickets: jest.fn().mockImplementation((tickets) =>
+        Promise.resolve(tickets.map((t: any) => ({ ...t, primaryAssigneeName: "Nguyễn Tiến Đạt" })))),
+      enrichTicket: jest.fn().mockImplementation((ticket) =>
+        Promise.resolve({ ...ticket, primaryAssigneeName: "Nguyễn Tiến Đạt" })),
+    } as any;
+
+    const gateway = new SharePointAuthorizedTicketQueryGateway(context, access as any, mockResolver) as any;
+    jest.spyOn(gateway, "getItems").mockResolvedValue({
+      items: [{
+        Id: 101,
+        TicketCode: "TKT-00101",
+        Subject: "Mất kết nối",
+        Status: "Assigned",
+        Channel: "Portal",
+        PrimaryAssignee: { Id: 12, Title: "Nguyen Tien Dat", EMail: "datnt@ctin.vn" },
+        Created: "2026-08-10T01:00:00.000Z",
+      }],
+    });
+    jest.spyOn(gateway.participants, "list").mockResolvedValue([]);
+
+    const page = await gateway.listReadablePage(actor, { pageSize: 10 });
+    expect(mockResolver.enrichTickets).toHaveBeenCalledTimes(1);
+    expect(page.items[0].primaryAssigneeName).toBe("Nguyễn Tiến Đạt");
+
+    const detail = await gateway.getReadableById(actor, 101);
+    expect(mockResolver.enrichTicket).toHaveBeenCalledTimes(1);
+    expect(detail?.primaryAssigneeName).toBe("Nguyễn Tiến Đạt");
+  });
 });
 
 describe("SharePointTicketAccessGateway", () => {

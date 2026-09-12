@@ -29,7 +29,7 @@ jest.mock("@core/ui/buttons/ActionButton", () => ({
 
 jest.mock("@core/ui/InlineAlert/InlineAlert", () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: any) => <span data-testid="inline-alert">{props.message}</span>,
 }));
 
 jest.mock("@core/ui/SidePanel/SidePanel", () => ({
@@ -96,6 +96,55 @@ describe("IntakeDetailModal", () => {
     expect(labels).not.toContain("Bổ sung");
     expect(labels).not.toContain("Tạo Ticket");
     expect(labels).not.toContain("Từ chối");
+  });
+
+  it("shows the original intake code for a duplicate without requiring a converted ticket", () => {
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={makeItem({
+          status: "Duplicate",
+          duplicateOfIntakeId: 2,
+          duplicateOfIntakeCode: "INT-2026-170",
+          rejectionReason: "Yêu cầu bị gửi trùng lặp",
+        })}
+      />,
+    ).root;
+
+    expect(root.findByProps({ "data-testid": "inline-alert" }).children.join("")).toContain("Yêu cầu gốc [INT-2026-170]");
+  });
+
+  it("includes the master intake subject and sender in the duplicate banner when available", () => {
+    const master = makeItem({
+      id: 2,
+      intakeCode: "INT-2026-170",
+      subject: "Mất kết nối Internet chi nhánh",
+      senderName: "Nguyễn Văn B",
+    });
+    const duplicateItem = makeItem({
+      id: 3,
+      intakeCode: "INT-2026-173",
+      status: "Duplicate",
+      duplicateOfIntakeId: 2,
+      duplicateOfIntakeCode: "INT-2026-170",
+      rejectionReason: "CungKhachHang",
+    });
+
+    const root = create(
+      <IntakeDetailModal
+        isOpen={true}
+        onClose={jest.fn()}
+        item={duplicateItem}
+        allRequests={[master, duplicateItem]}
+      />,
+    ).root;
+
+    const alertText = root.findByProps({ "data-testid": "inline-alert" }).children.join("");
+    expect(alertText).toContain("Yêu cầu gốc [INT-2026-170]");
+    expect(alertText).toContain('— "Mất kết nối Internet chi nhánh"');
+    expect(alertText).toContain("(Nguyễn Văn B)");
+    expect(alertText).toContain("Yêu cầu bị gửi trùng lặp từ cùng một khách hàng");
   });
 
   it("renders IntakeEmailNeedsReviewActionSurface and suppresses standard footer actions for NeedsReview items", () => {

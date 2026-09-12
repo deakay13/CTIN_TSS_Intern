@@ -106,7 +106,7 @@ describe("TicketQueue", () => {
     expect(renderer.root.findAll((node) => node.props["data-item-id"] !== undefined)).toHaveLength(12);
   });
 
-  it("renders the typed ticket summary and opens a ticket from the data table row", () => {
+  it("renders the typed ticket summary and opens a ticket only from the ticket number link", () => {
     const onOpenTicket = jest.fn();
     const renderer = create(
       React.createElement(TicketQueue, {
@@ -118,6 +118,10 @@ describe("TicketQueue", () => {
 
     expect(renderer.root.findByProps({ "data-ticket-summary": "TSS-0001" }).children).toContain("Mất kết nối");
     renderer.root.findByProps({ "data-item-id": 1 }).props.onClick();
+    expect(onOpenTicket).not.toHaveBeenCalled();
+
+    const ticketNumberLink = renderer.root.findByProps({ "aria-label": "Mở chi tiết TSS-0001" });
+    ticketNumberLink.props.onClick({ stopPropagation: jest.fn() });
     expect(onOpenTicket).toHaveBeenCalledWith(ticket);
   });
 

@@ -5,7 +5,6 @@ import styles from "./IntakeStats.module.scss";
 export interface IIntakeStatsProps {
   totalRequests: number;
   pendingRequests: number;
-  criticalRequests: number;
   needsInfoRequests: number;
   unrepliedRequests: number;
 }
@@ -13,91 +12,68 @@ export interface IIntakeStatsProps {
 export const IntakeStats: React.FC<IIntakeStatsProps> = ({
   totalRequests,
   pendingRequests,
-  criticalRequests,
   needsInfoRequests,
   unrepliedRequests,
 }) => {
   return (
     <div className={styles.statsGrid}>
       {/* Card 1: Total Requests */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Tổng yêu cầu tiếp nhận</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{totalRequests}</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.blueIcon}`}>
-            <Icon iconName="Message" />
-          </div>
+      <div className={`${styles.statCard} ${styles.accentBlue} ${styles.totalCard}`}>
+        <div className={styles.cardHeader}>
+          <Icon iconName="Message" className={`${styles.cardIcon} ${styles.iconBlue}`} />
+          <span className={styles.cardLabel} title="Tổng yêu cầu tiếp nhận">
+            <span className={styles.labelFull}>Tổng yêu cầu tiếp nhận</span>
+            <span className={styles.labelShort}>Tổng yêu cầu</span>
+          </span>
+        </div>
+        <div className={styles.cardBottomRow}>
+          <span className={styles.cardValue}>{totalRequests}</span>
         </div>
       </div>
 
       {/* Card 2: Confirmed / Pending */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Đã xác nhận chờ xử lý</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{pendingRequests}</span>
-              <span className={`${styles.badge} ${styles.yellowBadge}`}>Cần xử lý</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.yellowIcon}`}>
-            <Icon iconName="Clock" />
-          </div>
+      <div className={`${styles.statCard} ${styles.accentYellow}`}>
+        <div className={styles.cardHeader}>
+          <Icon iconName="Clock" className={`${styles.cardIcon} ${styles.iconYellow}`} />
+          <span className={styles.cardLabel} title="Đã xác nhận chờ xử lý">
+            <span className={styles.labelFull}>Đã xác nhận chờ xử lý</span>
+            <span className={styles.labelShort}>Đã xác nhận</span>
+          </span>
+        </div>
+        <div className={styles.cardBottomRow}>
+          <span className={styles.cardValue}>{pendingRequests}</span>
         </div>
       </div>
 
-
-      {/* Card 4: Critical / Action Required */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Sự cố / Khẩn cấp</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{criticalRequests}</span>
-              <span className={`${styles.badge} ${styles.redBadge}`}>Cần chú ý</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.redIcon}`}>
-            <Icon iconName="Warning" />
-          </div>
+      {/* Card 3: Needs Info */}
+      <div className={`${styles.statCard} ${styles.accentPurple}`}>
+        <div className={styles.cardHeader}>
+          <Icon iconName="InfoSolid" className={`${styles.cardIcon} ${styles.iconPurple}`} />
+          <span className={styles.cardLabel} title="Thiếu thông tin">
+            <span className={styles.labelFull}>Thiếu thông tin</span>
+            <span className={styles.labelShort}>Thiếu thông tin</span>
+          </span>
+        </div>
+        <div className={styles.cardBottomRow}>
+          <span className={styles.cardValue}>{needsInfoRequests}</span>
         </div>
       </div>
 
-      {/* Card 5: Needs Info */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Thiếu thông tin</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{needsInfoRequests}</span>
-              <span className={`${styles.badge} ${styles.purpleBadge}`}>Cần bổ sung</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.purpleIcon}`}>
-            <Icon iconName="InfoSolid" />
-          </div>
+      {/* Card 4: Unreplied */}
+      <div className={`${styles.statCard} ${styles.accentGray}`}>
+        <div className={styles.cardHeader}>
+          <Icon iconName="Mail" className={`${styles.cardIcon} ${styles.iconGray}`} />
+          <span className={styles.cardLabel} title="Chưa phản hồi Email">
+            <span className={styles.labelFull}>Chưa phản hồi Email</span>
+            <span className={styles.labelShort}>Chưa phản hồi</span>
+          </span>
         </div>
-      </div>
-
-      {/* Card 6: Unreplied */}
-      <div className={styles.statCard}>
-        <div className={styles.cardContent}>
-          <div className={styles.infoGroup}>
-            <span className={styles.cardLabel}>Chưa phản hồi Email</span>
-            <div className={styles.valueRow}>
-              <span className={styles.cardValue}>{unrepliedRequests}</span>
-              <span className={`${styles.badge} ${styles.grayBadge}`}>Cần gửi mail</span>
-            </div>
-          </div>
-          <div className={`${styles.iconCircle} ${styles.grayIcon}`}>
-            <Icon iconName="Mail" />
-          </div>
+        <div className={styles.cardBottomRow}>
+          <span className={styles.cardValue}>{unrepliedRequests}</span>
         </div>
       </div>
     </div>
   );
 };
+
+export default IntakeStats;

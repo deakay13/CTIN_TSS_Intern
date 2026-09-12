@@ -7,8 +7,6 @@ import {
   type IDropdownStyles,
   Link,
   PrimaryButton,
-  SearchBox,
-  type ISearchBoxStyles,
 } from "@fluentui/react";
 import { useIsMobile } from "@core/hooks";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -24,6 +22,7 @@ import type { IRmaCaseListItem, RmaOutcome, RmaStatus } from "../domain/RmaTypes
 import type { RmaCaseService } from "../services/RmaCaseService";
 import { useRmaListVM } from "../viewmodels/useRmaListVM";
 import { RmaOverflowActions, type IRmaOverflowAction } from "./RmaOverflowActions";
+import { RmaFilter, type IRmaFilterChip } from "./RmaFilter/RmaFilter";
 import styles from "../styles/Rma.module.scss";
 
 export interface IRmaListPageContentProps {
@@ -84,6 +83,26 @@ const RMA_DAYS_LABEL_MAP: Record<string, string> = {
   gt30: "> 30 ngày",
 };
 
+const RMA_STATUS_CORE_OPTIONS = [
+  { value: "all", label: "Tất cả trạng thái" },
+  { value: "Draft", label: "Đang tạo" },
+  { value: "SubmittedToVendor", label: "Đã gửi hãng" },
+  { value: "VendorProcessing", label: "Hãng đang xử lý" },
+  { value: "GoodDeviceReceived", label: "Đã nhận thiết bị tốt" },
+  { value: "InstalledAndVerified", label: "Đã lắp đặt/kiểm tra" },
+  { value: "DefectiveDeviceReceived", label: "Đã nhận thiết bị lỗi" },
+  { value: "Closed", label: "Hoàn tất" },
+  { value: "VendorRejected", label: "Hãng từ chối" },
+  { value: "Cancelled", label: "CTIN hủy" },
+];
+
+const RMA_OUTCOME_CORE_OPTIONS = [
+  { value: "all", label: "Tất cả kết quả" },
+  { value: "Pending", label: "Chưa xác định" },
+  { value: "Repair", label: "Sửa chữa" },
+  { value: "Replacement", label: "Thay thế" },
+];
+
 const filterDropdownStyles = (width: number | string = "100%", calloutMinWidth = 210): Partial<IDropdownStyles> => ({
   root: { width },
   title: {
@@ -119,26 +138,6 @@ const filterDropdownStyles = (width: number | string = "100%", calloutMinWidth =
     overflow: "hidden",
   },
 });
-
-const SEARCH_BOX_STYLES: Partial<ISearchBoxStyles> = {
-  root: {
-    borderRadius: 4,
-    border: "1px solid #d2d0ce",
-    height: 36,
-    backgroundColor: "#ffffff",
-    selectors: {
-      ":hover": { borderColor: "#0078d4" },
-      ":focus-within": { borderColor: "#0078d4" },
-      "::after": { display: "none" },
-    },
-  },
-  field: {
-    fontSize: 13,
-    color: "#323130",
-    selectors: { "::placeholder": { color: "#605e5c", opacity: 1 } },
-  },
-  iconContainer: { color: "#605e5c", fontSize: 14 },
-};
 
 const RMA_STATUS_STYLE_MAP: Record<string, { color: string; bg: string }> = {
   Draft: { color: "#605e5c", bg: "#f3f2f1" },
@@ -257,20 +256,28 @@ const columns = (onOpen: (id: number) => void): Column<IRmaCaseListItem>[] => [
     title: "Khách hàng / Dự án",
     width: "190px",
     wrapText: true,
-    render: (item) => `${item.customerCode || item.customerId} / ${item.projectCode || item.projectId}`,
+    render: (item) => (
+      <span style={{ color: "#64748b" }}>
+        {item.customerCode || item.customerId} / {item.projectCode || item.projectId}
+      </span>
+    ),
   },
   {
     id: "owner",
     title: "Người phụ trách",
     width: "165px",
     wrapText: true,
-    render: (item) => item.ownerName || item.ownerEmail || `#${item.ownerId}`,
+    render: (item) => (
+      <span style={{ color: "#1e293b", fontWeight: 500 }}>
+        {item.ownerName || item.ownerEmail || `#${item.ownerId}`}
+      </span>
+    ),
   },
   {
     id: "oldSerial",
     title: "Serial cũ",
     width: "145px",
-    render: (item) => <div style={{ textAlign: "center" }}>{item.oldSerialSnapshot || "—"}</div>,
+    render: (item) => <div style={{ textAlign: "center", color: "#64748b" }}>{item.oldSerialSnapshot || "—"}</div>,
   },
   {
     id: "newSerial",
@@ -377,7 +384,81 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
     || Boolean(vm.filters.startDate)
     || Boolean(vm.filters.endDate)
     || Boolean(vm.filters.daysFilter && vm.filters.daysFilter !== "all")
-    || Boolean(initialDeviceId);
+  const activeChips = React.useMemo<IRmaFilterChip[]>(() => {
+    const chips: IRmaFilterChip[] = [];
+    if (initialDeviceId) {
+      chips.push({
+        id: "device",
+        label: <>Thiết bị: <strong>#{initialDeviceId}</strong></>,
+      });
+    }
+    if (vm.filters.keyword.trim()) {
+      chips.push({
+        id: "keyword",
+        label: <>Từ khóa: <strong>"{vm.filters.keyword.trim()}"</strong></>,
+        onRemove: () => vm.setFilter("keyword", ""),
+      });
+    }
+    vm.filters.statuses.forEach((status) => {
+      chips.push({
+        id: `status-${status}`,
+        label: <>Trạng thái: <strong>{RMA_STATUS_LABEL_MAP[status] || status}</strong></>,
+        onRemove: () => vm.apply({
+          statuses: vm.appliedFilters.statuses.filter((s) => s !== status),
+        }),
+      });
+    });
+    vm.filters.outcomes.forEach((outcome) => {
+      chips.push({
+        id: `outcome-${outcome}`,
+        label: <>Kết quả: <strong>{RMA_OUTCOME_LABEL_MAP[outcome] || outcome}</strong></>,
+        onRemove: () => vm.apply({
+          outcomes: vm.appliedFilters.outcomes.filter((o) => o !== outcome),
+        }),
+      });
+    });
+    if (vm.filters.ownerKeyword?.trim()) {
+      chips.push({
+        id: "owner",
+        label: <>Người phụ trách: <strong>"{vm.filters.ownerKeyword.trim()}"</strong></>,
+        onRemove: () => {
+          vm.setFilter("ownerKeyword", "");
+          vm.apply({ ownerKeyword: "" });
+        },
+      });
+    }
+    if (vm.filters.startDate) {
+      chips.push({
+        id: "startDate",
+        label: <>Từ ngày: <strong>{vm.filters.startDate}</strong></>,
+        onRemove: () => {
+          vm.setFilter("startDate", "");
+          vm.apply({ startDate: "" });
+        },
+      });
+    }
+    if (vm.filters.endDate) {
+      chips.push({
+        id: "endDate",
+        label: <>Đến ngày: <strong>{vm.filters.endDate}</strong></>,
+        onRemove: () => {
+          vm.setFilter("endDate", "");
+          vm.apply({ endDate: "" });
+        },
+      });
+    }
+    if (vm.filters.daysFilter && vm.filters.daysFilter !== "all") {
+      chips.push({
+        id: "days",
+        label: <>Tiến độ: <strong>{RMA_DAYS_LABEL_MAP[vm.filters.daysFilter] || vm.filters.daysFilter}</strong></>,
+        onRemove: () => {
+          vm.setFilter("daysFilter", "all");
+          vm.apply({ daysFilter: "all" });
+        },
+      });
+    }
+    return chips;
+  }, [initialDeviceId, vm]);
 
   return (
     <PageLayout title="RMA" description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket.">
@@ -388,442 +469,23 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
           </div>
         )}
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: isMobile ? "column" : "row",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "16px",
-            alignItems: isMobile ? "stretch" : "flex-end",
-            width: "100%",
-            boxSizing: "border-box",
-          }}
-        >
-          <div
-            className={formControlStyles.fieldGroup}
-            style={{
-              flex: isMobile ? "1 1 100%" : "0 1 260px",
-              minWidth: isMobile ? "100%" : "220px",
-            }}
-          >
-            <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
-            <SearchBox
-              value={vm.filters.keyword}
-              onChange={(_, value) => vm.setFilter("keyword", value || "")}
-              onClear={() => vm.setFilter("keyword", "")}
-              placeholder="Mã RMA, SR, serial..."
-              styles={SEARCH_BOX_STYLES}
-            />
-          </div>
-
-          {!isMobile && (
-            <>
-              <div
-                style={{
-                  flex: "0 0 170px",
-                  minWidth: "150px",
-                }}
-              >
-                <div className={formControlStyles.fieldGroup}>
-                  <label className={formControlStyles.fieldLabel}>Trạng thái</label>
-                  <Dropdown
-                    ariaLabel="Lọc theo trạng thái"
-                    selectedKey={selectedStatusKey}
-                    options={RMA_STATUS_OPTIONS}
-                    styles={filterDropdownStyles("100%", 220)}
-                    calloutProps={{ calloutMaxHeight: 280 }}
-                    onChange={(_, option) => {
-                      const val = String(option?.key || "all");
-                      vm.apply({ statuses: val === "all" ? [] : [val as RmaStatus] });
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div
-                style={{
-                  flex: "0 0 160px",
-                  minWidth: "140px",
-                }}
-              >
-                <div className={formControlStyles.fieldGroup}>
-                  <label className={formControlStyles.fieldLabel}>Kết quả</label>
-                  <Dropdown
-                    ariaLabel="Lọc theo kết quả"
-                    selectedKey={selectedOutcomeKey}
-                    options={RMA_OUTCOME_OPTIONS}
-                    styles={filterDropdownStyles("100%", 180)}
-                    calloutProps={{ calloutMaxHeight: 280 }}
-                    onChange={(_, option) => {
-                      const val = String(option?.key || "all");
-                      vm.apply({ outcomes: val === "all" ? [] : [val as RmaOutcome] });
-                    }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          <div
-            style={{
-              marginLeft: isMobile ? 0 : "auto",
-              width: isMobile ? "100%" : "auto",
-              alignSelf: isMobile ? "stretch" : "flex-end",
-            }}
-          >
-            <DefaultButton
-              text={
-                isMobile
-                  ? `Bộ lọc${mobileTotalFilterCount > 0 ? ` (${mobileTotalFilterCount})` : ""}`
-                  : `Bộ lọc nâng cao${vm.advancedFilterCount > 0 ? ` (${vm.advancedFilterCount})` : ""}`
-              }
-              iconProps={{ iconName: "Filter" }}
-              ariaLabel={isMobile ? "Mở bảng chọn bộ lọc" : "Mở bảng chọn bộ lọc nâng cao"}
-              onClick={() => setIsPanelOpen(true)}
-              styles={{
-                root: {
-                  height: isMobile ? 44 : 36,
-                  width: isMobile ? "100%" : "auto",
-                  minWidth: isMobile ? "100%" : 150,
-                  borderRadius: 4,
-                  borderColor: (isMobile ? mobileTotalFilterCount : vm.advancedFilterCount) > 0 ? "#0078d4" : "#d2d0ce",
-                  backgroundColor: (isMobile ? mobileTotalFilterCount : vm.advancedFilterCount) > 0 ? "#eff6fc" : "#ffffff",
-                  color: (isMobile ? mobileTotalFilterCount : vm.advancedFilterCount) > 0 ? "#0078d4" : "#323130",
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                  padding: "0 14px",
-                },
-                rootHovered: {
-                  backgroundColor: "#eff6fc",
-                  borderColor: "#0078d4",
-                  color: "#0078d4",
-                },
-                icon: { color: "#0078d4" },
-              }}
-            />
-          </div>
-        </div>
-
-        {hasActiveFilters && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "8px",
-              marginBottom: "16px",
-              padding: "8px 12px",
-              backgroundColor: "#faf9f8",
-              borderRadius: "8px",
-              border: "1px solid #f3f2f1",
-              fontSize: "13px",
-            }}
-          >
-            <span style={{ color: "#605e5c", fontWeight: 600, marginRight: "4px" }}>
-              Đang lọc theo:
-            </span>
-
-            {initialDeviceId && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Thiết bị: <strong>#{initialDeviceId}</strong>
-              </span>
-            )}
-
-            {vm.filters.keyword.trim() && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Từ khóa: <strong>"{vm.filters.keyword.trim()}"</strong>
-                <button
-                  type="button"
-                  onClick={() => vm.setFilter("keyword", "")}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa từ khóa"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-
-            {vm.filters.statuses.map((status) => (
-              <span
-                key={status}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Trạng thái: <strong>{RMA_STATUS_LABEL_MAP[status] || status}</strong>
-                <button
-                  type="button"
-                  onClick={() =>
-                    vm.apply({
-                      statuses: vm.appliedFilters.statuses.filter((s) => s !== status),
-                    })
-                  }
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa trạng thái"
-                >
-                  ✕
-                </button>
-              </span>
-            ))}
-
-            {vm.filters.outcomes.map((outcome) => (
-              <span
-                key={outcome}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Kết quả: <strong>{RMA_OUTCOME_LABEL_MAP[outcome] || outcome}</strong>
-                <button
-                  type="button"
-                  onClick={() =>
-                    vm.apply({
-                      outcomes: vm.appliedFilters.outcomes.filter((o) => o !== outcome),
-                    })
-                  }
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa kết quả"
-                >
-                  ✕
-                </button>
-              </span>
-            ))}
-
-            {Boolean(vm.filters.ownerKeyword?.trim()) && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Người phụ trách: <strong>"{vm.filters.ownerKeyword?.trim()}"</strong>
-                <button
-                  type="button"
-                  onClick={() => {
-                    vm.setFilter("ownerKeyword", "");
-                    vm.apply({ ownerKeyword: "" });
-                  }}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa người phụ trách"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-
-            {Boolean(vm.filters.startDate) && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Từ ngày: <strong>{vm.filters.startDate}</strong>
-                <button
-                  type="button"
-                  onClick={() => {
-                    vm.setFilter("startDate", "");
-                    vm.apply({ startDate: "" });
-                  }}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa từ ngày"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-
-            {Boolean(vm.filters.endDate) && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Đến ngày: <strong>{vm.filters.endDate}</strong>
-                <button
-                  type="button"
-                  onClick={() => {
-                    vm.setFilter("endDate", "");
-                    vm.apply({ endDate: "" });
-                  }}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa đến ngày"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-
-            {Boolean(vm.filters.daysFilter && vm.filters.daysFilter !== "all") && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "4px 10px",
-                  borderRadius: "16px",
-                  border: "1px solid #c7e0f4",
-                  backgroundColor: "#eff6fc",
-                  color: "#0078d4",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                Tiến độ: <strong>{RMA_DAYS_LABEL_MAP[vm.filters.daysFilter || ""] || vm.filters.daysFilter}</strong>
-                <button
-                  type="button"
-                  onClick={() => {
-                    vm.setFilter("daysFilter", "all");
-                    vm.apply({ daysFilter: "all" });
-                  }}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "#0078d4",
-                    cursor: "pointer",
-                    fontSize: "12px",
-                    padding: 0,
-                  }}
-                  title="Xóa tiến độ"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={vm.reset}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                padding: "4px 12px",
-                borderRadius: "16px",
-                border: "1px solid #fde7e9",
-                backgroundColor: "#fdf2f2",
-                color: "#d13438",
-                fontSize: "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-                marginLeft: "auto",
-              }}
-            >
-              Xóa tất cả
-            </button>
-          </div>
-        )}
+        <RmaFilter
+          keyword={vm.filters.keyword}
+          onKeywordChange={(val) => vm.setFilter("keyword", val)}
+          selectedStatus={selectedStatusKey}
+          onStatusChange={(val) => vm.apply({ statuses: val === "all" ? [] : [val as RmaStatus] })}
+          statusOptions={RMA_STATUS_CORE_OPTIONS}
+          selectedOutcome={selectedOutcomeKey}
+          onOutcomeChange={(val) => vm.apply({ outcomes: val === "all" ? [] : [val as RmaOutcome] })}
+          outcomeOptions={RMA_OUTCOME_CORE_OPTIONS}
+          advancedFilterCount={isMobile ? mobileTotalFilterCount : vm.advancedFilterCount}
+          onOpenAdvancedFilter={() => setIsPanelOpen(true)}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={vm.reset}
+          totalItems={vm.items.length}
+          activeChips={activeChips}
+          isMobile={isMobile}
+        />
 
         {vm.state === "error" ? (
           <PageState

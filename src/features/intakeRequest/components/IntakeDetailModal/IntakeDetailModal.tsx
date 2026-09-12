@@ -7,7 +7,12 @@ import SidePanel from "@core/ui/SidePanel/SidePanel";
 
 import type { IIntakeRequest } from "../../models/IIntakeRequest";
 import { getIntakeNoteDisplay } from "../../helpers/intakeNotePresentation";
-import { getIntakeStatusLabel, hasCreatedTicket, isActionableIntake } from "../../helpers/intakeStatus";
+import {
+  getIntakeRejectionReasonLabel,
+  getIntakeStatusLabel,
+  hasCreatedTicket,
+  isActionableIntake,
+} from "../../helpers/intakeStatus";
 import { formatSupportContact, formatSupportText } from "@features/supportCore";
 import { useIntakeAccess } from "../IntakeAccessContext";
 import { IntakeDetailSkeleton } from "./IntakeDetailSkeleton";
@@ -26,6 +31,8 @@ export interface IIntakeDetailModalProps {
   onClose(): void;
   context?: WebPartContext;
   item?: IIntakeRequest;
+  allRequests?: readonly IIntakeRequest[];
+  onSelectRequest?(item: IIntakeRequest): void;
   onCreateTicket?(item: IIntakeRequest): void;
   onOpenReject?(item: IIntakeRequest): void;
   onOpenEdit?(item: IIntakeRequest): void;
@@ -40,6 +47,8 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   onClose,
   context,
   item,
+  allRequests,
+  onSelectRequest,
   onCreateTicket,
   onOpenReject,
   onOpenEdit,
@@ -75,6 +84,34 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   const hasEditBtn = access.can('intake.review') && !!onOpenEdit && canProcessIntake;
   const hasReplyBtn = !!onOpenReply && hasCreatedTicket(item) && !item.isReplied;
   const displayNote = getIntakeNoteDisplay(item.note);
+  const duplicateOfIntakeLabel = item.duplicateOfIntakeCode
+    || (item.duplicateOfIntakeId ? `#${item.duplicateOfIntakeId}` : undefined);
+
+  const masterIntake = (item.status === "Duplicate" && allRequests && allRequests.length > 0)
+    ? allRequests.find((req) => (
+        (item.duplicateOfIntakeId && req.id === item.duplicateOfIntakeId) ||
+        (item.duplicateOfIntakeCode && (
+          req.intakeCode === item.duplicateOfIntakeCode ||
+          req.requestNumber === item.duplicateOfIntakeCode
+        ))
+      ))
+    : undefined;
+
+  const reasonText = getIntakeRejectionReasonLabel(item.rejectionReason) || "Yêu cầu trùng";
+  let duplicateAlertMessage = "";
+  if (item.status === "Duplicate") {
+    if (masterIntake) {
+      const code = masterIntake.intakeCode || masterIntake.requestNumber || duplicateOfIntakeLabel || String(masterIntake.id);
+      const subject = masterIntake.subject ? ` — "${masterIntake.subject}"` : "";
+      const sender = masterIntake.senderName ? ` (${masterIntake.senderName})` : "";
+      duplicateAlertMessage = `Yêu cầu bị đánh dấu Trùng lặp với Yêu cầu gốc [${code}]${subject}${sender}. Lý do: ${reasonText}`;
+    } else {
+      const targetLabel = duplicateOfIntakeLabel 
+        ? ` với Yêu cầu gốc [${duplicateOfIntakeLabel}]` 
+        : (item.convertedTicketId ? ` với Phiếu gốc [${item.convertedTicketId}]` : "");
+      duplicateAlertMessage = `Yêu cầu bị đánh dấu Trùng lặp${targetLabel}. Lý do: ${reasonText}`;
+    }
+  }
 
   const hasAnyFooterAction = hasCreateTicketBtn || hasRejectBtn || hasEditBtn || hasReplyBtn;
 
@@ -107,7 +144,8 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
 
       {hasRejectBtn && (
         <ActionButton
-          iconName="Delete"
+          className={styles.rejectButton}
+          iconName="Cancel"
           label="Từ chối"
           variant="ghost"
           onClick={() => {
@@ -137,7 +175,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       onClose={onClose}
       title={`Chi tiết Yêu cầu ${item.requestNumber}`}
       headerIcon="Message"
-      width="medium"
+      width="wide"
       allowFullscreen={true}
       closeOnOverlayClick={false}
       footer={isLoading ? undefined : footerActions}
@@ -151,9 +189,33 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         {item.status === "Duplicate" && (
           <div className={styles.alertSection}>
             <InlineAlert
-              type="warning"
-              message={`Yêu cầu bị đánh dấu Trùng lặp với Phiếu gốc ${item.convertedTicketId ? `[${item.convertedTicketId}]` : ""}. Lý do: ${(item.rejectionReason || "Phiếu trùng").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
+              type="error"
+              message={duplicateAlertMessage}
             />
+            {masterIntake && onSelectRequest && (
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "-4px" }}>
+                <button
+                  type="button"
+                  onClick={() => onSelectRequest(masterIntake)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    background: "transparent",
+                    border: "none",
+                    color: "#0078d4",
+                    cursor: "pointer",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    padding: "2px 6px",
+                    borderRadius: "4px",
+                  }}
+                >
+                  <Icon iconName="OpenInNewWindow" style={{ fontSize: "12px" }} />
+                  <span>Xem chi tiết Yêu cầu gốc [{masterIntake.intakeCode || masterIntake.requestNumber}]</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -161,7 +223,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
           <div className={styles.alertSection}>
             <InlineAlert
               type="error"
-              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${(item.rejectionReason || "Không tiếp nhận").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()}`}
+              message={`Yêu cầu đã bị từ chối tiếp nhận. Lý do: ${getIntakeRejectionReasonLabel(item.rejectionReason) || "Không tiếp nhận"}`}
             />
           </div>
         )}
@@ -182,7 +244,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
         )}
 
         {(!item.suggestedCustomerId || !item.suggestedProjectId || !item.suggestedSerial) && canProcessIntake && (
-          <div className={styles.alertSection} style={{ marginTop: "12px" }}>
+          <div className={styles.alertSection}>
             <InlineAlert 
               type="warning" 
               message="Hệ thống phát hiện thông tin Khách hàng, Dự án hoặc Thiết bị chưa được liên kết đầy đủ. Vui lòng bấm 'Bổ sung' để cập nhật thông tin trước khi tạo Ticket." 

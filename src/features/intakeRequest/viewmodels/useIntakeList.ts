@@ -5,7 +5,7 @@ import type { IIntakeFilter, IIntakeIntegrationLog, IIntakeRequest, IntakeReques
 import type IntakeService from "../services/IntakeService";
 import type { IIntakeNotificationSummary } from "../services/IntakeService";
 import { IntakeFilterHelper } from "../helpers/IntakeFilterHelper";
-import { hasCreatedTicket, isActionableIntake, isNeedsReviewIntake } from "../helpers/intakeStatus";
+import { hasCreatedTicket, isActionableIntake } from "../helpers/intakeStatus";
 import { intakeDiagnosticError, intakeDiagnosticFilter, logIntakeDiagnostic, nextIntakeDiagnosticId } from "../helpers/intakeDiagnostics";
 
 
@@ -17,7 +17,6 @@ export function useIntakeList(service: IntakeService) {
   const [integrationLogs, setIntegrationLogs] = React.useState<readonly IIntakeIntegrationLog[]>([]);
   const [summary, setSummary] = React.useState<IIntakeNotificationSummary>({
     totalPending: 0,
-    criticalCount: 0,
     activeAlerts: [],
     activeNotifications: [],
     unrepliedNotifications: [],
@@ -122,11 +121,6 @@ export function useIntakeList(service: IntakeService) {
       hasCreatedTicket(r) && !r.isReplied
     ).length;
 
-    // INT-EMAIL-02: items waiting for manual review in the "Chờ xem xét" tab
-    const needsReviewCount = allRawRequests.filter((r) =>
-      isNeedsReviewIntake(r)
-    ).length;
-
     return {
       all,
       confirmedPending: confirmedPendingCount,
@@ -135,7 +129,6 @@ export function useIntakeList(service: IntakeService) {
       duplicate: duplicateCount,
       needsInfo: needsInfoCount,
       unreplied: unrepliedCount,
-      needsReview: needsReviewCount,
     };
   }, [allRawRequests]);
 

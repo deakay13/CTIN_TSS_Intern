@@ -232,6 +232,34 @@ describe("ReportSharePointMapper", () => {
   });
 
   it.each([
+    [{
+      schemaVersion: 1,
+      operationType: "CreateOutOfScopeSla",
+      actionCode: "ticket.create",
+      changes: {},
+      slaStep: { kind: "startOutOfScope", slaCode: "Out of scope" },
+    }],
+    [{
+      schemaVersion: 1,
+      operationType: "ScopeCorrection",
+      actionCode: "ticket.status.update",
+      changes: {
+        customerId: 2136,
+        projectId: 124,
+        scopeResolutionState: "OutOfScope",
+      },
+    }],
+  ])("ignores non-status technical activity journals", (newValueJson) => {
+    expect(mapper.mapStatusActivity({
+      Id: 37,
+      TicketIdId: 3017,
+      ActivityType: "Status",
+      OccurredAt: "2026-09-04T03:08:57.000Z",
+      NewValueJson: JSON.stringify(newValueJson),
+    })).toBeUndefined();
+  });
+
+  it.each([
     ["Onsite", 34, "onsiteAt", "2026-08-25T00:38:46.249Z"],
     ["Workaround", 35, "workaroundAt", "2026-08-25T16:40:40.808Z"],
   ])("ignores completed %s milestone journals without a status transition", (

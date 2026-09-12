@@ -12,12 +12,13 @@ Sau khi chọn file `.xlsx`, hệ thống đọc và kiểm tra toàn bộ dòng
 
 ## Dữ liệu nhập
 
-Mỗi dòng biểu diễn một năng lực của một nhân viên, với các cột: `Mã nhân viên`, `Lĩnh vực`, `Mã chuyên môn`, `Mã công nghệ`, `Mức hỗ trợ`, `Khu vực`, `Ngày bắt đầu`, `Ngày kết thúc` và `Trạng thái`.
+Mỗi dòng biểu diễn một năng lực của một nhân viên, với các cột: `Nhân viên (Họ tên — Mã NV)`, `Lĩnh vực`, `Mã chuyên môn`, `Mã công nghệ`, `Mức hỗ trợ`, `Khu vực`, `Ngày bắt đầu`, `Ngày kết thúc` và `Trạng thái`. Dropdown nhân viên hiển thị Họ tên kèm Mã NV và được sắp xếp theo tên để dễ tìm.
 
-- `Mã nhân viên`, `Lĩnh vực`, `Mức hỗ trợ`, `Khu vực` và `Ngày bắt đầu` là bắt buộc.
+- `Nhân viên (Họ tên — Mã NV)`, `Lĩnh vực`, `Mức hỗ trợ`, `Khu vực` và `Ngày bắt đầu` là bắt buộc.
 - `Mã chuyên môn`, `Mã công nghệ` và `Ngày kết thúc` có thể để trống theo data contract hiện tại.
 - `Trạng thái` mặc định là `Hoạt động`; chấp nhận `Hoạt động` hoặc `Ngừng hoạt động`.
-- Mã nhân viên là khóa đối chiếu; tên tiếng Việt từ `LST_Employees.Title` chỉ dùng để hiển thị trong sheet danh mục và kết quả xem trước.
+- Hệ thống tách Mã NV khỏi lựa chọn `Họ tên — Mã NV` để đối chiếu; mã vẫn là khóa import. Tên tiếng Việt từ `LST_Employees.Title` dùng để hiển thị trong sheet danh mục, lựa chọn và kết quả xem trước.
+- File mẫu cũ có cột `Mã nhân viên` và giá trị chỉ gồm mã vẫn được chấp nhận.
 - Chuyên môn phải thuộc lĩnh vực; công nghệ phải thuộc chuyên môn.
 - Ngày dùng định dạng `dd/mm/yyyy`; ngày kết thúc không được trước ngày bắt đầu.
 

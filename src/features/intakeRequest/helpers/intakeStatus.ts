@@ -28,11 +28,6 @@ export const isActionableIntake = (
   item: Pick<IIntakeRequest, "status" | "confirmedTicketId" | "convertedTicketId">,
 ): boolean => !TERMINAL_STATUSES.has(item.status) && !hasCreatedTicket(item);
 
-/** Returns true when the item is waiting for manual Intake-employee review (NeedsReview). */
-export const isNeedsReviewIntake = (
-  item: Pick<IIntakeRequest, "status">,
-): boolean => item.status === "NeedsReview";
-
 export const getIntakeStatusLabel = (item: Pick<IIntakeRequest, "status" | "confirmedTicketId" | "convertedTicketId">): string => {
   if (hasCreatedTicket(item)) return "Đã tạo Ticket";
   if (item.status === "NeedsReview") return "Chờ xem xét";
@@ -43,4 +38,24 @@ export const getIntakeStatusLabel = (item: Pick<IIntakeRequest, "status" | "conf
   if (item.status === "Completed") return "Hoàn tất";
   if (item.status === "Archived") return "Lưu trữ";
   return item.status;
+};
+
+export const INTAKE_REJECTION_REASONS: Readonly<Record<string, string>> = {
+  // Báo trùng lặp (Duplicate)
+  CungKhachHang: "Yêu cầu bị gửi trùng lặp từ cùng một khách hàng",
+  CungThietBi: "Sự cố bị ghi nhận trùng trên cùng một thiết bị/tài sản",
+  KenhKieuChong: "Gửi trùng từ nhiều kênh tiếp nhận (Email + Hotline)",
+  // Từ chối (Reject)
+  SpamQuangCao: "Email rác / Quảng cáo không liên quan",
+  SaiBoPhan: "Nội dung không thuộc phạm vi hỗ trợ của CTIN TSS",
+  KhachHangHuy: "Khách hàng thông báo tự xử lý / Yêu cầu hủy",
+  SaiThongTin: "Thông tin liên hệ hoặc thiết bị không chính xác",
+  Khac: "Lý do khác",
+};
+
+export const getIntakeRejectionReasonLabel = (reason?: string): string => {
+  if (!reason) return "";
+  const cleaned = reason.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  return INTAKE_REJECTION_REASONS[cleaned] || cleaned;
 };

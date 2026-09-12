@@ -172,7 +172,6 @@ describe("useIntakeList", () => {
     mockService.fetchIntakeRequests.mockResolvedValue([missingDevice]);
     mockService.getNotificationSummary.mockImplementation(async (items: readonly IIntakeRequest[]) => ({
       totalPending: 0,
-      criticalCount: 0,
       activeAlerts: [] as string[],
       activeNotifications: items.some((item) => !item.suggestedDeviceId || !item.suggestedSerial)
         ? ['[THIẾU THÔNG TIN] Phiếu "TEST0004" chưa xác định được: Thiết bị, Số Serial.']

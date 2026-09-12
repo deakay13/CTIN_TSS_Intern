@@ -20,7 +20,6 @@ describe("useIntakeVM", () => {
         unrepliedNotifications: 0,
         activeAlerts: [],
         activeNotifications: [],
-        criticalCount: 1,
       }),
       getStatusCounts: jest.fn().mockResolvedValue({ all: 2, new: 1, inReview: 1, converted: 0, rejected: 0 }),
       getIntegrationLogs: jest.fn().mockResolvedValue([]),

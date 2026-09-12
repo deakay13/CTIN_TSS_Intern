@@ -1,21 +1,22 @@
 
 require("./IntakeFilter.module.css");
 const styles = {
-  filterCard: 'filterCard_7c1e9b9f',
-  tabHeaderRow: 'tabHeaderRow_7c1e9b9f',
-  filterToolbar: 'filterToolbar_7c1e9b9f',
-  searchCol: 'searchCol_7c1e9b9f',
-  searchLabel: 'searchLabel_7c1e9b9f',
-  selectCol: 'selectCol_7c1e9b9f',
-  dateCol: 'dateCol_7c1e9b9f',
-  secondaryRow: 'secondaryRow_7c1e9b9f',
-  activeChipsRow: 'activeChipsRow_7c1e9b9f',
-  chipsLabel: 'chipsLabel_7c1e9b9f',
-  chipTag: 'chipTag_7c1e9b9f',
-  chipRemove: 'chipRemove_7c1e9b9f',
-  clearAllChip: 'clearAllChip_7c1e9b9f',
-  toolbarPager: 'toolbarPager_7c1e9b9f',
-  mobile: 'mobile_7c1e9b9f'
+  filterCard: 'filterCard_04777d9d',
+  tabHeaderRow: 'tabHeaderRow_04777d9d',
+  filterToolbar: 'filterToolbar_04777d9d',
+  searchCol: 'searchCol_04777d9d',
+  selectCol: 'selectCol_04777d9d',
+  dateCol: 'dateCol_04777d9d',
+  dateFromCol: 'dateFromCol_04777d9d',
+  dateToCol: 'dateToCol_04777d9d',
+  secondaryRow: 'secondaryRow_04777d9d',
+  activeChipsRow: 'activeChipsRow_04777d9d',
+  chipsLabel: 'chipsLabel_04777d9d',
+  chipTag: 'chipTag_04777d9d',
+  chipRemove: 'chipRemove_04777d9d',
+  clearAllChip: 'clearAllChip_04777d9d',
+  toolbarPager: 'toolbarPager_04777d9d',
+  mobile: 'mobile_04777d9d'
 };
 
 export default styles;

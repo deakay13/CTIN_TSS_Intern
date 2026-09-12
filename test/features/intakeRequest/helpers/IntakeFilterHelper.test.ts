@@ -47,4 +47,14 @@ describe("IntakeFilterHelper", () => {
 
     expect(result.map((item) => item.id)).toEqual([1]);
   });
+
+  it("shows only ticket requests without an email reply in the Unreplied filter", () => {
+    const result = IntakeFilterHelper.filterList([
+      { ...intakeAt("2026-01-07T12:00:00.000Z"), id: 1, confirmedTicketId: 101 },
+      { ...intakeAt("2026-01-07T12:00:00.000Z"), id: 2, confirmedTicketId: 102, isReplied: true },
+      { ...intakeAt("2026-01-07T12:00:00.000Z"), id: 3, isReplied: false },
+    ], { status: "Unreplied" });
+
+    expect(result.map((item) => item.id)).toEqual([1]);
+  });
 });

@@ -23,6 +23,7 @@ import { SharePointTicketAccessGateway } from "./SharePointTicketAccessGateway";
 import SharePointTicketParticipantRepository from "./SharePointTicketParticipantRepository";
 import { SharePointTicketTeamVisibilityGateway } from "./SharePointTicketTeamVisibilityGateway";
 import { SharePointTicketPendingAssignmentResolver } from "./SharePointTicketPendingAssignmentResolver";
+import { SharePointTicketAssigneeNameResolver } from "./SharePointTicketAssigneeNameResolver";
 import { ticketDiagnosticInfo, ticketDiagnosticWarn } from "../../services/ticketDiagnostics";
 import { buildTicketBusinessFilter, quoteODataLiteral } from "./TicketReadQueryFilterBuilder";
 
@@ -48,17 +49,20 @@ implements IAuthorizedTicketQueryGateway {
   private readonly participants: SharePointTicketParticipantRepository;
   private readonly teamVisibility: SharePointTicketTeamVisibilityGateway;
   private readonly pendingAssignmentResolver: SharePointTicketPendingAssignmentResolver;
+  private readonly assigneeResolver: SharePointTicketAssigneeNameResolver;
   private readonly inFlight = new Map<string, Promise<ITicketQueryPage>>();
   private readonly countCache = new Map<string, { expiresAt: number; value: ITicketQueueCountResult }>();
 
   public constructor(
     context: WebPartContext,
     private readonly access: SharePointTicketAccessGateway,
+    assigneeResolver?: SharePointTicketAssigneeNameResolver,
   ) {
     super(context, ENV_TSS_TARGET_SITE_URL);
     this.participants = new SharePointTicketParticipantRepository(context);
     this.teamVisibility = new SharePointTicketTeamVisibilityGateway(context);
     this.pendingAssignmentResolver = new SharePointTicketPendingAssignmentResolver(context);
+    this.assigneeResolver = assigneeResolver || new SharePointTicketAssigneeNameResolver(context);
   }
 
   public async getReadableById(actor: ITicketActor, ticketId: number): Promise<ITicketReadModel | undefined> {
@@ -81,7 +85,7 @@ implements IAuthorizedTicketQueryGateway {
     const participants = await this.participants.list(ticketId);
     const primaryParticipant = participants.find((participant) =>
       participant.isActive && participant.role === "Assignee");
-    return {
+    const candidate: ITicketReadModel = {
       ...ticket,
       primaryAssigneeId: ticket.primaryAssigneeId || primaryParticipant?.login,
       participants: participants.map((participant) => ({
@@ -91,6 +95,7 @@ implements IAuthorizedTicketQueryGateway {
         isActive: participant.isActive,
       })),
     };
+    return (await this.assigneeResolver.enrichTicket(candidate)) || candidate;
   }
 
   public async listReadablePage(actor: ITicketActor, input: ITicketQueryInput = {}): Promise<ITicketQueryPage> {
@@ -226,6 +231,7 @@ implements IAuthorizedTicketQueryGateway {
       throw new Error("TKT_QUERY_CONTINUATION_REPEATED");
     }
     const mapped = mapSharePointTicketsPartially(result.items);
+    const enrichedItems = await this.assigneeResolver.enrichTickets(mapped.items);
 
     this.logDataQualityIssues("queue", mapped.failures);
     const hasNextPage = Boolean(result.nextLink);
@@ -235,11 +241,11 @@ implements IAuthorizedTicketQueryGateway {
       cacheHit: false,
       sharePointRequestCount: 1,
       scopeBranches: 1,
-      renderedItemCount: mapped.items.length,
+      renderedItemCount: enrichedItems.length,
       skippedInvalidItemCount: mapped.failures.length,
     }));
     return {
-      items: mapped.items,
+      items: enrichedItems,
       page,
       pageSize,
       hasNextPage,
@@ -365,8 +371,9 @@ implements IAuthorizedTicketQueryGateway {
         top: batch.length,
       });
       const mapped = mapSharePointTicketsPartially(result.items);
+      const enrichedItems = await this.assigneeResolver.enrichTickets(mapped.items);
       this.logDataQualityIssues("sla-risk-queue", mapped.failures);
-      mapped.items.forEach((ticket) => byId.set(ticket.id, ticket));
+      enrichedItems.forEach((ticket) => byId.set(ticket.id, ticket));
     }
     return ticketIds.map((id) => byId.get(id)).filter((ticket): ticket is ITicketReadModel => Boolean(ticket));
   }

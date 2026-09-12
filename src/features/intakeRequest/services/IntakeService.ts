@@ -76,7 +76,6 @@ export default class IntakeService {
     const activeAlerts: IIntakeNotificationItem[] = [];
     const activeNotifications: IIntakeNotificationItem[] = [];
     const unrepliedNotifications: IIntakeNotificationItem[] = [];
-    let criticalCount = 0;
 
     all.forEach((item) => {
       const code = item.intakeCode || item.requestNumber || `INT-${item.id}`;
@@ -127,14 +126,10 @@ export default class IntakeService {
           rawItem: item,
         });
       }
-      if (item.level === "S1" || item.level === "S2" || item.level === "Urgent" || item.level === "Critical") {
-        criticalCount++;
-      }
     });
 
     return {
       totalPending: pendingItems.length,
-      criticalCount,
       activeAlerts,
       activeNotifications,
       unrepliedNotifications,
@@ -251,12 +246,15 @@ export default class IntakeService {
       };
       if (payload.note) updatePayload.Note = payload.note;
       if (payload.type === "Duplicate" && payload.masterIntakeId !== undefined) {
-        const masterIntake = await this.queryRepo.getIntakeById(payload.masterIntakeId);
-        const matchedTicketId = Number(masterIntake?.confirmedTicketId);
-        if (!Number.isSafeInteger(matchedTicketId) || matchedTicketId <= 0) {
-          throw new Error("Yêu cầu gốc chưa được chuyển thành phiếu hỗ trợ để lưu tham chiếu trùng lặp.");
+        const duplicateOfIntakeId = Number(payload.masterIntakeId);
+        if (
+          !Number.isSafeInteger(duplicateOfIntakeId)
+          || duplicateOfIntakeId <= 0
+          || duplicateOfIntakeId === payload.intakeId
+        ) {
+          throw new Error("Yêu cầu gốc được chọn không hợp lệ.");
         }
-        updatePayload.MatchedTicketIdId = matchedTicketId;
+        updatePayload.DuplicateOfIntakeId = duplicateOfIntakeId;
       }
 
       await this.commandRepo.updateIntake(sharePointId, updatePayload);

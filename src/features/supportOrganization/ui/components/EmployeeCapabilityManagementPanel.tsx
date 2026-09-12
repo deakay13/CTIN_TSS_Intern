@@ -74,9 +74,26 @@ const ACTION_EDIT_BUTTON_STYLES: IButtonStyles = {
       },
     },
   },
+  rootHovered: {
+    backgroundColor: "#eff6ff",
+    borderColor: "#106ebe",
+    color: "#106ebe",
+    boxShadow: "0 2px 4px rgba(0, 120, 212, 0.18)",
+  },
+  rootPressed: {
+    backgroundColor: "#dbeafe",
+    borderColor: "#005a9e",
+    color: "#005a9e",
+  },
+  labelHovered: {
+    color: "#106ebe",
+  },
   icon: {
     color: "#0078d4 !important",
     fontSize: "13px",
+  },
+  iconHovered: {
+    color: "#106ebe !important",
   },
 };
 
@@ -250,13 +267,59 @@ const excelActionStyles = (isMobile: boolean, isPrimary = false): IButtonStyles 
     borderColor: "#107c41",
     backgroundColor: isPrimary ? "#107c41" : "#ffffff",
     color: isPrimary ? "#ffffff" : "#107c41",
+    boxShadow: isPrimary ? "0 2px 4px rgba(16, 124, 65, 0.2)" : "0 1px 2px rgba(16, 124, 65, 0.08)",
+    transition: "all 0.15s ease-in-out",
     selectors: {
-      ":hover": { borderColor: "#0b6a37", backgroundColor: isPrimary ? "#0b6a37" : "#f0f9f4", color: isPrimary ? "#ffffff" : "#0b6a37" },
-      ":focus": { boxShadow: "0 0 0 3px rgba(16,124,65,0.18)" },
+      ":focus": { boxShadow: isPrimary ? "0 0 0 3px rgba(16, 124, 65, 0.35)" : "0 0 0 3px rgba(16, 124, 65, 0.25)" },
     },
   },
-  label: { fontSize: "13px", fontWeight: 600 },
-  icon: { color: isPrimary ? "#ffffff" : "#107c41" },
+  rootHovered: {
+    backgroundColor: isPrimary ? "#0b6a37" : "#f0fdf4",
+    borderColor: isPrimary ? "#0b6a37" : "#0b6a37",
+    color: isPrimary ? "#ffffff" : "#0b6a37",
+    boxShadow: isPrimary ? "0 4px 8px rgba(16, 124, 65, 0.3)" : "0 2px 5px rgba(16, 124, 65, 0.15)",
+  },
+  rootPressed: {
+    backgroundColor: isPrimary ? "#084e28" : "#dcfce7",
+    borderColor: isPrimary ? "#084e28" : "#084e28",
+    color: isPrimary ? "#ffffff" : "#084e28",
+  },
+  rootFocused: {
+    borderColor: isPrimary ? "#084e28" : "#0b6a37",
+    backgroundColor: isPrimary ? "#0b6a37" : "#ffffff",
+    color: isPrimary ? "#ffffff" : "#0b6a37",
+    boxShadow: isPrimary ? "0 0 0 3px rgba(16, 124, 65, 0.35)" : "0 0 0 3px rgba(16, 124, 65, 0.25)",
+  },
+  rootDisabled: {
+    backgroundColor: isPrimary ? "#107c41 !important" : "#f8fafc !important",
+    borderColor: isPrimary ? "#107c41 !important" : "#cbd5e1 !important",
+    color: isPrimary ? "#ffffff !important" : "#94a3b8 !important",
+    opacity: isPrimary ? 0.65 : 1,
+  },
+  label: {
+    fontSize: "13px",
+    fontWeight: 600,
+    color: isPrimary ? "#ffffff" : "#107c41",
+  },
+  labelHovered: {
+    color: isPrimary ? "#ffffff" : "#0b6a37",
+  },
+  labelDisabled: {
+    color: isPrimary ? "#ffffff !important" : "#94a3b8 !important",
+  },
+  icon: {
+    color: isPrimary ? "#ffffff" : "#107c41",
+    fontSize: "14px",
+  },
+  iconHovered: {
+    color: isPrimary ? "#ffffff" : "#0b6a37",
+  },
+  iconPressed: {
+    color: isPrimary ? "#ffffff" : "#084e28",
+  },
+  iconDisabled: {
+    color: isPrimary ? "#ffffff !important" : "#94a3b8 !important",
+  },
 });
 
 const auditFields: Record<string, string> = {
