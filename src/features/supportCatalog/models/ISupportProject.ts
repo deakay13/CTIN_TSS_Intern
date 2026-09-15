@@ -26,6 +26,10 @@ export interface ISupportProject {
   customerWarning?: string;
   vendorWarning?: string;
   owningRegion?: string;
+  /** SharePoint IsActive flag, independent from service-window status. */
+  administrativeIsActive?: boolean;
   isActive?: boolean;
   status?: string;
+  /** SharePoint ETag used to reject stale Project updates. */
+  etag?: string;
 }

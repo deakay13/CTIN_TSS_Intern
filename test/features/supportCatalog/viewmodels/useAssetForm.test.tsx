@@ -168,4 +168,36 @@ describe("useAssetForm - Unit Tests", () => {
       { customerCode: "KH-010" },
     );
   });
+
+  it("opens an in-app confirmation before changing an Operating device status", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+    act(() => {
+      hook.openEditModal({
+        id: 41,
+        assetCode: "AST-041",
+        assetName: "Thiết bị 41",
+        serialNumber: "SN-041",
+        vendorName: "Cisco",
+        partNumber: "PN-041",
+        status: "Operating",
+      });
+      hook.setDraft((current: any) => ({ ...current, status: "Retired" }));
+    });
+
+    await act(async () => hook.handleSave());
+
+    expect(hook.isConfirmationOpen).toBe(true);
+    expect(onSaveMock).not.toHaveBeenCalled();
+
+    act(() => hook.cancelConfirmation());
+    expect(hook.isConfirmationOpen).toBe(false);
+
+    await act(async () => hook.handleSave());
+    await act(async () => hook.confirmSave());
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "Retired" }),
+      41,
+    );
+  });
 });

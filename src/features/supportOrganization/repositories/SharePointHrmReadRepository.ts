@@ -9,6 +9,8 @@ import {
 import ListRepository from "@core/repositories/ListRepository";
 import type { IDepartmentSPItem } from "@core/repositories";
 import { IHrmEmployeeSnapshot } from "../domain/models";
+import { HrmPrimaryDepartmentPolicy } from "../domain/policies/HrmPrimaryDepartmentPolicy";
+import type { IHrmDepartmentReference } from "../domain/policies/HrmPrimaryDepartmentPolicy";
 import { IHrmReadRepository } from "./IHrmReadRepository";
 import HrmCenterDirectoryService from "../services/HrmCenterDirectoryService";
 
@@ -24,9 +26,19 @@ interface IEmployeeSourceItem {
     Title?: string | null;
   } | null;
   JobTitle?: unknown;
+  DepartmentL2?: IEmployeeDepartmentLookup;
+  DepartmentL3?: IEmployeeDepartmentLookup;
   WorkLocation?: string | null;
   EmploymentStatus?: string | null;
 }
+
+interface IEmployeeDepartmentLookupItem {
+  Id?: number | null;
+}
+
+type IEmployeeDepartmentLookup =
+  | IEmployeeDepartmentLookupItem
+  | { results?: IEmployeeDepartmentLookupItem[] };
 
 const DEPARTMENT_SELECT = [
   "Id",
@@ -54,11 +66,33 @@ const EMPLOYEE_SELECT = [
   "JobTitle/Id",
   "JobTitle/JobTitle",
   "JobTitle/Title",
+  "DepartmentL2/Id",
+  "DepartmentL3/Id",
   "WorkLocation",
   "EmploymentStatus",
 ];
 
 const normalize = (value?: string | null): string => (value || "").trim().toLowerCase();
+
+const getLookupIds = (value?: IEmployeeDepartmentLookup): readonly number[] => {
+  if (!value) return [];
+  const lookups: readonly IEmployeeDepartmentLookupItem[] = "results" in value
+    ? value.results || []
+    : [value as IEmployeeDepartmentLookupItem];
+  return Array.from(new Set(
+    lookups
+      .map((lookup) => lookup.Id)
+      .filter((id): id is number => Number.isInteger(id)),
+  ));
+};
+
+const toDepartmentReference = (
+  department: IDepartmentSPItem,
+): IHrmDepartmentReference => ({
+  id: department.Id,
+  code: department.Code,
+  name: department.Title,
+});
 
 const getEmail = (item: IEmployeeSourceItem): string =>
   normalize(item.Account?.EMail || item.Account?.Email || item.AccountEmail);
@@ -151,7 +185,7 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
       }),
       this.hrmListRepository.getAllItems<IEmployeeSourceItem>(this.employeesListTitle, {
         select: EMPLOYEE_SELECT,
-        expand: ["Account", "JobTitle"],
+        expand: ["Account", "JobTitle", "DepartmentL2", "DepartmentL3"],
       }),
     ]);
 
@@ -168,6 +202,16 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
       this.centerDeptCode,
       synchronizedAt,
     );
+    const departmentsById = new Map<number, IHrmDepartmentReference>(
+      departments.map((department) => [department.Id, toDepartmentReference(department)]),
+    );
+    const centerDepartment = departments.find(
+      (department) => department.Code?.trim().toUpperCase() === this.centerDeptCode.trim().toUpperCase(),
+    );
+    if (!centerDepartment) {
+      throw new Error(`Configured HRM support center '${this.centerDeptCode}' was not found.`);
+    }
+    const centerReference = toDepartmentReference(centerDepartment);
 
     const missingPhoneEmployees: Array<{
       employeeId: string;
@@ -178,6 +222,15 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
     }> = [];
     const snapshots = centerEmployees.map((centerEmployee) => {
       const detail = detailsByEmail.get(normalize(centerEmployee.email));
+      const resolveDepartments = (value?: IEmployeeDepartmentLookup): readonly IHrmDepartmentReference[] =>
+        getLookupIds(value)
+          .map((id) => departmentsById.get(id))
+          .filter((department): department is IHrmDepartmentReference => Boolean(department));
+      const departmentResolution = HrmPrimaryDepartmentPolicy.resolve({
+        center: centerReference,
+        departmentL2: resolveDepartments(detail?.DepartmentL2),
+        departmentL3: resolveDepartments(detail?.DepartmentL3),
+      });
       const email = normalize(detail ? getEmail(detail) : centerEmployee.email);
       const workLocation = detail?.WorkLocation?.trim() || "";
       const displayName = detail
@@ -204,8 +257,12 @@ export class SharePointHrmReadRepository implements IHrmReadRepository {
         email,
         phone,
         jobTitle: detail ? getJobTitle(detail.JobTitle) : "",
-        departmentId: centerEmployee.departments[0]?.code || this.centerDeptCode,
-        departmentName: centerEmployee.departments[0]?.name || this.centerDeptCode,
+        departmentId: departmentResolution.department.code,
+        departmentName: departmentResolution.department.name,
+        departmentResolution: departmentResolution.status,
+        ...(departmentResolution.status === 'Ambiguous'
+          ? { departmentResolutionMessage: departmentResolution.message }
+          : {}),
         employmentStatus: mapEmploymentStatus(detail?.EmploymentStatus),
         workLocation,
         region: this.mapRegion(workLocation),

@@ -200,7 +200,9 @@ describe("environment configuration contract", () => {
         TSS_TARGET_SITE_URL: fileName === ".env.staging"
           ? "https://ctinhn.sharepoint.com/sites/TestSite"
           : "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
-        HRM_TARGET_SITE_URL: "https://ctinhn.sharepoint.com/sites/TestSite",
+        HRM_TARGET_SITE_URL: fileName === ".env.staging"
+          ? "https://ctinhn.sharepoint.com/sites/TestSite"
+          : "https://ctinhn.sharepoint.com/sites/quan-ly-nhan-su",
         EMPLOYEES_LIST_TITLE: "LST_Employees",
         DEPAMENTS_TITLES_LIST_TITLE: "LST_Departments",
         TSS_SEVERITY_LIST_TITLE: "TSS_Severity",

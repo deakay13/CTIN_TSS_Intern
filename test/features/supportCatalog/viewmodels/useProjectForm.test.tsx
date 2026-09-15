@@ -5,9 +5,11 @@ import { parseDateFilter, formatDateDisplay } from "../../../../src/features/sup
 
 describe("useProjectForm - Unit Tests", () => {
   let onSaveMock: jest.Mock;
+  let onAddDeviceIdsMock: jest.Mock;
 
   beforeEach(() => {
     onSaveMock = jest.fn().mockResolvedValue({});
+    onAddDeviceIdsMock = jest.fn().mockResolvedValue({});
   });
 
   function TestHook({ callback }: { callback: (hookResult: any) => void }): JSX.Element | null {
@@ -20,7 +22,8 @@ describe("useProjectForm - Unit Tests", () => {
       [{ id: 10, code: "CUST-10", name: "VNPT" }],
       jest.fn(),
       jest.fn(),
-      {}
+      {},
+      onAddDeviceIdsMock,
     );
     callback(result);
     return null;
@@ -260,10 +263,101 @@ describe("useProjectForm - Unit Tests", () => {
         projectName: "Dự án 42",
         customerId: 10,
         slaDefinitionId: 7,
+        administrativeIsActive: true,
+        etag: 'W/"5"',
       });
     });
 
     expect(hook.draft.slaDefinitionId).toBe("7");
+    expect(hook.draft.etag).toBe('W/"5"');
+  });
+
+  it("opens an in-app confirmation before deactivating an existing project", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+    await act(async () => {
+      await hook.openEditModal({
+        id: 42,
+        code: "PRJ-042",
+        projectName: "Dự án 42",
+        customerId: 10,
+        customerServiceStartAt: new Date("2026-01-01"),
+        customerServiceEndAt: new Date("2026-12-31"),
+        administrativeIsActive: true,
+        etag: 'W/"5"',
+      });
+    });
+    act(() => hook.setDraft((current: any) => ({ ...current, administrativeIsActive: false })));
+
+    await act(async () => hook.handleSave());
+
+    expect(hook.isConfirmationOpen).toBe(true);
+    expect(onSaveMock).not.toHaveBeenCalled();
+
+    act(() => hook.cancelConfirmation());
+    expect(hook.isConfirmationOpen).toBe(false);
+
+    await act(async () => hook.handleSave());
+    await act(async () => hook.confirmSave());
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ administrativeIsActive: false }),
+      42,
+    );
+  });
+
+  it("uses the additive Device command when an edit changes no Project fields", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+    await act(async () => {
+      await hook.openEditModal({
+        id: 42,
+        code: "PRJ-042",
+        projectName: "Dự án 42",
+        customerId: 10,
+        customerServiceStartAt: new Date("2026-01-01"),
+        customerServiceEndAt: new Date("2026-12-31"),
+        deviceIds: [21],
+        administrativeIsActive: true,
+        etag: 'W/"5"',
+      });
+    });
+    act(() => hook.setDraft((current: any) => ({ ...current, deviceIds: ["21", "22"] })));
+
+    await act(async () => hook.handleSave());
+
+    expect(onAddDeviceIdsMock).toHaveBeenCalledWith(42, [22]);
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps a normal Project update when adding a Device with another field change", async () => {
+    let hook: any;
+    create(<TestHook callback={(res) => (hook = res)} />);
+    await act(async () => {
+      await hook.openEditModal({
+        id: 42,
+        code: "PRJ-042",
+        projectName: "Dự án 42",
+        customerId: 10,
+        customerServiceStartAt: new Date("2026-01-01"),
+        customerServiceEndAt: new Date("2026-12-31"),
+        deviceIds: [21],
+        administrativeIsActive: true,
+        etag: 'W/"5"',
+      });
+    });
+    act(() => hook.setDraft((current: any) => ({
+      ...current,
+      projectName: "Dự án 42 đã sửa",
+      deviceIds: ["21", "22"],
+    })));
+
+    await act(async () => hook.handleSave());
+
+    expect(onAddDeviceIdsMock).not.toHaveBeenCalled();
+    expect(onSaveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ projectName: "Dự án 42 đã sửa", deviceIds: [21, 22] }),
+      42,
+    );
   });
 
   it("derives the customer warning from the Service end date", () => {

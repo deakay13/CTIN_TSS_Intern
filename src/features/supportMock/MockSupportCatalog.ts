@@ -91,6 +91,25 @@ export default class MockSupportCatalog implements ISupportCatalogManagement {
     return toProject(toSerializedProject(project));
   }
 
+  public async addDeviceIdsToProject(projectId: number, deviceIds: readonly number[]): Promise<ISupportProject> {
+    const state = this.read();
+    const current = state.projects.find((project) => project.id === projectId);
+    if (!current) throw new Error(`Catalog item #${projectId} was not found.`);
+    const project = toProject(current);
+    const mergedDeviceIds = Array.from(new Set([
+      ...(project.deviceIds || (project.deviceId ? [project.deviceId] : [])),
+      ...deviceIds,
+    ].filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0)));
+    const updated: ISupportProject = {
+      ...project,
+      deviceId: mergedDeviceIds[0],
+      deviceIds: mergedDeviceIds,
+    };
+    this.upsert(state.projects, toSerializedProject(updated), projectId);
+    this.write(state);
+    return updated;
+  }
+
   public async getAssetTotalCount(): Promise<number> {
     return this.read().assets.length;
   }

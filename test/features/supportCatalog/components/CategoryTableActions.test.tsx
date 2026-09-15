@@ -4,6 +4,7 @@ import { create } from "react-test-renderer";
 
 import { CategoryTable } from "@features/supportCatalog/components/CategoryManager/CategoryTable";
 import { CatalogOverflowActions } from "@features/supportCatalog/components/CatalogOverflowActions";
+import { CatalogMobileCardList } from "@features/supportCatalog/components/CatalogMobileCardList";
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -30,6 +31,11 @@ const renderActionKeys = (
       onCreateDevice={jest.fn()}
     />,
   );
+  const mobileLists = renderer.root.findAllByType(CatalogMobileCardList);
+  if (mobileLists.length > 0) {
+    const card = mobileLists[0].props.cards[0];
+    return (card?.footerActions || []).map((action: { key: string }) => action.key);
+  }
   const menus = renderer.root.findAllByType(CatalogOverflowActions);
   return menus.length === 0
     ? []

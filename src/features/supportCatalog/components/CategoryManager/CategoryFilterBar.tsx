@@ -3,6 +3,7 @@ import SearchBox from "@core/ui/SearchBox/SearchBox";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { formatRegionDisplay } from "@features/supportCore";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import toolbarStyles from "../../styles/CatalogFilterToolbar.module.scss";
 import { type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 import { Icon } from "@fluentui/react/lib/Icon";
 
@@ -41,49 +42,23 @@ export const CategoryFilterBar: React.FC<ICategoryFilterBarProps> = ({
 }) => {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: isMobile ? "column" : "row",
-          flexWrap: "wrap",
-          gap: "12px",
-          marginBottom: "16px",
-          alignItems: isMobile ? "stretch" : "flex-end",
-          width: "100%",
-          maxWidth: "100%",
-          boxSizing: "border-box",
-        }}
-      >
-        <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 260px", minWidth: isMobile ? "100%" : "220px" }}>
-          <label className={formControlStyles.fieldLabel}>
-            Tìm kiếm
-          </label>
+      <div className={toolbarStyles.toolbar}>
+        <div className={toolbarStyles.searchField}>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên, SĐT, email khách hàng..." />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 165px", minWidth: isMobile ? "100%" : "160px" }}>
           <FeatureDropdownField searchable label="Khu vực" value={selectedRegion} options={regionOptions} onChange={setSelectedRegion} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 120px", minWidth: isMobile ? "100%" : "120px" }}>
+        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 195px", minWidth: isMobile ? "100%" : "190px" }}>
           <FeatureDropdownField searchable label="Nhóm dịch vụ" value={selectedServiceGroup} options={serviceGroupOptions} onChange={setSelectedServiceGroup} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 175px", minWidth: isMobile ? "100%" : "170px" }}>
           <FeatureDropdownField searchable label="Trạng thái" value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
 
         {actionButtons && (
-          <div
-            style={{
-              marginLeft: isMobile ? "0" : "auto",
-              display: "flex",
-              flexDirection: "column",
-              width: isMobile ? "100%" : "auto",
-              marginTop: isMobile ? "12px" : "0",
-            }}
-          >
-            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
-            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
-              {actionButtons}
-            </div>
+          <div className={toolbarStyles.actionButtonsWrapper}>
+            {actionButtons}
           </div>
         )}
       </div>

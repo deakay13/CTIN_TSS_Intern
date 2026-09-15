@@ -79,21 +79,23 @@ export const RmaFilter: React.FC<IRmaFilterProps> = ({
             />
           </div>
 
-          {/* Advanced filter action button */}
-          <div className={styles.actionCol}>
-            <button
-              type="button"
-              className={`${styles.advancedFilterBtn} ${advancedFilterCount > 0 ? styles.hasFilter : ""}`}
-              onClick={onOpenAdvancedFilter}
-              aria-label={isMobile ? "Mở bảng chọn bộ lọc" : "Mở bảng chọn bộ lọc nâng cao"}
-            >
-              <Icon iconName="Filter" style={{ color: "#0078d4" }} />
-              <span>{isMobile ? "Bộ lọc" : "Bộ lọc nâng cao"}</span>
-              {advancedFilterCount > 0 && (
-                <span className={styles.filterCountBadge}>{advancedFilterCount}</span>
-              )}
-            </button>
-          </div>
+          {/* Advanced filter action button (hidden on mobile; handled via floating action button) */}
+          {!isMobile && (
+            <div className={styles.actionCol}>
+              <button
+                type="button"
+                className={`${styles.advancedFilterBtn} ${advancedFilterCount > 0 ? styles.hasFilter : ""}`}
+                onClick={onOpenAdvancedFilter}
+                aria-label="Mở bảng chọn bộ lọc nâng cao"
+              >
+                <Icon iconName="Filter" style={{ color: "#0078d4" }} />
+                <span>Bộ lọc nâng cao</span>
+                {advancedFilterCount > 0 && (
+                  <span className={styles.filterCountBadge}>{advancedFilterCount}</span>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

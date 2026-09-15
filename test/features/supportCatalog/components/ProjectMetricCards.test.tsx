@@ -20,9 +20,9 @@ describe("ProjectMetricCards", () => {
     );
     const rendered = JSON.stringify(renderer.toJSON());
 
-    expect(rendered).toContain("TỔNG SỐ DỰ ÁN");
-    expect(rendered).toContain("ĐANG HOẠT ĐỘNG");
-    expect(rendered).toContain("ĐÃ HẾT HẠN");
+    expect(rendered).toContain("Tổng số dự án");
+    expect(rendered).toContain("Dự án đang hoạt động");
+    expect(rendered).toContain("Dự án đã hết hạn");
     expect(rendered).not.toContain("TRÊN TRANG");
   });
 

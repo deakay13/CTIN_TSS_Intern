@@ -180,13 +180,56 @@
 
 .mobile {
   .toolbarContainer {
-    padding: 12px;
+    padding: 10px 12px;
   }
 
   .filterToolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
+
+    :global(input),
+    :global(input[class*="inputControl"]),
+    :global(button[class*="dropdownControl"]),
+    :global([class*="dropdownControl"]) {
+      box-sizing: border-box !important;
+      font-size: 13.5px !important;
+      height: 38px !important;
+      line-height: 1.4 !important;
+      min-height: 38px !important;
+      padding: 6px 12px !important;
+    }
+
+    :global(input),
+    :global(input[class*="inputControl"]) {
+      padding-left: 36px !important;
+      padding-right: 30px !important;
+
+      &::placeholder {
+        font-size: 13px !important;
+      }
+    }
+
+    :global([class*="dropdownValue"]),
+    :global([class*="dropdownPlaceholder"]) {
+      font-size: 13.5px !important;
+      line-height: 1.4 !important;
+    }
+
+    :global([class*="dropdownArrow"]) {
+      font-size: 13px !important;
+      right: 12px !important;
+    }
+
+    :global([class*="searchIcon"]) {
+      font-size: 13px !important;
+      left: 12px !important;
+    }
+
+    :global([class*="searchClear"]) {
+      font-size: 11px !important;
+      right: 8px !important;
+    }
   }
 
   .searchCol,
@@ -204,7 +247,109 @@
 
   .advancedFilterBtn {
     width: 100%;
+    height: 38px;
+    min-height: 38px;
+    font-size: 13px;
+    padding: 0 12px;
     justify-content: center;
+    gap: 6px;
+
+    i {
+      font-size: 13px;
+    }
+  }
+
+  .activeChipsRow {
+    flex-direction: column;
+    align-items: flex-start;
+
+    .clearAllChip {
+      margin-left: 0;
+      width: 100%;
+      justify-content: center;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .toolbarContainer {
+    padding: 10px 12px;
+  }
+
+  .filterToolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+
+    :global(input),
+    :global(input[class*="inputControl"]),
+    :global(button[class*="dropdownControl"]),
+    :global([class*="dropdownControl"]) {
+      box-sizing: border-box !important;
+      font-size: 13.5px !important;
+      height: 38px !important;
+      line-height: 1.4 !important;
+      min-height: 38px !important;
+      padding: 6px 12px !important;
+    }
+
+    :global(input),
+    :global(input[class*="inputControl"]) {
+      padding-left: 36px !important;
+      padding-right: 30px !important;
+
+      &::placeholder {
+        font-size: 13px !important;
+      }
+    }
+
+    :global([class*="dropdownValue"]),
+    :global([class*="dropdownPlaceholder"]) {
+      font-size: 13.5px !important;
+      line-height: 1.4 !important;
+    }
+
+    :global([class*="dropdownArrow"]) {
+      font-size: 13px !important;
+      right: 12px !important;
+    }
+
+    :global([class*="searchIcon"]) {
+      font-size: 13px !important;
+      left: 12px !important;
+    }
+
+    :global([class*="searchClear"]) {
+      font-size: 11px !important;
+      right: 8px !important;
+    }
+  }
+
+  .searchCol,
+  .selectCol,
+  .actionCol {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .actionCol {
+    margin-left: 0;
+  }
+
+  .advancedFilterBtn {
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    font-size: 13px;
+    padding: 0 12px;
+    justify-content: center;
+    gap: 6px;
+
+    i {
+      font-size: 13px;
+    }
   }
 
   .activeChipsRow {

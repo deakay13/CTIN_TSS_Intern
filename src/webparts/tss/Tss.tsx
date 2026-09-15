@@ -283,7 +283,11 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
     () => createRmaRuntime(context, effectiveCurrentUser, isSharePointLive),
     [context, effectiveCurrentUser.displayName, effectiveCurrentUser.email, isSharePointLive],
   );
-  const routeElements = useTssPageModules(context, effectiveCurrentUser, rmaRuntime);
+  const { routeElements, hiddenSidebarItems } = useTssPageModules(
+    context,
+    effectiveCurrentUser,
+    rmaRuntime,
+  );
   const routeCatalog = routeElements.map(({ route }) => route);
 
   const mdmAccessService = React.useMemo(() => {
@@ -400,18 +404,22 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                             key={route.key}
                             path={buildRoutePath(route)}
                             element={
-                              <RmaAwareLayout route={route} routes={routeCatalog}>
-                              {route.key === "admHub" ? (
-                                <AdmAccessProvider
-                                  service={admAccessService}
-                                  userEmail={userEmail}
-                                  isSiteAdminFallback={isSiteAdmin}
-                                >
-                                  <AdmRouteGuard>{element}</AdmRouteGuard>
-                                </AdmAccessProvider>
-                              ) : 
-                               route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
-                            </RmaAwareLayout>
+                              <RmaAwareLayout
+                                route={route}
+                                routes={routeCatalog}
+                                hiddenSidebarItems={hiddenSidebarItems}
+                              >
+                                {route.key === "admHub" ? (
+                                  <AdmAccessProvider
+                                    service={admAccessService}
+                                    userEmail={userEmail}
+                                    isSiteAdminFallback={isSiteAdmin}
+                                  >
+                                    <AdmRouteGuard>{element}</AdmRouteGuard>
+                                  </AdmAccessProvider>
+                                ) :
+                                  route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
+                              </RmaAwareLayout>
                             }
                           />
                         ))}

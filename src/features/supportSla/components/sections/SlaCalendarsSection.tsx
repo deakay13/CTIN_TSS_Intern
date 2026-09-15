@@ -5,6 +5,9 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
+import { SearchBox } from "@core/ui/SearchBox";
+import { DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
   type Column,
@@ -91,6 +94,14 @@ export const SlaCalendarsSection: React.FC<{
   const [formOpen, setFormOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const statusOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "Published", label: "Đã phát hành" },
+    { value: "Draft", label: "Bản nháp" },
+    { value: "Archived", label: "Đã lưu trữ" },
+  ], []);
+
   const openCreate = React.useCallback((): void => {
     setSeed(undefined);
     setFormOpen(true);
@@ -246,16 +257,20 @@ export const SlaCalendarsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.catalogFilters}>
-          <select aria-label="Lọc trạng thái lịch chính sách" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
-            <option value="all">Tất cả trạng thái</option>
-            <option value="Published">Đã phát hành</option>
-            <option value="Draft">Bản nháp</option>
-            <option value="Archived">Đã lưu trữ</option>
-          </select>
+        <div className={styles.toolbarSearchField}>
+          <SearchBox
+            placeholder="Tìm kiếm lịch chính sách..."
+            value={searchText}
+            onChange={setSearchText}
+          />
         </div>
-        <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm kiếm lịch chính sách" placeholder="Tìm kiếm lịch chính sách..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+        <div className={styles.toolbarControlsGroup}>
+          <DropdownField
+            placeholder="Tất cả trạng thái"
+            value={selectedStatus}
+            options={statusOptions}
+            onChange={setSelectedStatus}
+          />
           {!isMobile && (
             <ActionButton
               iconName="Calendar"

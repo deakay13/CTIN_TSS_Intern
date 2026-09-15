@@ -157,12 +157,12 @@ export function useAssetCatalogManager(
 
   const rawVendorOptions = dynamicVendorOptions.map(v => ({ value: v.vendorName || v.label, label: v.label })).filter(o => !!o.value);
   const uniqueFilterOptions = Array.from(new Map(rawVendorOptions.map(item => [item.value, item])).values());
-  const vendorOptions = [{ value: "all", label: "Tất cả" }, ...uniqueFilterOptions];
+  const vendorOptions = [{ value: "all", label: "Tất cả hãng" }, ...uniqueFilterOptions];
   
   const vendorFormOpts = normalizeVendorOptions(dynamicVendorOptions, []);
 
   const STATUS_LABELS: Record<string, string> = { Operating: "Đang hoạt động", Replaced: "Đã thay thế", Returned: "Đã trả lại", Retired: "Ngưng sử dụng" };
-  const statusOptions = [{ value: "all", label: "Tất cả" }, ...dynamicStatuses.map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }))];
+  const statusOptions = [{ value: "all", label: "Tất cả trạng thái" }, ...dynamicStatuses.map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }))];
   const statusFormOptions = dynamicStatuses.filter(s => s !== "Replaced" || formVM.draft.status === "Replaced").map(s => ({ value: s, label: STATUS_LABELS[s as string] || s }));
   const projectFormOptions = projects.map(p => ({ value: String(p.id), label: `${p.code}${p.customerName ? ` (${p.customerName})` : ""}` }));
 

@@ -1,0 +1,162 @@
+.toolbar {
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #dbe7f3;
+  border-radius: 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  width: 100%;
+
+  // Hide top labels inside toolbar for single-row inline layout
+  :global(label[class*="fieldLabel"]),
+  label {
+    display: none !important;
+  }
+
+  :global(div[class*="fieldGroup"]) {
+    gap: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  // Dropdowns inside toolbar
+  :global(button[class*="dropdownControl"]) {
+    min-height: 40px !important;
+    height: 40px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    padding-left: 10px !important;
+    padding-right: 8px !important;
+    border-radius: 8px !important;
+    border-color: #cbd5e1 !important;
+    background-color: #ffffff !important;
+    box-sizing: border-box !important;
+  }
+
+  // Inputs inside toolbar (common base styling)
+  :global(input[class*="inputControl"]) {
+    min-height: 40px !important;
+    height: 40px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    border-radius: 8px !important;
+    border-color: #cbd5e1 !important;
+    background-color: #ffffff !important;
+    box-sizing: border-box !important;
+    font-size: 13px !important;
+  }
+
+  :global(span[class*="dropdownValue"]) {
+    font-size: 13px !important;
+  }
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+}
+
+.searchField {
+  flex: 1 1 240px;
+  min-width: 200px;
+
+  @media (max-width: 768px) {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+}
+
+.filterField {
+  flex-shrink: 0;
+
+  @media (max-width: 768px) {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+}
+
+.dateCol {
+  flex-shrink: 0;
+
+  @media (max-width: 768px) {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+
+  :global(div[class*="dateWrapper"]) {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  :global(input[class*="inputControl"]),
+  input {
+    font-size: 13px !important;
+    padding-right: 34px !important;
+    letter-spacing: 0.2px;
+  }
+}
+
+.dateFromCol {
+  :global(div[class*="dateWrapper"])::before {
+    content: "Từ:";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  :global(input[class*="inputControl"]),
+  input {
+    padding-left: 40px !important;
+  }
+}
+
+.dateToCol {
+  :global(div[class*="dateWrapper"])::before {
+    content: "Đến:";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  :global(input[class*="inputControl"]),
+  input {
+    padding-left: 48px !important;
+  }
+}
+
+.actionButtonsWrapper {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+
+  @media (max-width: 768px) {
+    margin-left: 0;
+    width: 100%;
+    justify-content: stretch;
+
+    :global(button) {
+      width: 100%;
+    }
+  }
+}

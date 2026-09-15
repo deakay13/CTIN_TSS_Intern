@@ -104,10 +104,44 @@ describe("SupportProjectRepository - Unit Tests", () => {
     expect(getAllItems).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
+        select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "IsActive"],
         top: 4999,
       }),
     );
+  });
+
+  it("checks for a non-expired active Project with a bounded Customer lookup query", async () => {
+    const getItems = jest.spyOn(repository, "getItems").mockResolvedValue({ items: [{ Id: 10 }] });
+
+    await expect(repository.hasActiveForCustomer(5)).resolves.toBe(true);
+    expect(getItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      select: ["Id"],
+      filter: expect.stringContaining("CustomerIdId eq 5 and IsActive eq 1"),
+      top: 1,
+    }));
+  });
+
+  it("uses the loaded ETag for a conditional Project MERGE", async () => {
+    jest.spyOn(repository, "ensureListItemEntityType").mockResolvedValue("SP.Data.TSS_x005f_ProjectsListItem");
+    mockContext.spHttpClient.post.mockResolvedValue({ ok: true, status: 204, text: jest.fn().mockResolvedValue("") });
+
+    await (repository as any).updateWithEtag("TSS_Projects", 12, { IsActive: false }, 'W/"4"');
+
+    expect(mockContext.spHttpClient.post).toHaveBeenCalledWith(
+      expect.stringContaining("items(12)"),
+      expect.anything(),
+      expect.objectContaining({
+        headers: expect.objectContaining({ "IF-MATCH": 'W/"4"', "X-HTTP-Method": "MERGE" }),
+      }),
+    );
+  });
+
+  it("maps SharePoint 412 to a refresh-and-retry conflict", async () => {
+    jest.spyOn(repository, "ensureListItemEntityType").mockResolvedValue("SP.Data.TSS_x005f_ProjectsListItem");
+    mockContext.spHttpClient.post.mockResolvedValue({ ok: false, status: 412, text: jest.fn().mockResolvedValue("") });
+
+    await expect((repository as any).updateWithEtag("TSS_Projects", 12, {}, 'W/"3"'))
+      .rejects.toThrow("Dự án đã được người khác cập nhật");
   });
 
   it("uses the complete dataset for total count", async () => {

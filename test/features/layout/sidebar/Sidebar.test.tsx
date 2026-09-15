@@ -15,7 +15,7 @@ describe("Sidebar", () => {
     const renderedMenu = JSON.stringify(renderer.toJSON());
     const customerPosition = renderedMenu.indexOf("Khách hàng");
     const devicePosition = renderedMenu.indexOf("Thiết bị");
-    const projectPosition = renderedMenu.indexOf("Dự án hỗ trợ");
+    const projectPosition = renderedMenu.indexOf("Dự án");
 
     expect(customerPosition).toBeGreaterThanOrEqual(0);
     expect(devicePosition).toBeGreaterThan(customerPosition);
@@ -99,5 +99,17 @@ describe("Sidebar", () => {
 
     const labels = renderer.root.findAllByType("button").map((button) => button.props["aria-label"]);
     expect(labels).not.toContain("RMA");
+  });
+
+  it("hides an expandable group when all of its children are hidden", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/"]}>
+        <Sidebar hiddenItemIds={["frmTemplates", "frmEmailTemplates"]} />
+      </MemoryRouter>,
+    );
+
+    const labels = renderer.root.findAllByType("button").map((button) => button.props["aria-label"]);
+    expect(labels).not.toContain("Biểu mẫu");
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Mẫu email");
   });
 });

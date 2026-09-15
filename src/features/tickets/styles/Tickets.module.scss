@@ -108,13 +108,15 @@
 }
 
 .cardLabel {
-  font-size: 13px;
   color: #475569;
+  flex: 1 1 auto;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
-  flex: 1 1 auto;
   min-width: 0;
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .labelFull {
@@ -520,18 +522,114 @@
     }
   }
 
-  .metrics { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metricCard { min-height: auto; padding: 12px 14px; }
-  .metricCard strong { font-size: 22px; }
+  .metrics {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr;
+  }
+
+  .metricCard {
+    align-items: center;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 10px 14px;
+  }
+
+  .metricCard strong {
+    font-size: 20px;
+  }
+
+  .cardHeader {
+    align-items: center;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 10px;
+    min-width: 0;
+    width: auto;
+  }
+
+  .cardIcon {
+    font-size: 16px;
+  }
+
+  .cardLabel {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cardBottomRow {
+    align-items: center;
+    display: flex;
+    flex-shrink: 0;
+    margin-top: 0;
+    width: auto;
+  }
+
   .content { padding: 14px; }
-  .toolbar { grid-template-columns: 1fr; padding: 12px; gap: 10px; }
-  .quickFilterControls { grid-template-columns: 1fr; gap: 10px; }
+  .toolbar {
+    gap: 8px;
+    grid-template-columns: 1fr;
+    padding: 10px 12px;
+
+    :global(input),
+    :global(input[class*="inputControl"]),
+    :global(button[class*="dropdownControl"]),
+    :global([class*="dropdownControl"]) {
+      box-sizing: border-box !important;
+      font-size: 13.5px !important;
+      height: 38px !important;
+      line-height: 1.4 !important;
+      min-height: 38px !important;
+      padding: 6px 12px !important;
+    }
+
+    :global(input),
+    :global(input[class*="inputControl"]) {
+      padding-left: 36px !important;
+      padding-right: 30px !important;
+
+      &::placeholder {
+        font-size: 13px !important;
+      }
+    }
+
+    :global([class*="dropdownValue"]),
+    :global([class*="dropdownPlaceholder"]) {
+      font-size: 13.5px !important;
+      line-height: 1.4 !important;
+    }
+
+    :global([class*="dropdownArrow"]) {
+      font-size: 13px !important;
+      right: 12px !important;
+    }
+
+    :global([class*="searchIcon"]) {
+      font-size: 13px !important;
+      left: 12px !important;
+    }
+
+    :global([class*="searchClear"]) {
+      font-size: 11px !important;
+      right: 8px !important;
+    }
+  }
+
+  .quickFilterControls {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
   .filterDateGrid { grid-template-columns: 1fr; }
   .filterActions { align-items: stretch; flex-direction: column-reverse; }
 }
 
-@media (max-width: 375px) {
-  .metrics { grid-template-columns: 1fr; }
+@media (max-width: 360px) {
   .headerActionButtons {
     flex-direction: column;
 

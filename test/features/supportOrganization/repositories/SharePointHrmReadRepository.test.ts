@@ -28,7 +28,7 @@ describe('SharePointHrmReadRepository', () => {
     jest.restoreAllMocks();
   });
 
-  it('reads both TestSite lists freshly on every synchronization snapshot', async () => {
+  it('reads both HRM lists freshly on every synchronization snapshot', async () => {
     const getAllItems = jest
       .spyOn(ListRepository.prototype as any, 'getAllItems')
       .mockImplementation(async (listTitle: string) => (
@@ -51,11 +51,72 @@ describe('SharePointHrmReadRepository', () => {
     expect(second).toHaveLength(1);
     expect(getAllItems).toHaveBeenCalledTimes(4);
     expect(getAllItems).toHaveBeenCalledWith('LST_Employees', expect.objectContaining({
-      select: expect.arrayContaining(['Phone']),
+      select: expect.arrayContaining(['Phone', 'DepartmentL2/Id', 'DepartmentL3/Id']),
+      expand: expect.arrayContaining(['DepartmentL2', 'DepartmentL3']),
     }));
   });
 
-  it('does not synthesize an employee code when the TestSite detail has no Code', async () => {
+  it('uses DepartmentL3 as the primary department when the employee also appears at higher levels', async () => {
+    const hierarchy = [
+      departments[0],
+      {
+        Id: 2,
+        Code: 'TTTK-L2',
+        Title: 'Phòng cấp 2',
+        ParentDepartment: { Id: 1 },
+      },
+      {
+        Id: 3,
+        Code: 'TTTK-L3',
+        Title: 'Phòng cấp 3',
+        ParentDepartment: { Id: 2 },
+        Members: { results: [{ EMail: 'nv100@ctin.vn', Title: 'Tên từ phòng cấp 3' }] },
+      },
+    ];
+    jest
+      .spyOn(ListRepository.prototype as any, 'getAllItems')
+      .mockImplementation(async (listTitle: string) => (
+        listTitle === 'LST_Departments'
+          ? hierarchy
+          : [{ ...employees[0], DepartmentL2: { Id: 2 }, DepartmentL3: { Id: 3 } }]
+      ));
+    const repository = new SharePointHrmReadRepository({} as any, 'TTTK');
+
+    const snapshot = await repository.getAllTssScopeEmployees();
+
+    expect(snapshot[0]).toEqual(expect.objectContaining({
+      departmentId: 'TTTK-L3',
+      departmentName: 'Phòng cấp 3',
+      departmentResolution: 'Resolved',
+    }));
+  });
+
+  it('falls back to the center and marks an ambiguous DepartmentL3 assignment', async () => {
+    const hierarchy = [
+      departments[0],
+      { Id: 3, Code: 'TTTK-L3-A', Title: 'Phòng cấp 3 A', ParentDepartment: { Id: 1 } },
+      { Id: 4, Code: 'TTTK-L3-B', Title: 'Phòng cấp 3 B', ParentDepartment: { Id: 1 } },
+    ];
+    jest
+      .spyOn(ListRepository.prototype as any, 'getAllItems')
+      .mockImplementation(async (listTitle: string) => (
+        listTitle === 'LST_Departments'
+          ? hierarchy
+          : [{ ...employees[0], DepartmentL3: { results: [{ Id: 3 }, { Id: 4 }] } }]
+      ));
+    const repository = new SharePointHrmReadRepository({} as any, 'TTTK');
+
+    const snapshot = await repository.getAllTssScopeEmployees();
+
+    expect(snapshot[0]).toEqual(expect.objectContaining({
+      departmentId: 'TTTK',
+      departmentName: 'Trung tâm TK',
+      departmentResolution: 'Ambiguous',
+      departmentResolutionMessage: 'Có nhiều phòng ban cấp 3 trên hồ sơ HRM: TTTK-L3-A, TTTK-L3-B.',
+    }));
+  });
+
+  it('does not synthesize an employee code when the HRM detail has no Code', async () => {
     jest
       .spyOn(ListRepository.prototype as any, 'getAllItems')
       .mockImplementation(async (listTitle: string) => (

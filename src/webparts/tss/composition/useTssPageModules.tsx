@@ -31,5 +31,14 @@ export const useTssPageModules = (
     useFrmPageModule(runtime, context),
   ];
 
-  return combineTssPageModules(modules, ROUTES);
+  const frmAccessDenied = runtime.frm.status === "ready"
+    && !!runtime.frm.services
+    && runtime.frm.authorization?.can("ViewTemplates") !== true;
+
+  return {
+    routeElements: combineTssPageModules(modules, ROUTES),
+    hiddenSidebarItems: frmAccessDenied
+      ? ["frmTemplates", "frmEmailTemplates"]
+      : [],
+  };
 };

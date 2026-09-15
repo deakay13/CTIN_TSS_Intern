@@ -41,7 +41,7 @@ const getChildBreadcrumb = (pathname: string, search: string): IChildBreadcrumb 
     return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Khách hàng", childIcon: "People", parentPath: "/support-categories" };
   }
   if (pathname === "/support-projects") {
-    return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Dự án hỗ trợ", childIcon: "ProjectCollection", parentPath: "/support-categories" };
+    return { parentLabel: "Danh mục hỗ trợ", parentIcon: "FolderOpen", childLabel: "Dự án", childIcon: "ProjectCollection", parentPath: "/support-categories" };
   }
   if (pathname === "/assets") {
     const searchParams = new URLSearchParams(search);

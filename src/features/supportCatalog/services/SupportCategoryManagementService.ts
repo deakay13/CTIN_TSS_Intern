@@ -54,6 +54,21 @@ export default class SupportCategoryManagementService {
     }
 
     const isActive = id === undefined ? (draft.isActive !== undefined ? draft.isActive : true) : draft.isActive;
+    const currentCategory = id === undefined || existingCategory?.id === id
+      ? existingCategory
+      : (await this.catalog.listCategories()).find((category) => category.id === id);
+
+    if (id !== undefined && currentCategory?.isActive !== false && isActive === false) {
+      if (!this.catalog.hasActiveProjectsForCustomer || !this.catalog.hasOpenTickets) {
+        throw new Error("Hệ thống chưa hỗ trợ kiểm tra liên kết trước khi ngừng áp dụng Khách hàng.");
+      }
+      if (await this.catalog.hasActiveProjectsForCustomer(id)) {
+        throw new Error("Không thể ngừng áp dụng Khách hàng vì vẫn còn Dự án đang hoặc sắp có hiệu lực.");
+      }
+      if (await this.catalog.hasOpenTickets({ customerId: id })) {
+        throw new Error("Không thể ngừng áp dụng Khách hàng vì vẫn còn Ticket đang mở.");
+      }
+    }
 
     return this.catalog.saveCategory(
       {

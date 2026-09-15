@@ -65,4 +65,25 @@ describe("RMA assets query composition", () => {
     const renderer = renderAt("/assets?section=rma");
     expect(JSON.stringify(renderer.toJSON())).toContain("Bạn không có quyền xem hồ sơ RMA");
   });
+
+  test("renders unified page loading state while checking access", () => {
+    useRmaAccessMock.mockReturnValue({
+      isLoading: true,
+      access: undefined,
+      reload: jest.fn(),
+    });
+    const renderer = renderAt("/assets?section=rma");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Đang tải dữ liệu hồ sơ RMA...");
+  });
+
+  test("renders error state when access check fails", () => {
+    useRmaAccessMock.mockReturnValue({
+      isLoading: false,
+      error: "Không thể tải quyền RMA.",
+      access: undefined,
+      reload: jest.fn(),
+    });
+    const renderer = renderAt("/assets?section=rma");
+    expect(JSON.stringify(renderer.toJSON())).toContain("Không thể tải quyền RMA.");
+  });
 });

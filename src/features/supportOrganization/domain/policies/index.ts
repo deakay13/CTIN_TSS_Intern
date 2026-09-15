@@ -7,6 +7,7 @@ export * from './RoutingPriorityPolicy';
 export * from './TeamScopePrecedencePolicy';
 export * from './TeamRoutingProfilePolicy';
 export * from './TssEmployeeSynchronizationPolicy';
+export * from './HrmPrimaryDepartmentPolicy';
 export * from './EmployeeCapabilityPolicy';
 export * from './TeamMemberEligibilityPolicy';
 export * from './TeamMemberRoutingPolicy';

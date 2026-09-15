@@ -3,6 +3,7 @@ import SearchBox from "@core/ui/SearchBox/SearchBox";
 import DropdownField2 from "../FeatureDropdownField2";
 import DateField from "@core/ui/DateField/DateField";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import toolbarStyles from "../../styles/CatalogFilterToolbar.module.scss";
 import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface IAssetFilterBarProps {
@@ -39,33 +40,25 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
 
   return (
     <>
-      <div
-        style={{
-          display: "flex", flexDirection: isMobile ? "column" : "row", flexWrap: "wrap",
-          gap: "12px", marginBottom: "16px", width: "100%", boxSizing: "border-box",
-          alignItems: isMobile ? "stretch" : "flex-end", overflow: "visible",
-          position: "relative", zIndex: 999,
-        }}
-      >
-        <div className={formControlStyles.fieldGroup} style={{ flex: isMobile ? "1 1 100%" : "0 1 260px", minWidth: isMobile ? "100%" : "220px" }}>
-          <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
+      <div className={toolbarStyles.toolbar} style={{ position: "relative", zIndex: 999 }}>
+        <div className={toolbarStyles.searchField}>
           <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Mã, tên thiết bị, S/N, P/N, vị trí..." />
         </div>
 
         {vendorOptions.length > 0 && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+          <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 150px", minWidth: isMobile ? "100%" : "145px" }}>
             <DropdownField2 label="Hãng" searchable value={selectedVendor} options={vendorOptions} onChange={setSelectedVendor} />
           </div>
         )}
         
         {setSelectedVendorSupportStatus && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 200px", minWidth: isMobile ? "100%" : "195px" }}>
             <DropdownField2
               label="Cảnh báo Hãng"
               searchable
               value={selectedVendorSupportStatus || "all"}
               options={[
-                { value: "all", label: "Tất cả" },
+                { value: "all", label: "Tất cả cảnh báo hãng" },
                 { value: "ACTIVE", label: "Đang hiệu lực" },
                 { value: "WARNING", label: "Sắp hết hạn" },
                 { value: "EXPIRED", label: "Đã hết hạn" },
@@ -76,30 +69,19 @@ export const AssetFilterBar: React.FC<IAssetFilterBarProps> = ({
           </div>
         )}
 
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 110px", minWidth: isMobile ? "100%" : "110px" }}>
+        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 175px", minWidth: isMobile ? "100%" : "170px" }}>
           <DropdownField2 label="Trạng thái" searchable value={selectedStatus} options={statusOptions} onChange={setSelectedStatus} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+        <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateFromCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
           <DateField label="Từ ngày" value={startDate} onChange={setStartDate} />
         </div>
-        <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+        <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateToCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
           <DateField label="Đến ngày" value={endDate} onChange={setEndDate} />
         </div>
 
         {actionButtons && (
-          <div
-            style={{
-              marginLeft: isMobile ? "0" : "auto",
-              display: "flex",
-              flexDirection: "column",
-              width: isMobile ? "100%" : "auto",
-              marginTop: isMobile ? "8px" : "0",
-            }}
-          >
-            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
-            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
-              {actionButtons}
-            </div>
+          <div className={toolbarStyles.actionButtonsWrapper}>
+            {actionButtons}
           </div>
         )}
       </div>

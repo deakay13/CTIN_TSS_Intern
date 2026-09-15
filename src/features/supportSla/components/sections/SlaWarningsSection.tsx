@@ -4,6 +4,9 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
+import { SearchBox } from "@core/ui/SearchBox";
+import { DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
@@ -53,6 +56,13 @@ export const SlaWarningsSection: React.FC<{
   const [importOpen, setImportOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const statusOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "active", label: "Đang hoạt động" },
+    { value: "inactive", label: "Ngừng hoạt động" },
+  ], []);
+
   const openCreate = React.useCallback((): void => {
     setSeed(undefined);
     setFormOpen(true);
@@ -207,15 +217,20 @@ export const SlaWarningsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.catalogFilters}>
-          <select aria-label="Lọc trạng thái cảnh báo" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
-            <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đang hoạt động</option>
-            <option value="inactive">Ngừng hoạt động</option>
-          </select>
+        <div className={styles.toolbarSearchField}>
+          <SearchBox
+            placeholder="Tìm kiếm chính sách cảnh báo..."
+            value={searchText}
+            onChange={setSearchText}
+          />
         </div>
-        <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm kiếm chính sách cảnh báo" placeholder="Tìm kiếm cảnh báo..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+        <div className={styles.toolbarControlsGroup}>
+          <DropdownField
+            placeholder="Tất cả trạng thái"
+            value={selectedStatus}
+            options={statusOptions}
+            onChange={setSelectedStatus}
+          />
           {!isMobile && vm.canManageNotifications && (
             <ActionButton
               className={styles.excelImportButton}

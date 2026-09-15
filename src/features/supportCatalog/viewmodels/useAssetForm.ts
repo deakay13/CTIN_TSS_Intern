@@ -62,10 +62,14 @@ export const useAssetForm = (
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
   const [creationContext, setCreationContext] =
     React.useState<IAssetCreationContext>();
+  const [originalStatus, setOriginalStatus] = React.useState<AssetStatus>();
+  const [isConfirmationOpen, setIsConfirmationOpen] = React.useState(false);
 
   const closeModal = () => {
     setIsModalOpen(false);
     setCreationContext(undefined);
+    setOriginalStatus(undefined);
+    setIsConfirmationOpen(false);
     setDraft(EMPTY_DRAFT);
     setFormError(undefined);
   };
@@ -75,6 +79,8 @@ export const useAssetForm = (
     setEditingId(undefined);
     setFormError(undefined);
     setCreationContext(undefined);
+    setOriginalStatus(undefined);
+    setIsConfirmationOpen(false);
     setIsModalOpen(true);
   }, []);
 
@@ -85,6 +91,8 @@ export const useAssetForm = (
     setCreationContext({
       customerCode,
     });
+    setOriginalStatus(undefined);
+    setIsConfirmationOpen(false);
     setIsModalOpen(true);
   };
 
@@ -103,7 +111,35 @@ export const useAssetForm = (
     setEditingId(item.id);
     setFormError(undefined);
     setCreationContext(undefined);
+    setOriginalStatus(item.status || "Operating");
+    setIsConfirmationOpen(false);
     setIsModalOpen(true);
+  };
+
+  const saveDraft = async () => {
+    const warrantyStartAt = draft.warrantyStartAt ? parseAssetFormDate(draft.warrantyStartAt) : undefined;
+    const warrantyEndAt = draft.warrantyEndAt ? parseAssetFormDate(draft.warrantyEndAt) : undefined;
+
+    try {
+      const saved = await onSave(
+        {
+          ...draft,
+          supportProjectId: undefined,
+          warrantyStartAt,
+          warrantyEndAt,
+        },
+        editingId,
+      );
+      if (!editingId && saved && creationContext) onCreated?.(saved, creationContext);
+      closeModal();
+    } catch (err: any) {
+      setFormError(err.message || "Lỗi khi lưu thông tin thiết bị.");
+    }
+  };
+
+  const confirmSave = async () => {
+    setIsConfirmationOpen(false);
+    await saveDraft();
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -126,22 +162,12 @@ export const useAssetForm = (
       setFormError("Thời hạn hỗ trợ: Ngày bắt đầu không được lớn hơn ngày kết thúc.");
       return;
     }
-
-    try {
-      const saved = await onSave(
-        {
-          ...draft,
-          supportProjectId: undefined,
-          warrantyStartAt,
-          warrantyEndAt,
-        },
-        editingId
-      );
-      if (!editingId && saved && creationContext) onCreated?.(saved, creationContext);
-      closeModal();
-    } catch (err: any) {
-      setFormError(err.message || "Lỗi khi lưu thông tin thiết bị.");
+    if (originalStatus === "Operating" && draft.status !== "Operating") {
+      setIsConfirmationOpen(true);
+      return;
     }
+
+    await saveDraft();
   };
 
   return {
@@ -153,6 +179,9 @@ export const useAssetForm = (
     isModalOpen,
     setIsModalOpen,
     creationContext,
+    isConfirmationOpen,
+    confirmSave,
+    cancelConfirmation: () => setIsConfirmationOpen(false),
     closeModal,
     openAddModal,
     openAddModalForCustomer,

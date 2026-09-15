@@ -6,6 +6,7 @@ export type TssEmployeeSyncIssueKind =
   | 'duplicate-source'
   | 'invalid-target'
   | 'duplicate-target'
+  | 'ambiguous-source-department'
   | 'source-snapshot-unreliable'
   | 'deactivation-blocked'
   | 'persistence-failed'

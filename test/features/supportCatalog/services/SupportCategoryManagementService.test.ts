@@ -10,9 +10,39 @@ const mockCatalog = (existingCategories: any[] = []): jest.Mocked<ISupportCatalo
   saveAsset: jest.fn(),
   listCategories: jest.fn().mockResolvedValue(existingCategories),
   saveCategory: jest.fn().mockImplementation(async (draft, id) => ({ ...draft, id: id ?? 100 })),
+  hasActiveProjectsForCustomer: jest.fn().mockResolvedValue(false),
+  hasOpenTickets: jest.fn().mockResolvedValue(false),
 });
 
 describe("SupportCategoryManagementService (TSS_Customers Validation)", () => {
+  it("blocks deactivation while the Customer still has an active Project", async () => {
+    const catalog = mockCatalog([
+      { id: 1, code: "KH-A", name: "Khách hàng A", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: true },
+    ]);
+    catalog.hasActiveProjectsForCustomer = jest.fn().mockResolvedValue(true);
+    catalog.hasOpenTickets = jest.fn().mockResolvedValue(false);
+    const service = new SupportCategoryManagementService(catalog, allowAllAuthorizer);
+
+    await expect(service.save({
+      code: "KH-A", name: "Khách hàng A", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: false,
+    }, 1)).rejects.toThrow("vẫn còn Dự án đang hoặc sắp có hiệu lực");
+    expect(catalog.saveCategory).not.toHaveBeenCalled();
+  });
+
+  it("blocks deactivation while the Customer still has an open Ticket", async () => {
+    const catalog = mockCatalog([
+      { id: 1, code: "KH-A", name: "Khách hàng A", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: true },
+    ]);
+    catalog.hasActiveProjectsForCustomer = jest.fn().mockResolvedValue(false);
+    catalog.hasOpenTickets = jest.fn().mockResolvedValue(true);
+    const service = new SupportCategoryManagementService(catalog, allowAllAuthorizer);
+
+    await expect(service.save({
+      code: "KH-A", name: "Khách hàng A", region: "Toàn quốc", serviceGroup: "Hỗ trợ", isActive: false,
+    }, 1)).rejects.toThrow("vẫn còn Ticket đang mở");
+    expect(catalog.saveCategory).not.toHaveBeenCalled();
+  });
+
   it("throws error when code is empty", async () => {
     const service = new SupportCategoryManagementService(mockCatalog(), allowAllAuthorizer);
     await expect(service.save({ code: "  ", name: "VNPT", region: "Toàn quốc", serviceGroup: "Warranty", isActive: true }))

@@ -372,11 +372,6 @@ export const Tickets: React.FC<ITicketsProps> = ({
         description="Theo dõi và xử lý các phiếu hỗ trợ kỹ thuật theo phạm vi được cấp."
         actions={!isMobile && (
           <div className={styles.headerActions}>
-            {lastRefreshedAt && (
-              <span className={styles.lastRefreshed}>
-                Cập nhật: {lastRefreshedAt.toLocaleTimeString("vi-VN")}
-              </span>
-            )}
             <div className={styles.headerActionButtons}>
               <ActionButton
                 aria-label="Tải lại danh sách"

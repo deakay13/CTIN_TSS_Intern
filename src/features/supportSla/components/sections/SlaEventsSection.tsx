@@ -3,7 +3,8 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton, ViewButton } from "@core/ui/buttons";
-import { CustomTextField } from "@core/ui/fields";
+import { CustomTextField, DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
 import { Modal } from "@core/ui/Modal";
 import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
@@ -96,6 +97,14 @@ export const SlaEventsSection: React.FC<{
     React.useState<"All" | TicketSlaLifecycleState>("All");
   const [from, setFrom] = React.useState("");
   const [to, setTo] = React.useState("");
+
+  const eventStateOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "All", label: "Tất cả trạng thái" },
+    ...FILTER_STATES.map((item) => ({
+      value: item,
+      label: slaStateLabel(item),
+    })),
+  ], []);
   const [selectedEvent, setSelectedEvent] =
     React.useState<ITicketSlaEvent>();
   const [activePage, setActivePage] = React.useState<SlaEventPage>();
@@ -304,37 +313,38 @@ export const SlaEventsSection: React.FC<{
             <>
           <section className={styles.eventPagePanel}>
             <div className={`${styles.sectionToolbar} ${styles.eventToolbar}`}>
-              <div className={styles.eventFilters}>
-                <select
-                  aria-label="Lọc trạng thái sự kiện"
-                  value={state}
-                  onChange={(event) => setState(event.target.value as typeof state)}
-                >
-                  <option value="All">Tất cả trạng thái</option>
-                  {FILTER_STATES.map((item) => <option key={item} value={item}>{slaStateLabel(item)}</option>)}
-                </select>
-              </div>
-              <div className={styles.eventDateFilters}>
-                <input
-                  aria-label="Từ ngày"
-                  type="date"
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                />
-                <input
-                  aria-label="Đến ngày"
-                  type="date"
-                  value={to}
-                  onChange={(event) => setTo(event.target.value)}
-                />
-              </div>
-              <div className={styles.catalogActions}>
+              <div className={styles.toolbarSearchField}>
                 <SearchBox
-                  className={styles.eventSearch}
                   placeholder="Tìm phiếu yêu cầu, người thực hiện, chi tiết..."
                   value={keyword}
                   onChange={setKeyword}
                 />
+              </div>
+              <div className={`${styles.toolbarControlsGroup} ${styles.catalogActions}`}>
+                <div className={styles.eventFilters}>
+                  <DropdownField
+                    placeholder="Tất cả trạng thái"
+                    value={state}
+                    options={eventStateOptions}
+                    onChange={(value) => setState(value as typeof state)}
+                  />
+                </div>
+                <div className={styles.eventDateFilters}>
+                  <input
+                    aria-label="Từ ngày"
+                    className={styles.filterDateInput}
+                    type="date"
+                    value={from}
+                    onChange={(event) => setFrom(event.target.value)}
+                  />
+                  <input
+                    aria-label="Đến ngày"
+                    className={styles.filterDateInput}
+                    type="date"
+                    value={to}
+                    onChange={(event) => setTo(event.target.value)}
+                  />
+                </div>
                 {!isMobile && vm.canManageNotifications && (
                   <ActionButton
                     iconName="Processing"

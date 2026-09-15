@@ -40,9 +40,9 @@ export const ReadOnlyCategories: React.FC<{ categories: readonly ISupportCategor
   const activeCount = categories.filter((c) => c.isActive).length;
   const inactiveCount = categories.filter((c) => !c.isActive).length;
 
-  const regionOptions = [{ value: "", label: "Tất cả" }, { value: "Toàn quốc", label: "Toàn quốc" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const serviceGroupOptions = [{ value: "", label: "Tất cả" }, { value: "Bảo hành", label: "Bảo hành" }, { value: "Sau dự án", label: "Sau dự án" }, { value: "Hỗ trợ", label: "Hỗ trợ" }];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Hoạt động" }, { value: "inactive", label: "Không hoạt động" }];
+  const regionOptions = [{ value: "", label: "Tất cả khu vực" }, { value: "Toàn quốc", label: "Toàn quốc" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const serviceGroupOptions = [{ value: "", label: "Tất cả nhóm dịch vụ" }, { value: "Bảo hành", label: "Bảo hành" }, { value: "Sau dự án", label: "Sau dự án" }, { value: "Hỗ trợ", label: "Hỗ trợ" }];
+  const statusOptions = [{ value: "all", label: "Tất cả trạng thái" }, { value: "active", label: "Hoạt động" }, { value: "inactive", label: "Không hoạt động" }];
 
   return (
     <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">

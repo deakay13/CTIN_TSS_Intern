@@ -195,4 +195,25 @@ describe("SlaManagementPage responsive UI checkpoints", () => {
     expect(mappingsSection).toContain('title="Đồng bộ liên kết dự án?"');
     expect(mappingsSection).toContain("<ConfirmDialog");
   });
+
+  it("aligns toolbar layout and styling across all 6 SLA catalog sections", () => {
+    expect(stylesheet).toMatch(/\.sectionToolbar\s*\{[\s\S]*?border-radius:\s*12px;/);
+    expect(stylesheet).toMatch(/\.sectionToolbar\s*\{[\s\S]*?background:\s*#f8fafc;/);
+    expect(stylesheet).toMatch(/\.sectionToolbar\s*\{[\s\S]*?border:\s*1px solid #dbe7f3;/);
+    expect(stylesheet).toMatch(/\.filterSelect\s*\{[\s\S]*?border-radius:\s*8px;/);
+    expect(stylesheet).toMatch(/\.filterSelect\s*\{[\s\S]*?height:\s*40px;/);
+
+    [
+      definitionsSection,
+      mappingsSection,
+      calendarsSection,
+      calendarExceptionsSection,
+      warningsSection,
+      eventsSection,
+    ].forEach((section) => {
+      expect(section).toContain("<SearchBox");
+      expect(section).toContain("styles.toolbarSearchField");
+      expect(section).toContain("styles.toolbarControlsGroup");
+    });
+  });
 });

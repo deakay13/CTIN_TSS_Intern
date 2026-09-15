@@ -32,6 +32,7 @@ export const AssetModals: React.FC<IAssetModalsProps> = ({
         projectFormOptions={projectFormOptions}
         vendorFormOptions={vendorFormOpts} statusFormOptions={statusFormOptions} creationContext={formVM.creationContext}
         onSkipDevice={onSkipDevice}
+        isConfirmationOpen={formVM.isConfirmationOpen} onConfirmSave={formVM.confirmSave} onCancelConfirmation={formVM.cancelConfirmation}
       />
 
     </>

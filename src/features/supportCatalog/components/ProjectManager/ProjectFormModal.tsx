@@ -11,6 +11,8 @@ import { type ISupportCategory } from "../../models/ISupportCategory";
 import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
 import { type IProjectCreationContext } from "../../viewmodels/useProjectForm";
 import { ProjectDevicePicker, type IProjectDeviceOption } from "./ProjectDevicePicker";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import { ConfirmDialog } from "@core/ui/fields";
 
 export interface IProjectFormModalProps {
   isOpen: boolean;
@@ -35,6 +37,9 @@ export interface IProjectFormModalProps {
   loadDeviceOptions?: (keyword: string, selectedIds: readonly string[], nextLink?: string) => Promise<{ options: any[]; nextLink?: string }>;
   creationContext?: IProjectCreationContext;
   requiredDeviceId?: number;
+  isConfirmationOpen?: boolean;
+  onConfirmSave?: () => void | Promise<void>;
+  onCancelConfirmation?: () => void;
 }
 
 export const getProjectPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
@@ -52,7 +57,8 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, customerWarning, formError, vmError, isSaving, onSubmit,
   isMobile, isTablet, dynamicCategories, dynamicDeviceOptions, dynamicPoOptions,
-  dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext, requiredDeviceId
+  dynamicSlaOptions, isSlaOptionsLoading, slaOptionsError, onRetrySlaOptions, loadDeviceOptions, creationContext, requiredDeviceId,
+  isConfirmationOpen = false, onConfirmSave, onCancelConfirmation,
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -88,6 +94,7 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
   ], [dynamicSlaOptions]);
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -232,7 +239,34 @@ export const ProjectFormModal: React.FC<IProjectFormModalProps> = ({
             </div>
           </div>
         </div>
+
+        <div style={{ marginBottom: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <CustomCheckbox
+              checked={draft.administrativeIsActive}
+              onChange={(_, checked) => setDraft((current) => ({ ...current, administrativeIsActive: !!checked }))}
+            />
+            <span style={{ fontSize: "14px", fontWeight: 600 }}>
+              {draft.administrativeIsActive ? "Dự án đang áp dụng" : "Dự án ngừng áp dụng"}
+            </span>
+          </div>
+          {!draft.administrativeIsActive && (
+            <div style={{ fontSize: "12px", color: "#a80000", marginTop: "4px", marginLeft: "28px" }}>
+              Dự án ngừng áp dụng sẽ không thể dùng khi tạo hoặc phân loại Ticket.
+            </div>
+          )}
+        </div>
       </form>
     </Modal>
+    <ConfirmDialog
+      open={isConfirmationOpen}
+      title="Xác nhận thay đổi Dự án"
+      subText="Thay đổi này có thể ảnh hưởng đến liên kết Ticket. Bạn có chắc chắn muốn tiếp tục?"
+      confirmLabel="Xác nhận"
+      cancelLabel="Huỷ"
+      onConfirm={() => { void onConfirmSave?.(); }}
+      onCancel={() => onCancelConfirmation?.()}
+    />
+    </>
   );
 };

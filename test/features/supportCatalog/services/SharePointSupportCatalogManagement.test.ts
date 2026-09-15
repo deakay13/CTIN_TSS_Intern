@@ -1,4 +1,5 @@
 import SharePointSupportCatalogManagement from "@features/supportCatalog/services/SharePointSupportCatalogManagement";
+import { SupportProjectConcurrencyError } from "@features/supportCatalog/errors/SupportProjectConcurrencyError";
 
 describe("SharePointSupportCatalogManagement.saveProject", () => {
   it("invalidates the related device cache after saving a project", async () => {
@@ -50,5 +51,52 @@ describe("SharePointSupportCatalogManagement.saveProject", () => {
     expect(management.lookupRepo.invalidateProjectDeviceContext).toHaveBeenCalledWith(24);
     expect(management.assetRepo.getAll).not.toHaveBeenCalled();
     expect(management.assetRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("reloads and merges device links once after a Project ETag conflict", async () => {
+    const management = Object.create(SharePointSupportCatalogManagement.prototype) as any;
+    management.projectRepo = {
+      getById: jest.fn()
+        .mockResolvedValueOnce({ id: 24, code: "DA-024", customerName: "KH-024", deviceIds: [3], etag: 'W/"1"' })
+        .mockResolvedValueOnce({ id: 24, code: "DA-024", customerName: "KH-024", deviceIds: [3, 6], etag: 'W/"2"' }),
+      update: jest.fn()
+        .mockRejectedValueOnce(new SupportProjectConcurrencyError())
+        .mockResolvedValueOnce({ id: 24 }),
+    };
+    management.lookupRepo = {
+      findDeviceIdsBySerialNumbers: jest.fn().mockResolvedValue([{ id: 4, serialNumber: "SN-004" }]),
+      invalidateProjectDeviceContext: jest.fn(),
+    };
+
+    await management.linkDevicesToProject(24, ["SN-004"]);
+
+    expect(management.projectRepo.update).toHaveBeenNthCalledWith(
+      2,
+      24,
+      expect.objectContaining({ deviceIds: [3, 6, 4], etag: 'W/"2"' }),
+    );
+  });
+
+  it("preserves the latest Project fields while retrying an additive Device update", async () => {
+    const management = Object.create(SharePointSupportCatalogManagement.prototype) as any;
+    management.projectRepo = {
+      getById: jest.fn()
+        .mockResolvedValueOnce({ id: 24, code: "DA-024", projectName: "Phiên B2", customerName: "KH-024", deviceIds: [3], etag: 'W/"1"' })
+        .mockResolvedValueOnce({ id: 24, code: "DA-024", projectName: "Phiên B3", customerName: "KH-024", deviceIds: [3, 6], etag: 'W/"2"' }),
+      update: jest.fn()
+        .mockRejectedValueOnce(new SupportProjectConcurrencyError())
+        .mockResolvedValueOnce({ id: 24, projectName: "Phiên B3", deviceIds: [3, 6, 4] }),
+    };
+    management.lookupRepo = { invalidateProjectDeviceContext: jest.fn() };
+
+    await expect(management.addDeviceIdsToProject(24, [4])).resolves.toEqual(
+      expect.objectContaining({ projectName: "Phiên B3", deviceIds: [3, 6, 4] }),
+    );
+
+    expect(management.projectRepo.update).toHaveBeenNthCalledWith(
+      2,
+      24,
+      expect.objectContaining({ projectName: "Phiên B3", deviceIds: [3, 6, 4], etag: 'W/"2"' }),
+    );
   });
 });

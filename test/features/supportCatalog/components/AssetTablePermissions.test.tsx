@@ -5,6 +5,7 @@ import { Link, MemoryRouter } from "react-router-dom";
 
 import { AssetTable } from "@features/supportCatalog/components/AssetManager/AssetTable";
 import { CatalogOverflowActions } from "@features/supportCatalog/components/CatalogOverflowActions";
+import { CatalogMobileCardList } from "@features/supportCatalog/components/CatalogMobileCardList";
 
 initializeIcons(undefined, { disableWarnings: true });
 
@@ -40,6 +41,11 @@ const renderActions = (
       onCreateProject={jest.fn()}
     />,
   );
+  const mobileLists = renderer.root.findAllByType(CatalogMobileCardList);
+  if (mobileLists.length > 0) {
+    const card = mobileLists[0].props.cards[0];
+    return (card?.footerActions || []).map((action: { key: string }) => action.key);
+  }
   return renderer.root
     .findByType(CatalogOverflowActions)
     .props.actions

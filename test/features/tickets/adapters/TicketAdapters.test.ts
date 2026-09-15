@@ -268,7 +268,7 @@ describe("Tickets - Adapters & Gateways Suite", () => {
       spHttpClient: {},
     };
 
-    function arrangeGateway(project: { ServiceStartDate: string; ServiceEndDate: string; DeviceId?: { Id: number } | readonly { Id: number }[] }): SharePointTicketMasterDataGateway {
+    function arrangeGateway(project: { ServiceStartDate: string; ServiceEndDate: string; DeviceId?: { Id: number } | readonly { Id: number }[]; IsActive?: boolean }): SharePointTicketMasterDataGateway {
       const gateway = new SharePointTicketMasterDataGateway(context);
       jest.spyOn(gateway, "getItemById")
         .mockResolvedValueOnce({ Id: 66, CustomerCode: "VIETTEL-SG", CustomerName: "VIETTEL-SG", IsActive: true })
@@ -353,6 +353,19 @@ describe("Tickets - Adapters & Gateways Suite", () => {
         projectCode: "CONMEO",
         projectName: "conmeo1",
       }));
+    });
+
+    it("rejects an explicitly inactive project even inside its service period", async () => {
+      const gateway = arrangeGateway({
+        ServiceStartDate: "2020-01-01T00:00:00.000Z",
+        ServiceEndDate: "2099-12-31T23:59:59.000Z",
+        IsActive: false,
+      });
+
+      await expect(gateway.validateAndSnapshot(input)).rejects.toMatchObject({
+        message: "Project #61 is not active.",
+        ticketContext: expect.objectContaining({ scope: "Project", projectCode: "CONMEO" }),
+      });
     });
 
     it("rejects a project whose service period has not started", async () => {

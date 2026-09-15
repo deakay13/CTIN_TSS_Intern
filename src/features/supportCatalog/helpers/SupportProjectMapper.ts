@@ -87,6 +87,12 @@ export class SupportProjectMapper {
       && CustomerServiceWarningPolicy.getTodayStart(customerServiceStartAt) > today,
     );
     const isDraft = customerName === "Chưa chọn Khách hàng" || customerName.startsWith("Khách hàng #");
+    const administrativeIsActive = this.normalizeIsActive(item.IsActive);
+    const etag = typeof item["@odata.etag"] === "string" && item["@odata.etag"].trim()
+      ? item["@odata.etag"].trim()
+      : typeof item.__metadata?.etag === "string" && item.__metadata.etag.trim()
+        ? item.__metadata.etag.trim()
+        : undefined;
 
     return {
       id: typeof item.Id === "number" ? item.Id : 0,
@@ -114,8 +120,10 @@ export class SupportProjectMapper {
       customerWarning,
       vendorWarning: typeof item.VendorWarning === "string" ? item.VendorWarning : undefined,
       owningRegion: this.getSupportRegion(item.Region),
-      isActive: !isDraft && !isExpired && !isNotStarted,
-      status: isDraft ? "Draft" : isExpired ? "Expired" : isNotStarted ? "Inactive" : "Active",
+      administrativeIsActive,
+      isActive: administrativeIsActive && !isDraft && !isExpired && !isNotStarted,
+      status: isDraft ? "Draft" : isExpired ? "Expired" : (!administrativeIsActive || isNotStarted) ? "Inactive" : "Active",
+      etag,
     };
   }
 
@@ -162,5 +170,16 @@ export class SupportProjectMapper {
     return this.lookupCollection(value)
       .map((lookup) => typeof lookup === "number" ? lookup : Number(lookup?.Id))
       .filter((id) => Number.isInteger(id) && id > 0);
+  }
+
+  private static normalizeIsActive(value: unknown): boolean {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    if (typeof value === "string") {
+      const normalized = value.trim().toLocaleLowerCase("vi-VN");
+      if (["false", "0", "inactive", "ngưng áp dụng"].includes(normalized)) return false;
+      if (["true", "1", "active", "đang áp dụng"].includes(normalized)) return true;
+    }
+    return true;
   }
 }

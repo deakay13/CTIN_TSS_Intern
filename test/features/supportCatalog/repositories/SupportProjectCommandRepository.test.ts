@@ -10,6 +10,8 @@ describe("SupportProjectCommandRepository", () => {
     customerServiceEndAt: new Date("2027-05-27T00:00:00.000Z"),
     slaDefinitionId: 3,
     isActive: true,
+    administrativeIsActive: true,
+    etag: 'W/"3"',
     status: "Active",
   };
 
@@ -48,7 +50,8 @@ describe("SupportProjectCommandRepository", () => {
       }),
     };
 
-    return { repo, commandRepository: new SupportProjectCommandRepository(repo as any) };
+    const conditionalUpdate = jest.fn().mockResolvedValue(undefined);
+    return { repo, conditionalUpdate, commandRepository: new SupportProjectCommandRepository(repo as any, conditionalUpdate) };
   };
 
   afterEach(() => {
@@ -56,7 +59,7 @@ describe("SupportProjectCommandRepository", () => {
   });
 
   it("logs JSON diagnostics with the full table projection after an update", async () => {
-    const { commandRepository } = setup();
+    const { commandRepository, conditionalUpdate } = setup();
     const consoleSpy = jest.spyOn(console, "info").mockImplementation();
 
     const saved = await commandRepository.update(42, draft);
@@ -66,6 +69,12 @@ describe("SupportProjectCommandRepository", () => {
       slaDefinitionId: 3,
       slaDefinitionLabel: "SLA-03",
     }));
+    expect(conditionalUpdate).toHaveBeenCalledWith(
+      expect.any(String),
+      42,
+      expect.objectContaining({ IsActive: true }),
+      'W/"3"',
+    );
 
     expect(consoleSpy).toHaveBeenCalledWith(
       "[SupportProjectUpdateDiagnostics]",
@@ -130,6 +139,14 @@ describe("SupportProjectCommandRepository", () => {
       expect.any(String),
       expect.objectContaining({ DeviceIdId: { results: [21, 22] } }),
     );
+  });
+
+  it("rejects an update without a SharePoint ETag", async () => {
+    const { commandRepository, conditionalUpdate } = setup();
+
+    await expect(commandRepository.update(42, { ...draft, etag: undefined }))
+      .rejects.toThrow("Dữ liệu Dự án chưa có phiên bản cập nhật.");
+    expect(conditionalUpdate).not.toHaveBeenCalled();
   });
 
   it("resolves an imported PO code to the SharePoint lookup ID", async () => {

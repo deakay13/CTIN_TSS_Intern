@@ -21,6 +21,8 @@ import SupportCategoryRepository from "../repositories/SupportCategoryRepository
 import SupportProjectRepository from "../repositories/SupportProjectRepository";
 import AssetRepository from "../repositories/AssetRepository";
 import CatalogLookupRepository from "../repositories/CatalogLookupRepository";
+import SupportCatalogTicketUsageRepository from "../repositories/SupportCatalogTicketUsageRepository";
+import { SupportProjectConcurrencyError } from "../errors/SupportProjectConcurrencyError";
 
 
 export default class SharePointSupportCatalogManagement implements ISupportCatalogManagement {
@@ -28,6 +30,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
   private readonly projectRepo: SupportProjectRepository;
   private readonly assetRepo: AssetRepository;
   private readonly lookupRepo: CatalogLookupRepository;
+  private readonly ticketUsageRepo: SupportCatalogTicketUsageRepository;
 
 
   public constructor(context: WebPartContext) {
@@ -35,6 +38,7 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     this.projectRepo = new SupportProjectRepository(context);
     this.assetRepo = new AssetRepository(context);
     this.lookupRepo = new CatalogLookupRepository(context);
+    this.ticketUsageRepo = new SupportCatalogTicketUsageRepository(context);
 
   }
 
@@ -91,6 +95,14 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     return this.projectRepo.getByCode(code);
   }
 
+  public async hasActiveProjectsForCustomer(customerId: number): Promise<boolean> {
+    return this.projectRepo.hasActiveForCustomer(customerId);
+  }
+
+  public async hasOpenTickets(reference: Parameters<SupportCatalogTicketUsageRepository["hasOpenTickets"]>[0]): Promise<boolean> {
+    return this.ticketUsageRepo.hasOpenTickets(reference);
+  }
+
   public async linkDevicesToProject(projectId: number, serialNumbers: string[]): Promise<void> {
     if (!Number.isInteger(projectId) || projectId <= 0) {
       throw new Error("Dự án cần liên kết không hợp lệ.");
@@ -100,9 +112,6 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
     ));
     if (normalizedSerials.length === 0) return;
 
-    const project = await this.projectRepo.getById(projectId);
-    if (!project) throw new Error("Dự án cần liên kết không tồn tại.");
-
     const matchedDevices = await this.lookupRepo.findDeviceIdsBySerialNumbers(normalizedSerials);
     const matchedSerials = new Set(
       matchedDevices.map((device) => device.serialNumber.trim().toLowerCase()).filter(Boolean),
@@ -111,17 +120,41 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
       throw new Error("Có Thiết bị không tồn tại hoặc không thể phân giải theo Số Serial.");
     }
 
-    const deviceIds = Array.from(new Set([
-      ...(project.deviceIds || (project.deviceId ? [project.deviceId] : [])),
-      ...matchedDevices.map((device) => device.id),
-    ].filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0)));
+    await this.addDeviceIdsToProject(projectId, matchedDevices.map((device) => device.id));
+  }
 
-    await this.projectRepo.update(projectId, {
-      ...project,
-      deviceId: deviceIds[0],
-      deviceIds,
-    });
-    this.lookupRepo.invalidateProjectDeviceContext(projectId);
+  public async addDeviceIdsToProject(projectId: number, deviceIds: readonly number[]): Promise<ISupportProject> {
+    if (!Number.isInteger(projectId) || projectId <= 0) {
+      throw new Error("Dự án cần liên kết không hợp lệ.");
+    }
+    const normalizedDeviceIds = Array.from(new Set(
+      (deviceIds || []).map(Number).filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0),
+    ));
+    if (normalizedDeviceIds.length === 0) {
+      throw new Error("Thiết bị cần liên kết không hợp lệ.");
+    }
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const project = await this.projectRepo.getById(projectId);
+      if (!project) throw new Error("Dự án cần liên kết không tồn tại.");
+      const mergedDeviceIds = Array.from(new Set([
+        ...(project.deviceIds || (project.deviceId ? [project.deviceId] : [])),
+        ...normalizedDeviceIds,
+      ].filter((deviceId) => Number.isInteger(deviceId) && deviceId > 0)));
+
+      try {
+        const saved = await this.projectRepo.update(projectId, {
+          ...project,
+          deviceId: mergedDeviceIds[0],
+          deviceIds: mergedDeviceIds,
+        });
+        this.lookupRepo.invalidateProjectDeviceContext(projectId);
+        return saved;
+      } catch (error) {
+        if (!(error instanceof SupportProjectConcurrencyError) || attempt === 1) throw error;
+      }
+    }
+    throw new SupportProjectConcurrencyError();
   }
 
   public async saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
@@ -191,6 +224,10 @@ export default class SharePointSupportCatalogManagement implements ISupportCatal
 
   public async checkSerialExists(serialNumber: string, excludeId?: number): Promise<boolean> {
     return this.assetRepo.checkSerialExists(serialNumber, excludeId);
+  }
+
+  public async findAssetById(id: number): Promise<IAsset | undefined> {
+    return this.assetRepo.getById(id);
   }
 
   public async findDuplicateSerials(serials: string[]): Promise<Set<string>> {

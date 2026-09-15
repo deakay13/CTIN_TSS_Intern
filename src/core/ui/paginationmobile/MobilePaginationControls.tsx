@@ -75,7 +75,7 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
             aria-haspopup="listbox"
             aria-expanded={pageSizeMenuOpen}
           >
-            <span>{pageSize}/trang</span>
+            <span>{pageSize} / trang</span>
             <Icon
               iconName={pageSizeMenuOpen ? "ChevronUp" : "ChevronDown"}
               className={styles.pageSizeTriggerIcon}
@@ -105,7 +105,7 @@ export const MobilePaginationControls: React.FC<IMobilePaginationControlsProps> 
                     <Icon iconName="Accept" className={styles.pageSizeOptionIcon} />
                   )}
                   <span>
-                    {size}/trang
+                    {size} / trang
                   </span>
                 </button>
               ))}

@@ -72,6 +72,16 @@ const Badge: React.FC<{ label: string; tone: BadgeTone; iconName: string }> = ({
   </span>
 );
 
+const SlaBadge: React.FC<{ label: string; tone: BadgeTone }> = ({ label, tone }) => {
+  if (tone === "success") {
+    return <span className={styles.slaNormal}>{label}</span>;
+  }
+  if (tone === "neutral") {
+    return <span className={styles.slaNeutral}>{label}</span>;
+  }
+  return <Badge label={label} tone={tone} iconName={tone === "warning" ? "Warning" : "ErrorBadge"} />;
+};
+
 const getSlaLabel = (
   slaState: string | undefined | null,
   relationState?: ITicketQueueItem["slaRelationState"],
@@ -372,10 +382,9 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
         sortAccessor: (ticket) => ticket.slaState || "",
         render: (ticket) => (
           <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
-            <Badge
+            <SlaBadge
               label={getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
               tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
-              iconName="Clock"
             />
           </span>
         ),
@@ -473,39 +482,25 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
               aria-label={`Phiếu ${ticket.ticketNumber}: ${ticket.summary}`}
               className={styles.ticketCard}
               key={ticket.id}
+              onClick={() => onOpenTicket(ticket)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onOpenTicket(ticket);
+                }
+              }}
+              role="button"
+              tabIndex={0}
             >
               <div className={styles.cardHeader}>
-                <button
-                  aria-label={`Mở chi tiết ${ticket.ticketNumber}`}
-                  className={styles.ticketLink}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onOpenTicket(ticket);
-                  }}
-                  type="button"
-                >
+                <span className={styles.ticketCodeTag}>
                   {ticket.ticketNumber}
-                </button>
-                <div className={styles.cardHeaderActions}>
-                  <Badge
-                    label={presentation.label}
-                    tone={presentation.tone}
-                    iconName="CircleFill"
-                  />
-                  <div className={styles.cardActionWrapper}>
-                    <IconButton
-                      ariaLabel={`Thao tác cho phiếu ${ticket.ticketNumber}`}
-                      className={styles.overflowActionButton}
-                      disabled={executingTicketId === ticket.id}
-                      iconProps={{ iconName: "MoreVertical" }}
-                      menuProps={{
-                        directionalHint: DirectionalHint.bottomRightEdge,
-                        items: getTicketActionItems(ticket),
-                      }}
-                      title="Thao tác nhanh"
-                    />
-                  </div>
-                </div>
+                </span>
+                <Badge
+                  label={presentation.label}
+                  tone={presentation.tone}
+                  iconName="CircleFill"
+                />
               </div>
               <span
                 className={styles.summary}
@@ -547,10 +542,9 @@ export const TicketQueue: React.FC<ITicketQueueProps> = ({
                   )}
                 </span>
                 <span title={ticket.slaRelationMessage || ticket.slaConfigurationError}>
-                  <Badge
+                  <SlaBadge
                     label={`SLA: ${getSlaLabel(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}`}
                     tone={getSlaTone(ticket.slaState, ticket.slaRelationState, ticket.slaConfigurationError)}
-                    iconName="Clock"
                   />
                 </span>
               </div>

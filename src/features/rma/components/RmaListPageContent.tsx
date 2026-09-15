@@ -16,21 +16,67 @@ import DateField from "@core/ui/DateField/DateField";
 import { SidePanel } from "@core/ui/SidePanel";
 import { PaginationControls } from "@core/ui/pagination";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import { ActionButton } from "@core/ui/buttons";
 import type { IRmaActor } from "../domain/RmaCommands";
 import { buildRmaStatusBarModel } from "../domain/RmaStatusBarModel";
 import type { IRmaCaseListItem, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
+import type { IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
 import type { RmaCaseService } from "../services/RmaCaseService";
 import { useRmaListVM } from "../viewmodels/useRmaListVM";
 import { RmaOverflowActions, type IRmaOverflowAction } from "./RmaOverflowActions";
 import { RmaFilter, type IRmaFilterChip } from "./RmaFilter/RmaFilter";
+import { useRegisterMobileActions, type IMobileActionItem } from "@features/layout/dynamicActions";
 import styles from "../styles/Rma.module.scss";
 
 export interface IRmaListPageContentProps {
   readonly actor: IRmaActor;
-  readonly service: Pick<RmaCaseService, "listPage">;
+  readonly service: Pick<RmaCaseService, "listPage" | "getOperationalSummary">;
   readonly initialDeviceId?: number;
   readonly onOpen: (rmaCaseId: number) => void;
 }
+
+interface IRmaSummaryCardProps {
+  readonly label: string;
+  readonly description: string;
+  readonly iconName: string;
+  readonly color: string;
+  readonly summary?: IRmaOperationalSummary;
+  readonly state: "loading" | "ready" | "error";
+  readonly countKey: keyof IRmaOperationalSummary;
+  readonly onClick: () => void;
+}
+
+const RmaSummaryCard: React.FC<IRmaSummaryCardProps> = ({
+  label,
+  description,
+  iconName,
+  color,
+  summary,
+  state,
+  countKey,
+  onClick,
+}) => {
+  const count = state === "ready" && summary ? summary[countKey] : "—";
+  return (
+    <button
+      type="button"
+      className={styles.summaryCard}
+      style={{ borderTopColor: color }}
+      onClick={onClick}
+      disabled={state === "loading"}
+      title={description}
+      aria-label={`${label}: ${state === "ready" ? count : state === "error" ? "không tải được" : "đang tải"}. ${description}`}
+    >
+      <div className={styles.summaryCardHeader}>
+        <Icon iconName={iconName} className={styles.summaryCardIcon} style={{ color }} aria-hidden="true" />
+        <span className={styles.summaryCardLabel}>{label}</span>
+      </div>
+      <div className={styles.summaryCardBottom}>
+        <strong className={styles.summaryCardValue}>{count}</strong>
+      </div>
+    </button>
+  );
+};
 
 const RMA_STATUS_OPTIONS: IDropdownOption[] = [
   { key: "all", text: "Tất cả" },
@@ -460,14 +506,129 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
     return chips;
   }, [initialDeviceId, vm]);
 
+  const [hasLoadedOnce, setHasLoadedOnce] = React.useState(false);
+
+  React.useEffect(() => {
+    if (vm.state === "ready") {
+      setHasLoadedOnce(true);
+    }
+  }, [vm.state]);
+
+  const isInitialLoading = !hasLoadedOnce && vm.state === "loading" && vm.items.length === 0;
+  const isInitialError = !hasLoadedOnce && !isInitialLoading && !!vm.error && vm.items.length === 0;
+
+  const actions = (
+    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+      <ActionButton
+        iconName="Refresh"
+        label="Làm mới"
+        variant="ghost"
+        loading={vm.state === "loading"}
+        disabled={vm.state === "loading"}
+        onClick={() => {
+          void vm.retry();
+          void vm.retrySummary();
+        }}
+      />
+    </div>
+  );
+
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
+    {
+      id: "rma:list:refresh",
+      label: "Làm mới",
+      iconName: "Refresh",
+      onInvoke: () => {
+        void vm.retry();
+        void vm.retrySummary();
+      },
+      disabled: vm.state === "loading" || vm.summaryState === "loading",
+      loading: vm.state === "loading" || vm.summaryState === "loading",
+      ariaLabel: "Làm mới danh sách hồ sơ RMA",
+    },
+    {
+      id: "rma:list:advanced-filter",
+      label: "Bộ lọc nâng cao",
+      iconName: "Filter",
+      intent: "primary",
+      badgeText: mobileTotalFilterCount > 0 ? mobileTotalFilterCount : undefined,
+      onInvoke: () => setIsPanelOpen(true),
+      ariaLabel: "Mở bộ lọc nâng cao",
+    },
+  ], [mobileTotalFilterCount, vm]);
+  useRegisterMobileActions("rma:list", mobileActions);
+
   return (
-    <PageLayout title="RMA" description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket.">
-      <div className={styles.surface}>
-        {initialDeviceId && (
-          <div className={styles.consistencyInfo} role="status">
-            Đang lọc lịch sử RMA theo thiết bị #{initialDeviceId}.
-          </div>
-        )}
+    <PageLayout
+      title="RMA"
+      description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket."
+      actions={isMobile ? undefined : actions}
+    >
+      {isInitialLoading ? (
+        <PageState kind="loading" message="Đang tải dữ liệu hồ sơ RMA..." />
+      ) : isInitialError ? (
+        <PageState
+          kind="error"
+          message={vm.error || "Không thể tải danh sách hồ sơ RMA."}
+          action={{ label: "Thử lại", onClick: () => { void vm.retry(); void vm.retrySummary(); } }}
+        />
+      ) : (
+        <div className={styles.surface}>
+          {initialDeviceId && (
+            <div className={styles.consistencyInfo} role="status">
+              Đang lọc lịch sử RMA theo thiết bị #{initialDeviceId}.
+            </div>
+          )}
+
+          <section className={styles.summaryGrid} aria-label="Tóm tắt vận hành RMA" aria-busy={vm.summaryState === "loading"}>
+            <RmaSummaryCard
+              label="Tổng hồ sơ RMA"
+              description="Xem toàn bộ hồ sơ RMA mà bạn có quyền theo dõi."
+              iconName="Archive"
+              color="#0078d4"
+              summary={vm.summary}
+              state={vm.summaryState}
+              countKey="total"
+              onClick={() => vm.applySummaryFilter()}
+            />
+            <RmaSummaryCard
+              label="Hãng đang xử lý"
+              description="Các hồ sơ đã gửi hãng hoặc đang được hãng xử lý."
+              iconName="Sync"
+              color="#2563eb"
+              summary={vm.summary}
+              state={vm.summaryState}
+              countKey="vendorProcessing"
+              onClick={() => vm.applySummaryFilter({ statuses: ["SubmittedToVendor", "VendorProcessing"] })}
+            />
+            <RmaSummaryCard
+              label="Chờ bàn giao / lắp đặt"
+              description="Thiết bị tốt đã về CTIN và cần hoàn tất với khách hàng."
+              iconName="Package"
+              color="#107c41"
+              summary={vm.summary}
+              state={vm.summaryState}
+              countKey="awaitingInstallation"
+              onClick={() => vm.applySummaryFilter({ statuses: ["GoodDeviceReceived"] })}
+            />
+            <RmaSummaryCard
+              label="Quá hạn xử lý ≥ 15 ngày"
+              description="Tính từ ngày gửi hãng; có thể trùng các nhóm vận hành khác."
+              iconName="Warning"
+              color="#ef4444"
+              summary={vm.summary}
+              state={vm.summaryState}
+              countKey="overdue"
+              onClick={() => vm.applySummaryFilter({ daysFilter: "gt15" })}
+            />
+          </section>
+
+          {vm.summaryState === "error" && (
+            <div className={styles.summaryError} role="alert">
+              <span>{vm.summaryError || "Không thể tải thống kê vận hành RMA."}</span>
+              <DefaultButton text="Thử lại" onClick={() => void vm.retrySummary()} />
+            </div>
+          )}
 
         <RmaFilter
           keyword={vm.filters.keyword}
@@ -582,13 +743,14 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
           </>
         )}
       </div>
+    )}
 
       <SidePanel
         isOpen={isPanelOpen}
         onClose={() => setIsPanelOpen(false)}
         title={isMobile ? "Bộ lọc" : "Bộ lọc nâng cao"}
         headerIcon="Filter"
-        width="narrow"
+        width="medium"
         allowFullscreen={true}
         footer={
           <div style={{ display: "flex", gap: 8, width: "100%" }}>
@@ -653,8 +815,8 @@ export const RmaListPageContent: React.FC<IRmaListPageContentProps> = ({ actor, 
             <label className={formControlStyles.fieldLabel}>Kỹ sư phụ trách</label>
             <input
               type="text"
-              className={formControlStyles.inputControl}
-              placeholder="Tên hoặc email người phụ trách..."
+              className={`${formControlStyles.inputControl} ${styles.filterOwnerInput}`}
+              placeholder="Nhập tên hoặc email..."
               value={vm.filters.ownerKeyword || ""}
               onChange={(e) => vm.setFilter("ownerKeyword", e.target.value)}
             />

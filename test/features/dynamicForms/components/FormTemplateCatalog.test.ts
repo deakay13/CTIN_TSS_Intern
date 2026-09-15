@@ -4,6 +4,7 @@ import { initializeIcons } from "@fluentui/react/lib/Icons";
 import { ResponsiveMode, setResponsiveMode } from "@fluentui/react";
 import type { IFormTemplateVersion } from "@features/dynamicForms";
 import { FormTemplateCatalog } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalog";
+import { FormTemplateCatalogFilter } from "@features/dynamicForms/components/FormTemplateCatalog/FormTemplateCatalogFilter";
 
 beforeAll(() => {
   initializeIcons(undefined, { disableWarnings: true });
@@ -201,5 +202,43 @@ describe("FormTemplateCatalog", () => {
 
     expect(JSON.stringify(renderer.toJSON())).toContain("Chưa có biểu mẫu");
     renderer.unmount();
+  });
+
+  describe("FormTemplateCatalogFilter", () => {
+    it("renders modern toolbar with search, dropdown fields and clear button", () => {
+      const onSearch = jest.fn();
+      const onSelectAction = jest.fn();
+      const onSelectScope = jest.fn();
+      const onSelectStatus = jest.fn();
+      const onClearFilters = jest.fn();
+
+      const renderer = create(
+        React.createElement(FormTemplateCatalogFilter, {
+          search: "test",
+          onSearch,
+          selectedAction: "Create",
+          onSelectAction,
+          selectedScope: "Default",
+          onSelectScope,
+          selectedStatus: "Draft",
+          onSelectStatus,
+          onClearFilters,
+        }),
+      );
+
+      // SearchBox
+      const searchBox = renderer.root.findByProps({ placeholder: "Tìm kiếm biểu mẫu..." });
+      expect(searchBox.props.value).toBe("test");
+      searchBox.props.onChange("new search");
+      expect(onSearch).toHaveBeenCalledWith("new search");
+
+      // Clear button
+      const clearBtn = renderer.root.findByProps({ label: "Xóa bộ lọc" });
+      expect(clearBtn).toBeDefined();
+      clearBtn.props.onClick();
+      expect(onClearFilters).toHaveBeenCalledTimes(1);
+
+      renderer.unmount();
+    });
   });
 });

@@ -201,3 +201,39 @@
 .mobileLegacyTag {
   margin-top: 8px;
 }
+
+.emptyStateCard {
+  :global {
+    div[role="status"] {
+      min-height: unset;
+      padding: 28px 24px;
+      border-radius: 8px;
+      border: 1px dashed #a4b8cc;
+      background: #f8f9fa;
+      box-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.05);
+
+      @media (max-width: 768px) {
+        padding: 20px 16px;
+      }
+
+      div[class*="iconContainer"] {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 10px;
+        background-color: #f1f5f9;
+
+        i {
+          font-size: 24px;
+          color: #64748b;
+        }
+      }
+
+      p[class*="message"] {
+        font-size: 14px;
+        color: #323130;
+        font-weight: 500;
+        line-height: 20px;
+      }
+    }
+  }
+}

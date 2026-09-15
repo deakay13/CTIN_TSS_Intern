@@ -22,6 +22,20 @@ export default class AssetService {
   private async saveValidated(draft: IAssetDraft, id?: number): Promise<IAsset> {
     const asset = this.normalize(draft);
 
+    if (id !== undefined) {
+      const currentAsset = this.catalog.findAssetById
+        ? await this.catalog.findAssetById(id)
+        : (await this.catalog.listAssets()).find((item) => item.id === id);
+      if (currentAsset?.status === "Operating" && asset.status !== "Operating") {
+        if (!this.catalog.hasOpenTickets) {
+          throw new Error("Hệ thống chưa hỗ trợ kiểm tra Ticket trước khi đổi trạng thái Thiết bị.");
+        }
+        if (await this.catalog.hasOpenTickets({ deviceId: id })) {
+          throw new Error("Không thể đổi trạng thái Thiết bị vì vẫn còn Ticket đang mở.");
+        }
+      }
+    }
+
     if (asset.supportProjectId) {
       const projects = await this.catalog.listProjects();
       if (!projects.some((p) => p.id === asset.supportProjectId)) {

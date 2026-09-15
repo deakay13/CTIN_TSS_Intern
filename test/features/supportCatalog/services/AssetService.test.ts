@@ -15,6 +15,7 @@ const mockCatalog = (existingProjects: any[] = [], existingAssets: any[] = [], e
   linkDevicesToProject: jest.fn().mockResolvedValue(undefined),
   listCategories: jest.fn().mockResolvedValue([]),
   saveCategory: jest.fn(),
+  hasOpenTickets: jest.fn().mockResolvedValue(false),
   listDeviceReplacements: jest.fn().mockResolvedValue(existingReplacements),
   saveDeviceReplacement: jest.fn().mockImplementation(async (draft) => ({ ...draft, id: 99 })),
 } as unknown as jest.Mocked<ISupportCatalogManagement>);
@@ -23,6 +24,22 @@ describe("AssetService (TSS_Devices & TSS_DeviceReplacements Validation)", () =>
   const defaultProjects = [{ id: 10, code: "DA-2026-01", customerName: "VNPT" }];
 
   describe("TSS_Devices Validation", () => {
+    it("blocks leaving Operating while the Device has an open Ticket", async () => {
+      const catalog = mockCatalog(defaultProjects, [{
+        id: 5, assetCode: "TB-005", assetName: "Thiết bị 5", serialNumber: "SN-005",
+        partNumber: "PN-005", vendorName: "Cisco", status: "Operating",
+      }]);
+      catalog.findAssetById = jest.fn().mockResolvedValue((await catalog.listAssets())[0]);
+      catalog.hasOpenTickets = jest.fn().mockResolvedValue(true);
+      const service = new AssetService(catalog, allowAllAuthorizer);
+
+      await expect(service.save({
+        assetCode: "TB-005", assetName: "Thiết bị 5", serialNumber: "SN-005",
+        partNumber: "PN-005", vendorName: "Cisco", status: "Retired",
+      }, 5)).rejects.toThrow("Không thể đổi trạng thái Thiết bị vì vẫn còn Ticket đang mở");
+      expect(catalog.saveAsset).not.toHaveBeenCalled();
+    });
+
     it("throws error when assetCode is empty", async () => {
       const service = new AssetService(mockCatalog(defaultProjects), allowAllAuthorizer);
       await expect(service.save({

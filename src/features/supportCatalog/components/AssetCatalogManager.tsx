@@ -2,6 +2,7 @@ import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@core/hooks";
+import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { usePagination } from "@core/ui/pagination";
@@ -128,52 +129,70 @@ export const AssetCatalogManager: React.FC<IAssetCatalogManagerProps> = ({
     navigate(target.path, { state: target.state });
   }, [formVM.closeModal, formVM.creationContext?.customerCode, navigate]);
 
+  const isInitialLoading = (vm.isLoading && (!vm.records || vm.records.length === 0)) || summaryLoading;
+  const isInitialError = !isInitialLoading && !!vm.error && (!vm.records || vm.records.length === 0);
+
   return (
     <>
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && !isMobile && (
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-          <InlineAlert type="error" message={vm.error} />
-          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
-        </div>
-      )}
-      <AssetMetricCards 
-        summaryLoading={summaryLoading} 
-        totalCount={totalCount} 
-        operatingCount={operatingCount} 
-        replacedCount={replacedCount} 
-        retiredCount={retiredCount} 
-        vendorSupportExpiredCount={vendorSupportExpiredCount}
-        vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
-        vendorSupportActiveCount={vendorSupportActiveCount}
-      />
+      {isInitialLoading ? (
+        <PageState kind="loading" message="Đang tải danh mục Thiết bị..." />
+      ) : isInitialError ? (
+        <PageState
+          kind="error"
+          message={vm.error || "Không thể tải danh sách Thiết bị."}
+          action={{
+            label: "Thử lại",
+            onClick: () => { void vm.reload(); },
+          }}
+        />
+      ) : (
+        <>
+          {vm.error && !isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+              <InlineAlert type="error" message={vm.error} />
+              <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+            </div>
+          )}
+          <AssetMetricCards 
+            summaryLoading={summaryLoading} 
+            totalCount={totalCount} 
+            operatingCount={operatingCount} 
+            replacedCount={replacedCount} 
+            retiredCount={retiredCount} 
+            vendorSupportExpiredCount={vendorSupportExpiredCount}
+            vendorSupportNotPurchasedCount={vendorSupportNotPurchasedCount}
+            vendorSupportActiveCount={vendorSupportActiveCount}
+          />
 
-      <AssetListSection
-        isMobile={isMobile}
-        isTablet={isTablet}
-        hasContext={hasContext}
-        contextMessage={contextMessage}
-        contextFilter={contextFilter}
-        onClearContext={onClearContext}
-        listVM={listVM}
-        vm={vm}
-        pagination={pagination}
-        vendorOptions={vendorOptions}
-        statusOptions={statusOptions}
-        STATUS_LABELS={STATUS_LABELS}
-        hasManageRole={hasManageRole}
-        canViewProjects={canViewProjects}
-        canCreateProjects={canCreateProjects}
-        dynamicVendorOptions={dynamicVendorOptions}
-        nextProjectCreation={nextProjectCreation}
-        onContinueToProject={continueToProject}
-        onDismissNextProject={dismissNextProjectCreation}
-        onCreateProject={createProjectForDevice}
-        formVM={formVM}
-        handleEdit={handleEdit}
-        rmaHistoryNavigation={rmaHistoryNavigation}
-        totalCount={totalCount}
-      />
+          <AssetListSection
+            isMobile={isMobile}
+            isTablet={isTablet}
+            hasContext={hasContext}
+            contextMessage={contextMessage}
+            contextFilter={contextFilter}
+            onClearContext={onClearContext}
+            listVM={listVM}
+            vm={vm}
+            pagination={pagination}
+            vendorOptions={vendorOptions}
+            statusOptions={statusOptions}
+            STATUS_LABELS={STATUS_LABELS}
+            hasManageRole={hasManageRole}
+            canViewProjects={canViewProjects}
+            canCreateProjects={canCreateProjects}
+            dynamicVendorOptions={dynamicVendorOptions}
+            nextProjectCreation={nextProjectCreation}
+            onContinueToProject={continueToProject}
+            onDismissNextProject={dismissNextProjectCreation}
+            onCreateProject={createProjectForDevice}
+            formVM={formVM}
+            handleEdit={handleEdit}
+            rmaHistoryNavigation={rmaHistoryNavigation}
+            totalCount={totalCount}
+          />
+        </>
+      )}
 
       <AssetModals
         formVM={formVM}

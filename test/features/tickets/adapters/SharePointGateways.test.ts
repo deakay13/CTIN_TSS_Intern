@@ -130,9 +130,9 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getAllItems).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          filter: "CustomerIdId eq 52",
+          filter: "CustomerIdId eq 52 and IsActive eq 1",
           expand: ["CustomerId", "DeviceId"],
-          select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+          select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
         }),
       );
     });

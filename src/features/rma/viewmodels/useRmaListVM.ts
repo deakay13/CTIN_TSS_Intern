@@ -2,6 +2,7 @@ import * as React from "react";
 
 import type { IRmaActor } from "../domain/RmaCommands";
 import type { IRmaCaseListItem, IRmaListQuery, RmaOutcome, RmaStatus } from "../domain/RmaTypes";
+import { getRmaSubmittedDays, type IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
 import type { RmaCaseService } from "../services/RmaCaseService";
 
 export interface IRmaListFilters {
@@ -19,7 +20,7 @@ export interface IRmaListFilters {
 
 export interface IRmaListVMOptions {
   readonly actor: IRmaActor;
-  readonly service: Pick<RmaCaseService, "listPage">;
+  readonly service: Pick<RmaCaseService, "listPage" | "getOperationalSummary">;
   readonly pageSize?: number;
   readonly searchDelayMs?: number;
   readonly initialDeviceId?: number;
@@ -35,12 +36,6 @@ const emptyFilters = (initialDeviceId?: number): IRmaListFilters => ({
   daysFilter: "all",
   deviceId: initialDeviceId,
 });
-
-const calculateOpenDays = (item: IRmaCaseListItem): number => {
-  const start = new Date(`${item.rmaCreatedAt.slice(0, 10)}T00:00:00`);
-  const end = item.closedAt ? new Date(item.closedAt) : new Date();
-  return Math.max(0, Math.floor((end.getTime() - start.getTime()) / 86400000));
-};
 
 const parseDateToTimestamp = (ddmmyyyy?: string): number | undefined => {
   if (!ddmmyyyy) return undefined;
@@ -62,6 +57,10 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
   const [cursorIndex, setCursorIndex] = React.useState(0);
   const [nextLink, setNextLink] = React.useState<string>();
   const requestRef = React.useRef(0);
+  const summaryRequestRef = React.useRef(0);
+  const [summary, setSummary] = React.useState<IRmaOperationalSummary>();
+  const [summaryState, setSummaryState] = React.useState<"loading" | "ready" | "error">("loading");
+  const [summaryError, setSummaryError] = React.useState<string>();
 
   const load = React.useCallback(async (
     applied: IRmaListFilters,
@@ -97,6 +96,26 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
   React.useEffect(() => {
     void load(appliedFilters, cursorHistory[cursorIndex], pageSize);
   }, [appliedFilters, cursorHistory, cursorIndex, load, pageSize]);
+
+  const loadSummary = React.useCallback(async (): Promise<void> => {
+    const requestId = ++summaryRequestRef.current;
+    setSummaryState("loading");
+    setSummaryError(undefined);
+    try {
+      const nextSummary = await service.getOperationalSummary(actor);
+      if (requestId !== summaryRequestRef.current) return;
+      setSummary(nextSummary);
+      setSummaryState("ready");
+    } catch (caught) {
+      if (requestId !== summaryRequestRef.current) return;
+      setSummaryError(caught instanceof Error ? caught.message : "Không thể tải thống kê vận hành RMA.");
+      setSummaryState("error");
+    }
+  }, [actor, service]);
+
+  React.useEffect(() => {
+    void loadSummary();
+  }, [loadSummary]);
 
   React.useEffect(() => {
     if (filters.keyword === appliedFilters.keyword) return undefined;
@@ -197,7 +216,7 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
     }
     if (appliedFilters.daysFilter && appliedFilters.daysFilter !== "all") {
       const threshold = appliedFilters.daysFilter === "gt7" ? 7 : appliedFilters.daysFilter === "gt15" ? 15 : 30;
-      result = result.filter((item) => calculateOpenDays(item) >= threshold);
+      result = result.filter((item) => (getRmaSubmittedDays(item) || 0) >= threshold);
     }
     return result;
   }, [rawItems, appliedFilters.ownerKeyword, appliedFilters.startDate, appliedFilters.endDate, appliedFilters.daysFilter]);
@@ -209,8 +228,19 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
     Boolean(filters.daysFilter && filters.daysFilter !== "all"),
   ].filter(Boolean).length;
 
+  const applySummaryFilter = React.useCallback((overrides?: Partial<IRmaListFilters>): void => {
+    const next = { ...emptyFilters(initialDeviceId), ...overrides };
+    setFilters(next);
+    setAppliedFilters(next);
+    setCursorHistory([undefined]);
+    setCursorIndex(0);
+  }, [initialDeviceId]);
+
   return {
     items,
+    summary,
+    summaryState,
+    summaryError,
     state,
     error,
     filters,
@@ -224,10 +254,12 @@ export const useRmaListVM = ({ actor, service, pageSize: initialPageSize = 50, s
     hasPrevious: cursorIndex > 0,
     setFilter,
     apply,
+    applySummaryFilter,
     reset,
     resetAdvanced,
     next,
     previous,
     retry: () => load(appliedFilters, cursorHistory[cursorIndex], pageSize),
+    retrySummary: loadSummary,
   };
 };

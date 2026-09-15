@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import { SUPPORT_REGIONS, formatRegionDisplay } from "@features/supportCore";
@@ -180,31 +181,47 @@ export const ManagedCategories: React.FC<
       ? filteredCategories.filter((c) => !c.isActive).length 
       : (categoryMetrics?.inactiveCount ?? vm.records.filter((c) => !c.isActive).length);
 
-    const regionOptions = [{ value: "", label: "Tất cả" }, ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-    const serviceGroupOptions = [{ value: "", label: "Tất cả" }, ...dynamicServiceGroups.map((g) => ({ value: g, label: g }))];
+    const regionOptions = [{ value: "", label: "Tất cả khu vực" }, ...dynamicRegions.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+    const serviceGroupOptions = [{ value: "", label: "Tất cả nhóm dịch vụ" }, ...dynamicServiceGroups.map((g) => ({ value: g, label: g }))];
     const regionFormOptions = dynamicRegions.map((r) => ({ value: r, label: r }));
     const serviceGroupFormOptions = dynamicServiceGroups.map((g) => ({ value: g, label: g }));
-    const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Hoạt động" }, { value: "inactive", label: "Không hoạt động" }];
+    const statusOptions = [{ value: "all", label: "Tất cả trạng thái" }, { value: "active", label: "Hoạt động" }, { value: "inactive", label: "Không hoạt động" }];
+
+    const isInitialLoading = (vm.isLoading && (!vm.records || vm.records.length === 0)) || isMetricsLoading;
+    const isInitialError = !isInitialLoading && !!vm.error && (!vm.records || vm.records.length === 0);
 
     return (
       <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
         <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-        {vm.error && !isMobile && (
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <InlineAlert type="error" message={vm.error} />
-            <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
-          </div>
-        )}
-        <CategoryMetricCards 
-          totalCount={totalCount} 
-          activeCount={activeCount} 
-          inactiveCount={inactiveCount} 
-          isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} 
-          isLoading={vm.isLoading || isMetricsLoading}
-          activeStatus={listFilters.selectedStatus}
-          onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
-        />
-        <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
+        {isInitialLoading ? (
+          <PageState kind="loading" message="Đang tải danh mục Khách hàng..." />
+        ) : isInitialError ? (
+          <PageState
+            kind="error"
+            message={vm.error || "Không thể tải danh sách Khách hàng."}
+            action={{
+              label: "Thử lại",
+              onClick: () => { void vm.reload(); },
+            }}
+          />
+        ) : (
+          <>
+            {vm.error && !isMobile && (
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <InlineAlert type="error" message={vm.error} />
+                <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+              </div>
+            )}
+            <CategoryMetricCards 
+              totalCount={totalCount} 
+              activeCount={activeCount} 
+              inactiveCount={inactiveCount} 
+              isCursorPaging={vm.isCursorPaging && !requiresCompleteDataset} 
+              isLoading={vm.isLoading || isMetricsLoading}
+              activeStatus={listFilters.selectedStatus}
+              onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
+            />
+            <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
           {nextCustomer && (
             <MdmNextStepPrompt
               step={1}
@@ -290,12 +307,15 @@ export const ManagedCategories: React.FC<
             />
           )}
         </div>
+        </>
+        )}
 
         <CategoryFormModal
-          isOpen={formVM.isModalOpen} onClose={() => formVM.setIsModalOpen(false)} editingId={formVM.editingId}
+          isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
           draft={formVM.draft} setDraft={formVM.setDraft} formError={formVM.formError} vmError={vm.error}
           isSaving={vm.isSaving} onSubmit={formVM.handleSave} isMobile={isMobile} isTablet={isTablet}
           regionFormOptions={regionFormOptions} serviceGroupFormOptions={serviceGroupFormOptions}
+          isConfirmationOpen={formVM.isConfirmationOpen} onConfirmSave={formVM.confirmSave} onCancelConfirmation={formVM.cancelConfirmation}
         />
       </PageLayout>
     );

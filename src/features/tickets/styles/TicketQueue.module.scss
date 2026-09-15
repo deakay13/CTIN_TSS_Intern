@@ -98,7 +98,7 @@
 }
 
 .scopeText {
-  color: #64748b;
+  color: #334155;
   font-weight: 400;
 }
 
@@ -214,6 +214,10 @@
   font-size: 10px;
 }
 
+.badge :global([class*="ms-Icon--CircleFill"]) {
+  font-size: 7px;
+}
+
 .badgeSuccess {
   background: #dff6dd;
   border-color: #b7dfb5;
@@ -262,24 +266,69 @@
   color: #424242;
 }
 
+.slaNormal {
+  color: #15803d;
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.slaNeutral {
+  color: #64748b;
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.ticketCodeTag {
+  align-items: center;
+  background-color: #f1f5f9;
+  border-radius: 6px;
+  color: #1e40af;
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.3;
+  padding: 3px 8px;
+  user-select: none;
+}
+
 .ticketCard {
   background: #fff;
   border: 1px solid #e1dfdd;
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
   color: inherit;
+  cursor: pointer;
   display: grid;
   gap: 10px;
   min-width: 0;
+  outline: none;
   padding: 14px 16px;
   text-align: left;
-  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
 }
 
 .ticketCard:hover {
   background: #f8fafc;
   border-color: #b9d8ef;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.ticketCard:active {
+  background-color: #f1f5f9;
+  transform: scale(0.995);
+}
+
+.ticketCard:focus-visible {
+  border-color: #0078d4;
+  box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.25);
+  outline: none;
 }
 
 .cardHeader {
@@ -325,7 +374,7 @@
 }
 
 .scopeProject {
-  color: #64748b;
+  color: #334155;
 }
 
 .cardMeta {
@@ -360,9 +409,37 @@
 }
 
 .paginationShell :global([class*="pageSizeTrigger"]) {
-  height: 28px;
-  width: auto;
-  min-width: auto;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  line-height: 1 !important;
+  padding: 0 8px !important;
+  gap: 5px !important;
+  vertical-align: middle !important;
+  width: auto !important;
+  min-width: auto !important;
+
+  > span {
+    display: inline-flex !important;
+    align-items: center !important;
+    line-height: 1 !important;
+    font-size: 11.5px !important;
+  }
+
+  :global(.ms-Icon),
+  :global([class*="pageSizeTriggerIcon"]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    height: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
 }
 
 .paginationShell :global([class*="pageSizeOption"]) {
@@ -429,7 +506,16 @@
     gap: 6px;
   }
 
-  .summary,
+  .summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: normal;
+  }
+
   .scopeText,
   .cardScope {
     white-space: normal;

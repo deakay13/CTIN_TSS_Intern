@@ -10,6 +10,12 @@ export interface IDeviceOptionPage {
 export type IAssetDraft = Omit<IAsset, "id"> & { supportProjectId?: number };
 export type ISupportCategoryDraft = Omit<ISupportCategory, "id">;
 
+export interface IOpenTicketReference {
+  readonly customerId?: number;
+  readonly projectId?: number;
+  readonly deviceId?: number;
+}
+
 export interface IAssetListPageRequest {
   readonly pageSize: number;
   readonly nextLink?: string;
@@ -72,6 +78,8 @@ export interface ISupportCatalogManagement {
     expiredCount: number; 
   }>;
   findProjectByCode?(code: string): Promise<ISupportProject | undefined>;
+  hasActiveProjectsForCustomer?(customerId: number): Promise<boolean>;
+  hasOpenTickets?(reference: IOpenTicketReference): Promise<boolean>;
   saveProject(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject>;
   listAssets(): Promise<readonly IAsset[]>;
   listAssetsByProject?(projectId: number): Promise<readonly IAsset[]>;
@@ -88,9 +96,11 @@ export interface ISupportCatalogManagement {
   }>;
   checkAssetCodeExists?(assetCode: string, excludeId?: number): Promise<boolean>;
   checkSerialExists?(serialNumber: string, excludeId?: number): Promise<boolean>;
+  findAssetById?(id: number): Promise<IAsset | undefined>;
   findDuplicateSerials?(serials: string[]): Promise<Set<string>>;
   saveAsset(draft: IAssetDraft, id?: number): Promise<IAsset>;
   linkDevicesToProject?(projectId: number, serialNumbers: string[]): Promise<void>;
+  addDeviceIdsToProject?(projectId: number, deviceIds: readonly number[]): Promise<ISupportProject>;
   listCategories(): Promise<readonly ISupportCategory[]>;
   listCategoriesPage?(request: ICategoryListPageRequest): Promise<ICategoryListPage>;
   getCategoryTotalCount?(): Promise<number>;

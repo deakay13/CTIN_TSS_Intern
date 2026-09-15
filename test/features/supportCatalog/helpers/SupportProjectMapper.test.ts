@@ -13,6 +13,8 @@ describe("SupportProjectMapper - Unit Tests", () => {
         ServiceEndDate: "2026-12-31T23:59:59Z",
         SlaDefinitionId: { Id: 5, SlaCode: "SLA-GOLD", Title: "SLA Vàng - 4h Response" },
         Status: "Active",
+        IsActive: true,
+        "@odata.etag": 'W/"7"',
       };
 
       const result = SupportProjectMapper.mapProject(mockItem);
@@ -26,6 +28,24 @@ describe("SupportProjectMapper - Unit Tests", () => {
       expect(result.slaDefinitionLabel).toBe("SLA-GOLD");
       expect(result.isActive).toBe(true);
       expect(result.status).toBe("Active");
+      expect(result.administrativeIsActive).toBe(true);
+      expect(result.etag).toBe('W/"7"');
+    });
+
+    it("keeps explicit inactive state even when the service window is current", () => {
+      const result = SupportProjectMapper.mapProject({
+        Id: 106,
+        ProjectCode: "PRJ-INACTIVE",
+        ProjectName: "Inactive project",
+        CustomerId: { Id: 1, CustomerName: "Khách hàng A" },
+        ServiceStartDate: "2020-01-01T00:00:00.000Z",
+        ServiceEndDate: "2099-12-31T00:00:00.000Z",
+        IsActive: false,
+      });
+
+      expect(result.administrativeIsActive).toBe(false);
+      expect(result.isActive).toBe(false);
+      expect(result.status).toBe("Inactive");
     });
 
     it("keeps numerical SLA IDs when the expanded lookup is unavailable", () => {

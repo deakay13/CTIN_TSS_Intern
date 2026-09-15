@@ -9,6 +9,7 @@ import { type IAssetFormValues, EMPTY_DRAFT } from "../../viewmodels/useAssetFor
 import { type AssetStatus } from "../../models/IAsset";
 import { type IAssetCreationContext } from "../../viewmodels/useAssetForm";
 import { MdmLockedRelationField } from "../../ui/MdmLockedRelationField";
+import { ConfirmDialog } from "@core/ui/fields";
 
 const parseDateFilter = (val?: string): Date | null => {
   if (!val || !val.trim()) return null;
@@ -39,6 +40,9 @@ export interface IAssetFormModalProps {
   statusFormOptions: any[];
   creationContext?: IAssetCreationContext;
   onSkipDevice?: () => void;
+  isConfirmationOpen?: boolean;
+  onConfirmSave?: () => void | Promise<void>;
+  onCancelConfirmation?: () => void;
 }
 
 export const getAssetPrimaryGridColumns = (isMobile: boolean, isTablet: boolean): string =>
@@ -51,7 +55,8 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 
 export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext, onSkipDevice
+  isMobile, isTablet, projectFormOptions, vendorFormOptions, statusFormOptions, creationContext, onSkipDevice,
+  isConfirmationOpen = false, onConfirmSave, onCancelConfirmation,
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -73,6 +78,7 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
   }, [isOpen]);
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -149,5 +155,15 @@ export const AssetFormModal: React.FC<IAssetFormModalProps> = ({
         </div>
       </form>
     </Modal>
+    <ConfirmDialog
+      open={isConfirmationOpen}
+      title="Xác nhận đổi trạng thái Thiết bị"
+      subText="Đổi trạng thái Thiết bị có thể ảnh hưởng đến Ticket đang mở. Bạn có chắc chắn muốn tiếp tục?"
+      confirmLabel="Xác nhận"
+      cancelLabel="Huỷ"
+      onConfirm={() => { void onConfirmSave?.(); }}
+      onCancel={() => onCancelConfirmation?.()}
+    />
+    </>
   );
 };

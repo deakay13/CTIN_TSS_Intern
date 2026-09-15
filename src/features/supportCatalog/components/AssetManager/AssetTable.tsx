@@ -237,29 +237,69 @@ export const AssetTable: React.FC<IAssetTableProps> = ({
 
   const cards = assets.map((item) => {
     const actions = getActions(item);
+    const hasDifferentName = Boolean(item.assetName && item.assetName.trim() !== (item.assetCode || "").trim());
+    const statusToneColor = item.status === "Operating" ? "#107c41" : item.status === "Replaced" ? "#0078d4" : "#a80000";
+    const statusBgColor = item.status === "Operating" ? "#dff6dd" : item.status === "Replaced" ? "#eff6fc" : "#fde7e9";
+    const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : item.status === "Replaced" ? "#b9d8ef" : "#efb6bb";
+
     return {
-    key: String(item.id),
-    title: (
-      <MdmRecordLink
-        to={getProjectHref?.(item)}
-        ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
-      >
-        {item.assetCode || "—"}
-      </MdmRecordLink>
-    ),
-    subtitle: item.assetName || item.serialNumber,
-    actions: actions.length > 0
-      ? <CatalogOverflowActions actions={actions} ariaLabel={`Thao tác Thiết bị ${item.assetCode}`} />
-      : undefined,
-    fields: [
-      { label: "Hãng", value: getVendorName(item) },
-      { label: "Part Number", value: item.partNumber || "—" },
-      { label: "Serial Number", value: item.serialNumber },
-      { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
-      { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
-      { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
-      { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
-    ],
+      key: String(item.id),
+      title: item.assetCode || "—",
+      subtitle: hasDifferentName ? item.assetName : (item.serialNumber && item.serialNumber !== item.assetCode ? item.serialNumber : undefined),
+      status: (
+        <span style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "3px 8px",
+          borderRadius: "999px",
+          fontSize: "12px",
+          fontWeight: 600,
+          color: statusToneColor,
+          backgroundColor: statusBgColor,
+          border: `1px solid ${statusBorderColor}`,
+          whiteSpace: "nowrap",
+          lineHeight: 1.25,
+          gap: "5px"
+        }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: statusToneColor }} />
+          {STATUS_LABELS[item.status] || item.status || "—"}
+        </span>
+      ),
+      footerActions: [
+        ...(canCreateProjects && item.status === "Operating" && onCreateProject
+          ? [{
+              key: "createProject",
+              label: "Thêm Dự án",
+              iconName: "Add",
+              onClick: () => onCreateProject(item),
+            }]
+          : []),
+        ...(rmaHistoryNavigation?.canView
+          ? [{
+              key: "rmaHistory",
+              label: "Lịch sử RMA",
+              iconName: "History",
+              onClick: () => rmaHistoryNavigation.open(item.id),
+            }]
+          : []),
+        ...(hasManageRole
+          ? [{
+              key: "edit",
+              label: "Chỉnh sửa",
+              iconName: "Edit",
+              onClick: () => onEdit(item),
+              isPrimary: true,
+            }]
+          : []),
+      ],
+      fields: [
+        { label: "Hãng", value: getVendorName(item) },
+        { label: "Part Number", value: item.partNumber || "—" },
+        { label: "Serial Number", value: item.serialNumber || "—" },
+        { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) || "—" },
+        { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) || "—" },
+        { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
+      ],
     };
   });
 

@@ -30,7 +30,7 @@ interface IResolvedRow {
   isProjectOnly: boolean;
 }
 
-const DEFAULT_IMPORT_CONCURRENCY = 5;
+const DEFAULT_IMPORT_CONCURRENCY = 3;
 
 export class ProjectDataImportService {
   private readonly repository: IProjectDataImportRepository;

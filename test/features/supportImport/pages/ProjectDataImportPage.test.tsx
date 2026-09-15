@@ -46,6 +46,11 @@ jest.mock("@features/supportCatalog", () => ({
   },
 }));
 
+const mockRegisterMobileActions = jest.fn();
+jest.mock("@features/layout/dynamicActions", () => ({
+  useRegisterMobileActions: (...args: any[]) => mockRegisterMobileActions(...args),
+}));
+
 jest.mock("@features/supportImport/viewmodels/useProjectDataImportVM", () => ({
   useProjectDataImportVM: jest.fn(),
 }));
@@ -138,7 +143,24 @@ describe("ProjectDataImportPage", () => {
 
     const rootText = JSON.stringify(renderer.toJSON());
     expect(rootText).toContain("Chọn hoặc kéo thả tập tin vào đây");
-    expect(rootText).toContain("Nhập dữ liệu dự án");
+    expect(rootText).toContain("Nhập dữ liệu");
+  });
+
+  it("hides header template action on mobile and registers mobile FAB actions", () => {
+    mockViewportWidth = 375;
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ProjectDataImportPage dependencies={dummyDependencies} />);
+    });
+    const rootText = JSON.stringify(renderer.toJSON());
+    expect(rootText).not.toContain("Tải file mẫu");
+    expect(mockRegisterMobileActions).toHaveBeenCalledWith(
+      "project-data-import",
+      expect.arrayContaining([
+        expect.objectContaining({ id: "project-import:select-file" }),
+        expect.objectContaining({ id: "project-import:download-template" }),
+      ]),
+    );
   });
 
   it("loads history only after opening its tab and shows snapshot-save warnings", async () => {

@@ -52,18 +52,23 @@ const CustomerWarningBadge: React.FC<{ warning?: string }> = ({ warning }) => {
   if (isActive || isExpired) {
     const bgColor = isActive ? "#dff6dd" : "#fdf2f2";
     const color = isActive ? "#107c41" : "#a80000";
+    const borderColor = isActive ? "#b7dfb5" : "#efb6bb";
     return (
       <span style={{ 
-        display: "inline-block",
-        padding: "2px 8px", 
-        borderRadius: "12px", 
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "3px 8px", 
+        borderRadius: "999px", 
         backgroundColor: bgColor, 
+        border: `1px solid ${borderColor}`,
         color: color, 
-        fontSize: "11px", 
+        fontSize: "12px", 
         fontWeight: 600,
-        textTransform: "uppercase" 
+        lineHeight: 1.25,
+        gap: "5px"
       }}>
-        {text}
+        <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: color }} />
+        {isActive ? "Đang hiệu lực" : "Hết hạn"}
       </span>
     );
   }
@@ -178,29 +183,43 @@ export const ProjectTable: React.FC<IProjectTableProps> = ({
     },
   });
 
-  const cards = projects.map((item) => ({
-    key: String(item.id),
-    title: <MdmRecordLink to={getAssetsHref?.(item)} ariaLabel={`Xem Thiết bị của Dự án ${item.code}`}>{item.code || "—"}</MdmRecordLink>,
-    subtitle: formatProjectNameForTable(item.projectName) || item.code,
-    actions: (hasManageRole || onViewDetails) ? (
-      <CatalogOverflowActions 
-        actions={[
-          ...(onViewDetails ? [{ key: "view", text: "Xem chi tiết", iconName: "EntryView", onClick: () => onViewDetails(item) }] : []),
-          ...(hasManageRole ? [{ key: "edit", text: "Chỉnh sửa", iconName: "Edit", onClick: () => onEdit(item) }] : [])
-        ]} 
-        ariaLabel="Thao tác dự án" 
-      />
-    ) : undefined,
-    fields: [
-      { label: "PO", value: item.poCode || "—" },
-      { label: "Khách hàng", value: item.customerName || "—" },
-      { label: "Tên thiết bị", value: item.deviceName || "—" },
-      { label: "Serial Number", value: item.deviceSerialNumber || "—" },
-      { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
-      { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
-      { label: "Cảnh báo KH", value: <CustomerWarningBadge warning={item.customerWarning} /> }
-    ],
-  }));
+  const cards = projects.map((item) => {
+    const formattedName = formatProjectNameForTable(item.projectName);
+    const hasDifferentName = Boolean(formattedName && formattedName.trim() !== (item.code || "").trim());
+    return {
+      key: String(item.id),
+      title: item.code || "—",
+      subtitle: hasDifferentName ? formattedName : undefined,
+      status: item.customerWarning ? <CustomerWarningBadge warning={item.customerWarning} /> : undefined,
+      footerActions: (hasManageRole || onViewDetails) ? [
+        ...(onViewDetails
+          ? [{
+              key: "view",
+              label: "Chi tiết",
+              iconName: "EntryView",
+              onClick: () => onViewDetails(item),
+            }]
+          : []),
+        ...(hasManageRole
+          ? [{
+              key: "edit",
+              label: "Chỉnh sửa",
+              iconName: "Edit",
+              onClick: () => onEdit(item),
+              isPrimary: true,
+            }]
+          : []),
+      ] : undefined,
+      fields: [
+        { label: "PO", value: item.poCode || "—" },
+        { label: "Khách hàng", value: item.customerName || "—" },
+        { label: "Tên thiết bị", value: item.deviceName || "—" },
+        { label: "Serial Number", value: item.deviceSerialNumber || "—" },
+        { label: "Bắt đầu dịch vụ", value: formatDateDisplay(item.customerServiceStartAt) || "—" },
+        { label: "Kết thúc dịch vụ", value: formatDateDisplay(item.customerServiceEndAt) || "—" },
+      ],
+    };
+  });
 
   if (isMobile) {
     return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy dự án nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc thời gian."} />;

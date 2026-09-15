@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useIsMobile, useUnsavedChangesGuard } from "@core/hooks";
 import { PageLayout } from "@core/ui/page/PageLayout";
+import { PageState } from "@core/ui/page/PageState";
 import ActionButton from "@core/ui/buttons/ActionButton";
 import { ToastContainer, type IToast } from "@core/ui/Toast";
 import type { ISupportProject } from "../../models/ISupportProject";
@@ -190,7 +191,15 @@ export const ManagedProjects: React.FC<
       addToast("success", "Thành công", id ? "Cập nhật thông tin Dự án thành công!" : "Tạo mới Dự án thành công!");
     }
     return saved;
-  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog);
+  }, parseDateFilter, formatDateDisplay, dynamicDeviceOptions, dynamicPoOptions, dynamicCategories as any[], setDynamicDeviceOptions, setDynamicPoOptions, catalog,
+  async (projectId, deviceIds) => {
+    const saved = await service.addDeviceIdsToProject(projectId, deviceIds);
+    if (saved) {
+      await vm.reload();
+      addToast("success", "Thành công", "Đã thêm Thiết bị vào Dự án.");
+    }
+    return saved;
+  });
 
   const ensureCategoriesLoaded = React.useCallback(async (): Promise<boolean> => {
     return dynamicCategories.length > 0 || await loadCategories();
@@ -314,27 +323,44 @@ export const ManagedProjects: React.FC<
     ? metricSource.filter(p => getProjectStatus(p) === "expired").length
     : (projectMetrics?.expiredCount ?? metricSource.filter(p => getProjectStatus(p) === "expired").length);
 
-  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang hoạt động" }, { value: "expired", label: "Hết hạn" }];
+  const regionOptions = [{ value: "", label: "Tất cả khu vực" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const statusOptions = [{ value: "all", label: "Tất cả trạng thái" }, { value: "active", label: "Đang hoạt động" }, { value: "expired", label: "Hết hạn" }];
+
+  const isInitialLoading = (vm.isLoading && (!vm.records || vm.records.length === 0)) || isMetricsLoading;
+  const isInitialError = !isInitialLoading && !!vm.error && (!vm.records || vm.records.length === 0);
+
   return (
-    <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
+    <PageLayout title="Dự án" description="Quản lý danh sách và thông tin chi tiết của các dự án.">
       <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
-      {vm.error && !isMobile && (
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-          <InlineAlert type="error" message={vm.error} />
-          <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
-        </div>
-      )}
-      <ProjectMetricCards
-        totalCount={totalCount}
-        activeCount={activeCount}
-        inactiveCount={inactiveCount}
-        expiredCount={expiredCount}
-        isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
-        activeStatus={listFilters.selectedStatus}
-        onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
-      />
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      {isInitialLoading ? (
+        <PageState kind="loading" message="Đang tải danh mục Dự án hỗ trợ..." />
+      ) : isInitialError ? (
+        <PageState
+          kind="error"
+          message={vm.error || "Không thể tải danh sách Dự án hỗ trợ."}
+          action={{
+            label: "Thử lại",
+            onClick: () => { void vm.reload(); },
+          }}
+        />
+      ) : (
+        <>
+          {vm.error && !isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+              <InlineAlert type="error" message={vm.error} />
+              <ActionButton variant="ghost" iconName="Refresh" label="Thử lại" onClick={vm.reload} />
+            </div>
+          )}
+          <ProjectMetricCards
+            totalCount={totalCount}
+            activeCount={activeCount}
+            inactiveCount={inactiveCount}
+            expiredCount={expiredCount}
+            isLoading={vm.isLoading || isCategoriesLoading || isMetricsLoading}
+            activeStatus={listFilters.selectedStatus}
+            onStatusClick={(status) => listFilters.setSelectedStatus(listFilters.selectedStatus === status ? "all" : status)}
+          />
+          <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         {categoriesError && (
           guidedIntent?.kind === "createProjectForCustomer" ||
           guidedIntent?.kind === "createProjectForCustomerAndDevice" ||
@@ -447,7 +473,9 @@ export const ManagedProjects: React.FC<
             onPageSizeChange={pagination.setPageSize}
           />
         )}
-      </div>
+        </div>
+        </>
+      )}
       <ProjectFormModal
         isOpen={formVM.isModalOpen} onClose={formVM.closeModal} editingId={formVM.editingId}
         draft={formVM.draft} setDraft={formVM.setDraft} customerWarning={formVM.customerWarning} formError={formVM.formError} vmError={vm.error}
@@ -460,6 +488,9 @@ export const ManagedProjects: React.FC<
           : undefined}
         creationContext={formVM.creationContext}
         requiredDeviceId={formVM.requiredDeviceId}
+        isConfirmationOpen={formVM.isConfirmationOpen}
+        onConfirmSave={formVM.confirmSave}
+        onCancelConfirmation={formVM.cancelConfirmation}
       />
       <ProjectDetailPanel
         isOpen={!!detailProject}

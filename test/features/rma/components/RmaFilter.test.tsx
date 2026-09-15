@@ -97,14 +97,14 @@ describe("RmaFilter component", () => {
     expect(onOpenAdvancedFilter).toHaveBeenCalledTimes(1);
   });
 
-  test("renders mobile-specific labels when isMobile is true", () => {
+  test("hides inline advanced filter button when isMobile is true (handled via floating action button)", () => {
     let renderer: any;
     act(() => {
       renderer = create(<RmaFilter {...defaultProps} isMobile={true} />);
     });
 
     const jsonStr = JSON.stringify(renderer.toJSON());
-    expect(jsonStr).toContain("Bộ lọc");
     expect(jsonStr).not.toContain("Bộ lọc nâng cao");
+    expect(jsonStr).not.toContain("Mở bảng chọn bộ lọc");
   });
 });

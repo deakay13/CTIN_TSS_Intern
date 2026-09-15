@@ -231,6 +231,40 @@ describe("ProjectDataImportService", () => {
     consoleInfo.mockRestore();
   });
 
+  it("limits the default SharePoint concurrency to three operations", async () => {
+    const repository = createRepository();
+    let activeCustomerOperations = 0;
+    let maxCustomerOperations = 0;
+    let activeProjectOperations = 0;
+    let maxProjectOperations = 0;
+    repository.findOrCreateCustomer.mockImplementation(async () => {
+      activeCustomerOperations += 1;
+      maxCustomerOperations = Math.max(maxCustomerOperations, activeCustomerOperations);
+      await Promise.resolve();
+      activeCustomerOperations -= 1;
+      return { id: 1, conflicts: [], created: true };
+    });
+    repository.upsertProject.mockImplementation(async () => {
+      activeProjectOperations += 1;
+      maxProjectOperations = Math.max(maxProjectOperations, activeProjectOperations);
+      await Promise.resolve();
+      activeProjectOperations -= 1;
+      return [];
+    });
+    const service = new ProjectDataImportService({} as any, "https://example.test", repository);
+    const consoleInfo = jest.spyOn(console, "info").mockImplementation(() => undefined);
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      ...record(i + 2, `PRJ-${i}`),
+      customer: `KH-${i}`,
+    }));
+
+    await service.importData(rows, jest.fn());
+
+    expect(maxCustomerOperations).toBe(3);
+    expect(maxProjectOperations).toBe(3);
+    consoleInfo.mockRestore();
+  });
+
   it("counts a row whose device already exists as skipped instead of imported", async () => {
     const repository = createRepository();
     repository.findOrCreateDevice.mockResolvedValue({ id: 4, conflicts: [], created: false });

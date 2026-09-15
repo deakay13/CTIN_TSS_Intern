@@ -163,6 +163,30 @@ describe('SupportOrganizationService', () => {
       expect(synchronized.phone).toBe('0901999999');
     });
 
+    it('warns and preserves the existing TSS department when the HRM department is ambiguous', async () => {
+      const existing = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+      const source = await hrmRepo.getAllTssScopeEmployees();
+      jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([{
+        ...source[0],
+        displayName: 'Admin CTIN đã cập nhật',
+        departmentId: 'TK',
+        departmentName: 'Trung tâm TK',
+        departmentResolution: 'Ambiguous',
+        departmentResolutionMessage: 'Có nhiều phòng ban cấp 3 trên hồ sơ HRM: TK-03, TK-04.',
+      }]);
+
+      const result = await service.synchronizeTssEmployees();
+
+      const synchronized = (await tssEmpRepo.getAllForSynchronization())
+        .find((employee) => employee.employeeId === 'NV001')!;
+      expect(synchronized.departmentId).toBe(existing.departmentId);
+      expect(synchronized.displayName).toBe('Admin CTIN đã cập nhật');
+      expect(result.warnings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: 'ambiguous-source-department', employeeId: 'NV001' }),
+      ]));
+    });
+
     it('logs when both HRM and TSS have no phone for an employee', async () => {
       const source = await hrmRepo.getAllTssScopeEmployees();
       jest.spyOn(hrmRepo, 'getAllTssScopeEmployees').mockResolvedValue([

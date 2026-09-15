@@ -162,7 +162,7 @@ export const IntakePage: React.FC<IIntakePageProps> = ({
 
   return (
     <PageLayout
-      title="Quản lý Tiếp nhận Yêu cầu"
+      title="Yêu cầu tiếp nhận"
       description="Tổng quan tiếp nhận và xử lý yêu cầu hỗ trợ kỹ thuật gửi về từ các kênh viễn thông"
       actions={vm.isMobile ? undefined : actions}
     >

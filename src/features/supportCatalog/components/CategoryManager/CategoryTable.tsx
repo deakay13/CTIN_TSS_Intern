@@ -66,11 +66,11 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
       render: (item) => (
         <div style={{ textAlign: "center" }}>
           <MdmRecordLink
-          to={getProjectsHref?.(item)}
-          ariaLabel={`Xem Dự án của Khách hàng ${item.code || "—"}`}
-        >
-          {item.code}
-        </MdmRecordLink>
+            to={getProjectsHref?.(item)}
+            ariaLabel={`Xem Dự án của Khách hàng ${item.code || "—"}`}
+          >
+            {item.code}
+          </MdmRecordLink>
         </div>
       ),
     },
@@ -119,42 +119,82 @@ export const CategoryTable: React.FC<ICategoryTableProps> = ({
 
   const cards = categories.map((item) => {
     const actions = getActions(item);
+    const hasDifferentName = Boolean(item.name && item.name.trim() !== (item.code || "").trim());
     return {
-    key: String(item.id),
-    title: <div style={{ textAlign: "center" }}>
-          <MdmRecordLink to={getProjectsHref?.(item)} ariaLabel={`Xem Dự án của Khách hàng ${item.code}`}>{item.code || "—"}</MdmRecordLink>
-        </div>,
-    subtitle: item.name,
-    actions: actions.length > 0
-      ? <CatalogOverflowActions actions={actions} ariaLabel={`Thao tác Khách hàng ${item.code}`} />
-      : undefined,
-    fields: [
-      { label: "Số điện thoại", value: item.phone || "—" },
-      { label: "Email", value: item.email || "—" },
-      { label: "Khu vực", value: formatRegionDisplay(item.region as any) },
-      { label: "Nhóm dịch vụ", value: item.serviceGroup || "Bảo hành" },
-      { label: "Trạng thái", value: item.isActive ? "Hoạt động" : "Không hoạt động" },
-    ],
+      key: String(item.id),
+      title: item.code || "—",
+      subtitle: hasDifferentName ? item.name : undefined,
+      status: (
+        <span style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "3px 8px",
+          borderRadius: "999px",
+          fontSize: "12px",
+          fontWeight: 600,
+          color: item.isActive ? "#107c41" : "#a80000",
+          backgroundColor: item.isActive ? "#dff6dd" : "#fde7e9",
+          border: `1px solid ${item.isActive ? "#b7dfb5" : "#efb6bb"}`,
+          whiteSpace: "nowrap",
+          lineHeight: 1.25,
+          gap: "5px"
+        }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: item.isActive ? "#107c41" : "#a80000" }} />
+          {item.isActive ? "Hoạt động" : "Không hoạt động"}
+        </span>
+      ),
+      footerActions: [
+        ...(canCreateDevices && item.isActive && onCreateDevice
+          ? [{
+              key: "createDevice",
+              label: "Thêm Thiết bị",
+              iconName: "Add",
+              onClick: () => onCreateDevice(item),
+            }]
+          : []),
+        ...(hasManageRole
+          ? [{
+              key: "edit",
+              label: "Chỉnh sửa",
+              iconName: "Edit",
+              onClick: () => onEdit(item),
+              isPrimary: true,
+            }]
+          : []),
+      ],
+      fields: [
+        { label: "Số điện thoại", value: item.phone || "—" },
+        { label: "Email", value: item.email || "—" },
+        { label: "Khu vực", value: formatRegionDisplay(item.region as any) },
+        { label: "Nhóm dịch vụ", value: item.serviceGroup || "Bảo hành" },
+      ],
     };
   });
 
   if (isMobile) {
-    return <CatalogMobileCardList cards={cards} loading={loading} emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"} emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc."} />;
+    return (
+      <CatalogMobileCardList
+        cards={cards}
+        loading={loading}
+        emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
+        emptyDescription={emptyDescription || "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc."}
+      />
+    );
   }
 
   return (
     <div className={tableStyles.verticalCenterTable}>
       <DataTable
-      items={categories as ISupportCategory[]}
-      columns={columns}
-      loading={loading}
-      scrollMode="page"
-      emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
-      emptyDescription={
-        emptyDescription ||
-        "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
-      }
-    />
+        items={categories as ISupportCategory[]}
+        columns={columns}
+        loading={loading}
+        scrollMode="page"
+        emptyTitle={emptyTitle || "Không tìm thấy khách hàng nào"}
+        emptyDescription={
+          emptyDescription ||
+          "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc khu vực/trạng thái."
+        }
+      />
     </div>
   );
 };

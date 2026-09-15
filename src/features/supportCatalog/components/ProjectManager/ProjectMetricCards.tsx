@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Icon } from "@fluentui/react/lib/Icon";
 import { Shimmer } from "@fluentui/react/lib/Shimmer";
-import { useIsMobile } from "@core/hooks";
+import styles from "../../styles/CatalogMetricCards.module.scss";
 
 export interface IProjectMetricCardsProps {
   totalCount: number;
@@ -14,63 +14,105 @@ export interface IProjectMetricCardsProps {
 }
 
 export const ProjectMetricCards: React.FC<IProjectMetricCardsProps> = ({ 
-  totalCount, activeCount, inactiveCount, expiredCount, isLoading,
-  activeStatus, onStatusClick 
+  totalCount,
+  activeCount,
+  inactiveCount: _inactiveCount,
+  expiredCount,
+  isLoading,
+  activeStatus,
+  onStatusClick,
 }) => {
-  const isMobile = useIsMobile(1024);
+  const isClickable = typeof onStatusClick === "function";
 
-  const cardStyle = {
-    background: "#ffffff", 
-    padding: "20px", 
-    borderRadius: "12px", 
-    border: "1px solid #e1dfdd", 
-    boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.04)", 
-    display: "flex", 
-    alignItems: "center", 
-    justifyContent: "space-between",
+  const getCardClass = (statusKey?: string) => {
+    let base = styles.statCard;
+    if (isClickable) {
+      base += ` ${styles.clickableCard}`;
+      if (statusKey && activeStatus === statusKey) {
+        base += ` ${styles.activeCard}`;
+      }
+    }
+    return base;
   };
+
   return (
-    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: isMobile ? "12px" : "16px", marginBottom: "0px", width: "100%", boxSizing: "border-box" }}>
-      {/* TỔNG SỐ */}
-      <div style={cardStyle}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>TỔNG SỐ DỰ ÁN</span>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{totalCount}</span>}
-          </div>
+    <div className={styles.statsGrid3}>
+      {/* TỔNG SỐ DỰ ÁN */}
+      <div
+        className={`${getCardClass()} ${styles.accentBlue}`}
+        onClick={isClickable ? () => onStatusClick?.("all") : undefined}
+        role={isClickable ? "button" : undefined}
+        tabIndex={isClickable ? 0 : undefined}
+        onKeyDown={isClickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onStatusClick?.("all"); } } : undefined}
+        title="Tổng số dự án"
+      >
+        <div className={styles.cardHeader}>
+          <Icon iconName="ProjectCollection" className={`${styles.cardIcon} ${styles.iconBlue}`} />
+          <span className={styles.cardLabel} title="Tổng số dự án">
+            <span className={styles.labelFull}>Tổng số dự án</span>
+            <span className={styles.labelShort}>Tổng dự án</span>
+          </span>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#eff6ff", color: "#0078d4" }}>
-          <Icon iconName="ProjectCollection" />
+        <div className={styles.cardBottomRow}>
+          {isLoading ? (
+            <Shimmer width="60px" />
+          ) : (
+            <span className={styles.cardValue}>{totalCount}</span>
+          )}
         </div>
       </div>
 
-      {/* ĐANG HOẠT ĐỘNG */}
-      <div style={cardStyle}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>ĐANG HOẠT ĐỘNG</span>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{activeCount}</span>}
-          </div>
+      {/* DỰ ÁN ĐANG HOẠT ĐỘNG */}
+      <div
+        className={`${getCardClass("active")} ${styles.accentGreen}`}
+        onClick={isClickable ? () => onStatusClick?.("active") : undefined}
+        role={isClickable ? "button" : undefined}
+        tabIndex={isClickable ? 0 : undefined}
+        onKeyDown={isClickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onStatusClick?.("active"); } } : undefined}
+        title="Dự án đang hoạt động"
+      >
+        <div className={styles.cardHeader}>
+          <Icon iconName="Play" className={`${styles.cardIcon} ${styles.iconGreen}`} />
+          <span className={styles.cardLabel} title="Dự án đang hoạt động">
+            <span className={styles.labelFull}>Dự án đang hoạt động</span>
+            <span className={styles.labelShort}>Đang hoạt động</span>
+          </span>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#f0fdf4", color: "#107c41" }}>
-          <Icon iconName="Play" />
+        <div className={styles.cardBottomRow}>
+          {isLoading ? (
+            <Shimmer width="60px" />
+          ) : (
+            <span className={styles.cardValue}>{activeCount}</span>
+          )}
         </div>
       </div>
 
-
-
-      {/* ĐÃ HẾT HẠN */}
-      <div style={cardStyle}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "12px", color: "#605e5c", fontWeight: 500 }}>ĐÃ HẾT HẠN</span>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            {isLoading ? <Shimmer width="60px" /> : <span style={{ fontSize: "26px", fontWeight: 700, color: "#201f1e", lineHeight: 1 }}>{expiredCount}</span>}
-          </div>
+      {/* DỰ ÁN ĐÃ HẾT HẠN */}
+      <div
+        className={`${getCardClass("expired")} ${styles.accentRed}`}
+        onClick={isClickable ? () => onStatusClick?.("expired") : undefined}
+        role={isClickable ? "button" : undefined}
+        tabIndex={isClickable ? 0 : undefined}
+        onKeyDown={isClickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onStatusClick?.("expired"); } } : undefined}
+        title="Dự án đã hết hạn"
+      >
+        <div className={styles.cardHeader}>
+          <Icon iconName="StopSolid" className={`${styles.cardIcon} ${styles.iconRed}`} />
+          <span className={styles.cardLabel} title="Dự án đã hết hạn">
+            <span className={styles.labelFull}>Dự án đã hết hạn</span>
+            <span className={styles.labelShort}>Đã hết hạn</span>
+          </span>
         </div>
-        <div style={{ width: "40px", height: "40px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "18px", flexShrink: 0, background: "#fef2f2", color: "#a80000" }}>
-          <Icon iconName="StopSolid" />
+        <div className={styles.cardBottomRow}>
+          {isLoading ? (
+            <Shimmer width="60px" />
+          ) : (
+            <span className={styles.cardValue}>{expiredCount}</span>
+          )}
         </div>
       </div>
     </div>
   );
 };
+
+export default ProjectMetricCards;

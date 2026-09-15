@@ -10,11 +10,56 @@ const mockCatalog = (existingProjects: any[] = []): jest.Mocked<ISupportCatalogM
   saveAsset: jest.fn(),
   listCategories: jest.fn().mockResolvedValue([]),
   saveCategory: jest.fn(),
+  hasOpenTickets: jest.fn().mockResolvedValue(false),
 });
 
 describe("SupportProjectService (TSS_Projects Validation)", () => {
   const validStart = new Date("2026-01-01");
   const validEnd = new Date("2026-12-31");
+
+  it("delegates an additive Device update to the concurrency-safe catalog command", async () => {
+    const catalog = mockCatalog();
+    catalog.addDeviceIdsToProject = jest.fn().mockResolvedValue({ id: 10, deviceIds: [21, 22] });
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
+
+    await expect(service.addDeviceIdsToProject(10, [22])).resolves.toEqual(
+      expect.objectContaining({ id: 10, deviceIds: [21, 22] }),
+    );
+    expect(catalog.addDeviceIdsToProject).toHaveBeenCalledWith(10, [22]);
+  });
+
+  it("blocks deactivation while the Project has an open Ticket", async () => {
+    const existing = [{
+      id: 10, code: "DA-VNPT-2026", projectName: "Dự án VNPT", customerName: "VNPT",
+      customerServiceStartAt: validStart, customerServiceEndAt: validEnd,
+      administrativeIsActive: true, isActive: true, etag: 'W/"2"',
+    }];
+    const catalog = mockCatalog(existing);
+    catalog.hasOpenTickets = jest.fn().mockResolvedValue(true);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
+
+    await expect(service.save({
+      ...existing[0], administrativeIsActive: false,
+    }, 10)).rejects.toThrow("Không thể ngừng áp dụng Dự án vì vẫn còn Ticket đang mở");
+    expect(catalog.saveProject).not.toHaveBeenCalled();
+  });
+
+  it("blocks removing a Device used by an open Ticket for the same Project", async () => {
+    const existing = [{
+      id: 10, code: "DA-VNPT-2026", projectName: "Dự án VNPT", customerName: "VNPT",
+      customerServiceStartAt: validStart, customerServiceEndAt: validEnd,
+      deviceIds: [21, 22], administrativeIsActive: true, isActive: true, etag: 'W/"2"',
+    }];
+    const catalog = mockCatalog(existing);
+    catalog.hasOpenTickets = jest.fn().mockImplementation(async (reference) => reference.deviceId === 22);
+    const service = new SupportProjectService(catalog, allowAllAuthorizer);
+
+    await expect(service.save({ ...existing[0], deviceIds: [21] }, 10))
+      .rejects.toThrow("Không thể bỏ Thiết bị #22 khỏi Dự án");
+    expect(catalog.hasOpenTickets).toHaveBeenCalledWith({ projectId: 10, deviceId: 22 });
+    expect(catalog.saveProject).not.toHaveBeenCalled();
+  });
+
 
   it("throws error when code is empty", async () => {
     const service = new SupportProjectService(mockCatalog(), allowAllAuthorizer);
@@ -133,6 +178,7 @@ describe("SupportProjectService (TSS_Projects Validation)", () => {
 
       expect(result).toEqual({
         id: 200,
+        administrativeIsActive: true,
         code: "DA-MOBIFONE-2026",
         projectName: "Dự án Bảo trì Mobifone",
         customerName: "Mobifone",

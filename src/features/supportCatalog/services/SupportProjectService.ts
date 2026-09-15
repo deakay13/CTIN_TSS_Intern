@@ -16,6 +16,14 @@ export default class SupportProjectService {
     return this.saveValidated(draft, id);
   }
 
+  public async addDeviceIdsToProject(projectId: number, deviceIds: readonly number[]): Promise<ISupportProject> {
+    this.authorizer.require(MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_MANAGE);
+    if (!this.catalog.addDeviceIdsToProject) {
+      throw new Error("Hệ thống chưa hỗ trợ thêm Thiết bị vào Dự án.");
+    }
+    return this.catalog.addDeviceIdsToProject(projectId, deviceIds);
+  }
+
   private async saveValidated(draft: ISupportProjectDraft, id?: number): Promise<ISupportProject> {
     const project = this.normalize(draft, id);
 
@@ -30,13 +38,40 @@ export default class SupportProjectService {
     if (duplicate && duplicate.id !== id) {
       throw new Error(`Mã Dự án "${project.code}" đã tồn tại trên hệ thống. Vui lòng nhập mã khác!`);
     }
-    if (project.isActive !== false && customer?.isActive === false) {
+    const currentProject = id === undefined || duplicate?.id === id
+      ? duplicate
+      : (await this.catalog.listProjects()).find((item) => item.id === id);
+    const administrativeIsActive = id === undefined
+      ? (project.administrativeIsActive ?? project.isActive) !== false
+      : project.administrativeIsActive ?? project.isActive ?? currentProject?.administrativeIsActive ?? true;
+    if (administrativeIsActive && customer?.isActive === false) {
       throw new Error(`Không thể kích hoạt Dự án vì Khách hàng "${customer.name}" đang ở trạng thái Ngưng áp dụng (Inactive). Vui lòng kích hoạt Khách hàng trước!`);
     }
+    if (id !== undefined && currentProject) {
+      const wasAdministrativeActive = currentProject.administrativeIsActive !== false;
+      const previousDeviceIds = new Set(currentProject.deviceIds || (currentProject.deviceId ? [currentProject.deviceId] : []));
+      const nextDeviceIds = new Set(project.deviceIds || (project.deviceId ? [project.deviceId] : []));
+      const removedDeviceIds = Array.from(previousDeviceIds).filter((deviceId) => !nextDeviceIds.has(deviceId));
+      const needsTicketCheck = (wasAdministrativeActive && !administrativeIsActive) || removedDeviceIds.length > 0;
+      if (needsTicketCheck && !this.catalog.hasOpenTickets) {
+        throw new Error("Hệ thống chưa hỗ trợ kiểm tra Ticket trước khi thay đổi Dự án.");
+      }
+      if (wasAdministrativeActive && !administrativeIsActive
+        && await this.catalog.hasOpenTickets!({ projectId: id })) {
+        throw new Error("Không thể ngừng áp dụng Dự án vì vẫn còn Ticket đang mở.");
+      }
+      for (const deviceId of removedDeviceIds) {
+        if (await this.catalog.hasOpenTickets!({ projectId: id, deviceId })) {
+          throw new Error(`Không thể bỏ Thiết bị #${deviceId} khỏi Dự án vì vẫn còn Ticket đang mở sử dụng liên kết này.`);
+        }
+      }
+    }
 
-    const normalizedProject = !project.owningRegion && customer?.region
-      ? { ...project, owningRegion: customer.region }
-      : project;
+    const normalizedProject = {
+      ...project,
+      administrativeIsActive,
+      ...(!project.owningRegion && customer?.region ? { owningRegion: customer.region } : {}),
+    };
     return this.catalog.saveProject(normalizedProject, id);
   }
 

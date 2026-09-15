@@ -63,13 +63,13 @@ export const ReadOnlyProjects: React.FC<
 
   const [detailProject, setDetailProject] = React.useState<ISupportProject | null>(null);
 
-  const regionOptions = [{ value: "", label: "Tất cả" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
-  const statusOptions = [{ value: "all", label: "Tất cả" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
+  const regionOptions = [{ value: "", label: "Tất cả khu vực" }, ...SUPPORT_REGIONS.map((r) => ({ value: r, label: formatRegionDisplay(r as any) }))];
+  const statusOptions = [{ value: "all", label: "Tất cả trạng thái" }, { value: "active", label: "Đang áp dụng" }, { value: "inactive", label: "Ngưng áp dụng" }, { value: "expired", label: "Hết hạn" }];
 
   return (
-    <PageLayout title="Danh mục Dự án hỗ trợ" description="Quản lý danh sách và thông tin chi tiết của các Dự án hỗ trợ.">
+    <PageLayout title="Dự án" description="Quản lý danh sách và thông tin chi tiết của các dự án.">
       <ProjectMetricCards totalCount={totalCount} activeCount={activeCount} inactiveCount={inactiveCount} expiredCount={expiredCount} />
-      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "16px" }}>
+      <div style={{ background: "#ffffff", padding: isMobile ? "14px" : "20px", borderRadius: "8px", border: "1px solid #e1dfdd", boxShadow: "0 1.6px 3.6px 0 rgba(0,0,0,0.05)", width: "100%", boxSizing: "border-box", overflow: "hidden", marginTop: "0px" }}>
         <ProjectFilterBar
           isMobile={isMobile}
           contextFilter={

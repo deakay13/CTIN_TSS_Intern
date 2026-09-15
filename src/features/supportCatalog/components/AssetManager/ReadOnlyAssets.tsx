@@ -319,7 +319,7 @@ export const ReadOnlyAssets: React.FC<{
   ];
 
   const statusOptions = [
-    { value: "all", label: "Tất cả" },
+    { value: "all", label: "Tất cả trạng thái" },
     ...ASSET_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
   ];
 
@@ -373,32 +373,57 @@ export const ReadOnlyAssets: React.FC<{
 
         {isMobile || isTablet ? (
           <CatalogMobileCardList
-            cards={pagination.paginatedItems.map((item) => ({
-              key: String(item.id),
-              title: (
-                <MdmRecordLink
-                  to={
-                    canViewProjects && item.supportProjectId
-                      ? buildProjectPath(item.supportProjectId)
-                      : undefined
-                  }
-                  ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
-                >
-                  {item.assetCode || "—"}
-                </MdmRecordLink>
-              ),
-              subtitle: item.assetName || item.serialNumber,
-              fields: [
-                { label: "Mã hợp đồng", value: item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "—") },
-                { label: "Hãng", value: item.vendorName || "—" },
-                { label: "Part Number", value: item.partNumber || "—" },
-                { label: "Serial Number", value: item.serialNumber || "—" },
-                { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
-                { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
-                { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
-                { label: "Trạng thái", value: STATUS_LABELS[item.status] || item.status || "—" },
-              ],
-            }))}
+            cards={pagination.paginatedItems.map((item) => {
+              const hasDifferentName = Boolean(item.assetName && item.assetName.trim() !== (item.assetCode || "").trim());
+              const statusToneColor = item.status === "Operating" ? "#107c41" : item.status === "Replaced" ? "#0078d4" : "#a80000";
+              const statusBgColor = item.status === "Operating" ? "#dff6dd" : item.status === "Replaced" ? "#eff6fc" : "#fde7e9";
+              const statusBorderColor = item.status === "Operating" ? "#b7dfb5" : item.status === "Replaced" ? "#b9d8ef" : "#efb6bb";
+
+              return {
+                key: String(item.id),
+                title: (
+                  <MdmRecordLink
+                    to={
+                      canViewProjects && item.supportProjectId
+                        ? buildProjectPath(item.supportProjectId)
+                        : undefined
+                    }
+                    ariaLabel={`Xem Dự án của Thiết bị ${item.assetCode || "—"}`}
+                  >
+                    {item.assetCode || "—"}
+                  </MdmRecordLink>
+                ),
+                subtitle: hasDifferentName ? item.assetName : (item.serialNumber && item.serialNumber !== item.assetCode ? item.serialNumber : undefined),
+                status: (
+                  <span style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    padding: "3px 8px",
+                    borderRadius: "999px",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    color: statusToneColor,
+                    backgroundColor: statusBgColor,
+                    border: `1px solid ${statusBorderColor}`,
+                    whiteSpace: "nowrap",
+                    lineHeight: 1.25,
+                    gap: "5px"
+                  }}>
+                    <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: statusToneColor }} />
+                    {STATUS_LABELS[item.status] || item.status || "—"}
+                  </span>
+                ),
+                fields: [
+                  { label: "Mã hợp đồng", value: item.projectCode || (item.supportProjectId ? `Dự án #${item.supportProjectId}` : "—") },
+                  { label: "Hãng", value: item.vendorName || "—" },
+                  { label: "Part Number", value: item.partNumber || "—" },
+                  { label: "Serial Number", value: item.serialNumber || "—" },
+                  { label: "Bắt đầu hỗ trợ", value: formatDateDisplay(item.warrantyStartAt) },
+                  { label: "Kết thúc hỗ trợ", value: formatDateDisplay(item.warrantyEndAt) },
+                  { label: "Cảnh báo Hãng", value: getVendorSupportStatusPresentation(item.vendorSupportStatus || "SERVICE NOT PURCHASED").label },
+                ],
+              };
+            })}
             emptyTitle={hasContext && contextAssets.length === 0 ? "Không tìm thấy thiết bị theo liên kết" : "Không tìm thấy thiết bị nào"}
             emptyDescription={hasContext && contextAssets.length === 0 ? "Không có thiết bị phù hợp trong phạm vi dữ liệu của bạn." : "Chưa có thiết bị nào trong phạm vi hoặc từ khóa tìm kiếm của bạn."}
           />

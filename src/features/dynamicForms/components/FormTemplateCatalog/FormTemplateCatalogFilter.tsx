@@ -1,6 +1,8 @@
 import * as React from "react";
-import { DefaultButton, Dropdown, type IDropdownOption } from "@fluentui/react";
+import { ActionButton } from "@core/ui/buttons";
+import { DropdownField } from "@core/ui/fields";
 import { SearchBox } from "@core/ui/SearchBox";
+import type { IDropdownOption } from "@core/models";
 import styles from "../../styles/FormTemplateCatalog.module.scss";
 
 export interface IFormTemplateCatalogFilterProps {
@@ -16,30 +18,30 @@ export interface IFormTemplateCatalogFilterProps {
 }
 
 const actionFilterOptions: IDropdownOption[] = [
-  { key: "ALL", text: "Tất cả giai đoạn" },
-  { key: "Create", text: "Tạo mới" },
-  { key: "Update", text: "Cập nhật" },
-  { key: "Close", text: "Đóng yêu cầu" },
-  { key: "Escalate", text: "Chuyển cấp" },
-  { key: "Reopen", text: "Mở lại" },
-  { key: "Cancel", text: "Hủy yêu cầu" },
+  { value: "ALL", label: "Tất cả giai đoạn" },
+  { value: "Create", label: "Tạo mới" },
+  { value: "Update", label: "Cập nhật" },
+  { value: "Close", label: "Đóng yêu cầu" },
+  { value: "Escalate", label: "Chuyển cấp" },
+  { value: "Reopen", label: "Mở lại" },
+  { value: "Cancel", label: "Hủy yêu cầu" },
 ];
 
 const scopeFilterOptions: IDropdownOption[] = [
-  { key: "ALL", text: "Tất cả phạm vi" },
-  { key: "Default", text: "Mặc định hệ thống" },
-  { key: "Project", text: "Dự án" },
-  { key: "Customer", text: "Khách hàng" },
-  { key: "TicketType", text: "Loại yêu cầu" },
-  { key: "Severity", text: "Mức độ sự cố" },
-  { key: "Status", text: "Trạng thái" },
+  { value: "ALL", label: "Tất cả phạm vi" },
+  { value: "Default", label: "Mặc định hệ thống" },
+  { value: "Project", label: "Dự án" },
+  { value: "Customer", label: "Khách hàng" },
+  { value: "TicketType", label: "Loại yêu cầu" },
+  { value: "Severity", label: "Mức độ sự cố" },
+  { value: "Status", label: "Trạng thái" },
 ];
 
 const statusFilterOptions: IDropdownOption[] = [
-  { key: "ALL", text: "Tất cả trạng thái" },
-  { key: "Draft", text: "Bản nháp" },
-  { key: "Published", text: "Đã phát hành" },
-  { key: "Archived", text: "Đã lưu trữ" },
+  { value: "ALL", label: "Tất cả trạng thái" },
+  { value: "Draft", label: "Bản nháp" },
+  { value: "Published", label: "Đã phát hành" },
+  { value: "Archived", label: "Đã lưu trữ" },
 ];
 
 export const FormTemplateCatalogFilter: React.FC<IFormTemplateCatalogFilterProps> = ({
@@ -53,39 +55,49 @@ export const FormTemplateCatalogFilter: React.FC<IFormTemplateCatalogFilterProps
   onSelectStatus,
   onClearFilters,
 }) => (
-  <div className={styles.filterRow}>
-    <div className={styles.searchBoxWrapper} role="search" aria-label="Tìm kiếm biểu mẫu">
-      <SearchBox placeholder="Tìm kiếm biểu mẫu..." value={search} onChange={onSearch} />
-    </div>
-    <div className={styles.filterItem}>
-      <Dropdown
-        label="Giai đoạn xử lý"
-        options={actionFilterOptions}
-        selectedKey={selectedAction}
-        onChange={(_event, option) => option && onSelectAction(String(option.key))}
+  <div className={styles.toolbar}>
+    <div className={styles.filterField} role="search" aria-label="Tìm kiếm biểu mẫu">
+      <SearchBox
+        placeholder="Tìm kiếm biểu mẫu..."
+        value={search}
+        onChange={onSearch}
       />
     </div>
-    <div className={styles.filterItem}>
-      <Dropdown
-        label="Phạm vi"
-        options={scopeFilterOptions}
-        selectedKey={selectedScope}
-        onChange={(_event, option) => option && onSelectScope(String(option.key))}
-      />
-    </div>
-    <div className={styles.filterItem}>
-      <Dropdown
-        label="Trạng thái"
-        options={statusFilterOptions}
-        selectedKey={selectedStatus}
-        onChange={(_event, option) => option && onSelectStatus(String(option.key))}
-      />
-    </div>
-    <div className={styles.filterAction}>
-      <DefaultButton
-        text="Xóa bộ lọc"
-        iconProps={{ iconName: "ClearFilter" }}
+    <div className={styles.quickFilterControls} role="group" aria-label="Bộ lọc nhanh">
+      <div className={styles.filterItem}>
+        <DropdownField
+          label="Giai đoạn xử lý"
+          placeholder="Tất cả giai đoạn"
+          value={selectedAction}
+          options={actionFilterOptions}
+          onChange={onSelectAction}
+        />
+      </div>
+      <div className={styles.filterItem}>
+        <DropdownField
+          label="Phạm vi"
+          placeholder="Tất cả phạm vi"
+          value={selectedScope}
+          options={scopeFilterOptions}
+          onChange={onSelectScope}
+        />
+      </div>
+      <div className={styles.filterItem}>
+        <DropdownField
+          label="Trạng thái"
+          placeholder="Tất cả trạng thái"
+          value={selectedStatus}
+          options={statusFilterOptions}
+          onChange={onSelectStatus}
+        />
+      </div>
+      <ActionButton
+        aria-label="Xóa bộ lọc"
+        className={styles.quickFilterButton}
+        iconName="ClearFilter"
+        label="Xóa bộ lọc"
         onClick={onClearFilters}
+        variant="ghost"
       />
     </div>
   </div>

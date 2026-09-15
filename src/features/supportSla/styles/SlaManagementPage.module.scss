@@ -194,7 +194,22 @@
   color: #b42318;
 }
 
-.sectionToolbar,
+.sectionToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #dbe7f3;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--sla-muted);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
 .automationHeader {
   display: flex;
   align-items: center;
@@ -331,28 +346,25 @@
   display: none;
 }
 
-.sectionToolbar {
-  justify-content: flex-end;
-}
-
 .eventToolbar {
   align-items: center;
   flex-wrap: wrap;
 }
 
 .eventToolbar .eventFilters {
-  flex: 0 1 170px;
+  flex: 0 0 auto;
   min-width: 170px;
 }
 
 .eventToolbar .eventDateFilters {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
 .eventToolbar .catalogActions {
-  flex: 1 1 600px;
+  flex: 0 0 auto;
   min-width: 0;
+  margin-left: auto;
   justify-content: flex-end;
 }
 
@@ -363,9 +375,144 @@
 
 .definitionsToolbar {
   min-height: 46px;
-  margin-bottom: 8px;
-  padding: 7px 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
   background: #f8fafc;
+  border: 1px solid #dbe7f3;
+  border-radius: 12px;
+}
+
+.toolbarSearchField {
+  display: flex;
+  align-items: center;
+  flex: 1 1 300px;
+  min-width: 240px;
+  max-width: 480px;
+
+  :global(.ms-SearchBox) {
+    height: 40px !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    box-sizing: border-box;
+
+    &:hover {
+      border-color: #94a3b8 !important;
+    }
+
+    &:focus-within {
+      border-color: #0078d4 !important;
+      box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.18);
+    }
+  }
+
+  input {
+    box-sizing: border-box;
+    height: 40px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+
+.toolbarControlsGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+
+  :global(label[class*="fieldLabel"]),
+  label {
+    display: none !important;
+  }
+
+  :global(div[class*="fieldGroup"]) {
+    gap: 0 !important;
+    margin: 0 !important;
+    width: auto !important;
+    min-width: 140px;
+    flex: 0 0 auto !important;
+  }
+
+  :global(div[class*="dropdownField"]) {
+    width: 100%;
+  }
+
+  :global(button[class*="dropdownControl"]) {
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+    box-sizing: border-box;
+    padding: 0 12px !important;
+    width: 100% !important;
+  }
+
+  :global(span[class*="dropdownValue"]) {
+    min-width: max-content;
+  }
+
+  button {
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+}
+
+.filterSelect {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-family: inherit;
+  padding: 0 12px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: #94a3b8;
+  }
+
+  &:focus {
+    border-color: #0078d4;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.18);
+  }
+}
+
+.filterDateInput {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-family: inherit;
+  padding: 0 10px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: #94a3b8;
+  }
+
+  &:focus {
+    border-color: #0078d4;
+    box-shadow: 0 0 0 2px rgba(0, 120, 212, 0.18);
+  }
 }
 
 .excelImportButton {
@@ -441,9 +588,8 @@
 
 .eventFilters {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
-  margin-right: auto;
 }
 
 .eventFilters > * {
@@ -596,6 +742,40 @@
 }
 
 @media (max-width: 768px) {
+  .sectionToolbar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  .toolbarSearchField {
+    flex: 0 0 auto;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .toolbarControlsGroup {
+    width: 100%;
+    margin-left: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+
+    :global(div[class*="fieldGroup"]) {
+      width: 100% !important;
+      min-width: 0 !important;
+      flex: 0 0 auto !important;
+    }
+
+    select,
+    button,
+    input {
+      width: 100%;
+    }
+  }
+
   .catalogTableArea {
     min-height: 360px;
   }
@@ -1329,10 +1509,19 @@
   .automationHeader {
     align-items: stretch;
     flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .toolbarSearchField {
+    flex: 0 0 auto;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
   }
 
   .definitionsToolbar {
     align-items: stretch;
+    flex-direction: column;
   }
 
   .definitionsFilters,
@@ -1518,8 +1707,8 @@
   }
 
   .definitionsToolbar {
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .automationHeader > div.compactActions {

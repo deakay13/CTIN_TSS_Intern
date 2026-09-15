@@ -25,6 +25,7 @@ export class SupportProjectQueryBuilder {
         "SupEndDate",
         "CustomerWarning",
         "VendorWarning",
+        "IsActive",
         "CustomerId/Id",
         "CustomerId/CustomerCode",
         "CustomerId/CustomerName",
@@ -58,9 +59,9 @@ export class SupportProjectQueryBuilder {
 
     const todayEnd = CustomerServiceWarningPolicy.getTodayEnd(now).toISOString();
     if (request.status === "active") {
-      filters.push(`(ServiceStartDate le datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}')`);
+      filters.push(`(IsActive eq 1 and ServiceStartDate le datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}')`);
     } else if (request.status === "inactive") {
-      filters.push(`(ServiceStartDate gt datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}')`);
+      filters.push(`((IsActive eq 0 and ServiceEndDate gt datetime'${todayEnd}') or (IsActive eq 1 and ServiceStartDate gt datetime'${todayEnd}' and ServiceEndDate gt datetime'${todayEnd}'))`);
     } else if (request.status === "expired") {
       filters.push(`ServiceEndDate le datetime'${todayEnd}'`);
     }

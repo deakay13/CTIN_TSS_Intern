@@ -61,6 +61,27 @@ describe('TssEmployeeSynchronizationPolicy', () => {
     ]);
   });
 
+  it('reports an ambiguous source department as a warning without dropping the employee operation', () => {
+    const plan = TssEmployeeSynchronizationPolicy.buildPlan(
+      [source({
+        departmentResolution: 'Ambiguous',
+        departmentResolutionMessage: 'Có nhiều phòng ban cấp 3 trên hồ sơ HRM: TK-03, TK-04.',
+      })],
+      [target()],
+    );
+
+    expect(plan.operations).toEqual([
+      expect.objectContaining({ kind: 'update', deactivate: false }),
+    ]);
+    expect(plan.issues).toEqual([
+      expect.objectContaining({
+        kind: 'ambiguous-source-department',
+        employeeId: 'NV100',
+        message: 'Không cập nhật phòng ban của Nguyễn Văn Một Trăm: Có nhiều phòng ban cấp 3 trên hồ sơ HRM: TK-03, TK-04.',
+      }),
+    ]);
+  });
+
   it('schedules deactivation for an existing OnLeave employee and an employee absent from a reliable source', () => {
     const plan = TssEmployeeSynchronizationPolicy.buildPlan(
       [source({ employmentStatus: 'OnLeave' })],

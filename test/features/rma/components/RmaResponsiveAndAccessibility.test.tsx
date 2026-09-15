@@ -29,6 +29,21 @@ describe("RMA responsive and accessibility", () => {
     expect(source).toContain("overflow-x: auto");
   });
 
+  test("operational summary cards provide four lifecycle filters and reflow across breakpoints", () => {
+    const pageSource = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaListPageContent.tsx"), "utf8");
+    const styleSource = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/styles/Rma.module.scss"), "utf8");
+    expect(pageSource).toContain("Tổng hồ sơ RMA");
+    expect(pageSource).toContain("Hãng đang xử lý");
+    expect(pageSource).toContain("Chờ bàn giao / lắp đặt");
+    expect(pageSource).toContain("Quá hạn xử lý ≥ 15 ngày");
+    expect(pageSource).toContain("applySummaryFilter");
+    expect(styleSource).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+    expect(styleSource).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(styleSource).toContain(".summaryGrid {");
+    expect(styleSource).toContain("min-height: 48px;");
+    expect(styleSource).toContain("flex-direction: row;");
+  });
+
   test("action dialogs use authorized reference keys, chronology validation and explicit workflow fields", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/features/rma/components/RmaActionDialogs.tsx"), "utf8");
     expect(source).toContain("selectedEvidenceKeys");

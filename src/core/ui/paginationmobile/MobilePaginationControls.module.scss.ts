@@ -1,22 +1,22 @@
 
 require("./MobilePaginationControls.module.css");
 const styles = {
-  mobilePagination: 'mobilePagination_d85ff718',
-  summaryRow: 'summaryRow_d85ff718',
-  summaryText: 'summaryText_d85ff718',
-  pageSizeWrap: 'pageSizeWrap_d85ff718',
-  pageSizeTrigger: 'pageSizeTrigger_d85ff718',
-  pageSizeTriggerIcon: 'pageSizeTriggerIcon_d85ff718',
-  pageSizeMenu: 'pageSizeMenu_d85ff718',
-  pageSizeOption: 'pageSizeOption_d85ff718',
-  pageSizeOptionActive: 'pageSizeOptionActive_d85ff718',
-  pageSizeOptionIcon: 'pageSizeOptionIcon_d85ff718',
-  navRow: 'navRow_d85ff718',
-  navButton: 'navButton_d85ff718',
-  pageBadge: 'pageBadge_d85ff718',
-  pageCaption: 'pageCaption_d85ff718',
-  pageDivider: 'pageDivider_d85ff718',
-  pageValue: 'pageValue_d85ff718'
+  mobilePagination: 'mobilePagination_498c4aaa',
+  summaryRow: 'summaryRow_498c4aaa',
+  summaryText: 'summaryText_498c4aaa',
+  pageSizeWrap: 'pageSizeWrap_498c4aaa',
+  pageSizeTrigger: 'pageSizeTrigger_498c4aaa',
+  pageSizeTriggerIcon: 'pageSizeTriggerIcon_498c4aaa',
+  pageSizeMenu: 'pageSizeMenu_498c4aaa',
+  pageSizeOption: 'pageSizeOption_498c4aaa',
+  pageSizeOptionActive: 'pageSizeOptionActive_498c4aaa',
+  pageSizeOptionIcon: 'pageSizeOptionIcon_498c4aaa',
+  navRow: 'navRow_498c4aaa',
+  navButton: 'navButton_498c4aaa',
+  pageBadge: 'pageBadge_498c4aaa',
+  pageCaption: 'pageCaption_498c4aaa',
+  pageDivider: 'pageDivider_498c4aaa',
+  pageValue: 'pageValue_498c4aaa'
 };
 
 export default styles;

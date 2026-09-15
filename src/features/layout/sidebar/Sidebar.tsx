@@ -36,7 +36,7 @@ const sidebarItems: readonly SidebarItem[] = [
     children: [
       { id: "supportCategories", title: "Khách hàng", icon: "People", path: "/support-categories" },
       { id: "assets", title: "Thiết bị", icon: "Devices3", path: "/assets" },
-      { id: "supportProjects", title: "Dự án hỗ trợ", icon: "ProjectCollection", path: "/support-projects" },
+      { id: "supportProjects", title: "Dự án", icon: "ProjectCollection", path: "/support-projects" },
     ],
   },
   { id: "projectDataImport", title: "Nhập dữ liệu", icon: "Upload", iconFilled: "Upload", path: "/import-project-data" },

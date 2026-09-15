@@ -44,6 +44,7 @@ interface IProjectRow {
   DeviceIdId?: unknown;
   ServiceStartDate?: unknown;
   ServiceEndDate?: unknown;
+  IsActive?: unknown;
 }
 interface IDeviceRow {
   Id?: unknown;
@@ -98,9 +99,9 @@ export class SharePointTicketCatalogGateway
 
   public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
-    const filter = customerId > 0 ? `CustomerIdId eq ${customerId}` : undefined;
+    const filter = customerId > 0 ? `CustomerIdId eq ${customerId} and IsActive eq 1` : "IsActive eq 1";
     const items = await this.getAllItems<IProjectRow>(listTitle, {
-      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
       expand: ["CustomerId", "DeviceId"],
       filter,
       top: 200,
@@ -149,10 +150,12 @@ export class SharePointTicketCatalogGateway
     let deviceIds = this.cache.get(cacheKey) as readonly number[] | undefined;
     if (!deviceIds) {
       const project = await this.getItemById<IProjectRow>(projectList, projectId, {
-        select: ["Id", "DeviceId/Id"],
+        select: ["Id", "DeviceId/Id", "IsActive"],
         expand: ["DeviceId"],
       });
-      deviceIds = project ? getProjectDeviceIds(project.DeviceId, project.DeviceIdId) : [];
+      deviceIds = project && project.IsActive !== false
+        ? getProjectDeviceIds(project.DeviceId, project.DeviceIdId)
+        : [];
       this.cache.set(cacheKey, deviceIds);
     }
 
@@ -197,8 +200,9 @@ export class SharePointTicketCatalogGateway
   public async getAllProjects(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_PROJECTS_LIST_TITLE, "TSS_PROJECTS_LIST_TITLE");
     const page = await this.getItems<IProjectRow>(listTitle, {
-      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "ServiceStartDate", "ServiceEndDate"],
+      select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "Region", "ServiceStartDate", "ServiceEndDate", "IsActive"],
       expand: ["CustomerId"],
+      filter: "IsActive eq 1",
       top: 200,
       orderBy: [{ field: "Id", ascending: false }],
     });
@@ -354,12 +358,12 @@ export class SharePointTicketCatalogGateway
     let projects: IProjectRow[];
     try {
       projects = await this.getAllItems<IProjectRow>(projectList, {
-        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+        select: ["Id", "ProjectCode", "ProjectName", "CustomerId/Id", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
         expand: ["CustomerId", "DeviceId"],
         // DeviceId is a non-indexed LookupMulti column on the live list. Filtering it
         // directly causes SPQueryThrottledException. ServiceStartDate is indexed, so
         // bound the server query with it and match device lookup IDs in the adapter.
-        filter: `ServiceStartDate le datetime'${now.toISOString()}'`,
+        filter: `IsActive eq 1 and ServiceStartDate le datetime'${now.toISOString()}'`,
         top: 200,
         orderBy: [{ field: "ServiceStartDate", ascending: false }],
       });

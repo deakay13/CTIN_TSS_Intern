@@ -42,6 +42,14 @@ export class TssEmployeeSynchronizationPolicy {
         return;
       }
 
+      if (source.departmentResolution === 'Ambiguous') {
+        issues.push({
+          kind: 'ambiguous-source-department',
+          employeeId: source.employeeId,
+          message: `Không cập nhật phòng ban của ${source.displayName || source.employeeId}: ${source.departmentResolutionMessage || 'Hồ sơ HRM có nhiều phòng ban cùng cấp ưu tiên.'}`,
+        });
+      }
+
       if (seenSourceKeys.has(key)) {
         sourceSnapshotHasIdentityError = true;
         duplicateSourceKeys.add(key);

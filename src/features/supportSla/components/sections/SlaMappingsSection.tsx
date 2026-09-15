@@ -4,7 +4,9 @@ import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 
 import { ActionButton } from "@core/ui/buttons";
-import { ConfirmDialog } from "@core/ui/fields";
+import { SearchBox } from "@core/ui/SearchBox";
+import { ConfirmDialog, DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
@@ -117,6 +119,13 @@ export const SlaMappingsSection: React.FC<{
     });
   }, [projectName, searchText, selectedSeverity, vm.mappings]);
   const severities = React.useMemo(() => Array.from(new Set(vm.mappings.map((item) => item.severity))).sort(), [vm.mappings]);
+  const severityOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả mức độ nghiêm trọng" },
+    ...severities.map((severity) => ({
+      value: severity,
+      label: slaSeverityLabel(severity),
+    })),
+  ], [severities]);
   const mappingPagination = usePagination(filteredMappings, 10, [
     searchText,
     selectedSeverity,
@@ -255,14 +264,20 @@ export const SlaMappingsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.catalogFilters}>
-          <select aria-label="Lọc theo mức độ nghiêm trọng" value={selectedSeverity} onChange={(event) => setSelectedSeverity(event.target.value)}>
-            <option value="all">Tất cả mức độ nghiêm trọng</option>
-            {severities.map((severity) => <option key={severity} value={severity}>{slaSeverityLabel(severity)}</option>)}
-          </select>
+        <div className={styles.toolbarSearchField}>
+          <SearchBox
+            placeholder="Tìm theo mã, tên dự án hoặc mức độ..."
+            value={searchText}
+            onChange={setSearchText}
+          />
         </div>
-        <div className={styles.catalogActions}>
-          <input className={styles.catalogSearch} aria-label="Tìm theo tên dự án" placeholder="Tìm theo tên dự án..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+        <div className={styles.toolbarControlsGroup}>
+          <DropdownField
+            placeholder="Tất cả mức độ nghiêm trọng"
+            value={selectedSeverity}
+            options={severityOptions}
+            onChange={setSelectedSeverity}
+          />
           {!isMobile && vm.canManageMapping && (
             <>
               <ActionButton

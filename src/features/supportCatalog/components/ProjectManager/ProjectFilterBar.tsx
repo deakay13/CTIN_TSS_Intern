@@ -4,6 +4,7 @@ import FeatureDropdownField from "../FeatureDropdownField";
 import DateField from "@core/ui/DateField/DateField";
 import { formatRegionDisplay } from "@features/supportCore";
 import formControlStyles from "@core/ui/styles/FormControls.module.scss";
+import toolbarStyles from "../../styles/CatalogFilterToolbar.module.scss";
 import { MdmContextFilter, type IMdmContextFilterProps } from "../../ui/MdmContextFilter";
 
 export interface IProjectFilterBarProps {
@@ -50,54 +51,15 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
 
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: isMobile ? "column" : "row",
-          flexWrap: "wrap",
-          gap: "12px",
-          marginBottom: "16px",
-          alignItems: isMobile ? "stretch" : "flex-end",
-          width: "100%",
-          maxWidth: "100%",
-          boxSizing: "border-box",
-        }}
-      >
-        <div
-          className={formControlStyles.fieldGroup}
-          style={{
-            flex: isMobile ? "1 1 100%" : "0 1 260px",
-            minWidth: isMobile ? "100%" : "220px",
-          }}
-        >
-          <label className={formControlStyles.fieldLabel}>Tìm kiếm</label>
+      <div className={toolbarStyles.toolbar}>
+        <div className={toolbarStyles.searchField}>
           <SearchBox
             value={searchTerm}
             onChange={setSearchTerm}
             placeholder="Mã dự án, tên, thiết bị, PO..."
           />
         </div>
-        <div
-          style={{
-            flex: isMobile ? "1 1 100%" : "0 0 110px",
-            minWidth: isMobile ? "100%" : "110px",
-            display: "none",
-          }}
-        >
-          <FeatureDropdownField
-            searchable
-            label="Khu vực"
-            value={selectedRegion}
-            options={regionOptions}
-            onChange={setSelectedRegion}
-          />
-        </div>
-        <div
-          style={{
-            flex: isMobile ? "1 1 100%" : "0 0 140px",
-            minWidth: isMobile ? "100%" : "140px",
-          }}
-        >
+        <div className={toolbarStyles.filterField} style={{ flex: isMobile ? "1 1 100%" : "0 0 175px", minWidth: isMobile ? "100%" : "170px" }}>
           <FeatureDropdownField
             searchable
             label="Cảnh báo Khách hàng"
@@ -107,30 +69,19 @@ export const ProjectFilterBar: React.FC<IProjectFilterBarProps> = ({
           />
         </div>
         {setStartDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateFromCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
             <DateField label="Từ ngày" value={startDate || ""} onChange={setStartDate} />
           </div>
         )}
         {setEndDate && (
-          <div style={{ flex: isMobile ? "1 1 100%" : "0 0 130px", minWidth: isMobile ? "100%" : "130px" }}>
+          <div className={`${toolbarStyles.dateCol} ${toolbarStyles.dateToCol}`} style={{ flex: isMobile ? "1 1 100%" : "0 0 180px", minWidth: isMobile ? "100%" : "175px" }}>
             <DateField label="Đến ngày" value={endDate || ""} onChange={setEndDate} />
           </div>
         )}
 
         {actionButtons && (
-          <div
-            style={{
-              marginLeft: isMobile ? "0" : "auto",
-              display: "flex",
-              flexDirection: "column",
-              width: isMobile ? "100%" : "auto",
-              marginTop: isMobile ? "12px" : "0",
-            }}
-          >
-            {!isMobile && <label className={formControlStyles.fieldLabel}>&nbsp;</label>}
-            <div style={{ display: "flex", gap: "8px", justifyContent: isMobile ? "stretch" : "flex-end" }}>
-              {actionButtons}
-            </div>
+          <div className={toolbarStyles.actionButtonsWrapper}>
+            {actionButtons}
           </div>
         )}
       </div>

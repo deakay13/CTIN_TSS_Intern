@@ -5,6 +5,7 @@ import CustomTextField from "@core/ui/fields/CustomTextField";
 import FeatureDropdownField from "../FeatureDropdownField";
 import { InlineAlert } from "@core/ui/InlineAlert";
 import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
+import { ConfirmDialog } from "@core/ui/fields";
 import { type ICategoryFormValues, EMPTY_DRAFT } from "../../viewmodels/useCategoryForm";
 
 export interface ICategoryFormModalProps {
@@ -21,6 +22,9 @@ export interface ICategoryFormModalProps {
   isTablet: boolean;
   regionFormOptions: any[];
   serviceGroupFormOptions: any[];
+  isConfirmationOpen?: boolean;
+  onConfirmSave?: () => void | Promise<void>;
+  onCancelConfirmation?: () => void;
 }
 
 function getFieldError(error: string | undefined, keywords: string[]): string | undefined {
@@ -30,7 +34,8 @@ function getFieldError(error: string | undefined, keywords: string[]): string | 
 
 export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
   isOpen, onClose, editingId, draft, setDraft, formError, vmError, isSaving, onSubmit,
-  isMobile, isTablet, regionFormOptions, serviceGroupFormOptions
+  isMobile, isTablet, regionFormOptions, serviceGroupFormOptions,
+  isConfirmationOpen = false, onConfirmSave, onCancelConfirmation,
 }) => {
   const [validationAttempted, setValidationAttempted] = React.useState(false);
   const fieldErrors = {
@@ -49,6 +54,7 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
   }, [isOpen]);
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -112,5 +118,15 @@ export const CategoryFormModal: React.FC<ICategoryFormModalProps> = ({
         </div>
       </form>
     </Modal>
+    <ConfirmDialog
+      open={isConfirmationOpen}
+      title="Xác nhận ngừng áp dụng Khách hàng"
+      subText="Ngừng áp dụng Khách hàng có thể ảnh hưởng đến Dự án và Ticket đang mở. Bạn có chắc chắn muốn tiếp tục?"
+      confirmLabel="Xác nhận"
+      cancelLabel="Huỷ"
+      onConfirm={() => { void onConfirmSave?.(); }}
+      onCancel={() => onCancelConfirmation?.()}
+    />
+    </>
   );
 };

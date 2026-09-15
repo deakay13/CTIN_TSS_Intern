@@ -18,6 +18,7 @@ import { ProjectImportHistory } from "../components/ProjectImportHistory";
 import { Modal } from "@core/ui/Modal";
 import { ProjectDataTemplateService } from "../services/ProjectDataTemplateService";
 import type { IProjectDataImportCurrentUser } from "../viewmodels/useProjectDataImportVM";
+import { useRegisterMobileActions, type IMobileActionItem } from "@features/layout/dynamicActions";
 
 export interface IProjectDataImportPageProps {
   dependencies: IProjectDataImportDependencies;
@@ -37,6 +38,21 @@ const CARD_STYLE: React.CSSProperties = {
 // (:hover, :focus-visible, @keyframes). Respects prefers-reduced-motion.
 const PAGE_ANIMATION_STYLE = `
 .tss-import-full-action { width: 100%; min-height: 44px; }
+.tss-import-main-card {
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  padding: 20px;
+  box-sizing: border-box;
+  width: 100%;
+}
+@media (max-width: 768px) {
+  .tss-import-main-card {
+    padding: 14px;
+    border-radius: 10px;
+  }
+}
 @keyframes tssImportTabFade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -270,14 +286,109 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
     }
   };
 
+  const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => {
+    if (isAccessLoading || !canImport) return [];
+
+    if (activeTab === "history") {
+      return [
+        {
+          id: "project-import:new-import",
+          label: "Nhập dữ liệu mới",
+          iconName: "CloudUpload",
+          intent: "primary",
+          onInvoke: () => {
+            setActiveTab("import");
+            fileInputRef.current?.click();
+          },
+          ariaLabel: "Nhập dữ liệu mới",
+        },
+        {
+          id: "project-import:history-download-template",
+          label: "Tải file mẫu",
+          iconName: "ExcelDocument",
+          intent: "neutral",
+          disabled: isDownloadingTemplate,
+          loading: isDownloadingTemplate,
+          onInvoke: downloadTemplate,
+          ariaLabel: "Tải file mẫu Excel",
+        },
+      ];
+    }
+
+    const actions: IMobileActionItem[] = [];
+
+    if (vm.file && vm.canStartImport) {
+      actions.push({
+        id: "project-import:confirm",
+        label: `Xác nhận nhập (${(vm.importPlan?.eligibleRecords.length || 0).toLocaleString("vi-VN")} dòng)`,
+        iconName: "CloudImportExport",
+        intent: "primary",
+        disabled: vm.isWorking,
+        loading: vm.isWorking,
+        onInvoke: () => setConfirmImport(true),
+        ariaLabel: "Xác nhận nhập dữ liệu",
+      });
+    }
+
+    actions.push({
+      id: "project-import:select-file",
+      label: vm.file ? "Chọn file khác" : "Chọn tập tin",
+      iconName: vm.file ? "Refresh" : "OpenFile",
+      intent: vm.file && vm.canStartImport ? "neutral" : "primary",
+      disabled: vm.isWorking,
+      onInvoke: () => fileInputRef.current?.click(),
+      ariaLabel: vm.file ? "Chọn file khác" : "Chọn tập tin từ máy tính",
+    });
+
+    actions.push({
+      id: "project-import:download-template",
+      label: "Tải file mẫu",
+      iconName: "ExcelDocument",
+      intent: "neutral",
+      disabled: isDownloadingTemplate || vm.isWorking,
+      loading: isDownloadingTemplate,
+      onInvoke: downloadTemplate,
+      ariaLabel: "Tải file mẫu Excel",
+    });
+
+    if (vm.importPlan && vm.importPlan.heldRows.length > 0) {
+      actions.push({
+        id: "project-import:export-held",
+        label: "Tải nhóm tạm giữ",
+        iconName: "Download",
+        intent: "neutral",
+        disabled: vm.isWorking || vm.isExportingHeld,
+        loading: vm.isExportingHeld,
+        onInvoke: vm.exportHeldRows,
+        ariaLabel: "Tải các nhóm tạm giữ để sửa",
+      });
+    }
+
+    return actions;
+  }, [
+    activeTab,
+    canImport,
+    downloadTemplate,
+    isAccessLoading,
+    isDownloadingTemplate,
+    vm.canStartImport,
+    vm.exportHeldRows,
+    vm.file,
+    vm.importPlan,
+    vm.isExportingHeld,
+    vm.isWorking,
+  ]);
+
+  useRegisterMobileActions("project-data-import", mobileActions);
+
   return (
     <>
       <style>{PAGE_ANIMATION_STYLE}</style>
       <PageLayout
-        title="Nhập dữ liệu dự án"
+        title="Nhập dữ liệu"
         description="Tải lên tập tin Excel hoặc CSV để đồng bộ Khách hàng, Vendor, PO, Thiết bị và Dự án."
         actions={
-          !isAccessLoading && canImport ? (
+          !isAccessLoading && canImport && !isMobile ? (
             <ActionButton
               variant="ghost"
               iconName="ExcelDocument"
@@ -295,7 +406,8 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
           <PageState kind="error" message="Bạn không có quyền nhập dữ liệu danh mục dự án. (Mã quyền yêu cầu: mdm.import.execute)" />
         ) : (
           <>
-            <Pivot styles={{ root: { borderBottom: "1px solid #e2e8f0" } }} selectedKey={activeTab} onLinkClick={item => { if (!vm.isWorking && item?.props.itemKey) setActiveTab(item.props.itemKey); }}>
+            <div className="tss-import-main-card">
+              <Pivot styles={{ root: { borderBottom: "1px solid #e2e8f0" } }} selectedKey={activeTab} onLinkClick={item => { if (!vm.isWorking && item?.props.itemKey) setActiveTab(item.props.itemKey); }}>
               <PivotItem headerText="Nhập dữ liệu" itemKey="import" headerButtonProps={{ disabled: vm.isWorking }}>
                 <div className="tss-import-tab-content" style={{ display: "flex", flexDirection: "column", gap: 16, paddingTop: 16 }}>
             <ProjectImportProgressModal
@@ -731,9 +843,10 @@ const ProjectDataImportPage: React.FC<IProjectDataImportPageProps> = ({ dependen
                 </div>
               </PivotItem>
               <PivotItem headerText="Lịch sử nhập" itemKey="history" headerButtonProps={{ disabled: vm.isWorking }}>
-                {activeTab === "history" && <div className="tss-import-tab-content"><ProjectImportHistory service={dependencies.historyService} /></div>}
+                {activeTab === "history" && <div className="tss-import-tab-content" style={{ display: "flex", flexDirection: "column", gap: 16, paddingTop: 16 }}><ProjectImportHistory service={dependencies.historyService} /></div>}
               </PivotItem>
             </Pivot>
+          </div>
             <Modal isOpen={confirmImport} onClose={() => setConfirmImport(false)} title="Xác nhận nhập dữ liệu" size="small"
               footer={<div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: 12 }}>
                 <ActionButton variant="ghost" iconName="Cancel" label="Quay lại kiểm tra" onClick={() => setConfirmImport(false)} />

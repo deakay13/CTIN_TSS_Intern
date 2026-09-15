@@ -272,7 +272,7 @@ describe("TicketQueue", () => {
     expect(waitStatusItem.text).toBe("Chuyển sang chờ");
   });
 
-  it("renders mobile cards with overflow action menu and scope details when on mobile", () => {
+  it("renders mobile cards with scope details and direct tap interaction when on mobile", () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = jest.fn().mockImplementation((query) => ({
       matches: true,
@@ -317,9 +317,8 @@ describe("TicketQueue", () => {
       expect(spans).toContain("Dự án Chuyển đổi số");
       expect(spans).toContain("engineer@ctin.vn");
 
-      const actionButton = renderer.root.findByProps({ "data-component": "icon-button" });
-      expect(actionButton.props.className).toBe("overflowActionButton");
-      expect(actionButton.props.ariaLabel).toBe("Thao tác cho phiếu TSS-0001");
+      card.props.onClick();
+      expect(onOpenTicket).toHaveBeenCalledWith(mobileTicket);
     } finally {
       window.matchMedia = originalMatchMedia;
     }

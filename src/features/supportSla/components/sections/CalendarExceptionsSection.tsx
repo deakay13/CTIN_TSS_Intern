@@ -5,6 +5,9 @@ import { useIsMobile } from "@core/hooks";
 import { useRegisterMobileActions } from "@features/layout/dynamicActions";
 import type { IMobileActionItem } from "@features/layout/dynamicActions";
 import { ActionButton } from "@core/ui/buttons";
+import { SearchBox } from "@core/ui/SearchBox";
+import { DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, { type Column } from "@core/ui/table/DataTable";
@@ -45,6 +48,19 @@ export const CalendarExceptionsSection: React.FC<{
   const [searchText, setSearchText] = React.useState("");
   const [selectedType, setSelectedType] = React.useState("all");
   const [selectedStatus, setSelectedStatus] = React.useState("all");
+
+  const dayTypeOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả loại ngày" },
+    { value: "Holiday", label: "Ngày nghỉ lễ" },
+    { value: "SpecialWorkday", label: "Ngày làm bù" },
+  ], []);
+
+  const statusOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả trạng thái" },
+    { value: "Draft", label: "Bản nháp" },
+    { value: "Published", label: "Đã phát hành" },
+    { value: "Archived", label: "Đã lưu trữ" },
+  ], []);
 
   const openCreate = React.useCallback((): void => {
     setSeed(undefined);
@@ -190,27 +206,25 @@ export const CalendarExceptionsSection: React.FC<{
         },
       ]} />
       <div className={styles.sectionToolbar}>
-        <div className={styles.catalogFilters}>
-          <select aria-label="Lọc loại ngày" value={selectedType} onChange={(event) => setSelectedType(event.target.value)}>
-            <option value="all">Tất cả loại ngày</option>
-            <option value="Holiday">Ngày nghỉ lễ</option>
-            <option value="SpecialWorkday">Ngày làm bù</option>
-          </select>
-          <select aria-label="Lọc trạng thái ngày" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)}>
-            <option value="all">Tất cả trạng thái</option>
-            <option value="Draft">Bản nháp</option>
-            <option value="Published">Đã phát hành</option>
-            <option value="Archived">Đã lưu trữ</option>
-          </select>
-        </div>
-        <div className={styles.catalogActions}>
-          <input
-            aria-label="Tìm kiếm ngày nghỉ và ngày làm bù"
-            className={styles.catalogSearch}
+        <div className={styles.toolbarSearchField}>
+          <SearchBox
             placeholder="Tìm mã, tên hoặc ngày..."
-            type="search"
             value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
+            onChange={setSearchText}
+          />
+        </div>
+        <div className={styles.toolbarControlsGroup}>
+          <DropdownField
+            placeholder="Tất cả loại ngày"
+            value={selectedType}
+            options={dayTypeOptions}
+            onChange={setSelectedType}
+          />
+          <DropdownField
+            placeholder="Tất cả trạng thái"
+            value={selectedStatus}
+            options={statusOptions}
+            onChange={setSelectedStatus}
           />
           {!isMobile && (
             <ActionButton

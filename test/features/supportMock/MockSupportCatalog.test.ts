@@ -57,6 +57,18 @@ const catalog = new MockSupportCatalog(new Map<string, string>(), {
     ]));
   });
 
+  it("adds Device IDs to an existing Project without replacing its links", async () => {
+    const catalog = new MockSupportCatalog(new MemoryStore(), {
+      projects: [{ ...seedProject, deviceIds: [10] }],
+      assets: [],
+      categories: [],
+    });
+
+    await expect(catalog.addDeviceIdsToProject(1, [10, 11])).resolves.toEqual(
+      expect.objectContaining({ deviceIds: [10, 11] }),
+    );
+  });
+
   it("rejects a service window ending before its start", async () => {
     const catalog = new MockSupportCatalog(new MemoryStore(), { projects: [], assets: [], categories: [] });
     const service = new SupportProjectService(catalog, allowAllAuthorizer);

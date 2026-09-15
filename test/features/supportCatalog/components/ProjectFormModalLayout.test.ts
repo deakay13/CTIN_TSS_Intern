@@ -1,6 +1,7 @@
 import * as React from "react";
 import { create } from "react-test-renderer";
 import CustomTextField from "@core/ui/fields/CustomTextField";
+import { CustomCheckbox } from "@core/ui/Checkbox/CustomCheckbox";
 import {
   getProjectDateGridColumns,
   getProjectPrimaryGridColumns,
@@ -44,5 +45,6 @@ describe("ProjectFormModal responsive layout", () => {
 
     expect(warningField?.props.value).toBe("WARNING");
     expect(warningField?.props.readOnly).toBe(true);
+    expect(renderer.root.findAllByType(CustomCheckbox)).toHaveLength(1);
   });
 });

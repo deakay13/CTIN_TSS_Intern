@@ -12,6 +12,9 @@ import {
 } from "@fluentui/react";
 import { AuditHistoryPanel } from "@core/ui/AuditHistoryPanel";
 import { ActionButton } from "@core/ui/buttons";
+import { DropdownField } from "@core/ui/fields";
+import type { IDropdownOption } from "@core/models";
+import { SearchBox } from "@core/ui/SearchBox";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
 import { useToast } from "@core/ui/Toast";
 import DataTable, {
@@ -127,6 +130,19 @@ export const SlaDefinitionsSection: React.FC<{
     .map((policy) => policy.effectiveFrom.slice(0, 4))
     .filter((year) => /^\d{4}$/.test(year))))
     .sort((left, right) => right.localeCompare(left)), [vm.policies]);
+
+  const monthOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả tháng" },
+    ...Array.from({ length: 12 }, (_, index) => {
+      const month = String(index + 1).padStart(2, "0");
+      return { value: month, label: `Tháng ${index + 1}` };
+    }),
+  ], []);
+
+  const yearOptions = React.useMemo<IDropdownOption[]>(() => [
+    { value: "all", label: "Tất cả năm" },
+    ...years.map((year) => ({ value: year, label: year })),
+  ], [years]);
 
   const filteredPolicies = React.useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -296,40 +312,47 @@ export const SlaDefinitionsSection: React.FC<{
         },
       ]} />
       <div className={`${styles.sectionToolbar} ${styles.definitionsToolbar}`}>
-        <div className={styles.definitionsFilters}>
-          <select aria-label="Lọc theo tháng" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
-            <option value="all">Tất cả tháng</option>
-            {Array.from({ length: 12 }, (_, index) => {
-              const month = String(index + 1).padStart(2, "0");
-              return <option key={month} value={month}>Tháng {index + 1}</option>;
-            })}
-          </select>
-          <select aria-label="Lọc theo năm" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
-            <option value="all">Tất cả năm</option>
-            {years.map((year) => <option key={year} value={year}>{year}</option>)}
-          </select>
-        </div>
-        <div className={styles.definitionsActions}>
-          <input aria-label="Tìm theo mã SLA" placeholder="Tìm theo mã SLA..." type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-          {!isMobile && <ActionButton
-            className={styles.excelImportButton}
-            disabled={!vm.canPublishCatalog}
-            iconName="ExcelDocument"
-            label="Import Excel"
-            onClick={openImport}
-            variant="ghost"
-          />}
-        {!isMobile && vm.canManageCatalog && (
-          <ActionButton
-            iconName="Add"
-            label="Tạo mới"
-            onClick={() => {
-              setSeed(undefined);
-              setFormOpen(true);
-            }}
-            variant="full"
+        <div className={styles.toolbarSearchField}>
+          <SearchBox
+            placeholder="Tìm theo mã SLA..."
+            value={searchText}
+            onChange={setSearchText}
           />
-        )}
+        </div>
+        <div className={styles.toolbarControlsGroup}>
+          <DropdownField
+            placeholder="Tất cả tháng"
+            value={selectedMonth}
+            options={monthOptions}
+            onChange={setSelectedMonth}
+          />
+          <DropdownField
+            placeholder="Tất cả năm"
+            value={selectedYear}
+            options={yearOptions}
+            onChange={setSelectedYear}
+          />
+          {!isMobile && (
+            <ActionButton
+              className={styles.excelImportButton}
+              disabled={!vm.canPublishCatalog}
+              iconName="ExcelDocument"
+              label="Import Excel"
+              onClick={openImport}
+              variant="ghost"
+            />
+          )}
+          {!isMobile && vm.canManageCatalog && (
+            <ActionButton
+              iconName="Add"
+              label="Tạo mới"
+              onClick={() => {
+                setSeed(undefined);
+                setFormOpen(true);
+              }}
+              variant="full"
+            />
+          )}
         </div>
       </div>
 

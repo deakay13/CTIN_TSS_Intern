@@ -12,6 +12,40 @@
 }
 
 .desktopAddTemplateButton {
+  background-color: #0066cc !important;
+  border: 1px solid #0066cc !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 6px rgba(0, 102, 204, 0.22) !important;
+  color: $frm-color-bg-white !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  height: 38px !important;
+  padding: 0 18px !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+
+  &:hover:not(:disabled) {
+    background-color: #0052a3 !important;
+    border-color: #0052a3 !important;
+    box-shadow: 0 4px 10px rgba(0, 102, 204, 0.32) !important;
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    box-shadow: none !important;
+    transform: none !important;
+    cursor: not-allowed;
+  }
+
+  :global(.ms-Button-icon) {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+  }
+
   @include frm-mobile {
     display: none;
   }

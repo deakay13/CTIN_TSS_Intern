@@ -104,9 +104,9 @@ export const ProjectImportHistory: React.FC<IProjectImportHistoryProps> = ({ ser
 
   const handleReload = (): void => { setPage(1); vm.reload(); };
 
-  if (vm.loading && vm.entries.length === 0) return <PageState kind="loading" message="Đang tải lịch sử nhập dữ liệu..." />;
+  if (vm.loading && vm.entries.length === 0) return <div className={styles.emptyStateCard}><PageState kind="loading" message="Đang tải lịch sử nhập dữ liệu..." /></div>;
   if (vm.error && vm.entries.length === 0) return <PageState kind="error" message={vm.error} action={{ label: "Thử lại", onClick: handleReload }} />;
-  if (!vm.loading && !vm.error && vm.entries.length === 0) return <PageState kind="empty" message="Chưa có lịch sử nhập dữ liệu dự án." />;
+  if (!vm.loading && !vm.error && vm.entries.length === 0) return <div className={styles.emptyStateCard}><PageState kind="empty" message="Chưa có lịch sử nhập dữ liệu dự án." /></div>;
 
   return <section aria-label="Lịch sử nhập dữ liệu dự án">
     {legacyCount > 0 && <InlineAlert type="info" className={styles.legacyNotice} message={`Có ${legacyCount} lần nhập cũ chỉ lưu thống kê, chưa có dữ liệu chi tiết.`} />}

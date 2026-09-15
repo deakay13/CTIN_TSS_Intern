@@ -1,4 +1,5 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
+import { fetchWithRetryAndTimeout } from "@core/helper/httpHelper";
 
 import {
   ENV_TSS_CUSTOMERS_LIST_TITLE,
@@ -16,13 +17,17 @@ import { SupportProjectMapper } from "../helpers/SupportProjectMapper";
 import { CustomerServiceWarningPolicy } from "../policies/CustomerServiceWarningPolicy";
 import { SupportProjectCommandRepository } from "./SupportProjectCommandRepository";
 import { SupportProjectQueryBuilder } from "./SupportProjectQueryBuilder";
+import { SupportProjectConcurrencyError } from "../errors/SupportProjectConcurrencyError";
 
 export default class SupportProjectRepository extends ListRepository {
   private commandRepo: SupportProjectCommandRepository;
 
   public constructor(context: WebPartContext) {
     super(context, ENV_TSS_TARGET_SITE_URL);
-    this.commandRepo = new SupportProjectCommandRepository(this);
+    this.commandRepo = new SupportProjectCommandRepository(
+      this,
+      (listTitle, id, payload, etag) => this.updateWithEtag(listTitle, id, payload, etag),
+    );
   }
 
   public async getAll(): Promise<ISupportProject[]> {
@@ -77,7 +82,7 @@ export default class SupportProjectRepository extends ListRepository {
   }> {
     let activeCount = 0, inactiveCount = 0, expiredCount = 0;
     const result = await this.getAllItems<any>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
-      select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning"],
+      select: ["Id", "ServiceStartDate", "ServiceEndDate", "CustomerWarning", "IsActive"],
       top: 4999,
     });
     const now = new Date();
@@ -101,7 +106,7 @@ export default class SupportProjectRepository extends ListRepository {
       );
 
       if (isExpired) expiredCount++;
-      else if (isNotStarted) inactiveCount++;
+      else if (item.IsActive === false || isNotStarted) inactiveCount++;
       else activeCount++;
     });
 
@@ -136,6 +141,19 @@ export default class SupportProjectRepository extends ListRepository {
     return item ? SupportProjectMapper.mapProject(item) : undefined;
   }
 
+  public async hasActiveForCustomer(customerId: number): Promise<boolean> {
+    if (!Number.isInteger(customerId) || customerId <= 0) {
+      throw new Error("Khách hàng cần kiểm tra Dự án không hợp lệ.");
+    }
+    const todayEnd = CustomerServiceWarningPolicy.getTodayEnd(new Date()).toISOString();
+    const result = await this.getItems<{ Id?: unknown }>(SupportProjectQueryBuilder.getConfiguredListTitle(), {
+      select: ["Id"],
+      filter: `CustomerIdId eq ${customerId} and IsActive eq 1 and ServiceEndDate gt datetime'${todayEnd}'`,
+      top: 1,
+    });
+    return result.items.length > 0;
+  }
+
   private async getFirstPage(request: IProjectListPageRequest, pageSize: number) {
     const customerId = await this.resolveCustomerId(request.customerCode);
     if (request.customerCode?.trim() && !customerId) {
@@ -168,5 +186,36 @@ export default class SupportProjectRepository extends ListRepository {
 
   public async update(id: number, draft: ISupportProjectDraft): Promise<ISupportProject> {
     return this.commandRepo.update(id, draft);
+  }
+
+  private async updateWithEtag(
+    listTitle: string,
+    id: number,
+    payload: Record<string, any>,
+    etag: string,
+  ): Promise<void> {
+    const entityTypeName = await this.ensureListItemEntityType(listTitle);
+    const response = await fetchWithRetryAndTimeout(
+      this.context.spHttpClient,
+      this.buildListItemEndpoint(listTitle, id),
+      "POST",
+      {
+        headers: {
+          Accept: "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "OData-Version": "3.0",
+          "IF-MATCH": etag,
+          "X-HTTP-Method": "MERGE",
+        },
+        body: JSON.stringify({ __metadata: { type: entityTypeName }, ...payload }),
+      },
+    );
+    if (response.status === 412) {
+      throw new SupportProjectConcurrencyError();
+    }
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Không thể cập nhật Dự án #${id}. Mã lỗi ${response.status}. ${errorText}`);
+    }
   }
 }

@@ -115,6 +115,46 @@ const createFixture = () => {
 };
 
 describe("RmaCaseService", () => {
+  test("builds operational summary from every RMA page after applying read authorization", async () => {
+    const { service, cases, auth } = createFixture();
+    const getById = jest.spyOn((service as any).tickets, "getById");
+    await Promise.all([
+      cases.create({
+        code: "RMA-SUBMITTED", ticketId: 1, customerId: 2, projectId: 3, oldDeviceId: 501,
+        oldSerialSnapshot: "OLD-01", ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-01",
+        submittedToVendorAt: "2026-08-02", outcomeType: "Pending", status: "SubmittedToVendor",
+        activeDeviceKey: "DEVICE:501", openOperationKey: "summary-submitted", consistencyState: "Consistent",
+      }),
+      cases.create({
+        code: "RMA-RECEIVED", ticketId: 2, customerId: 2, projectId: 3, oldDeviceId: 502,
+        oldSerialSnapshot: "OLD-02", ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-01",
+        submittedToVendorAt: "2026-08-02", outcomeType: "Replacement", status: "GoodDeviceReceived",
+        activeDeviceKey: "DEVICE:502", openOperationKey: "summary-received", consistencyState: "Consistent",
+      }),
+      cases.create({
+        code: "RMA-CLOSED", ticketId: 3, customerId: 2, projectId: 3, oldDeviceId: 503,
+        oldSerialSnapshot: "OLD-03", ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-01",
+        submittedToVendorAt: "2026-08-02", outcomeType: "Repair", status: "Closed",
+        activeDeviceKey: "DEVICE:503", openOperationKey: "summary-closed", consistencyState: "Consistent",
+      }),
+      cases.create({
+        code: "RMA-CLOSED-SAME-TICKET", ticketId: 3, customerId: 2, projectId: 3, oldDeviceId: 503,
+        oldSerialSnapshot: "OLD-03", ownerId: 17, vendorId: 7, rmaCreatedAt: "2026-08-01",
+        submittedToVendorAt: "2026-08-02", outcomeType: "Repair", status: "Closed",
+        openOperationKey: "summary-closed-same-ticket", consistencyState: "Consistent",
+      }),
+    ]);
+
+    await expect(service.getOperationalSummary(command.actor)).resolves.toEqual({
+      total: 4,
+      vendorProcessing: 1,
+      awaitingInstallation: 1,
+      overdue: 2,
+    });
+    expect(auth.resources).toHaveLength(4);
+    expect(getById).toHaveBeenCalledTimes(3);
+  });
+
   test("prepares eligible devices and deterministic defaults", async () => {
     const { service, cases } = createFixture();
     const occupied = await cases.create({

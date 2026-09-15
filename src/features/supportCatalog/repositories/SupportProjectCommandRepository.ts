@@ -6,8 +6,18 @@ import { SupportProjectLookupHelper } from "../helpers/SupportProjectLookupHelpe
 import { ENV_TSS_PROJECTS_LIST_TITLE } from "@config/EnvConfig";
 import { SupportProjectDiagnosticLogger } from "./SupportProjectDiagnosticLogger";
 
+export type SupportProjectConditionalUpdate = (
+  listTitle: string,
+  id: number,
+  payload: Record<string, any>,
+  etag: string,
+) => Promise<void>;
+
 export class SupportProjectCommandRepository {
-  public constructor(private readonly repo: ListRepository) {}
+  public constructor(
+    private readonly repo: ListRepository,
+    private readonly conditionalUpdate: SupportProjectConditionalUpdate,
+  ) {}
 
   private getConfiguredListTitle(): string {
     if (!ENV_TSS_PROJECTS_LIST_TITLE) {
@@ -25,6 +35,7 @@ export class SupportProjectCommandRepository {
       ServiceEndDate: draft.customerServiceEndAt?.toISOString(),
       CustomerWarning: draft.customerWarning || "",
       SlaDefinitionIdId: draft.slaDefinitionId || null,
+      IsActive: (draft.administrativeIsActive ?? draft.isActive) !== false,
     };
 
     const sharePointRegion = SupportProjectMapper.formatRegionForSharePoint(draft.owningRegion);
@@ -74,8 +85,11 @@ export class SupportProjectCommandRepository {
   }
 
   public async update(id: number, draft: ISupportProjectDraft): Promise<ISupportProject> {
+    if (!draft.etag?.trim()) {
+      throw new Error("Dữ liệu Dự án chưa có phiên bản cập nhật. Vui lòng tải lại danh sách và thử lại.");
+    }
     const payload = await this.preparePayload(draft);
-    await this.repo.updateItem(this.getConfiguredListTitle(), id, payload);
+    await this.conditionalUpdate(this.getConfiguredListTitle(), id, payload, draft.etag.trim());
     const readBackRaw = await this.repo.getItemById(this.getConfiguredListTitle(), id);
     const fullProjectionRaw = await SupportProjectDiagnosticLogger.logUpdateDiagnostics(
       this.repo,

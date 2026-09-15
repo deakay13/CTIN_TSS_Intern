@@ -23,6 +23,7 @@ import { RmaDomainError, type RmaErrorCode } from "../domain/RmaErrors";
 import { RMA_PERMISSION_ACTION_CODES, type RmaPermissionActionCode } from "../domain/RmaPermissions";
 import type { IRmaCase, IRmaEvent, IRmaListQuery, IRmaPage } from "../domain/RmaTypes";
 import { evaluateRmaEligibility } from "../policies/RmaEligibilityPolicy";
+import { buildRmaOperationalSummary, type IRmaOperationalSummary } from "../policies/RmaOperationalSummaryPolicy";
 import { rmaDiagnosticWarn } from "./rmaDiagnostics";
 import { ticketTypeAllowsRma } from "@features/supportCore";
 
@@ -238,6 +239,26 @@ export class RmaCaseService {
     return { items, nextLink: page.nextLink, visibleCount: items.length };
   }
 
+  public async getOperationalSummary(actor: IRmaActor): Promise<IRmaOperationalSummary> {
+    const visibleItems: IRmaCase[] = [];
+    const ticketsById = new Map<number, Promise<IRmaTicketSnapshot | undefined>>();
+    let nextLink: string | undefined;
+    do {
+      const page = await this.cases.listPage({ nextLink, pageSize: 200 });
+      const visibility = await Promise.all(page.items.map(async (item) => ({
+        item,
+        allowed: await this.authorization.evaluate(
+          actor.email,
+          RMA_PERMISSION_ACTION_CODES.read,
+          await this.resourceFromCase(item, ticketsById),
+        ),
+      })));
+      visibleItems.push(...visibility.filter((entry) => entry.allowed).map((entry) => entry.item));
+      nextLink = page.nextLink;
+    } while (nextLink);
+    return buildRmaOperationalSummary(visibleItems);
+  }
+
   public async update(command: IRmaUpdateCommand): Promise<IRmaCase> {
     const current = await this.requiredCase(command.rmaCaseId);
     const resource = await this.resourceFromCase(current);
@@ -394,8 +415,21 @@ export class RmaCaseService {
     return consistent;
   }
 
-  private async resourceFromCase(rmaCase: IRmaCase): Promise<IRmaAuthorizationResource> {
-    const ticket = await this.tickets.getById(rmaCase.ticketId);
+  private async resourceFromCase(
+    rmaCase: IRmaCase,
+    ticketsById?: Map<number, Promise<IRmaTicketSnapshot | undefined>>,
+  ): Promise<IRmaAuthorizationResource> {
+    let ticket: IRmaTicketSnapshot | undefined;
+    if (ticketsById) {
+      let ticketPromise = ticketsById.get(rmaCase.ticketId);
+      if (!ticketPromise) {
+        ticketPromise = this.tickets.getById(rmaCase.ticketId);
+        ticketsById.set(rmaCase.ticketId, ticketPromise);
+      }
+      ticket = await ticketPromise;
+    } else {
+      ticket = await this.tickets.getById(rmaCase.ticketId);
+    }
     return {
       ticketId: rmaCase.ticketId,
       customerId: rmaCase.customerId,

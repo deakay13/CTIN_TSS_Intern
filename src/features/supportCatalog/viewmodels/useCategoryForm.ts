@@ -28,11 +28,15 @@ export const useCategoryForm = (
   const [editingId, setEditingId] = React.useState<number>();
   const [formError, setFormError] = React.useState<string>();
   const [isModalOpen, setIsModalOpen] = React.useState<boolean>(false);
+  const [originalIsActive, setOriginalIsActive] = React.useState<boolean>();
+  const [isConfirmationOpen, setIsConfirmationOpen] = React.useState(false);
 
   const openAddModal = React.useCallback(() => {
     setDraft(EMPTY_DRAFT);
     setEditingId(undefined);
     setFormError(undefined);
+    setOriginalIsActive(undefined);
+    setIsConfirmationOpen(false);
     setIsModalOpen(true);
   }, []);
 
@@ -48,7 +52,37 @@ export const useCategoryForm = (
     });
     setEditingId(category.id);
     setFormError(undefined);
+    setOriginalIsActive(category.isActive !== false);
+    setIsConfirmationOpen(false);
     setIsModalOpen(true);
+  };
+
+  const closeModal = React.useCallback(() => {
+    setIsModalOpen(false);
+    setIsConfirmationOpen(false);
+  }, []);
+
+  const saveDraft = async () => {
+    setFormError(undefined);
+    try {
+      await onSave({
+        code: draft.code.trim().toUpperCase(),
+        name: draft.name.trim(),
+        phone: draft.phone.trim() || undefined,
+        email: draft.email.trim() || undefined,
+        region: draft.region,
+        serviceGroup: draft.serviceGroup.trim() || undefined,
+        isActive: draft.isActive,
+      }, editingId);
+      closeModal();
+    } catch (err: any) {
+      setFormError(err.message || String(err));
+    }
+  };
+
+  const confirmSave = async () => {
+    setIsConfirmationOpen(false);
+    await saveDraft();
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -68,23 +102,20 @@ export const useCategoryForm = (
       setFormError(`Mã khách hàng "${cleanCode}" đã tồn tại trên hệ thống!`);
       return;
     }
-    
-    setFormError(undefined);
-    try {
-      await onSave({
-        code: cleanCode,
-        name: draft.name.trim(),
-        phone: draft.phone.trim() || undefined,
-        email: draft.email.trim() || undefined,
-        region: draft.region,
-        serviceGroup: draft.serviceGroup.trim() || undefined,
-        isActive: draft.isActive,
-      }, editingId);
-      setIsModalOpen(false);
-    } catch (err: any) {
-      setFormError(err.message || String(err));
+    if (originalIsActive === true && draft.isActive === false) {
+      setIsConfirmationOpen(true);
+      return;
     }
+
+    await saveDraft();
   };
 
-  return { draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen, openAddModal, openEditModal, handleSave };
+  return {
+    draft, setDraft, editingId, formError, setFormError, isModalOpen, setIsModalOpen,
+    isConfirmationOpen,
+    confirmSave,
+    cancelConfirmation: () => setIsConfirmationOpen(false),
+    closeModal,
+    openAddModal, openEditModal, handleSave,
+  };
 };

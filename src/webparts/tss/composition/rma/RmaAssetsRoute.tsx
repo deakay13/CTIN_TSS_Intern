@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { AccessDenied } from "@core/ui/AccessDenied";
+import { PageLayout } from "@core/ui/page/PageLayout";
 import { PageState } from "@core/ui/page/PageState";
 import {
   RMA_PERMISSION_ACTION_CODES,
@@ -36,9 +37,25 @@ export const RmaAssetsRoute: React.FC<IRmaAssetsRouteProps> = ({ runtime, assets
     return <>{renderAssets ? renderAssets(navigation) : assetsElement}</>;
   }
 
-  if (isLoading) return <PageState kind="loading" message="Đang kiểm tra quyền truy cập RMA..." />;
+  if (isLoading) {
+    return (
+      <PageLayout
+        title="RMA"
+        description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket."
+      >
+        <PageState kind="loading" message="Đang tải dữ liệu hồ sơ RMA..." />
+      </PageLayout>
+    );
+  }
   if (error) {
-    return <PageState kind="error" message={error} action={{ label: "Thử lại", onClick: () => void reload() }} />;
+    return (
+      <PageLayout
+        title="RMA"
+        description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket."
+      >
+        <PageState kind="error" message={error} action={{ label: "Thử lại", onClick: () => void reload() }} />
+      </PageLayout>
+    );
   }
   if (!access?.can(RMA_PERMISSION_ACTION_CODES.read)) {
     return <AccessDenied resourceCode="RMA" message="Bạn không có quyền xem hồ sơ RMA." />;
@@ -52,20 +69,30 @@ export const RmaAssetsRoute: React.FC<IRmaAssetsRouteProps> = ({ runtime, assets
 
   if (rawRmaId && !rmaCaseId) {
     return (
-      <PageState
-        kind="error"
-        message="Mã hồ sơ RMA trên đường dẫn không hợp lệ."
-        action={{ label: "Về danh sách RMA", onClick: backToList }}
-      />
+      <PageLayout
+        title="RMA"
+        description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket."
+      >
+        <PageState
+          kind="error"
+          message="Mã hồ sơ RMA trên đường dẫn không hợp lệ."
+          action={{ label: "Về danh sách RMA", onClick: backToList }}
+        />
+      </PageLayout>
     );
   }
   if (rawDeviceId && !deviceId) {
     return (
-      <PageState
-        kind="error"
-        message="Mã thiết bị trên đường dẫn không hợp lệ."
-        action={{ label: "Về danh sách RMA", onClick: backToList }}
-      />
+      <PageLayout
+        title="RMA"
+        description="Theo dõi bảo hành, sửa chữa và thay thế thiết bị từ Ticket."
+      >
+        <PageState
+          kind="error"
+          message="Mã thiết bị trên đường dẫn không hợp lệ."
+          action={{ label: "Về danh sách RMA", onClick: backToList }}
+        />
+      </PageLayout>
     );
   }
 

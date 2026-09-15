@@ -29,6 +29,7 @@ interface IProjectRow {
   DeviceIdId?: unknown;
   ServiceStartDate?: unknown;
   ServiceEndDate?: unknown;
+  IsActive?: unknown;
 }
 interface ISeverityRow { Id?: unknown; SeverityCode?: unknown; Level?: unknown; }
 interface IDeviceRow {
@@ -93,7 +94,7 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     const [customer, project] = await Promise.all([
       this.getItemById<ICustomerRow>(customerList, input.customerId, { select: ["Id", "CustomerCode", "CustomerName", "IsActive"] }),
       this.getItemById<IProjectRow>(projectList, input.projectId, {
-        select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate"],
+        select: ["Id", "CustomerId/Id", "ProjectCode", "ProjectName", "DeviceId/Id", "ServiceStartDate", "ServiceEndDate", "IsActive"],
         expand: ["CustomerId", "DeviceId"],
       }),
     ]);
@@ -134,6 +135,9 @@ export class SharePointTicketMasterDataGateway extends ListRepository implements
     };
     if (this.lookupId(project.CustomerId, project.CustomerIdId) !== input.customerId) {
       throw this.masterDataError(`Project #${input.projectId} does not belong to Customer #${input.customerId}.`, projectContext);
+    }
+    if (project.IsActive === false) {
+      throw this.masterDataError(`Project #${input.projectId} is not active.`, projectContext);
     }
     const serviceWindowState = getTicketProjectServiceWindowState(
       project.ServiceStartDate,

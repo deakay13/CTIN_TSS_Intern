@@ -32,21 +32,30 @@
 }
 
 .pageSizeTrigger {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: 5px;
+  padding: 0 8px;
   height: 28px;
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 1;
   color: #334155;
   background: #f8fafc;
   cursor: pointer;
   white-space: nowrap;
+  vertical-align: middle;
   transition: all 0.15s ease;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
 
   &:hover {
     border-color: #0078d4;
@@ -62,8 +71,14 @@
 }
 
 .pageSizeTriggerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 10px;
+  line-height: 1;
+  height: 10px;
   color: #64748b;
+  margin: 0;
 }
 
 .pageSizeMenu {

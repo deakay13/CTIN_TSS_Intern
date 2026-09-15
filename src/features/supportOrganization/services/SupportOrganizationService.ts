@@ -146,7 +146,8 @@ export class SupportOrganizationService {
     };
 
     plan.issues.forEach((issue) => {
-      if (issue.kind === 'source-snapshot-unreliable') {
+      if (issue.kind === 'source-snapshot-unreliable'
+        || issue.kind === 'ambiguous-source-department') {
         result.warnings.push(issue);
       } else {
         result.failures.push(issue);
@@ -371,7 +372,8 @@ export class SupportOrganizationService {
       updates.phone = sourcePhone;
     }
     if (target.jobTitle !== source.jobTitle) updates.jobTitle = source.jobTitle;
-    if (target.departmentId !== source.departmentId) {
+    if (source.departmentResolution !== 'Ambiguous'
+      && target.departmentId !== source.departmentId) {
       updates.departmentId = source.departmentId;
       updates.departmentName = source.departmentName;
     }
