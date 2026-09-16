@@ -7,6 +7,7 @@ import {
   MockSupportImportDataSource,
 } from "@features/supportMock";
 import { useMockCatalogSnapshot } from "../useMockCatalogSnapshot";
+import { InMemoryTicketChannelRepository } from "@features/supportCatalog";
 
 /**
  * Owner: feature/mdm-master-data.
@@ -14,6 +15,10 @@ import { useMockCatalogSnapshot } from "../useMockCatalogSnapshot";
  */
 export const useMockMdmRuntime = () => {
   const supportCatalog = React.useMemo(createMockSupportCatalog, []);
+  const ticketChannelRepository = React.useMemo(
+    () => new InMemoryTicketChannelRepository(),
+    [],
+  );
   const catalogSnapshot = useMockCatalogSnapshot(supportCatalog);
   const supportImportDataSource = React.useMemo(
     () => new MockSupportImportDataSource(),
@@ -27,6 +32,7 @@ export const useMockMdmRuntime = () => {
     importSchemas,
     importSources,
     supportCatalog,
+    ticketChannelRepository,
     supportCategories: catalogSnapshot.categories,
     supportImportDataSource,
     supportProjects: catalogSnapshot.projects,

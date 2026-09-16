@@ -19,6 +19,7 @@ import type {
   ITicketActivityAttachmentGateway,
   ITicketSlaReadGateway,
   ITicketSeverityOption,
+  ITicketChannelOption,
   ITicketPriorityOption,
   ITicketTypeOption,
   ITicketAttachmentGateway,
@@ -265,15 +266,13 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
     if (!values.requesterEmail?.trim() && !values.requesterName?.trim()) {
       throw new Error("Theo cấu hình SharePoint hiện tại, cần nhập email người yêu cầu.");
     }
-    if (values.source === "Email" && !values.requesterEmail?.trim()) {
-      throw new Error("Email channel requires requester email.");
-    }
     validateCreateAttachments(values.attachments);
 
     const payloadIdentity = JSON.stringify({
       subject: values.summary.trim(),
       description: values.description.trim(),
       source: values.source || "Portal",
+      channelId: values.channelId,
       requesterEmail: values.requesterEmail.trim().toLowerCase(),
       requesterName: values.requesterName?.trim() || "",
       customerId: values.customerId,
@@ -331,6 +330,7 @@ export class TicketCreateAdapter implements ITicketCreationDataSource {
       subject: values.summary.trim(),
       description: values.description.trim(),
       source: values.source || "Portal",
+      channelId: values.channelId,
       requesterEmail: values.requesterEmail?.trim() || "",
       requesterName: values.requesterName?.trim() || "",
       customerId: values.customerId,
@@ -491,8 +491,53 @@ export class TicketCatalogAdapter {
 
   public constructor(private readonly runtime: ITicketUiRuntime) {}
 
+  public async loadTicketChannels(): Promise<readonly ITicketChannelOption[]> {
+    if (!this.runtime.catalogGateway.getTicketChannels) {
+      throw new Error("Danh mục kênh tiếp nhận chưa được cấu hình.");
+    }
+    return this.runtime.catalogGateway.getTicketChannels();
+  }
+
   public async loadCustomers(): Promise<readonly ITicketCustomerOption[]> {
     return this.loadCustomersForAction(TICKET_PERMISSION_ACTION_CODES.create);
+  }
+
+  public async createCustomer(customer: {
+    code: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    region?: string;
+  }): Promise<ITicketCustomerOption> {
+    if (!this.runtime.catalogGateway.createCustomer) {
+      throw new Error("Tạo mới khách hàng chưa được hỗ trợ trên nguồn dữ liệu hiện tại.");
+    }
+    const created = await this.runtime.catalogGateway.createCustomer(customer);
+    const option: ITicketCustomerOption = {
+      id: created.id,
+      code: created.code,
+      label: created.name || created.code,
+      email: created.email,
+      region: created.region,
+    };
+    this.customerKeys.set(option.id, option.code);
+    return option;
+  }
+
+  public async loadRequesterEmailSuggestions(): Promise<readonly { email: string; displayName: string; customerCode?: string }[]> {
+    if (!this.runtime.catalogGateway.getRequesterEmailSuggestions) return [];
+    return this.runtime.catalogGateway.getRequesterEmailSuggestions();
+  }
+
+  public async saveRequesterEmailSuggestion(input: {
+    email: string;
+    displayName?: string;
+    customerCode?: string;
+  }): Promise<{ email: string; displayName: string; customerCode?: string }> {
+    if (!this.runtime.catalogGateway.saveRequesterEmailSuggestion) {
+      throw new Error("Lưu gợi ý Email chưa được hỗ trợ trên nguồn dữ liệu hiện tại.");
+    }
+    return this.runtime.catalogGateway.saveRequesterEmailSuggestion(input);
   }
 
   /**
@@ -507,7 +552,7 @@ export class TicketCatalogAdapter {
     const customers = await this.runtime.catalogGateway.getCustomers();
     const options = customers
       .filter((c) => c.isActive !== false)
-      .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code, region: c.region }));
+      .map((c) => ({ id: c.id, code: c.code, label: c.name || c.code, email: c.email, region: c.region }));
     options.forEach((option) => this.customerKeys.set(option.id, option.code));
     return this.filterOptionsByAction(options, (option) => ({
       id: option.id,

@@ -10,6 +10,7 @@ import { SearchBox } from "@core/ui/SearchBox";
 import { SidePanel } from "@core/ui/SidePanel";
 import { useToast } from "@core/ui/Toast";
 import { PaginationControls, usePagination } from "@core/ui/pagination";
+import { ListEmptyState } from "@core/ui/list";
 
 import type {
   ITicketSlaEvent,
@@ -431,52 +432,75 @@ export const SlaEventsSection: React.FC<{
                   ))}
                   {!ticketItems.length && (
                     <tr>
-                      <td colSpan={9}>Không có phiếu yêu cầu SLA phù hợp.</td>
+                      <td
+                        colSpan={9}
+                        style={{ padding: "20px", textAlign: "center", borderBottom: "none" }}
+                      >
+                        <ListEmptyState
+                          title="Không có dữ liệu"
+                          description="Không tìm thấy kết quả phù hợp với điều kiện tìm kiếm hoặc dữ liệu đang trống."
+                          iconName="SearchData"
+                        />
+                      </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>}
-            {isCompactViewport && <SlaMobileCardList
-              cards={ticketPagination.paginatedItems.map(({ aggregate, readModel }) => ({
-                key: String(aggregate.snapshot.ticketId),
-                title: readModel.ticketCode,
-                subtitle: aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—",
-                status: (
-                  <span className={styles.statusPill} data-status={readModel.state} aria-label={slaStateLabel(readModel.state)}>
-                    {slaStateLabel(readModel.state)}
-                  </span>
-                ),
-                actions: (
-                  <SlaOverflowActions
-                    ariaLabel={`Thao tác với ${readModel.ticketCode}`}
-                    actions={[
-                      ...quickActions(aggregate),
-                      { key: "controls", text: "Hoàn tất phiếu yêu cầu", iconName: "Completed", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
-                      { key: "history", text: "Lịch sử sự kiện", iconName: "History", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); } },
-                    ]}
+            {isCompactViewport && (
+              ticketItems.length > 0 ? (
+                <SlaMobileCardList
+                  cards={ticketPagination.paginatedItems.map(({ aggregate, readModel }) => ({
+                    key: String(aggregate.snapshot.ticketId),
+                    title: readModel.ticketCode,
+                    subtitle: aggregate.snapshot.projectName || aggregate.snapshot.projectCode || aggregate.snapshot.projectId || "—",
+                    status: (
+                      <span className={styles.statusPill} data-status={readModel.state} aria-label={slaStateLabel(readModel.state)}>
+                        {slaStateLabel(readModel.state)}
+                      </span>
+                    ),
+                    actions: (
+                      <SlaOverflowActions
+                        ariaLabel={`Thao tác với ${readModel.ticketCode}`}
+                        actions={[
+                          ...quickActions(aggregate),
+                          { key: "controls", text: "Hoàn tất phiếu yêu cầu", iconName: "Completed", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("controls"); } },
+                          { key: "history", text: "Lịch sử sự kiện", iconName: "History", onClick: () => { vm.selectTicketSla(aggregate); setActivePage("history"); } },
+                        ]}
+                      />
+                    ),
+                    fields: [
+                      { label: "Mức độ", value: slaSeverityLabel(aggregate.snapshot.severity) },
+                      { label: "Bản chụp SLA", value: readModel.policyCode || "Chưa cấu hình" },
+                      { label: "Thời điểm tạo", value: aggregate.snapshot.createdAt.toLocaleString() },
+                      { label: "Hạn phản hồi", value: (readModel.targets.find((target) => target.target === "response")?.dueAt || aggregate.snapshot.persistedDueAt?.response)?.toLocaleString() || "—" },
+                      { label: "Hạn xử lý", value: (readModel.targets.find((target) => target.target === "resolution")?.dueAt || aggregate.snapshot.persistedDueAt?.resolution)?.toLocaleString() || "—" },
+                    ],
+                    item: aggregate,
+                  }))}
+                />
+              ) : (
+                <div style={{ padding: "16px 0" }}>
+                  <ListEmptyState
+                    title="Không có dữ liệu"
+                    description="Không tìm thấy kết quả phù hợp với điều kiện tìm kiếm hoặc dữ liệu đang trống."
+                    iconName="SearchData"
                   />
-                ),
-                fields: [
-                  { label: "Mức độ", value: slaSeverityLabel(aggregate.snapshot.severity) },
-                  { label: "Bản chụp SLA", value: readModel.policyCode || "Chưa cấu hình" },
-                  { label: "Thời điểm tạo", value: aggregate.snapshot.createdAt.toLocaleString() },
-                  { label: "Hạn phản hồi", value: (readModel.targets.find((target) => target.target === "response")?.dueAt || aggregate.snapshot.persistedDueAt?.response)?.toLocaleString() || "—" },
-                  { label: "Hạn xử lý", value: (readModel.targets.find((target) => target.target === "resolution")?.dueAt || aggregate.snapshot.persistedDueAt?.resolution)?.toLocaleString() || "—" },
-                ],
-                item: aggregate,
-              }))}
-            />}
-            <PaginationControls
-              currentPage={ticketPagination.currentPage}
-              onPageChange={ticketPagination.setCurrentPage}
-              onPageSizeChange={ticketPagination.setPageSize}
-              pageSize={ticketPagination.pageSize}
-              pageSizeOptions={[10, 20, 50]}
-              totalItems={ticketItems.length}
-              totalPages={ticketPagination.totalPages}
-              unit="phiếu yêu cầu"
-            />
+                </div>
+              )
+            )}
+            {ticketItems.length > 0 && (
+              <PaginationControls
+                currentPage={ticketPagination.currentPage}
+                onPageChange={ticketPagination.setCurrentPage}
+                onPageSizeChange={ticketPagination.setPageSize}
+                pageSize={ticketPagination.pageSize}
+                pageSizeOptions={[10, 20, 50]}
+                totalItems={ticketItems.length}
+                totalPages={ticketPagination.totalPages}
+                unit="phiếu yêu cầu"
+              />
+            )}
           </section>
 
           <SidePanel

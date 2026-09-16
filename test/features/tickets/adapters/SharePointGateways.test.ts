@@ -29,6 +29,28 @@ describe("SharePoint Gateways Unit Test Suite", () => {
   };
 
   describe("SharePointTicketCatalogGateway", () => {
+    it("loads only active ticket channels in configured display order", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValue([{
+        Id: 7,
+        Title: "Điện thoại",
+        ChannelCode: "Phone",
+        IsActive: true,
+        SortOrder: 30,
+      }]);
+
+      await expect(catalog.getTicketChannels()).resolves.toEqual([{
+        id: 7,
+        code: "Phone",
+        label: "Điện thoại",
+      }]);
+      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        filter: "IsActive eq 1",
+        orderBy: [{ field: "SortOrder", ascending: true }, { field: "Title", ascending: true }],
+        top: 200,
+      }));
+    });
+
     it("does not synthesize priorities or ticket types when SharePoint returns no rows", async () => {
       const catalog = new SharePointTicketCatalogGateway(dummyContext);
       const priorities = await catalog.getPriorities();
@@ -53,6 +75,7 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         Id: 52,
         CustomerCode: "CTIN-HN",
         CustomerName: "CTIN Hà Nội",
+        CustomerEmail: "support@ctin.vn",
         Region: "Bắc",
         IsActive: true,
       }]);
@@ -61,13 +84,14 @@ describe("SharePoint Gateways Unit Test Suite", () => {
         id: 52,
         code: "CTIN-HN",
         name: "CTIN Hà Nội",
+        email: "support@ctin.vn",
         region: "Bắc",
         isActive: true,
       }]);
       expect(getAllItems).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          select: ["Id", "CustomerCode", "CustomerName", "Region", "IsActive"],
+          select: ["Id", "CustomerCode", "CustomerName", "CustomerEmail", "Region", "IsActive"],
         }),
       );
     });
@@ -503,6 +527,92 @@ describe("SharePoint Gateways Unit Test Suite", () => {
       expect(getItems.mock.calls[0][1]).toEqual(expect.objectContaining({
         select: expect.not.arrayContaining(["ScopeStatus"]),
       }));
+    });
+
+    it("lists requester email suggestions ordered by most recently used, without a server-side $orderby", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems").mockResolvedValue([
+        { Id: 1, Email: "old@vnpt.vn", RequesterDisplayName: "Cũ", CustomerCode: "KH-OLD", LastUsedAt: "2026-01-01T00:00:00.000Z" },
+        { Id: 2, Email: "new@vnpt.vn", RequesterDisplayName: "Mới", CustomerCode: "KH-NEW", LastUsedAt: "2026-09-01T00:00:00.000Z" },
+      ]);
+
+      await expect(catalog.getRequesterEmailSuggestions()).resolves.toEqual([
+        { email: "new@vnpt.vn", displayName: "Mới", customerCode: "KH-NEW" },
+        { email: "old@vnpt.vn", displayName: "Cũ", customerCode: "KH-OLD" },
+      ]);
+      expect(getAllItems).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        select: ["Id", "Email", "RequesterDisplayName", "CustomerCode", "LastUsedAt"],
+        top: 200,
+      }));
+      expect(getAllItems.mock.calls[0][1]).not.toHaveProperty("orderBy");
+    });
+
+    it("skips a malformed row missing Email and falls back to Email as the display name when RequesterDisplayName is blank", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getAllItems").mockResolvedValue([
+        { Id: 1, Email: "", RequesterDisplayName: "Không có email", LastUsedAt: "2026-01-01T00:00:00.000Z" },
+        { Id: 2, Email: "no-name@vnpt.vn", RequesterDisplayName: undefined, LastUsedAt: "2026-01-02T00:00:00.000Z" },
+      ]);
+
+      await expect(catalog.getRequesterEmailSuggestions()).resolves.toEqual([
+        { email: "no-name@vnpt.vn", displayName: "no-name@vnpt.vn", customerCode: undefined },
+      ]);
+    });
+
+    it("updates the existing row when saving a requester email suggestion that already exists", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getAllItems").mockResolvedValueOnce([{ Id: 9, Email: "contact@vnpt.vn", UsedCount: 2 }]);
+      const updateItem = jest.spyOn(catalog, "updateItem").mockResolvedValue({});
+      const addItem = jest.spyOn(catalog, "addItem");
+
+      const result = await catalog.saveRequesterEmailSuggestion({
+        email: "Contact@VNPT.vn",
+        displayName: "VNPT Hà Nội",
+        customerCode: "kh-vnpt",
+      });
+
+      expect(result).toEqual({ email: "contact@vnpt.vn", displayName: "VNPT Hà Nội", customerCode: "KH-VNPT" });
+      expect(addItem).not.toHaveBeenCalled();
+      expect(updateItem).toHaveBeenCalledWith(expect.any(String), 9, expect.objectContaining({
+        Email: "contact@vnpt.vn",
+        RequesterDisplayName: "VNPT Hà Nội",
+        CustomerCode: "KH-VNPT",
+        UsedCount: 3,
+      }));
+    });
+
+    it("inserts a new row when saving a requester email suggestion for an unseen email", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      jest.spyOn(catalog, "getAllItems").mockResolvedValue([]);
+      const addItem = jest.spyOn(catalog, "addItem").mockResolvedValue({ Id: 15 });
+      const updateItem = jest.spyOn(catalog, "updateItem");
+
+      const result = await catalog.saveRequesterEmailSuggestion({ email: "new@customer.vn", displayName: "Khách mới" });
+
+      expect(result).toEqual({ email: "new@customer.vn", displayName: "Khách mới", customerCode: undefined });
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(addItem).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+        Email: "new@customer.vn",
+        RequesterDisplayName: "Khách mới",
+        UsedCount: 1,
+      }));
+    });
+
+    it("falls back to updating the row created by a concurrent request when insert fails", async () => {
+      const catalog = new SharePointTicketCatalogGateway(dummyContext);
+      const getAllItems = jest.spyOn(catalog, "getAllItems")
+        .mockResolvedValueOnce([]) // no existing row on first read
+        .mockResolvedValueOnce([{ Id: 21, Email: "race@customer.vn", UsedCount: 1 }]); // created by another tab meanwhile
+      const raceError = new Error("Duplicate Email");
+      const addItem = jest.spyOn(catalog, "addItem").mockRejectedValueOnce(raceError);
+      const updateItem = jest.spyOn(catalog, "updateItem").mockResolvedValue({});
+
+      const result = await catalog.saveRequesterEmailSuggestion({ email: "race@customer.vn", displayName: "Race" });
+
+      expect(result).toEqual({ email: "race@customer.vn", displayName: "Race", customerCode: undefined });
+      expect(addItem).toHaveBeenCalledTimes(1);
+      expect(getAllItems).toHaveBeenCalledTimes(2);
+      expect(updateItem).toHaveBeenCalledWith(expect.any(String), 21, expect.objectContaining({ Email: "race@customer.vn" }));
     });
   });
 

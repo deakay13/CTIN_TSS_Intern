@@ -28,13 +28,15 @@ import { CategoryFilterBar } from "./CategoryFilterBar";
 import { CategoryFormModal } from "./CategoryFormModal";
 import { CategoryMetricCards } from "./CategoryMetricCards";
 import type { ICategoryNavigationProps } from "./ReadOnlyCategories";
+import type { CustomerImportRenderer } from "../../models/ICustomerImportRenderer";
 
 export const ManagedCategories: React.FC<
-  { catalog: ISupportCatalogManagement; access?: ISupportAccess } &
+  { catalog: ISupportCatalogManagement; access?: ISupportAccess; renderCustomerImport?: CustomerImportRenderer } &
   ICategoryNavigationProps
 > = ({
   catalog,
   access,
+  renderCustomerImport,
   contextFilter,
   hasContext,
   onClearContext,
@@ -46,7 +48,20 @@ export const ManagedCategories: React.FC<
     const [dynamicRegions, setDynamicRegions] = React.useState<readonly string[]>(["Toàn quốc", ...SUPPORT_REGIONS]);
 
     const { access: mdmAccess } = useMdmAccess();
+
+    React.useEffect(() => {
+      // TEMP DEBUG: remove after checking the role/permission source in the browser console.
+      // eslint-disable-next-line no-console
+      console.log("[DEBUG_MDM_ACCESS]", JSON.stringify({
+        context: mdmAccess.context,
+        evaluations: mdmAccess.evaluations,
+      }, null, 2));
+    }, [mdmAccess]);
+
     const hasManageRole = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_MANAGE);
+    const canImportCustomers = hasManageRole
+      && mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE)
+      && Boolean(renderCustomerImport);
     const canCreateDevices = mdmAccess.can(MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_MANAGE);
     const service = React.useMemo(
       () => new SupportCategoryManagementService(catalog, mdmAccess),
@@ -97,6 +112,7 @@ export const ManagedCategories: React.FC<
     }, [vm.records]);
 
     const [toasts, setToasts] = React.useState<IToast[]>([]);
+    const [isCustomerImportOpen, setIsCustomerImportOpen] = React.useState(false);
     const [nextCustomer, setNextCustomer] = React.useState<ISupportCategory>();
     const [categoryTotalCount, setCategoryTotalCount] = React.useState<number>();
     const [categoryMetrics, setCategoryMetrics] = React.useState<{ totalCount: number, activeCount: number, inactiveCount: number }>();
@@ -136,6 +152,7 @@ export const ManagedCategories: React.FC<
     categoryReloadRef.current = vm.reload;
     const mobileCreateCategory = React.useCallback(() => categoryAddRef.current(), []);
     const mobileRefreshCategories = React.useCallback(() => categoryReloadRef.current(), []);
+    const openCustomerImport = React.useCallback(() => setIsCustomerImportOpen(true), []);
 
     const mobileActions = React.useMemo<readonly IMobileActionItem[]>(() => [
       {
@@ -148,6 +165,15 @@ export const ManagedCategories: React.FC<
         ariaLabel: "Thêm khách hàng mới",
       },
       {
+        id: "support-categories:import",
+        label: "Import khách hàng",
+        iconName: "ExcelDocument",
+        intent: "primary",
+        visible: canImportCustomers,
+        onInvoke: openCustomerImport,
+        ariaLabel: "Import khách hàng",
+      },
+      {
         id: "support-categories:refresh",
         label: "Làm mới",
         iconName: "Refresh",
@@ -156,7 +182,7 @@ export const ManagedCategories: React.FC<
         onInvoke: mobileRefreshCategories,
         ariaLabel: "Làm mới danh mục khách hàng",
       },
-    ], [hasManageRole, mobileCreateCategory, mobileRefreshCategories, vm.isLoading]);
+    ], [canImportCustomers, hasManageRole, mobileCreateCategory, mobileRefreshCategories, openCustomerImport, vm.isLoading]);
     useRegisterMobileActions("support-categories", mobileActions);
 
     const continueToDevice = React.useCallback(() => {
@@ -192,6 +218,7 @@ export const ManagedCategories: React.FC<
 
     return (
       <PageLayout title="Danh mục Khách hàng" description="Quản lý chi tiết Mã Khách hàng, Tên Khách hàng, Khu vực, Nhóm dịch vụ và Trạng thái.">
+        <style>{`.excel-import-btn{background-color:#107c41!important;border-color:#107c41!important;color:#fff!important}.excel-import-btn:hover:not(:disabled){background-color:#0b6a36!important;border-color:#0b6a36!important}.excel-import-btn:focus-visible{outline:2px solid #fff;outline-offset:-4px;box-shadow:0 0 0 2px #107c41}`}</style>
         <ToastContainer toasts={toasts} position="top-right" onRemoveToast={removeToast} />
         {isInitialLoading ? (
           <PageState kind="loading" message="Đang tải danh mục Khách hàng..." />
@@ -250,7 +277,12 @@ export const ManagedCategories: React.FC<
                 : undefined
             }
             actionButtons={isMobile ? undefined : (
-              hasManageRole ? <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} /> : undefined
+              (hasManageRole || canImportCustomers) ? (
+                <>
+                  {canImportCustomers && <ActionButton className="excel-import-btn" variant="full" iconName="ExcelDocument" label="Import khách hàng" onClick={openCustomerImport} />}
+                  {hasManageRole && <ActionButton variant="full" iconName="Add" label="Thêm khách hàng mới" onClick={formVM.openAddModal} />}
+                </>
+              ) : undefined
             )}
           />
           <CategoryTable
@@ -317,6 +349,14 @@ export const ManagedCategories: React.FC<
           regionFormOptions={regionFormOptions} serviceGroupFormOptions={serviceGroupFormOptions}
           isConfirmationOpen={formVM.isConfirmationOpen} onConfirmSave={formVM.confirmSave} onCancelConfirmation={formVM.cancelConfirmation}
         />
+        {canImportCustomers && renderCustomerImport?.({
+          isOpen: isCustomerImportOpen,
+          onClose: () => setIsCustomerImportOpen(false),
+          onImported: async () => {
+            await vm.reload();
+            addToast("success", "Import hoàn tất", "Danh mục Khách hàng đã được cập nhật.");
+          },
+        })}
       </PageLayout>
     );
 };

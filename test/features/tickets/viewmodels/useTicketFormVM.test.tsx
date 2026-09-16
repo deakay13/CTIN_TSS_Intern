@@ -2,7 +2,7 @@ import * as React from "react";
 import { act, create } from "react-test-renderer";
 import { useTicketFormVM } from "@features/tickets/viewmodels/useTicketFormVM";
 
-const customers = [{ id: 1, code: "CUST-01", label: "Customer 01" }];
+const customers = [{ id: 1, code: "CUST-01", label: "Customer 01", email: "support@customer01.vn" }];
 const projects = [
   { id: 10, customerId: 1, code: "PRJ-01", label: "Project 01", isActive: true },
   { id: 11, customerId: 1, code: "PRJ-02", label: "Project 02", isActive: true },
@@ -253,6 +253,69 @@ describe("useTicketFormVM create classification", () => {
 
     expect(resolveSlaConfiguration).toHaveBeenCalledWith(10, 1);
     expect(vm.isConfirmDialogOpen).toBe(true);
+  });
+
+  it("suggests the selected Customer email while it remains system-managed", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: {
+          ...validInitialValues,
+          requesterEmail: "",
+          customerId: undefined,
+          supportProjectId: undefined,
+          projectId: undefined,
+        },
+        supportCustomers: [
+          ...customers,
+          { id: 2, code: "CUST-02", label: "Customer 02", email: "support@customer02.vn" },
+        ],
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+
+    act(() => vm.initiateSubmit());
+    expect(vm.errors.requesterEmail).toBeDefined();
+
+    act(() => vm.handleScopeChange("customerId", 1));
+    expect(vm.values.requesterEmail).toBe("support@customer01.vn");
+    expect(vm.errors.requesterEmail).toBeUndefined();
+
+    act(() => vm.handleScopeChange("customerId", 2));
+    expect(vm.values.requesterEmail).toBe("support@customer02.vn");
+
+    act(() => vm.handleScopeChange("customerId", undefined));
+    expect(vm.values.requesterEmail).toBe("");
+  });
+
+  it("does not replace a requester email supplied by intake or edited by the user", () => {
+    let vm!: ReturnType<typeof useTicketFormVM>;
+    const Harness: React.FC = () => {
+      vm = useTicketFormVM({
+        initialValues: { ...validInitialValues, requesterEmail: "sender@external.vn", customerId: undefined },
+        supportCustomers: [
+          ...customers,
+          { id: 2, code: "CUST-02", label: "Customer 02", email: "support@customer02.vn" },
+        ],
+        onSubmit: jest.fn(),
+      });
+      return null;
+    };
+
+    create(<Harness />);
+
+    act(() => vm.handleScopeChange("customerId", 1));
+    expect(vm.values.requesterEmail).toBe("sender@external.vn");
+
+    act(() => vm.updateField("requesterEmail", "contact@customer.vn"));
+    act(() => vm.handleScopeChange("customerId", 2));
+    expect(vm.values.requesterEmail).toBe("contact@customer.vn");
+
+    act(() => vm.handleScopeChange("customerId", undefined));
+    expect(vm.values.requesterEmail).toBe("contact@customer.vn");
   });
 
   it.each(["Software", "Service Request"])("opens confirmation for %s without a serial after Project SLA resolves", async (ticketType) => {

@@ -9,6 +9,7 @@ import {
   MdmPageShell,
   MDM_PERMISSION_ACTION_CODES,
   SupportCategoriesPage,
+  TicketChannelsPage,
   SupportProjectsPage,
   SharePointSupportCatalogManagement,
   useMdmAccess,
@@ -18,6 +19,9 @@ import type { IRmaRuntime } from "@features/rma";
 import type { TssRuntime } from "@features/supportRuntime/useTssRuntime";
 import type { ITssPageModule } from "../combineTssPageModules";
 import ProjectDataImportPage from "@features/supportImport/pages/ProjectDataImportPage";
+import CustomerImportModal from "@features/supportImport/components/CustomerImportModal";
+import CustomerImportService from "@features/supportImport/services/CustomerImportService";
+import SharePointCustomerImportRepository from "@features/supportImport/repositories/SharePointCustomerImportRepository";
 import { createProjectDataImportDependencies } from "./createProjectDataImportDependencies";
 
 import { ENV_TSS_DATA_SOURCE, ENV_TSS_TARGET_SITE_URL } from "@config/EnvConfig";
@@ -86,6 +90,18 @@ export const useMdmPageModule = (
     return createProjectDataImportDependencies(context.spHttpClient, siteUrl);
   }, [context]);
 
+  const customerImportService = React.useMemo(() => context && (ENV_TSS_DATA_SOURCE as string) === "sharepoint"
+    ? new CustomerImportService(new SharePointCustomerImportRepository(context))
+    : undefined, [context]);
+
+  const renderCustomerImport = React.useCallback((props: {
+    isOpen: boolean;
+    onClose: () => void;
+    onImported: () => void | Promise<void>;
+  }) => customerImportService ? (
+    <CustomerImportModal service={customerImportService} {...props} />
+  ) : null, [customerImportService]);
+
   return React.useMemo(
     () => ({
       key: "mdm",
@@ -121,7 +137,17 @@ export const useMdmPageModule = (
                 </MdmRouteGate>
               )}
             />
-          ) : null
+          ) : (
+            <MdmRouteGate
+              action={MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW}
+              resourceCode="MDM_DEVICE"
+              message="Bạn không có quyền xem danh mục Thiết bị."
+            >
+              <MdmPageShell>
+                <AssetsPage catalog={catalog} access={runtime.adm.access} />
+              </MdmPageShell>
+            </MdmRouteGate>
+          )
         ),
         supportCategories: (
           <MdmRouteGate
@@ -130,7 +156,22 @@ export const useMdmPageModule = (
             message="Bạn không có quyền xem danh mục Khách hàng."
           >
             <MdmPageShell>
-              <SupportCategoriesPage catalog={catalog} access={runtime.adm.access} />
+              <SupportCategoriesPage
+                catalog={catalog}
+                access={runtime.adm.access}
+                renderCustomerImport={customerImportService ? renderCustomerImport : undefined}
+              />
+            </MdmPageShell>
+          </MdmRouteGate>
+        ),
+        ticketChannels: (
+          <MdmRouteGate
+            action={MDM_PERMISSION_ACTION_CODES.MDM_TICKET_CHANNEL_VIEW}
+            resourceCode="MDM_TICKET_CHANNEL"
+            message="Bạn không có quyền xem danh mục Kênh tiếp nhận."
+          >
+            <MdmPageShell>
+              <TicketChannelsPage repository={runtime.mdm.ticketChannelRepository} />
             </MdmPageShell>
           </MdmRouteGate>
         ),
@@ -160,7 +201,10 @@ export const useMdmPageModule = (
       rmaRuntime,
       context,
       projectImportDependencies,
+      customerImportService,
+      renderCustomerImport,
       runtime.adm.access,
+      runtime.mdm.ticketChannelRepository,
     ],
   );
 };

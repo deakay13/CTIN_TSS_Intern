@@ -19,7 +19,66 @@ import type {
 import type { ITicketActor, ITicketReadModel } from "../../contracts/ITicketContracts";
 
 export class MockTicketCatalogGateway implements ITicketCatalogGateway {
-  public async getCustomers() { return [{ id: 1, code: "CUS-1", name: "Customer 1", region: "Bắc", isActive: true }]; }
+  public constructor(private readonly channelSource?: {
+    listActive(): Promise<readonly { id: number; code: string; label: string }[]>;
+  }) {}
+
+  public async getTicketChannels() {
+    if (this.channelSource) {
+      return (await this.channelSource.listActive()).map((item) => ({
+        id: item.id,
+        code: item.code,
+        label: item.label,
+      }));
+    }
+    return [
+      { id: 1, code: "Email", label: "Email" },
+      { id: 2, code: "Hotline", label: "Hotline" },
+    ];
+  }
+  private mockCustomers = [{ id: 1, code: "CUS-1", name: "Customer 1", email: "contact@customer1.vn", region: "Bắc", isActive: true }];
+
+  public async getCustomers() { return [...this.mockCustomers]; }
+
+  public async createCustomer(customer: {
+    code: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    region?: string;
+  }) {
+    const newCustomer = {
+      id: this.mockCustomers.length + 1,
+      code: customer.code.trim().toUpperCase(),
+      name: customer.name.trim(),
+      email: customer.email?.trim() || "",
+      region: customer.region || "Bắc",
+      isActive: true,
+    };
+    this.mockCustomers.push(newCustomer);
+    return newCustomer;
+  }
+  private mockEmailSuggestions: { email: string; displayName: string; customerCode?: string; usedCount: number }[] = [];
+
+  public async getRequesterEmailSuggestions() {
+    return this.mockEmailSuggestions.map(({ email, displayName, customerCode }) => ({ email, displayName, customerCode }));
+  }
+
+  public async saveRequesterEmailSuggestion(input: { email: string; displayName?: string; customerCode?: string }) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const displayName = input.displayName?.trim() || normalizedEmail;
+    const customerCode = input.customerCode?.trim().toUpperCase() || undefined;
+    const existing = this.mockEmailSuggestions.find((item) => item.email === normalizedEmail);
+    if (existing) {
+      existing.displayName = displayName;
+      existing.customerCode = customerCode;
+      existing.usedCount += 1;
+    } else {
+      this.mockEmailSuggestions.push({ email: normalizedEmail, displayName, customerCode, usedCount: 1 });
+    }
+    return { email: normalizedEmail, displayName, customerCode };
+  }
+
   public async getProjects(customerId: number) { return [{ id: 2, customerId, code: "PRJ-2", name: "Project 2", region: "Bắc", isActive: true }]; }
   public async getDevices(projectId: number) { return [{ id: 3, projectId, code: "DEV-3", serialNumber: "SN-3", isActive: true }]; }
   public async searchDevicesBySerial(serialPrefix: string) {

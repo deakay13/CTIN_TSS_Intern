@@ -8,6 +8,11 @@ import { renderHook } from "../../../../helpers/renderHook";
 
 initializeIcons(undefined, { disableWarnings: true });
 
+jest.mock("@config/EnvConfig", () => ({
+  ENV_TSS_DATA_SOURCE: "sharepoint",
+  ENV_TSS_TARGET_SITE_URL: "https://ctinhn.sharepoint.com/sites/ho-tro-ky-thuat",
+}));
+
 const mockUseMdmAccess = jest.fn();
 
 jest.mock("@features/supportCatalog", () => ({
@@ -17,12 +22,14 @@ jest.mock("@features/supportCatalog", () => ({
   ),
   SupportCategoriesPage: () => <div>Trang Khách hàng</div>,
   SupportProjectsPage: () => <div>Trang Dự án</div>,
+  TicketChannelsPage: () => <div>Trang Kênh tiếp nhận</div>,
   SharePointSupportCatalogManagement: jest.fn(),
   useMdmAccess: () => mockUseMdmAccess(),
   MDM_PERMISSION_ACTION_CODES: {
     MDM_CUSTOMER_VIEW: "mdm.customer.view",
     MDM_PROJECT_VIEW: "mdm.project.view",
     MDM_DEVICE_VIEW: "mdm.device.view",
+    MDM_TICKET_CHANNEL_VIEW: "mdm.ticket_channel.view",
   },
 }));
 
@@ -136,6 +143,29 @@ describe("useMdmPageModule route authorization mapping", () => {
     hook.unmount();
   });
 
+  it("provides the customer import renderer when SharePoint context is available", async () => {
+    const runtime = {
+      adm: { access: {} },
+      mdm: { supportCatalog: {} },
+      platform: { operationsRuntime: { rmaCases: [], rmaEventsByCaseId: {}, transitionRma: jest.fn() } },
+    } as never;
+    const context = {
+      spHttpClient: { get: jest.fn(), post: jest.fn() },
+      pageContext: { web: { absoluteUrl: "https://ctinhn.sharepoint.com" } },
+    } as never;
+    const hook = await renderHook(
+      (props: { runtime: never; context: never }) => useMdmPageModule(props.runtime, props.context),
+      { runtime, context },
+    );
+
+    const routeGate = hook.getResult().pages.supportCategories as React.ReactElement;
+    const pageShell = routeGate.props.children as React.ReactElement;
+    const categoryPage = pageShell.props.children as React.ReactElement;
+    expect(categoryPage.props.renderCustomerImport).toEqual(expect.any(Function));
+
+    hook.unmount();
+  });
+
   it("maps every MDM page to its existing page-entry action code", async () => {
     const runtime = {
       adm: { access: {} },
@@ -160,6 +190,7 @@ describe("useMdmPageModule route authorization mapping", () => {
     expect((pages.supportProjects as React.ReactElement).props.action).toBe("mdm.project.view");
     expect((pages.assets as React.ReactElement).props.action).toBe("mdm.device.view");
     expect((pages.supportCategories as React.ReactElement).props.action).toBe("mdm.customer.view");
+    expect((pages.ticketChannels as React.ReactElement).props.action).toBe("mdm.ticket_channel.view");
     expect(
       Object.prototype.hasOwnProperty.call(pages, "importReconciliation"),
     ).toBe(false);
@@ -168,6 +199,7 @@ describe("useMdmPageModule route authorization mapping", () => {
       pages.supportCategories,
       pages.supportProjects,
       pages.assets,
+      pages.ticketChannels,
     ] as React.ReactElement[];
     gates.forEach((gate) => {
       expect((gate.props.children as React.ReactElement).type).toBe(MdmPageShell);

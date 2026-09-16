@@ -7,7 +7,7 @@ import { TicketSerialPicker } from "./TicketSerialPicker";
 import { TicketScopeOverrideAlert } from "./TicketScopeOverrideAlert";
 import styles from "../../styles/TicketForm.module.scss";
 
-export interface ITicketCustomerOption { id: number; label: string; code?: string; region?: string; }
+export interface ITicketCustomerOption { id: number; label: string; code?: string; email?: string; region?: string; }
 export interface ITicketScopeProjectOption {
   id: number;
   label: string;

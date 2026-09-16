@@ -5,6 +5,11 @@ import {
   Icon,
   DefaultButton,
   PrimaryButton,
+  Dropdown,
+  IDropdownOption,
+  IDropdownStyles,
+  SearchBox,
+  ISearchBoxStyles,
   Spinner,
   SpinnerSize,
 } from "@fluentui/react";
@@ -13,6 +18,7 @@ import { PermissionAssignment, PrincipalType } from "../../domain/models";
 import { SYSTEM_ADMIN_SET_CODE } from "../../constants";
 import { useIsMobile } from "@core/hooks";
 import { Modal, ModalDangerButton, ModalPrimaryButton, ModalSecondaryButton } from "@core/ui/Modal";
+import styles from "./PermissionAssignmentListTable.module.scss";
 
 export interface IPermissionAssignmentListTableProps {
   assignments: PermissionAssignment[];
@@ -49,6 +55,50 @@ const getScopePreviewButtonStyles = (height: number) => ({
   },
 });
 
+const ALL_FILTER = "all";
+
+const normalizeSearchText = (value: string): string =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi")
+    .replace(/đ/g, "d")
+    .trim();
+
+const SEARCH_BOX_STYLES: ISearchBoxStyles = {
+  root: {
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    height: "36px",
+    backgroundColor: "#ffffff",
+    boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+    selectors: {
+      ":hover": { borderColor: "#0078d4", boxShadow: "0 2px 4px -1px rgba(0, 120, 212, 0.1)" },
+      ":focus-within": { borderColor: "#0078d4", boxShadow: "0 0 0 3px rgba(0, 120, 212, 0.16)" },
+      "::after": { display: "none" },
+    },
+  },
+  field: {
+    fontSize: "13.5px",
+    color: "#1e293b",
+    selectors: { "::placeholder": { color: "#94a3b8", opacity: 1 } },
+  },
+  iconContainer: { color: "#0078d4", fontSize: "15px" },
+  clearButton: {
+    selectors: {
+      ".ms-Button": { color: "#94a3b8" },
+      ".ms-Button:hover": { color: "#e11d48", backgroundColor: "#ffe4e6", borderRadius: "4px" },
+    },
+  },
+};
+
+const statusOptions: IDropdownOption[] = [
+  { key: ALL_FILTER, text: "Tất cả trạng thái" },
+  { key: "active", text: "Hoạt động" },
+  { key: "inactive", text: "Đã ngưng" },
+];
+
 export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTableProps> = ({
   assignments,
   isLoading,
@@ -61,6 +111,56 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
   const isMobile = useIsMobile();
   const [deactivatingId, setDeactivatingId] = React.useState<number | string | null>(null);
   const [deactivateAlertMessage, setDeactivateAlertMessage] = React.useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = React.useState("");
+  const [selectedPermissionSet, setSelectedPermissionSet] = React.useState(ALL_FILTER);
+  const [selectedStatus, setSelectedStatus] = React.useState(ALL_FILTER);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (searchTerm === debouncedSearchTerm) {
+      return undefined;
+    }
+    const timeoutId = setTimeout(() => setDebouncedSearchTerm(searchTerm), 300);
+    return () => clearTimeout(timeoutId);
+  }, [searchTerm, debouncedSearchTerm]);
+
+  const permissionSetOptions = React.useMemo<IDropdownOption[]>(() => {
+    const codes = Array.from(new Set(assignments.map((item) => item.permissionSetCode).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, "vi", { sensitivity: "base", numeric: true }),
+    );
+    return [
+      { key: ALL_FILTER, text: "Tất cả tập quyền" },
+      ...codes.map((code) => ({ key: code, text: code })),
+    ];
+  }, [assignments]);
+
+  const filteredAssignments = React.useMemo(() => {
+    const normalizedQuery = normalizeSearchText(debouncedSearchTerm);
+    return assignments.filter((item) => {
+      const resolvedName = resolvePrincipalName?.(item.principalKey, item.principalType) || "";
+      const matchesSearch = !normalizedQuery || [resolvedName, item.principalKey, item.permissionSetCode]
+        .some((value) => normalizeSearchText(value).includes(normalizedQuery));
+      const matchesPermissionSet = selectedPermissionSet === ALL_FILTER || item.permissionSetCode === selectedPermissionSet;
+      const matchesStatus = selectedStatus === ALL_FILTER
+        || (selectedStatus === "active" ? item.isActive : !item.isActive);
+      return matchesSearch && matchesPermissionSet && matchesStatus;
+    });
+  }, [assignments, debouncedSearchTerm, resolvePrincipalName, selectedPermissionSet, selectedStatus]);
+
+  const activeFilterCount = [
+    !!searchTerm.trim(),
+    selectedPermissionSet !== ALL_FILTER,
+    selectedStatus !== ALL_FILTER,
+  ].filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
+
+  const clearFilters = (): void => {
+    setSearchTerm("");
+    setDebouncedSearchTerm("");
+    setSelectedPermissionSet(ALL_FILTER);
+    setSelectedStatus(ALL_FILTER);
+  };
 
   const getPrincipalBadge = (type: PrincipalType) => {
     switch (type) {
@@ -350,25 +450,137 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
     );
   }
 
+  const filterDropdownStyles: Partial<IDropdownStyles> = {
+    root: { width: "100%" },
+    title: {
+      height: "36px",
+      lineHeight: "34px",
+      borderRadius: "8px",
+      borderColor: "#cbd5e1",
+      fontSize: "13.5px",
+      color: "#334155",
+      backgroundColor: "#ffffff",
+      boxShadow: "0 1px 2px 0 rgba(15, 23, 42, 0.04)",
+    },
+    dropdown: { height: "36px" },
+    caretDown: { color: "#64748b", lineHeight: "34px" },
+    caretDownWrapper: { height: "36px", lineHeight: "34px" },
+  };
+
+  const filterControls = (
+    <div className={styles.filterFields}>
+      <Dropdown
+        ariaLabel="Lọc theo tập quyền"
+        selectedKey={selectedPermissionSet}
+        options={permissionSetOptions}
+        onChange={(_, option) => setSelectedPermissionSet(String(option?.key || ALL_FILTER))}
+        styles={filterDropdownStyles}
+      />
+      <Dropdown
+        ariaLabel="Lọc theo trạng thái"
+        selectedKey={selectedStatus}
+        options={statusOptions}
+        onChange={(_, option) => setSelectedStatus(String(option?.key || ALL_FILTER))}
+        styles={filterDropdownStyles}
+      />
+    </div>
+  );
+
+  const toolbar = (
+    <div className={styles.toolbar}>
+      <div className={styles.searchField}>
+        <SearchBox
+          ariaLabel="Tìm kiếm phân quyền"
+          placeholder="Tìm tên, email hoặc mã tập quyền..."
+          value={searchTerm}
+          styles={SEARCH_BOX_STYLES}
+          onChange={(_, value) => setSearchTerm(value || "")}
+          onClear={() => setSearchTerm("")}
+        />
+      </div>
+
+      {isMobile && (
+        <DefaultButton
+          text={activeFilterCount > 0 ? `Bộ lọc (${activeFilterCount})` : "Bộ lọc"}
+          iconProps={{ iconName: "Filter" }}
+          ariaLabel={isMobileFilterOpen ? "Đóng bộ lọc phân quyền" : "Mở bộ lọc phân quyền"}
+          onClick={() => setIsMobileFilterOpen((current) => !current)}
+          styles={{ root: { height: 44, borderRadius: 8 } }}
+        />
+      )}
+
+      {(!isMobile || isMobileFilterOpen) && filterControls}
+
+      <div className={styles.actionButtons}>
+        {hasActiveFilters && (
+          <DefaultButton
+            text="Xóa bộ lọc"
+            iconProps={{ iconName: "ClearFilter" }}
+            onClick={clearFilters}
+            styles={{ root: { height: isMobile ? 44 : 36, borderRadius: 8, fontSize: 13 } }}
+          />
+        )}
+        {onOpenCreateDialog && (
+          <PrimaryButton
+            iconProps={{ iconName: "Add" }}
+            text="Gán quyền mới"
+            onClick={onOpenCreateDialog}
+            styles={{
+              root: {
+                height: isMobile ? 44 : 36,
+                borderRadius: "8px",
+                fontSize: "13px",
+                fontWeight: 600,
+                backgroundColor: "#0078d4",
+                boxShadow: "0 1px 2px 0 rgba(0, 120, 212, 0.2)",
+              },
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+
+  const noResultsState = (
+    <Stack
+      verticalAlign="center"
+      horizontalAlign="center"
+      tokens={{ childrenGap: 10 }}
+      className={styles.noResults}
+    >
+      <Icon iconName="SearchIssue" style={{ fontSize: 32, color: "#94a3b8" }} />
+      <Text style={{ fontWeight: 600, fontSize: "14px", color: "#1e293b" }}>
+        Không tìm thấy bản ghi phù hợp
+      </Text>
+      <Text style={{ fontSize: "13px", color: "#64748b", textAlign: "center" }}>
+        Hãy thử từ khóa khác hoặc xóa bớt điều kiện lọc.
+      </Text>
+      <DefaultButton text="Xóa bộ lọc" iconProps={{ iconName: "ClearFilter" }} onClick={clearFilters} />
+    </Stack>
+  );
+
 
   // Mobile view: Card stack layout
   if (isMobile) {
     return (
-      <Stack tokens={{ childrenGap: 10 }} style={{ marginTop: 12 }}>
-        {assignments.map((item) => {
-          const badge = getPrincipalBadge(item.principalType);
-          const isSysAdmin = item.permissionSetCode === SYSTEM_ADMIN_SET_CODE;
-          return (
-            <div
-              key={String(item.id)}
-              style={{
-                background: "#ffffff",
-                border: "1px solid #e2e8f0",
-                borderRadius: "8px",
-                padding: "12px",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
-              }}
-            >
+      <>
+        {toolbar}
+        {filteredAssignments.length === 0 ? noResultsState : (
+          <Stack tokens={{ childrenGap: 10 }} style={{ marginTop: 12 }}>
+            {filteredAssignments.map((item) => {
+              const badge = getPrincipalBadge(item.principalType);
+              const isSysAdmin = item.permissionSetCode === SYSTEM_ADMIN_SET_CODE;
+              return (
+                <div
+                  key={String(item.id)}
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "8px",
+                    padding: "12px",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                  }}
+                >
               <Stack horizontal horizontalAlign="space-between" verticalAlign="center">
                 <Stack>
                   <Text style={{ fontWeight: 600, fontSize: "13px" }}>
@@ -461,48 +673,31 @@ export const PermissionAssignmentListTable: React.FC<IPermissionAssignmentListTa
                   />
                 </Stack>
               </Stack>
-            </div>
-          );
-        })}
-      </Stack>
+                </div>
+              );
+            })}
+          </Stack>
+        )}
+      </>
     );
   }
 
   return (
     <>
-      {onOpenCreateDialog && (
-        <Stack horizontal horizontalAlign="space-between" verticalAlign="center" style={{ marginBottom: "6px" }}>
-          <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b" }}>
-            Danh sách Bản ghi Gán phân quyền ({assignments.length})
-          </Text>
-          <PrimaryButton
-            iconProps={{ iconName: "Add" }}
-            text="Gán quyền Mới"
-            onClick={onOpenCreateDialog}
-            styles={{
-              root: {
-                height: "34px",
-                borderRadius: "6px",
-                fontSize: "12px",
-                fontWeight: 600,
-                backgroundColor: "#0078d4",
-                boxShadow: "0 2px 4px rgba(0, 120, 212, 0.2)",
-              },
-            }}
-          />
-        </Stack>
-      )}
+      {toolbar}
 
-      <div style={{ marginTop: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
-        <DataTable
-          items={assignments}
-          columns={columns}
-          loading={isLoading}
-          scrollMode="page"
-          showPagination={true}
-          pageSize={10}
-        />
-      </div>
+      {filteredAssignments.length === 0 ? noResultsState : (
+        <div style={{ marginTop: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", overflow: "hidden" }}>
+          <DataTable
+            items={filteredAssignments}
+            columns={columns}
+            loading={isLoading}
+            scrollMode="page"
+            showPagination={true}
+            pageSize={10}
+          />
+        </div>
+      )}
 
       <Modal
         isOpen={deactivatingId !== null}

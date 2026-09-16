@@ -3,6 +3,7 @@ import { toTicketUserMessage } from "./ticketUserMessage";
 import type { ITicketSerialResolution, TicketCatalogAdapter } from "../adapters/TicketUiAdapters";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
+import type { ITicketChannelOption } from "../contracts/ITicketDependencyGateways";
 
 export interface IUseTicketFormCatalogOptions {
   catalogAdapter?: TicketCatalogAdapter;
@@ -12,6 +13,7 @@ export interface IUseTicketFormCatalogOptions {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  channelOptions?: readonly ITicketChannelOption[];
   activeCustomerId?: number;
   activeProjectId?: number;
   /** Triage of an OutOfScope ticket uses the published global SLA severity catalog. */
@@ -40,6 +42,7 @@ export const useTicketFormCatalog = ({
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions,
+  channelOptions = [],
   activeCustomerId,
   activeProjectId,
   isOutOfScope = false,
@@ -48,6 +51,7 @@ export const useTicketFormCatalog = ({
   requestKey,
 }: IUseTicketFormCatalogOptions) => {
   const [customers, setCustomers] = React.useState<readonly ITicketCustomerOption[]>(supportCustomers);
+  const [emailSuggestions, setEmailSuggestions] = React.useState<readonly { email: string; displayName: string; customerCode?: string }[]>([]);
   const [projects, setProjects] = React.useState<readonly ITicketScopeProjectOption[]>(supportProjects);
   const [serialProjects, setSerialProjects] = React.useState<readonly ITicketScopeProjectOption[]>([]);
   const [devices, setDevices] = React.useState<readonly ITicketDeviceOption[]>(supportDevices);
@@ -57,6 +61,7 @@ export const useTicketFormCatalog = ({
   const [ticketTypes, setTicketTypes] = React.useState<readonly ITicketTypeOption[]>(
     ticketTypeOptions ?? [],
   );
+  const [channels, setChannels] = React.useState<readonly ITicketChannelOption[]>(channelOptions);
 
 
   const [supportTeams, setSupportTeams] = React.useState<readonly { value: string; label: string }[]>([]);
@@ -122,6 +127,10 @@ export const useTicketFormCatalog = ({
     if (ticketTypeOptions && ticketTypeOptions.length > 0) setTicketTypes(ticketTypeOptions);
   }, [ticketTypeOptions]);
 
+  React.useEffect(() => {
+    if (channelOptions.length > 0) setChannels(channelOptions);
+  }, [channelOptions]);
+
   // Initial load via catalogAdapter
   React.useEffect(() => {
     if (!catalogAdapter || mode === "idle") return;
@@ -141,7 +150,27 @@ export const useTicketFormCatalog = ({
       }).catch(reportError));
     }
 
+    if (mode === "create" && emailSuggestions.length === 0) {
+      const loadEmailSuggestions = (catalogAdapter as TicketCatalogAdapter & {
+        loadRequesterEmailSuggestions?: TicketCatalogAdapter["loadRequesterEmailSuggestions"];
+      }).loadRequesterEmailSuggestions;
+      if (loadEmailSuggestions) requests.push(loadEmailSuggestions.call(catalogAdapter).then((loaded: readonly { email: string; displayName: string; customerCode?: string }[]) => {
+        if (isMounted && loaded.length > 0) setEmailSuggestions(loaded);
+      }).catch(reportError));
+    }
+
     if (mode === "create" || mode === "triage") {
+      if (mode === "create") {
+        const loadChannels = (catalogAdapter as TicketCatalogAdapter & {
+          loadTicketChannels?: TicketCatalogAdapter["loadTicketChannels"];
+        }).loadTicketChannels;
+        if (loadChannels) requests.push(loadChannels.call(catalogAdapter).then((loaded: readonly ITicketChannelOption[]) => {
+          if (loaded.length === 0) {
+            throw new Error("Danh mục Kênh tiếp nhận chưa có kênh nào đang áp dụng.");
+          }
+          if (isMounted) setChannels(loaded);
+        }).catch(reportError));
+      }
       requests.push(catalogAdapter.loadPriorities().then((loaded) => {
         if (isMounted && loaded.length > 0) setPriorities(loaded);
       }).catch(reportError));
@@ -369,13 +398,31 @@ export const useTicketFormCatalog = ({
     void loadDeviceOptions("").catch(() => undefined);
   }, [activeProjectId, devices.length, loadDeviceOptions, mode, supportDevices.length]);
 
+  const saveEmailSuggestion = React.useCallback(async (input: {
+    email: string;
+    displayName?: string;
+    customerCode?: string;
+  }): Promise<{ email: string; displayName: string; customerCode?: string }> => {
+    if (!catalogAdapter) {
+      throw new Error("Không thể lưu gợi ý Email vì nguồn dữ liệu chưa hỗ trợ.");
+    }
+    const saved = await catalogAdapter.saveRequesterEmailSuggestion(input);
+    setEmailSuggestions((prev) => {
+      const withoutExisting = prev.filter((item) => item.email.toLowerCase() !== saved.email.toLowerCase());
+      return [saved, ...withoutExisting];
+    });
+    return saved;
+  }, [catalogAdapter]);
+
   return {
     customers,
+    emailSuggestions,
     projects: availableProjects,
     devices,
     severities,
     priorities,
     ticketTypes,
+    channels,
     supportTeams,
     teamMembers,
     isLoading: Boolean(catalogAdapter && mode !== "idle" && (isLoadingCatalog || isLoadingProjects || isLoadingSeverities)),
@@ -387,6 +434,7 @@ export const useTicketFormCatalog = ({
     loadDeviceOptions,
     searchSerialOptions: catalogAdapter ? searchSerialOptions : undefined,
     resolveSerial: catalogAdapter ? resolveSerial : undefined,
+    saveEmailSuggestion: catalogAdapter ? saveEmailSuggestion : undefined,
     error: catalogLoad?.key === catalogRequestKey && catalogLoad?.adapter === catalogAdapter ? error : undefined,
     retry: () => {
       setError(undefined);

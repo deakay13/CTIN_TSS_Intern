@@ -1,4 +1,4 @@
-import { BusinessHoursSlaCalendar, SlaClockService, type ISlaCalendar, TicketNumberService, type ITicketNumberRepository } from "@features/tickets";
+import { BusinessHoursSlaCalendar, SlaClockService, type ISlaCalendar, TicketNumberService, type ITicketNumberRepository, type ITicketNumberCounterRepository } from "@features/tickets";
 import { TicketAssignmentCoordinator } from "@features/tickets/services/TicketAssignmentCoordinator";
 import { TicketPostCommitEffects } from "@features/tickets/services/TicketPostCommitEffects";
 import { TicketSlaTransitionCoordinator, operationKey, parsePayload } from "@features/tickets/services/TicketSlaTransitionCoordinator";
@@ -6,9 +6,32 @@ import TicketCatalogValidationService from "@features/tickets/services/TicketCat
 import type { ISupportCatalogManagement } from "@features/supportCatalog";
 
 class FakeTicketNumberRepository implements ITicketNumberRepository {
-  public constructor(private readonly occupied: readonly string[]) {}
+  public constructor(private readonly occupied: readonly string[], private readonly latestSequence?: number) {}
   public async exists(ticketNumber: string): Promise<boolean> {
     return this.occupied.indexOf(ticketNumber) >= 0;
+  }
+  public async findLatestSequence(_prefix: string): Promise<number> {
+    return this.latestSequence ?? 0;
+  }
+}
+
+/** In-memory stand-in for the ETag-guarded SharePoint counter list. */
+class FakeTicketNumberCounterRepository implements ITicketNumberCounterRepository {
+  private readonly values = new Map<string, number>();
+  public callsByKey = new Map<string, number>();
+  public advanceToCalls: Array<{ counterKey: string; minimum: number }> = [];
+
+  public async incrementAndGet(counterKey: string): Promise<number> {
+    this.callsByKey.set(counterKey, (this.callsByKey.get(counterKey) || 0) + 1);
+    const next = (this.values.get(counterKey) || 0) + 1;
+    this.values.set(counterKey, next);
+    return next;
+  }
+
+  public async advanceTo(counterKey: string, minimum: number): Promise<void> {
+    this.advanceToCalls.push({ counterKey, minimum });
+    const current = this.values.get(counterKey) || 0;
+    if (current < minimum) this.values.set(counterKey, minimum);
   }
 }
 
@@ -108,6 +131,74 @@ describe("Tickets - Core Services Suite", () => {
           initialSequence: 7,
         }),
       ).resolves.toBe("TSS-202607-0008");
+    });
+
+    it("allocates from a per-month counter in a single call when one is configured", async () => {
+      const counter = new FakeTicketNumberCounterRepository();
+      const service = new TicketNumberService(new FakeTicketNumberRepository([]), counter);
+      const ticketNumber = await service.allocate({
+        prefix: "TSS",
+        occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+        initialSequence: 1,
+      });
+      expect(ticketNumber).toBe("TSS-202607-0001");
+      expect(counter.callsByKey.get("TSS-202607")).toBe(1);
+    });
+
+    it("keeps monotonically increasing counter values distinct across sequential allocations in the same month", async () => {
+      const counter = new FakeTicketNumberCounterRepository();
+      const service = new TicketNumberService(new FakeTicketNumberRepository([]), counter);
+      const occurredAt = new Date("2026-07-22T00:00:00.000Z");
+      const first = await service.allocate({ prefix: "TSS", occurredAt, initialSequence: 1 });
+      const second = await service.allocate({ prefix: "TSS", occurredAt, initialSequence: 1 });
+      expect(first).toBe("TSS-202607-0001");
+      expect(second).toBe("TSS-202607-0002");
+    });
+
+    it("skips a counter value the Ticket list already holds and keeps drawing from the counter", async () => {
+      // Defense-in-depth: if the counter and the Ticket list ever drift (e.g. a
+      // manual data fix), the service must not hand out a code that collides.
+      const counter = new FakeTicketNumberCounterRepository();
+      const repository = new FakeTicketNumberRepository(["TSS-202607-0001"]);
+      const service = new TicketNumberService(repository, counter);
+      const ticketNumber = await service.allocate({
+        prefix: "TSS",
+        occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+        initialSequence: 1,
+      });
+      expect(ticketNumber).toBe("TSS-202607-0002");
+      expect(counter.callsByKey.get("TSS-202607")).toBe(2);
+    });
+
+    it("fast-forwards a counter that fell behind pre-existing Tickets instead of exhausting maxAttempts", async () => {
+      // Reproduces the real incident: a counter that kept incrementing during
+      // earlier failed attempts (or a month with legacy Tickets predating the
+      // counter) sits far below the real max. Without the fast-forward, this
+      // would collide on every one of the 5 default attempts and fail outright.
+      const occupied = Array.from({ length: 10 }, (_, index) => `TSS-202607-${String(index + 1).padStart(4, "0")}`);
+      const repository = new FakeTicketNumberRepository(occupied, 10);
+      const counter = new FakeTicketNumberCounterRepository();
+
+      const service = new TicketNumberService(repository, counter);
+      const ticketNumber = await service.allocate({
+        prefix: "TSS",
+        occurredAt: new Date("2026-07-22T00:00:00.000Z"),
+        initialSequence: 1,
+      });
+
+      expect(ticketNumber).toBe("TSS-202607-0011");
+      expect(counter.advanceToCalls).toEqual([{ counterKey: "TSS-202607", minimum: 10 }]);
+      expect(counter.callsByKey.get("TSS-202607")).toBe(2);
+    });
+
+    it("does not fast-forward when the real max is not actually ahead of the counter", async () => {
+      const repository = new FakeTicketNumberRepository(["TSS-202607-0001"], 0);
+      const counter = new FakeTicketNumberCounterRepository();
+
+      const service = new TicketNumberService(repository, counter);
+      await service.allocate({ prefix: "TSS", occurredAt: new Date("2026-07-22T00:00:00.000Z"), initialSequence: 1 });
+
+      expect(counter.advanceToCalls).toEqual([]);
     });
   });
 

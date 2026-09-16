@@ -2,6 +2,7 @@ import * as React from "react";
 import type { ISupportCategory } from "../models/ISupportCategory";
 import type { ISupportCatalogManagement } from "../models/ISupportCatalogManagement";
 import type { ISupportAccess } from "@features/supportAccess";
+import type { CustomerImportRenderer } from "../models/ICustomerImportRenderer";
 import { useMdmContextQuery } from "../viewmodels/useMdmContextQuery";
 import { useMdmDestinationAccessVM } from "../viewmodels/useMdmNavigationVM";
 import { buildProjectsByCustomerPath } from "../navigation/mdmNavigation";
@@ -13,12 +14,14 @@ export interface ISupportCategoriesPageProps {
   categories?: readonly ISupportCategory[];
   catalog?: ISupportCatalogManagement;
   access?: ISupportAccess;
+  renderCustomerImport?: CustomerImportRenderer;
 }
 
 export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({
   categories,
   catalog,
   access,
+  renderCustomerImport,
 }) => {
   const query = useMdmContextQuery();
   const { canViewProjects, canCreateProjects } = useMdmDestinationAccessVM();
@@ -40,6 +43,7 @@ export const SupportCategoriesPage: React.FC<ISupportCategoriesPageProps> = ({
       <ManagedCategories
         catalog={catalog}
         access={access}
+        renderCustomerImport={renderCustomerImport}
         {...navigationProps}
       />
     );

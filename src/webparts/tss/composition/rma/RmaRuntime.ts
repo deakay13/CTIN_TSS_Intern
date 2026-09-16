@@ -164,6 +164,13 @@ class MockRmaAuthorization implements IRmaAuthorizationPort {
   ): Promise<Readonly<Record<RmaPermissionActionCode, boolean>>> {
     return this.evaluateMany(_email, actions);
   }
+  public async evaluateResources(
+    _email: string,
+    _action: RmaPermissionActionCode,
+    resources: readonly unknown[],
+  ): Promise<readonly boolean[]> {
+    return resources.map(() => true);
+  }
 }
 
 class MockRmaTicketPort implements IRmaTicketPort {

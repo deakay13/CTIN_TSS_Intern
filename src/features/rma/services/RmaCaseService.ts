@@ -227,15 +227,14 @@ export class RmaCaseService {
 
   public async listPage(query: IRmaListQuery, actor: IRmaActor): Promise<IRmaPage<IRmaCase>> {
     const page = await this.cases.listPage(query);
-    const visibility = await Promise.all(page.items.map(async (item) => ({
-      item,
-      allowed: await this.authorization.evaluate(
-        actor.email,
-        RMA_PERMISSION_ACTION_CODES.read,
-        await this.resourceFromCase(item),
-      ),
-    })));
-    const items = visibility.filter((entry) => entry.allowed).map((entry) => entry.item);
+    const ticketsById = new Map<number, Promise<IRmaTicketSnapshot | undefined>>();
+    const resources = await Promise.all(page.items.map((item) => this.resourceFromCase(item, ticketsById)));
+    const allowedFlags = await this.authorization.evaluateResources(
+      actor.email,
+      RMA_PERMISSION_ACTION_CODES.read,
+      resources,
+    );
+    const items = page.items.filter((_, index) => allowedFlags[index]);
     return { items, nextLink: page.nextLink, visibleCount: items.length };
   }
 
@@ -245,15 +244,13 @@ export class RmaCaseService {
     let nextLink: string | undefined;
     do {
       const page = await this.cases.listPage({ nextLink, pageSize: 200 });
-      const visibility = await Promise.all(page.items.map(async (item) => ({
-        item,
-        allowed: await this.authorization.evaluate(
-          actor.email,
-          RMA_PERMISSION_ACTION_CODES.read,
-          await this.resourceFromCase(item, ticketsById),
-        ),
-      })));
-      visibleItems.push(...visibility.filter((entry) => entry.allowed).map((entry) => entry.item));
+      const resources = await Promise.all(page.items.map((item) => this.resourceFromCase(item, ticketsById)));
+      const allowedFlags = await this.authorization.evaluateResources(
+        actor.email,
+        RMA_PERMISSION_ACTION_CODES.read,
+        resources,
+      );
+      visibleItems.push(...page.items.filter((_, index) => allowedFlags[index]));
       nextLink = page.nextLink;
     } while (nextLink);
     return buildRmaOperationalSummary(visibleItems);

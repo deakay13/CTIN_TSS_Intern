@@ -10,6 +10,7 @@ import {
 } from "@config/EnvConfig";
 import ListRepository from "@core/repositories/ListRepository";
 import type { EffectiveDataScopeExpression } from "@features/supportAccess/domain/models";
+import { normalizeRegionCode } from "@features/supportCore";
 
 import { TICKET_FIELDS } from "../../config/ticketSharePointSchema";
 import type { ITicketActor, ITicketQueryInput, ITicketQueryPage, ITicketReadModel, ITicketQueueCountResult } from "../../contracts/ITicketContracts";
@@ -69,19 +70,21 @@ implements IAuthorizedTicketQueryGateway {
     if (!Number.isInteger(ticketId) || ticketId <= 0) return undefined;
     const scope = await this.readScope(actor);
     if (!scope) return undefined;
-    const authorizationFilter = await this.authorizationFilter(scope, actor.email);
-    if (!authorizationFilter) return undefined;
-    const query = {
-      expand: TICKET_EXPAND_FIELDS.slice(),
-      filter: `(${TICKET_FIELDS.id} eq ${ticketId}) and (${authorizationFilter})`,
-      top: 1,
-    } as const;
+    // Filtering by the single Id already narrows to at most one row, so the
+    // full breadth authorization filter (every customer/project/team id the
+    // actor can see) must not be embedded in this query: combined with the
+    // already-long $select/$expand it can push the request past SharePoint's
+    // maxQueryStringLength for actors with wide scope. Fetch the row alone
+    // and check it against the resolved scope in memory instead.
     const result = await this.getItems<TicketListItem>(this.listTitle(), {
-      ...query,
+      expand: TICKET_EXPAND_FIELDS.slice(),
+      filter: `${TICKET_FIELDS.id} eq ${ticketId}`,
+      top: 1,
       select: [...this.detailSelect()],
     });
     if (!result.items[0]) return undefined;
     const ticket = mapSharePointTicket(result.items[0]);
+    if (!(await this.isTicketWithinScope(scope, actor.email, ticket))) return undefined;
     const participants = await this.participants.list(ticketId);
     const primaryParticipant = participants.find((participant) =>
       participant.isActive && participant.role === "Assignee");
@@ -482,9 +485,38 @@ implements IAuthorizedTicketQueryGateway {
   private async authorizationFilter(scope: EffectiveDataScopeExpression, actorEmail: string): Promise<string | undefined> {
     if (scope.all || scope.isSystemAdmin) return `${TICKET_FIELDS.id} gt 0`;
     if (hasAllTicketRegionScope(scope)) return `${TICKET_FIELDS.customerLookupId} gt 0`;
+    const grants = await this.resolveScopeGrants(scope, actorEmail);
+    const clauses = [
+      this.idClause(TICKET_FIELDS.customerLookupId, grants.customerIds.concat(grants.regionCustomerIds)),
+      this.idClause(TICKET_FIELDS.projectLookupId, grants.projectIds),
+      this.idClause(TICKET_FIELDS.assignedTeamLookupId, grants.teamIds),
+      this.idClause(TICKET_FIELDS.assignedTeamLookupId, grants.memberTeamIds),
+      this.idClause(TICKET_FIELDS.id, grants.participantTicketIds),
+      grants.own ? `${"Author"}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
+      grants.assigned ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
+    ].filter((value): value is string => Boolean(value));
+    return clauses.length ? (clauses.length === 1 ? clauses[0] : `(${clauses.join(" or ")})`) : undefined;
+  }
+
+  /**
+   * Resolves the same scope grants authorizationFilter turns into OData
+   * clauses, but as plain id sets/flags so a single already-identified
+   * record can be authorization-checked in memory instead of round-tripping
+   * through another SharePoint filter (see getReadableById / isTicketWithinScope).
+   */
+  private async resolveScopeGrants(scope: EffectiveDataScopeExpression, actorEmail: string): Promise<{
+    readonly customerIds: readonly number[];
+    readonly regionCustomerIds: readonly number[];
+    readonly projectIds: readonly number[];
+    readonly teamIds: readonly number[];
+    readonly memberTeamIds: readonly number[];
+    readonly participantTicketIds: readonly number[];
+    readonly own: boolean;
+    readonly assigned: boolean;
+  }> {
     const [customerIds, regionCustomerIds, projectIds, teamIds, participantTicketIds, memberTeamIds] = await Promise.all([
       this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "CustomerCode", scope.keyedScopes.Customer || []),
-      this.resolveIds(ENV_TSS_CUSTOMERS_LIST_TITLE, "Region", scope.keyedScopes.Region || []),
+      this.resolveRegionCustomerIds(scope.keyedScopes.Region || []),
       this.resolveIds(ENV_TSS_PROJECTS_LIST_TITLE, "ProjectCode", scope.keyedScopes.Project || []),
       this.resolveIds(ENV_TSS_SUPPORT_TEAMS_LIST_TITLE, "TeamCode", scope.keyedScopes.Team || []),
       scope.dynamicScopes.includes("Participating")
@@ -496,16 +528,45 @@ implements IAuthorizedTicketQueryGateway {
     ]);
     const pendingParticipantTicketIds = await this.pendingAssignmentResolver.ticketIds(participantTicketIds);
     const completedParticipantTicketIds = participantTicketIds.filter((id) => !pendingParticipantTicketIds.has(id));
-    const clauses = [
-      this.idClause(TICKET_FIELDS.customerLookupId, customerIds.concat(regionCustomerIds)),
-      this.idClause(TICKET_FIELDS.projectLookupId, projectIds),
-      this.idClause(TICKET_FIELDS.assignedTeamLookupId, teamIds),
-      this.idClause(TICKET_FIELDS.assignedTeamLookupId, memberTeamIds),
-      this.idClause(TICKET_FIELDS.id, completedParticipantTicketIds),
-      scope.dynamicScopes.includes("Own") ? `${"Author"}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
-      scope.dynamicScopes.includes("Assigned") ? `${TICKET_FIELDS.primaryAssignee}/EMail eq ${quoteODataLiteral(actorEmail)}` : undefined,
-    ].filter((value): value is string => Boolean(value));
-    return clauses.length ? (clauses.length === 1 ? clauses[0] : `(${clauses.join(" or ")})`) : undefined;
+    return {
+      customerIds,
+      regionCustomerIds,
+      projectIds,
+      teamIds,
+      memberTeamIds,
+      participantTicketIds: completedParticipantTicketIds,
+      own: scope.dynamicScopes.includes("Own"),
+      assigned: scope.dynamicScopes.includes("Assigned"),
+    };
+  }
+
+  /**
+   * In-memory equivalent of authorizationFilter for a single, already-fetched
+   * ticket. Used by getReadableById so a lookup by exact Id never has to pay
+   * for the full breadth authorization filter in the SharePoint query string.
+   */
+  private async isTicketWithinScope(
+    scope: EffectiveDataScopeExpression,
+    actorEmail: string,
+    ticket: ITicketReadModel,
+  ): Promise<boolean> {
+    // Mirrors authorizationFilter's "id gt 0" / "customerLookupId gt 0"
+    // clauses, which exist only to give SharePoint a syntactically valid
+    // always-true predicate for these unrestricted scopes — not a real
+    // narrowing condition — so the in-memory check is unconditional here too.
+    if (scope.all || scope.isSystemAdmin || hasAllTicketRegionScope(scope)) return true;
+    const grants = await this.resolveScopeGrants(scope, actorEmail);
+    const customerIds = new Set(grants.customerIds.concat(grants.regionCustomerIds));
+    const teamIds = new Set(grants.teamIds.concat(grants.memberTeamIds));
+    const participantTicketIds = new Set(grants.participantTicketIds);
+    const normalizedActorEmail = actorEmail.trim().toLowerCase();
+    if (ticket.customerId !== undefined && customerIds.has(ticket.customerId)) return true;
+    if (ticket.projectId !== undefined && grants.projectIds.includes(ticket.projectId)) return true;
+    if (ticket.assignedTeamId !== undefined && teamIds.has(ticket.assignedTeamId)) return true;
+    if (participantTicketIds.has(ticket.id)) return true;
+    if (grants.own && ticket.createdByEmail?.trim().toLowerCase() === normalizedActorEmail) return true;
+    if (grants.assigned && ticket.primaryAssigneeId?.trim().toLowerCase() === normalizedActorEmail) return true;
+    return false;
   }
 
   private async resolveIds(listTitle: string, field: string, values: readonly string[]): Promise<readonly number[]> {
@@ -524,6 +585,32 @@ implements IAuthorizedTicketQueryGateway {
     });
     if (result.nextLink) throw new Error("TKT_RBAC_SCOPE_FILTER_LIMIT");
     return result.items.map((item) => Number(item.Id)).filter((id) => Number.isInteger(id) && id > 0);
+  }
+
+  /**
+   * Region scope keys mix English codes ("Central") with raw SharePoint
+   * region text ("Miền Trung", "Toàn quốc"). Unlike resolveIds's other
+   * fields (CustomerCode/ProjectCode/TeamCode, which are unambiguous unique
+   * codes), a literal `Region eq '<code>'` OData filter silently matches
+   * nothing once the Customers list stores Vietnamese labels. This loads
+   * every active customer's region once and matches client-side with
+   * normalizeRegionCode, treating a customer tagged nationwide ("Toàn quốc")
+   * as visible to any single-region scope.
+   */
+  private async resolveRegionCustomerIds(regionKeys: readonly string[]): Promise<readonly number[]> {
+    const scopedRegions = new Set(regionKeys.map(normalizeRegionCode).filter(Boolean));
+    if (scopedRegions.size === 0) return [];
+    const rows = await this.getAllItems<{ Id?: unknown; Region?: unknown }>(ENV_TSS_CUSTOMERS_LIST_TITLE, {
+      select: ["Id", "Region"],
+      filter: "IsActive eq 1",
+    });
+    return rows
+      .filter((row) => {
+        const region = normalizeRegionCode(typeof row.Region === "string" ? row.Region : undefined);
+        return region === "NATIONWIDE" || region === "ALL" || scopedRegions.has(region);
+      })
+      .map((row) => Number(row.Id))
+      .filter((id) => Number.isInteger(id) && id > 0);
   }
 
   private idClause(field: string, ids: readonly number[]): string | undefined {

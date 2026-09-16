@@ -32,6 +32,7 @@ const ACTION_BY_ROUTE: Readonly<Record<MdmRouteKey, MdmPermissionActionCode>> = 
   supportCategories: MDM_PERMISSION_ACTION_CODES.MDM_CUSTOMER_VIEW,
   supportProjects: MDM_PERMISSION_ACTION_CODES.MDM_PROJECT_VIEW,
   assets: MDM_PERMISSION_ACTION_CODES.MDM_DEVICE_VIEW,
+  ticketChannels: MDM_PERMISSION_ACTION_CODES.MDM_TICKET_CHANNEL_VIEW,
   projectDataImport: MDM_PERMISSION_ACTION_CODES.MDM_IMPORT_EXECUTE,
 };
 
@@ -39,6 +40,7 @@ const LOCAL_LABEL_BY_ROUTE: Readonly<Record<MdmRouteKey, string>> = {
   supportCategories: "Khách hàng",
   supportProjects: "Dự án",
   assets: "Thiết bị",
+  ticketChannels: "Kênh tiếp nhận",
   projectDataImport: "Nhập dữ liệu",
 };
 

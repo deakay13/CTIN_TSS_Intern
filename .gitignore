@@ -18,6 +18,7 @@ release/
 Thumbs.db
 /sharepoint/
 src/config/EnvConfig.ts
+config/serve.json
 .agents/
 .agent/
 .codex/

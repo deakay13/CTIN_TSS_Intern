@@ -22,6 +22,26 @@ describe("Sidebar", () => {
     expect(projectPosition).toBeGreaterThan(devicePosition);
   });
 
+  it("shows the ticket channel destination inside Support Catalog when not hidden", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/support-categories"]}>
+        <Sidebar />
+      </MemoryRouter>,
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).toContain("Kênh tiếp nhận");
+  });
+
+  it("hides the ticket channel destination before or without a view grant", () => {
+    const renderer = create(
+      <MemoryRouter initialEntries={["/support-categories"]}>
+        <Sidebar hiddenItemIds={["ticketChannels"]} />
+      </MemoryRouter>,
+    );
+
+    expect(JSON.stringify(renderer.toJSON())).not.toContain("Kênh tiếp nhận");
+  });
+
   it("keeps the shared holiday catalog inside the policy calendar flow", () => {
     const renderer = create(
       <MemoryRouter initialEntries={["/sla-policies?section=calendars"]}>

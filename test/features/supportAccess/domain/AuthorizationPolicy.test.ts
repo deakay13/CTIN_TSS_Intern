@@ -82,6 +82,22 @@ describe('AuthorizationPolicy & Resource Matcher', () => {
     expect(policy.isResourceAllowed({ id: 2, participantEmails: ['other@ctin.vn'] }, scope, 'collab@ctin.vn')).toBe(false);
   });
 
+  it('matches an English region code against its Vietnamese SharePoint label', () => {
+    const scope = { ...emptyScope(), keyedScopes: { Region: ['Central'] } } as EffectiveDataScopeExpression;
+    expect(policy.isResourceAllowed({ id: 1, regionKey: 'Miền Trung' }, scope, 'user@ctin.vn')).toBe(true);
+    expect(policy.isResourceAllowed({ id: 2, regionKey: 'Miền Nam' }, scope, 'user@ctin.vn')).toBe(false);
+  });
+
+  it('allows a nationwide-tagged resource for any single-region scope', () => {
+    const scope = { ...emptyScope(), keyedScopes: { Region: ['Central'] } } as EffectiveDataScopeExpression;
+    expect(policy.isResourceAllowed({ id: 1, regionKey: 'Toàn quốc' }, scope, 'user@ctin.vn')).toBe(true);
+  });
+
+  it('fails closed for a Region scope when the resource has no region at all', () => {
+    const scope = { ...emptyScope(), keyedScopes: { Region: ['Central'] } } as EffectiveDataScopeExpression;
+    expect(policy.isResourceAllowed({ id: 1 }, scope, 'user@ctin.vn')).toBe(false);
+  });
+
   it('allows when any keyed or dynamic scope matches', () => {
     const scope = {
       ...emptyScope(),

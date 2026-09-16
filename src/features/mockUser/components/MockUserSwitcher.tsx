@@ -8,9 +8,9 @@ import {
   SharePointTssEmployeeRepository,
   TssEmployeeRepositoryMock,
 } from "@features/supportOrganization/repositories";
-import { TEAM_MEMBER_ROLES, TSS_ROLES } from "@features/supportOrganization/constants";
 import { IMockUserOption } from "../types";
 import { MOCK_USER_SESSION_KEY, MOCK_USER_URL_PARAM } from "../constants";
+import { MockUserCandidateService } from "../services/MockUserCandidateService";
 import styles from "./MockUserSwitcher.module.scss";
 
 export interface IMockUserSwitcherProps {
@@ -29,66 +29,44 @@ export const MockUserSwitcher: React.FC<IMockUserSwitcherProps> = ({
   const [searchEmail, setSearchEmail] = React.useState("");
   const [mockUsers, setMockUsers] = React.useState<IMockUserOption[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
+  const loadRequestId = React.useRef(0);
+
+  const candidateService = React.useMemo(() => {
+    const teamRepository = isSharePointLive
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    const employeeRepository = isSharePointLive
+      ? new SharePointTssEmployeeRepository(context)
+      : new TssEmployeeRepositoryMock();
+    return new MockUserCandidateService(teamRepository, employeeRepository);
+  }, [context, isSharePointLive]);
+
+  const loadMockUsers = React.useCallback(async (): Promise<void> => {
+    const requestId = ++loadRequestId.current;
+    setLoading(true);
+    setLoadError(false);
+
+    try {
+      const options = await candidateService.listCandidates();
+      if (requestId !== loadRequestId.current) return;
+      setMockUsers(options);
+    } catch (err) {
+      if (requestId !== loadRequestId.current) return;
+      console.error("[TSS] Failed to load dynamic mock users:", err);
+      setMockUsers([]);
+      setLoadError(true);
+    } finally {
+      if (requestId === loadRequestId.current) setLoading(false);
+    }
+  }, [candidateService]);
 
   React.useEffect(() => {
-    const loadMockUsers = async (): Promise<void> => {
-      try {
-        const teamRepo = isSharePointLive
-          ? new SharePointSupportTeamRepository(context)
-          : new SupportTeamRepositoryMock();
-        const employeeRepo = isSharePointLive
-          ? new SharePointTssEmployeeRepository(context)
-          : new TssEmployeeRepositoryMock();
-
-        const options: IMockUserOption[] = [];
-        const seenEmails = new Set<string>();
-
-        const [teams, allEmployees] = await Promise.all([teamRepo.getAllTeams(), employeeRepo.getAll()]);
-
-        for (const employee of allEmployees) {
-          if (employee.tssRole !== TSS_ROLES.SYSTEM_ADMIN || !employee.email) continue;
-          const emailLower = employee.email.trim().toLowerCase();
-          if (seenEmails.has(emailLower)) continue;
-          seenEmails.add(emailLower);
-          options.push({
-            email: emailLower,
-            displayName: `${employee.displayName} (Quản trị hệ thống)`,
-            description: "Toàn quyền quản trị TSS",
-            role: "SystemAdmin",
-          });
-        }
-
-        for (const team of teams) {
-          if (team.status !== "Active") continue;
-          const members = await teamRepo.getTeamMembers(team.id);
-          const leaders = members.filter(
-            (member) => member.roleInTeam === TEAM_MEMBER_ROLES.PRIMARY_LEADER && member.status === "Active",
-          );
-          for (const leader of leaders) {
-            const employee = allEmployees.find((emp) => emp.employeeId === leader.employeeId);
-            if (!employee?.email) continue;
-            const emailLower = employee.email.trim().toLowerCase();
-            if (seenEmails.has(emailLower)) continue;
-            seenEmails.add(emailLower);
-            options.push({
-              email: emailLower,
-              displayName: `${employee.displayName} (${team.teamCode})`,
-              description: `Trưởng nhóm: ${team.teamName}`,
-              role: "TeamLeader",
-            });
-          }
-        }
-
-        setMockUsers(options);
-      } catch (err) {
-        console.error("[TSS] Failed to load dynamic mock users:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     void loadMockUsers();
-  }, [context, isSharePointLive]);
+    return () => {
+      loadRequestId.current += 1;
+    };
+  }, [loadMockUsers]);
 
   const handleSwitchUser = (email: string): void => {
     if (typeof sessionStorage !== "undefined") {
@@ -169,6 +147,21 @@ export const MockUserSwitcher: React.FC<IMockUserSwitcherProps> = ({
           {loading ? (
             <div style={{ display: "flex", justifyContent: "center", padding: "20px 0", width: "100%" }}>
               <Spinner size="medium" label="Đang tải danh sách tài khoản thực tế..." />
+            </div>
+          ) : loadError ? (
+            <div
+              role="alert"
+              style={{
+                alignItems: "center",
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                padding: "20px 12px",
+                textAlign: "center",
+              }}
+            >
+              <span>Không thể tải danh sách tài khoản. Vui lòng thử lại.</span>
+              <DefaultButton text="Thử lại" onClick={() => void loadMockUsers()} />
             </div>
           ) : filteredMockUsers.length === 0 ? (
             <div style={{ padding: "10px 0", color: "#605e5c", textAlign: "center", width: "100%" }}>

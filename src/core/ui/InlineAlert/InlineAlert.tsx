@@ -6,7 +6,7 @@ export type InlineAlertType = "error" | "warning" | "info" | "success";
 
 export interface IInlineAlertProps {
   type: InlineAlertType;
-  message: string | null | undefined;
+  message: React.ReactNode;
   className?: string;
 }
 

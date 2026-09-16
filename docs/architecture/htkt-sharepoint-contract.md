@@ -41,6 +41,7 @@ This contract records the SharePoint List configuration used by CTIN-TSS. The cu
 | `TSS_TICKETS_LIST_TITLE` | `TSS_Tickets` |
 | `TSS_TICKET_ACTIVITIES_LIST_TITLE` | `TSS_TicketActivities` |
 | `TSS_TICKET_PARTICIPANTS_LIST_TITLE` | `TSS_TicketParticipants` |
+| `TSS_EMAIL_SUGGESTIONS_LIST_TITLE` | `TSS_EmailSuggestions` |
 | `TSS_INTAKE_REQUESTS_LIST_TITLE` | `TSS_IntakeRequests` |
 | `TSS_INTAKE_ATTACHMENTS_LIST_TITLE` | `TSS_IntakeAttachments` |
 | `TSS_INTEGRATION_LOGS_LIST_TITLE` | `TSS_IntegrationLogs` |

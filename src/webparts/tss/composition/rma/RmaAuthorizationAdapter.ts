@@ -34,6 +34,17 @@ export class RmaAuthorizationAdapter implements IRmaAuthorizationPort {
     return this.isAllowed(evaluations[action], resource, actorEmail);
   }
 
+  /** Same RBAC decision, resolved once and applied to every resource — see interface doc. */
+  public async evaluateResources(
+    actorEmail: string,
+    action: RmaPermissionActionCode,
+    resources: readonly IRmaAuthorizationResource[],
+  ): Promise<readonly boolean[]> {
+    const evaluations = await this.evaluateRaw(actorEmail, [action]);
+    const evaluation = evaluations[action];
+    return resources.map((resource) => this.isAllowed(evaluation, resource, actorEmail));
+  }
+
   public async evaluateMany(
     actorEmail: string,
     actions: readonly RmaPermissionActionCode[],

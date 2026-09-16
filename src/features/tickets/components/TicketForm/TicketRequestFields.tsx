@@ -1,7 +1,9 @@
 import * as React from "react";
 
 import { DropdownField } from "@core/ui/fields";
-import { TICKET_CREATE_SOURCES, type TicketSource } from "@features/supportCore";
+import { TICKET_CREATE_SOURCES } from "@features/supportCore";
+import type { ITicketChannelOption } from "../../contracts/ITicketDependencyGateways";
+import { TicketRequesterEmailField } from "./TicketRequesterEmailField";
 import styles from "../../styles/TicketForm.module.scss";
 
 export { TICKET_CREATE_SOURCES };
@@ -11,7 +13,8 @@ export interface ITicketRequestValues {
   description: string;
   requesterName: string;
   requesterEmail: string;
-  source: TicketSource;
+  source: string;
+  channelId?: number;
 }
 
 export type TicketRequestField = keyof ITicketRequestValues;
@@ -20,7 +23,10 @@ export interface ITicketRequestFieldsProps {
   values: ITicketRequestValues;
   errors: Partial<Record<TicketRequestField, string>>;
   disabled?: boolean;
-  onChange(field: TicketRequestField, value: string | TicketSource): void;
+  channels?: readonly ITicketChannelOption[];
+  emailSuggestions?: readonly { email: string; displayName: string; customerCode?: string }[];
+  onAddEmailSuggestion?(): void;
+  onChange(field: TicketRequestField, value: string | number | undefined): void;
 }
 
 /** Requester and intake-channel fields. Does not resolve a requester identity. */
@@ -28,8 +34,21 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
   values,
   errors,
   disabled,
+  channels = [],
+  emailSuggestions = [],
+  onAddEmailSuggestion,
   onChange,
-}) => (
+}) => {
+  const requesterEmailOptions = React.useMemo(
+    () => emailSuggestions.map((suggestion) => ({ email: suggestion.email, label: suggestion.displayName })),
+    [emailSuggestions],
+  );
+  const selectedChannel = channels.find((channel) => channel.id === values.channelId)
+    || channels.find((channel) => channel.code === values.source);
+  const availableChannels = channels.length > 0
+    ? channels
+    : TICKET_CREATE_SOURCES.map((source, index) => ({ id: -(index + 1), code: source, label: source }));
+  return (
   <fieldset className={styles.section} disabled={disabled}>
     <legend>Thông tin yêu cầu</legend>
     <div className={styles.grid}>
@@ -76,33 +95,32 @@ export const TicketRequestFields: React.FC<ITicketRequestFieldsProps> = ({
         {errors.requesterName && <span id="ticket-requester-name-error" className={styles.fieldError}>{errors.requesterName}</span>}
       </label>
 
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>
-          Email người yêu cầu {values.source === "Email" && <b aria-hidden="true">*</b>}
-        </span>
-        <input
-          aria-describedby={errors.requesterEmail ? "ticket-requester-email-error" : undefined}
-          aria-invalid={Boolean(errors.requesterEmail)}
-          aria-label="Email người yêu cầu"
-          className={`${styles.textInput} ${errors.requesterEmail ? styles.hasError : ""}`}
-          disabled={disabled}
-          onChange={(event) => onChange("requesterEmail", event.target.value)}
-          type="email"
-          value={values.requesterEmail}
-        />
-        {errors.requesterEmail && <span id="ticket-requester-email-error" className={styles.fieldError}>{errors.requesterEmail}</span>}
-      </label>
+      <TicketRequesterEmailField
+        className={styles.selectField}
+        disabled={disabled}
+        error={errors.requesterEmail}
+        onAddEmailSuggestion={onAddEmailSuggestion}
+        onChange={(requesterEmail) => onChange("requesterEmail", requesterEmail)}
+        options={requesterEmailOptions}
+        required={selectedChannel?.code === "Email"}
+        value={values.requesterEmail}
+      />
 
       <DropdownField
         className={styles.selectField}
         disabled={disabled}
         error={errors.source}
         label="Kênh tiếp nhận"
-        onChange={(source) => onChange("source", source as TicketSource)}
-        options={TICKET_CREATE_SOURCES.map((source) => ({ value: source, label: source }))}
+        onChange={(source) => {
+          const channel = availableChannels.find((item) => item.code === source);
+          onChange("source", source);
+          onChange("channelId", channel && channel.id > 0 ? channel.id : undefined);
+        }}
+        options={availableChannels.map((channel) => ({ value: channel.code, label: channel.label }))}
         required
         value={values.source}
       />
     </div>
   </fieldset>
-);
+  );
+};

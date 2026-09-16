@@ -49,6 +49,25 @@ describe("buildMdmNavigationItems", () => {
     expect(items.some((item) => item.path === "/import-reconciliation")).toBe(false);
   });
 
+  it("shows the ticket-channel destination only with its view permission", () => {
+    const visible = buildMdmNavigationItems(
+      "/ticket-channels",
+      accessFor([MDM_PERMISSION_ACTION_CODES.MDM_TICKET_CHANNEL_VIEW]),
+    );
+    const manageOnly = buildMdmNavigationItems(
+      "/ticket-channels",
+      accessFor([MDM_PERMISSION_ACTION_CODES.MDM_TICKET_CHANNEL_MANAGE]),
+    );
+
+    expect(visible).toEqual([expect.objectContaining({
+      key: "ticketChannels",
+      path: "/ticket-channels",
+      label: "Kênh tiếp nhận",
+      isActive: true,
+    })]);
+    expect(manageOnly).toEqual([]);
+  });
+
   it("exposes exact record-link destination flags without leaking RBAC into pages", () => {
     expect(
       buildMdmDestinationAccess(

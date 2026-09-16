@@ -63,8 +63,11 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
   useEffect(() => {
     if (isOpen && containerRef.current) {
       setWidth(containerRef.current.clientWidth);
-      if (searchable && searchInputRef.current) {
-        setTimeout(() => searchInputRef.current?.focus(), 50);
+      if (searchable) {
+        const timer = setTimeout(() => {
+          searchInputRef.current?.focus();
+        }, 50);
+        return () => clearTimeout(timer);
       }
     } else {
       setSearchText("");
@@ -144,7 +147,12 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
           <Callout
             target={containerRef.current}
             onDismiss={() => setIsOpen(false)}
-            setInitialFocus={false}
+            setInitialFocus={Boolean(searchable)}
+            onPositioned={() => {
+              if (searchable) {
+                searchInputRef.current?.focus();
+              }
+            }}
             directionalHint={DirectionalHint.bottomLeftEdge}
             isBeakVisible={false}
             gapSpace={6}
@@ -188,7 +196,13 @@ const DropdownField: React.FC<IDropdownFieldProps> = ({
                   }}
                 >
                   <input
-                    ref={searchInputRef}
+                    ref={(el) => {
+                      searchInputRef.current = el;
+                      if (el) {
+                        requestAnimationFrame(() => el.focus());
+                      }
+                    }}
+                    autoFocus={searchable}
                     type="text"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}

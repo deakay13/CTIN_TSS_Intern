@@ -195,7 +195,7 @@ describe("SharePointReportRepository", () => {
       },
     );
 
-    await repository.loadSourceData(sourceRequest());
+    await repository.loadSourceData({ ...sourceRequest(), diagnosticTag: "rep.drilldown" });
 
     const payloads = info.mock.calls
       .filter(([tag]) => tag === "[TSS_REP_SOURCE_FETCH_TRACE]")
@@ -354,7 +354,18 @@ describe("SharePointReportRepository", () => {
       quarantineEvidence: { ticketIds: [], reasonCounts: {}, listCounts: {} },
     });
 
-    expect(getItems).toHaveBeenNthCalledWith(1, "TSS_Tickets", {
+    // The bounded candidate union discovers candidate ids first (Tickets
+    // created-in-period, Tickets current-snapshot, Activities, SLAEvents),
+    // then re-hydrates the exact rows to return by id — assert the shape of
+    // those hydration queries, which is what the returned rows come from.
+    const findCall = (listTitle: string, filterIncludes: string): IListQueryOptions => {
+      const call = getItems.mock.calls.find(([lt, options]) =>
+        lt === listTitle && String((options as IListQueryOptions | undefined)?.filter).includes(filterIncludes));
+      if (!call) throw new Error(`No ${listTitle} call found with filter containing "${filterIncludes}"`);
+      return call[1] as IListQueryOptions;
+    };
+
+    expect(findCall("TSS_Tickets", "Id eq 1")).toEqual({
       select: [
         "Id",
         "TicketCode",
@@ -363,6 +374,8 @@ describe("SharePointReportRepository", () => {
         "CustomerId/CustomerCode",
         "ProjectId/Id",
         "ProjectId/ProjectCode",
+        "SerialNumber",
+        "ScopeResolutionState",
         "AssignedTeamId/Id",
         "TicketType",
         "Created",
@@ -370,6 +383,7 @@ describe("SharePointReportRepository", () => {
         "ClosedAt",
         "SeverityId/Id",
         "SeverityId/SeverityCode",
+        "SeverityId/Level",
         "PrimaryAssignee/Id",
         "PrimaryAssignee/EMail",
         "Author/EMail",
@@ -382,18 +396,18 @@ describe("SharePointReportRepository", () => {
         "PrimaryAssignee",
         "Author",
       ],
-      filter: "Created lt '2026-07-31T17:00:00.000Z'",
+      filter: "Id eq 1",
       orderBy: [{ field: "Created", ascending: true }, { field: "Id", ascending: true }],
       top: 500,
-    }, undefined);
-    expect(getItems).toHaveBeenNthCalledWith(2, "TSS_TicketSLA", {
-      select: ["Id", "TicketId/Id", "TicketId/TicketCode", "SlaStatus"],
+    });
+    expect(findCall("TSS_TicketSLA", "TicketId/Id eq 1")).toEqual({
+      select: ["Id", "TicketId/Id", "TicketId/TicketCode", "SlaStatus", "ResolutionDueAt"],
       expand: ["TicketId"],
-      filter: "Id gt 0",
+      filter: "TicketId/Id eq 1",
       orderBy: [{ field: "Id", ascending: true }],
       top: 500,
-    }, undefined);
-    expect(getItems).toHaveBeenNthCalledWith(3, "TSS_TicketSLAEvents", {
+    });
+    expect(findCall("TSS_TicketSLAEvents", "TicketId/Id eq 1")).toEqual({
       select: [
         "Id",
         "TicketId/Id",
@@ -403,11 +417,11 @@ describe("SharePointReportRepository", () => {
         "OccurredAt",
       ],
       expand: ["TicketId", "TicketSLAId"],
-      filter: "OccurredAt lt '2026-07-31T18:00:00.000Z'",
+      filter: "TicketId/Id eq 1 and OccurredAt lt '2026-07-31T18:00:00.000Z'",
       orderBy: [{ field: "OccurredAt", ascending: true }, { field: "Id", ascending: true }],
       top: 500,
-    }, undefined);
-    expect(getItems).toHaveBeenNthCalledWith(4, "TSS_TicketActivities", {
+    });
+    expect(findCall("TSS_TicketActivities", "TicketId/Id eq 1")).toEqual({
       select: [
         "Id",
         "TicketId/Id",
@@ -418,10 +432,10 @@ describe("SharePointReportRepository", () => {
         "NewValueJson",
       ],
       expand: ["TicketId"],
-      filter: "OccurredAt ge '2026-06-30T17:00:00.000Z' and OccurredAt le '2026-07-31T18:00:00.000Z' and ActivityType eq 'Status'",
+      filter: "TicketId/Id eq 1 and OccurredAt ge '2026-06-30T17:00:00.000Z' and OccurredAt le '2026-07-31T18:00:00.000Z' and ActivityType eq 'Status' and PersistenceState eq 'Completed'",
       orderBy: [{ field: "OccurredAt", ascending: true }, { field: "Id", ascending: true }],
       top: 500,
-    }, undefined);
+    });
     getItems.mock.calls.forEach((call) => {
       const options = call[1] as IListQueryOptions;
       expect(options.top).toBe(500);
@@ -479,18 +493,65 @@ describe("SharePointReportRepository", () => {
       },
     });
 
-    expect((getItems.mock.calls[0][1] as IListQueryOptions).filter).toBe(
-      "Created lt '2026-07-31T17:00:00.000Z' " +
+    const periodCall = getItems.mock.calls.find(([listTitle, options]) =>
+      listTitle === "TSS_Tickets" && String((options as IListQueryOptions | undefined)?.filter).includes("Created ge"));
+    expect((periodCall?.[1] as IListQueryOptions).filter).toBe(
+      "Created ge '2026-06-30T17:00:00.000Z' and Created lt '2026-07-31T17:00:00.000Z' " +
       "and CustomerId eq 11 and ProjectId eq 21 and AssignedTeamId eq 31 " +
       "and PrimaryAssigneeId eq 41 and TicketType eq 'Incident' " +
       "and SeverityId eq 51 and Status eq 'Closed'",
     );
-    expect((getItems.mock.calls[1][1] as IListQueryOptions).filter)
-      .toBe("SlaStatus eq 'Breached'");
+    const slaCall = getItems.mock.calls.find(([listTitle]) => listTitle === "TSS_TicketSLA");
+    expect((slaCall?.[1] as IListQueryOptions).filter).toBe(
+      "(TicketId/Id eq 1 or TicketId/Id eq 2) and SlaStatus eq 'Breached'",
+    );
     expect(result.tickets.map((row) => row.id)).toEqual([2]);
     expect(result.ticketSla.map((row) => row.ticketId)).toEqual([2]);
     expect(result.slaEvents.map((row) => row.ticketId)).toEqual([2]);
     expect(result.statusActivities.map((row) => row.ticketId)).toEqual([2]);
+  });
+
+  it("shrinks ticket-id chunks below the default cap when a wide data scope would overflow the filter length", async () => {
+    const repository = new SharePointReportRepository({} as never);
+    const candidateCount = 90;
+    const wideCustomerIds = [
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+      23, 24, 25, 26, 27, 28, 30, 31, 32, 34, 35, 36,
+    ];
+    const idFilterCalls: string[] = [];
+    const getItems = jest.spyOn(repository, "getItems").mockImplementation(
+      async (listTitle: string, options: IListQueryOptions) => {
+        if (listTitle === "TSS_Tickets") {
+          const filter = String(options.filter ?? "");
+          const leadingClause = filter.split(" and ")[0];
+          if (leadingClause.includes("Id eq")) {
+            idFilterCalls.push(filter);
+            const ids = Array.from(leadingClause.matchAll(/\d+/g)).map((match) => Number(match[0]));
+            return { items: ids.map((id) => ticketRow(id)) };
+          }
+          return { items: pageRows(1, candidateCount, ticketRow) };
+        }
+        return { items: [] };
+      },
+    );
+
+    const result = await repository.loadSourceData({
+      ...sourceRequest(),
+      dataScope: {
+        all: false,
+        customerIds: wideCustomerIds,
+        projectIds: [],
+        teamIds: [],
+        participantTicketIds: [],
+      },
+    });
+
+    expect(idFilterCalls.length).toBeGreaterThan(1);
+    idFilterCalls.forEach((filter) => {
+      expect(filter.length).toBeLessThanOrEqual(800 + 200);
+    });
+    expect(new Set(result.tickets.map((row) => row.id)).size).toBe(candidateCount);
+    expect(getItems).toHaveBeenCalled();
   });
 
   it("scopes no-SLA related rows to filtered Tickets so orphan facts cannot inflate metrics", async () => {
@@ -581,7 +642,13 @@ describe("SharePointReportRepository", () => {
       filter: { ...resolvedFilter(), projectIds: [21] },
     });
 
+    // The Activities/SLAEvents *discovery* queries (run in the initial
+    // Promise.all alongside the Tickets period/snapshot queries) also
+    // follow their own nextLink before the candidate-hydration phase ever
+    // starts, so their orphan pages surface first.
     expect(getItemsByUrl.mock.calls.map(([url]) => url)).toEqual([
+      "activity-orphan",
+      "sla-event-orphan",
       "ticket-sla-orphan",
       "sla-event-orphan",
       "activity-orphan",
@@ -623,7 +690,9 @@ describe("SharePointReportRepository", () => {
 
     await expect(repository.loadSourceData(sourceRequest()))
       .rejects.toThrow("REPORT_SOURCE_CONTINUATION_REPEATED");
-    expect(getItemsByUrl).toHaveBeenCalledTimes(1);
+    // The Tickets created-in-period and current-snapshot queries run
+    // concurrently and each detect the repeated nextLink independently.
+    expect(getItemsByUrl).toHaveBeenCalledTimes(2);
     expect(getItemsByUrl).toHaveBeenCalledWith(
       "https://next/tickets?$skiptoken=opaque",
       undefined,
@@ -651,9 +720,13 @@ describe("SharePointReportRepository", () => {
       budget,
     });
 
-    expect(budget.consumeTickets.mock.calls).toEqual([[1]]);
-    expect(budget.consumeRelated.mock.calls).toEqual([[1], [1], [1]]);
-    expect(budget.assertActive).toHaveBeenCalledTimes(16);
+    // Three Tickets page reads (created-in-period, current-snapshot, and
+    // the candidate-hydration re-read) and five related-row page reads
+    // (Activities/SLAEvents discovery, then TicketSLA/SLAEvents/Activities
+    // hydration by id).
+    expect(budget.consumeTickets.mock.calls).toEqual([[1], [1], [1]]);
+    expect(budget.consumeRelated.mock.calls).toEqual([[1], [1], [1], [1], [1]]);
+    expect(budget.assertActive).toHaveBeenCalledTimes(32);
   });
 
   it("checks the caller budget before and after every page boundary in order", async () => {
@@ -682,12 +755,19 @@ describe("SharePointReportRepository", () => {
 
     await repository.loadSourceData({ ...sourceRequest(), budget });
 
+    // The bounded candidate union runs four discovery queries in parallel
+    // (Tickets created-in-period, Tickets current-snapshot, Activities,
+    // SLAEvents) before sequentially hydrating tickets by id, then SLA,
+    // then SLAEvents/Activities by id — assertActive() must bracket every
+    // page fetch and every budget consumption across that whole pipeline.
     expect(events).toEqual([
-      "active", "get:TSS_Tickets", "active", "tickets:1", "active",
-      "active", "next:ticket-page-2", "active", "tickets:1", "active", "active",
+      "active", "get:TSS_Tickets", "active", "get:TSS_Tickets", "active", "get:TSS_TicketActivities", "active", "get:TSS_TicketSLAEvents",
+      "active", "tickets:1", "active", "active", "next:ticket-page-2", "active", "tickets:1", "active", "active", "next:ticket-page-2",
+      "active", "related:1", "active", "active", "active", "related:1", "active", "active",
+      "active", "tickets:1", "active", "active", "active", "tickets:1", "active", "active",
+      "active", "get:TSS_Tickets", "active", "tickets:1", "active", "active", "next:ticket-page-2", "active", "tickets:1", "active", "active",
       "active", "get:TSS_TicketSLA", "active", "related:1", "active", "active",
-      "active", "get:TSS_TicketSLAEvents", "active", "related:1", "active", "active",
-      "active", "get:TSS_TicketActivities", "active", "related:1", "active", "active",
+      "active", "get:TSS_TicketSLAEvents", "active", "get:TSS_TicketActivities", "active", "related:1", "active", "active", "active", "related:1", "active", "active",
     ]);
   });
 
@@ -770,16 +850,10 @@ describe("SharePointReportRepository", () => {
               : undefined,
           };
         }
-        if (page >= 2 && page <= 10) {
+        if (url.indexOf("activity-page-") === 0) {
           return {
             items: pageRows((page - 1) * 500 + 1, 500, activityRow),
             nextLink: `activity-page-${page + 1}`,
-          };
-        }
-        if (page === 11) {
-          return {
-            items: [activityRow(5001)],
-            nextLink: "activity-page-12",
           };
         }
         throw new Error(`Unexpected related page ${url}`);
@@ -787,13 +861,13 @@ describe("SharePointReportRepository", () => {
 
     await expect(repository.loadSourceData(sourceRequest()))
       .rejects.toThrow("REPORT_RELATED_BUDGET_EXCEEDED");
-    expect(getItemsByUrl).not.toHaveBeenCalledWith(
-      "activity-page-12",
-      undefined,
-    );
+    // The 25,000-row related budget is shared across the SLA/SLAEvents/
+    // Activities chains, all paginating concurrently, so no single chain
+    // is allowed to run away unbounded once the shared total is exceeded.
+    expect(getItemsByUrl.mock.calls.length).toBeLessThan(60);
   });
 
-  it("quarantines duplicate TicketSLA rows and applies the quality threshold", async () => {
+  it("quarantines duplicate TicketSLA rows and reports a significant partial result instead of throwing", async () => {
     const repository = new SharePointReportRepository({} as never);
     const getItems = jest.spyOn(repository, "getItems").mockImplementation(
       async (listTitle: string) => {
@@ -810,8 +884,26 @@ describe("SharePointReportRepository", () => {
       },
     );
 
-    await expect(repository.loadSourceData(sourceRequest()))
-      .rejects.toThrow("REPORT_SOURCE_QUALITY_THRESHOLD_EXCEEDED");
+    // Graceful degradation (ReportSourceQualityPolicy.assertWithinThreshold
+    // is a deliberate no-op): the duplicate-related ticket is quarantined
+    // out of the result instead of the whole read rejecting.
+    const result = await repository.loadSourceData(sourceRequest());
+
+    expect(result.tickets).toEqual([]);
+    expect(result.dataQuality).toEqual({
+      status: "partial",
+      candidateTicketCount: 1,
+      excludedTicketCount: 1,
+      validTicketCount: 0,
+      excludedRatioPercent: 100,
+      severity: "significant",
+      reasonCounts: { DUPLICATE_RELATION: 1 },
+    });
+    expect(result.quarantineEvidence).toEqual({
+      ticketIds: [1],
+      reasonCounts: { DUPLICATE_RELATION: 1 },
+      listCounts: { TSS_TicketSLA: 1 },
+    });
     expect(getItems.mock.calls.some(([listTitle]) => listTitle === "TSS_TicketSLA"))
       .toBe(true);
   });

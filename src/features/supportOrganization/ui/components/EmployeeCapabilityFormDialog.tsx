@@ -50,7 +50,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const nextRowId = React.useRef(1);
   const animatedRowIds = React.useRef(new Set<number>());
   const lastAddedRowId = React.useRef<number>();
-  const [employeeId, setEmployeeId] = React.useState<number>();
+  const [employeeIds, setEmployeeIds] = React.useState<readonly number[]>([]);
   const [rows, setRows] = React.useState<readonly ICapabilityFormRow[]>([]);
   const [region, setRegion] = React.useState<EmployeeCapabilityRegion>();
   const [effectiveFrom, setEffectiveFrom] = React.useState("");
@@ -71,7 +71,8 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   }, [item, initialSpecializationKey, initialValues?.domainId, snapshot.domains, snapshot.specializations]);
   React.useEffect(() => {
     if (!isOpen) return;
-    setEmployeeId(item?.employeeId ?? initialValues?.employeeId);
+    const initialEmployeeId = item?.employeeId ?? initialValues?.employeeId;
+    setEmployeeIds(initialEmployeeId !== undefined ? [initialEmployeeId] : []);
     animatedRowIds.current.clear();
     setRows(initialRows); nextRowId.current = initialRows.length + 1;
     setRegion(item?.region ?? initialValues?.region);
@@ -81,7 +82,7 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
 
   const activeDomains = snapshot.domains.filter((domain) => domain.isActive);
   const activeEmployees = snapshot.employees.filter((employee) => employee.isActive);
-  const employeeOptions = isEdit ? snapshot.employees.filter((employee) => employee.isActive || employee.id === employeeId) : activeEmployees;
+  const employeeOptions = isEdit ? snapshot.employees.filter((employee) => employee.isActive || employee.id === employeeIds[0]) : activeEmployees;
   const canSave = isEdit || (activeEmployees.length > 0 && activeDomains.length > 0);
   const updateRow = (id: number, patch: Partial<Omit<ICapabilityFormRow, 'id'>>): void => {
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
@@ -90,7 +91,8 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
   const handleSave = async (): Promise<void> => {
     if (isSaving) return;
     const next = emptyErrors();
-    if (!employeeId || !employeeOptions.some((employee) => employee.id === employeeId)) next.employee = 'Vui lòng chọn Nhân sự.';
+    if (!employeeIds.length) next.employee = isEdit ? 'Vui lòng chọn Nhân sự.' : 'Vui lòng chọn ít nhất một nhân sự.';
+    else if (employeeIds.some((id) => !employeeOptions.some((employee) => employee.id === id))) next.employee = 'Vui lòng chọn Nhân sự.';
     if (!rows.length) next.selection = 'Vui lòng thêm ít nhất một năng lực.';
     if (!region || !EMPLOYEE_CAPABILITY_REGIONS.includes(region)) next.region = 'Vui lòng chọn Khu vực.';
     if (!effectiveFrom.trim()) next.effectiveFrom = 'Vui lòng chọn Ngày bắt đầu hiệu lực.';
@@ -115,34 +117,43 @@ export const EmployeeCapabilityFormDialog: React.FC<IEmployeeCapabilityFormDialo
     setErrors(next);
     if (next.employee || next.selection || next.region || next.effectiveFrom || next.effectiveTo || Object.keys(next.rows).length) return;
     const start = displayDateToUtcIso(effectiveFrom);
-    if (!canSave || !employeeId || !region || !start) return;
-    const draft: IEmployeeCapabilityBatchDraft = { employeeId, region, effectiveFrom: start,
+    if (!canSave || !employeeIds.length || !region || !start) return;
+    const commonDraft = { region, effectiveFrom: start,
       effectiveTo: effectiveTo.trim() ? displayDateToUtcIso(effectiveTo) : undefined, isActive,
       rows: rows.map((row) => ({ domainId: row.domainId!, specializationId: row.specializationId,
         technologyId: row.technologyId, maxSupportLevel: row.maxSupportLevel })) };
     if (!isEdit && onSaveBatch) {
-      if (await onSaveBatch(draft)) onDismiss();
-    } else if (draft.rows.length === 1) {
-      const { rows: singleRows, ...common } = draft;
-      if (await onSave({ ...common, ...singleRows[0] })) onDismiss();
+      for (const employeeId of employeeIds) {
+        const draft: IEmployeeCapabilityBatchDraft = { employeeId, ...commonDraft };
+        if (!(await onSaveBatch(draft))) return;
+      }
+      onDismiss();
+    } else if (commonDraft.rows.length === 1) {
+      const { rows: singleRows, ...common } = commonDraft;
+      if (await onSave({ employeeId: employeeIds[0]!, ...common, ...singleRows[0] })) onDismiss();
     }
   };
   const summary = [errors.employee, errors.selection, errors.region, errors.effectiveFrom, errors.effectiveTo,
     ...Object.values(errors.rows).flatMap((row) => Object.values(row))].filter(Boolean);
+  const totalBatchCount = employeeIds.length * rows.length;
   return <SidePanel isOpen={isOpen} onClose={onDismiss} title={isEdit ? 'Chỉnh sửa năng lực' : 'Thêm năng lực'}
-    headerIcon="PeopleAdd" width="wide" allowFullscreen isBlocking={isSaving} closeOnOverlayClick={!isSaving}
+    headerIcon="PeopleAdd" width="extra-wide" allowFullscreen isBlocking={isSaving} closeOnOverlayClick={!isSaving}
     footer={<Stack horizontal horizontalAlign="end" tokens={{ childrenGap: 8 }} style={{ width: '100%' }}>
       <ModalSecondaryButton disabled={isSaving} onClick={onDismiss}>Hủy bỏ</ModalSecondaryButton>
       <ModalPrimaryButton disabled={isSaving || !canSave} loading={isSaving} onClick={() => void handleSave()}>
-        {isEdit ? 'Lưu thay đổi' : rows.length > 1 ? `Thêm ${rows.length} năng lực` : 'Thêm năng lực'}
+        {isEdit ? 'Lưu thay đổi' : totalBatchCount > 1 ? `Thêm ${totalBatchCount} năng lực` : 'Thêm năng lực'}
       </ModalPrimaryButton>
     </Stack>}>
     <Stack tokens={{ childrenGap: 14 }} style={{ paddingTop: 4 }}>
       {(errorMessage || summary.length > 0) && <MessageBar messageBarType={MessageBarType.error} role="alert">{errorMessage || summary.join(' ')}</MessageBar>}
       {!canSave && <MessageBar messageBarType={MessageBarType.warning}>Chưa có đủ dữ liệu Nhân sự và Lĩnh vực đang hoạt động để tạo năng lực.</MessageBar>}
-      <AdmEmployeePicker label="Nhân sự" required value={employeeId} employees={employeeOptions}
-        disabled={isEdit || isSaving || activeEmployees.length === 0} errorMessage={errors.employee}
-        placeholder="Chọn nhân sự" onChange={setEmployeeId} />
+      {isEdit
+        ? <AdmEmployeePicker label="Nhân sự" required value={employeeIds[0]} employees={employeeOptions}
+            disabled errorMessage={errors.employee} placeholder="Chọn nhân sự"
+            onChange={(id) => setEmployeeIds(id !== undefined ? [id] : [])} />
+        : <AdmEmployeePicker label="Nhân sự" required multiple values={employeeIds} employees={employeeOptions}
+            disabled={isSaving || activeEmployees.length === 0} errorMessage={errors.employee}
+            placeholder="Chọn nhân sự" onChangeMultiple={setEmployeeIds} />}
       <div style={{ fontSize: 12, color: '#475569' }}>Có thể lưu chỉ với Lĩnh vực và khai báo thêm Chuyên môn, Công nghệ khi đã xác định.</div>
       <div data-testid="capability-selection-list" role="region" aria-label="Danh sách năng lực" style={{ minWidth: 0 }}>
         {rows.map((row, index) => <div key={row.id} data-testid="capability-selection-row"

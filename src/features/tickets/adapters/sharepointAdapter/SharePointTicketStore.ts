@@ -111,6 +111,19 @@ export default class SharePointTicketStore extends ListRepository implements ITi
     return result.items.length > 0;
   }
 
+  public async findLatestSequence(prefix: string): Promise<number> {
+    const sanitized = prefix.replace(/'/g, "''");
+    const result = await this.getItems<{ TicketCode?: string }>(this.listTitle(), {
+      filter: `startswith(TicketCode,'${sanitized}-')`,
+      select: ["TicketCode"],
+      orderBy: [{ field: "TicketCode", ascending: false }],
+      top: 1,
+    });
+    const code = result.items[0]?.TicketCode;
+    const match = code ? /-(\d{4})$/.exec(code) : null;
+    return match ? Number(match[1]) : 0;
+  }
+
   public assignPrimaryAssignee(ticketId: number, participantLogin: string): Promise<void> {
     return this.participants.assignPrimary(ticketId, participantLogin);
   }

@@ -3,12 +3,14 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import {
   ENV_TSS_CUSTOMERS_LIST_TITLE,
   ENV_TSS_DEVICES_LIST_TITLE,
+  ENV_TSS_EMAIL_SUGGESTIONS_LIST_TITLE,
   ENV_TSS_EMPLOYEES_LIST_TITLE,
   ENV_TSS_PROJECTS_LIST_TITLE,
   ENV_TSS_SEVERITY_LIST_TITLE,
   ENV_TSS_SUPPORT_TEAMS_LIST_TITLE,
   ENV_TSS_TEAM_MEMBERS_LIST_TITLE,
   ENV_TSS_TARGET_SITE_URL,
+  ENV_TSS_TICKET_CHANNELS_LIST_TITLE,
   ENV_TSS_TICKET_SLA_LIST_TITLE,
   ENV_TSS_TICKETS_LIST_TITLE,
 } from "@config/EnvConfig";
@@ -22,6 +24,7 @@ import {
 
 import type {
   ITicketCatalogGateway,
+  ITicketChannelOption,
   ITicketPriorityOption,
   ITicketSeverityOption,
   ITicketTypeOption,
@@ -32,7 +35,13 @@ import {
 
 interface ILookup { Id?: number; Title?: string; }
 interface IEmployeeLookup extends ILookup { EMail?: string; }
-interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; Region?: unknown; IsActive?: unknown; }
+interface ICustomerRow { Id?: unknown; CustomerCode?: unknown; CustomerName?: unknown; CustomerEmail?: unknown; Region?: unknown; IsActive?: unknown; }
+// "DisplayName" collides with the implicit Author/Editor.DisplayName OData
+// navigation property SharePoint generates for every item, so $select on a
+// custom field of that exact name throws ArgumentException at the /items
+// endpoint even though the field itself provisions and reads back fine via
+// /fields. Use RequesterDisplayName instead.
+interface IEmailSuggestionRow { Id?: unknown; Email?: unknown; RequesterDisplayName?: unknown; CustomerCode?: unknown; UsedCount?: unknown; LastUsedAt?: unknown; }
 interface IProjectRow {
   Id?: unknown;
   CustomerId?: ILookup;
@@ -74,6 +83,7 @@ interface ITeamMemberRow { Id?: unknown; TeamId?: ILookup; TeamIdId?: unknown; E
 interface ITicketWorkloadRow { Id?: unknown; Status?: unknown; AssignedTeamId?: ILookup; AssignedTeamIdId?: unknown; PrimaryAssignee?: IEmployeeLookup; PrimaryAssigneeId?: unknown; }
 interface ITicketSlaStatusRow { Id?: unknown; TicketId?: ILookup; TicketIdId?: unknown; SlaStatus?: string; }
 interface IEmployeeRow { Id?: unknown; Email?: unknown; Title?: unknown; FullName?: unknown; IsTssActive?: unknown; }
+interface ITicketChannelRow { Id?: unknown; Title?: unknown; ChannelCode?: unknown; IsActive?: unknown; SortOrder?: unknown; }
 
 export class SharePointTicketCatalogGateway
   extends ListRepository
@@ -82,19 +92,142 @@ export class SharePointTicketCatalogGateway
     super(context, ENV_TSS_TARGET_SITE_URL);
   }
 
-  public async getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]> {
+  public async getTicketChannels(): Promise<readonly ITicketChannelOption[]> {
+    const listTitle = this.requiredList(ENV_TSS_TICKET_CHANNELS_LIST_TITLE, "TSS_TICKET_CHANNELS_LIST_TITLE");
+    const items = await this.getAllItems<ITicketChannelRow>(listTitle, {
+      select: ["Id", "Title", "ChannelCode", "IsActive", "SortOrder"],
+      filter: "IsActive eq 1",
+      orderBy: [{ field: "SortOrder", ascending: true }, { field: "Title", ascending: true }],
+      top: 200,
+    });
+    return items.map((item) => ({
+      id: this.requiredId(item.Id, "TicketChannel"),
+      code: this.requiredText(item.ChannelCode, "ChannelCode"),
+      label: this.requiredText(item.Title, "Title"),
+    }));
+  }
+
+  public async getCustomers(): Promise<readonly { id: number; code: string; name: string; email?: string; region?: string; isActive: boolean }[]> {
     const listTitle = this.requiredList(ENV_TSS_CUSTOMERS_LIST_TITLE, "TSS_CUSTOMERS_LIST_TITLE");
     const items = await this.getAllItems<ICustomerRow>(listTitle, {
-      select: ["Id", "CustomerCode", "CustomerName", "Region", "IsActive"],
+      select: ["Id", "CustomerCode", "CustomerName", "CustomerEmail", "Region", "IsActive"],
       top: 200,
     });
     return items.map((item) => ({
       id: this.requiredId(item.Id, "Customer"),
       code: this.requiredText(item.CustomerCode, "CustomerCode"),
       name: this.requiredText(item.CustomerName, "CustomerName"),
+      email: this.optionalText(item.CustomerEmail),
       region: this.optionalText(item.Region),
       isActive: item.IsActive === true,
     }));
+  }
+
+  public async createCustomer(customer: {
+    code: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    region?: string;
+  }): Promise<{ id: number; code: string; name: string; email?: string; region?: string; isActive: boolean }> {
+    const listTitle = this.requiredList(ENV_TSS_CUSTOMERS_LIST_TITLE, "TSS_CUSTOMERS_LIST_TITLE");
+    const payload: Record<string, unknown> = {
+      Title: customer.name.trim() || customer.code.trim(),
+      CustomerCode: customer.code.trim().toUpperCase(),
+      CustomerName: customer.name.trim(),
+      CustomerEmail: customer.email?.trim() || "",
+      CustomerPhone: customer.phone?.trim() || "",
+      Region: customer.region || "Miền Bắc",
+      IsActive: true,
+    };
+    const created = await this.addItem<ICustomerRow>(listTitle, payload);
+    return {
+      id: this.requiredId(created.Id, "Customer"),
+      code: this.requiredText(created.CustomerCode || customer.code.trim().toUpperCase(), "CustomerCode"),
+      name: this.requiredText(created.CustomerName || customer.name.trim(), "CustomerName"),
+      email: this.optionalText(created.CustomerEmail || customer.email),
+      region: this.optionalText(created.Region || customer.region),
+      isActive: true,
+    };
+  }
+
+  public async getRequesterEmailSuggestions(): Promise<readonly { email: string; displayName: string; customerCode?: string }[]> {
+    const listTitle = this.requiredList(ENV_TSS_EMAIL_SUGGESTIONS_LIST_TITLE, "TSS_EMAIL_SUGGESTIONS_LIST_TITLE");
+    const items = await this.getAllItems<IEmailSuggestionRow>(listTitle, {
+      select: ["Id", "Email", "RequesterDisplayName", "CustomerCode", "LastUsedAt"],
+      top: 200,
+    });
+    // Sorted client-side (not via $orderby) because LastUsedAt is not an
+    // indexed column and SharePoint REST rejects $orderby on it with a
+    // generic ArgumentException on some tenants.
+    // A malformed row (e.g. saved before RequesterDisplayName existed) is
+    // skipped rather than failing the whole catalog load — this is an
+    // auxiliary autocomplete list, not critical ticket data.
+    return items
+      .slice()
+      .sort((a, b) => this.emailSuggestionRecency(b) - this.emailSuggestionRecency(a))
+      .reduce<{ email: string; displayName: string; customerCode?: string }[]>((suggestions, item) => {
+        const email = this.optionalText(item.Email);
+        if (!email) return suggestions;
+        suggestions.push({
+          email,
+          displayName: this.optionalText(item.RequesterDisplayName) || email,
+          customerCode: this.optionalText(item.CustomerCode),
+        });
+        return suggestions;
+      }, []);
+  }
+
+  private emailSuggestionRecency(item: IEmailSuggestionRow): number {
+    const parsed = typeof item.LastUsedAt === "string" ? Date.parse(item.LastUsedAt) : NaN;
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  public async saveRequesterEmailSuggestion(input: {
+    email: string;
+    displayName?: string;
+    customerCode?: string;
+  }): Promise<{ email: string; displayName: string; customerCode?: string }> {
+    const listTitle = this.requiredList(ENV_TSS_EMAIL_SUGGESTIONS_LIST_TITLE, "TSS_EMAIL_SUGGESTIONS_LIST_TITLE");
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const displayName = input.displayName?.trim() || normalizedEmail;
+    const customerCode = input.customerCode?.trim().toUpperCase() || undefined;
+
+    const existing = await this.findEmailSuggestionRow(listTitle, normalizedEmail);
+    const body: Record<string, unknown> = {
+      Title: normalizedEmail,
+      Email: normalizedEmail,
+      RequesterDisplayName: displayName,
+      CustomerCode: customerCode || "",
+      LastUsedAt: new Date().toISOString(),
+      UsedCount: (this.toNumber(existing?.UsedCount) || 0) + 1,
+    };
+
+    if (existing?.Id) {
+      await this.updateItem(listTitle, this.requiredId(existing.Id, "EmailSuggestion"), body);
+      return { email: normalizedEmail, displayName, customerCode };
+    }
+
+    try {
+      await this.addItem<IEmailSuggestionRow>(listTitle, body);
+      return { email: normalizedEmail, displayName, customerCode };
+    } catch (error) {
+      // A second tab/device may have created the same Email after our read.
+      const raceExisting = await this.findEmailSuggestionRow(listTitle, normalizedEmail);
+      if (!raceExisting?.Id) throw error;
+      await this.updateItem(listTitle, this.requiredId(raceExisting.Id, "EmailSuggestion"), body);
+      return { email: normalizedEmail, displayName, customerCode };
+    }
+  }
+
+  private async findEmailSuggestionRow(listTitle: string, normalizedEmail: string): Promise<IEmailSuggestionRow | undefined> {
+    const escaped = normalizedEmail.replace(/'/g, "''");
+    const rows = await this.getAllItems<IEmailSuggestionRow>(listTitle, {
+      select: ["Id", "Email", "UsedCount"],
+      filter: `Email eq '${escaped}'`,
+      top: 1,
+    });
+    return rows[0];
   }
 
   public async getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]> {

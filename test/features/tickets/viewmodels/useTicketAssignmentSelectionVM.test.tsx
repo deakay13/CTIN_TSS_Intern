@@ -270,10 +270,10 @@ describe('assignment selection entry modes', () => {
     act(() => selection.handleSpecializationChange('SYS'));
     act(() => selection.handleEmployeeChange('an@example.com'));
     expect(selection.routingSelection.specializationKey).toBe('');
-    expect(selection.routingSelection.domainKey).toBe('');
+    expect(selection.routingSelection.domainKey).toBe('APP');
     expect(selection.routingSpecializationOptions.map((s) => s.value)).toEqual(['ERP']);
     expect(selection.domainOptions.map((d) => d.value)).toEqual(['', 'APP']);
-    expect(selection.vm.values.assignedTeamId).toBe('');
+    expect(selection.vm.values.assignedTeamId).toBe('9');
     expect(selection.vm.values.primaryAssigneeId).toBe('an@example.com');
   });
 
@@ -287,7 +287,7 @@ describe('assignment selection entry modes', () => {
     expect(selection.hasValidRoutingSelection).toBe(false);
     expect(selection.showAssignmentDetails).toBe(false);
     act(() => selection.handleEmployeeChange('minh@example.com'));
-    expect(selection.routingSelection).toEqual({ domainKey: '', specializationKey: '', technologyKey: '' });
+    expect(selection.routingSelection).toEqual({ domainKey: 'INFRA', specializationKey: '', technologyKey: '' });
     expect(selection.teamOptions.map((team) => team.value)).toEqual(['7', '8']);
   });
 
@@ -298,11 +298,30 @@ describe('assignment selection entry modes', () => {
     act(() => selection.handleModeChange('employee'));
     expect(selection.isAssignmentReady).toBe(false);
     act(() => selection.handleEmployeeChange('minh@example.com'));
+    expect(selection.isAssignmentReady).toBe(false);
     await act(async () => selection.handleTeamChange('7'));
     expect(selection.routingSelection.specializationKey).toBe('');
-    expect(selection.isAssignmentReady).toBe(false);
+    expect(selection.isAssignmentReady).toBe(true);
     await act(async () => selection.handleSpecializationChange('NET'));
     expect(selection.isAssignmentReady).toBe(true);
+  });
+
+  it('auto-fills both team and domain when employee has single team and single domain', async () => {
+    await mount(makeOptions());
+    act(() => selection.handleModeChange('employee'));
+    act(() => selection.handleEmployeeChange('an@example.com'));
+    expect(selection.vm.values.assignedTeamId).toBe('9');
+    expect(selection.routingSelection.domainKey).toBe('APP');
+    expect(selection.selectionNotice).toBe('Đã tự động điền nhóm phụ trách và lĩnh vực duy nhất của nhân viên.');
+  });
+
+  it('auto-fills only domain when employee has multiple teams and single domain', async () => {
+    await mount(makeOptions());
+    act(() => selection.handleModeChange('employee'));
+    act(() => selection.handleEmployeeChange('minh@example.com'));
+    expect(selection.vm.values.assignedTeamId).toBe('');
+    expect(selection.routingSelection.domainKey).toBe('INFRA');
+    expect(selection.selectionNotice).toBe('Đã tự động điền lĩnh vực. Vui lòng chọn nhóm tham gia của nhân viên.');
   });
 
   it.each([false, true])('retains valid assignment and blocks stale submission during source refresh (employee-first=%s)', async (employeeFirst) => {

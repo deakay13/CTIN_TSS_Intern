@@ -18,6 +18,7 @@ export type { ITicket } from "./models/ITicket";
 export type { ITicketEvent } from "./models/ITicketEvent";
 export type { ITicketEventRepository, ITicketRepository } from "./models/ITicketRepository";
 export type { ITicketNumberRepository } from "./models/ITicketNumberRepository";
+export type { ITicketNumberCounterRepository } from "./models/ITicketNumberCounterRepository";
 export type { IAllocateTicketNumberInput } from "./services/TicketNumberService";
 export {
   SERVICE_WINDOW_STATUSES,

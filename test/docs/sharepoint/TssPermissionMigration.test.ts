@@ -142,8 +142,8 @@ describe("TSS permission migration manifest", () => {
     const setCodeSet = new Set(setCodes);
     const actionCodeSet = new Set(actionCodes);
 
-    expect(actionCodes).toHaveLength(88);
-    expect(actionCodeSet.size).toBe(88);
+    expect(actionCodes).toHaveLength(90);
+    expect(actionCodeSet.size).toBe(90);
     expect(setCodes).toEqual([
       "ADM_SYS_ADMIN",
       "ADM_COORDINATOR",
@@ -165,7 +165,7 @@ describe("TSS permission migration manifest", () => {
       )
     ).toBe(true);
     expect(migration.MANIFEST.permissionSets.reduce((total: number, set: any) => total + set.actions.length, 0)).toBe(
-      283
+      290
     );
   });
 
@@ -197,6 +197,24 @@ describe("TSS permission migration manifest", () => {
     expect(actionsOf("TKT_TEAM_LEAD")).not.toContain("ticket.communication.configure-profile");
     expect(actionsOf("TKT_SUPPORT_ENGINEER")).not.toContain("ticket.communication.configure-profile");
     expect(actionsOf("ADM_COORDINATOR")).not.toContain("ticket.communication.view");
+  });
+
+  test("grants ticket-channel management only to the approved permission sets", () => {
+    const actionsOf = (permissionSetCode: string): string[] =>
+      migration.MANIFEST.permissionSets.find((set: any) => set.code === permissionSetCode)?.actions || [];
+
+    ["ADM_SYS_ADMIN", "TKT_DISPATCHER", "MDM_Support_Engineer"].forEach((code) => {
+      expect(actionsOf(code)).toEqual(expect.arrayContaining([
+        "mdm.ticket_channel.view",
+        "mdm.ticket_channel.manage",
+      ]));
+    });
+    expect(actionsOf("TKT_TEAM_LEAD")).toContain("mdm.ticket_channel.view");
+    expect(actionsOf("TKT_TEAM_LEAD")).not.toContain("mdm.ticket_channel.manage");
+    ["TKT_SUPPORT_ENGINEER", "INT_PROCESSOR", "MDM_PROJECT_OWNER"].forEach((code) => {
+      expect(actionsOf(code)).not.toContain("mdm.ticket_channel.view");
+      expect(actionsOf(code)).not.toContain("mdm.ticket_channel.manage");
+    });
   });
 
   test("grants exactly the REP actions defined for each actor permission set", () => {
@@ -247,7 +265,7 @@ describe("TSS permission migration planner", () => {
       mappings: []
     });
 
-    expect(plan.summary.actionsToCreate).toBe(88);
+    expect(plan.summary.actionsToCreate).toBe(90);
     expect(plan.summary.setsToCreate).toBe(11);
     expect(plan.summary.mappingsToCreate).toBe(0);
     expect(plan.warnings.some((message: string) => message.includes("Cannot create mapping"))).toBe(true);
@@ -261,7 +279,7 @@ describe("TSS permission migration planner", () => {
 
     expect(plan.summary.actionsToCreate).toBe(0);
     expect(plan.summary.setsToCreate).toBe(0);
-    expect(plan.summary.mappingsToCreate).toBe(283);
+    expect(plan.summary.mappingsToCreate).toBe(290);
   });
 
   test("plans zero writes for a current state that matches the manifest", () => {
@@ -536,7 +554,7 @@ describe("TSS permission apply and run flow", () => {
     });
 
     expect(result.applied).toBe(false);
-    expect(result.plan.summary.actionsToCreate).toBe(88);
+    expect(result.plan.summary.actionsToCreate).toBe(90);
     expect(download.anchor.download).toBe("tss-permission-migration-dry-run-20260901T102030Z.json");
     expect(JSON.parse(download.getDownloadedBlob().content)).toEqual(result);
     expect(download.urlImpl.revokeObjectURL).toHaveBeenCalledWith("blob:tss-permission-result");

@@ -102,6 +102,9 @@ class Auth implements IRmaAuthorizationPort {
   public async evaluateMany(_email: string, actions: readonly any[]): Promise<any> {
     return Object.fromEntries(actions.map((action) => [action, true]));
   }
+  public async evaluateResources(_email: string, _action: string, resources: readonly any[]): Promise<readonly boolean[]> {
+    return resources.map(() => true);
+  }
 }
 
 class Tickets implements IRmaTicketPort {

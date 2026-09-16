@@ -62,7 +62,11 @@ describe('CreateAssignmentDialog', () => {
         isOpen: true,
         editingAssignment: null,
         permissionSets,
-        userSuggestions: [{ name: 'Nguyễn Văn Minh', key: 'minhnv@ctin.vn', title: 'Kỹ sư HTKT' }],
+        userSuggestions: [
+          { name: 'Nguyễn Văn Minh', key: 'minhnv@ctin.vn', title: 'Kỹ sư HTKT' },
+          { name: 'Trần Nhật Minh', key: 'minhtn@ctin.vn', title: 'Trưởng nhóm L1' },
+          { name: 'Lê Văn Triết', key: 'trietlv@ctin.vn', title: 'Kỹ sư cao cấp' },
+        ],
         teamSuggestions: [{ name: 'Đội Hạ tầng Mạng Hà Nội', key: 'TEAM_NET_HN', title: 'Khu vực: Bắc' }],
         teamSuggestionState: 'ready',
         onReloadTeamSuggestions: jest.fn().mockResolvedValue(undefined),
@@ -91,9 +95,20 @@ describe('CreateAssignmentDialog', () => {
   };
 
   const save = async (renderer: ReactTestRenderer): Promise<void> => {
-    const button = renderer.root.findAllByType('button')
-      .find((item) => item.children.includes('Lưu Gán quyền'));
-    await act(async () => { await button!.props.onClick(); });
+    const initialButton = renderer.root.findAllByType('button')
+      .find((item) => item.children.some((child) => String(child).startsWith('Gán quyền cho')));
+    await act(async () => { await initialButton!.props.onClick(); });
+    const confirmButton = renderer.root.findAllByType('button')
+      .find((item) => item.children.some((child) => String(child).startsWith('Xác nhận gán')));
+    if (confirmButton) {
+      await act(async () => { await confirmButton.props.onClick(); });
+    }
+  };
+
+  const selectUser = (renderer: ReactTestRenderer, name: string): void => {
+    act(() => {
+      renderer.root.findByProps({ 'aria-label': `Chọn ${name}` }).props.onClick();
+    });
   };
 
   it('does not save invalid advanced JSON', async () => {
@@ -153,6 +168,77 @@ describe('CreateAssignmentDialog', () => {
 
     expect(onSave).not.toHaveBeenCalled();
     expect(JSON.stringify(renderer.toJSON())).toContain('PRJ_ARCHIVED không còn khả dụng.');
+  });
+
+  it('selects and removes multiple users with a dynamic assignment count', () => {
+    const renderer = renderDialog();
+
+    act(() => renderer.root.findAllByType(TextField)[0].props.onFocus());
+    selectUser(renderer, 'Nguyễn Văn Minh');
+    selectUser(renderer, 'Trần Nhật Minh');
+
+    expect(renderer.root.findByProps({ 'aria-label': 'Đã chọn 2 nhân sự' })).toBeDefined();
+    expect(renderer.root.findAllByType('button').some((button) =>
+      button.children.includes('Gán quyền cho 2 người')
+    )).toBe(true);
+
+    act(() => renderer.root.findByProps({ 'aria-label': 'Bỏ chọn Nguyễn Văn Minh' }).props.onClick());
+
+    expect(renderer.root.findByProps({ 'aria-label': 'Đã chọn 1 nhân sự' })).toBeDefined();
+    expect(renderer.root.findAllByProps({ 'aria-label': 'Bỏ chọn Nguyễn Văn Minh' })).toHaveLength(0);
+  });
+
+  it('confirms once and submits normalized principal keys for all selected users', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    const renderer = renderDialog(onSave);
+    act(() => renderer.root.findAllByType(TextField)[0].props.onFocus());
+    selectUser(renderer, 'Nguyễn Văn Minh');
+    selectUser(renderer, 'Trần Nhật Minh');
+
+    const firstButton = renderer.root.findAllByType('button')
+      .find((button) => button.children.includes('Gán quyền cho 2 người'));
+    await act(async () => { await firstButton!.props.onClick(); });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain('Xác nhận gán cùng vai trò');
+
+    const confirmButton = renderer.root.findAllByType('button')
+      .find((button) => button.children.includes('Xác nhận gán (2)'));
+    await act(async () => { await confirmButton!.props.onClick(); });
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      principalKey: 'minhnv@ctin.vn',
+      principalKeys: ['minhnv@ctin.vn', 'minhtn@ctin.vn'],
+      principalType: 'User',
+    }));
+  });
+
+  it('adds a manually entered email to an existing multi-user selection', () => {
+    const renderer = renderDialog();
+    act(() => renderer.root.findAllByType(TextField)[0].props.onFocus());
+    selectUser(renderer, 'Nguyễn Văn Minh');
+    act(() => {
+      renderer.root.findAllByType(TextField)[0].props.onChange(undefined, 'outside@ctin.vn');
+    });
+    act(() => renderer.root.findByProps({ 'aria-label': 'Thêm outside@ctin.vn' }).props.onClick());
+
+    expect(renderer.root.findByProps({ 'aria-label': 'Đã chọn 2 nhân sự' })).toBeDefined();
+    expect(renderer.root.findByProps({ 'aria-label': 'Bỏ chọn outside' })).toBeDefined();
+  });
+
+  it('keeps the dialog open and shows the aggregate error when no assignment succeeds', async () => {
+    const onDismiss = jest.fn();
+    const onSave = jest.fn().mockResolvedValue({
+      success: false,
+      message: 'Đã xử lý 1 người: 0 thành công, 1 đã tồn tại, 0 lỗi.',
+    });
+    const renderer = renderDialog(onSave, { onDismiss });
+    fillPrincipal(renderer);
+
+    await save(renderer);
+
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).toContain('0 thành công, 1 đã tồn tại');
   });
 
   it('filters permission set options when searching in the dropdown', () => {

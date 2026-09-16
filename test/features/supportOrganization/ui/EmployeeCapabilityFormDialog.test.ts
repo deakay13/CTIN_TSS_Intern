@@ -96,7 +96,7 @@ describe("EmployeeCapabilityFormDialog", () => {
       },
     });
 
-    expect(renderer.root.findByType(AdmEmployeePicker).props.value).toBe(12);
+    expect(renderer.root.findByType(AdmEmployeePicker).props.values).toEqual([12]);
     expect(findDropdown(renderer, "Chuyên môn (tùy chọn)").props.selectedKey).toBe(22);
     expect(findDropdown(renderer, "Khu vực").props.selectedKey).toBe("Miền Bắc");
 
@@ -144,7 +144,7 @@ describe("EmployeeCapabilityFormDialog", () => {
   it("uses Vietnamese labels and only exposes active selector lineage", () => {
     const renderer = renderDialog();
     expect(renderer.root.findByType("side-panel" as any).props).toMatchObject({
-      width: "wide",
+      width: "extra-wide",
       isBlocking: false,
     });
     const specialization = findDropdown(renderer, "Chuyên môn (tùy chọn)");
@@ -179,7 +179,7 @@ describe("EmployeeCapabilityFormDialog", () => {
     };
     const renderer = renderDialog({ snapshot: batchSnapshot, onSave, onSaveBatch });
     const employee = renderer.root.findByType(AdmEmployeePicker);
-    act(() => employee.props.onChange(12));
+    act(() => employee.props.onChangeMultiple([12]));
 
     const specialization = findDropdown(renderer, "Chuyên môn (tùy chọn)");
     act(() => findDropdown(renderer, "Lĩnh vực").props.onChange(undefined, { key: 3 }));
@@ -220,7 +220,7 @@ describe("EmployeeCapabilityFormDialog", () => {
     const onSaveBatch = jest.fn();
     const renderer = renderDialog({ onSaveBatch });
     const employee = renderer.root.findByType(AdmEmployeePicker);
-    act(() => employee.props.onChange(12));
+    act(() => employee.props.onChangeMultiple([12]));
     act(() => findDropdown(renderer, "Khu vực").props.onChange(undefined, { key: "Miền Bắc" }));
     act(() => findDateField(renderer, "Ngày bắt đầu hiệu lực")!.props.onChange("25/08/2026"));
 

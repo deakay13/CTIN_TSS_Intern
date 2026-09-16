@@ -84,6 +84,21 @@ export const TicketCreatePage: React.FC<ITicketCreatePageProps> = ({
         : undefined;
       setScopeError(context ? { message, context } : undefined);
       toast.error(message);
+      // Always logged (not gated behind tssDebug) — this is the last catch
+      // before the error is reduced to a generic user-facing message, so it
+      // is the only place the real cause is still available for support.
+      const code = submissionError && typeof submissionError === "object"
+        ? (submissionError as { code?: unknown }).code
+        : undefined;
+      // eslint-disable-next-line no-console
+      console.error("[TKT_CREATE_FAILED]", JSON.stringify({
+        userMessage: message,
+        rawMessage: submissionError instanceof Error ? submissionError.message : String(submissionError),
+        name: submissionError instanceof Error ? submissionError.name : undefined,
+        code,
+        context,
+        stack: submissionError instanceof Error ? submissionError.stack : undefined,
+      }, null, 2));
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);

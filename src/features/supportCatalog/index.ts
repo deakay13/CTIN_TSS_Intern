@@ -12,6 +12,7 @@ export type { ISupportCategory, ISupportCategoryRepository } from "./models/ISup
 export { SupportProjectsPage } from "./pages/SupportProjectsPage";
 export { AssetsPage } from "./pages/AssetsPage";
 export { SupportCategoriesPage } from "./pages/SupportCategoriesPage";
+export { TicketChannelsPage } from "./pages/TicketChannelsPage";
 export { default as SupportProjectService } from "./services/SupportProjectService";
 export { default as AssetService } from "./services/AssetService";
 export { default as SupportCategoryManagementService } from "./services/SupportCategoryManagementService";
@@ -38,3 +39,8 @@ export type { IMdmAccessSnapshot, IMdmActionAuthorizer } from "./services/MdmAcc
 export { MdmAccessProvider, useMdmAccess } from "./ui/MdmAccessContext";
 export type { IMdmAccessContextValue, IMdmAccessProviderProps } from "./ui/MdmAccessContext";
 export { MdmPageShell } from "./ui/MdmPageShell";
+export { default as TicketChannelRepository, TicketChannelConcurrencyError } from "./repositories/TicketChannelRepository";
+export { default as InMemoryTicketChannelRepository } from "./services/InMemoryTicketChannelRepository";
+export { default as TicketChannelManagementService } from "./services/TicketChannelManagementService";
+export type { ITicketChannel, ITicketChannelDraft, ITicketChannelSaveOptions } from "./models/ITicketChannel";
+export type { ITicketChannelRepository } from "./repositories/interfaces/ITicketChannelRepository";

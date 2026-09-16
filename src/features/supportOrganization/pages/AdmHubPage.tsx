@@ -388,6 +388,19 @@ export const AdmHubPage: React.FC<IAdmHubPageProps> = ({ runtime, context }) => 
         permissionSetCode: params.permissionSetCode,
         dataScopeJson: params.dataScopeJson,
       });
+    } else if (params.principalType === "User") {
+      const bulkResult = await assignmentVM.createAssignments(
+        params.principalKeys && params.principalKeys.length > 0
+          ? params.principalKeys
+          : [principalKey],
+        {
+          principalType: params.principalType,
+          permissionSetId: params.permissionSetId,
+          permissionSetCode: params.permissionSetCode,
+          dataScopeJson: params.dataScopeJson,
+        },
+      );
+      success = bulkResult.createdCount + bulkResult.reactivatedCount > 0;
     } else {
       success = await assignmentVM.createAssignment({ ...params, principalKey });
     }

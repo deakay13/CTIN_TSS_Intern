@@ -380,6 +380,33 @@ describe('AdmHubPage Support Team assignment integration', () => {
     expect(findAssignmentList(renderer).props.assignments[0].principalKey).toBe('TEAM_NET_HN');
   });
 
+  it('creates independent assignments for every selected user', async () => {
+    const renderer = await renderPage();
+    await openRbac(renderer);
+    const dialog = findDialog(renderer);
+
+    let result: any;
+    await act(async () => {
+      result = await dialog.props.onSave({
+        principalType: 'User',
+        principalKey: 'bulk.one@ctin.vn',
+        principalKeys: ['bulk.one@ctin.vn', 'bulk.two@ctin.vn'],
+        permissionSetId: 2,
+        permissionSetCode: 'TL_L1',
+        dataScopeJson: '{"scopeType":"All"}',
+      });
+      await flushPageEffects();
+    });
+
+    expect(result).toEqual({ success: true });
+    const principalKeys = findAssignmentList(renderer).props.assignments
+      .map((assignment: any) => assignment.principalKey);
+    expect(principalKeys).toEqual(expect.arrayContaining([
+      'bulk.one@ctin.vn',
+      'bulk.two@ctin.vn',
+    ]));
+  });
+
   it('opens the data scope panel for the exact assignment selected from the RBAC table', async () => {
     const renderer = await renderPage();
     await openRbac(renderer);

@@ -11,6 +11,7 @@ import {
   REPORT_LEASE_MS,
   REPORT_PAGE_SIZE,
   REPORT_SOURCE_ID_CHUNK_SIZE,
+  REPORT_SOURCE_MAX_FILTER_LENGTH,
   REPORT_SLA_EVENT_FIELDS,
   REPORT_SUMMARY_FIELDS,
   REPORT_TICKET_FIELDS,
@@ -361,7 +362,11 @@ export class SharePointReportRepository
     shouldLogTrace: boolean,
   ): Promise<IReportSourceData["tickets"]> {
     const rows: IReportSourceData["tickets"][number][] = [];
-    for (const pageIds of this.chunkIds(ids)) {
+    const chunks = this.chunkIdsByFilterBudget(
+      ids,
+      (chunk) => this.filterQueryBuilder.ticketByIds(request.filter, chunk, request.dataScope),
+    );
+    for (const pageIds of chunks) {
       rows.push(...await this.readTicketPages(
         this.filterQueryBuilder.ticketByIds(request.filter, pageIds, request.dataScope), request, quality, shouldLogTrace));
     }
@@ -396,16 +401,50 @@ export class SharePointReportRepository
   }
 
   private chunkIds(ids: readonly number[]): readonly number[][] {
-    const normalized = Array.from(new Set(ids));
-    normalized.forEach((id) => {
-      if (!Number.isInteger(id) || id <= 0) throw new Error("REPORT_SOURCE_FILTER_INVALID");
-    });
-    normalized.sort((left, right) => left - right);
+    const normalized = this.normalizedIds(ids);
     const chunks: number[][] = [];
     for (let index = 0; index < normalized.length; index += REPORT_SOURCE_ID_CHUNK_SIZE) {
       chunks.push(normalized.slice(index, index + REPORT_SOURCE_ID_CHUNK_SIZE));
     }
     return chunks;
+  }
+
+  /**
+   * Chunks ids by REPORT_SOURCE_ID_CHUNK_SIZE, but shrinks a chunk further
+   * whenever combining it with the rest of the filter (e.g. a wide data
+   * scope with many customer/project/team ids) would push the resulting
+   * $filter past REPORT_SOURCE_MAX_FILTER_LENGTH, which SharePoint's
+   * maxQueryStringLength would otherwise reject with a 400.
+   */
+  private chunkIdsByFilterBudget(
+    ids: readonly number[],
+    buildFilter: (chunk: readonly number[]) => string,
+  ): readonly number[][] {
+    const normalized = this.normalizedIds(ids);
+    const chunks: number[][] = [];
+    let current: number[] = [];
+    normalized.forEach((id) => {
+      const candidate = [...current, id];
+      const overBudget = current.length > 0 &&
+        (candidate.length > REPORT_SOURCE_ID_CHUNK_SIZE || buildFilter(candidate).length > REPORT_SOURCE_MAX_FILTER_LENGTH);
+      if (overBudget) {
+        chunks.push(current);
+        current = [id];
+      } else {
+        current = candidate;
+      }
+    });
+    if (current.length > 0) chunks.push(current);
+    return chunks;
+  }
+
+  private normalizedIds(ids: readonly number[]): readonly number[] {
+    const normalized = Array.from(new Set(ids));
+    normalized.forEach((id) => {
+      if (!Number.isInteger(id) || id <= 0) throw new Error("REPORT_SOURCE_FILTER_INVALID");
+    });
+    normalized.sort((left, right) => left - right);
+    return normalized;
   }
 
   private readLookupId(row: Record<string, unknown>, field: string): number {

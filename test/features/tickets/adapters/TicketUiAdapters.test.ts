@@ -705,7 +705,7 @@ describe("TicketUiAdapters", () => {
     it("loads active and expired Project options from catalogGateway", async () => {
       const mockCatalogGateway = {
         getCustomers: jest.fn().mockResolvedValue([
-          { id: 1, code: "C1", name: "Cust 1", isActive: true },
+          { id: 1, code: "C1", name: "Cust 1", email: "support@cust1.vn", isActive: true },
           { id: 2, code: "C2", name: "Cust 2", isActive: false },
         ]),
         getProjects: jest.fn().mockResolvedValue([
@@ -748,7 +748,13 @@ describe("TicketUiAdapters", () => {
       const adapter = new TicketCatalogAdapter(runtime);
       const customers = await adapter.loadCustomers();
       expect(customers).toHaveLength(1);
-      expect(customers[0].id).toBe(1);
+      expect(customers[0]).toEqual({
+        id: 1,
+        code: "C1",
+        label: "Cust 1",
+        email: "support@cust1.vn",
+        region: undefined,
+      });
 
       const projects = await adapter.loadProjects(1);
       expect(projects).toEqual([

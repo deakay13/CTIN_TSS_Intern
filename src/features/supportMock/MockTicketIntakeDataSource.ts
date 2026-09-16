@@ -3,6 +3,7 @@ import type { ITicketFormValues } from "@features/tickets/components/TicketForm/
 import TicketNumberService from "@features/tickets/services/TicketNumberService";
 import TicketCatalogValidationService from "@features/tickets/services/TicketCatalogValidationService";
 import type { ISupportCatalogManagement } from "@features/supportCatalog";
+import type { TicketSource } from "@features/supportCore";
 
 import MockTicketDataSource from "./MockTicketDataSource";
 
@@ -36,7 +37,7 @@ export default class MockTicketIntakeDataSource implements ITicketCreationDataSo
     });
     return this.tickets.create({
       ticketNumber,
-      source: values.source,
+      source: values.source as TicketSource,
       status: "New",
       region: "All",
       summary: values.summary.trim(),

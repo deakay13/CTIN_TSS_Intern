@@ -4,6 +4,7 @@ import type { WebPartContext } from "@microsoft/sp-webpart-base";
 import type { ICurrentUser } from "@core/models";
 import { PowerAutomateEmailService } from "@core/services";
 import SharePointTicketStore from "@features/tickets/adapters/sharepointAdapter/SharePointTicketStore";
+import SharePointTicketNumberCounterRepository from "@features/tickets/adapters/sharepointAdapter/SharePointTicketNumberCounterRepository";
 import { SharePointTicketSlaGateway } from "@features/tickets/adapters/sharepointAdapter/SharePointTicketSlaGateway";
 import {
   TicketCreateAdapter,
@@ -77,6 +78,14 @@ export const useSharePointTssRuntime = (
   const sharePointTicketStore = React.useMemo(
     () => new SharePointTicketStore(context),
     [context],
+  );
+
+  const ticketNumberCounterRepository = React.useMemo(
+    () => new SharePointTicketNumberCounterRepository(
+      context,
+      (counterKey) => sharePointTicketStore.findLatestSequence(counterKey),
+    ),
+    [context, sharePointTicketStore],
   );
 
   // These mock-backed objects are retained only for non-TKT platform routes.
@@ -354,11 +363,12 @@ export const useSharePointTssRuntime = (
       undefined,
       closureFormGateway,
       undefined,
-      new TicketNumberService(sharePointTicketStore),
+      new TicketNumberService(sharePointTicketStore, ticketNumberCounterRepository),
       activityAttachmentGateway,
       new SharePointTicketAssignmentEligibilityGateway(context, ticketRoutingGateway),
+      catalogGateway,
     );
-  }, [sharePointTicketStore, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
+  }, [sharePointTicketStore, ticketNumberCounterRepository, context, ticketAccessGateway, ticketRoutingGateway, ticketSlaGateway, closureFormGateway, activityAttachmentGateway, catalogGateway, frm.services, frm.status]);
 
   const queryService = React.useMemo(
     () => new TicketQueryService(sharePointTicketStore, ticketAccessGateway, authorizedTicketQueries),

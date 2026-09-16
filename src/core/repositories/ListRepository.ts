@@ -440,6 +440,17 @@ export default class ListRepository extends SharePointRepository {
     );
     if (!response.ok) {
       const errorText = await response.text();
+      const queryString = endpoint.split("?")[1] ?? "";
+      // eslint-disable-next-line no-console
+      console.error("[SP_LIST_QUERY_FAILED]", JSON.stringify({
+        status: response.status,
+        statusText: response.statusText,
+        errorText,
+        endpointLength: endpoint.length,
+        queryStringLength: queryString.length,
+        filterLength: (new URLSearchParams(queryString).get("$filter") || "").length,
+        endpoint: endpoint.length > 2000 ? `${endpoint.slice(0, 2000)}…(truncated, total ${endpoint.length} chars)` : endpoint,
+      }, null, 2));
       throw new Error(`${errorMsg}. Mã lỗi ${response.status}. ${errorText}`);
     }
     return response.json();

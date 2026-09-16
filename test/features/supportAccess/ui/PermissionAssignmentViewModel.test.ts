@@ -45,6 +45,180 @@ describe('PermissionAssignmentViewModel', () => {
     expect(vm.successMessage).toContain('Đã tạo gán quyền thành công');
   });
 
+  test('createAssignment rejects an active semantic duplicate', async () => {
+    await vm.loadData();
+    const createAssignment = jest.spyOn(assignRepo, 'createAssignment');
+
+    const success = await vm.createAssignment({
+      principalKey: ' ADMIN@CTIN.VN ',
+      principalType: 'User',
+      permissionSetId: '1',
+      permissionSetCode: SYSTEM_ADMIN_SET_CODE,
+      dataScopeJson: '{"scopeType":"All"}',
+    });
+
+    expect(success).toBe(false);
+    expect(vm.errorMessage).toBe('Bản ghi gán quyền này đã tồn tại và đang hoạt động.');
+    expect(createAssignment).not.toHaveBeenCalled();
+  });
+
+  test('createAssignment allows the same principal with a different permission set or scope', async () => {
+    await vm.loadData();
+
+    await expect(vm.createAssignment({
+      principalKey: 'agent@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 2,
+      permissionSetCode: 'TL_L1',
+      dataScopeJson: '{"scopeType":"Region","keys":["MB","MN"]}',
+    })).resolves.toBe(true);
+    await expect(vm.createAssignment({
+      principalKey: 'agent@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 4,
+      permissionSetCode: 'TKT_AGENT',
+      dataScopeJson: '{"scopeType":"Region","keys":["MT"]}',
+    })).resolves.toBe(true);
+  });
+
+  test('createAssignment reactivates an inactive semantic duplicate instead of adding a row', async () => {
+    await vm.loadData();
+    await assignRepo.deactivateAssignment(4);
+    await vm.loadData();
+    const createAssignment = jest.spyOn(assignRepo, 'createAssignment');
+    const updateAssignment = jest.spyOn(assignRepo, 'updateAssignment');
+
+    const success = await vm.createAssignment({
+      principalKey: 'AGENT@CTIN.VN',
+      principalType: 'User',
+      permissionSetId: '4',
+      permissionSetCode: 'TKT_AGENT',
+      dataScopeJson: '{"scopeType":"Region","keys":["mn","MB"]}',
+    });
+
+    expect(success).toBe(true);
+    expect(createAssignment).not.toHaveBeenCalled();
+    expect(updateAssignment).toHaveBeenCalledWith(4, expect.objectContaining({ isActive: true }));
+    expect(vm.assignments.find((item) => item.id === 4)?.isActive).toBe(true);
+    expect(vm.successMessage).toContain('Đã kích hoạt lại gán quyền');
+  });
+
+  test('createAssignment ignores a second submission while the first is pending', async () => {
+    await vm.loadData();
+    let resolveAssignments!: (value: []) => void;
+    const pendingAssignments = new Promise<[]>((resolve) => { resolveAssignments = resolve; });
+    jest.spyOn(assignRepo, 'getAssignmentsByPrincipals').mockReturnValueOnce(pendingAssignments);
+    const createAssignment = jest.spyOn(assignRepo, 'createAssignment');
+    const params = {
+      principalKey: 'pending@ctin.vn',
+      principalType: 'User' as const,
+      permissionSetId: 2,
+      permissionSetCode: 'TL_L1',
+      dataScopeJson: '{"scopeType":"All"}',
+    };
+
+    const first = vm.createAssignment(params);
+    await expect(vm.createAssignment(params)).resolves.toBe(false);
+    resolveAssignments([]);
+
+    await expect(first).resolves.toBe(true);
+    expect(createAssignment).toHaveBeenCalledTimes(1);
+  });
+
+  test('createAssignments continues after individual failures and reports a summary', async () => {
+    await vm.loadData();
+    const getAssignments = jest.spyOn(assignRepo, 'getAssignmentsByPrincipals');
+    const originalCreate = assignRepo.createAssignment.bind(assignRepo);
+    jest.spyOn(assignRepo, 'createAssignment').mockImplementation(async (assignment) => {
+      if (assignment.principalKey === 'failed@ctin.vn') {
+        throw new Error('Không thể ghi bản ghi');
+      }
+      return originalCreate(assignment);
+    });
+
+    const result = await vm.createAssignments(
+      [' ADMIN@CTIN.VN ', 'new.user@ctin.vn', 'failed@ctin.vn', 'NEW.USER@ctin.vn'],
+      {
+        principalType: 'User',
+        permissionSetId: 1,
+        permissionSetCode: SYSTEM_ADMIN_SET_CODE,
+        dataScopeJson: '{"scopeType":"All"}',
+      },
+    );
+
+    expect(result).toEqual({
+      totalCount: 3,
+      createdCount: 1,
+      reactivatedCount: 0,
+      skippedCount: 1,
+      failures: [{ principalKey: 'failed@ctin.vn', message: 'Không thể ghi bản ghi' }],
+    });
+    expect(getAssignments).toHaveBeenCalledTimes(1);
+    expect(getAssignments).toHaveBeenCalledWith(['ADMIN@CTIN.VN', 'new.user@ctin.vn', 'failed@ctin.vn']);
+    expect(vm.assignments.some((assignment) => assignment.principalKey === 'new.user@ctin.vn')).toBe(true);
+    expect(vm.successMessage).toBe('Đã xử lý 3 người: 1 thành công, 1 đã tồn tại, 1 lỗi.');
+  });
+
+  test('createAssignments reactivates inactive duplicates and creates other assignments', async () => {
+    await vm.loadData();
+    await assignRepo.deactivateAssignment(4);
+    await vm.loadData();
+
+    const result = await vm.createAssignments(
+      ['agent@ctin.vn', 'new.agent@ctin.vn'],
+      {
+        principalType: 'User',
+        permissionSetId: 4,
+        permissionSetCode: 'TKT_AGENT',
+        dataScopeJson: '{"scopeType":"Region","keys":["MN","MB"]}',
+      },
+    );
+
+    expect(result.createdCount).toBe(1);
+    expect(result.reactivatedCount).toBe(1);
+    expect(result.skippedCount).toBe(0);
+    expect(result.failures).toEqual([]);
+  });
+
+  test('createAssignments rejects an empty principal selection', async () => {
+    const createAssignment = jest.spyOn(assignRepo, 'createAssignment');
+
+    const result = await vm.createAssignments([], {
+      principalType: 'User',
+      permissionSetId: 2,
+      permissionSetCode: 'TL_L1',
+      dataScopeJson: '{"scopeType":"All"}',
+    });
+
+    expect(result.totalCount).toBe(0);
+    expect(createAssignment).not.toHaveBeenCalled();
+    expect(vm.errorMessage).toBe('Vui lòng chọn ít nhất một nhân sự.');
+  });
+
+  test('updateAssignment rejects a duplicate while excluding the edited assignment itself', async () => {
+    await vm.loadData();
+    await vm.createAssignment({
+      principalKey: 'agent@ctin.vn',
+      principalType: 'User',
+      permissionSetId: 2,
+      permissionSetCode: 'TL_L1',
+      dataScopeJson: '{"scopeType":"All"}',
+    });
+    const target = vm.assignments[0];
+    const updateAssignment = jest.spyOn(assignRepo, 'updateAssignment');
+
+    const success = await vm.updateAssignment({
+      id: target.id,
+      permissionSetId: 4,
+      permissionSetCode: 'TKT_AGENT',
+      dataScopeJson: '{"scopeType":"Region","keys":["MN","mb"]}',
+    });
+
+    expect(success).toBe(false);
+    expect(vm.errorMessage).toBe('Bản ghi gán quyền này đã tồn tại và đang hoạt động.');
+    expect(updateAssignment).not.toHaveBeenCalled();
+  });
+
   test('deactivateAssignment deactivates a non-admin assignment', async () => {
     await vm.loadData();
 

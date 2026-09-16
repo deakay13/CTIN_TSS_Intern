@@ -97,7 +97,7 @@ describe("SupportCategoriesPage", () => {
     expect(JSON.stringify(renderer!.toJSON())).toContain("Khách hàng Ba");
   });
 
-  it("does not expose the removed Excel import action in the customer catalog", async () => {
+  it("does not expose customer import when customer-manage permission is missing", async () => {
     mockAllowedActions.add("mdm.import.execute");
     let renderer: ReturnType<typeof create>;
     await act(async () => {
@@ -109,5 +109,24 @@ describe("SupportCategoriesPage", () => {
     expect(renderer!.root.findAllByProps({ "aria-label": "Import Excel" })).toHaveLength(0);
     expect(renderer!.root.findAllByProps({ "aria-label": "Thêm khách hàng mới" })).toHaveLength(0);
     expect(JSON.stringify(renderer!.toJSON())).not.toContain("Import Excel");
+  });
+
+  it("exposes customer import only when both customer-manage and import permissions are granted", async () => {
+    const renderCustomerImport = jest.fn(() => null);
+    mockAllowedActions.add("mdm.customer.manage");
+    mockAllowedActions.add("mdm.import.execute");
+    let renderer: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(SupportCategoriesPage, { catalog, renderCustomerImport }),
+      ));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(renderer!.root.findByProps({ "aria-label": "Import khách hàng" })).toBeDefined();
+    expect(renderCustomerImport).toHaveBeenCalledWith(expect.objectContaining({ isOpen: false }));
   });
 });

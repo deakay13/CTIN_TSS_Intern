@@ -11,12 +11,16 @@ export interface IAdmEmployeePickerItem {
 export interface IAdmEmployeePickerProps {
   readonly label?: string;
   readonly required?: boolean;
-  readonly value?: number;
   readonly employees: readonly IAdmEmployeePickerItem[];
   readonly disabled?: boolean;
   readonly placeholder?: string;
   readonly errorMessage?: string;
-  onChange(employeeId?: number): void;
+  /** When true, renders a multi-select control backed by `values`/`onChangeMultiple` instead of `value`/`onChange`. */
+  readonly multiple?: boolean;
+  readonly value?: number;
+  readonly values?: readonly number[];
+  onChange?(employeeId?: number): void;
+  onChangeMultiple?(employeeIds: readonly number[]): void;
 }
 
 const PAGE_SIZE = 25;
@@ -52,12 +56,15 @@ const LoadMoreSentinel: React.FC<{ onVisible: () => void }> = ({ onVisible }) =>
 export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
   label = "Nhân sự",
   required = false,
+  multiple = false,
   value,
+  values,
   employees,
   disabled = false,
   placeholder = "Chọn nhân sự",
   errorMessage,
   onChange,
+  onChangeMultiple,
 }) => {
   const [isOpen, setIsOpen] = React.useState(false);
   const [searchTerm, setSearchTerm] = React.useState("");
@@ -65,14 +72,19 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
   const controlRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
-  const selectedEmployee = React.useMemo(
-    () => (value ? employees.find((e) => e.id === value) : undefined),
-    [employees, value]
+  const selectedIds = React.useMemo(
+    () => (multiple ? values || [] : value !== undefined ? [value] : []),
+    [multiple, value, values]
   );
 
-  const selectedLabel = selectedEmployee
-    ? displayEmployee(selectedEmployee.title, selectedEmployee.employeeCode)
-    : placeholder;
+  const selectedEmployees = React.useMemo(
+    () => selectedIds.map((id) => employees.find((e) => e.id === id)).filter((e): e is IAdmEmployeePickerItem => !!e),
+    [employees, selectedIds]
+  );
+
+  const selectedLabel = multiple
+    ? (selectedEmployees.length > 0 ? "Tìm và chọn thêm nhân sự khác..." : placeholder)
+    : (selectedEmployees[0] ? displayEmployee(selectedEmployees[0].title, selectedEmployees[0].employeeCode) : placeholder);
 
   const normalizedSearch = removeVietnameseTones(searchTerm.trim().toLowerCase());
 
@@ -107,8 +119,20 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
   };
 
   const handleSelect = (employeeId: number) => {
-    onChange(employeeId);
+    if (multiple) {
+      const current = values || [];
+      const next = current.includes(employeeId) ? current.filter((id) => id !== employeeId) : [...current, employeeId];
+      onChangeMultiple?.(next);
+      setSearchTerm("");
+      setRenderedCount(PAGE_SIZE);
+      return;
+    }
+    onChange?.(employeeId);
     handleDismiss();
+  };
+
+  const handleRemove = (employeeId: number) => {
+    onChangeMultiple?.((values || []).filter((id) => id !== employeeId));
   };
 
   return (
@@ -128,6 +152,67 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
         </label>
       )}
 
+      {multiple && selectedEmployees.length > 0 && (
+        <div
+          role="list"
+          aria-label={`Đã chọn ${selectedEmployees.length} nhân sự`}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+            marginBottom: "8px",
+            maxHeight: "190px",
+            overflowY: "auto",
+          }}
+        >
+          {selectedEmployees.map((employee) => (
+            <div
+              key={employee.id}
+              role="listitem"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px",
+                padding: "7px 10px",
+                borderRadius: "8px",
+                border: "1px solid #bfdbfe",
+                backgroundColor: "#eff6ff",
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                <span style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>{employee.title}</span>
+                {employee.employeeCode && (
+                  <span style={{ fontSize: "11px", color: "#475569" }}>{employee.employeeCode}</span>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label={`Bỏ chọn ${employee.title}`}
+                title={`Bỏ chọn ${employee.title}`}
+                disabled={disabled}
+                onClick={() => handleRemove(employee.id)}
+                style={{
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "6px",
+                  border: "1px solid #cbd5e1",
+                  backgroundColor: "#ffffff",
+                  color: "#475569",
+                  cursor: disabled ? "not-allowed" : "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon iconName="Cancel" style={{ fontSize: "12px" }} />
+              </button>
+            </div>
+          ))}
+          <span style={{ fontSize: "11px", color: "#475569" }}>
+            Đã chọn {selectedEmployees.length} người. Có thể tiếp tục tìm và thêm nhân sự khác.
+          </span>
+        </div>
+      )}
+
       <div ref={controlRef} style={{ position: "relative", width: "100%" }}>
         <button
           type="button"
@@ -145,7 +230,7 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
             borderRadius: "6px",
             border: `1px solid ${errorMessage ? "#dc2626" : isOpen ? "#0078d4" : "#cbd5e1"}`,
             backgroundColor: disabled || employees.length === 0 ? "#f8fafc" : "#ffffff",
-            color: selectedEmployee ? "#1e293b" : "#64748b",
+            color: !multiple && selectedEmployees[0] ? "#1e293b" : "#64748b",
             fontSize: "13px",
             textAlign: "left",
             cursor: disabled || employees.length === 0 ? "not-allowed" : "pointer",
@@ -276,6 +361,7 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
             {/* Employee Option List */}
             <div
               role="listbox"
+              aria-multiselectable={multiple}
               style={{
                 maxHeight: 240,
                 overflowY: "auto",
@@ -298,7 +384,7 @@ export const AdmEmployeePicker: React.FC<IAdmEmployeePickerProps> = ({
 
               {/* Rendered Employees (Lazy Loaded in Chunks) */}
               {visibleEmployees.map((employee) => {
-                const isSelected = value === employee.id;
+                const isSelected = selectedIds.includes(employee.id);
                 const employeeText = displayEmployee(employee.title, employee.employeeCode);
 
                 return (

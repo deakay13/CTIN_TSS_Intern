@@ -7,6 +7,7 @@ import type {
   ITicketRoutingGateway,
   ITicketSlaGateway,
   ITicketAssignmentEligibilityGateway,
+  ITicketCatalogGateway,
 } from "../contracts/ITicketDependencyGateways";
 import type {
   IChangeTicketStatusCommand,
@@ -69,6 +70,7 @@ export class TicketCommandService implements ITicketCommandService {
     private readonly numberService?: TicketNumberService,
     private readonly activityAttachments?: ITicketActivityAttachmentGateway,
     private readonly assignmentEligibility?: ITicketAssignmentEligibilityGateway,
+    private readonly ticketCatalog?: ITicketCatalogGateway,
   ) {
     this.routing = typeof routingOrNow === "function" ? undefined : routingOrNow;
     this.now = typeof routingOrNow === "function" ? routingOrNow : now;
@@ -147,6 +149,13 @@ export class TicketCommandService implements ITicketCommandService {
     const serialMayBeEmpty = !serialNumber && ticketTypeAllowsMissingSerial(command.ticketType);
     if (serialNumber && isInvalidTicketSerial(serialNumber)) {
       return this.failure("ValidationFailed", "Số sê-ri không hợp lệ. Không được dùng N/A, NA, Unknown hoặc Test.");
+    }
+    let resolvedChannel: { id?: number; code: string };
+    try {
+      resolvedChannel = await this.resolveCreateChannel(command);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Kênh tiếp nhận không hợp lệ.";
+      return this.failure(/yêu cầu.*email|email.*yêu cầu/i.test(message) ? "EmailChannelRequiresRequesterEmail" : "ValidationFailed", message);
     }
     // Manual SN-first creation always requires a verified serial. Intake keeps
     // its legacy compatibility until its caller audit is complete.
@@ -268,7 +277,8 @@ export class TicketCommandService implements ITicketCommandService {
       ticketCode,
       subject: command.subject.trim(),
       description: command.description.trim(),
-      source: command.source,
+      source: resolvedChannel.code,
+      channelId: resolvedChannel.id,
       status: "New",
       approvalStatus: "NotRequired",
       requesterEmail: requesterEmail || undefined,
@@ -347,6 +357,33 @@ export class TicketCommandService implements ITicketCommandService {
     }
 
     return { ok: true, value: created };
+  }
+
+  private async resolveCreateChannel(command: ICreateTicketCommand): Promise<{
+    id?: number;
+    code: string;
+  }> {
+    const source = command.source.trim();
+    if (!this.ticketCatalog?.getTicketChannels) {
+      if (source === "Email" && !command.requesterEmail?.trim()) {
+        throw new Error("Kênh Email yêu cầu phải có email người yêu cầu.");
+      }
+      return { id: command.channelId, code: source };
+    }
+
+    const channels = await this.ticketCatalog.getTicketChannels();
+    const byId = command.channelId === undefined ? undefined : channels.find((channel) => channel.id === command.channelId);
+    const byCode = channels.find((channel) => channel.code.toLocaleLowerCase() === source.toLocaleLowerCase());
+    const selected = byId || byCode;
+    if (!selected) throw new Error("Kênh tiếp nhận không tồn tại hoặc đã ngừng áp dụng. Vui lòng tải lại danh mục.");
+    if (byId && byCode && byId.id !== byCode.id) throw new Error("Mã và định danh kênh tiếp nhận không khớp.");
+    if (byId && byId.code.toLocaleLowerCase() !== source.toLocaleLowerCase()) {
+      throw new Error("Mã và định danh kênh tiếp nhận không khớp.");
+    }
+    if (selected.code === "Email" && !command.requesterEmail?.trim()) {
+      throw new Error(`Kênh ${selected.label} yêu cầu phải có email người yêu cầu.`);
+    }
+    return { id: selected.id, code: selected.code };
   }
 
   public async correctScope(command: ICorrectTicketScopeCommand): Promise<ITicketCommandResult<ITicketReadModel>> {

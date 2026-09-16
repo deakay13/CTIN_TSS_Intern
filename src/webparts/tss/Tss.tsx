@@ -61,7 +61,9 @@ import {
 import type { MockModeState } from "@features/mockUser";
 import { RmaAccessProvider } from "@features/rma";
 import { createRmaRuntime } from "./composition/rma/RmaRuntime";
-import { RmaAwareLayout } from "./composition/rma/RmaAwareLayout";
+import { NavigationAccessProvider } from "./composition/NavigationAccessContext";
+import { NavigationAccessService } from "./composition/NavigationAccessService";
+import { PermissionAwareLayout } from "./composition/PermissionAwareLayout";
 
 const lightTheme = createTheme({
   palette: {
@@ -283,7 +285,7 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
     () => createRmaRuntime(context, effectiveCurrentUser, isSharePointLive),
     [context, effectiveCurrentUser.displayName, effectiveCurrentUser.email, isSharePointLive],
   );
-  const { routeElements, hiddenSidebarItems } = useTssPageModules(
+  const { routeElements, runtimePermissions } = useTssPageModules(
     context,
     effectiveCurrentUser,
     rmaRuntime,
@@ -323,6 +325,25 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
       ? new SharePointSupportTeamRepository(context)
       : new SupportTeamRepositoryMock();
     return new IntakeAccessService(
+      new AuthorizationService(actionRepo, setRepo, assignmentRepo),
+      new SupportOrganizationTeamMembershipProvider(teamRepo),
+    );
+  }, [context, isSharePointLive]);
+
+  const navigationAccessService = React.useMemo(() => {
+    const actionRepo = isSharePointLive
+      ? new SharePointPermissionActionRepository(context)
+      : new MockPermissionActionRepository();
+    const setRepo = isSharePointLive
+      ? new SharePointPermissionSetRepository(context)
+      : new MockPermissionSetRepository();
+    const assignmentRepo = isSharePointLive
+      ? new SharePointPermissionAssignmentRepository(context)
+      : new MockPermissionAssignmentRepository();
+    const teamRepo = isSharePointLive
+      ? new SharePointSupportTeamRepository(context)
+      : new SupportTeamRepositoryMock();
+    return new NavigationAccessService(
       new AuthorizationService(actionRepo, setRepo, assignmentRepo),
       new SupportOrganizationTeamMembershipProvider(teamRepo),
     );
@@ -394,43 +415,49 @@ const Tss: React.FC<ITssProps> = ({ context, currentUser, realUserEmail, request
                     userEmail={userEmail}
                     isSiteAdminFallback={isSiteAdmin}
                   >
-                    <DeepLinkNavigator context={context}>
-                    <div
-                      className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                    <AdmAccessProvider
+                      service={admAccessService}
+                      userEmail={userEmail}
+                      isSiteAdminFallback={isSiteAdmin}
                     >
-                      <Routes>
-                        {routeElements.map(({ route, element }) => (
-                          <Route
-                            key={route.key}
-                            path={buildRoutePath(route)}
-                            element={
-                              <RmaAwareLayout
-                                route={route}
-                                routes={routeCatalog}
-                                hiddenSidebarItems={hiddenSidebarItems}
-                              >
-                                {route.key === "admHub" ? (
-                                  <AdmAccessProvider
-                                    service={admAccessService}
-                                    userEmail={userEmail}
-                                    isSiteAdminFallback={isSiteAdmin}
-                                  >
-                                    <AdmRouteGuard>{element}</AdmRouteGuard>
-                                  </AdmAccessProvider>
-                                ) :
-                                  route.key.startsWith("intake") ? <IntakeRouteGuard>{element}</IntakeRouteGuard> : element}
-                              </RmaAwareLayout>
-                            }
-                          />
-                        ))}
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                      </Routes>
-                    </div>
-                    </DeepLinkNavigator>
-                    <SpotlightSearch
-                      isOpen={spotlightOpen}
-                      onClose={() => setSpotlightOpen(false)}
-                    />
+                      <NavigationAccessProvider
+                        service={navigationAccessService}
+                        userEmail={userEmail}
+                      >
+                        <DeepLinkNavigator context={context}>
+                          <div
+                            className={`${styles.tss} ${!!context.sdks.microsoftTeams ? styles.inTeams : ""}`}
+                          >
+                            <Routes>
+                              {routeElements.map(({ route, element }) => (
+                                <Route
+                                  key={route.key}
+                                  path={buildRoutePath(route)}
+                                  element={
+                                    <PermissionAwareLayout
+                                      route={route}
+                                      routes={routeCatalog}
+                                      runtimePermissions={runtimePermissions}
+                                    >
+                                      {route.key === "admHub" ? (
+                                        <AdmRouteGuard>{element}</AdmRouteGuard>
+                                      ) : route.key.startsWith("intake") ? (
+                                        <IntakeRouteGuard>{element}</IntakeRouteGuard>
+                                      ) : element}
+                                    </PermissionAwareLayout>
+                                  }
+                                />
+                              ))}
+                              <Route path="*" element={<Navigate to="/" replace />} />
+                            </Routes>
+                          </div>
+                        </DeepLinkNavigator>
+                        <SpotlightSearch
+                          isOpen={spotlightOpen}
+                          onClose={() => setSpotlightOpen(false)}
+                        />
+                      </NavigationAccessProvider>
+                    </AdmAccessProvider>
                   </IntakeAccessProvider>
                 </MdmAccessProvider>
               </RmaAccessProvider>

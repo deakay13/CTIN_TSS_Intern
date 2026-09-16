@@ -33,6 +33,7 @@ const LEGACY_STATUS_READ_ALIASES: Readonly<Record<string, TktStatus>> = {
 };
 
 export const TICKET_EXPAND_FIELDS = [
+  TICKET_FIELDS.channelLookup,
   TICKET_FIELDS.customerLookup,
   TICKET_FIELDS.projectLookup,
   TICKET_FIELDS.deviceLookup,
@@ -49,6 +50,10 @@ export const STANDARD_TICKET_SELECT_FIELDS = [
   TICKET_FIELDS.subject,
   TICKET_FIELDS.description,
   TICKET_FIELDS.source,
+  TICKET_FIELDS.channelLookupId,
+  `${TICKET_FIELDS.channelLookup}/Id`,
+  `${TICKET_FIELDS.channelLookup}/Title`,
+  `${TICKET_FIELDS.channelLookup}/ChannelCode`,
   TICKET_FIELDS.status,
   TICKET_FIELDS.waitingReason,
   TICKET_FIELDS.requesterEmail,
@@ -109,7 +114,10 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
   const ticketCode = requiredText(item[TICKET_FIELDS.ticketNumber], "TicketCode");
   const subject = requiredText(item[TICKET_FIELDS.subject], "Subject");
   const status = requiredStatus(item[TICKET_FIELDS.status]);
-  const source = requiredChoice(item[TICKET_FIELDS.source], TKT_CHANNELS, "Channel");
+  const channelLookup = lookupObject(item[TICKET_FIELDS.channelLookup]);
+  const channelId = optionalLookupId(channelLookup, item[TICKET_FIELDS.channelLookupId]);
+  const lookupChannelCode = optionalText(channelLookup?.ChannelCode);
+  const source = lookupChannelCode || requiredChoice(item[TICKET_FIELDS.source], TKT_CHANNELS, "Channel");
   const customerId = optionalLookupId(item[TICKET_FIELDS.customerLookup], item[TICKET_FIELDS.customerLookupId]);
   const projectId = optionalLookupId(item[TICKET_FIELDS.projectLookup], item[TICKET_FIELDS.projectLookupId]);
   const createdAt = requiredDate(item[TICKET_FIELDS.createdAt], "Created");
@@ -168,6 +176,7 @@ export function mapSharePointTicket(item: TicketListItem): ITicketReadModel {
     subject: stripHtml(subject),
     description: stripHtml(optionalText(item[TICKET_FIELDS.description])),
     source,
+    channelId,
     status: status as TktStatus,
     waitingReason,
     approvalStatus,
@@ -272,6 +281,7 @@ function lookupObject(value: unknown): {
   SeverityCode?: string;
   Level?: string;
   TeamCode?: string;
+  ChannelCode?: string;
 } | undefined {
   return value && typeof value === "object" ? value as { Id?: number; Title?: string } : undefined;
 }

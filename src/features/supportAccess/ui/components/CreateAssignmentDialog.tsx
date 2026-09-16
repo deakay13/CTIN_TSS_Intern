@@ -114,6 +114,7 @@ export const PrincipalAvatar: React.FC<IPrincipalAvatarProps> = ({
 export interface CreateAssignmentParams {
   id?: number | string;
   principalKey: string;
+  principalKeys?: string[];
   principalType: PrincipalType;
   permissionSetId: number | string;
   permissionSetCode: string;
@@ -200,8 +201,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   onDismiss,
   onSave,
 }) => {
+  const isEditing = Boolean(editingAssignment);
   const [principalType, setPrincipalType] = React.useState<PrincipalType>("User");
   const [principalKey, setPrincipalKey] = React.useState<string>("");
+  const [selectedUsers, setSelectedUsers] = React.useState<IPrincipalSuggestion[]>([]);
   const [selectedSetKey, setSelectedSetKey] = React.useState<string | number>("");
   const [selectedScopeType, setSelectedScopeType] = React.useState<string>("All");
   const [selectedScopeOptions, setSelectedScopeOptions] = React.useState<IDataScopeCatalogOption[]>([]);
@@ -214,6 +217,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   const [permissionSetSearchText, setPermissionSetSearchText] = React.useState<string>("");
   const [isEditingUser, setIsEditingUser] = React.useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const [isConfirmingBulk, setIsConfirmingBulk] = React.useState<boolean>(false);
 
   const effectiveUserSuggestions = React.useMemo<IPrincipalSuggestion[]>(() => {
     return userSuggestions && userSuggestions.length > 0 ? userSuggestions : MOCK_USER_SUGGESTIONS;
@@ -270,11 +274,23 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     return null;
   }, [principalType, principalKey, effectiveUserSuggestions]);
 
+  const selectedPrincipalKeys = React.useMemo<string[]>(() => {
+    if (isEditing || principalType !== "User") {
+      return principalKey.trim() ? [principalKey.trim()] : [];
+    }
+    const values = selectedUsers.map((user) => user.key.trim()).filter(Boolean);
+    if (values.length === 0 && principalKey.trim()) values.push(principalKey.trim());
+    return values.filter(
+      (value, index) => values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index,
+    );
+  }, [isEditing, principalKey, principalType, selectedUsers]);
+
   React.useEffect(() => {
     if (isOpen) {
       if (editingAssignment) {
         setPrincipalType(!ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "User" : editingAssignment.principalType);
         setPrincipalKey(editingAssignment.principalKey);
+        setSelectedUsers([]);
         setSelectedSetKey(
           editingAssignment.permissionSetCode || editingAssignment.permissionSetId
         );
@@ -305,6 +321,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       } else {
         setPrincipalType("User");
         setPrincipalKey("");
+        setSelectedUsers([]);
         const initialSets = effectivePermissionSets;
         setSelectedSetKey(initialSets.length > 0 ? initialSets[0].permissionSetCode || initialSets[0].id : "");
         setSelectedScopeType("All");
@@ -318,16 +335,19 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setTeamSearchText("");
       setPermissionSetSearchText("");
       setIsEditingUser(false);
+      setIsConfirmingBulk(false);
     }
   }, [isOpen, editingAssignment, effectivePermissionSets]);
 
   const handleScopeTypeChange = (newType: string) => {
+    setIsConfirmingBulk(false);
     setSelectedScopeType(newType);
     setSelectedScopeOptions([]);
     setDataScopeJson(JSON.stringify({ scopeType: newType }));
   };
 
   const handleCatalogSelectionChange = (options: IDataScopeCatalogOption[]) => {
+    setIsConfirmingBulk(false);
     setSelectedScopeOptions(options);
     setDataScopeJson(JSON.stringify({
       scopeType: selectedScopeType,
@@ -336,6 +356,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
   };
 
   const handleRawJsonChange = (newRawJson: string) => {
+    setIsConfirmingBulk(false);
     setDataScopeJson(newRawJson);
     try {
       const parsed = JSON.parse(newRawJson);
@@ -547,8 +568,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
     if (principalType === "SupportTeam" && !principalKey) {
       errors.principalKey = "Vui lòng chọn một Đội HTKT trong danh sách.";
-    } else if (!principalKey.trim()) {
-      errors.principalKey = "Vui lòng nhập Email hoặc Mã định danh đối tượng.";
+    } else if (principalType === "User" && selectedPrincipalKeys.length === 0) {
+      errors.principalKey = "Vui lòng chọn ít nhất một nhân sự.";
+    } else if (principalType !== "User" && !principalKey.trim()) {
+      errors.principalKey = "Vui lòng nhập mã định danh đối tượng.";
     }
 
     if (!selectedSetKey) {
@@ -574,6 +597,10 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
       setValidationError((validation as { issue: { message: string } }).issue.message);
       return;
     }
+    if (!isEditing && !isConfirmingBulk) {
+      setIsConfirmingBulk(true);
+      return;
+    }
     try {
       setIsSubmitting(true);
       let formattedScopeJson = JSON.stringify(validation.config);
@@ -594,7 +621,8 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
 
       const result = await onSave({
         id: editingAssignment?.id,
-        principalKey: trimmedKey,
+        principalKey: selectedPrincipalKeys[0] || trimmedKey,
+        principalKeys: !isEditing && principalType === "User" ? selectedPrincipalKeys : undefined,
         principalType,
         permissionSetId: setId,
         permissionSetCode: setCode,
@@ -605,13 +633,13 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
         onDismiss();
       } else {
         setValidationError(result.message);
+        setIsConfirmingBulk(false);
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isEditing = Boolean(editingAssignment);
   const isSaving = isLoading || isSubmitting;
   const isTeamSelectionBlocked =
     !isEditing && principalType === "SupportTeam" && teamSuggestionState === "loading";
@@ -649,7 +677,13 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           boxShadow: "0 2px 6px rgba(0, 120, 212, 0.25)",
         }}
       >
-        {isEditing ? "Cập nhật" : "Lưu Gán quyền"}
+        {isEditing
+          ? "Cập nhật"
+          : isConfirmingBulk
+            ? `Xác nhận gán (${selectedPrincipalKeys.length})`
+            : selectedPrincipalKeys.length > 0
+              ? `Gán quyền cho ${selectedPrincipalKeys.length} người`
+              : "Gán quyền"}
       </ModalPrimaryButton>
     </Stack>
   );
@@ -665,7 +699,9 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
     >
       <Stack tokens={{ childrenGap: 14 }}>
         <Text style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "2px" }}>
-          Thêm bản ghi liên kết đối tượng với tập quyền và phạm vi dữ liệu.
+          {isEditing
+            ? "Cập nhật tập quyền và phạm vi dữ liệu của bản ghi."
+            : "Chọn một hoặc nhiều nhân sự để áp dụng cùng tập quyền và phạm vi dữ liệu."}
         </Text>
         <style>{`
           .adm-principal-type-grid {
@@ -701,6 +737,9 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
               width: 100% !important;
               white-space: nowrap !important;
               justify-content: center !important;
+            }
+            .adm-selected-user-card {
+              align-items: flex-start !important;
             }
           }
           .adm-principal-status-badge {
@@ -788,6 +827,12 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
           </MessageBar>
         )}
 
+        {!isEditing && isConfirmingBulk && (
+          <MessageBar messageBarType={MessageBarType.warning} isMultiline={false}>
+            Xác nhận gán cùng vai trò và phạm vi dữ liệu cho {selectedPrincipalKeys.length} người.
+          </MessageBar>
+        )}
+
         {ENABLE_MULTIPLE_PRINCIPAL_TYPES && (
           <>
             <Text style={{ fontSize: "13px", fontWeight: 600, color: "#1e293b", marginBottom: "6px", display: "block" }}>
@@ -813,7 +858,9 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                       if (card.disabled) return;
                       setPrincipalType(card.key);
                       setPrincipalKey("");
+                      setSelectedUsers([]);
                       setIsSuggestionsOpen(false);
+                      setIsConfirmingBulk(false);
                       setFieldErrors({});
                       setValidationError(null);
                       setTeamSearchText("");
@@ -966,7 +1013,76 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
               {ENABLE_MULTIPLE_PRINCIPAL_TYPES ? "2" : "1"}. Định danh đối tượng <span style={{ color: "#ef4444", fontWeight: 700 }}>*</span>
             </Text>
 
-            {selectedUser && !isEditingUser ? (
+            {!isEditing && selectedUsers.length > 0 && (
+              <div
+                role="list"
+                aria-label={`Đã chọn ${selectedUsers.length} nhân sự`}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "6px",
+                  marginBottom: "8px",
+                  maxHeight: "190px",
+                  overflowY: "auto",
+                }}
+              >
+                {selectedUsers.map((user) => (
+                  <div
+                    key={user.key}
+                    role="listitem"
+                    className="adm-selected-user-card"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "10px",
+                      padding: "7px 10px",
+                      borderRadius: "8px",
+                      border: "1px solid #bfdbfe",
+                      backgroundColor: "#eff6ff",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "9px", minWidth: 0 }}>
+                      <PrincipalAvatar name={user.name} userKey={user.key} imageUrl={user.imageUrl} size={28} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>{user.name}</div>
+                        <div style={{ fontSize: "11px", color: "#475569", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {user.key}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Bỏ chọn ${user.name}`}
+                      title={`Bỏ chọn ${user.name}`}
+                      onClick={() => {
+                        setSelectedUsers((current) => current.filter(
+                          (item) => item.key.trim().toLowerCase() !== user.key.trim().toLowerCase(),
+                        ));
+                        setIsConfirmingBulk(false);
+                      }}
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        borderRadius: "6px",
+                        border: "1px solid #cbd5e1",
+                        backgroundColor: "#ffffff",
+                        color: "#475569",
+                        cursor: "pointer",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon iconName="Cancel" style={{ fontSize: "12px" }} />
+                    </button>
+                  </div>
+                ))}
+                <Text style={{ fontSize: "11px", color: "#475569" }}>
+                  Đã chọn {selectedUsers.length} người. Có thể tiếp tục tìm và thêm nhân sự khác.
+                </Text>
+              </div>
+            )}
+
+            {isEditing && selectedUser && !isEditingUser ? (
               <div
                 style={{
                   display: "flex",
@@ -1059,6 +1175,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                 onChange={(_, val) => {
                   setPrincipalKey(val || "");
                   setIsSuggestionsOpen(true);
+                  setIsConfirmingBulk(false);
                   if (fieldErrors.principalKey) {
                     setFieldErrors((prev) => ({ ...prev, principalKey: undefined }));
                   }
@@ -1101,6 +1218,8 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
             {principalType === "User" && isSuggestionsOpen && (
               <div
                 className="adm-user-suggestions-menu"
+                role="listbox"
+                aria-label="Danh sách nhân sự"
                 style={{
                   position: "absolute",
                   top: "calc(100% + 4px)",
@@ -1137,26 +1256,47 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                       <span>Danh sách nhân sự ({suggestions.length})</span>
                       <span style={{ fontSize: "10.5px", color: "#94a3b8" }}>Cuộn để xem thêm</span>
                     </div>
-                    {suggestions.map((item) => (
-                      <div
+                    {suggestions
+                      .filter((item) => isEditing || !selectedUsers.some(
+                        (selected) => selected.key.trim().toLowerCase() === item.key.trim().toLowerCase(),
+                      ))
+                      .map((item) => (
+                      <button
+                        type="button"
                         key={item.key}
+                        role="option"
+                        aria-label={`Chọn ${item.name}`}
+                        aria-selected={false}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
-                          setPrincipalKey(item.key);
-                          setIsEditingUser(false);
-                          setIsSuggestionsOpen(false);
+                          if (isEditing) {
+                            setPrincipalKey(item.key);
+                            setIsEditingUser(false);
+                            setIsSuggestionsOpen(false);
+                          } else {
+                            setSelectedUsers((current) => current.some(
+                              (selected) => selected.key.trim().toLowerCase() === item.key.trim().toLowerCase(),
+                            ) ? current : [...current, item]);
+                            setPrincipalKey("");
+                            setIsSuggestionsOpen(true);
+                          }
+                          setIsConfirmingBulk(false);
                           if (fieldErrors.principalKey) {
                             setFieldErrors((prev) => ({ ...prev, principalKey: undefined }));
                           }
                         }}
                         style={{
+                          width: "100%",
                           padding: "8px 14px",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
                           gap: "10px",
                           transition: "background 0.15s ease",
+                          border: "none",
                           borderBottom: "1px solid #f1f5f9",
+                          backgroundColor: "transparent",
+                          textAlign: "left",
                         }}
                         onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#f0f7ff")}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
@@ -1192,7 +1332,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                             </Text>
                           ) : null}
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </>
                 ) : principalKey.trim() ? (
@@ -1201,6 +1341,43 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
                     <div style={{ marginTop: "4px", color: "#0078d4", fontSize: "11.5px" }}>
                       Bạn vẫn có thể tiếp tục sử dụng email <strong>{principalKey}</strong> để gán quyền.
                     </div>
+                    {!isEditing && (
+                      <button
+                        type="button"
+                        aria-label={`Thêm ${principalKey.trim()}`}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          const key = principalKey.trim();
+                          setSelectedUsers((current) => current.some(
+                            (selected) => selected.key.trim().toLowerCase() === key.toLowerCase(),
+                          ) ? current : [...current, {
+                            name: key.includes("@") ? key.split("@")[0] : key,
+                            key,
+                            title: "",
+                          }]);
+                          setPrincipalKey("");
+                          setIsSuggestionsOpen(false);
+                          setIsConfirmingBulk(false);
+                          if (fieldErrors.principalKey) {
+                            setFieldErrors((previous) => ({ ...previous, principalKey: undefined }));
+                          }
+                        }}
+                        style={{
+                          marginTop: "10px",
+                          minHeight: "32px",
+                          padding: "0 12px",
+                          borderRadius: "6px",
+                          border: "1px solid #0078d4",
+                          backgroundColor: "#ffffff",
+                          color: "#0078d4",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.12)",
+                        }}
+                      >
+                        Thêm email này
+                      </button>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -1245,6 +1422,7 @@ export const CreateAssignmentDialog: React.FC<ICreateAssignmentDialogProps> = ({
             if (option && option.key !== "__EMPTY__") {
               setSelectedSetKey(option.key);
               setPermissionSetSearchText("");
+              setIsConfirmingBulk(false);
               if (fieldErrors.selectedSetKey) {
                 setFieldErrors((prev) => ({ ...prev, selectedSetKey: undefined }));
               }

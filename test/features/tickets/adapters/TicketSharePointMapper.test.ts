@@ -2,6 +2,7 @@ import {
   mapSharePointTicket,
   mapSharePointTickets,
   STANDARD_TICKET_SELECT_FIELDS,
+  TICKET_EXPAND_FIELDS,
 } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointMapper";
 import {
   serializeTicketCreate,
@@ -9,6 +10,52 @@ import {
 } from "../../../../src/features/tickets/adapters/sharepointAdapter/TicketSharePointSerializer";
 
 describe("mapSharePointTicket", () => {
+  it("dual-writes the canonical channel lookup and legacy snapshot", () => {
+    const payload = serializeTicketCreate({
+      id: 0,
+      ticketCode: "TSS-2026-CHANNEL-01",
+      subject: "Channel identity",
+      description: "Verify channel lookup and snapshot.",
+      source: "Phone",
+      channelId: 7,
+      status: "New",
+      requesterEmail: "requester@ctin.vn",
+      createdAt: new Date("2026-09-15T08:00:00.000Z"),
+    });
+
+    expect(payload).toMatchObject({ Channel: "Phone", ChannelIdId: 7 });
+  });
+
+  it("prefers the channel lookup code while retaining legacy-only read compatibility", () => {
+    const canonical = mapSharePointTicket({
+      Id: 92,
+      TicketCode: "TSS-2026-0092",
+      Subject: "Canonical channel",
+      Status: "New",
+      Channel: "Manual",
+      ChannelIdId: 7,
+      ChannelId: { Id: 7, Title: "Điện thoại", ChannelCode: "Phone" },
+      ApprovalStatus: "NotRequired",
+      Created: "2026-09-15T08:00:00.000Z",
+    });
+    const legacy = mapSharePointTicket({
+      Id: 93,
+      TicketCode: "TSS-2026-0093",
+      Subject: "Legacy channel",
+      Status: "New",
+      Channel: "Manual",
+      ApprovalStatus: "NotRequired",
+      Created: "2026-09-15T08:00:00.000Z",
+    });
+
+    expect(canonical).toMatchObject({ channelId: 7, source: "Phone" });
+    expect(legacy).toMatchObject({ source: "Manual" });
+    expect(TICKET_EXPAND_FIELDS).toContain("ChannelId");
+    expect(STANDARD_TICKET_SELECT_FIELDS).toEqual(expect.arrayContaining([
+      "ChannelIdId", "ChannelId/Id", "ChannelId/ChannelCode",
+    ]));
+  });
+
   it("writes CustomerId as a lookup id and CustomerCode only as its creation snapshot", () => {
     const payload = serializeTicketCreate({
       id: 0,

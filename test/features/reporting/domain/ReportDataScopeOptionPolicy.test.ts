@@ -58,4 +58,47 @@ describe("ReportDataScopeOptionPolicy", () => {
       regionAllScope,
     )).toEqual(customerHierarchy);
   });
+
+  it("matches an English region grant against Vietnamese SharePoint region labels", () => {
+    const vnSnapshot: IReportFilterOptionSnapshot = {
+      ...snapshot,
+      regions: [{ key: "Miền Trung", label: "Miền Trung", customerIds: [13] }],
+      customers: [{ id: 13, key: "CUS-T", label: "Khách hàng Trung", regionKey: "Miền Trung" }],
+      projects: [{ id: 23, key: "PRJ-T", label: "Dự án Trung", customerId: 13 }],
+    };
+    const centralScope: IReportEffectiveDataScope = {
+      ...regionAllScope,
+      regions: ["Central"],
+      grants: [{ permissionSetCode: "ADM_SYS_ADMIN", scopeType: "Region", keys: ["Central"] }],
+    };
+
+    const restricted = new ReportDataScopeOptionPolicy().restrict(vnSnapshot, centralScope);
+
+    expect(restricted.regions).toEqual(vnSnapshot.regions);
+    expect(restricted.customers).toEqual(vnSnapshot.customers);
+    expect(restricted.projects).toEqual(vnSnapshot.projects);
+  });
+
+  it("keeps nationwide-scoped customers visible to a single-region grant", () => {
+    const nationwideSnapshot: IReportFilterOptionSnapshot = {
+      ...snapshot,
+      regions: [{ key: "Toàn quốc", label: "Toàn quốc", customerIds: [14] }],
+      customers: [
+        { id: 14, key: "CUS-NW", label: "Khách hàng toàn quốc", regionKey: "Toàn quốc" },
+        { id: 11, key: "CUS-N", label: "Khách hàng Bắc", regionKey: "North" },
+      ],
+      projects: [{ id: 24, key: "PRJ-NW", label: "Dự án toàn quốc", customerId: 14 }],
+    };
+    const centralScope: IReportEffectiveDataScope = {
+      ...regionAllScope,
+      regions: ["Central"],
+      grants: [{ permissionSetCode: "ADM_SYS_ADMIN", scopeType: "Region", keys: ["Central"] }],
+    };
+
+    const restricted = new ReportDataScopeOptionPolicy().restrict(nationwideSnapshot, centralScope);
+
+    expect(restricted.regions).toEqual(nationwideSnapshot.regions);
+    expect(restricted.customers).toEqual([nationwideSnapshot.customers[0]]);
+    expect(restricted.projects).toEqual(nationwideSnapshot.projects);
+  });
 });

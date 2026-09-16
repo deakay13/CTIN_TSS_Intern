@@ -9,10 +9,15 @@ import {
 import SupportCategoryRepository from "@features/supportCatalog/repositories/SupportCategoryRepository";
 import SupportProjectRepository from "@features/supportCatalog/repositories/SupportProjectRepository";
 import SharePointSupportCatalogManagement from "@features/supportCatalog/services/SharePointSupportCatalogManagement";
+import TicketChannelRepository from "@features/supportCatalog/repositories/TicketChannelRepository";
 
 export const useSharePointMdmRuntime = (context: WebPartContext) => {
   const supportCatalog = React.useMemo(
     () => new SharePointSupportCatalogManagement(context),
+    [context],
+  );
+  const ticketChannelRepository = React.useMemo(
+    () => new TicketChannelRepository(context),
     [context],
   );
 
@@ -57,6 +62,7 @@ export const useSharePointMdmRuntime = (context: WebPartContext) => {
     importSchemas,
     importSources,
     supportCatalog,
+    ticketChannelRepository,
     supportCategories: categories as any,
     supportImportDataSource,
     supportProjects: projects as any,

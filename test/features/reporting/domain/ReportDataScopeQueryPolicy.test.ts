@@ -78,6 +78,44 @@ describe("ReportDataScopeQueryPolicy", () => {
     });
   });
 
+  it("matches an English region grant against a Vietnamese SharePoint region label", async () => {
+    const policy = new ReportDataScopeQueryPolicy();
+    const vnOptions: IReportFilterOptionSnapshot = {
+      ...options,
+      customers: [
+        { id: 13, key: "CUS-T", label: "Khách hàng Trung", regionKey: "Miền Trung" },
+      ],
+    };
+
+    await expect(policy.forScope(scope({ regions: ["Central"] }), vnOptions)).resolves.toEqual({
+      all: false,
+      customerIds: [13],
+      projectIds: [],
+      teamIds: [],
+      participantTicketIds: [],
+    });
+  });
+
+  it("includes nationwide-scoped customers for any single-region grant", async () => {
+    const policy = new ReportDataScopeQueryPolicy();
+    const nationwideOptions: IReportFilterOptionSnapshot = {
+      ...options,
+      customers: [
+        { id: 13, key: "CUS-T", label: "Khách hàng Trung", regionKey: "Miền Trung" },
+        { id: 14, key: "CUS-NW", label: "Khách hàng toàn quốc", regionKey: "Toàn quốc" },
+        { id: 15, key: "CUS-N", label: "Khách hàng Bắc", regionKey: "North" },
+      ],
+    };
+
+    await expect(policy.forScope(scope({ regions: ["Central"] }), nationwideOptions)).resolves.toEqual({
+      all: false,
+      customerIds: [13, 14],
+      projectIds: [],
+      teamIds: [],
+      participantTicketIds: [],
+    });
+  });
+
   it("fails closed for a participant grant without a verified provider or an empty effective scope", async () => {
     await expect(new ReportDataScopeQueryPolicy().forScope(
       scope({ participating: true }), options,

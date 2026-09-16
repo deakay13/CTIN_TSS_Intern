@@ -1,3 +1,5 @@
+import { normalizeRegionCode } from '@features/supportCore';
+
 import { EffectiveDataScopeExpression, IDataScopeResourceSnapshot } from '../models';
 
 const equalsNormalized = (left?: string, right?: string): boolean =>
@@ -5,6 +7,19 @@ const equalsNormalized = (left?: string, right?: string): boolean =>
 
 const includesNormalized = (values: string[] | undefined, candidate?: string): boolean =>
   Boolean(candidate && values?.some((value) => equalsNormalized(value, candidate)));
+
+/**
+ * Region keys mix English codes ("Central") with raw SharePoint region text
+ * ("Miền Trung", "Toàn quốc"). A resource explicitly tagged nationwide/all
+ * matches any single-region scope; anything else falls back to normalized
+ * code equality. A resource with no region at all still fails closed.
+ */
+const regionMatches = (scopedRegions: string[] | undefined, resourceRegionKey?: string): boolean => {
+  if (!scopedRegions || scopedRegions.length === 0 || !resourceRegionKey) return false;
+  const normalizedResource = normalizeRegionCode(resourceRegionKey);
+  if (normalizedResource === 'NATIONWIDE' || normalizedResource === 'ALL') return true;
+  return scopedRegions.some((value) => normalizeRegionCode(value) === normalizedResource);
+};
 
 export class AuthorizationPolicy {
   public isResourceAllowed(
@@ -16,7 +31,7 @@ export class AuthorizationPolicy {
       return true;
     }
 
-    if (includesNormalized(effectiveScope.keyedScopes.Region, resource.regionKey)) return true;
+    if (regionMatches(effectiveScope.keyedScopes.Region, resource.regionKey)) return true;
     if (includesNormalized(effectiveScope.keyedScopes.Team, resource.assignedTeamKey)) return true;
     if (includesNormalized(effectiveScope.keyedScopes.Project, resource.projectKey)) return true;
     if (includesNormalized(effectiveScope.keyedScopes.Customer, resource.customerKey)) return true;

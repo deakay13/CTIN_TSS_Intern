@@ -2,6 +2,7 @@ import type { WebPartContext } from '@microsoft/sp-webpart-base';
 
 import { ENV_TSS_TARGET_SITE_URL } from '@config/EnvConfig';
 import ListRepository from '@core/repositories/ListRepository';
+import { normalizeRegionCode } from '@features/supportCore';
 
 import type { EffectiveDataScopeExpression } from '../domain/models';
 import type { IDataScopePreviewTicket } from '../domain/evaluators/TicketDataScopeFilterEngine';
@@ -52,83 +53,37 @@ export class SharePointDataScopePreviewRepository
   }
 
   public async loadPage(request: IDataScopePreviewLoadRequest): Promise<IDataScopePreviewPage> {
-    try {
-      this.assertRequest(request);
-      const email = request.testUserEmail.trim().toLowerCase();
-      const participantTicketIds = request.effectiveScope.dynamicScopes.includes('Participating')
-        ? await this.loadParticipantTicketIds(email, request.signal)
-        : [];
+    this.assertRequest(request);
+    const email = request.testUserEmail.trim().toLowerCase();
+    const participantTicketIds = request.effectiveScope.dynamicScopes.includes('Participating')
+      ? await this.loadParticipantTicketIds(email, request.signal)
+      : [];
 
-      const resolvedScope = await this.resolveScope(request.effectiveScope, participantTicketIds, request.signal);
-      const filterClause = this.queryBuilder.ticket(request.effectiveScope, email, resolvedScope);
+    const resolvedScope = await this.resolveScope(request.effectiveScope, participantTicketIds, request.signal);
+    const filterClause = this.queryBuilder.ticket(request.effectiveScope, email, resolvedScope);
 
-      console.log(
-        '[DATA_SCOPE_PREVIEW_DEBUG] SharePointDataScopePreviewRepository.loadPage START:',
-        JSON.stringify(
-          {
-            email,
-            effectiveScope: request.effectiveScope,
-            resolvedScope,
-            generatedODataFilter: filterClause,
-          },
-          null,
-          2
-        )
+    const page = request.continuationToken
+      ? await this.getItemsByUrl<Record<string, unknown>>(request.continuationToken, request.signal)
+      : await this.getItems<Record<string, unknown>>(
+        DATA_SCOPE_PREVIEW_LISTS.tickets,
+        {
+          select: TICKET_SELECT,
+          expand: TICKET_EXPAND,
+          filter: filterClause,
+          orderBy: [{ field: 'Id', ascending: false }],
+          top: DATA_SCOPE_PREVIEW_PAGE_SIZE,
+        },
+        request.signal,
       );
 
-      const page = request.continuationToken
-        ? await this.getItemsByUrl<Record<string, unknown>>(request.continuationToken, request.signal)
-        : await this.getItems<Record<string, unknown>>(
-          DATA_SCOPE_PREVIEW_LISTS.tickets,
-          {
-            select: TICKET_SELECT,
-            expand: TICKET_EXPAND,
-            filter: filterClause,
-            orderBy: [{ field: 'Id', ascending: false }],
-            top: DATA_SCOPE_PREVIEW_PAGE_SIZE,
-          },
-          request.signal,
-        );
+    const customersById = await this.loadCustomersForTickets(page.items, request.signal);
+    const participantSet = new Set(participantTicketIds);
+    const mappedTickets = page.items.map((row) => this.mapTicket(row, email, participantSet, customersById));
 
-      const customersById = await this.loadCustomersForTickets(page.items, request.signal);
-      const participantSet = new Set(participantTicketIds);
-      const mappedTickets = page.items.map((row) => this.mapTicket(row, email, participantSet, customersById));
-
-      console.log(
-        '[DATA_SCOPE_PREVIEW_DEBUG] SharePointDataScopePreviewRepository.loadPage SUCCESS:',
-        JSON.stringify(
-          {
-            count: mappedTickets.length,
-            nextLink: page.nextLink,
-          },
-          null,
-          2
-        )
-      );
-
-      return {
-        tickets: mappedTickets,
-        continuationToken: page.nextLink,
-      };
-    } catch (error) {
-      console.error(
-        '[DATA_SCOPE_PREVIEW_DEBUG] SharePointDataScopePreviewRepository.loadPage EXCEPTION:',
-        JSON.stringify(
-          {
-            errorMessage: error instanceof Error ? error.message : String(error),
-            errorStack: error instanceof Error ? error.stack : undefined,
-            request: {
-              testUserEmail: request.testUserEmail,
-              effectiveScope: request.effectiveScope,
-            },
-          },
-          null,
-          2
-        ),
-        error
-      );
-      throw error;
-    }
+    return {
+      tickets: mappedTickets,
+      continuationToken: page.nextLink,
+    };
   }
 
   private async resolveScope(
@@ -139,39 +94,46 @@ export class SharePointDataScopePreviewRepository
     if (scope.all || scope.isSystemAdmin) {
       return { customerIds: [], projectIds: [], teamIds: [], participantTicketIds: [] };
     }
-    const regionKeys = this.expandRegionKeys(scope.keyedScopes.Region || []);
     const [customerIds, regionCustomerIds, projectIds, teamIds] = await Promise.all([
       this.resolveLookupIds(DATA_SCOPE_PREVIEW_LISTS.customers, DATA_SCOPE_PREVIEW_FIELDS.customer.code, scope.keyedScopes.Customer || [], signal),
-      this.resolveLookupIds(DATA_SCOPE_PREVIEW_LISTS.customers, DATA_SCOPE_PREVIEW_FIELDS.customer.region, regionKeys, signal),
+      this.resolveRegionCustomerIds(scope.keyedScopes.Region || [], signal),
       this.resolveLookupIds(DATA_SCOPE_PREVIEW_LISTS.projects, DATA_SCOPE_PREVIEW_FIELDS.project.code, scope.keyedScopes.Project || [], signal),
       this.resolveLookupIds(DATA_SCOPE_PREVIEW_LISTS.supportTeams, DATA_SCOPE_PREVIEW_FIELDS.team.code, scope.keyedScopes.Team || [], signal),
     ]);
 
-    const result = {
+    return {
       customerIds: this.uniqueIds(customerIds.concat(regionCustomerIds)),
       projectIds,
       teamIds,
       participantTicketIds: this.uniqueIds(participantTicketIds),
     };
+  }
 
-    console.log(
-      '[DATA_SCOPE_PREVIEW_DEBUG] SharePointDataScopePreviewRepository.resolveScope RESULT:',
-      JSON.stringify(
-        {
-          keyedScopes: scope.keyedScopes,
-          customerIds,
-          regionCustomerIds,
-          projectIds,
-          teamIds,
-          participantTicketIds,
-          resolvedResult: result,
-        },
-        null,
-        2
-      )
+  /**
+   * Region scope keys mix English codes ("Central") with raw SharePoint
+   * region text ("Miền Trung", "Toàn quốc"). A literal OData equality
+   * filter against TSS_Customers.Region would miss that mapping entirely,
+   * so this loads every customer's region once and matches client-side
+   * with normalizeRegionCode, treating a nationwide-tagged customer
+   * ("Toàn quốc") as visible to any single-region scope.
+   */
+  private async resolveRegionCustomerIds(
+    regionKeys: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<number[]> {
+    const scopedRegions = new Set(regionKeys.map(normalizeRegionCode).filter(Boolean));
+    if (scopedRegions.size === 0) return [];
+    const rows = await this.getAllItems<ICustomerRow>(DATA_SCOPE_PREVIEW_LISTS.customers, {
+      select: ['Id', DATA_SCOPE_PREVIEW_FIELDS.customer.region],
+    }, signal);
+    return this.uniqueIds(
+      rows
+        .filter((row) => {
+          const region = normalizeRegionCode(typeof row.Region === 'string' ? row.Region : undefined);
+          return region === 'NATIONWIDE' || region === 'ALL' || scopedRegions.has(region);
+        })
+        .map((row) => this.requiredId(row.Id, `${DATA_SCOPE_PREVIEW_LISTS.customers}.Id`)),
     );
-
-    return result;
   }
 
   private async resolveLookupIds(
@@ -230,10 +192,12 @@ export class SharePointDataScopePreviewRepository
     tickets: readonly Record<string, unknown>[],
     signal?: AbortSignal,
   ): Promise<Map<number, ICustomerRow>> {
-    const customerIds = this.uniqueIds(tickets.map((ticket) => {
-      const customer = this.requiredRecord(ticket.CustomerId, 'TSS_Tickets.CustomerId');
-      return this.requiredId(customer.Id, 'TSS_Tickets.CustomerId.Id');
-    }));
+    const customerIds = this.uniqueIds(
+      tickets
+        .map((ticket) => this.optionalRecord(ticket.CustomerId, 'TSS_Tickets.CustomerId'))
+        .filter((customer): customer is Record<string, unknown> => Boolean(customer))
+        .map((customer) => this.requiredId(customer.Id, 'TSS_Tickets.CustomerId.Id')),
+    );
     if (customerIds.length === 0) return new Map();
     const filter = customerIds.length === 1
       ? `Id eq ${customerIds[0]}`
@@ -269,43 +233,24 @@ export class SharePointDataScopePreviewRepository
     customersById: ReadonlyMap<number, ICustomerRow>,
   ): IDataScopePreviewTicket {
     const id = this.requiredId(row.Id, 'TSS_Tickets.Id');
-    const customer = this.requiredRecord(row.CustomerId, 'TSS_Tickets.CustomerId');
-    const project = this.requiredRecord(row.ProjectId, 'TSS_Tickets.ProjectId');
-    const author = this.requiredRecord(row.Author, 'TSS_Tickets.Author');
-    const customerId = this.requiredId(customer.Id, 'TSS_Tickets.CustomerId.Id');
-    const customerDetail = customersById.get(customerId);
-    if (!customerDetail) throw new Error('TSS_Customers row is missing.');
+    const customer = this.optionalRecord(row.CustomerId, 'TSS_Tickets.CustomerId');
+    const project = this.optionalRecord(row.ProjectId, 'TSS_Tickets.ProjectId');
+    const author = this.optionalRecord(row.Author, 'TSS_Tickets.Author');
+    const customerId = customer ? this.requiredId(customer.Id, 'TSS_Tickets.CustomerId.Id') : undefined;
+    const customerDetail = customerId !== undefined ? customersById.get(customerId) : undefined;
     const team = this.optionalRecord(row.AssignedTeamId, 'TSS_Tickets.AssignedTeamId');
     const assignee = this.optionalRecord(row.PrimaryAssignee, 'TSS_Tickets.PrimaryAssignee');
     const mapped = {
       id,
       ticketNumber: this.requiredText(row.TicketCode, 'TSS_Tickets.TicketCode'),
-      customerKey: this.requiredText(customerDetail.CustomerCode, 'TSS_Customers.CustomerCode'),
-      regionKey: this.requiredText(customerDetail.Region, 'TSS_Customers.Region'),
-      projectKey: this.requiredText(project.ProjectCode, 'TSS_Tickets.ProjectId.ProjectCode'),
+      customerKey: customerDetail ? this.requiredText(customerDetail.CustomerCode, 'TSS_Customers.CustomerCode') : undefined,
+      regionKey: customerDetail ? this.requiredText(customerDetail.Region, 'TSS_Customers.Region') : undefined,
+      projectKey: project ? this.requiredText(project.ProjectCode, 'TSS_Tickets.ProjectId.ProjectCode') : undefined,
       assignedTeamKey: team ? this.requiredText(team.TeamCode, 'TSS_Tickets.AssignedTeamId.TeamCode') : undefined,
-      createdByEmail: this.requiredEmail(author.EMail, 'TSS_Tickets.Author.EMail'),
+      createdByEmail: author ? this.requiredEmail(author.EMail, 'TSS_Tickets.Author.EMail') : undefined,
       primaryAssigneeEmail: assignee ? this.requiredEmail(assignee.EMail, 'TSS_Tickets.PrimaryAssignee.EMail') : undefined,
       participantEmails: participantTicketIds.has(id) ? [testUserEmail] : [],
     };
-
-    console.log(
-      '[DATA_SCOPE_PREVIEW_DEBUG] SharePointDataScopePreviewRepository.mapTicket:',
-      JSON.stringify(
-        {
-          id,
-          ticketCode: row.TicketCode,
-          rawAuthor: row.Author,
-          authorEMail: author?.EMail,
-          rawPrimaryAssignee: row.PrimaryAssignee,
-          assigneeEMail: assignee?.EMail,
-          projectCode: project?.ProjectCode,
-          mappedTicket: mapped,
-        },
-        null,
-        2
-      )
-    );
 
     return mapped;
   }
@@ -352,26 +297,6 @@ export class SharePointDataScopePreviewRepository
   private optionalRecord(value: unknown, field: string): Record<string, unknown> | undefined {
     if (value === undefined || value === null) return undefined;
     return this.requiredRecord(value, field);
-  }
-
-  private expandRegionKeys(keys: readonly string[]): string[] {
-    const result: string[] = [];
-    keys.forEach((key) => {
-      if (typeof key !== 'string' || !key.trim()) return;
-      const trimmed = key.trim();
-      result.push(trimmed);
-      const lower = trimmed.toLowerCase();
-      if (lower === 'north' || lower === 'bắc' || lower === 'miền bắc') {
-        result.push('North', 'Bắc', 'Miền Bắc');
-      } else if (lower === 'central' || lower === 'trung' || lower === 'miền trung') {
-        result.push('Central', 'Trung', 'Miền Trung');
-      } else if (lower === 'south' || lower === 'nam' || lower === 'miền nam') {
-        result.push('South', 'Nam', 'Miền Nam');
-      } else if (lower === 'all' || lower === 'national' || lower === 'toàn quốc') {
-        result.push('All', 'Toàn quốc');
-      }
-    });
-    return Array.from(new Set(result));
   }
 }
 

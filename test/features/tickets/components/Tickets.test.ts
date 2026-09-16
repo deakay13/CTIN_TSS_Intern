@@ -436,4 +436,26 @@ describe("Tickets", () => {
     expect(pageState.props.action?.label).toBe("Thử lại");
     renderer.unmount();
   });
+
+  it("renders inline alert inside alertWrapper with tableAlert styling when data quality issue is present", () => {
+    const renderer = create(
+      React.createElement(Tickets, {
+        queue: "active",
+        isLoading: false,
+        isCountLoading: false,
+        items: tickets,
+        dataQualityIssueCount: 2,
+        onQueueChange: jest.fn(),
+        onOpenTicket: jest.fn(),
+        onCreateTicket: jest.fn(),
+      }),
+    );
+
+    const alert = renderer.root.findByProps({ type: "warning" });
+    expect(alert).toBeDefined();
+    expect(alert.props.className).toBe("tableAlert");
+    const parent = alert.parent;
+    expect(parent?.props.className).toBe("alertWrapper");
+    renderer.unmount();
+  });
 });

@@ -7,7 +7,9 @@ export type TicketFormErrors = Partial<Record<TicketFormField, string>>;
 const REQUESTER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Pure intake validation; catalog and serial resolver errors are supplied by injected integrations. */
-export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors => {
+export const validateTicketForm = (
+  values: ITicketFormValues,
+): TicketFormErrors => {
   const errors: TicketFormErrors = {};
   if (!values.summary.trim()) errors.summary = "Vui lòng nhập tiêu đề yêu cầu.";
   if (!values.description?.trim()) errors.description = "Vui lòng nhập mô tả yêu cầu.";
@@ -17,7 +19,7 @@ export const validateTicketForm = (values: ITicketFormValues): TicketFormErrors 
     errors.requesterEmail = "Email người yêu cầu không đúng định dạng.";
   }
   if (values.source === "Email" && !values.requesterEmail.trim()) {
-    errors.requesterEmail = "Kênh Email yêu cầu phải có email người yêu cầu.";
+    errors.requesterEmail = "Kênh tiếp nhận đã chọn yêu cầu phải có email người yêu cầu.";
   }
   if (!values.source) errors.source = "Vui lòng chọn kênh tiếp nhận.";
 

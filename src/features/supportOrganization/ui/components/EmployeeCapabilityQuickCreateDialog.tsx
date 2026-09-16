@@ -82,7 +82,7 @@ export const EmployeeCapabilityQuickCreateDialog: React.FC<
         onClose={onDismiss}
         title="Bổ sung năng lực"
         headerIcon="PeopleAdd"
-        width="wide"
+        width="extra-wide"
       >
         <PageState kind="loading" message="Đang tải dữ liệu năng lực..." />
       </SidePanel>
@@ -96,7 +96,7 @@ export const EmployeeCapabilityQuickCreateDialog: React.FC<
         onClose={onDismiss}
         title="Bổ sung năng lực"
         headerIcon="PeopleAdd"
-        width="wide"
+        width="extra-wide"
       >
         <PageState
           kind="error"

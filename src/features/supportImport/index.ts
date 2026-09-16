@@ -52,4 +52,12 @@ export {
   ImportBatchLogRepository,
 } from "./repositories/ImportBatchLogRepository";
 export type { IImportBatchLogRepository, IImportBatchAttachment } from "./repositories/ImportBatchLogRepository";
+export { default as CustomerImportModal } from "./components/CustomerImportModal";
+export { default as CustomerImportService } from "./services/CustomerImportService";
+export { default as SharePointCustomerImportRepository } from "./repositories/SharePointCustomerImportRepository";
+export type {
+  ICustomerImportPreview,
+  ICustomerImportResult,
+  ICustomerImportService,
+} from "./models/ICustomerImport";
 

@@ -82,6 +82,19 @@ export const REPORT_ACTIVITY_PERSISTENCE_STATES = {
 export const REPORT_PAGE_SIZE = 500;
 /** Keeps OData URL length and lookup predicates bounded for related report facts. */
 export const REPORT_SOURCE_ID_CHUNK_SIZE = 50;
+/**
+ * Upper bound on the raw (pre-encoding) length of a single $filter clause.
+ * A wide data scope (many customer/project/team ids) shrinks how many
+ * ticket ids can safely share a chunk, so callers must size chunks against
+ * the actual filter string rather than a raw id count alone. Sized from the
+ * observed failure: a 50-ticket-id chunk plus a 31-customer-id scope
+ * produced a 1203-char raw filter that URL-encoded to ~1850 chars and, with
+ * $select/$expand/$orderby overhead (~560 chars), a ~2410-char request URL
+ * — over IIS's default 2048 maxQueryStringLength. 800 raw chars keeps the
+ * encoded request comfortably under that default even with the fixed
+ * overhead included.
+ */
+export const REPORT_SOURCE_MAX_FILTER_LENGTH = 800;
 export const REPORT_PARTICIPANT_SCOPE_MAX_TICKET_IDS = 100;
 export const REPORT_MAX_TICKETS = 5000;
 export const REPORT_MAX_RELATED_ROWS = 25000;

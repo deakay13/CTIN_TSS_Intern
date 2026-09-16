@@ -1,12 +1,20 @@
 import type { WebPartContext } from "@microsoft/sp-webpart-base";
 
 const canViewFrm = jest.fn();
+const canReadTicket = jest.fn();
 const runtime = {
   marker: "shared-runtime",
   frm: {
     status: "ready",
     services: {},
     authorization: { can: canViewFrm },
+  },
+  platform: {
+    ticketAccessLoading: false,
+    ticketAccessError: undefined as string | undefined,
+    ticketUiRuntime: {
+      access: { canAction: canReadTicket },
+    },
   },
 };
 const rmaRuntime = { marker: "rma-runtime" } as any;
@@ -36,8 +44,12 @@ describe("useTssPageModules", () => {
     calls.splice(0, calls.length);
     canViewFrm.mockReset();
     canViewFrm.mockReturnValue(true);
+    canReadTicket.mockReset();
+    canReadTicket.mockReturnValue(true);
     runtime.frm.status = "ready";
     runtime.frm.services = {};
+    runtime.platform.ticketAccessLoading = false;
+    runtime.platform.ticketAccessError = undefined;
   });
 
   it("threads the exact context into platform composition without changing hook order", () => {
@@ -55,13 +67,13 @@ describe("useTssPageModules", () => {
 
     const result = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
 
-    expect(result.hiddenSidebarItems).toEqual(["frmTemplates", "frmEmailTemplates"]);
+    expect(result.runtimePermissions.frmTemplateView).toBe(false);
   });
 
   it("keeps the FRM sidebar group when ViewTemplates is granted", () => {
     const result = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
 
-    expect(result.hiddenSidebarItems).toEqual([]);
+    expect(result.runtimePermissions.frmTemplateView).toBe(true);
   });
 
   it("does not report a false denial while the FRM runtime is loading", () => {
@@ -70,7 +82,18 @@ describe("useTssPageModules", () => {
 
     const result = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
 
-    expect(result.hiddenSidebarItems).toEqual([]);
+    expect(result.runtimePermissions.frmTemplateView).toBeUndefined();
     expect(canViewFrm).not.toHaveBeenCalled();
+  });
+
+  it("exposes ticket.read only after the Ticket access state is resolved", () => {
+    canReadTicket.mockReturnValue(false);
+
+    const denied = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
+    expect(denied.runtimePermissions.ticketRead).toBe(false);
+
+    runtime.platform.ticketAccessLoading = true;
+    const loading = useTssPageModules({} as WebPartContext, {} as any, rmaRuntime);
+    expect(loading.runtimePermissions.ticketRead).toBeUndefined();
   });
 });

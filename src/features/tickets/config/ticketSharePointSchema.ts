@@ -2,6 +2,8 @@ export const TICKET_FIELDS = {
   id: "Id",
   ticketNumber: "TicketCode",
   source: "Channel",
+  channelLookup: "ChannelId",
+  channelLookupId: "ChannelIdId",
   status: "Status",
   // SharePoint keeps the built-in Title column required on TSS_Tickets.
   // Subject remains the application-facing title; write both values on create.

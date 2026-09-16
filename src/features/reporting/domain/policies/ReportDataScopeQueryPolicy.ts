@@ -1,3 +1,5 @@
+import { normalizeRegionCode } from "@features/supportCore";
+
 import type { IReportAuthorizedRequest } from "../models/ReportAuthorizedRequest";
 import type { IReportEffectiveDataScope } from "../models/ReportAuthorization";
 import type { IReportFilterOptionSnapshot } from "../models/ReportFilterOptions";
@@ -84,13 +86,19 @@ export class ReportDataScopeQueryPolicy {
     const customerIds = new Set<number>();
     const projectIds = new Set<number>();
     const teamIds = new Set<number>();
-    const scopedRegions = new Set(scope.regions.map(normalize));
-    const hasAllRegions = scopedRegions.has("all");
+    const scopedRegions = new Set(scope.regions.map(normalizeRegionCode));
+    const hasAllRegions = scopedRegions.has("ALL");
     const scopedCustomers = new Set(scope.customers.map(normalize));
     const scopedProjects = new Set(scope.projects.map(normalize));
     const scopedTeams = new Set(scope.teams.map(normalize));
     options.customers.forEach((customer) => {
-      if (hasAllRegions || scopedRegions.has(normalize(customer.regionKey)) || scopedCustomers.has(normalize(customer.key))) {
+      const customerRegion = normalizeRegionCode(customer.regionKey);
+      const regionMatches = hasAllRegions
+        || customerRegion === "NATIONWIDE"
+        || customerRegion === "ALL"
+        || !customerRegion
+        || scopedRegions.has(customerRegion);
+      if (regionMatches || scopedCustomers.has(normalize(customer.key))) {
         customerIds.add(customer.id);
       }
     });

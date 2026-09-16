@@ -31,6 +31,12 @@ export interface ITicketTypeOption {
   readonly isActive: boolean;
 }
 
+export interface ITicketChannelOption {
+  readonly id: number;
+  readonly code: string;
+  readonly label: string;
+}
+
 export interface ITicketTeamMemberOption {
   readonly userId: string;
   readonly userName: string;
@@ -46,7 +52,22 @@ export interface ITicketTeamMemberOption {
 }
 
 export interface ITicketCatalogGateway {
-  getCustomers(): Promise<readonly { id: number; code: string; name: string; region?: string; isActive: boolean }[]>;
+  getTicketChannels?(): Promise<readonly ITicketChannelOption[]>;
+  getCustomers(): Promise<readonly { id: number; code: string; name: string; email?: string; region?: string; isActive: boolean }[]>;
+  createCustomer?(customer: {
+    code: string;
+    name: string;
+    email?: string;
+    phone?: string;
+    region?: string;
+  }): Promise<{ id: number; code: string; name: string; email?: string; region?: string; isActive: boolean }>;
+  /** Lightweight autocomplete history for the requester-email field; not linked to a real Customer record. */
+  getRequesterEmailSuggestions?(): Promise<readonly { email: string; displayName: string; customerCode?: string }[]>;
+  saveRequesterEmailSuggestion?(input: {
+    email: string;
+    displayName?: string;
+    customerCode?: string;
+  }): Promise<{ email: string; displayName: string; customerCode?: string }>;
   getProjects(customerId: number): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getAllProjects?(): Promise<readonly { id: number; customerId: number; code: string; name: string; region?: string; isActive: boolean }[]>;
   getDevices(projectId: number): Promise<readonly { id: number; projectId: number; code: string; name?: string; serialNumber: string; isActive: boolean }[]>;

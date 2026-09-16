@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 
 jest.mock('@fluentui/react', () => {
@@ -27,12 +29,36 @@ jest.mock('@fluentui/react', () => {
   };
 });
 
+jest.mock('@core/ui', () => {
+  const React = require('react');
+  return {
+    DataTable: ({ items, columns, ...props }: any) => React.createElement(
+      'data-table',
+      { ...props, items },
+      items.flatMap((item: any) => columns.map((column: any) => React.createElement(
+        React.Fragment,
+        { key: `${item.id}-${column.id}` },
+        column.render ? column.render(item) : null,
+      ))),
+    ),
+  };
+});
+
+jest.mock('@core/ui/SearchBox/SearchBox', () => {
+  const React = require('react');
+  return {
+    __esModule: true,
+    default: (props: any) => React.createElement('search-box', props),
+  };
+});
+
 jest.mock('@core/hooks', () => ({ useIsMobile: jest.fn(), useResetScroll: jest.fn() }));
 jest.mock('@core/ui/Modal', () => {
   const React = require('react');
   return {
     Modal: (props: any) => React.createElement('modal', props, props.children),
     ModalDangerButton: (props: any) => React.createElement('modal-danger-button', props, props.children),
+    ModalPrimaryButton: (props: any) => React.createElement('modal-primary-button', props, props.children),
     ModalSecondaryButton: (props: any) => React.createElement('modal-secondary-button', props, props.children),
   };
 });
@@ -50,6 +76,28 @@ const assignment: PermissionAssignment = {
   dataScopeJson: '{"scopeType":"Region","keys":["North"]}',
   isActive: true,
 };
+
+const assignments: PermissionAssignment[] = [
+  assignment,
+  {
+    id: 13,
+    principalKey: 'kybh@ctin.vn',
+    principalType: 'User',
+    permissionSetId: 2,
+    permissionSetCode: 'TKT_SUPPORT_ENGINEER',
+    dataScopeJson: '{}',
+    isActive: true,
+  },
+  {
+    id: 14,
+    principalKey: 'support-team-north',
+    principalType: 'SupportTeam',
+    permissionSetId: 2,
+    permissionSetCode: 'TKT_SUPPORT_ENGINEER',
+    dataScopeJson: '{}',
+    isActive: false,
+  },
+];
 
 const renderTable = (onViewScope = jest.fn()): { renderer: ReactTestRenderer; onViewScope: jest.Mock } => {
   let renderer!: ReactTestRenderer;
@@ -75,6 +123,7 @@ describe('PermissionAssignmentListTable', () => {
 
   beforeEach(() => {
     useIsMobileMock.mockReset();
+    jest.useRealTimers();
   });
 
   it('opens the exact assignment from the desktop table action', () => {
@@ -95,5 +144,101 @@ describe('PermissionAssignmentListTable', () => {
     expect(button?.props.styles.root.height).toBe(44);
     act(() => button?.props.onClick());
     expect(onViewScope).toHaveBeenCalledWith(assignment);
+  });
+
+  it('searches names without requiring Vietnamese diacritics and updates the result count', () => {
+    jest.useFakeTimers();
+    useIsMobileMock.mockReturnValue(false);
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(PermissionAssignmentListTable, {
+        assignments,
+        isLoading: false,
+        onDeactivate: async () => true,
+        onViewScope: jest.fn(),
+        resolvePrincipalName: (key: string) => key === 'minhnv@ctin.vn' ? 'Nguyễn Đức An' : undefined,
+      }));
+    });
+
+    const searchBox = renderer.root.findByType('search-box');
+    act(() => searchBox.props.onChange('nguyen duc an'));
+    act(() => jest.advanceTimersByTime(300));
+
+    expect(renderer.root.findByType('data-table').props.items).toEqual([assignments[0]]);
+    expect(renderer.root.findAllByType('text').some((node) => node.children.join('').includes('1 / 3 bản ghi'))).toBe(true);
+  });
+
+  it('combines permission set, principal type, and status filters', () => {
+    useIsMobileMock.mockReturnValue(false);
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(PermissionAssignmentListTable, {
+        assignments,
+        isLoading: false,
+        onDeactivate: async () => true,
+        onViewScope: jest.fn(),
+      }));
+    });
+
+    const dropdowns = renderer.root.findAllByType('dropdown');
+    act(() => {
+      dropdowns[0].props.onChange(undefined, { key: 'TKT_SUPPORT_ENGINEER' });
+      dropdowns[1].props.onChange(undefined, { key: 'SupportTeam' });
+      dropdowns[2].props.onChange(undefined, { key: 'inactive' });
+    });
+
+    expect(renderer.root.findByType('data-table').props.items).toEqual([assignments[2]]);
+  });
+
+  it('shows a useful no-results state and clears all active filters', () => {
+    jest.useFakeTimers();
+    useIsMobileMock.mockReturnValue(false);
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(PermissionAssignmentListTable, {
+        assignments,
+        isLoading: false,
+        onDeactivate: async () => true,
+        onViewScope: jest.fn(),
+      }));
+    });
+
+    act(() => renderer.root.findByType('search-box').props.onChange('khong-ton-tai'));
+    act(() => jest.advanceTimersByTime(300));
+
+    expect(renderer.root.findAllByType('text').some((node) => node.children.join('').includes('Không tìm thấy bản ghi phù hợp'))).toBe(true);
+
+    const clearButton = renderer.root.findAllByType('default-button').find((node) => node.props.text === 'Xóa bộ lọc');
+    act(() => clearButton?.props.onClick());
+    expect(renderer.root.findByType('data-table').props.items).toHaveLength(3);
+  });
+
+  it('keeps mobile filters collapsed until the user opens them', () => {
+    useIsMobileMock.mockReturnValue(true);
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(PermissionAssignmentListTable, {
+        assignments,
+        isLoading: false,
+        onDeactivate: async () => true,
+        onViewScope: jest.fn(),
+      }));
+    });
+
+    expect(renderer.root.findAllByType('dropdown')).toHaveLength(0);
+    const filterButton = renderer.root.findAllByType('default-button').find((node) => node.props.text === 'Bộ lọc');
+    act(() => filterButton?.props.onClick());
+    expect(renderer.root.findAllByType('dropdown')).toHaveLength(3);
+  });
+
+  it('defines layout checkpoints for desktop, tablet, and mobile', () => {
+    const stylesheet = readFileSync(
+      join(process.cwd(), 'src/features/supportAccess/ui/components/PermissionAssignmentListTable.module.scss'),
+      'utf8',
+    );
+
+    expect(stylesheet).toContain('.toolbar');
+    expect(stylesheet).toContain('@media (min-width: 769px) and (max-width: 1024px)');
+    expect(stylesheet).toContain('@media (max-width: 768px)');
   });
 });

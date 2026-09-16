@@ -349,8 +349,8 @@ export const useTktPageModule = (
               initialValues={{
                 summary: "",
                 description: "",
-                requesterName: currentUser.displayName || "",
-                requesterEmail: currentUser.email || "",
+                requesterName: "",
+                requesterEmail: "",
                 source: "Email",
                 customerId: undefined,
                 supportProjectId: undefined,

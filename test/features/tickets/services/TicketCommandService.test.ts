@@ -10,12 +10,12 @@ import {
   MockTicketSlaGateway,
   MockTicketClosureFormGateway,
 } from "@features/tickets/adapters/mock/MockTicketGateways";
-import type { ITicketActivityAttachmentGateway, ITicketAssignmentEligibilityGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
+import type { ITicketActivityAttachmentGateway, ITicketAssignmentEligibilityGateway, ITicketCatalogGateway, ITicketSlaGateway } from "@features/tickets/contracts/ITicketDependencyGateways";
 
 const actor = { userId: "user-1", email: "user1@example.com", roles: ["Agent"] };
 
 describe("TicketCommandService", () => {
-  const createService = () => {
+  const createService = (ticketCatalog?: ITicketCatalogGateway) => {
     const sla = new MockTicketSlaGateway();
     const slaWithSnapshot = sla as unknown as ITicketSlaGateway;
     const notifications = new MockTicketNotificationGateway();
@@ -39,9 +39,62 @@ describe("TicketCommandService", () => {
       undefined,
       undefined,
       assignmentEligibility,
+      ticketCatalog,
     );
     return { service, sla, notifications, store, access, routing, masterData, assignmentEligibility };
   };
+
+  it("validates a dynamic channel and persists its canonical id and code", async () => {
+    const ticketCatalog = {
+      getTicketChannels: jest.fn().mockResolvedValue([{
+        id: 7,
+        code: "Phone",
+        label: "Điện thoại",
+        requiresRequesterEmail: false,
+        isDefault: true,
+      }]),
+    } as unknown as ITicketCatalogGateway;
+    const { service } = createService(ticketCatalog);
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-09-15T08:00:00.000Z"),
+      correlationId: "corr-dynamic-channel",
+      subject: "Dynamic channel",
+      description: "Created from managed channel.",
+      source: "phone",
+      channelId: 7,
+      requesterName: "User One",
+      customerId: 1,
+      projectId: 2,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: true }));
+    expect(result.value).toEqual(expect.objectContaining({ source: "Phone", channelId: 7 }));
+  });
+
+  it("rejects a stale or deactivated channel before creating a Ticket", async () => {
+    const ticketCatalog = {
+      getTicketChannels: jest.fn().mockResolvedValue([]),
+    } as unknown as ITicketCatalogGateway;
+    const { service, store } = createService(ticketCatalog);
+
+    const result = await service.create({
+      actor,
+      occurredAt: new Date("2026-09-15T08:00:00.000Z"),
+      correlationId: "corr-stale-channel",
+      subject: "Stale channel",
+      description: "Must not persist.",
+      source: "Phone",
+      channelId: 7,
+      requesterName: "User One",
+      customerId: 1,
+      projectId: 2,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ ok: false, code: "ValidationFailed" }));
+    expect(await store.list()).toHaveLength(0);
+  });
 
   it("preserves master-data code and context for create and triage without persisting", async () => {
     const { service, store, masterData } = createService();

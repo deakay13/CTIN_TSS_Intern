@@ -122,7 +122,12 @@
 .fieldError { color: #a4262c; font-size: 13px; line-height: 1.35; }
 
 .selectField { min-width: 0; }
-.selectField :global(button[aria-haspopup="listbox"]) { min-height: 48px; border-radius: 10px; }
+.selectField :global(button[aria-haspopup="listbox"]),
+.selectField :global([class*="dropdownControl"]) {
+  box-sizing: border-box;
+  min-height: 48px;
+  border-radius: 10px;
+}
 
 .serialPickerControl :global(input[role="combobox"]) {
   box-sizing: border-box;

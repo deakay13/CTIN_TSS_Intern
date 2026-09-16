@@ -68,7 +68,10 @@ export const useMockPlatformRuntime = (
   );
 
   const ticketStore = React.useMemo(() => new MockTicketStore(), []);
-  const catalogGateway = React.useMemo(() => new MockTicketCatalogGateway(), []);
+  const catalogGateway = React.useMemo(
+    () => new MockTicketCatalogGateway(mdm.ticketChannelRepository),
+    [mdm.ticketChannelRepository],
+  );
   const activityQuery = React.useMemo(() => new MockTicketActivityQuery(), []);
   const slaReadGateway = React.useMemo(() => new MockTicketSlaReadGateway(), []);
   const capabilitiesGateway = React.useMemo(() => new MockTicketWorkflowCapabilities(), []);
@@ -103,6 +106,7 @@ export const useMockPlatformRuntime = (
       undefined,
       undefined,
       new TicketAssignmentEligibilityGateway(catalogGateway, routingGateway),
+      catalogGateway,
     );
   }, [ticketStore, catalogGateway, routingGateway]);
 

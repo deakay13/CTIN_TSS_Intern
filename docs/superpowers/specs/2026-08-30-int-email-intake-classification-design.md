@@ -4,7 +4,9 @@
 
 **Trạng thái (rà soát 2026-09-08):** Thiết kế MVP đã được chốt; source mới triển khai một phần contracts/policy/projection và hiển thị NeedsReview. Có script migration/audit cục bộ nhưng chưa có bằng chứng apply INT trên tenant. Runtime phân loại, manual review, CC và các Flow chưa hoàn tất; **chưa Done**. Theo dõi phần đã làm, lỗi còn mở và các Task 0–11 tại [kế hoạch triển khai](../plans/2026-08-30-int-email-intake-classification.md#trạng-thái-thực-tế--rà-soát-ngày-2026-09-08).
 
-**Phạm vi:** Shared Mailbox `flow.erp@ctin.vn`, ba yêu cầu INT-EMAIL-01 đến INT-EMAIL-03, Intake Queue và outbound reply của INT
+> **Lệch với thực tế đã deploy (phát hiện 2026-09-16, đọc trực tiếp export flow `TSS - Intake Email Ingestion`, `clientLastModifiedTime: 2026-09-15`):** mailbox trigger inbound thực tế là **`c_htkt@ctin.vn`** (`triggers.When_a_new_email_arrives_(V3).inputs.parameters.to`), không phải `flow.erp@ctin.vn` như phần *Phạm vi*/kiến trúc bên dưới mô tả — `flow.erp@ctin.vn` trong export chỉ xuất hiện với vai trò connection owner ghi vào SharePoint. Đồng thời dedup theo `SourceMessageId` **chưa được implement**: filter `Get_items` là chuỗi rỗng cố định (`SourceMessageId eq ''`, không nội suy `internetMessageId`) và `Create_item`/`Update_item` không ghi giá trị nào vào cột này — mọi email đến, kể cả reply, đều tạo Intake mới. Chi tiết theo dõi tại [kế hoạch triển khai](../plans/2026-08-30-int-email-intake-classification.md#trạng-thái-thực-tế--rà-soát-ngày-2026-09-08). Các đoạn `flow.erp@ctin.vn` bên dưới vẫn giữ nguyên vì mô tả **thiết kế TO-BE** (đích cần đạt), không phải hiện trạng; phần outbound sender (`flow.erp@ctin.vn` gửi reply, §6/§12) chưa có bằng chứng lệch.
+
+**Phạm vi:** Shared Mailbox `flow.erp@ctin.vn` (TO-BE — xem cảnh báo lệch thực tế ở trên), ba yêu cầu INT-EMAIL-01 đến INT-EMAIL-03, Intake Queue và outbound reply của INT
 
 ## 1. Kết luận thiết kế
 

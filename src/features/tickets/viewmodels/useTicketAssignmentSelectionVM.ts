@@ -171,7 +171,7 @@ export const useTicketAssignmentSelectionVM = ({
     || !sameKey(selectedTechnology.specializationValue, selectedSpecialization.value)
     || !sameKey(selectedTechnology.domainValue, selectedDomain?.value))
     ? "Chọn công nghệ thuộc chuyên môn đã chọn." : undefined;
-  const hasValidRoutingSelection = Boolean(effectiveRegion && selectedDomain && !specializationError && !technologyError);
+  const hasValidRoutingSelection = Boolean((effectiveRegion || isOutOfScope) && selectedDomain && !specializationError && !technologyError);
   
   const effectiveRoutingContext = React.useMemo(() => buildTicketRoutingContext({
     ...routingContext,
@@ -482,11 +482,51 @@ export const useTicketAssignmentSelectionVM = ({
   const handleEmployeeChange = (value: string): void => {
     if (sameKey(value, selectedEmployee) || (!value && !selectedEmployee)) return;
     setSelectedEmployee(value);
-    setRoutingSelection((previous) => ({ ...previous, domainKey: "", specializationKey: "", technologyKey: "" }));
+
+    if (!value) {
+      setRoutingSelection((previous) => ({ ...previous, domainKey: "", specializationKey: "", technologyKey: "" }));
+      vm.resetAssignmentForRoutingChange();
+      vm.updateField("assignedTeamId", "");
+      vm.updateField("primaryAssigneeId", "");
+      setSelectionNotice(undefined);
+      return;
+    }
+
+    const matchingCandidates = (candidatesVM.candidates || []).filter((candidate) =>
+      candidateMatchesIdentity(candidate, value)
+    );
+    const employeeTeams = baseTeamOptions.filter((team) =>
+      matchingCandidates.some((candidate) => String(candidate.teamId) === String(team.value))
+    );
+    const autoTeamId = employeeTeams.length === 1 ? String(employeeTeams[0].value) : "";
+
+    const employeeDomains = (routingTaxonomy.taxonomy?.domains || []).filter((domain) =>
+      candidatesVM.candidates?.some((candidate) =>
+        candidateMatchesIdentity(candidate, value) &&
+        filterAssignmentCandidates([candidate], { domainKey: domain.value }).length > 0
+      )
+    );
+    const autoDomainKey = employeeDomains.length === 1 ? employeeDomains[0].value : "";
+
+    setRoutingSelection((previous) => ({
+      ...previous,
+      domainKey: autoDomainKey,
+      specializationKey: "",
+      technologyKey: "",
+    }));
     vm.resetAssignmentForRoutingChange();
-    vm.updateField("assignedTeamId", "");
+    vm.updateField("assignedTeamId", autoTeamId);
     vm.updateField("primaryAssigneeId", value);
-    setSelectionNotice(value ? "Đã chọn nhân viên. Hãy chọn nhóm tham gia và lĩnh vực phù hợp; hệ thống không tự chọn thay." : undefined);
+
+    if (autoTeamId && autoDomainKey) {
+      setSelectionNotice("Đã tự động điền nhóm phụ trách và lĩnh vực duy nhất của nhân viên.");
+    } else if (autoTeamId) {
+      setSelectionNotice("Đã tự động điền nhóm phụ trách. Vui lòng chọn lĩnh vực phù hợp.");
+    } else if (autoDomainKey) {
+      setSelectionNotice("Đã tự động điền lĩnh vực. Vui lòng chọn nhóm tham gia của nhân viên.");
+    } else {
+      setSelectionNotice("Đã chọn nhân viên. Hãy chọn nhóm tham gia và lĩnh vực phù hợp; hệ thống không tự chọn thay.");
+    }
   };
   const handleTeamChange = (value: string): void => {
     vm.updateField("assignedTeamId", value);
@@ -536,7 +576,7 @@ export const useTicketAssignmentSelectionVM = ({
     : !routingTaxonomy.taxonomy ? "Chưa có danh mục lĩnh vực để phân bổ."
     : waitingForEmployee ? "Chọn nhân viên để tiếp tục phân bổ."
     : !selectedDomain ? "Chọn lĩnh vực để tìm nhân sự phù hợp."
-    : specializationError || technologyError || (!effectiveRegion ? "Chưa xác định khu vực của phiếu." : undefined)
+    : specializationError || technologyError || (!effectiveRegion && !isOutOfScope ? "Chưa xác định khu vực của phiếu." : undefined)
       || (candidateReadBlocking ? candidatesVM.error || "Đang kiểm tra nhân sự phù hợp." : undefined)
       || (routing.isLoading ? "Đang tải gợi ý phân bổ." : routing.error)
       || (isLoadingMembers ? "Đang tải thành viên của nhóm." : memberError)

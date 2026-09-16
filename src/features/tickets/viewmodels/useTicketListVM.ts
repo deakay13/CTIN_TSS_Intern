@@ -192,6 +192,15 @@ export const useTicketListVM = ({
       });
     } catch (error) {
       if (requestIdRef.current !== requestId) return;
+      // eslint-disable-next-line no-console
+      console.error("[TKT_LIST_LOAD_FAILED]", JSON.stringify({
+        queue,
+        pageNumber,
+        forceRefresh,
+        serverFilters,
+        rawMessage: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      }, null, 2));
       setState({
         isLoading: false,
         items: [],
@@ -212,6 +221,14 @@ export const useTicketListVM = ({
       setCounts(result);
     } catch (error) {
       if (countRequestIdRef.current !== requestId) return;
+      // eslint-disable-next-line no-console
+      console.error("[TKT_COUNT_LOAD_FAILED]", JSON.stringify({
+        queue,
+        forceRefresh,
+        serverFilters,
+        rawMessage: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      }, null, 2));
       setCountError(toTicketUserMessage(error, "Không thể tải số lượng phiếu yêu cầu."));
     } finally {
       if (countRequestIdRef.current === requestId) setIsCountLoading(false);

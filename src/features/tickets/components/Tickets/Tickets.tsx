@@ -466,12 +466,23 @@ export const Tickets: React.FC<ITicketsProps> = ({
 
         <TicketFilterChips chips={chips} onClearAll={clearAllFilters} />
 
-        {quickActionError && <InlineAlert type="error" message={quickActionError} />}
-        {Boolean(dataQualityIssueCount) && (
-          <InlineAlert
-            type="warning"
-            message={`Đã bỏ qua ${dataQualityIssueCount} phiếu có dữ liệu SharePoint không hợp lệ. Các phiếu hợp lệ vẫn được hiển thị.`}
-          />
+        {(quickActionError || Boolean(dataQualityIssueCount)) && (
+          <div className={styles.alertWrapper}>
+            {quickActionError && (
+              <InlineAlert
+                className={styles.tableAlert}
+                type="error"
+                message={quickActionError}
+              />
+            )}
+            {Boolean(dataQualityIssueCount) && (
+              <InlineAlert
+                className={styles.tableAlert}
+                type="warning"
+                message={`Đã bỏ qua ${dataQualityIssueCount} phiếu có dữ liệu SharePoint không hợp lệ. Các phiếu hợp lệ vẫn được hiển thị.`}
+              />
+            )}
+          </div>
         )}
 
         <div aria-labelledby={`${queue}-tab`} id="ticket-queue-panel" role="tabpanel">

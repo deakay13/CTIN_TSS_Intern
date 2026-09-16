@@ -22,6 +22,9 @@ export function serializeTicketCreate(ticket: ITicketReadModel): Record<string, 
     [TICKET_FIELDS.ticketType]: ticket.ticketType || "",
     [TICKET_FIELDS.serialNumber]: ticket.serialNumber || "",
   };
+  if (ticket.channelId !== undefined && ticket.channelId > 0) {
+    payload[TICKET_FIELDS.channelLookupId] = ticket.channelId;
+  }
 
   // SharePoint lookup writes use the numeric target item Id. Scope lookups
   // are optional for OutOfScope tickets and must be omitted rather than sent

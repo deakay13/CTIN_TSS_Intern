@@ -2,14 +2,14 @@ import * as React from "react";
 import { toTicketUserMessage } from "./ticketUserMessage";
 import { toTicketSerialLookupMessage } from "./ticketSerialLookupMessage";
 import { deriveTicketRoutingPresentation } from "./ticketRoutingRecommendationPresentation";
-import { formatTicketTypeDisplay, isInvalidTicketSerial, ticketTypeAllowsMissingSerial, type TicketSeverity, type TicketSource } from "@features/supportCore";
+import { formatTicketTypeDisplay, isInvalidTicketSerial, ticketTypeAllowsMissingSerial, type TicketSeverity } from "@features/supportCore";
 import type { ITicketCustomerOption, ITicketDeviceOption, ITicketScopeError, ITicketScopeProjectOption } from "../components/TicketForm/TicketScopeFields";
 import type { ITicketPriorityOption, ITicketSeverityOption, ITicketTypeOption } from "../components/TicketForm/TicketClassificationFields";
 import type { IAttachmentItem } from "../components/TicketForm/TicketAttachmentField";
 import type { ITicketSystemResolutionValues } from "../components/TicketForm/TicketSystemResolutionCard";
 import type { ITicketConfirmSummary } from "../components/TicketForm/TicketConfirmDialog";
 import { validateTicketForm, type TicketFormErrors, type TicketFormField } from "../components/TicketForm/TicketFormValidation";
-import type { ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
+import type { ITicketChannelOption, ITicketRoutingContext, ITicketRoutingRecommendation } from "../contracts/ITicketDependencyGateways";
 import { buildTicketRoutingContext, resolveTicketRoutingRegion } from "../services/policies/TicketRoutingContextPolicy";
 import type { ITicketCommandErrorContext, TicketScopeResolutionState, TicketScopeStatus } from "../contracts/ITicketContracts";
 import type { ITicketSerialResolution } from "../adapters/TicketUiAdapters";
@@ -28,7 +28,8 @@ export interface ITicketFormValues {
   description?: string;
   requesterName?: string;
   requesterEmail: string;
-  source: TicketSource;
+  source: string;
+  channelId?: number;
   ticketType?: string;
   customerId?: number;
   projectId?: number;
@@ -54,6 +55,7 @@ export interface IUseTicketFormVMOptions {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  channelOptions?: readonly ITicketChannelOption[];
   preferredSeverityId?: number;
   severityConfigurationMessage?: string;
   isLoadingSeverityCoverage?: boolean;
@@ -91,6 +93,7 @@ export const useTicketFormVM = ({
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions = [],
+  channelOptions = [],
   preferredSeverityId,
   severityConfigurationMessage,
   isLoadingSeverityCoverage = false,
@@ -113,6 +116,17 @@ export const useTicketFormVM = ({
     attachments: initialValues.attachments || [],
     scopeResolutionState: initialValues.scopeResolutionState || (initialValues.scopeStatus === "InScope" ? "Matched" : initialValues.scopeStatus),
   }));
+
+  React.useEffect(() => {
+    if (channelOptions.length === 0) return;
+    setValues((current) => {
+      if (current.channelId && channelOptions.some((option) => option.id === current.channelId)) return current;
+      const selected = channelOptions.find((option) => option.code === current.source)
+        || channelOptions.find((option) => option.code === "Email");
+      if (!selected) return current;
+      return { ...current, channelId: selected.id, source: selected.code };
+    });
+  }, [channelOptions]);
 
   const [errors, setErrors] = React.useState<TicketFormErrors>({});
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -138,6 +152,7 @@ export const useTicketFormVM = ({
   const [routingReloadToken, setRoutingReloadToken] = React.useState(0);
   const routingRequestRef = React.useRef(0);
   const serialLookupRequestRef = React.useRef(0);
+  const suggestedRequesterEmailRef = React.useRef<string | undefined>();
   const initialSerialRef = React.useRef((initialValues.serial || "").trim());
   const [serialLookupStatus, setSerialLookupStatus] = React.useState<"idle" | "checking" | "found" | "notFound" | "error">("idle");
   const [serialLookupMessage, setSerialLookupMessage] = React.useState<string | undefined>();
@@ -268,10 +283,31 @@ export const useTicketFormVM = ({
   // Cascading scope updates
   const handleScopeChange = (field: string, value: number | string | boolean | undefined): void => {
     const scopeState = effectiveScopeState(values);
+    const customerId = field === "customerId" ? value as number | undefined : undefined;
+    const customerEmail = field === "customerId"
+      ? supportCustomers.find((customer) => customer.id === customerId)?.email?.trim() || ""
+      : "";
+    const normalizedRequesterEmail = values.requesterEmail.trim().toLowerCase();
+    const normalizedPreviousSuggestion = suggestedRequesterEmailRef.current?.trim().toLowerCase();
+    const canApplyCustomerEmail = field === "customerId"
+      && (!normalizedRequesterEmail
+        || Boolean(normalizedPreviousSuggestion && normalizedRequesterEmail === normalizedPreviousSuggestion));
+    const nextRequesterEmail = canApplyCustomerEmail ? customerEmail : values.requesterEmail;
+    if (field === "customerId") {
+      suggestedRequesterEmailRef.current = canApplyCustomerEmail && customerEmail ? customerEmail : undefined;
+      if (canApplyCustomerEmail && customerEmail) {
+        setErrors((current) => {
+          if (!current.requesterEmail) return current;
+          const next = { ...current };
+          delete next.requesterEmail;
+          return next;
+        });
+      }
+    }
     if (scopeState === "OutOfScope" && field === "customerId") {
       // Customer is an optional existing-catalog association for OOS. It does
       // not change the OOS state or trigger the in-scope cascade.
-      setValues((prev) => ({ ...prev, customerId: value as number | undefined }));
+      setValues((prev) => ({ ...prev, customerId, requesterEmail: nextRequesterEmail }));
       setErrors((current) => {
         if (!current.customerId) return current;
         const next = { ...current };
@@ -287,10 +323,10 @@ export const useTicketFormVM = ({
     }
     if (field === "customerId") {
       serialLookupRequestRef.current += 1;
-      const custId = value as number | undefined;
       setValues((prev) => ({
         ...prev,
-        customerId: custId,
+        customerId,
+        requesterEmail: nextRequesterEmail,
         supportProjectId: undefined,
         projectId: undefined,
         deviceId: undefined,
@@ -523,6 +559,7 @@ export const useTicketFormVM = ({
   }, [checkSerial, resolveSerial]);
 
   const updateField = <K extends TicketFormField>(field: K, value: ITicketFormValues[K]): void => {
+    if (field === "requesterEmail") suggestedRequesterEmailRef.current = undefined;
     setValues((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => {
       if (!prev[field]) return prev;

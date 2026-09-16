@@ -1,3 +1,5 @@
+import { normalizeRegionCode } from "@features/supportCore";
+
 import type { IReportEffectiveDataScope } from "../models/ReportAuthorization";
 import type { IReportFilterOptionSnapshot } from "../models/ReportFilterOptions";
 
@@ -5,6 +7,14 @@ type MutablePartial<T> = { -readonly [K in keyof T]?: T[K] };
 
 const keyed = (values: readonly string[]): Set<string> => new Set(values.map((value) => value.trim().toLowerCase()));
 const includes = (allowed: Set<string>, value: string): boolean => allowed.has(value.trim().toLowerCase());
+const regionMatches = (regionKey: string, scopedRegions: Set<string>, hasAllRegions: boolean): boolean => {
+  const normalized = normalizeRegionCode(regionKey);
+  return hasAllRegions
+    || normalized === "NATIONWIDE"
+    || normalized === "ALL"
+    || !normalized
+    || scopedRegions.has(normalized);
+};
 
 export class ReportDataScopeOptionPolicy {
   public restrict(
@@ -16,19 +26,19 @@ export class ReportDataScopeOptionPolicy {
     // safe master-data projection for them, so do not disclose unrestricted
     // filter values while still allowing the scoped default query.
     if (scope.own || scope.assigned || scope.participating) return this.emptySnapshot();
-    const regions = keyed(scope.regions);
-    const hasAllRegions = regions.has("all");
+    const regions = new Set(scope.regions.map(normalizeRegionCode));
+    const hasAllRegions = regions.has("ALL");
     const customers = keyed(scope.customers);
     const projects = keyed(scope.projects);
     const teams = keyed(scope.teams);
     const restrictedRegions = scope.regions.length > 0
       ? hasAllRegions
         ? snapshot.regions
-        : snapshot.regions.filter((option) => includes(regions, option.key))
+        : snapshot.regions.filter((option) => regionMatches(option.key, regions, hasAllRegions))
       : [];
     const allowedCustomerIds = new Set<number>([
       ...snapshot.customers.filter((option) =>
-        hasAllRegions || includes(customers, option.key) || includes(regions, option.regionKey),
+        includes(customers, option.key) || regionMatches(option.regionKey, regions, hasAllRegions),
       ).map((option) => option.id),
     ]);
     const restrictedCustomers = snapshot.customers.filter((option) => allowedCustomerIds.has(option.id));

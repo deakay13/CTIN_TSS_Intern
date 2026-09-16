@@ -60,6 +60,9 @@ export const ENV_TSS_FORM_FIELDS_LIST_TITLE = "TSS_FormFields";
 export const ENV_TSS_FORM_RESPONSES_LIST_TITLE = "TSS_FormResponses";
 export const ENV_TSS_EMAIL_TEMPLATES_LIST_TITLE = "TSS_EmailTemplates";
 export const ENV_TSS_TICKETS_LIST_TITLE = "TSS_Tickets";
+export const ENV_TSS_TICKET_NUMBER_COUNTERS_LIST_TITLE =
+  "TSS_TicketNumberCounters";
+export const ENV_TSS_TICKET_CHANNELS_LIST_TITLE = "TSS_TicketChannels";
 export const ENV_TSS_TICKET_ACTIVITIES_LIST_TITLE = "TSS_TicketActivities";
 export const ENV_TSS_TICKET_PARTICIPANTS_LIST_TITLE =
   "TSS_TicketParticipants";
@@ -75,6 +78,7 @@ export const ENV_TSS_TICKET_COMM_COMMAND_URL = "";
 export const ENV_TSS_TICKET_COMM_COMMAND_RESOURCE =
   "https://service.flow.microsoft.com/";
 export const ENV_TSS_CUSTOMER_COMM_MAILBOX = "flow.erp@ctin.vn";
+export const ENV_TSS_EMAIL_SUGGESTIONS_LIST_TITLE = "TSS_EmailSuggestions";
 export const ENV_POWER_AUTOMATE_FLOW_URL =
   "https://flow.mock.example/invoke?sig=test";
 export const ENV_TSS_INTAKE_REQUESTS_LIST_TITLE = "TSS_IntakeRequests";

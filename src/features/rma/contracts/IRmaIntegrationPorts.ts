@@ -153,6 +153,17 @@ export interface IRmaAuthorizationPort {
     actions: readonly RmaPermissionActionCode[],
     resource: IRmaAuthorizationResource,
   ): Promise<Readonly<Record<RmaPermissionActionCode, boolean>>>;
+  /**
+   * Resolves the actor's RBAC decision for `action` once and applies it to
+   * every resource, instead of re-running the full evaluation (team
+   * memberships + permission assignments + permission sets) per resource.
+   * Use this for lists/pages; `evaluate` stays the single-resource path.
+   */
+  evaluateResources(
+    actorEmail: string,
+    action: RmaPermissionActionCode,
+    resources: readonly IRmaAuthorizationResource[],
+  ): Promise<readonly boolean[]>;
 }
 
 export interface IRmaEmployeeOption {

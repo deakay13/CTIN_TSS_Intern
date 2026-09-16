@@ -6,6 +6,7 @@ import { useToast } from "@core/ui/Toast";
 import type { TicketCatalogAdapter } from "../../adapters/TicketUiAdapters";
 import type { TicketRoutingAdapter } from "../../adapters/TicketRoutingAdapter";
 import type { ITicketRoutingContext } from "../../contracts/ITicketDependencyGateways";
+import type { ITicketChannelOption } from "../../contracts/ITicketDependencyGateways";
 import { TicketAttachmentField } from "./TicketAttachmentField";
 import {
   TicketClassificationFields,
@@ -14,6 +15,7 @@ import {
   type ITicketTypeOption,
 } from "./TicketClassificationFields";
 import { TicketConfirmDialog } from "./TicketConfirmDialog";
+import { TicketQuickEmailSuggestionModal } from "./TicketQuickEmailSuggestionModal";
 import { TicketRequestFields, type ITicketRequestValues } from "./TicketRequestFields";
 import {
   TicketScopeFields,
@@ -25,6 +27,7 @@ import {
 import { TicketSystemResolutionCard } from "./TicketSystemResolutionCard";
 import { useTicketFormVM, type ITicketFormValues } from "../../viewmodels/useTicketFormVM";
 import { useTicketFormCatalog } from "../../viewmodels/useTicketFormCatalog";
+import { toTicketUserMessage } from "../../viewmodels/ticketUserMessage";
 import { OUT_OF_SCOPE_SEVERITY_LABEL } from "../../ticketSeverityPresentation";
 import { TICKET_TYPE_KEYS, ticketTypeAllowsMissingSerial } from "@features/supportCore";
 import styles from "../../styles/TicketForm.module.scss";
@@ -65,6 +68,7 @@ export interface ITicketFormProps {
   severityOptions?: readonly ITicketSeverityOption[];
   priorityOptions?: readonly ITicketPriorityOption[];
   ticketTypeOptions?: readonly ITicketTypeOption[];
+  channelOptions?: readonly ITicketChannelOption[];
   catalogAdapter?: TicketCatalogAdapter;
   routingAdapter?: TicketRoutingAdapter;
   isSubmitting?: boolean;
@@ -82,6 +86,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   severityOptions = [],
   priorityOptions = [],
   ticketTypeOptions,
+  channelOptions = [],
   catalogAdapter,
   routingAdapter,
   isSubmitting: externalIsSubmitting = false,
@@ -104,6 +109,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     severityOptions,
     priorityOptions,
     ticketTypeOptions,
+    channelOptions,
     activeCustomerId,
     activeProjectId,
   });
@@ -139,6 +145,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     severityOptions: catalog.severities,
     priorityOptions: catalog.priorities,
     ticketTypeOptions: catalog.ticketTypes,
+    channelOptions: catalog.channels,
     preferredSeverityId: catalog.preferredSeverityId,
     severityConfigurationMessage: catalog.severityConfigurationMessage,
     isLoadingSeverityCoverage: catalog.isLoadingSeverities,
@@ -155,6 +162,11 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
   });
 
   const isSubmitting = externalIsSubmitting || vm.isSubmitting;
+  const supportsManagedChannels = typeof (catalogAdapter as { loadTicketChannels?: unknown } | undefined)?.loadTicketChannels === "function";
+  const isChannelCatalogUnavailable = Boolean(supportsManagedChannels && !catalog.isLoading && catalog.channels.length === 0);
+  const isFormBusy = isSubmitting || catalog.isLoading || isChannelCatalogUnavailable;
+  const isWaitingOnSla = vm.resolution.isResolvingSla;
+  const isSubmitDisabled = isFormBusy || isWaitingOnSla;
   const isOutOfScope = vm.values.scopeResolutionState === "OutOfScope" || vm.values.scopeStatus === "OutOfScope";
   const validationSummary = Object.entries(vm.errors)
     .filter(([, message]) => Boolean(message))
@@ -176,7 +188,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
   React.useEffect(() => {
     const message = vm.submitError || validationErrorMessage;
-    if (!message || !formErrorToastKey) {
+    if (!message || !formErrorToastKey || isWaitingOnSla) {
       lastFormErrorToastRef.current = undefined;
       return;
     }
@@ -184,7 +196,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
 
     lastFormErrorToastRef.current = formErrorToastKey;
     toast.error(message, { title: "Không thể tạo phiếu yêu cầu" });
-  }, [formErrorToastKey, toast, validationErrorMessage, vm.submitError]);
+  }, [formErrorToastKey, isWaitingOnSla, toast, validationErrorMessage, vm.submitError]);
 
   React.useEffect(() => {
     if (!catalogErrorMessage) {
@@ -213,19 +225,44 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
     vm.handleScopeChange(field, value);
   };
 
+  const [isEmailSuggestionModalOpen, setIsEmailSuggestionModalOpen] = React.useState(false);
+  const [isSavingEmailSuggestion, setIsSavingEmailSuggestion] = React.useState(false);
+
+  const handleQuickEmailSuggestionSubmit = async (input: {
+    email: string;
+    displayName: string;
+    customerCode?: string;
+  }): Promise<void> => {
+    if (!catalog.saveEmailSuggestion) return;
+    setIsSavingEmailSuggestion(true);
+    try {
+      const saved = await catalog.saveEmailSuggestion(input);
+      vm.updateField("requesterEmail", saved.email);
+      toast.success(`Đã lưu gợi ý Email "${saved.email}" thành công.`);
+      setIsEmailSuggestionModalOpen(false);
+    } catch (err) {
+      const msg = toTicketUserMessage(err, "Không thể lưu gợi ý Email.");
+      toast.error(msg);
+      throw err;
+    } finally {
+      setIsSavingEmailSuggestion(false);
+    }
+  };
+
   const requestValues: ITicketRequestValues = {
     summary: vm.values.summary,
     description: vm.values.description || "",
     requesterName: vm.values.requesterName || "",
     requesterEmail: vm.values.requesterEmail,
     source: vm.values.source,
+    channelId: vm.values.channelId,
   };
   const serialRequired = vm.values.ticketType === TICKET_TYPE_KEYS.incident;
 
   return (
     <form className={styles.form} noValidate onSubmit={(event) => { event.preventDefault(); vm.initiateSubmit(); }}>
       {vm.submitError && (
-        <InlineAlert type="error" message={vm.submitError} />
+        <InlineAlert type={isWaitingOnSla ? "info" : "error"} message={vm.submitError} />
       )}
 
       {validationErrorMessage && (
@@ -240,20 +277,17 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
       {catalogErrorMessage && (
         <div className={styles.noticeMargin}>
           <InlineAlert type="error" message={catalogErrorMessage} />
-          <ActionButton
-            iconName="Refresh"
-            label="Tải lại danh mục"
-            onClick={catalog.retry}
-            variant="ghost"
-          />
         </div>
       )}
 
       {/* Nhóm 1: Thông tin yêu cầu & Đính kèm */}
       <TicketRequestFields
-        disabled={isSubmitting}
+        disabled={isFormBusy}
+        channels={catalog.channels}
+        emailSuggestions={catalog.emailSuggestions}
         errors={vm.errors}
         onChange={(field, value) => vm.updateField(field, value)}
+        onAddEmailSuggestion={catalog.saveEmailSuggestion ? () => setIsEmailSuggestionModalOpen(true) : undefined}
         values={requestValues}
       />
 
@@ -321,7 +355,7 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
       <div className={styles.actions}>
         {onCancel && (
           <ActionButton
-            disabled={isSubmitting}
+            disabled={isFormBusy}
             iconName="Cancel"
             label="Hủy bỏ"
             onClick={onCancel}
@@ -330,10 +364,20 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         )}
         <ActionButton
           buttonType="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitDisabled}
           iconName="Add"
-          label={isSubmitting ? "Đang xử lý..." : "Tạo phiếu yêu cầu"}
-          loading={isSubmitting}
+          label={
+            isSubmitting
+              ? "Đang xử lý..."
+              : catalog.isLoading
+                ? "Đang tải danh mục..."
+                : isChannelCatalogUnavailable
+                  ? "Chưa có kênh tiếp nhận"
+                  : isWaitingOnSla
+                    ? "Đang kiểm tra SLA..."
+                    : "Tạo phiếu yêu cầu"
+          }
+          loading={isSubmitting || isWaitingOnSla}
           onClick={vm.initiateSubmit}
           size="medium"
           variant="full"
@@ -348,6 +392,18 @@ export const TicketForm: React.FC<ITicketFormProps> = ({
         onCancel={vm.cancelConfirm}
         onConfirm={() => void vm.confirmAndSubmit()}
       />
+
+      {/* Modal thêm gợi ý Email người yêu cầu */}
+      {catalog.saveEmailSuggestion && (
+        <TicketQuickEmailSuggestionModal
+          isOpen={isEmailSuggestionModalOpen}
+          initialEmail={vm.values.requesterEmail}
+          isSubmitting={isSavingEmailSuggestion}
+          customers={catalog.customers}
+          onClose={() => setIsEmailSuggestionModalOpen(false)}
+          onSubmit={handleQuickEmailSuggestionSubmit}
+        />
+      )}
     </form>
   );
 };
