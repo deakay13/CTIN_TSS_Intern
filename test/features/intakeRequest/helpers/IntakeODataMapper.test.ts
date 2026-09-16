@@ -67,6 +67,14 @@ describe("IntakeODataMapper", () => {
     expect(result.senderEmail).toBe("support.engineer@ctin.vn");
   });
 
+  // Tests mapper isolation only: given two independent TSS_IntakeRequests rows
+  // (however they came to exist), each row's `content` must reflect only its
+  // own quoted-stripped body. This does NOT assert that a reply always
+  // produces a new row — that routing decision now belongs to
+  // IntakeReplyMatchPolicy.matchIntakeReply, tested separately in
+  // IntakeReplyMatchPolicy.test.ts. A matched reply is appended to
+  // TSS_IntakeMessages under the existing Intake instead of becoming a new
+  // TSS_IntakeRequests row like the two fixture rows below.
   it("keeps the current email content per Intake when the same sender has a reply thread", () => {
     const currentEmail = (body: string) => ({
       SourceType: "Email",

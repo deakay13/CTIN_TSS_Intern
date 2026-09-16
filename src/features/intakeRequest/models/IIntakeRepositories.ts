@@ -3,6 +3,7 @@ import type {
   IIntakeRequest,
   IIntakeAttachment,
   IIntakeIntegrationLog,
+  IIntakeMessage,
   INotificationLog,
   IQuickIntakePayload,
   IIntakeConvertPayload,
@@ -34,4 +35,39 @@ export interface IIntakeLogRepository {
   getIntegrationLogs(): Promise<readonly IIntakeIntegrationLog[]>;
   retryIntegrationSync(channelId: number): Promise<void>;
   addNotificationLog(payload: Partial<INotificationLog>): Promise<void>;
+}
+
+/** Ứng viên message có thể là email cha mà một reply đang trỏ tới (InReplyTo/References). */
+export interface IIntakeMessageReplyCandidate {
+  intakeId: number;
+  internetMessageId: string;
+  intakeStatus: string;
+}
+
+export interface ICreateIntakeMessageRecord {
+  intakeId: number;
+  internetMessageId?: string;
+  idempotencyKey?: string;
+  inReplyTo?: string;
+  references?: readonly string[];
+  sequenceNo: number;
+  isPrimary: boolean;
+  subject: string;
+  senderEmail: string;
+  senderName: string;
+  emailCcRecipients?: readonly string[];
+  bodyOriginal: string;
+  mailboxAddress?: string;
+  graphImmutableId?: string;
+  currentProviderMessageId?: string;
+  receivedAt: string;
+  correlationId?: string;
+}
+
+export interface IIntakeMessageRepository {
+  listByIntakeId(intakeId: number): Promise<readonly IIntakeMessage[]>;
+  getByIdempotencyKey(idempotencyKey: string): Promise<IIntakeMessage | undefined>;
+  /** Tìm message ứng viên mà một InternetMessageId (InReplyTo hoặc References) đang trỏ tới. */
+  findCandidatesByReplyReference(internetMessageIds: readonly string[]): Promise<readonly IIntakeMessageReplyCandidate[]>;
+  create(input: ICreateIntakeMessageRecord): Promise<IIntakeMessage>;
 }

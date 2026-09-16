@@ -61,6 +61,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
   const [mappedCustomer, setMappedCustomer] = React.useState<string>("");
   const [mappedProject, setMappedProject] = React.useState<string>("");
   const [mappedDevice, setMappedDevice] = React.useState<string>("");
+  const [showEmailHistory, setShowEmailHistory] = React.useState(false);
 
   const { access } = useIntakeAccess();
 
@@ -70,6 +71,7 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
       setMappedCustomer("");
       setMappedProject("");
       setMappedDevice("");
+      setShowEmailHistory(false);
       // OData mapper already maps full strings to item.suggestedCustomerId, item.suggestedProjectId, item.suggestedSerial
     }
   }, [isOpen, item, context]);
@@ -340,6 +342,58 @@ export const IntakeDetailModal: React.FC<IIntakeDetailModalProps> = ({
               {displayNote ? displayNote : <em style={{ color: "#a19f9d" }}>Không có ghi chú</em>}
             </div>
           </div>
+
+          {(() => {
+            const messages = item.messages || [];
+            const historyMessages = messages
+              .filter((m) => !m.isPrimary)
+              .slice()
+              .sort((a, b) => a.sequenceNo - b.sequenceNo);
+            if (historyMessages.length === 0) return null;
+
+            return (
+              <div className={styles.fieldBlock} style={{ marginTop: 12 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowEmailHistory((prev) => !prev)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    cursor: "pointer",
+                    color: "#0078d4",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                  }}
+                >
+                  <Icon iconName={showEmailHistory ? "ChevronDown" : "ChevronRight"} style={{ fontSize: "11px" }} />
+                  <span>Lịch sử email ({historyMessages.length} phản hồi trước đó)</span>
+                </button>
+
+                {showEmailHistory && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "8px" }}>
+                    {historyMessages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={styles.contentBody}
+                        style={{ background: "#faf9f8" }}
+                      >
+                        <div style={{ fontSize: "12px", color: "#605e5c", marginBottom: "4px" }}>
+                          <strong>{message.senderName || message.senderEmail}</strong>
+                          {" — "}
+                          {new Date(message.receivedAt).toLocaleString("vi-VN")}
+                        </div>
+                        <div>{formatSupportText(message.bodyOriginal) || "Chưa có nội dung."}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         <div className={styles.section}>

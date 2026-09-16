@@ -52,6 +52,32 @@ export interface IIntakeAttachment {
 }
 
 /**
+ * Một email cụ thể trong lịch sử trao đổi của một Intake (TSS_IntakeMessages).
+ * SequenceNo=1/isPrimary=true là email đầu tiên, luôn hiển thị mặc định trên UI;
+ * các message còn lại là lịch sử reply, chỉ hiển thị khi người dùng mở rộng.
+ */
+export interface IIntakeMessage {
+  id: number;
+  intakeId: number; // IntakeId (Lookup, Required, Indexed -> TSS_IntakeRequests)
+  internetMessageId?: string; // InternetMessageId (Text, Indexed)
+  idempotencyKey?: string; // IdempotencyKey (Text, Indexed)
+  inReplyTo?: string; // InReplyTo (Text, Indexed)
+  references?: readonly string[]; // ReferencesJson (Note) parsed thành mảng
+  sequenceNo: number; // SequenceNo (Number, Indexed)
+  isPrimary: boolean; // IsPrimary (Boolean, Indexed)
+  subject: string;
+  senderEmail: string;
+  senderName: string;
+  emailCcRecipients?: readonly string[]; // CcRecipientsJson (Note) parsed thành mảng
+  bodyOriginal: string;
+  mailboxAddress?: string;
+  graphImmutableId?: string;
+  currentProviderMessageId?: string;
+  receivedAt: string; // Chuẩn ISO 8601
+  correlationId?: string;
+}
+
+/**
  * Interface đối tượng Tiếp nhận Yêu cầu (Intake Request)
  * Đã map đầy đủ 19 trường dữ liệu chuẩn theo danh sách SharePoint TSS_IntakeRequests
  */
@@ -131,6 +157,8 @@ export interface IIntakeRequest {
   matchedThreadKey?: string;
 
   attachments?: readonly IIntakeAttachment[];
+  /** Lịch sử email của Intake này (TSS_IntakeMessages), lazy-loaded khi mở chi tiết. */
+  messages?: readonly IIntakeMessage[];
   alerts?: readonly string[]; // Các cảnh báo như "Có từ khóa khẩn cấp"
 }
 

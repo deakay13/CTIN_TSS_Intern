@@ -15,10 +15,19 @@ import type {
   IIntakeCommandRepository,
   IIntakeAttachmentRepository,
   IIntakeLogRepository,
+  IIntakeMessageRepository,
 } from "../models/IIntakeRepositories";
 import { IntakeConversionService } from "./IntakeConversionService";
 
 export type { IIntakeNotificationSummary };
+
+/** Used when no message repository is wired in (older call sites); Intake history is simply absent. */
+const NULL_MESSAGE_REPO: IIntakeMessageRepository = {
+  listByIntakeId: async () => [],
+  getByIdempotencyKey: async () => undefined,
+  findCandidatesByReplyReference: async () => [],
+  create: async (input) => ({ id: 0, ...input }),
+};
 
 export default class IntakeService {
   private readonly conversionService: IntakeConversionService;
@@ -27,7 +36,8 @@ export default class IntakeService {
     private readonly queryRepo: IIntakeQueryRepository,
     private readonly commandRepo: IIntakeCommandRepository,
     private readonly attachmentRepo: IIntakeAttachmentRepository,
-    private readonly logRepo: IIntakeLogRepository
+    private readonly logRepo: IIntakeLogRepository,
+    private readonly messageRepo: IIntakeMessageRepository = NULL_MESSAGE_REPO
   ) {
     this.conversionService = new IntakeConversionService(queryRepo, commandRepo, logRepo);
   }
@@ -36,14 +46,22 @@ export default class IntakeService {
     return this.queryRepo.getIntakeRequests(filter);
   }
 
+  public async getIntakeMessages(intakeId: number): Promise<readonly import("../models/IIntakeRequest").IIntakeMessage[]> {
+    return this.messageRepo.listByIntakeId(intakeId);
+  }
+
   public async getIntakeById(id: number): Promise<IIntakeRequest | undefined> {
     const item = await this.queryRepo.getIntakeById(id);
     if (!item) return undefined;
     if (item.recordOrigin === "bridge") return item;
-    const attachments = await this.attachmentRepo.getAttachmentsForIntake(id);
+    const [attachments, messages] = await Promise.all([
+      this.attachmentRepo.getAttachmentsForIntake(id),
+      this.messageRepo.listByIntakeId(id),
+    ]);
     return {
       ...item,
       attachments: (attachments.length > 0 ? attachments : item.attachments) as readonly import("../models/IIntakeRequest").IIntakeAttachment[],
+      messages: messages.length > 0 ? messages : item.messages,
     };
   }
 

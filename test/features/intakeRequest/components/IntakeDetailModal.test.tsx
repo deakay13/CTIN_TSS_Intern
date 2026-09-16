@@ -1,8 +1,9 @@
 import * as React from "react";
-import { create } from "react-test-renderer";
+import { create, act } from "react-test-renderer";
+import type { ReactTestInstance } from "react-test-renderer";
 import { IntakeDetailModal } from "@features/intakeRequest/components/IntakeDetailModal/IntakeDetailModal";
 import { IntakeEmailNeedsReviewActionSurface } from "@features/intakeRequest/email/components/IntakeEmailNeedsReviewActionSurface";
-import type { IIntakeRequest } from "@features/intakeRequest/models/IIntakeRequest";
+import type { IIntakeMessage, IIntakeRequest } from "@features/intakeRequest/models/IIntakeRequest";
 
 jest.mock("@fluentui/react", () => {
   const ReactRuntime = require("react") as typeof React;
@@ -58,6 +59,25 @@ const makeItem = (extra: Partial<IIntakeRequest> = {}): IIntakeRequest => ({
   receivedAt: "2026-08-28T00:00:00.000Z",
   attachments: [],
   alerts: [],
+  ...extra,
+});
+
+const extractText = (node: ReactTestInstance | string): string => {
+  if (typeof node === "string") return node;
+  if (!node || !node.children) return "";
+  return node.children.map(extractText).join("");
+};
+
+const makeMessage = (extra: Partial<IIntakeMessage> = {}): IIntakeMessage => ({
+  id: 1,
+  intakeId: 1,
+  sequenceNo: 1,
+  isPrimary: true,
+  subject: "S",
+  senderEmail: "a@example.com",
+  senderName: "A",
+  bodyOriginal: "B",
+  receivedAt: "2026-09-16T00:00:00.000Z",
   ...extra,
 });
 
@@ -225,5 +245,65 @@ describe("IntakeDetailModal", () => {
     expect(createBtn?.props.disabled).toBe(true);
 
     expect(onCreateTicket).not.toHaveBeenCalled();
+  });
+
+  describe("email history section", () => {
+    it("does not render the history toggle when there is no reply history", () => {
+      const root = create(
+        <IntakeDetailModal isOpen={true} onClose={jest.fn()} item={makeItem({ messages: [makeMessage()] })} />,
+      ).root;
+
+      expect(extractText(root)).not.toContain("Lịch sử email");
+    });
+
+    it("shows a collapsed history toggle and reveals prior replies only after being clicked", () => {
+      const item = makeItem({
+        messages: [
+          makeMessage({ id: 1, sequenceNo: 1, isPrimary: true, bodyOriginal: "Email đầu tiên" }),
+          makeMessage({ id: 2, sequenceNo: 2, isPrimary: false, bodyOriginal: "Nội dung email phản hồi cũ", senderName: "Người trả lời" }),
+        ],
+      });
+
+      let renderer: ReturnType<typeof create>;
+      act(() => {
+        renderer = create(<IntakeDetailModal isOpen={true} onClose={jest.fn()} item={item} />);
+      });
+
+      expect(extractText(renderer!.root)).toContain("Lịch sử email (1 phản hồi trước đó)");
+      expect(extractText(renderer!.root)).not.toContain("Nội dung email phản hồi cũ");
+
+      const toggle = renderer!.root.findAllByType("button").find((b) => extractText(b).includes("Lịch sử email"));
+      expect(toggle).toBeDefined();
+
+      act(() => {
+        toggle!.props.onClick();
+      });
+
+      expect(extractText(renderer!.root)).toContain("Nội dung email phản hồi cũ");
+      expect(extractText(renderer!.root)).toContain("Người trả lời");
+    });
+
+    it("only lists non-primary messages as history, ordered by sequenceNo", () => {
+      const item = makeItem({
+        messages: [
+          makeMessage({ id: 1, sequenceNo: 1, isPrimary: true, bodyOriginal: "Email đầu tiên" }),
+          makeMessage({ id: 3, sequenceNo: 3, isPrimary: false, bodyOriginal: "Reply thứ hai" }),
+          makeMessage({ id: 2, sequenceNo: 2, isPrimary: false, bodyOriginal: "Reply thứ nhất" }),
+        ],
+      });
+
+      let renderer: ReturnType<typeof create>;
+      act(() => {
+        renderer = create(<IntakeDetailModal isOpen={true} onClose={jest.fn()} item={item} />);
+      });
+      const toggle = renderer!.root.findAllByType("button").find((b) => extractText(b).includes("Lịch sử email"));
+      act(() => {
+        toggle!.props.onClick();
+      });
+
+      const text = extractText(renderer!.root);
+      expect(text).not.toContain("Email đầu tiên");
+      expect(text.indexOf("Reply thứ nhất")).toBeLessThan(text.indexOf("Reply thứ hai"));
+    });
   });
 });

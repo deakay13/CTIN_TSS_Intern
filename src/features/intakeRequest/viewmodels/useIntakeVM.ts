@@ -10,6 +10,7 @@ import { IntakeRequestRepository } from "../repositories/IntakeRequestRepository
 import { IntakeCommandRepository } from "../repositories/IntakeCommandRepository";
 import IntakeAttachmentRepository from "../repositories/IntakeAttachmentRepository";
 import IntakeLogRepository from "../repositories/IntakeLogRepository";
+import SharePointIntakeMessageRepository from "../repositories/SharePointIntakeMessageRepository";
 import IntakeService from "../services/IntakeService";
 
 import { useIntakeList } from "./useIntakeList";
@@ -30,7 +31,8 @@ export function useIntakeVM(options?: IUseIntakeVMOptions) {
     const commandRepo = new IntakeCommandRepository(queryRepo);
     const attachmentRepo = new IntakeAttachmentRepository(options?.context);
     const logRepo = new IntakeLogRepository(options?.context);
-    return new IntakeService(queryRepo, commandRepo, attachmentRepo, logRepo);
+    const messageRepo = new SharePointIntakeMessageRepository(options?.context);
+    return new IntakeService(queryRepo, commandRepo, attachmentRepo, logRepo, messageRepo);
   }, [options?.service, options?.context]);
 
   const isMobile = useIsMobile();

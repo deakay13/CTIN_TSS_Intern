@@ -211,6 +211,21 @@ Rules:
 
 Khi TKT Communication chưa được triển khai hoặc resolver `Unavailable`, trường hợp có dấu hiệu reply đi `NeedsReview` với reason `CommunicationResolverUnavailable`; không tự hạ xuống `NewCase` hoặc tự gắn Ticket.
 
+### 8.1. Bước tiền xử lý mới — Intake-level reply match (bổ sung 2026-09-16)
+
+Bảng quyết định 6 hàng ở trên chỉ có `ExistingTicketReply` cho reply trỏ tới một **Ticket đã convert** (qua `IIntakeExistingThreadResolver`). Trước khi có bổ sung này, một reply trỏ tới Intake **chưa convert** không có nhánh nào khớp và luôn rơi vào hàng 6 (`NewCase`) — đây chính là nguyên nhân gốc khiến mỗi email trao đổi qua lại tạo ra một Intake card mới trên UI "Yêu cầu tiếp nhận", trước khi khách hàng kịp được convert thành Ticket.
+
+`IntakeReplyMatchPolicy.matchIntakeReply` ([src](../../../src/features/intakeRequest/email/policies/IntakeReplyMatchPolicy.ts)) lấp khoảng trống này bằng một bước chạy **trước** `classifyEmail`, không phải một nhánh mới trong bảng 6 hàng:
+
+1. Idempotency check (giữ nguyên, không đổi).
+2. `matchIntakeReply(...)` so khớp `InReplyTo`/`References` của email đến với `InternetMessageId` đã lưu trong `TSS_IntakeMessages` — chỉ xét các Intake **chưa convert** (Status khác `Confirmed`/`Routed`); reply vào Intake đã convert vẫn là việc của `IIntakeExistingThreadResolver`, không phải policy này.
+   - **Có match** → append một row mới vào `TSS_IntakeMessages` dưới Intake đó (`SequenceNo` tăng dần, `IsPrimary=false`); **không gọi `classifyEmail`** cho email này, không đổi `TSS_IntakeRequests.Status`.
+   - **Không match** → rơi xuống `classifyEmail` đúng như bảng 6 hàng hiện tại; nếu kết quả là `NewCase`, tạo cả `TSS_IntakeRequests` mới lẫn row `TSS_IntakeMessages` đầu tiên của nó (`SequenceNo=1`, `IsPrimary=true`).
+
+Cùng bất biến với bảng 6 hàng: không dùng subject hay khoảng cách thời gian/người gửi làm bằng chứng; chỉ định danh `InReplyTo`/`References` mới được tính. Nếu ứng viên khớp trải trên nhiều Intake khác nhau, coi là không match (fail closed) thay vì đoán.
+
+Power Automate không chạy được TypeScript này trực tiếp — flow tự truy vấn OData trên `TSS_IntakeMessages` để lấy input cho bước 2 (xem tài liệu handoff [docs/integrations/power-automate/intake-email-ingestion/README.md](../../../docs/integrations/power-automate/intake-email-ingestion/README.md)).
+
 ## 9. Trạng thái Intake
 
 Choice `TSS_IntakeRequests.Status` TO-BE:

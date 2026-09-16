@@ -182,6 +182,27 @@ export interface IIntakeExistingThreadResolver {
 }
 
 // ---------------------------------------------------------------------------
+// Intake-level reply match port
+//
+// Distinct from IIntakeExistingThreadResolver above: that port only matches
+// replies against an already-converted Ticket. This port matches a reply
+// against an Intake that has NOT been converted yet, so the reply can be
+// appended to TSS_IntakeMessages under the existing Intake instead of
+// spawning a new TSS_IntakeRequests row. Runs BEFORE classifyEmail; when it
+// finds a match, classifyEmail is not invoked at all for that email.
+// ---------------------------------------------------------------------------
+export interface IIntakeReplyMatch {
+  readonly intakeId: number;
+  readonly matchedBy: "InReplyTo" | "References";
+  /** InternetMessageId of the stored TSS_IntakeMessages row this email replied to. */
+  readonly matchedMessageInternetId: string;
+}
+
+export interface IIntakeReplyResolver {
+  resolve(envelope: IIntakeEmailEnvelope): Promise<IIntakeReplyMatch | undefined>;
+}
+
+// ---------------------------------------------------------------------------
 // Idempotency key helpers
 // ---------------------------------------------------------------------------
 
