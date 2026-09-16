@@ -8,6 +8,7 @@ import type { IRuntimeTemplateResolutionDiagnostics } from "../services/policies
 
 export interface IRuntimeFormContext {
   action: FormTemplateAction;
+  authorizationScope?: { readonly type: string; readonly valueKey?: string };
   customerKey?: string;
   projectKey?: string;
   ticketTypeKey?: string;

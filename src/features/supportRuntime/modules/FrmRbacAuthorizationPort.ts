@@ -191,6 +191,9 @@ export default class FrmRbacAuthorizationPort implements IFrmAuthorizationPort {
     const effectiveScope = this.effectiveScopes.get(permission);
     if (!effectiveScope) return false;
     if (effectiveScope.all || effectiveScope.isSystemAdmin) return true;
+    if (context.authorizationScope) {
+      return this.canAccessScope(permission, context.authorizationScope);
+    }
 
     return this.hasKey(effectiveScope.keyedScopes.Project, context.projectKey)
       || this.hasKey(effectiveScope.keyedScopes.Customer, context.customerKey);

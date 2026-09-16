@@ -35,6 +35,23 @@ describe("validateTicketForm serial rules by TicketType", () => {
     expect(errors.supportProjectId).toBe("Vui lòng chọn Dự án khi tạo Ticket Phần mềm/Dịch vụ không có số sê-ri.");
   });
 
+  it.each(["Software", "Service Request"])("allows an OutOfScope %s ticket without serial, Customer, or Project", (ticketType) => {
+    const errors = validateTicketForm({
+      ...validValues,
+      ticketType,
+      serial: "",
+      customerId: undefined,
+      supportProjectId: undefined,
+      scopeResolutionState: "OutOfScope",
+      severityId: undefined,
+    });
+
+    expect(errors.serial).toBeUndefined();
+    expect(errors.customerId).toBeUndefined();
+    expect(errors.supportProjectId).toBeUndefined();
+    expect(errors.scopeResolutionState).toBeUndefined();
+  });
+
   it("keeps Incident serial validation and rejects invalid placeholders", () => {
     expect(validateTicketForm({ ...validValues, serial: "" }).serial)
       .toBe("Vui lòng nhập số sê-ri thiết bị.");

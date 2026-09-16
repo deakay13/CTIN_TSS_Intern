@@ -456,6 +456,54 @@ describe("TicketUiAdapters", () => {
       }));
     });
 
+    it("creates an OutOfScope Software ticket without serial, Customer, or Project", async () => {
+      const created: ITicketReadModel = {
+        ...sampleReadModel,
+        status: "New",
+        version: "1",
+        customerId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        serialNumber: undefined,
+        customerSnapshot: undefined,
+        projectSnapshot: undefined,
+        deviceSnapshot: undefined,
+        severityId: 15,
+        priority: "P2",
+        ticketType: "Software",
+        scopeStatus: "OutOfScope",
+        scopeResolutionState: "OutOfScope",
+      };
+      const create = jest.fn().mockResolvedValue({ ok: true, value: created });
+      const triage = jest.fn();
+      const adapter = new TicketCreateAdapter({
+        commandService: { create, triage } as any,
+        queryService: {} as any,
+        catalogGateway: {} as any,
+        actor: mockActor,
+      });
+
+      await expect(adapter.createTicket({
+        summary: "Unsupported software",
+        description: "The request is outside the supported scope.",
+        source: "Portal",
+        requesterEmail: "user@customer.vn",
+        serial: "",
+        scopeResolutionState: "OutOfScope",
+        priority: "P2",
+        ticketType: "Software",
+      })).resolves.toEqual(expect.objectContaining({ scopeResolutionState: "OutOfScope" }));
+
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        customerId: undefined,
+        projectId: undefined,
+        deviceId: undefined,
+        serialNumber: "",
+        scopeResolutionState: "OutOfScope",
+      }));
+      expect(triage).not.toHaveBeenCalled();
+    });
+
     it("creates OutOfScope without Project triage and still uploads attachments", async () => {
       const created: ITicketReadModel = {
         ...sampleReadModel,

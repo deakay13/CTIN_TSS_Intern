@@ -407,6 +407,7 @@ export interface ITicketDynamicFormField {
 export interface ITicketDynamicFormContext {
   readonly ticketId: number;
   readonly action: TicketDynamicFormAction;
+  readonly authorizationScope?: { readonly type: "Default" };
   readonly customerKey?: string;
   readonly projectKey?: string;
   readonly ticketTypeKey?: string;

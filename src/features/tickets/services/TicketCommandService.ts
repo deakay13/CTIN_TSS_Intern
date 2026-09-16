@@ -162,7 +162,7 @@ export class TicketCommandService implements ITicketCommandService {
     if ((command.creationContext === "Manual" || command.scopeResolutionState !== undefined) && !serialNumber && !serialMayBeEmpty) {
       return this.failure("ValidationFailed", "Số sê-ri là bắt buộc khi tạo Ticket.");
     }
-    if (serialMayBeEmpty && (isOutOfScope || command.customerId === undefined || command.projectId === undefined)) {
+    if (serialMayBeEmpty && !isOutOfScope && (command.customerId === undefined || command.projectId === undefined)) {
       return this.failure("ValidationFailed", "Ticket Phần mềm/Dịch vụ không có số sê-ri phải chọn Khách hàng và Dự án trong phạm vi hỗ trợ.");
     }
     if (scopeResolutionState === "NeedsReview") {
@@ -472,6 +472,9 @@ export class TicketCommandService implements ITicketCommandService {
     const currentScopeState = current.scopeResolutionState || normalizeTicketScopeResolutionState(current.scopeStatus);
     const isOutOfScope = currentScopeState === "OutOfScope";
     if (!(await this.isActionAllowed(command.actor, current, "ticket.triage"))) return this.failure("Forbidden", "Actor cannot triage this ticket.");
+    if (current.status !== "New" && current.status !== "Triage") {
+      return this.failure("TransitionConflict", "Only New or Triage tickets can be triaged.");
+    }
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     if (!Number.isInteger(command.severityId) || command.severityId <= 0) return this.failure("SeverityNotFound", "A valid active severity is required.");
     if (!command.ticketType.trim()) return this.failure("ValidationFailed", "Ticket type is required for triage.");
@@ -634,6 +637,12 @@ export class TicketCommandService implements ITicketCommandService {
     if (command.status !== "InProgress" && command.status !== "Waiting") {
       return this.failure("ValidationFailed", `Status '${command.status}' is not supported by the status update command.`);
     }
+    const isGenericStatusTransition =
+      command.status === "InProgress" && (current.status === "Assigned" || current.status === "Waiting") ||
+      command.status === "Waiting" && current.status === "InProgress";
+    if (!isGenericStatusTransition) {
+      return this.failure("TransitionConflict", "This status change must use its dedicated workflow command.");
+    }
     const decision = evaluateTktTransition({
       current: current.status,
       target: command.status,
@@ -789,6 +798,7 @@ export class TicketCommandService implements ITicketCommandService {
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!command.content.trim() || !Number.isFinite(command.durationMinutes) || command.durationMinutes < 0) return this.failure("ValidationFailed", "Worklog content and duration are required.");
     if (!(await this.isActionAllowed(command.actor, current, "ticket.worklog.add"))) return this.failure("Forbidden", "Actor cannot add worklog.");
+    if (current.status !== "InProgress") return this.failure("TransitionConflict", "Worklog can only be added while the ticket is InProgress.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
 
     const normalizedLinks = normalizeWorklogLinks(command.links);
@@ -976,6 +986,7 @@ export class TicketCommandService implements ITicketCommandService {
     const current = await this.store.getById(command.ticketId);
     if (!current) return this.failure("NotFound", `Ticket #${command.ticketId} was not found.`);
     if (!(await this.isActionAllowed(command.actor, current, "ticket.milestone.record"))) return this.failure("Forbidden", "Actor cannot record milestone.");
+    if (current.status !== "InProgress") return this.failure("TransitionConflict", "Milestones can only be recorded while the ticket is InProgress.");
     if (!isExpectedTicketVersion(current, command.expectedVersion)) return this.failure("ConcurrencyConflict", "Ticket version has changed.");
     const field = this.milestoneField(command.milestone);
     const result = await this.slaTransitionCoordinator.execute({
